@@ -728,8 +728,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const allUsersCollection = useMemoFirebase(() => {
     if (!db || !currentUserProfile) return null;
-    if (currentUserRole === 'user') return null; // Standard employees don't need users lists
-    if (isAdmin && !selectedUserIdForAdmin && user) {
+    if (currentUserRole === 'user' && !isExecutive && !isHeadOffice) return null; // Standard employees don't need users lists
+    // Institution-wide oversight desks (Admin, Secretary Education, Head Office) read the
+    // full user directory so the global hub filter can list and scope every branch.
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin && user) {
       return collection(db, 'users');
     }
     if (branchRootId) {
@@ -750,7 +752,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         : query(collection(db, 'users'), where('branchId', '==', branchRootId));
     }
     return null;
-  }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
+  }, [db, isAdmin, isExecutive, isHeadOffice, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
   const adminCreatedUsersCollection = useMemoFirebase(() => {

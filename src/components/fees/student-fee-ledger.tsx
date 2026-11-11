@@ -824,446 +824,696 @@ export function StudentFeeLedger({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 text-slate-900 pb-20 max-w-[1600px] mx-auto">
-      
-      {/* SGPC Institutional Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white p-7 rounded-3xl shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="space-y-1.5 relative z-10">
-          <div className="flex items-center gap-2 text-amber-400 font-black uppercase tracking-[0.2em] text-[11px]">
-            <Landmark className="h-4 w-4" />
-            SGPC Institutional Financial Ledger & Audit Bureau
+    <div className="mx-auto max-w-[1600px] space-y-6 pb-20 text-slate-900 animate-in fade-in duration-300">
+
+      {/* Institutional header */}
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white shadow-xl ring-1 ring-slate-800">
+        <div className="flex flex-col gap-6 p-6 md:p-7 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-amber-400">
+              <Landmark className="h-4 w-4 shrink-0" />
+              SGPC Institutional Fee Bureau
+            </div>
+            <h1 className="text-2xl font-black leading-tight tracking-tight text-white md:text-3xl">
+              Student Fee Registry &amp; Ledger
+            </h1>
+            <nav className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-400">
+              <button type="button" onClick={onBack} className="rounded-md px-1 py-0.5 transition-colors hover:bg-white/10 hover:text-white">Hub</button>
+              <ChevronRight className="h-3 w-3 text-slate-600" />
+              <button type="button" onClick={onBack} className="rounded-md px-1 py-0.5 transition-colors hover:bg-white/10 hover:text-white">Student Registry</button>
+              <ChevronRight className="h-3 w-3 text-slate-600" />
+              <span className="text-sky-300">Live Fee Assessment &amp; Concessions</span>
+            </nav>
           </div>
-          <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
-            <span>Student Fee Registry & Ledger</span>
+
+          <div className="flex flex-wrap items-center gap-2.5">
             {currentStudent && (
-              <Badge className="bg-sky-500/20 text-sky-200 border-sky-400/30 text-xs font-mono font-bold px-3 py-1">
-                {currentStudent.admissionNo}
-              </Badge>
+              <>
+                <OverrideStudentDetailsDialog
+                  student={currentStudent}
+                  onSaved={handleStudentUpdated}
+                  trigger={
+                    <Button className="h-10 gap-2 rounded-xl bg-white px-4 text-xs font-black uppercase tracking-wide text-slate-900 shadow-sm hover:bg-slate-100">
+                      <UserCog className="h-4 w-4 text-sky-700" />
+                      Override Fee &amp; Transport
+                    </Button>
+                  }
+                />
+                <StudentPaymentQrDialog
+                  student={currentStudent}
+                  defaultAmount={depositAmount > 0 ? depositAmount : (totalComputedDue > 0 ? totalComputedDue : 0)}
+                />
+              </>
             )}
-          </h1>
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-            <span className="cursor-pointer hover:text-white transition-colors" onClick={onBack}>Hub</span>
-            <ChevronRight className="h-3 w-3 text-slate-500" />
-            <span className="cursor-pointer hover:text-white transition-colors" onClick={onBack}>Student Registry</span>
-            <ChevronRight className="h-3 w-3 text-slate-500" />
-            <span className="text-amber-400">Live Fee Assessment & Concessions</span>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={onBack}
+              aria-label="Close ledger"
+              className="h-10 w-10 rounded-xl border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700"
+            >
+              <X className="h-5 w-5" />
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 relative z-10 flex-wrap">
-          {currentStudent && (
-            <>
-              {/* Override Student Details Button */}
-              <OverrideStudentDetailsDialog 
-                student={currentStudent} 
-                onSaved={handleStudentUpdated}
-                trigger={
-                  <Button 
-                    className="h-10 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-black text-xs uppercase tracking-wider px-4 shadow-lg gap-2"
-                  >
-                    <UserCog className="h-4 w-4 text-sky-700" />
-                    <span>Override Student Details</span>
-                  </Button>
-                }
-              />
-              <StudentPaymentQrDialog 
-                student={currentStudent} 
-                defaultAmount={depositAmount > 0 ? depositAmount : (totalComputedDue > 0 ? totalComputedDue : 0)} 
-              />
-            </>
-          )}
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={onBack} 
-            className="rounded-2xl h-10 w-10 border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-white shadow-sm"
-          >
-            <X className="h-5 w-5" />
-          </Button>
-        </div>
-      </div>
+        {currentStudent && (
+          <div className="grid grid-cols-2 gap-4 border-t border-white/10 bg-white/[0.04] px-6 py-4 md:grid-cols-4 md:px-7">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Student</p>
+              <p className="truncate text-sm font-bold text-white">{currentStudent.name || '—'}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Admission No</p>
+              <p className="truncate font-mono text-sm font-bold text-white">{currentStudent.admissionNo || '—'}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Class &amp; Section</p>
+              <p className="truncate text-sm font-bold text-white">
+                {studentClass?.name || currentStudent.className || '—'}
+                {currentStudent.section ? ` · ${currentStudent.section}` : ''}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Assessed Outstanding</p>
+              <p className="truncate text-sm font-black text-amber-300">₹{currencyFormatter.format(totalComputedDue)}</p>
+            </div>
+          </div>
+        )}
+      </section>
 
-      {/* Registry Selector */}
-      <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden text-slate-900">
-        <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+      {/* Registry selector */}
+      <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
           <div className="flex items-center gap-2">
-            <Search className="h-3.5 w-3.5 text-slate-500" />
-            <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider">
+            <Search className="h-4 w-4 text-slate-500" />
+            <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">
               Student Registry Selector
             </CardTitle>
           </div>
-          <span className="text-[11px] font-bold text-slate-500">
-            {students?.length || 0} Registered Scholars
+          <span className="text-xs font-bold text-slate-500">
+            {students?.length || 0} registered scholars
           </span>
         </CardHeader>
-        <CardContent className="p-4 flex flex-col md:flex-row gap-4 items-center">
-          <div className="relative flex-1 w-full">
-            <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
-              <PopoverTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-between h-11 bg-white rounded-xl px-4 border-slate-200 font-bold text-slate-900 hover:bg-slate-50 shadow-sm"
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <Search className="h-4 w-4 text-sky-600 shrink-0" />
-                    <span className="text-slate-900 truncate">
-                      {currentStudent ? `${currentStudent.name} (Adm: ${currentStudent.admissionNo} • Class: ${studentClass?.name || 'Class'})` : "Lookup Student in SGPC Registry..."}
-                    </span>
-                  </div>
-                  <ChevronRight className={cn("h-4 w-4 shrink-0 opacity-50 transition-transform", isSearchOpen && "rotate-90")} />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[650px] p-0 shadow-2xl rounded-2xl" align="start">
-                <Command className="text-slate-900">
-                  <CommandInput placeholder="Search student by name, admission no, roll no..." className="h-11 font-medium" />
-                  <CommandList className="max-h-[300px]">
-                    <CommandEmpty>No records identified in registry.</CommandEmpty>
-                    <CommandGroup heading="Active Scholars">
-                      {(students || []).map((s) => (
-                        <CommandItem 
-                          key={s.id} 
-                          value={`${s.name} ${s.admissionNo} ${s.rollNo || ''}`} 
-                          onSelect={() => { 
-                            setCurrentStudent(s); 
-                            setManualReceiptNo(''); 
-                            setIsSearchOpen(false); 
-                          }} 
-                          className="cursor-pointer font-bold text-slate-900 py-2.5 px-4 flex items-center justify-between"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <UserCircle2 className="h-5 w-5 text-sky-600" />
-                            <div>
-                              <div className="font-bold text-slate-900">{s.name}</div>
-                              <div className="text-[11px] font-normal text-slate-500">
-                                Adm: {s.admissionNo} {s.rollNo ? `• Roll: ${s.rollNo}` : ''}
-                              </div>
+        <CardContent className="p-4">
+          <Popover open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className="h-12 w-full justify-between gap-3 rounded-xl border-slate-200 bg-white px-4 text-left font-semibold text-slate-900 shadow-sm hover:bg-slate-50"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Search className="h-4 w-4 shrink-0 text-sky-600" />
+                  <span className="truncate text-sm">
+                    {currentStudent
+                      ? `${currentStudent.name} — Adm ${currentStudent.admissionNo} • ${studentClass?.name || 'Class'}`
+                      : 'Lookup student in SGPC registry…'}
+                  </span>
+                </span>
+                <ChevronRight className={cn('h-4 w-4 shrink-0 opacity-50 transition-transform', isSearchOpen && 'rotate-90')} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[min(92vw,620px)] rounded-2xl p-0 shadow-2xl" align="start">
+              <Command className="text-slate-900">
+                <CommandInput placeholder="Search by name, admission no, roll no…" className="h-11 font-medium" />
+                <CommandList className="max-h-[320px]">
+                  <CommandEmpty>No records identified in registry.</CommandEmpty>
+                  <CommandGroup heading="Active Scholars">
+                    {(students || []).map(s => (
+                      <CommandItem
+                        key={s.id}
+                        value={`${s.name} ${s.admissionNo} ${s.rollNo || ''}`}
+                        onSelect={() => {
+                          setCurrentStudent(s);
+                          setManualReceiptNo('');
+                          setIsSearchOpen(false);
+                        }}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <UserCircle2 className="h-5 w-5 shrink-0 text-sky-600" />
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-bold text-slate-900">{s.name}</div>
+                            <div className="truncate text-xs text-slate-500">
+                              Adm {s.admissionNo}{s.rollNo ? ` • Roll ${s.rollNo}` : ''}
                             </div>
                           </div>
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {s.className || 'Class'}
-                          </Badge>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                          {s.className || 'Class'}
+                        </Badge>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </CardContent>
       </Card>
 
-      {/* Override Fee Structure & Transport Quick Banner */}
       {currentStudent && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-indigo-50/50 to-white border border-sky-200/90 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black shadow-xs shrink-0">
-              <UserCog className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                Fee Structure, Transport Fare &amp; Concessions Control
-              </p>
-              <p className="text-[11px] text-slate-600">
-                Class Structure: <strong>{currentStudent.className || 'Default'}</strong> · Transport: <strong>{Number(currentStudent.transportFare) > 0 ? `₹${currentStudent.transportFare}/mo` : 'No Transport'}</strong> · Category: <strong>{currentStudent.admissionCategory || 'General'}</strong>
-              </p>
-            </div>
-          </div>
-          <OverrideStudentDetailsDialog 
-            student={currentStudent} 
-            onSaved={handleStudentUpdated}
-            trigger={
-              <Button 
-                className="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-black text-xs uppercase tracking-wider shadow-sm gap-1.5 shrink-0"
-              >
-                <UserCog className="h-3.5 w-3.5" />
-                <span>Override Fee &amp; Transport</span>
-              </Button>
-            }
-          />
-        </div>
-      )}
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
 
-      {/* Fee setup and student assessment */}
-      <div className="grid grid-cols-1 gap-6">
-        
-        {/* Left Column: Profile Abstract & Logic */}
-        <div className="space-y-6">
-          
-          {/* Profile Abstract Card (SGPC Institutional Styling) */}
-          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
+          {/* Dossier */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-8">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-sky-400" />
-                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
-                  Profile Abstract & Dossier
+                <ShieldCheck className="h-4 w-4 text-sky-600" />
+                <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">
+                  Profile Dossier
                 </CardTitle>
               </div>
-
               <div className="flex items-center gap-2">
-                {currentStudent && (
-                  <>
-                    <Badge variant="outline" className="text-[10px] font-bold border-sky-400/40 text-sky-300 bg-sky-950/50">
-                      {currentStudent.studentType === 'New' ? 'New Admission' : 'Continuing'}
-                    </Badge>
-                    <OverrideStudentDetailsDialog 
-                      student={currentStudent} 
-                      onSaved={handleStudentUpdated}
-                      trigger={
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          className="h-7 px-2.5 text-[11px] font-black rounded-lg bg-sky-600/30 text-sky-200 hover:bg-sky-600 hover:text-white transition-all gap-1 border border-sky-500/30"
-                        >
-                          <UserCog className="h-3 w-3" />
-                          <span>Override</span>
-                        </Button>
-                      }
-                    />
-                  </>
-                )}
+                <Badge variant="outline" className="text-[10px] font-bold">
+                  {currentStudent.studentType === 'New' ? 'New Admission' : 'Continuing'}
+                </Badge>
+                <OverrideStudentDetailsDialog
+                  student={currentStudent}
+                  onSaved={handleStudentUpdated}
+                  trigger={
+                    <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg px-2.5 text-[11px] font-black">
+                      <UserCog className="h-3.5 w-3.5" />
+                      Fee &amp; Transport
+                    </Button>
+                  }
+                />
               </div>
             </CardHeader>
-            <CardContent className="p-6 bg-white">
-              <div className="flex flex-col sm:flex-row gap-6 items-start">
-                <div className="flex-1 space-y-1 w-full">
+            <CardContent className="p-6">
+              <div className="flex flex-col gap-6 md:flex-row">
+                <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
                   {[
-                    { label: 'Full Name', value: currentStudent?.name },
-                    { label: 'Admission No', value: currentStudent?.admissionNo },
-                    { label: 'Class & Section', value: `${studentClass?.name || currentStudent?.className || '-'} ${currentStudent?.section ? `(Sec ${currentStudent.section})` : ''}` },
-                    { label: 'Roll Number', value: currentStudent?.rollNo || currentStudent?.rollNumber || '-' },
-                    { label: 'Student Type', value: currentStudent?.studentType ? `${currentStudent.studentType} Admission` : '-' },
-                    { label: "Father's Name", value: currentStudent?.fatherName },
-                    { label: 'Parent Mobile', value: currentStudent?.phoneNumber || currentStudent?.fatherPhone },
-                    { 
-                      label: 'Transport Status', 
-                      value: currentStudent?.transportEnrolled 
+                    { label: 'Full Name', value: currentStudent.name },
+                    { label: 'Admission No', value: currentStudent.admissionNo },
+                    { label: 'Class & Section', value: `${studentClass?.name || currentStudent.className || '-'}${currentStudent.section ? ` (Sec ${currentStudent.section})` : ''}` },
+                    { label: 'Roll Number', value: currentStudent.rollNo || currentStudent.rollNumber || '-' },
+                    { label: 'Student Type', value: currentStudent.studentType ? `${currentStudent.studentType} Admission` : '-' },
+                    { label: "Father's Name", value: currentStudent.fatherName },
+                    { label: 'Parent Mobile', value: currentStudent.phoneNumber || currentStudent.fatherPhone },
+                    {
+                      label: 'Transport Status',
+                      value: currentStudent.transportEnrolled
                         ? `${currentStudent.transportTripType || 'Both Sides'} • ${currentStudent.transportRouteName || 'Fleet Enrolled'} (₹${currentStudent.transportFare || 0}/mo)`
-                        : 'Private / No Bus' 
+                        : 'Private / No Bus',
                     },
                     {
                       label: 'Bus Concession',
-                      value: currentStudent?.transportDiscountType && currentStudent.transportDiscountType !== 'None'
+                      value: currentStudent.transportDiscountType && currentStudent.transportDiscountType !== 'None'
                         ? `${currentStudent.transportDiscountValue}${currentStudent.transportDiscountType === 'Percentage' ? '%' : ' ₹'} off (${currentStudent.transportDiscountReason || 'Concession'})`
-                        : 'Standard Fare (No Concession)'
-                    }
-                  ].map((item, i) => (
-                    <div key={i} className="grid grid-cols-12 gap-2 text-[12px] border-b border-slate-100 py-1.5 last:border-0 items-center">
-                      <span className="col-span-4 font-bold text-slate-700">{item.label}</span>
-                      <span className="col-span-1 text-center text-slate-400">:</span>
-                      <span className="col-span-7 font-medium text-slate-900 truncate">
-                        {item.value || '—'}
-                      </span>
+                        : 'Standard fare (no concession)',
+                    },
+                  ].map(item => (
+                    <div key={item.label} className="min-w-0 border-b border-slate-100 pb-2">
+                      <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{item.label}</dt>
+                      <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{item.value || '—'}</dd>
                     </div>
                   ))}
-                </div>
+                </dl>
 
-                <div className="shrink-0 mx-auto sm:mx-0">
-                  <div className="h-32 w-28 rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50 relative shadow-sm flex items-center justify-center">
-                    {currentStudent?.photoUrl ? (
+                <div className="flex shrink-0 flex-col items-center gap-2">
+                  <div className="relative flex h-36 w-28 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-slate-50">
+                    {currentStudent.photoUrl ? (
                       <Image src={currentStudent.photoUrl} alt="Student" fill className="object-cover" />
                     ) : (
                       <UserCircle2 className="h-16 w-16 text-slate-300" />
                     )}
                   </div>
-                  <div className="text-center mt-2">
-                    <Badge variant="outline" className="text-[10px] font-bold text-slate-600 border-slate-300">
-                      {currentStudent?.status || 'Active'}
-                    </Badge>
-                  </div>
+                  <Badge variant="outline" className="text-[10px] font-bold text-slate-600">
+                    {currentStudent.status || 'Active'}
+                  </Badge>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Audit Logic & Period Parameters */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* Logic Card */}
-            <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden">
-              <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200">
-                <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider flex items-center gap-2">
-                  <Calendar className="h-3.5 w-3.5 text-sky-600" />
-                  Audit Period & Compute
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-black uppercase text-slate-500">End Month</Label>
-                    <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                      <SelectTrigger className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl">
-                        {MONTHS.map((month, monthIndex) => (
-                          <SelectItem
-                            key={month}
-                            value={month}
-                            disabled={monthIndex < admissionMonthWindow.startMonthIndex}
-                            className="font-bold text-xs"
-                          >
-                            {month}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-black uppercase text-slate-500">Receipt Date</Label>
-                    <Input 
-                      type="date" 
-                      value={collectionDate} 
-                      onChange={e => setSelectedDate(e.target.value)} 
-                      className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl" 
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="admission-month-fee-percent" className="text-[10px] font-black uppercase text-slate-500">
-                      Admission Month Fee %
-                    </Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="admission-month-fee-percent"
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={admissionMonthFeePercent}
-                        onChange={(event) => setAdmissionMonthFeePercent(event.target.value)}
-                        disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || admissionMonthWindow.adjustmentMonthIndex === null}
-                        className="h-9 bg-white border-slate-200 font-bold text-xs rounded-xl"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleSaveAdmissionMonthAdjustment}
-                        disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || !currentStudent || admissionMonthWindow.adjustmentMonthIndex === null}
-                        className="h-9 shrink-0 rounded-xl px-3 text-xs font-bold"
-                      >
-                        {isSavingAdmissionFeeAdjustment ? 'Saving…' : 'Save'}
-                      </Button>
-                    </div>
-                    <p className="text-[10px] text-slate-500">
-                      {admissionMonthWindow.adjustmentMonthIndex === null
-                        ? 'No admission-month adjustment applies in this academic year.'
-                        : `Applies to every monthly component in ${MONTHS[admissionMonthWindow.adjustmentMonthIndex]} only. Save, then recompute dues. Parent payments use the saved adjustment.`}
-                    </p>
-                  </div>
-                </div>
-
-                <Button 
-                  className="w-full bg-slate-900 hover:bg-slate-800 font-black uppercase tracking-wider text-xs h-10 shadow-md text-white rounded-xl gap-2" 
-                  onClick={handleGetFee}
-                >
-                  <Calculator className="h-4 w-4 text-sky-400" /> 
-                  COMPUTE DUES & CONCESSIONS
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Waiver Protocol & Individual Transport Discount Selector */}
-            <Card className="rounded-2xl border border-slate-200/80 shadow-sm bg-white overflow-hidden text-slate-900">
-              <CardHeader className="py-2.5 px-6 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
-                <CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider flex items-center gap-2">
-                  <TicketPercent className="h-3.5 w-3.5 text-emerald-600" />
-                  Waiver & Concession Protocol
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-5 space-y-4">
-                
-                {/* 1. Academic Tuition Concession */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[10px] font-black uppercase text-slate-500">Tuition Waiver Scheme</Label>
-                    {calculatedTuitionDiscountValue > 0 && (
-                      <span className="text-[10px] font-black text-emerald-700">
-                        -₹{currencyFormatter.format(calculatedTuitionDiscountValue)}
-                      </span>
-                    )}
-                  </div>
-                  <Select value={selectedDiscountId} onValueChange={setSelectedDiscountId}>
-                    <SelectTrigger className="h-9 bg-white border-slate-200 text-slate-900 font-bold text-xs rounded-xl">
-                      <SelectValue placeholder="No discount" />
+          {/* Audit period */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-4">
+            <CardHeader className="border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <Calendar className="h-4 w-4 text-sky-600" />
+                Audit Period &amp; Compute
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">End Month</Label>
+                  <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                    <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm font-semibold">
+                      <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl text-slate-900">
-                      <SelectItem value="none" className="italic">Standard (No Tuition Concession)</SelectItem>
-                      {feeDiscounts?.filter(d => d.isActive).map(d => (
-                        <SelectItem key={d.id} value={d.id} className="font-bold text-xs">
-                          {d.name} ({d.value}{d.discountType === 'Percentage' ? '%' : ' INR'})
+                    <SelectContent className="rounded-xl">
+                      {MONTHS.map((month, monthIndex) => (
+                        <SelectItem key={month} value={month} disabled={monthIndex < admissionMonthWindow.startMonthIndex} className="text-sm font-semibold">
+                          {month}
                         </SelectItem>
                       ))}
-                      <SelectItem value="manual" className="font-bold text-emerald-700 text-xs">Custom Manual Amount</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Receipt Date</Label>
+                  <Input
+                    type="date"
+                    value={collectionDate}
+                    onChange={e => setSelectedDate(e.target.value)}
+                    className="h-10 rounded-xl border-slate-200 bg-white text-sm font-semibold"
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 xl:col-span-1">
+                  <Label htmlFor="admission-month-fee-percent" className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Admission Month Fee %
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="admission-month-fee-percent"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={admissionMonthFeePercent}
+                      onChange={event => setAdmissionMonthFeePercent(event.target.value)}
+                      disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || admissionMonthWindow.adjustmentMonthIndex === null}
+                      className="h-10 flex-1 rounded-xl border-slate-200 bg-white text-sm font-semibold"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSaveAdmissionMonthAdjustment}
+                      disabled={!canManageReceipts || isSavingAdmissionFeeAdjustment || !currentStudent || admissionMonthWindow.adjustmentMonthIndex === null}
+                      className="h-10 shrink-0 rounded-xl px-4 text-xs font-bold"
+                    >
+                      {isSavingAdmissionFeeAdjustment ? 'Saving…' : 'Save'}
+                    </Button>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-500">
+                    {admissionMonthWindow.adjustmentMonthIndex === null
+                      ? 'No admission-month adjustment applies in this academic year.'
+                      : `Applies to every monthly component in ${MONTHS[admissionMonthWindow.adjustmentMonthIndex]} only. Save, then recompute dues.`}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                className="h-11 w-full gap-2 rounded-xl bg-slate-900 text-sm font-black uppercase tracking-wide text-white shadow-md hover:bg-slate-800"
+                onClick={handleGetFee}
+              >
+                <Calculator className="h-4 w-4 text-sky-400" />
+                Compute Dues &amp; Concessions
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Assessment ledger */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-6">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <Layers className="h-4 w-4 text-sky-600" />
+                Assessment Ledger
+              </CardTitle>
+              <Badge variant="outline" className="text-[10px] font-bold">
+                {feeHeads.filter(h => h.selected).length} active heads
+              </Badge>
+            </CardHeader>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-sky-50/60 px-6 py-2.5">
+              <p className="text-xs font-semibold text-slate-600">Tick the components being collected and edit the realized amount.</p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                className="h-8 gap-1.5 rounded-lg px-3 text-xs font-bold"
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Collect payment
+              </Button>
+            </div>
+
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-white">
+                    <TableRow className="border-b border-slate-200">
+                      <TableHead className="w-12 pl-6" />
+                      <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Fee component</TableHead>
+                      <TableHead className="w-32 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Computed due</TableHead>
+                      <TableHead className="w-40 pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Realized</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {feeHeads.length > 0 ? (
+                      feeHeads.map((head, idx) => (
+                        <TableRow key={head.id} className="border-b border-slate-100 text-slate-900 hover:bg-slate-50/60">
+                          <TableCell className="pl-6 align-middle">
+                            <Checkbox
+                              checked={head.selected}
+                              onCheckedChange={val => {
+                                const newHeads = [...feeHeads];
+                                newHeads[idx].selected = !!val;
+                                setFeeHeads(newHeads);
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell className="py-3 align-middle">
+                            <div className="text-sm font-bold text-slate-900">{head.name}</div>
+                            {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
+                              <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                                <TicketPercent className="h-3 w-3" />
+                                <span>{head.transportDiscountNote || 'Transport concession'}: −₹{currencyFormatter.format(head.transportDiscountAmount)}</span>
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-right align-middle text-sm font-semibold tabular-nums text-slate-500">
+                            ₹{currencyFormatter.format(head.dueAmount)}
+                          </TableCell>
+                          <TableCell className="pr-6 align-middle">
+                            <Input
+                              type="number"
+                              className="ml-auto h-9 w-32 rounded-lg border border-slate-200 bg-slate-50 text-right text-sm font-black tabular-nums text-slate-900 shadow-sm"
+                              value={head.paidAmount}
+                              onChange={e => {
+                                const newHeads = [...feeHeads];
+                                newHeads[idx].paidAmount = Number(e.target.value);
+                                setFeeHeads(newHeads);
+                              }}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-40 text-center text-sm font-medium italic text-slate-400">
+                          Click “Compute Dues &amp; Concessions” above to load fee components.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Settlement gateway */}
+          <Card id="fee-settlement-gateway" className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-6">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <Receipt className="h-4 w-4 text-sky-600" />
+                Settlement &amp; Receipt
+              </CardTitle>
+              <Badge variant="outline" className="text-[10px] font-bold">Direct recovery</Badge>
+            </CardHeader>
+
+            {isCounterClosedForDate && (
+              <div className="border-b border-rose-200 bg-rose-50 px-6 py-3 text-xs font-semibold text-rose-800">
+                The counter for {collectionDate} is closed and settled. Re-open it in Counter Settlement before creating receipts.
+              </div>
+            )}
+
+            <CardContent className="grid grid-cols-1 gap-x-5 gap-y-4 p-6 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Receipt number *</Label>
+                <Input
+                  value={manualReceiptNo}
+                  onChange={e => setManualReceiptNo(e.target.value)}
+                  className="h-10 rounded-xl border-slate-200 bg-white font-mono text-sm font-black"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Payment mode</Label>
+                <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm font-semibold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl text-slate-900">
+                    <SelectItem value="Cash" className="text-sm font-semibold">Cash in hand</SelectItem>
+                    <SelectItem value="Razorpay" className="text-sm font-semibold text-sky-700">Razorpay online gateway</SelectItem>
+                    <SelectItem value="UPI" className="text-sm font-semibold">UPI / QR transfer</SelectItem>
+                    <SelectItem value="NEFT" className="text-sm font-semibold">NEFT / RTGS bank wire</SelectItem>
+                    <SelectItem value="Cheque" className="text-sm font-semibold">Clearing cheque</SelectItem>
+                    <SelectItem value="Card" className="text-sm font-semibold">Debit / credit card</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {paymentMode !== 'Cash' && (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <span className="flex items-center gap-1.5">
+                      <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                      Receiving bank account *
+                    </span>
+                    {availableFeeBanks.find(b => b.id === receivingBankId) && (
+                      <span className="text-[10px] font-bold normal-case tracking-normal text-emerald-700">
+                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber
+                          ? `A/C ••••${String((availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber).slice(-4)}`
+                          : 'Details pending confirmation'}
+                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId
+                          ? ` · UPI ${(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId}`
+                          : ''}
+                      </span>
+                    )}
+                  </Label>
+                  <Select value={receivingBankId} onValueChange={setReceivingBankId}>
+                    <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm font-semibold">
+                      <SelectValue placeholder="Select fee collection bank" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl text-slate-900">
+                      {availableFeeBanks.map(b => (
+                        <SelectItem key={b.id} value={b.id} className="text-sm font-semibold">
+                          {b.name} {(b as any).accountNumber ? `(••••${String((b as any).accountNumber).slice(-4)})` : '(details unconfirmed)'}
+                          {(b as any).upiId ? ` [UPI: ${(b as any).upiId}]` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Computed gross fees</p>
+                <p className="mt-1 text-lg font-black tabular-nums text-slate-700">₹{currencyFormatter.format(subtotal)}</p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                  <TicketPercent className="h-3 w-3" /> Total concessions
+                </p>
+                <p className="mt-1 text-lg font-black tabular-nums text-emerald-700">
+                  −₹{currencyFormatter.format(calculatedTuitionDiscountValue + calculatedTransportDiscountTotal)}
+                </p>
+              </div>
+
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 px-6 py-5 text-center text-white shadow-lg sm:col-span-2">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full bg-sky-500/10 blur-2xl" />
+                <p className="relative text-[10px] font-black uppercase tracking-[0.2em] text-sky-300">Net realized receipt amount</p>
+                <p className="relative mt-1 text-3xl font-black tabular-nums tracking-tight text-white">₹{currencyFormatter.format(depositAmount)}</p>
+              </div>
+
+              {paymentMode === 'UPI' && (
+                <div className="sm:col-span-2">
+                  <DynamicUpiPaymentCard
+                    student={currentStudent}
+                    amount={depositAmount}
+                    feeHeads={feeHeads.filter(h => h.selected)}
+                    onPaymentVerified={v => {
+                      setManualReceiptNo(v.receiptNo);
+                      setReferenceNo(v.utrNumber);
+                      setNarration(prev => prev ? `${prev} | Bank verified UPI UTR: ${v.utrNumber}` : `Bank verified UPI UTR: ${v.utrNumber}`);
+                    }}
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Audit verification evidence</Label>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg text-xs font-bold" onClick={() => fileInputRef.current?.click()}>
+                      <Upload className="h-3.5 w-3.5 text-sky-600" /> Upload
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg text-xs font-bold" onClick={handleCameraOpen}>
+                      <Camera className="h-3.5 w-3.5 text-sky-600" /> Capture
+                    </Button>
+                  </div>
+                  <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*" onChange={handleFileChange} />
+                </div>
+
+                {receiptProofs.length > 0 ? (
+                  <div className="grid grid-cols-4 gap-2">
+                    {receiptProofs.map((p, i) => (
+                      <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <Image src={p.dataUrl} alt="Proof" fill className="object-cover" />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute right-1 top-1 h-6 w-6 rounded-md opacity-0 transition-opacity group-hover:opacity-100"
+                          onClick={() => setReceiptProofs(prev => prev.filter((_, idx) => idx !== i))}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={cn(
+                    'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed bg-slate-50 px-4 text-center text-slate-400',
+                    ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && 'border-amber-300 bg-amber-50/40 text-amber-800',
+                  )}>
+                    <ShieldAlert className={cn('h-5 w-5 opacity-50', ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && 'text-amber-600 opacity-100')} />
+                    <p className="text-[11px] font-bold uppercase tracking-wide">
+                      {paymentMode === 'UPI' && referenceNo.trim()
+                        ? 'Bank UTR verified — receipt ready to generate'
+                        : ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode)
+                          ? 'Screenshot or slip required for digital modes (or verify via bank UTR)'
+                          : 'Optional verification capture'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Reference / cheque no · issuing bank</Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={referenceNo}
+                    onChange={e => setReferenceNo(e.target.value)}
+                    className="h-10 flex-1 rounded-xl border-slate-200 bg-white text-sm font-semibold"
+                    placeholder="Ref / cheque #"
+                  />
+                  <Input
+                    value={sourceBankName}
+                    onChange={e => setSourceBankName(e.target.value)}
+                    className="h-10 flex-1 rounded-xl border-slate-200 bg-white text-sm font-semibold"
+                    placeholder="Issuing bank"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Audit remarks / concession notes</Label>
+                <Textarea
+                  value={narration}
+                  onChange={e => setNarration(e.target.value)}
+                  className="min-h-[56px] resize-none rounded-xl border-slate-200 bg-white text-sm text-slate-900 shadow-sm"
+                  placeholder="Record justification for transport waiver or concessions…"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <Button
+                  className="h-12 w-full gap-2 rounded-xl bg-slate-900 text-sm font-black uppercase tracking-wide text-white shadow-xl transition-all hover:bg-slate-800 active:scale-[0.99]"
+                  onClick={handleDepositFee}
+                  disabled={
+                    isProcessing ||
+                    !depositAmount ||
+                    (['Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0) ||
+                    (paymentMode === 'UPI' && receiptProofs.length === 0 && !referenceNo.trim())
+                  }
+                >
+                  {isProcessing
+                    ? <RotateCcw className="h-4 w-4 animate-spin text-sky-400" />
+                    : <Printer className="h-4 w-4 text-amber-400" />}
+                  Confirm &amp; generate receipt
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Waivers */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
+            <CardHeader className="border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <TicketPercent className="h-4 w-4 text-emerald-600" />
+                Waiver &amp; Concession Protocol
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+              {/* Tuition */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tuition waiver scheme</Label>
+                  {calculatedTuitionDiscountValue > 0 && (
+                    <span className="text-xs font-black text-emerald-700">−₹{currencyFormatter.format(calculatedTuitionDiscountValue)}</span>
+                  )}
+                </div>
+                <Select value={selectedDiscountId} onValueChange={setSelectedDiscountId}>
+                  <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm font-semibold text-slate-900">
+                    <SelectValue placeholder="No discount" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl text-slate-900">
+                    <SelectItem value="none" className="text-sm italic">Standard (no tuition concession)</SelectItem>
+                    {feeDiscounts?.filter(d => d.isActive).map(d => (
+                      <SelectItem key={d.id} value={d.id} className="text-sm font-semibold">
+                        {d.name} ({d.value}{d.discountType === 'Percentage' ? '%' : ' INR'})
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="manual" className="text-sm font-semibold text-emerald-700">Custom manual amount</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 {selectedDiscountId === 'manual' && (
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-black uppercase text-slate-500">Manual Concession (₹)</Label>
-                    <Input 
-                      type="number" 
-                      value={manualDiscountAmount} 
-                      onChange={e => setManualDiscountAmount(Number(e.target.value))} 
-                      className="h-9 bg-white border-slate-200 font-black text-xs rounded-xl" 
+                  <div className="space-y-1.5 pt-1">
+                    <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Manual concession (₹)</Label>
+                    <Input
+                      type="number"
+                      value={manualDiscountAmount}
+                      onChange={e => setManualDiscountAmount(Number(e.target.value))}
+                      className="h-10 rounded-xl border-slate-200 bg-white text-sm font-black"
                     />
                   </div>
                 )}
+              </div>
 
-                {/* 2. Individual Transport Concession Selector */}
-                <div className="space-y-1 pt-1 border-t border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[10px] font-black uppercase text-amber-900 flex items-center gap-1">
-                      <BusFront className="h-3 w-3 text-amber-600" />
-                      Transport Concession (Per-Student)
-                    </Label>
-                    {calculatedTransportDiscountTotal > 0 && (
-                      <span className="text-[10px] font-black text-emerald-700">
-                        -₹{currencyFormatter.format(calculatedTransportDiscountTotal)}
-                      </span>
-                    )}
-                  </div>
-                  <Select 
-                    value={transportDiscountMode} 
-                    onValueChange={(val: any) => setTransportDiscountMode(val)}
-                  >
-                    <SelectTrigger className="h-9 bg-amber-50/50 border-amber-200 text-amber-950 font-bold text-xs rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl text-slate-900">
-                      <SelectItem value="profile" className="font-bold text-xs">
-                        From Student Profile {currentStudent?.transportDiscountType && currentStudent.transportDiscountType !== 'None' ? `(${currentStudent.transportDiscountValue}${currentStudent.transportDiscountType === 'Percentage' ? '%' : ' ₹'})` : '(None configured)'}
-                      </SelectItem>
-                      <SelectItem value="none" className="italic text-xs">No Transport Concession (0%)</SelectItem>
-                      <SelectItem value="percent_100" className="font-bold text-emerald-700 text-xs">100% Free Bus (Full Waiver)</SelectItem>
-                      <SelectItem value="percent_50" className="font-bold text-emerald-700 text-xs">50% Sibling Concession</SelectItem>
-                      <SelectItem value="percent_25" className="font-bold text-emerald-700 text-xs">25% Route Allowance</SelectItem>
-                      <SelectItem value="custom_percent" className="font-bold text-xs">Custom Percentage (%)</SelectItem>
-                      <SelectItem value="custom_fixed" className="font-bold text-xs">Custom Fixed Amount (₹ / month)</SelectItem>
-                    </SelectContent>
-                  </Select>
+              {/* Transport */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                    <BusFront className="h-3.5 w-3.5 text-amber-600" /> Transport concession (per student)
+                  </Label>
+                  {calculatedTransportDiscountTotal > 0 && (
+                    <span className="text-xs font-black text-emerald-700">−₹{currencyFormatter.format(calculatedTransportDiscountTotal)}</span>
+                  )}
                 </div>
+                <Select value={transportDiscountMode} onValueChange={(val: any) => setTransportDiscountMode(val)}>
+                  <SelectTrigger className="h-10 rounded-xl border-amber-200 bg-amber-50/60 text-sm font-semibold text-amber-950">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl text-slate-900">
+                    <SelectItem value="profile" className="text-sm font-semibold">
+                      From student profile{currentStudent?.transportDiscountType && currentStudent.transportDiscountType !== 'None' ? ` (${currentStudent.transportDiscountValue}${currentStudent.transportDiscountType === 'Percentage' ? '%' : ' ₹'})` : ' (none configured)'}
+                    </SelectItem>
+                    <SelectItem value="none" className="text-sm italic">No transport concession (0%)</SelectItem>
+                    <SelectItem value="percent_100" className="text-sm font-semibold text-emerald-700">100% free bus (full waiver)</SelectItem>
+                    <SelectItem value="percent_50" className="text-sm font-semibold text-emerald-700">50% sibling concession</SelectItem>
+                    <SelectItem value="percent_25" className="text-sm font-semibold text-emerald-700">25% route allowance</SelectItem>
+                    <SelectItem value="custom_percent" className="text-sm font-semibold">Custom percentage (%)</SelectItem>
+                    <SelectItem value="custom_fixed" className="text-sm font-semibold">Custom fixed amount (₹ / month)</SelectItem>
+                  </SelectContent>
+                </Select>
 
                 {(transportDiscountMode === 'custom_percent' || transportDiscountMode === 'custom_fixed') && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-black uppercase text-slate-500">
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         {transportDiscountMode === 'custom_percent' ? 'Discount %' : 'Discount ₹ / mo'}
                       </Label>
-                      <Input 
+                      <Input
                         type="number"
                         value={customTransportDiscountVal}
                         onChange={e => setCustomTransportDiscountVal(Number(e.target.value) || 0)}
-                        className="h-8 bg-white border-amber-300 font-bold text-xs rounded-lg"
+                        className="h-10 rounded-xl border-amber-300 bg-white text-sm font-semibold"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-[10px] font-black uppercase text-slate-500">Reason</Label>
-                      <Input 
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Reason</Label>
+                      <Input
                         value={customTransportDiscountReason}
                         onChange={e => setCustomTransportDiscountReason(e.target.value)}
-                        placeholder="e.g. Staff Child"
-                        className="h-8 bg-white border-amber-300 font-bold text-xs rounded-lg"
+                        placeholder="e.g. staff child"
+                        className="h-10 rounded-xl border-amber-300 bg-white text-sm font-semibold"
                       />
                     </div>
                   </div>
@@ -1276,399 +1526,105 @@ export function StudentFeeLedger({
                     size="sm"
                     disabled={isSavingTransportToProfile}
                     onClick={handleSaveTransportConcessionToProfile}
-                    className="w-full h-8 text-[10px] font-black rounded-lg border-emerald-300 text-emerald-700 hover:bg-emerald-50 gap-1.5"
+                    className="h-9 w-full gap-1.5 rounded-lg border-emerald-300 text-xs font-black text-emerald-700 hover:bg-emerald-50"
                   >
-                    <Save className="h-3 w-3" />
-                    <span>Save This Concession To Student Profile</span>
+                    <Save className="h-3.5 w-3.5" />
+                    Save concession to student profile
                   </Button>
                 )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Row 2: Assessment Ledger / Component Analysis & Settlement Gateway */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Component Analysis / Assessment Ledger */}
-        <div className="space-y-4">
-          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-sky-400" />
-                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
-                  Assessment Ledger & Component Analysis
-                </CardTitle>
               </div>
-              <Badge variant="outline" className="text-xs text-sky-200 border-sky-400/40">
-                {feeHeads.filter(h => h.selected).length} Active Heads
-              </Badge>
+            </CardContent>
+          </Card>
+
+          {/* Monthly ledger */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
+            <CardHeader className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">Monthly Fee Balance</CardTitle>
+                <p className="mt-1 text-xs text-slate-500">
+                  Month-wise demand with payments allocated against the oldest outstanding month.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs font-bold">
+                <Badge variant="outline" className="tabular-nums">Demand ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
+                <Badge className="bg-emerald-100 tabular-nums text-emerald-800 hover:bg-emerald-100">Paid ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
+                <Badge className="bg-rose-100 tabular-nums text-rose-800 hover:bg-rose-100">Balance ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
+              </div>
             </CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-sky-50/70 px-4 py-2.5">
-              <p className="text-xs font-semibold text-slate-600">Record a payment against the selected assessment.</p>
-              <Button type="button" size="sm" onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="rounded-lg gap-2">
-                <CreditCard className="h-4 w-4" /> Collect payment
-              </Button>
-            </div>
-            <CardContent className="p-0 text-slate-900">
-              <Table>
-                <TableHeader className="bg-slate-50 border-b border-slate-200">
-                  <TableRow className="border-none">
-                    <TableHead className="w-12 pl-6"></TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Fee Component</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right">Computed Due</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-right pr-6 text-slate-600">Adjustment / Realized</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {feeHeads.length > 0 ? (
-                    feeHeads.map((head, idx) => (
-                      <TableRow key={head.id} className="border-b border-slate-100 hover:bg-slate-50/50 text-slate-900">
-                        <TableCell className="pl-6">
-                          <Checkbox 
-                            checked={head.selected} 
-                            onCheckedChange={(val) => { 
-                              const newHeads = [...feeHeads]; 
-                              newHeads[idx].selected = !!val; 
-                              setFeeHeads(newHeads); 
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <div className="font-bold text-sm text-slate-800">{head.name}</div>
-                          {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
-                            <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
-                              <TicketPercent className="h-3 w-3" />
-                              <span>{head.transportDiscountNote || 'Transport Concession'}: -₹{head.transportDiscountAmount}</span>
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="text-right font-bold text-xs text-slate-500">
-                          ₹{currencyFormatter.format(head.dueAmount)}
-                        </TableCell>
-                        <TableCell className="text-right pr-6">
-                          <Input 
-                            type="number" 
-                            className="h-8 w-28 text-right ml-auto bg-slate-50 border border-slate-200 font-black text-slate-900 rounded-lg shadow-sm" 
-                            value={head.paidAmount} 
-                            onChange={(e) => { 
-                              const newHeads = [...feeHeads]; 
-                              newHeads[idx].paidAmount = Number(e.target.value); 
-                              setFeeHeads(newHeads); 
-                            }}
-                          />
-                        </TableCell>
+            <CardContent className="p-0">
+              {monthlyFeeBreakdown.length ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-white">
+                      <TableRow className="border-b border-slate-200">
+                        <TableHead className="pl-6 text-[11px] font-black uppercase tracking-wide text-slate-500">Month</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Fee due</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Paid</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Balance</TableHead>
+                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Status</TableHead>
                       </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} className="h-36 text-center text-slate-400 italic font-medium">
-                        Click "COMPUTE DUES & CONCESSIONS" above to load fee components.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Settlement Gateway / Receipt Creation */}
-        <div className="space-y-4">
-          <Card id="fee-settlement-gateway" className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white scroll-mt-24">
-            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-sky-400" />
-                <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
-                  Settlement & Receipt Gateway
-                </CardTitle>
-              </div>
-              <Badge className="bg-sky-500/20 text-sky-200 border-sky-400/30 text-xs font-bold">
-                SGPC Direct Recovery
-              </Badge>
-            </CardHeader>
-            <CardContent className="p-6 grid grid-cols-2 gap-x-5 gap-y-4 text-slate-900">
-              
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Receipt Number *</Label>
-                <Input 
-                  value={manualReceiptNo} 
-                  onChange={e => setManualReceiptNo(e.target.value)} 
-                  className="bg-white border-slate-200 font-mono font-black h-10 rounded-xl shadow-sm" 
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Payment Instrument / Mode</Label>
-                <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
-                  <SelectTrigger className="bg-white border-slate-200 h-10 font-bold text-slate-900 rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                    <SelectItem value="Cash" className="font-bold">Cash In Hand</SelectItem>
-                    <SelectItem value="Razorpay" className="font-bold text-sky-700">⚡ Razorpay Online Gateway</SelectItem>
-                    <SelectItem value="UPI" className="font-bold">UPI / QR Transfer</SelectItem>
-                    <SelectItem value="NEFT" className="font-bold">NEFT / RTGS / Bank Wire</SelectItem>
-                    <SelectItem value="Cheque" className="font-bold">Clearing Cheque</SelectItem>
-                    <SelectItem value="Card" className="font-bold">Debit / Credit Card Swiped</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {paymentMode !== 'Cash' && (
-                <div className="col-span-2 space-y-1">
-                  <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Landmark className="h-3 w-3 text-emerald-600" /> Fee Collection Receiving Bank Account *
-                    </span>
-                    {availableFeeBanks.find(b => b.id === receivingBankId) && (
-                      <span className="text-[10px] text-emerald-700 font-bold">
-                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber 
-                          ? `A/C ••••${String((availableFeeBanks.find(b => b.id === receivingBankId) as any)?.accountNumber).slice(-4)}` 
-                          : 'Details Pending Confirmation'}
-                        {(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId 
-                          ? ` · UPI: ${(availableFeeBanks.find(b => b.id === receivingBankId) as any)?.upiId}` 
-                          : ''}
-                      </span>
-                    )}
-                  </Label>
-                  <Select value={receivingBankId} onValueChange={(v) => setReceivingBankId(v)}>
-                    <SelectTrigger className="bg-white border-slate-200 h-10 font-bold text-slate-900 rounded-xl">
-                      <SelectValue placeholder="Select Fee Collection Bank" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                      {availableFeeBanks.map((b) => (
-                        <SelectItem key={b.id} value={b.id} className="font-bold">
-                          {b.name} {(b as any).accountNumber ? `(••••${String((b as any).accountNumber).slice(-4)})` : '(Details Unconfirmed)'}
-                          {(b as any).upiId ? ` [UPI: ${(b as any).upiId}]` : ''}
-                        </SelectItem>
+                    </TableHeader>
+                    <TableBody>
+                      {monthlyFeeBreakdown.map(row => (
+                        <TableRow key={row.month} className="text-sm hover:bg-slate-50/60">
+                          <TableCell className="pl-6 font-bold text-slate-900">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {row.month}
+                              {row.beforeAdmission && (
+                                <Badge variant="outline" className="text-[9px] font-bold text-slate-500">Before admission</Badge>
+                              )}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-slate-700">₹{currencyFormatter.format(row.due)}</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-emerald-700">₹{currencyFormatter.format(row.paid)}</TableCell>
+                          <TableCell className={cn('text-right font-black tabular-nums', row.balance > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                            ₹{currencyFormatter.format(row.balance)}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Badge
+                              variant="outline"
+                              className={
+                                row.balance <= 0
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : row.paid > 0
+                                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }
+                            >
+                              {row.balance <= 0 ? 'Paid' : row.paid > 0 ? 'Partial' : 'Unpaid'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </TableBody>
+                  </Table>
                 </div>
+              ) : (
+                <p className="p-6 text-sm text-slate-500">
+                  No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.
+                </p>
               )}
-
-              {/* Financial Calculation Summary Tiles */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5 shadow-sm">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Computed Gross Fees</Label>
-                <div className="font-black text-base text-slate-600">
-                  ₹{currencyFormatter.format(subtotal)}
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-0.5 shadow-sm">
-                <Label className="text-[10px] font-black uppercase text-emerald-800 flex items-center gap-1">
-                  <TicketPercent className="h-3 w-3" />
-                  Total Concessions
-                </Label>
-                <div className="font-black text-base text-emerald-700">
-                  -₹{currencyFormatter.format(calculatedTuitionDiscountValue + calculatedTransportDiscountTotal)}
-                </div>
-              </div>
-
-              {/* Net Payable Banner (SGPC Deep Navy Institutional Style) */}
-              <div className="col-span-2 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white space-y-1 shadow-lg text-center relative overflow-hidden border border-sky-900/50">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
-                <Label className="text-[10px] font-black uppercase text-sky-300 tracking-[0.2em] relative z-10">
-                  Net Realized Receipt Amount
-                </Label>
-                <div className="text-3xl font-black tracking-tight text-white relative z-10">
-                  ₹{currencyFormatter.format(depositAmount)}
-                </div>
-              </div>
-
-              {/* Dynamic Live UPI QR Payment Card when UPI Mode is selected */}
-              {paymentMode === 'UPI' && currentStudent && (
-                <div className="col-span-2">
-                  <DynamicUpiPaymentCard
-                    student={currentStudent}
-                    amount={depositAmount}
-                    feeHeads={feeHeads.filter(h => h.selected)}
-                    onPaymentVerified={(v) => {
-                      setManualReceiptNo(v.receiptNo);
-                      setReferenceNo(v.utrNumber);
-                      setNarration(prev => prev ? `${prev} | Bank Verified UPI UTR: ${v.utrNumber}` : `Bank Verified UPI UTR: ${v.utrNumber}`);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Audit Proof / Verification */}
-              <div className="col-span-2 space-y-2 pt-1">
-                <div className="flex items-center justify-between text-slate-900">
-                  <Label className="text-[10px] font-black uppercase text-slate-500">
-                    Audit Verification Evidence
-                  </Label>
-                  <div className="flex gap-2">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-7 text-xs rounded-lg font-bold bg-white" 
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Upload className="mr-1.5 h-3 w-3 text-sky-600" /> Upload
-                    </Button>
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-7 text-xs rounded-lg font-bold bg-white" 
-                      onClick={handleCameraOpen}
-                    >
-                      <Camera className="mr-1.5 h-3 w-3 text-sky-600" /> Capture
-                    </Button>
-                  </div>
-                  <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*" onChange={handleFileChange} />
-                </div>
-
-                {receiptProofs.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-2">
-                    {receiptProofs.map((p, i) => (
-                      <div key={i} className="relative group aspect-square rounded-xl overflow-hidden border bg-white shadow-sm">
-                        <Image src={p.dataUrl} alt="Proof" fill className="object-cover" />
-                        <Button 
-                          type="button" 
-                          variant="destructive" 
-                          size="icon" 
-                          className="absolute top-0.5 right-0.5 h-5 w-5 rounded-md opacity-0 group-hover:opacity-100" 
-                          onClick={() => setReceiptProofs(prev => prev.filter((_, idx) => idx !== i))}
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={cn(
-                    "h-20 rounded-xl border border-dashed flex flex-col items-center justify-center text-muted-foreground/60 gap-1 transition-all bg-slate-50",
-                    ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "border-amber-300 bg-amber-50/30 text-amber-900"
-                  )}>
-                    <ShieldAlert className={cn(
-                      "h-5 w-5 opacity-40",
-                      ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) && "text-amber-600 opacity-100"
-                    )} />
-                    <p className="text-[10px] font-bold uppercase tracking-wider">
-                      {paymentMode === 'UPI' && referenceNo.trim()
-                        ? 'Bank UTR Verified — Official receipt ready to generate'
-                        : ['UPI', 'Card', 'NEFT', 'Cheque'].includes(paymentMode) 
-                          ? 'Screenshot/slip mandated for digital modes (or verify via Bank UTR above)' 
-                          : 'Optional verification capture'}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Reference & Remarks */}
-              <div className="col-span-2 space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">
-                  Ref No / Cheque No / Bank Name
-                </Label>
-                <div className="flex gap-2">
-                  <Input 
-                    value={referenceNo} 
-                    onChange={e => setReferenceNo(e.target.value)} 
-                    className="bg-white border-slate-200 h-10 font-bold flex-1 rounded-xl text-xs" 
-                    placeholder="Ref / Cheque #" 
-                  />
-                  <Input 
-                    value={sourceBankName} 
-                    onChange={e => setSourceBankName(e.target.value)} 
-                    className="bg-white border-slate-200 h-10 font-bold flex-1 rounded-xl text-xs" 
-                    placeholder="Issuing Bank" 
-                  />
-                </div>
-              </div>
-
-              <div className="col-span-2 space-y-1">
-                <Label className="text-[10px] font-black uppercase text-slate-500">Audit Remarks / Concession Notes</Label>
-                <Textarea 
-                  value={narration} 
-                  onChange={e => setNarration(e.target.value)} 
-                  className="bg-white border-slate-200 min-h-[50px] resize-none rounded-xl shadow-sm text-slate-900 text-xs" 
-                  placeholder="Record justification for transport waiver or concessions..." 
-                />
-              </div>
-
-              {/* Generate Receipt Action Button */}
-              <div className="col-span-2 pt-2">
-                <Button 
-                  className="w-full h-12 bg-slate-900 hover:bg-slate-800 text-white font-black text-sm uppercase tracking-wider rounded-xl shadow-xl active:scale-[0.99] transition-all gap-2" 
-                  onClick={handleDepositFee} 
-                  disabled={
-                    isProcessing || 
-                    !depositAmount || 
-                    (['Card', 'NEFT', 'Cheque'].includes(paymentMode) && receiptProofs.length === 0) ||
-                    (paymentMode === 'UPI' && receiptProofs.length === 0 && !referenceNo.trim())
-                  }
-                >
-                  {isProcessing ? (
-                    <RotateCcw className="mr-2 h-4 w-4 animate-spin text-sky-400" />
-                  ) : (
-                    <Printer className="mr-2 h-4 w-4 text-amber-400" />
-                  )}
-                  CONFIRM & GENERATE SGPC RECEIPT
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </div>
-      </div>
-
-      {/* Month-by-month fee ledger */}
-      {currentStudent && (
-        <Card className="overflow-hidden rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="flex flex-col gap-2 bg-slate-50 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-base font-black">Monthly Fee Balance</CardTitle>
-              <p className="text-xs text-slate-500">Month-wise demand, payments allocated against the oldest outstanding month, and remaining balance.</p>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant="outline">Annual demand: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
-              <Badge className="bg-emerald-100 text-emerald-800">Paid: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
-              <Badge className="bg-rose-100 text-rose-800">Balance: ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4">
-            {monthlyFeeBreakdown.length ? (
-              <div className="flex flex-col gap-3">
-                {monthlyFeeBreakdown.map(row => (
-                  <div key={row.month} className={cn("grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(100px,1fr)_repeat(3,minmax(90px,1fr))_auto] sm:items-center", row.balance > 0 ? "border-rose-100 bg-rose-50/40" : "border-emerald-100 bg-emerald-50/30")}>
-                    <div className="font-bold text-slate-900">
-                      {row.month}
-                      {row.beforeAdmission && <Badge variant="outline" className="ml-2 text-[9px] text-slate-500">Before admission</Badge>}
-                    </div>
-                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Fee Due</p><p className="font-mono font-semibold text-slate-900">₹{currencyFormatter.format(row.due)}</p></div>
-                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Paid</p><span className="font-mono font-bold text-emerald-700">₹{currencyFormatter.format(row.paid)}</span></div>
-                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Balance</p><p className={cn("font-mono font-black", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</p></div>
-                    <div className="sm:text-right"><Badge variant="outline" className={row.balance <= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.paid > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-rose-200 bg-rose-50 text-rose-700"}>{row.balance <= 0 ? "Paid" : row.paid > 0 ? "Partial" : "Unpaid"}</Badge></div>
-                  </div>
-                ))}
-              </div>
-            ) : <p className="p-5 text-sm text-slate-500">No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.</p>}
-          </CardContent>
-        </Card>
       )}
 
-
-      {/* Camera Capture Modal */}
+      {/* Camera capture */}
       {showCamera && (
-        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white p-6 rounded-3xl space-y-4 w-full max-w-lg shadow-2xl border border-slate-200 text-slate-900">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-black text-slate-900">Audit Lens Capture</h3>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black text-slate-900">Audit lens capture</h3>
               <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full">
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline />
+            <video ref={videoRef} className="aspect-video w-full rounded-2xl bg-black" autoPlay muted playsInline />
             <div className="flex gap-3 pt-2">
-              <Button className="flex-1 h-11 rounded-xl font-bold bg-slate-900 text-white" onClick={handleCapture}>
-                Capture Snap
+              <Button className="h-11 flex-1 rounded-xl bg-slate-900 font-bold text-white" onClick={handleCapture}>
+                Capture snap
               </Button>
-              <Button className="flex-1 h-11 rounded-xl font-bold" variant="outline" onClick={stopCamera}>
+              <Button className="h-11 flex-1 rounded-xl font-bold" variant="outline" onClick={stopCamera}>
                 Cancel
               </Button>
             </div>
@@ -1676,10 +1632,10 @@ export function StudentFeeLedger({
         </div>
       )}
 
-      {/* Print Receipt Dialog */}
+      {/* Print receipt */}
       <PrintReceiptDialog
         open={!!printReceipt}
-        onOpenChange={(open) => !open && setPrintReceipt(null)}
+        onOpenChange={open => !open && setPrintReceipt(null)}
         receipt={printReceipt}
         student={currentStudent}
         studentClass={studentClass || null}
