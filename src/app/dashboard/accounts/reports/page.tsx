@@ -25,10 +25,12 @@ import {
   BookOpen, 
   Search,
   ArrowRight,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
+import { TallyErpEntryReconciliationTab } from '@/components/accounts/tally-erp-entry-reconciliation-tab';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 import { buildTallyBalanceSheet, buildTallyTrialBalance } from '@/lib/accounting/tally-statements';
 import * as XLSX from 'xlsx';
@@ -1005,6 +1007,9 @@ export default function AccountsReportsPage() {
           <TabsTrigger value="group-summary" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <BarChart3 className="h-3.5 w-3.5 mr-2 text-slate-600" /> Group Summary (ਸਮੂਹ ਸਾਰ)
           </TabsTrigger>
+          <TabsTrigger value="entry-reconciliation" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <ArrowLeftRight className="h-3.5 w-3.5 mr-2 text-indigo-600" /> Tally ⇄ ERP Entries
+          </TabsTrigger>
 
         </TabsList>
 
@@ -1527,6 +1532,15 @@ export default function AccountsReportsPage() {
           </Card>
         </TabsContent>
 
+
+        {/* TAB 6: TALLY ⇄ ERP ENTRY RECONCILIATION */}
+        <TabsContent value="entry-reconciliation" className="space-y-4">
+          <TallyErpEntryReconciliationTab
+            journalVouchers={jvs}
+            dayBookEntries={dayBook}
+            serverJournals={serverJournalEntries}
+          />
+        </TabsContent>
 
       </Tabs>
     </div>
