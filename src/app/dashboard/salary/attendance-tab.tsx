@@ -331,15 +331,16 @@ function BiometricUploadCard({
   // Attendance Inline Correction Handlers for Audit
   const handleToggleAuditDayStatus = (empId: string, day: number) => {
     if (!parseResult) return;
-    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'LWP'> = {
+    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'CL' | 'LWP' | 'BR'> = {
       P: 'HD',
       HD: 'OD',
       OD: 'WO',
       WO: 'H',
       H: 'A',
-      A: 'LWP',
-      LWP: 'P',
-      CL: 'P',
+      A: 'CL',
+      CL: 'LWP',
+      LWP: 'BR',
+      BR: 'P',
       ML: 'P',
     };
 
@@ -367,6 +368,9 @@ function BiometricUploadCard({
       let holCount = 0;
       let absCount = 0;
       let lwpCount = 0;
+      let breakCount = 0;
+      let casualLeaveCount = 0;
+      let medicalLeaveCount = 0;
 
       for (let d = 1; d <= s.totalDays; d++) {
         const st = newDailyStatus[d]?.status || 'A';
@@ -376,11 +380,14 @@ function BiometricUploadCard({
         else if (st === 'WO') sunCount++;
         else if (st === 'H') holCount++;
         else if (st === 'LWP') lwpCount++;
+        else if (st === 'CL') casualLeaveCount++;
+        else if (st === 'ML') medicalLeaveCount++;
+        else if (st === 'BR') breakCount++;
         else if (st === 'A') absCount++;
       }
 
       const netLwp = lwpCount + absCount;
-      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
+      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount + casualLeaveCount + medicalLeaveCount - breakCount - netLwp);
       const baseAmt = Number(s.employee.amount) || 0;
       const prorated = s.employee.calculationSource === 'Daily Wage' 
         ? Math.round(baseAmt * payable) 
@@ -394,7 +401,10 @@ function BiometricUploadCard({
         sundaysOff: sunCount,
         holidaysOff: holCount,
         unexcusedAbsents: absCount,
+        casualLeaves: casualLeaveCount,
+        medicalLeaves: medicalLeaveCount,
         lwp: netLwp,
+        breakDays: breakCount,
         payableDays: payable,
         proratedBasic: prorated,
         dailyStatus: newDailyStatus,
@@ -1757,6 +1767,8 @@ function BiometricUploadCard({
       case 'CL':
       case 'ML':
         return <Badge className="bg-teal-600 text-white font-black text-[9px] px-1.5 py-0 h-4">{status}</Badge>;
+      case 'BR':
+        return <Badge className="bg-indigo-600 text-white font-black text-[9px] px-1.5 py-0 h-4">BR</Badge>;
       case 'A':
       case 'LWP':
       default:
