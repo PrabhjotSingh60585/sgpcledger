@@ -1385,41 +1385,45 @@ export function FinancialManagementCentre() {
           </div>
         </div>
 
-        {/* Mode Switcher Tabs */}
-        <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          {[
-            { id: 'workspaces', label: '15 Workspaces & Modules', icon: Layers, badge: '15 Slides' },
-            { id: 'toolkit', label: 'All Operations Toolkit', icon: Zap, badge: '5 Bridges' },
-            { id: 'erp_connector', label: 'ERP & Tally Connector', icon: Server, badge: 'XML Sync' },
-            { id: 'exceptions', label: 'Quarantine & Exception Desk', icon: AlertOctagon, badge: 'Triage' },
-            { id: 'mapping', label: 'COA & Tally Mapping Matrix', icon: GitMerge, badge: 'Master' },
-            { id: 'transactions', label: 'Complete Transaction Ledger', icon: FileText, badge: `${unifiedTransactions.length}` },
-            { id: 'event_log', label: 'Accounting Event Log', icon: Cpu, badge: 'Computerized' },
-          ].map((mode) => {
-            const Icon = mode.icon;
-            const isActive = centreViewMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                onClick={() => setCentreViewMode(mode.id as any)}
-                className={cn(
-                  'px-3.5 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 border',
-                  isActive
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md ring-2 ring-amber-400/40'
-                    : 'bg-white/10 text-indigo-200 border-white/10 hover:bg-white/20 hover:text-white'
-                )}
-              >
-                <Icon className={cn('h-3.5 w-3.5', isActive ? 'text-slate-950' : 'text-amber-400')} />
-                <span>{mode.label}</span>
-                <span className={cn(
-                  'text-[9px] font-mono px-1.5 py-0.2 rounded-md',
-                  isActive ? 'bg-slate-950/20 text-slate-950' : 'bg-white/10 text-indigo-300'
-                )}>
-                  {mode.badge}
-                </span>
-              </button>
-            );
-          })}
+        {/* Section Navigation — one visible row of cards, no horizontal scrolling */}
+        <div className="mt-5 pt-4 border-t border-white/10">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-300 mb-2">
+            Choose a section
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-1.5">
+            {[
+              { id: 'workspaces', label: 'Workspaces', hint: 'All 15 modules', icon: Layers },
+              { id: 'erp_connector', label: 'Tally Import Gateway', hint: 'Import & XML sync', icon: Server },
+              { id: 'toolkit', label: 'Operations Toolkit', hint: '5 control bridges', icon: Zap },
+              { id: 'exceptions', label: 'Exceptions', hint: 'Quarantine triage', icon: AlertOctagon },
+              { id: 'mapping', label: 'COA Mapping', hint: 'SGPC to Tally', icon: GitMerge },
+              { id: 'transactions', label: 'Transactions', hint: 'All postings', icon: FileText },
+              { id: 'event_log', label: 'Event Log', hint: 'Audit stream', icon: Cpu },
+            ].map((mode) => {
+              const Icon = mode.icon;
+              const isActive = centreViewMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  onClick={() => setCentreViewMode(mode.id as any)}
+                  className={cn(
+                    'flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all',
+                    isActive
+                      ? 'bg-white text-slate-900 border-white shadow-md ring-2 ring-amber-400/50'
+                      : 'bg-white/10 text-indigo-200 border-white/10 hover:bg-white/20 hover:text-white'
+                  )}
+                >
+                  <Icon className={cn('h-4 w-4', isActive ? 'text-orange-600' : 'text-amber-400')} />
+                  <span className="font-black text-[11px] uppercase tracking-wide leading-tight">
+                    {mode.label}
+                  </span>
+                  <span className={cn('text-[9px] font-medium leading-tight', isActive ? 'text-slate-500' : 'text-indigo-300/80')}>
+                    {mode.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -1432,10 +1436,10 @@ export function FinancialManagementCentre() {
             </span>
             <div>
               <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                Instant Feature Finder &amp; Quick-Jump
+                Instant Feature Finder
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                No hidden options: Click any quick-jump chip or search to immediately navigate to any accounting tool, bridge, or slide.
+                No hidden options: search to jump straight to any accounting tool, bridge, or workspace.
               </p>
             </div>
           </div>
@@ -1502,36 +1506,6 @@ export function FinancialManagementCentre() {
             )}
           </div>
         )}
-
-        {/* Quick Jump Action Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          <span className="text-[10px] font-black uppercase text-slate-400 shrink-0 mr-1">
-            Quick Jump:
-          </span>
-          {[
-            { label: '⚡ 15 Workspaces', action: () => setCentreViewMode('workspaces') },
-            { label: '🛠️ All 5 Bridges Toolkit', action: () => setCentreViewMode('toolkit') },
-            { label: '📊 Budget Ceilings', action: () => { setCentreViewMode('toolkit'); } },
-            { label: '🤝 Advance Settlement', action: () => { setCentreViewMode('toolkit'); } },
-            { label: '👥 Salary Payroll JV', action: () => { setCentreViewMode('toolkit'); } },
-            { label: '🏦 Cheque & BRS', action: () => { setCentreViewMode('toolkit'); } },
-            { label: '🛡️ ₹5,000 Dual Approval', action: () => { setCentreViewMode('toolkit'); } },
-            { label: '🔄 ERP & Tally Sync', action: () => setCentreViewMode('erp_connector') },
-            { label: '🚨 Quarantine Desk', action: () => setCentreViewMode('exceptions') },
-            { label: '🗂️ COA Mapping', action: () => setCentreViewMode('mapping') },
-            { label: '⚖️ All Transactions', action: () => setCentreViewMode('transactions') },
-            { label: '🤖 Event Log', action: () => setCentreViewMode('event_log') },
-            { label: '➕ Record Entry', action: () => setIsRecordModalOpen(true) },
-          ].map((chip, idx) => (
-            <button
-              key={idx}
-              onClick={chip.action}
-              className="px-2.5 py-1 rounded-xl border border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-900 font-bold text-[11px] transition-all shrink-0 flex items-center gap-1 shadow-2xs"
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
       </section>
 
       {/* ── VIEW 1: ALL OPERATIONS & BRIDGES TOOLKIT ──────────────────────────── */}
@@ -1589,6 +1563,24 @@ export function FinancialManagementCentre() {
               ← Back to 15 Workspaces
             </Button>
           </div>
+          {/* Single, clearly-labelled entry point to the full Tally Import Centre */}
+          <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-orange-800">
+                Tally Import Gateway
+              </p>
+              <p className="text-[11px] text-orange-900/80 mt-0.5">
+                Open the dedicated Tally Import &amp; Live Gateway Centre for binary/XML/Excel import, ledger mapping, audit-safe rollback, and the live TallyPrime XML connection on port 9000.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/accounts/tally-integration"
+              className="h-9 px-4 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shrink-0 inline-flex items-center gap-1.5 shadow-sm"
+            >
+              Open Tally Import Centre <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
           <ErpTallyConnectorWizard onCancel={() => setCentreViewMode('workspaces')} />
         </div>
       )}

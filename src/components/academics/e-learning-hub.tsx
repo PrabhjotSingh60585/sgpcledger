@@ -57,6 +57,10 @@ import {
   Users,
   Target,
   Search,
+  Bookmark,
+  BookmarkCheck,
+  Pin,
+  PinOff,
 } from 'lucide-react';
 import {
   AcademicChapter,
@@ -189,6 +193,40 @@ export function ELearningChapterHub() {
     hours?: number;
     progress?: number;
   } | null>(null);
+  const [savedLearningLinks, setSavedLearningLinks] = useState<Array<{ id: string; title: string; className: string; subjectName: string; number: number; description?: string }>>([]);
+  const [lockedChapterIds, setLockedChapterIds] = useState<string[]>([]);
+  const [savedLearningStateLoaded, setSavedLearningStateLoaded] = useState(false);
+  const savedLinksStorageKey = `sgpc-elearning-saved-links:${currentUserProfile?.uid || currentUserProfile?.branchId || 'user'}`;
+
+  useEffect(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(savedLinksStorageKey) || '{"links":[],"locked":[]}');
+      setSavedLearningLinks(Array.isArray(parsed.links) ? parsed.links : []);
+      setLockedChapterIds(Array.isArray(parsed.locked) ? parsed.locked : []);
+    } catch {
+      setSavedLearningLinks([]);
+      setLockedChapterIds([]);
+    }
+    setSavedLearningStateLoaded(true);
+  }, [savedLinksStorageKey]);
+
+  useEffect(() => {
+    if (!savedLearningStateLoaded) return;
+    try {
+      localStorage.setItem(savedLinksStorageKey, JSON.stringify({ links: savedLearningLinks, locked: lockedChapterIds }));
+    } catch { /* Keep the workspace usable when browser storage is unavailable. */ }
+  }, [savedLinksStorageKey, savedLearningLinks, lockedChapterIds, savedLearningStateLoaded]);
+
+  const toggleSavedLearningLink = (chapter: { id: string; title: string; number: number; description?: string }) => {
+    const isSaved = savedLearningLinks.some(link => link.id === chapter.id && link.className === selectedClass && link.subjectName === selectedSubject);
+    setSavedLearningLinks(current => isSaved
+      ? current.filter(link => !(link.id === chapter.id && link.className === selectedClass && link.subjectName === selectedSubject))
+      : [{ id: chapter.id, title: chapter.title, number: chapter.number, description: chapter.description, className: selectedClass, subjectName: selectedSubject }, ...current]);
+  };
+
+  const toggleChapterLock = (chapterId: string) => setLockedChapterIds(current => current.includes(chapterId)
+    ? current.filter(id => id !== chapterId)
+    : [chapterId, ...current]);
 
   // Learning Groups & Remedial Class Ability States
   const [selectedGroupTier, setSelectedGroupTier] = useState<'All' | LearningGroupTier>('All');
@@ -298,6 +336,11 @@ export function ELearningChapterHub() {
       [ch.title, ch.punjabiTitle, ch.description].some(value => String(value || '').toLocaleLowerCase().includes(query))
     );
   }, [displayChapters, chapterSearch]);
+  const orderedFilteredChapters = useMemo(() => [...filteredChapters].sort((a, b) => {
+    const aLocked = lockedChapterIds.includes(a.id) ? 1 : 0;
+    const bLocked = lockedChapterIds.includes(b.id) ? 1 : 0;
+    return bLocked - aLocked || a.number - b.number;
+  }), [filteredChapters, lockedChapterIds]);
 
   const isTeacherOrAdmin = currentUserProfile?.role === 'admin' || currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'staff' || !currentUserProfile?.role;
 
@@ -706,7 +749,24 @@ export function ELearningChapterHub() {
             </div>
           )}
 
-          {/* Chapter Cards Section */}
+            {savedLearningLinks.length > 0 && (
+              <Card className="rounded-2xl border-indigo-200 bg-indigo-50/60 dark:bg-indigo-950/20">
+                <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><BookmarkCheck className="h-4 w-4 text-indigo-600" />Saved learning links</CardTitle><CardDescription>Quick links saved in this browser profile. Pinned chapters stay at the top of the chapter list.</CardDescription></CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                  {savedLearningLinks.map(link => (
+                    <Button key={`${link.className}-${link.subjectName}-${link.id}`} variant="outline" size="sm" className="max-w-full justify-start gap-2 rounded-xl bg-white dark:bg-slate-900" onClick={() => {
+                      setSelectedClass(link.className);
+                      setSelectedSubject(link.subjectName);
+                      handleOpenChapter({ id: link.id, number: link.number, title: link.title, description: link.description });
+                    }}>
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-indigo-600" /><span className="truncate">{link.className} · {link.subjectName} · Ch. {link.number}: {link.title}</span>
+                    </Button>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Chapter Cards Section */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -732,7 +792,7 @@ export function ELearningChapterHub() {
 
             {/* Responsive Chapter Card Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredChapters.map((ch) => (
+              {orderedFilteredChapters.map((ch) => (
                 <Card
                   key={ch.id}
                   className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md hover:border-indigo-400 dark:hover:border-indigo-500 transition-all flex flex-col justify-between overflow-hidden group cursor-pointer"
@@ -743,10 +803,10 @@ export function ELearningChapterHub() {
                       <Badge className="bg-indigo-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-lg">
                         Chapter {ch.number}
                       </Badge>
-                      <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-indigo-500" />
-                        {ch.hours} Planned Hours
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {lockedChapterIds.includes(ch.id) && <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-amber-800"><Pin className="h-3 w-3" />Pinned</Badge>}
+                        <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-indigo-500" />{ch.hours} Planned Hours</span>
+                      </div>
                     </div>
 
                     <div>
@@ -766,6 +826,16 @@ export function ELearningChapterHub() {
                   </CardHeader>
 
                   <CardContent className="p-5 pt-0 space-y-4">
+                    <div className="flex gap-2" onClick={event => event.stopPropagation()}>
+                      <Button type="button" variant="outline" size="sm" className="h-8 flex-1 rounded-lg text-[11px]" onClick={() => toggleSavedLearningLink(ch)}>
+                        {savedLearningLinks.some(link => link.id === ch.id && link.className === selectedClass && link.subjectName === selectedSubject) ? <BookmarkCheck className="mr-1.5 h-3.5 w-3.5" /> : <Bookmark className="mr-1.5 h-3.5 w-3.5" />}
+                        {savedLearningLinks.some(link => link.id === ch.id && link.className === selectedClass && link.subjectName === selectedSubject) ? 'Link saved' : 'Save link'}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg text-[11px]" onClick={() => toggleChapterLock(ch.id)} aria-label={lockedChapterIds.includes(ch.id) ? 'Unpin chapter' : 'Pin chapter to top'}>
+                        {lockedChapterIds.includes(ch.id) ? <PinOff className="mr-1.5 h-3.5 w-3.5" /> : <Pin className="mr-1.5 h-3.5 w-3.5" />}
+                        {lockedChapterIds.includes(ch.id) ? 'Unpin' : 'Pin'}
+                      </Button>
+                    </div>
                     {/* Progress Bar */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-bold">

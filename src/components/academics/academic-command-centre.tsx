@@ -64,6 +64,20 @@ export function AcademicCommandCentre() {
     router.replace(`/dashboard/academics?${params.toString()}`);
   };
 
+  // The Timetable Studio (Class / Teacher / Mapping / Availability / Suggestions /
+  // Substitution / Workload / Subjects) is ONE workspace that already owns its
+  // own view selector. It used to be mounted from five separate outer tabs,
+  // which stacked two navigation bars and produced duplicate entries, so any
+  // other entry point now resolves into that single studio tab.
+  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'substitution', 'reports', 'settings'];
+  const activeTopTab = TIMETABLE_STUDIO_TABS.includes(activeTab) ? 'studio' : activeTab;
+  const studioInitialTab =
+    activeTab === 'mapping' ? 'mapping'
+      : activeTab === 'substitution' ? 'substitution'
+        : activeTab === 'settings' ? 'availability'
+          : activeTab === 'workload' || activeTab === 'reports' ? 'workload'
+            : 'class';
+
   // Branch filter
   const isExecutiveOrAdmin = ['executive', 'superadmin', 'admin'].includes(currentUserRole);
   const defaultBranch = currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
@@ -153,7 +167,7 @@ export function AcademicCommandCentre() {
       </div>
 
       {/* Main Academic Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+      <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-auto w-max min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
             {[
@@ -161,16 +175,10 @@ export function AcademicCommandCentre() {
               { value: 'students', label: 'Students & Admissions', icon: Users },
               { value: 'classes', label: 'Classes & Sections', icon: Layers },
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap },
-              { value: 'timetable-editor', label: 'Timetable & Periods', icon: CalendarDays },
-              { value: 'mapping', label: 'Teacher and Subject Mapping', icon: BookOpen },
-              { value: 'workload', label: 'Teaching Workload', icon: Target },
-              { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, badge: absentTeachersToday.length },
-              { value: 'reports', label: 'Academic Reports', icon: FileText },
-              { value: 'settings', label: 'Setup & Rules', icon: Settings },
+              { value: 'studio', label: 'Timetable & Workload Studio', icon: CalendarDays },
             ].map(tab => (
               <TabsTrigger key={tab.value} value={tab.value} className="flex shrink-0 items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm">
                 <tab.icon className="h-3.5 w-3.5" /><span>{tab.label}</span>
-                {'badge' in tab && tab.badge ? <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">{tab.badge}</span> : null}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -363,34 +371,9 @@ export function AcademicCommandCentre() {
           <ClassManagementHub />
         </TabsContent>
 
-        {/* 3. TEACHER–SUBJECT MAPPING TAB */}
-        <TabsContent value="mapping" className="space-y-6 m-0">
-          <TimetableHub initialTab="mapping" />
-        </TabsContent>
-
-        {/* 4. TEACHING WORKLOAD TAB */}
-        <TabsContent value="workload" className="space-y-6 m-0">
-          <TimetableHub initialTab="workload" />
-        </TabsContent>
-
-        {/* 5. TIMETABLE & PERIODS TAB */}
-        <TabsContent value="timetable-editor" className="space-y-6 m-0">
-          <TimetableHub initialTab="class" />
-        </TabsContent>
-
-        {/* 6. SUBSTITUTION & RELIEF TAB */}
-        <TabsContent value="substitution" className="space-y-6 m-0">
-          <TimetableHub initialTab="substitution" />
-        </TabsContent>
-
-        {/* 7. ACADEMIC REPORTS TAB */}
-        <TabsContent value="reports" className="space-y-6 m-0">
-          <TimetableHub initialTab="workload" />
-        </TabsContent>
-
-        {/* 8. ACADEMIC SETTINGS TAB */}
-        <TabsContent value="settings" className="space-y-6 m-0">
-          <TimetableHub initialTab="availability" />
+        {/* TIMETABLE, MAPPING, WORKLOAD, SUBSTITUTION & REPORTS — ONE STUDIO */}
+        <TabsContent value="studio" className="space-y-6 m-0">
+          <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
         </TabsContent>
       </Tabs>
     </div>

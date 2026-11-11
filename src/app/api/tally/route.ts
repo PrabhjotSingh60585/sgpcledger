@@ -167,7 +167,7 @@ export async function POST(req: NextRequest) {
     } else if (!requestedBranchId) return NextResponse.json({ success: false, error: 'Select a branch before using the Tally gateway.' }, { status: 400 });
     const permittedPort = Number(process.env.TALLY_PORT || 9000);
     if (parsedPort !== permittedPort) return NextResponse.json({ success: false, error: 'The requested Tally port is not permitted.' }, { status: 403 });
-    if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
+    if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query', 'push'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
 
     // Phase 1 SSRF & Host Whitelist Protection
     if (!isAllowedTallyHost(cleanHost)) {

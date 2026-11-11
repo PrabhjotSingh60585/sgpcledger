@@ -29,11 +29,14 @@ import {
   TicketPercent, 
   Landmark, 
   ShieldCheck,
-  Loader2
+  Loader2,
+  CalendarDays,
 } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+
+const FEE_MONTHS = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
 
 interface OverrideStudentDetailsDialogProps {
   student: Student;
@@ -89,8 +92,11 @@ export function OverrideStudentDetailsDialog({
     // Transport & Fleet
     transportEnrolled: Boolean(student.transportEnrolled || (student.transportFare && student.transportFare > 0) || student.transportRouteId),
     transportRouteId: student.transportRouteId || '',
+    transportRouteNumber: student.transportRouteNumber || '',
     transportTripType: (student.transportTripType || 'Both Sides') as 'One Side' | 'Both Sides',
     transportFare: Number(student.transportFare) || 0,
+    monthlyFeeOverrides: student.monthlyFeeOverrides || {},
+    monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
     transportPickupPoint: student.transportPickupPoint || (student as any).pickUpPoint || '',
     transportVehicleNo: student.transportVehicleNo || (student as any).vehicleNo || '',
     transportDriverContact: student.transportDriverContact || (student as any).driverContact || '',
@@ -132,8 +138,11 @@ export function OverrideStudentDetailsDialog({
 
         transportEnrolled: Boolean(student.transportEnrolled || (student.transportFare && student.transportFare > 0) || student.transportRouteId),
         transportRouteId: student.transportRouteId || '',
+        transportRouteNumber: student.transportRouteNumber || '',
         transportTripType: (student.transportTripType || 'Both Sides') as 'One Side' | 'Both Sides',
         transportFare: Number(student.transportFare) || 0,
+        monthlyFeeOverrides: student.monthlyFeeOverrides || {},
+        monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
         transportPickupPoint: student.transportPickupPoint || (student as any).pickUpPoint || '',
         transportVehicleNo: student.transportVehicleNo || (student as any).vehicleNo || '',
         transportDriverContact: student.transportDriverContact || (student as any).driverContact || '',
@@ -172,6 +181,7 @@ export function OverrideStudentDetailsDialog({
       setFormData(prev => ({
         ...prev,
         transportRouteId: '',
+        transportRouteNumber: '',
         transportFare: 0,
         transportVehicleNo: '',
         transportDriverContact: '',
@@ -186,6 +196,7 @@ export function OverrideStudentDetailsDialog({
       setFormData(prev => ({
         ...prev,
         transportRouteId: matched.id,
+        transportRouteNumber: matched.routeNumber || '',
         transportFare: fare || 0,
         transportVehicleNo: matched.vehicleRegistration || prev.transportVehicleNo,
         transportDriverContact: matched.driverPhone || prev.transportDriverContact,
@@ -258,8 +269,11 @@ export function OverrideStudentDetailsDialog({
         transportEnrolled: formData.transportEnrolled,
         transportRouteId: formData.transportEnrolled ? (selectedRoute?.id || formData.transportRouteId || undefined) : undefined,
         transportRouteName: formData.transportEnrolled ? (selectedRoute?.routeName || undefined) : undefined,
+        transportRouteNumber: formData.transportEnrolled ? (selectedRoute?.routeNumber || formData.transportRouteNumber || undefined) : undefined,
         transportTripType: formData.transportEnrolled ? formData.transportTripType : undefined,
         transportFare: formData.transportEnrolled ? Number(formData.transportFare) : 0,
+        monthlyFeeOverrides: formData.monthlyFeeOverrides,
+        monthlyTransportFareOverrides: formData.monthlyTransportFareOverrides,
         transportPickupPoint: formData.transportEnrolled ? formData.transportPickupPoint.trim() : undefined,
         transportStop: formData.transportEnrolled ? formData.transportPickupPoint.trim() : undefined,
         transportVehicleNo: formData.transportEnrolled ? formData.transportVehicleNo.trim() : undefined,
@@ -300,7 +314,11 @@ export function OverrideStudentDetailsDialog({
               transportEnrolled: Boolean(student.transportEnrolled),
               transportRouteName: student.transportRouteName || null,
               transportMonthlyFare: (student as any).transportMonthlyFare || (student as any).transportFee || 0,
+              transportTripType: student.transportTripType || null,
+              transportRouteNumber: student.transportRouteNumber || null,
               transportPickupPoint: student.transportPickupPoint || null,
+              monthlyFeeOverrides: student.monthlyFeeOverrides || {},
+              monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
             },
             newDetails: {
               feeStructureId: updatedPayload.feeStructureId || null,
@@ -310,7 +328,11 @@ export function OverrideStudentDetailsDialog({
               transportEnrolled: Boolean(updatedPayload.transportEnrolled),
               transportRouteName: updatedPayload.transportRouteName || null,
               transportMonthlyFare: (updatedPayload as any).transportMonthlyFare || 0,
+              transportTripType: updatedPayload.transportTripType || null,
+              transportRouteNumber: updatedPayload.transportRouteNumber || null,
               transportPickupPoint: updatedPayload.transportPickupPoint || null,
+              monthlyFeeOverrides: updatedPayload.monthlyFeeOverrides || {},
+              monthlyTransportFareOverrides: updatedPayload.monthlyTransportFareOverrides || {},
             },
             summary: `Overrode fee structure (${updatedPayload.feeStructureName || 'Standard'}) & transport (${updatedPayload.transportEnrolled ? (updatedPayload.transportRouteName || 'Bus') + ' - ₹' + ((updatedPayload as any).transportMonthlyFare || 0) : 'Self Commute'}) for ${student.name} (${student.admissionNo}).`
           });
@@ -356,7 +378,7 @@ export function OverrideStudentDetailsDialog({
             size="sm" 
             className="h-8 rounded-xl font-bold bg-white text-slate-800 border-slate-300 hover:bg-slate-100 shadow-sm gap-1.5"
           >
-            <UserCog className="h-3.5 w-3.5 text-sky-600" />
+            <UserCog className="h-3.5 w-3.5 text-orange-600" />
             <span>Override Student</span>
           </Button>
         </DialogTrigger>
@@ -364,11 +386,11 @@ export function OverrideStudentDetailsDialog({
 
       <DialogContent className="sm:max-w-[1050px] max-h-[92vh] flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 shadow-2xl p-0 bg-white text-slate-900">
         {/* SGPC Institutional Header */}
-        <DialogHeader className="p-6 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white shrink-0 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-sky-500/10 rounded-full blur-2xl pointer-events-none" />
+        <DialogHeader className="p-6 bg-gradient-to-r from-slate-950 via-orange-950 to-slate-900 text-white shrink-0 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/15 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center justify-between relative z-10">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-sky-400 font-black uppercase tracking-[0.2em] text-[10px]">
+              <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[10px]">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 SGPC Institutional Record Control
               </div>
@@ -379,7 +401,7 @@ export function OverrideStudentDetailsDialog({
                 Live override demographic, academic, logistics, and individual transport concession parameters for <b>{student.name}</b> ({student.admissionNo}).
               </DialogDescription>
             </div>
-            <Badge className="bg-sky-500/20 text-sky-200 border-sky-400/30 font-mono text-xs px-3 py-1">
+            <Badge className="bg-orange-500/20 text-orange-200 border-orange-400/30 font-mono text-xs px-3 py-1">
               ID: {student.admissionNo}
             </Badge>
           </div>
@@ -391,9 +413,9 @@ export function OverrideStudentDetailsDialog({
               <TabsList className="bg-transparent h-auto p-0 gap-1 overflow-x-auto justify-start border-none">
                 <TabsTrigger
                   value="academic"
-                  className="rounded-t-xl rounded-b-none border-b-2 border-transparent data-[state=active]:border-sky-600 data-[state=active]:bg-white data-[state=active]:text-sky-950 font-black text-xs uppercase tracking-wider px-5 py-3 text-slate-600"
+                  className="rounded-t-xl rounded-b-none border-b-2 border-transparent data-[state=active]:border-orange-600 data-[state=active]:bg-white data-[state=active]:text-orange-950 font-black text-xs uppercase tracking-wider px-5 py-3 text-slate-600"
                 >
-                  <BookOpen className="mr-2 h-3.5 w-3.5 text-sky-600" />
+                  <BookOpen className="mr-2 h-3.5 w-3.5 text-orange-600" />
                   Academic & Identity
                 </TabsTrigger>
                 <TabsTrigger
@@ -426,6 +448,9 @@ export function OverrideStudentDetailsDialog({
                       Bus Discount
                     </Badge>
                   )}
+                </TabsTrigger>
+                <TabsTrigger value="monthly" className="rounded-t-xl rounded-b-none border-b-2 border-transparent data-[state=active]:border-orange-600 data-[state=active]:bg-white data-[state=active]:text-orange-950 font-black text-xs uppercase tracking-wider px-5 py-3 text-slate-600">
+                  <CalendarDays className="mr-2 h-3.5 w-3.5 text-orange-600" /> Month-by-Month Fees
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -692,7 +717,7 @@ export function OverrideStudentDetailsDialog({
                               <SelectItem value="none" className="italic text-slate-500">Custom / No Standard Route</SelectItem>
                               {transportRoutes?.map(r => (
                                 <SelectItem key={r.id} value={r.id} className="font-bold">
-                                  {r.routeName} • {r.ownershipType || 'Fleet'} (1-way: ₹{r.fareOneSide} | 2-way: ₹{r.fareTwoSide})
+                                  {r.routeNumber ? `Route ${r.routeNumber} · ` : ''}{r.routeName} · {r.source} → {r.destination} · {r.ownershipType || 'Fleet'} (one way: ₹{r.fareOneSide} | both ways: ₹{r.fareTwoSide})
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -726,16 +751,22 @@ export function OverrideStudentDetailsDialog({
                             className="h-10 bg-amber-50/60 border-amber-300 font-black text-amber-950 rounded-xl"
                             placeholder="Fare amount"
                           />
+                          <p className="text-[10px] text-amber-800">Auto-fills from the selected route and trip direction. You can adjust it here.</p>
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label className="text-[11px] font-black uppercase tracking-wider text-slate-600">Pickup Point / Bus Stop</Label>
-                          <Input
-                            value={formData.transportPickupPoint}
-                            onChange={e => setFormData(p => ({ ...p, transportPickupPoint: e.target.value }))}
-                            className="h-10 bg-slate-50 border-slate-200 font-bold text-slate-900 rounded-xl"
-                            placeholder="Bus stop / village corner"
-                          />
+                          <Label className="text-[11px] font-black uppercase tracking-wider text-slate-600">Route Number</Label>
+                          <Input readOnly={!!formData.transportRouteId} value={formData.transportRouteNumber} onChange={e => setFormData(p => ({ ...p, transportRouteNumber: e.target.value }))} className="h-10 bg-slate-50 border-slate-200 font-mono font-bold text-slate-900 rounded-xl" placeholder="Route / bus number" />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-[11px] font-black uppercase tracking-wider text-slate-600">Pickup Area / Bus Stop</Label>
+                          {(transportRoutes?.find(route => route.id === formData.transportRouteId)?.stops || []).length > 0 && <Select value={formData.transportPickupPoint && (transportRoutes?.find(route => route.id === formData.transportRouteId)?.stops || []).includes(formData.transportPickupPoint) ? formData.transportPickupPoint : 'custom'} onValueChange={value => setFormData(p => ({ ...p, transportPickupPoint: value === 'custom' ? '' : value }))}>
+                            <SelectTrigger className="h-10 bg-slate-50 border-slate-200 font-bold text-slate-900 rounded-xl"><SelectValue placeholder="Choose route stop" /></SelectTrigger>
+                            <SelectContent className="rounded-xl">{(transportRoutes?.find(route => route.id === formData.transportRouteId)?.stops || []).map(stop => <SelectItem key={stop} value={stop}>{stop}</SelectItem>)}<SelectItem value="custom">Other area…</SelectItem></SelectContent>
+                          </Select>}
+                          {(!(transportRoutes?.find(route => route.id === formData.transportRouteId)?.stops || []).length || !formData.transportPickupPoint || !(transportRoutes?.find(route => route.id === formData.transportRouteId)?.stops || []).includes(formData.transportPickupPoint)) && <Input value={formData.transportPickupPoint} onChange={e => setFormData(p => ({ ...p, transportPickupPoint: e.target.value }))} className="h-10 bg-slate-50 border-slate-200 font-bold text-slate-900 rounded-xl" placeholder="Village / area / bus stop" />}
+                          <p className="text-[10px] text-slate-500">Route area: {transportRoutes?.find(route => route.id === formData.transportRouteId) ? `${transportRoutes.find(route => route.id === formData.transportRouteId)?.source} to ${transportRoutes.find(route => route.id === formData.transportRouteId)?.destination}` : 'Choose a route first'}</p>
                         </div>
 
                         <div className="space-y-1.5">
@@ -909,6 +940,40 @@ export function OverrideStudentDetailsDialog({
                           </Select>
                         </div>
                       </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="monthly" className="m-0 space-y-5 animate-in fade-in duration-200">
+                    <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4">
+                      <h3 className="text-sm font-black text-orange-950">Monthly fee and transport overrides</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-orange-900">Set an individual amount for any month from April to March. Leave a field blank to use the assigned fee structure or the route fare. Transport amounts are auto-filled from the selected route and one-way / both-way choice when no month override is set.</p>
+                    </div>
+                    <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                      <table className="w-full min-w-[760px] text-sm">
+                        <thead className="bg-slate-900 text-white"><tr><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Month</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Monthly fee override (₹)</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Transport override (₹)</th><th className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider">Default transport fare</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {FEE_MONTHS.map(month => {
+                            const selectedRoute = transportRoutes?.find(route => route.id === formData.transportRouteId);
+                            const defaultTransport = selectedRoute
+                              ? (formData.transportTripType === 'One Side' ? selectedRoute.fareOneSide : selectedRoute.fareTwoSide)
+                              : formData.transportFare;
+                            return <tr key={month} className="hover:bg-orange-50/40">
+                              <td className="px-4 py-2.5 font-bold text-slate-800">{month}</td>
+                              <td className="px-4 py-2"><Input aria-label={`${month} monthly fee override`} type="number" min="0" value={formData.monthlyFeeOverrides[month] ?? ''} placeholder="Use class fee" onChange={event => setFormData(current => {
+                                const next = { ...current.monthlyFeeOverrides };
+                                if (event.target.value === '') delete next[month]; else next[month] = Math.max(0, Number(event.target.value) || 0);
+                                return { ...current, monthlyFeeOverrides: next };
+                              })} className="h-9 w-44 rounded-lg border-slate-200 font-bold focus-visible:ring-orange-500" /></td>
+                              <td className="px-4 py-2"><Input aria-label={`${month} transport fare override`} type="number" min="0" disabled={!formData.transportEnrolled} value={formData.monthlyTransportFareOverrides[month] ?? ''} placeholder={formData.transportEnrolled ? 'Use route fare' : 'No transport'} onChange={event => setFormData(current => {
+                                const next = { ...current.monthlyTransportFareOverrides };
+                                if (event.target.value === '') delete next[month]; else next[month] = Math.max(0, Number(event.target.value) || 0);
+                                return { ...current, monthlyTransportFareOverrides: next };
+                              })} className="h-9 w-44 rounded-lg border-slate-200 font-bold focus-visible:ring-orange-500" /></td>
+                              <td className="px-4 py-2 text-xs font-semibold text-slate-500">{formData.transportEnrolled ? `₹${Number(defaultTransport) || 0} · ${formData.transportTripType}` : 'Not assigned'}</td>
+                            </tr>;
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </TabsContent>
                 </div>

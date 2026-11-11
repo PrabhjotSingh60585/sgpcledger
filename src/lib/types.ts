@@ -1864,7 +1864,11 @@ export type Student = {
   transportVehicleId?: string;
   transportVehicleNo?: string;
   transportTripType?: 'One Side' | 'Both Sides';
+  transportRouteNumber?: string;
   transportFare?: number;
+  /** Student-specific month amount overrides, keyed by English month name. */
+  monthlyFeeOverrides?: Record<string, number>;
+  monthlyTransportFareOverrides?: Record<string, number>;
   transportPickupPoint?: string;
   transportStop?: string;
   emergencyContact?: string;

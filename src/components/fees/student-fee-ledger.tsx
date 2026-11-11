@@ -233,7 +233,7 @@ export function StudentFeeLedger({
   [userReceipts]);
 
   const [expandedReceiptId, setExpandedReceiptId] = React.useState<string | null>(null);
-  const [showReceiptHistory, setShowReceiptHistory] = React.useState(false);
+  const [showReceiptHistory, setShowReceiptHistory] = React.useState(true);
 
   const studentFeeStructure = React.useMemo(() => {
     if (!currentStudent || !feeStructures?.length) return null;
@@ -248,7 +248,8 @@ export function StudentFeeLedger({
     const remainingByHead = new Map<string, number[]>();
     const feePercent = currentStudent ? getAdmissionMonthFeePercent(currentStudent) : 100;
     const monthlyRows = MONTHS.map((month, monthIndex) => {
-      let due = 0;
+      let defaultDue = 0;
+      const monthHeadAmounts = new Map<string, number>();
       studentFeeStructure.heads.forEach(head => {
         const configuredAmount = Math.max(0, Number(head.monthlyAmounts?.[month]) || 0);
         const amount = monthIndex < admissionMonthWindow.startMonthIndex
@@ -259,11 +260,43 @@ export function StudentFeeLedger({
             admissionMonthWindow.adjustmentMonthIndex,
             feePercent,
           );
-        due += amount;
-        const buckets = remainingByHead.get(head.name) || Array(MONTHS.length).fill(0);
-        buckets[monthIndex] = amount;
-        remainingByHead.set(head.name, buckets);
+        defaultDue += amount;
+        monthHeadAmounts.set(head.name, amount);
       });
+      const override = currentStudent?.monthlyFeeOverrides?.[month];
+      let due = monthIndex < admissionMonthWindow.startMonthIndex ? 0 : (override === undefined ? defaultDue : Math.max(0, Number(override) || 0));
+      if (override !== undefined && defaultDue > 0) {
+        let allocated = 0;
+        const heads = [...monthHeadAmounts.entries()];
+        heads.forEach(([headName, amount], index) => {
+          const adjustedAmount = index === heads.length - 1 ? due - allocated : Math.round(due * amount / defaultDue);
+          monthHeadAmounts.set(headName, adjustedAmount);
+          allocated += adjustedAmount;
+        });
+      } else if (override !== undefined && due > 0 && monthIndex >= admissionMonthWindow.startMonthIndex && monthHeadAmounts.size > 0) {
+        monthHeadAmounts.set(monthHeadAmounts.keys().next().value as string, due);
+      }
+      monthHeadAmounts.forEach((amount, headName) => {
+        const buckets = remainingByHead.get(headName) || Array(MONTHS.length).fill(0);
+        buckets[monthIndex] = amount;
+        remainingByHead.set(headName, buckets);
+      });
+      if (currentStudent?.transportEnrolled || currentStudent?.transportRouteId || Number(currentStudent?.transportFare) > 0) {
+        const route = transportRoutes?.find(item => item.id === currentStudent?.transportRouteId);
+        const routeFare = currentStudent?.transportTripType === 'One Side' ? route?.fareOneSide : route?.fareTwoSide;
+        const fare = currentStudent?.monthlyTransportFareOverrides?.[month] !== undefined
+          ? Math.max(0, Number(currentStudent.monthlyTransportFareOverrides[month]) || 0)
+          : Number(currentStudent?.transportFare) || Number(routeFare) || 0;
+        const adjustedFare = monthIndex < admissionMonthWindow.startMonthIndex ? 0 : getAdmissionAdjustedMonthlyFee(fare, monthIndex, admissionMonthWindow.adjustmentMonthIndex, feePercent);
+        let netFare = adjustedFare;
+        if (currentStudent?.transportDiscountType === 'Percentage') netFare = Math.max(0, adjustedFare - Math.round(adjustedFare * Math.min(100, Math.max(0, Number(currentStudent.transportDiscountValue) || 0)) / 100));
+        if (currentStudent?.transportDiscountType === 'Fixed') netFare = Math.max(0, adjustedFare - Math.min(adjustedFare, Number(currentStudent.transportDiscountValue) || 0));
+        const transportName = `Transport Fee${currentStudent?.transportTripType ? ` (${currentStudent.transportTripType})` : ''}${currentStudent?.transportRouteName ? ` - ${currentStudent.transportRouteName}` : ''}`;
+        due += netFare;
+        const buckets = remainingByHead.get(transportName) || Array(MONTHS.length).fill(0);
+        buckets[monthIndex] = netFare;
+        remainingByHead.set(transportName, buckets);
+      }
       return { month, due, paid: 0, balance: due, beforeAdmission: monthIndex < admissionMonthWindow.startMonthIndex };
     });
     // Allocate itemised receipt payments to the oldest outstanding month for the same fee head.
@@ -287,7 +320,7 @@ export function StudentFeeLedger({
       });
     });
     return monthlyRows.map(row => ({ ...row, balance: Math.max(0, row.due - row.paid) }));
-  }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow]);
+  }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow, transportRoutes]);
 
 
   // Fetch institutional receipt prefix
@@ -403,19 +436,24 @@ export function StudentFeeLedger({
       });
       return;
     }
-    const headMap = new Map<string, number>();
-    structure.heads.forEach(head => {
-      const totalDue = monthsToCalculate.reduce((sum, month) => {
-        const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
-        const monthlyAmount = Number(head.monthlyAmounts?.[month]) || 0;
-        return sum + getAdmissionAdjustedMonthlyFee(
-          monthlyAmount,
-          monthIndex,
-          admissionWindow.adjustmentMonthIndex,
-          feePercent,
-        );
-      }, 0);
-      headMap.set(head.name, totalDue);
+    const headMap = new Map<string, number>(structure.heads.map(head => [head.name, 0]));
+    monthsToCalculate.forEach(month => {
+      const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+      const amounts = structure.heads.map(head => ({
+        name: head.name,
+        amount: getAdmissionAdjustedMonthlyFee(Number(head.monthlyAmounts?.[month]) || 0, monthIndex, admissionWindow.adjustmentMonthIndex, feePercent),
+      }));
+      const defaultTotal = amounts.reduce((sum, item) => sum + item.amount, 0);
+      const override = currentStudent.monthlyFeeOverrides?.[month];
+      const targetTotal = override === undefined ? defaultTotal : Math.max(0, Number(override) || 0);
+      let allocated = 0;
+      amounts.forEach((item, index) => {
+        const amount = override !== undefined && defaultTotal > 0
+          ? (index === amounts.length - 1 ? targetTotal - allocated : Math.round(targetTotal * item.amount / defaultTotal))
+          : override !== undefined && index === 0 ? targetTotal : item.amount;
+        headMap.set(item.name, (headMap.get(item.name) || 0) + amount);
+        allocated += amount;
+      });
     });
 
     // Reconcile paid receipts against standard heads
@@ -451,10 +489,15 @@ export function StudentFeeLedger({
         }
       }
 
+      const monthlyTransportFares = new Map<string, number>();
       grossTransportDemand = monthsToCalculate.reduce((sum, month) => {
         const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
+        const monthlyFare = currentStudent.monthlyTransportFareOverrides?.[month] !== undefined
+          ? Math.max(0, Number(currentStudent.monthlyTransportFareOverrides[month]) || 0)
+          : monthlyBaseRate;
+        monthlyTransportFares.set(month, monthlyFare);
         return sum + getAdmissionAdjustedMonthlyFee(
-          monthlyBaseRate,
+          monthlyFare,
           monthIndex,
           admissionWindow.adjustmentMonthIndex,
           feePercent,
@@ -499,7 +542,7 @@ export function StudentFeeLedger({
         transportConcessionTotal = monthsToCalculate.reduce((sum, month) => {
           const monthIndex = FISCAL_MONTHS.indexOf(month as (typeof FISCAL_MONTHS)[number]);
           const monthlyDue = getAdmissionAdjustedMonthlyFee(
-            monthlyBaseRate,
+            monthlyTransportFares.get(month) || 0,
             monthIndex,
             admissionWindow.adjustmentMonthIndex,
             feePercent,
@@ -1248,7 +1291,7 @@ export function StudentFeeLedger({
               <button type="button" onClick={() => setShowReceiptHistory(value => !value)} className="flex items-center gap-2 text-left hover:opacity-90">
                 <Receipt className="h-4 w-4 text-sky-400" />
                 <span className="text-xs font-black text-white uppercase tracking-wider">Payment History</span>
-                <span className="text-[10px] text-slate-300 underline">{showReceiptHistory ? 'Hide details' : 'Open history'}</span>
+                <span className="text-[10px] text-slate-300 underline">{showReceiptHistory ? 'History visible' : 'Show history'}</span>
               </button>
               <div className="flex items-center gap-2">
                 <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-bold">
@@ -1397,6 +1440,12 @@ export function StudentFeeLedger({
                 {feeHeads.filter(h => h.selected).length} Active Heads
               </Badge>
             </CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-sky-50/70 px-4 py-2.5">
+              <p className="text-xs font-semibold text-slate-600">Record a payment against the selected assessment.</p>
+              <Button type="button" size="sm" onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className="rounded-lg gap-2">
+                <CreditCard className="h-4 w-4" /> Collect payment
+              </Button>
+            </div>
             <CardContent className="p-0 text-slate-900">
               <Table>
                 <TableHeader className="bg-slate-50 border-b border-slate-200">
@@ -1462,7 +1511,7 @@ export function StudentFeeLedger({
 
         {/* Settlement Gateway / Receipt Creation */}
         <div className="space-y-4">
-          <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
+          <Card id="fee-settlement-gateway" className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white scroll-mt-24">
             <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-sky-400" />
