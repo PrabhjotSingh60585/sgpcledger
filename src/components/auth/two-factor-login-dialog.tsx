@@ -153,8 +153,10 @@ export function TwoFactorLoginDialog({
       // Mark the session as 2FA verified in sessionStorage
       setSession2FaVerified(user.uid, config.email);
 
-      // Refresh claims in background (non-blocking)
-      user.getIdTokenResult(true).catch(() => {});
+      // The server just attached twoFactorVerifiedAt to this sign-in. Wait for
+      // Firebase to mint the refreshed token before closing the dialog so the
+      // next protected accounting/banking request cannot race with the old one.
+      await user.getIdTokenResult(true);
 
       toast({
         title: '2-Step Verification Passed ✅',

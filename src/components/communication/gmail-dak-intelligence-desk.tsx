@@ -98,12 +98,14 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
         const account = (accountData.accounts || []).find((item: any) => item.status === 'Connected' && (item.purpose === 'both' || item.purpose === 'banking'));
         if (!account) throw new Error('Connect a Gmail account for Banking or Banking + Communication. Reading Dak requires Gmail read access; a Communication-only connection cannot read mail.');
         setConnectionId(account.id);
-        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate, attachmentsOnly }) });
+        // The attachment checkbox is a list filter, not an import rule. Keep
+        // all approved correspondence as Dak records, including email-only letters.
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId: account.id, direction, startDate, endDate, attachmentsOnly: false }) });
         const json = await response.json();
         if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
         toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
       } else {
-        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId, direction, startDate, endDate, attachmentsOnly }) });
+        const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'sync', branchId, connectionId, direction, startDate, endDate, attachmentsOnly: false }) });
         const json = await response.json();
         if (!response.ok || !json.success) throw new Error(json.error || json.message || 'Dak sync failed.');
         toast({ title: 'Gmail Dak sync completed', description: json.message + ' Imported: ' + json.imported + ', duplicates: ' + json.duplicates + ', skipped: ' + json.skipped + '.' });
@@ -248,7 +250,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
           </Button>
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 className="h-4 w-4 animate-spin"/> : 'Refresh list'}</Button>
         </div>
-        {visible.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading correspondence…' : 'No Gmail Dak records in this date range. Sync an authorised mailbox to begin.'}</div> : (
+        {visible.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading correspondence…' : records.length > 0 && attachmentsOnly ? 'Records exist, but none have attachments. Turn off “Only mail with attachments” to view email-only correspondence.' : records.length > 0 && filter !== 'ALL' ? 'No records match this category or status. Choose “All categories and status” to view the full Dak list.' : 'No Gmail Dak records in this date range. Sync an authorised mailbox to begin.'}</div> : (
           <div className="space-y-3">
             {visible.map(record => (
               <div key={record.id} className="rounded-lg border p-4 space-y-3">
