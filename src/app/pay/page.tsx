@@ -34,8 +34,10 @@ function FeePortalLookupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   
-  const initialBranchId = searchParams?.get('branchId') || '';
-  const initialSchoolName = searchParams?.get('school') || '';
+  // Public homepage and directory links use ?branch= / ?schoolName=, so accept
+  // both spellings instead of silently dropping the selected institution.
+  const initialBranchId = searchParams?.get('branchId') || searchParams?.get('branch') || '';
+  const initialSchoolName = searchParams?.get('school') || searchParams?.get('schoolName') || '';
 
   const [schools, setSchools] = useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
   const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
@@ -63,7 +65,7 @@ function FeePortalLookupContent() {
 
   const selectedSchool = useMemo(() => {
     if (selectedBranchId) {
-      return schools.find(s => s.branchId === selectedBranchId) || null;
+      return schools.find(s => s.branchId === selectedBranchId || s.id === selectedBranchId) || null;
     }
     if (initialSchoolName) {
       return schools.find(s => s.name.toLowerCase().includes(initialSchoolName.toLowerCase())) || null;

@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
+import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt, FeeDiscount } from '@/lib/types';
 import { FISCAL_MONTHS, buildStudentFeeReport } from '@/lib/student-fee-report';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
@@ -101,6 +101,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [paymentMode, setPaymentMode] = useState<'full' | 'custom'>('full');
   const [selectedFeeHeadIds, setSelectedFeeHeadIds] = useState<string[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
+  const [feeDiscounts, setFeeDiscounts] = useState<FeeDiscount[]>([]);
   const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
   const [onlinePayments, setOnlinePayments] = useState<OnlineFeePayment[]>([]);
   const [feeDataLoaded, setFeeDataLoaded] = useState(false);
@@ -154,6 +155,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         if (ledger.studentClassName && !st.className && !st.currentClass) st.className = String(ledger.studentClassName);
         setStudent(st);
         setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
+        setFeeDiscounts(Array.isArray(ledger.feeDiscounts) ? ledger.feeDiscounts as FeeDiscount[] : []);
         setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
         setOnlinePayments(Array.isArray(ledger.onlinePayments) ? ledger.onlinePayments as OnlineFeePayment[] : []);
         setFeeDataLoaded(true);
@@ -333,10 +335,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
   const eligibleReceipts = feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified'));
   const selectedPeriodFeeReport = student && feeStructures.length
-    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: tillMonthIndex + 1 })
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, feeDiscounts, monthsElapsed: tillMonthIndex + 1 })
     : null;
   const annualFeeReport = student && feeStructures.length
-    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: 12 })
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, feeDiscounts, monthsElapsed: 12 })
     : null;
   // Full Fee means the complete fiscal-year balance; Custom Amount uses the selected period.
   const computedFeeReport = paymentMode === 'full' ? annualFeeReport : selectedPeriodFeeReport;
@@ -1120,6 +1122,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     student,
                     studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
                     feeStructures,
+                    feeDiscounts,
                     monthsElapsed: idx + 1,
                   }) : null;
                   if (report?.hasFeeStructure) {
@@ -1190,16 +1193,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <span className="text-slate-700">Total fee due</span>
                   <span className="text-slate-950 dark:text-white font-black">{INR(computedFeeReport.totalDue)}</span>
                 </div>
-                {student?.discountName && Number(student.discountValue) > 0 && (
-                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
-                    <span className="text-emerald-800">Discount — {student.discountName} ({student.discountType === 'Percentage' ? student.discountValue + '%' : INR(Number(student.discountValue))})</span>
-                    <span className="font-bold text-emerald-800">Applied</span>
+                {Number(computedFeeReport.approvedDiscount) > 0 && (
+                  <div className="space-y-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-emerald-800">Discount — {computedFeeReport.discountLabel || student?.discountName || 'Approved concession'}</span>
+                      <span className="font-black text-emerald-800">−{INR(Number(computedFeeReport.approvedDiscount))}</span>
+                    </div>
+                    {Number(computedFeeReport.tuitionDiscount) > 0 && (
+                      <p className="text-[10px] font-bold text-emerald-800">Fee concession: {INR(Number(computedFeeReport.tuitionDiscount))}</p>
+                    )}
+                    {Number(computedFeeReport.transportDiscount) > 0 && (
+                      <p className="text-[10px] font-bold text-emerald-800">Transport concession: {INR(Number(computedFeeReport.transportDiscount))}</p>
+                    )}
                   </div>
                 )}
-                {!student?.discountName && computedFeeReport.discountLabel && (
-                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
-                    <span className="text-emerald-800">Discount — {computedFeeReport.discountLabel}</span>
-                    <span className="font-bold text-emerald-800">Assigned</span>
+                {Number(computedFeeReport.approvedDiscount) > 0 && (
+                  <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs font-black">
+                    <span className="text-slate-700">Total after discount (before payments)</span>
+                    <span className="text-emerald-700">{INR(Math.max(0, computedFeeReport.grossDues - computedFeeReport.approvedDiscount + computedFeeReport.effectiveFine))}</span>
                   </div>
                 )}
                 <p className="text-[10px] text-slate-500">Only configured fee heads and recorded discount details are shown. Any fine appears only when a fine amount is available in the fee calculation.</p>

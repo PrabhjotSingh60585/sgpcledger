@@ -21,7 +21,9 @@ export interface SgpcSchoolDirectoryItem {
 }
 
 export function isSchoolPortalActive(school: SgpcSchoolDirectoryItem | null | undefined): boolean {
-  return Boolean(school && school.branchId && school.branchId.trim().length > 0 && school.hasActiveFeePortal);
+  // A registered branch ID is sufficient. Rows saved before the flag existed
+  // omit hasActiveFeePortal, which used to hide the live fee portal.
+  return Boolean(school && school.branchId && school.branchId.trim().length > 0 && school.hasActiveFeePortal !== false);
 }
 
 export const SGPC_SCHOOLS_DIRECTORY: SgpcSchoolDirectoryItem[] = [

@@ -75,6 +75,8 @@ export default function StudentParentPortalPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'academic'>('overview');
+  const [activeService, setActiveService] = useState<'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'attendance' | 'learning' | 'academic' | 'certificate' | null>(null);
+  const [studentServiceData, setStudentServiceData] = useState<{ loading: boolean; error: string; records: any[] }>({ loading: false, error: '', records: [] });
   const [academicRecords, setAcademicRecords] = useState<{ results: any[]; progression: any[]; loading: boolean; error: string }>({ results: [], progression: [], loading: false, error: '' });
   const [feeDateFrom, setFeeDateFrom] = useState('');
   const [feeDateTo, setFeeDateTo] = useState('');
@@ -230,6 +232,52 @@ export default function StudentParentPortalPage() {
     loadAcademicRecords();
     return () => { cancelled = true; };
   }, [activeTab, user, currentStudent?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadService = async () => {
+      if (!activeService || !currentStudent || !user) return;
+      setStudentServiceData({ loading: true, error: '', records: [] });
+      try {
+        const token = await user.getIdToken();
+        const request = async (url: string) => {
+          const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load this student service.');
+          return payload.records || [];
+        };
+        let records: any[] = [];
+        if (activeService === 'diary') {
+          records = await request(`/api/academics/workflow?module=diary&studentId=${encodeURIComponent(currentStudent.id)}`);
+        } else if (activeService === 'learning') {
+          const [assignments, materials] = await Promise.all([
+            request(`/api/academics/workflow?module=assignments&studentId=${encodeURIComponent(currentStudent.id)}`),
+            request(`/api/academics/workflow?module=materials&studentId=${encodeURIComponent(currentStudent.id)}`),
+          ]);
+          records = [...assignments.map((item: any) => ({ ...item, _kind: 'assignment' })), ...materials.map((item: any) => ({ ...item, _kind: 'material' }))];
+        } else if (activeService === 'academic') {
+          setActiveService(null);
+          setActiveTab('academic');
+          return;
+        } else {
+          const response = await fetch('/api/auth/student-access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'student-dashboard-service', service: activeService, studentId: currentStudent.id }),
+            cache: 'no-store',
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load this student service.');
+          records = payload.records || [];
+        }
+        if (!cancelled) setStudentServiceData({ loading: false, error: '', records });
+      } catch (error: any) {
+        if (!cancelled) setStudentServiceData({ loading: false, error: error?.message || 'Unable to load this student service.', records: [] });
+      }
+    };
+    loadService();
+    return () => { cancelled = true; };
+  }, [activeService, currentStudent?.id, user]);
   // Class fee info for current student
   const studentClass = useMemo(() => {
     if (!currentStudent || !classFees) return null;
@@ -759,7 +807,7 @@ export default function StudentParentPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {/* Timetable card */}
-              <Link href="/dashboard/timetable?tab=class" className="block group">
+              <Link href="/dashboard/timetable?tab=class" onClick={(event) => { event.preventDefault(); setActiveService('timetable'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-blue-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="h-10 w-10 rounded-xl bg-blue-500/15 border border-blue-500/25 flex items-center justify-center text-blue-600">
@@ -780,7 +828,7 @@ export default function StudentParentPortalPage() {
               </Link>
 
               {/* Digital Diary */}
-              <Link href="/dashboard/digital-diary" className="block group">
+              <Link href="/dashboard/digital-diary" onClick={(event) => { event.preventDefault(); setActiveService('diary'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600">
@@ -801,7 +849,7 @@ export default function StudentParentPortalPage() {
               </Link>
 
               {/* Student ID Card */}
-              <Link href="/dashboard/id-cards" className="block group">
+              <Link href="/dashboard/id-cards" onClick={(event) => { event.preventDefault(); setActiveService('id_card'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="h-10 w-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600">
@@ -822,7 +870,7 @@ export default function StudentParentPortalPage() {
               </Link>
 
               {/* Bus Pass */}
-              <Link href="/dashboard/bus-pass" className="block group">
+              <Link href="/dashboard/bus-pass" onClick={(event) => { event.preventDefault(); setActiveService('bus_pass'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600">
@@ -843,26 +891,32 @@ export default function StudentParentPortalPage() {
               </Link>
 
               {/* Attendance, assessments and learning resources */}
-              <Link href="/dashboard/attendance" className="block group">
+              <Link href="/dashboard/attendance" onClick={(event) => { event.preventDefault(); setActiveService('attendance'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-rose-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-600"><Calendar className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white">Attendance</h3><p className="text-xs text-muted-foreground">Review attendance and absence records.</p></div>
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-rose-600"><span>View Attendance</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </Link>
-              <Link href="/dashboard/student-ranking" className="block group">
+              <Link href="/dashboard/e-learning" onClick={(event) => { event.preventDefault(); setActiveService('learning'); }} className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-cyan-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-cyan-500/15 border border-cyan-500/25 flex items-center justify-center text-cyan-600"><BookOpen className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white">E-learning Resources</h3><p className="text-xs text-muted-foreground">Open published class materials and assignments.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-cyan-600"><span>View Learning Work</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </Link>
+              <Link href="/dashboard/student-ranking" onClick={(event) => { event.preventDefault(); setActiveService('academic'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600"><Award className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white">Academic Progress</h3><p className="text-xs text-muted-foreground">Explore available rankings and progress records.</p></div>
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600"><span>View Progress</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </Link>
-              <button type="button" onClick={() => setActiveTab('academic')} className="block w-full text-left group">
+              <button type="button" onClick={() => { setActiveService(null); setActiveTab('academic'); }} className="block w-full text-left group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600"><BookOpen className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 transition-colors">Class Academics</h3><p className="text-xs text-muted-foreground">View published subject results, assessments and class progression.</p></div>
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600"><span>View Class Academics</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </button>
               {/* Certificates */}
-              <Link href="/dashboard/certificates?tab=manage" className="block group">
+              <Link href="/dashboard/certificates?tab=manage" onClick={(event) => { event.preventDefault(); setActiveService('certificate'); }} className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="h-10 w-10 rounded-xl bg-purple-500/15 border border-purple-500/25 flex items-center justify-center text-purple-600">
@@ -882,6 +936,47 @@ export default function StudentParentPortalPage() {
                 </Card>
               </Link>
             </div>
+            {activeService && activeService !== 'academic' && (
+              <Card className="rounded-2xl border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 overflow-hidden">
+                <CardHeader className="flex flex-row items-center justify-between gap-3 border-b bg-indigo-50/70 dark:bg-indigo-950/30">
+                  <div>
+                    <CardTitle className="text-base">{{ timetable: 'Class Timetable', diary: 'Digital Diary & Homework', id_card: 'Student ID Card', bus_pass: 'Transit Bus Pass', attendance: 'Attendance', learning: 'E-learning Resources', certificate: 'Certificates' }[activeService]}</CardTitle>
+                    <CardDescription>Student records for {currentStudent.name} · {currentStudent.className || currentStudent.currentClass || 'Class not assigned'} {currentStudent.section || ''}</CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setActiveService(null)}>Close</Button>
+                </CardHeader>
+                <CardContent className="space-y-3 p-4 md:p-6">
+                  {studentServiceData.loading && <p className="text-sm text-muted-foreground">Loading your records…</p>}
+                  {studentServiceData.error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{studentServiceData.error}</p>}
+                  {!studentServiceData.loading && !studentServiceData.error && studentServiceData.records.length === 0 && (
+                    <div className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+                      {activeService === 'bus_pass' && (currentStudent.transportEnrolled || currentStudent.transportRouteId) ? (
+                        <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                          <p className="font-bold">Transport is assigned to your account.</p>
+                          <p>Route: {transportRoutes.find((route) => route.id === currentStudent.transportRouteId)?.routeName || currentStudent.transportRouteId || 'Assigned'}</p>
+                          <p>Trip: {currentStudent.transportTripType || 'As assigned'} · Monthly fare: {currencyFormatter.format(feeFinancials.transportFare)}</p>
+                        </div>
+                      ) : 'No published records are available for this service yet.'}
+                    </div>
+                  )}
+                  {!studentServiceData.loading && !studentServiceData.error && studentServiceData.records.map((record: any, index: number) => (
+                    <div key={record.id || `${activeService}-${index}`} className="rounded-xl border p-3">
+                      {activeService === 'timetable' ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{record.day || record.weekday || 'Class'} · {record.periodName || `Period ${record.periodNumber || index + 1}`}</p><p className="text-sm text-muted-foreground">{record.subject || 'Subject not set'}{record.teacherName ? ` · ${record.teacherName}` : ''}{record.roomNumber ? ` · Room ${record.roomNumber}` : ''}</p></div><Badge variant="outline">{record.startTime || '—'}–{record.endTime || '—'}</Badge></div>
+                      ) : activeService === 'attendance' ? (
+                        <div className="flex flex-wrap justify-between gap-2"><div><p className="font-bold">{formatDateStr(record.date || record.attendanceDate || record.createdAt)}</p><p className="text-sm text-muted-foreground">{record.remarks || record.note || ''}</p></div><Badge>{record.status || record.attendanceStatus || 'Recorded'}</Badge></div>
+                      ) : activeService === 'diary' ? (
+                        <div><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{record.subject || 'Class update'} · {record.date || ''}</p><Badge variant="outline">{record.class || record.className || ''}</Badge></div><p className="mt-2 text-sm">{record.topicCovered || record.description || ''}</p><p className="mt-1 text-sm text-muted-foreground"><b>Homework:</b> {record.homeworkAssigned || 'No homework assigned'}</p></div>
+                      ) : activeService === 'learning' ? (
+                        <div><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{record.title || record.name || record.chapterTitle || (record._kind === 'material' ? 'Learning material' : 'Assignment')}</p><Badge variant="outline">{record._kind === 'material' ? 'Material' : 'Assignment'}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{record.instructions || record.description || record.subjectName || ''}</p>{record.dueAt && <p className="mt-2 text-xs">Due {formatDateStr(record.dueAt)}</p>}{record.url && <a className="mt-2 inline-flex text-sm font-semibold text-indigo-600 underline" href={record.url} target="_blank" rel="noreferrer">Open learning resource</a>}</div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{record.certificateType || record.cardType || record.passType || record.title || 'Official student record'}</p><p className="text-sm text-muted-foreground">{record.certificateNumber || record.cardNumber || record.routeName || record.issuedAt || record.createdAt || ''}</p></div>{(record.url || record.fileUrl || record.downloadUrl) && <Button asChild size="sm" variant="outline"><a href={record.url || record.fileUrl || record.downloadUrl} target="_blank" rel="noreferrer"><Download className="mr-2 h-4 w-4" />Open / Download</a></Button>}</div>
+                      )}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
           </div>
 
 
