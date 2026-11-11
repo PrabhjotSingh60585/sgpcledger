@@ -24,8 +24,6 @@ import type { OnlineFeePayment, Student } from '@/lib/types';
 import type { PosDevice } from '@/lib/pos-types';
 import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 import { BranchGatewayConfigDialog } from './branch-gateway-config-dialog';
-import { PhonePeGatewaySetup } from './phonepe-gateway-setup';
-import { CashfreeGatewaySetup } from './cashfree-gateway-setup';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -65,7 +63,6 @@ export function OnlinePaymentPortal({
   const [razorpayKeySecret, setRazorpayKeySecret] = useState('');
   const [razorpayEnabled, setRazorpayEnabled] = useState(true);
   const [isTestMode, setIsTestMode] = useState(true);
-  const [phonePeConfigured, setPhonePeConfigured] = useState(false);
   const [isSavingRazorpay, setIsSavingRazorpay] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
 
@@ -90,7 +87,7 @@ export function OnlinePaymentPortal({
   const [copied, setCopied] = useState<string | null>(null);
 
   // Filter states
-  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi' | 'phonepe' | 'cashfree'>('all');
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'coupi'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -170,23 +167,13 @@ export function OnlinePaymentPortal({
     }
   }, [branchId]);
 
-  const loadPhonePeConfig = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/phonepe/config?branchId=${encodeURIComponent(branchId || '')}`, { cache: 'no-store' });
-      if (response.ok) {
-        const data = await response.json();
-        setPhonePeConfigured(data.enabled === true);
-      }
-    } catch (_) {}
-  }, [branchId]);
 
 
   useEffect(() => {
     loadBranchGatewayConfig();
     loadRazorpayConfig();
     loadCoupiConfig();
-    loadPhonePeConfig();
-  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig, loadPhonePeConfig]);
+  }, [loadBranchGatewayConfig, loadRazorpayConfig, loadCoupiConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
@@ -556,7 +543,6 @@ export function OnlinePaymentPortal({
     return payments.filter(p => {
       if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
       if (selectedGateway === 'coupi' && p.gateway !== 'coupi') return false;
-      if (selectedGateway === 'phonepe' && p.gateway !== 'phonepe') return false;
       if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
       if (selectedClass !== 'all' && (p.className || '').trim() !== selectedClass) return false;
       const paymentDate = new Date(p.createdAt);
@@ -570,9 +556,8 @@ export function OnlinePaymentPortal({
     const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
     const razorpayTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'razorpay').reduce((sum, p) => sum + p.amount, 0);
     const coupiTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'coupi').reduce((sum, p) => sum + p.amount, 0);
-    const phonepeTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'phonepe').reduce((sum, p) => sum + p.amount, 0);
     const pendingCount = payments.filter(p => p.status === 'pending').length;
-    return { totalCollected, razorpayTotal, coupiTotal, phonepeTotal, pendingCount };
+    return { totalCollected, razorpayTotal, coupiTotal, pendingCount };
   }, [payments]);
 
   return (
@@ -620,13 +605,6 @@ export function OnlinePaymentPortal({
             <p className="text-[10px] text-emerald-600 font-bold mt-1">Verified online receipts</p>
           </CardContent>
         </Card>
-        <Card className="rounded-2xl border-violet-200 bg-white shadow-sm">
-          <CardContent className="p-5">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5"><Sparkles className="h-3 w-3 text-violet-600" />PhonePe Volume</p>
-            <p className="text-2xl font-black text-violet-700 tracking-tight mt-1">{INR(stats.phonepeTotal)}</p>
-            <p className="text-[10px] text-slate-500 font-medium mt-1">Provider verified fee receipts</p>
-          </CardContent>
-        </Card>
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -654,9 +632,6 @@ export function OnlinePaymentPortal({
               </Badge>
               <Badge className={razorpayKeyId ? "bg-orange-100 text-orange-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
                 Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Disabled)'}
-              </Badge>
-              <Badge className={phonePeConfigured ? "bg-violet-100 text-violet-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
-                PhonePe {phonePeConfigured ? '(Connected)' : '(Disabled)'}
               </Badge>
             </div>
           </CardContent>
@@ -701,11 +676,9 @@ export function OnlinePaymentPortal({
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue="coupi" onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
-                <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
-                  <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
-                  <TabsTrigger value="cashfree" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">Cashfree</TabsTrigger>
                   <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-indigo-700">POS Setup</TabsTrigger>
                 </TabsList>
 
@@ -1001,13 +974,7 @@ export function OnlinePaymentPortal({
                   </Button>
                 </TabsContent>
 
-                <TabsContent value="phonepe" className="space-y-4 m-0 focus-visible:ring-0">
-                  <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
-                </TabsContent>
 
-                <TabsContent value="cashfree" className="space-y-4 m-0 focus-visible:ring-0">
-                  <CashfreeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
-                </TabsContent>
 
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
                   <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
@@ -1047,6 +1014,7 @@ export function OnlinePaymentPortal({
                           <option value="bank_edc">Bank EDC Terminal (HDFC / SBI / ICICI)</option>
                           <option value="sunmi">Sunmi Smart POS (V2 / P2 Pro)</option>
                           <option value="standard">Standard Counter / Web Terminal</option>
+                          <option value="other">Other / Custom POS Hardware (Manual Mapping)</option>
                         </select>
                       </div>
                       <div className="space-y-1">
@@ -1248,7 +1216,7 @@ export function OnlinePaymentPortal({
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'coupi', 'razorpay', 'phonepe', 'cashfree'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -1256,7 +1224,7 @@ export function OnlinePaymentPortal({
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : gw === 'phonepe' ? 'PhonePe' : 'Cashfree'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : 'Razorpay'}
                     </button>
                   ))}
                 </div>
@@ -1325,10 +1293,6 @@ export function OnlinePaymentPortal({
                             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
                             </Badge>
-                          ) : payment.gateway === 'phonepe' ? (
-                            <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
-                          ) : payment.gateway === 'cashfree' ? (
-                            <Badge className="bg-sky-100 text-sky-800 border-sky-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Zap className="h-2.5 w-2.5 text-sky-600" /> Cashfree</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
@@ -1345,7 +1309,7 @@ export function OnlinePaymentPortal({
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                              {payment.gateway === 'phonepe' ? payment.phonepeTransactionId || payment.utrNumber : payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
                             </code>
                             <button
                               onClick={() => {
@@ -1442,11 +1406,9 @@ export function OnlinePaymentPortal({
             </CardHeader>
             <CardContent className="p-5">
               <Tabs defaultValue="coupi" onValueChange={(value) => { if (value === 'pos') loadPosDevices(); }} className="w-full">
-                <TabsList className="grid grid-cols-2 sm:grid-cols-5 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
+                <TabsList className="grid grid-cols-2 sm:grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4 h-auto">
                   <TabsTrigger value="coupi" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">Core Gateway</TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">Razorpay</TabsTrigger>
-                  <TabsTrigger value="phonepe" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-violet-700">PhonePe</TabsTrigger>
-                  <TabsTrigger value="cashfree" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-sky-700">Cashfree</TabsTrigger>
                   <TabsTrigger value="pos" className="rounded-lg text-[10px] font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-indigo-700">POS Setup</TabsTrigger>
                 </TabsList>
 
@@ -1742,13 +1704,7 @@ export function OnlinePaymentPortal({
                   </Button>
                 </TabsContent>
 
-                <TabsContent value="phonepe" className="space-y-4 m-0 focus-visible:ring-0">
-                  <PhonePeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
-                </TabsContent>
 
-                <TabsContent value="cashfree" className="space-y-4 m-0 focus-visible:ring-0">
-                  <CashfreeGatewaySetup branchId={branchId || ''} instituteName={instituteName || 'SGPC Institution'} />
-                </TabsContent>
 
                 <TabsContent value="pos" className="space-y-4 m-0 focus-visible:ring-0">
                   <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
@@ -1788,6 +1744,7 @@ export function OnlinePaymentPortal({
                           <option value="bank_edc">Bank EDC Terminal (HDFC / SBI / ICICI)</option>
                           <option value="sunmi">Sunmi Smart POS (V2 / P2 Pro)</option>
                           <option value="standard">Standard Counter / Web Terminal</option>
+                          <option value="other">Other / Custom POS Hardware (Manual Mapping)</option>
                         </select>
                       </div>
                       <div className="space-y-1">
@@ -1963,7 +1920,7 @@ export function OnlinePaymentPortal({
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'coupi', 'razorpay', 'phonepe', 'cashfree'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -1971,7 +1928,7 @@ export function OnlinePaymentPortal({
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : gw === 'razorpay' ? 'Razorpay' : gw === 'phonepe' ? 'PhonePe' : 'Cashfree'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'Core Gateway (0%)' : 'Razorpay'}
                     </button>
                   ))}
                 </div>
@@ -2040,10 +1997,6 @@ export function OnlinePaymentPortal({
                             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
                             </Badge>
-                          ) : payment.gateway === 'phonepe' ? (
-                            <Badge className="bg-violet-100 text-violet-800 border-violet-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Sparkles className="h-2.5 w-2.5" /> PhonePe</Badge>
-                          ) : payment.gateway === 'cashfree' ? (
-                            <Badge className="bg-sky-100 text-sky-800 border-sky-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1"><Zap className="h-2.5 w-2.5 text-sky-600" /> Cashfree</Badge>
                           ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
@@ -2060,7 +2013,7 @@ export function OnlinePaymentPortal({
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                              {payment.gateway === 'phonepe' ? payment.phonepeTransactionId || payment.utrNumber : payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
                             </code>
                             <button
                               onClick={() => {

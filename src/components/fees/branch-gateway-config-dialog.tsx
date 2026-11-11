@@ -65,9 +65,6 @@ export function BranchGatewayConfigDialog({
   const [isActive, setIsActive] = React.useState(true);
   const [testMode, setTestMode] = React.useState(false);
   const [autoGenerateReceipt, setAutoGenerateReceipt] = React.useState(true);
-  const [cashfreeAppId, setCashfreeAppId] = React.useState('');
-  const [cashfreeSecretKey, setCashfreeSecretKey] = React.useState('');
-  const [cashfreeEnvironment, setCashfreeEnvironment] = React.useState<'SANDBOX' | 'PRODUCTION'>('SANDBOX');
 
   // Available bank accounts for this branch
   const branchBankAccounts = React.useMemo(() => {
@@ -96,9 +93,6 @@ export function BranchGatewayConfigDialog({
         setIsActive(c.isActive !== false);
         setTestMode(Boolean(c.testMode));
         setAutoGenerateReceipt(c.autoGenerateReceipt !== false);
-        setCashfreeAppId(c.cashfreeAppId || '');
-        setCashfreeSecretKey(c.cashfreeSecretKey || '');
-        setCashfreeEnvironment(c.cashfreeEnvironment || 'SANDBOX');
       } else {
         // Pre-fill defaults
         const cleanBranchPrefix = branchId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
@@ -198,9 +192,6 @@ export function BranchGatewayConfigDialog({
         isActive,
         testMode,
         autoGenerateReceipt,
-        cashfreeAppId: cashfreeAppId.trim(),
-        cashfreeSecretKey: cashfreeSecretKey.trim(),
-        cashfreeEnvironment,
       };
 
       const res = await fetch('/api/banking/sgpc-gateway', {
@@ -436,60 +427,6 @@ export function BranchGatewayConfigDialog({
                     <p className="text-[10px] text-slate-500">Mock simulation</p>
                   </div>
                   <Switch checked={testMode} onCheckedChange={setTestMode} />
-                </div>
-              </div>
-
-              {/* Section 4: Cashfree Payment Gateway (PG SDK 6.0.4) Integration */}
-              <div className="space-y-3 pt-3 border-t">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-emerald-600" />
-                      Cashfree Payment Gateway (Node.js SDK v6.0.4)
-                    </h4>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Configure branch credentials for Cashfree hosted checkout, UPI auto-routing, and instant webhooks.
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="border-emerald-300 text-emerald-800 bg-emerald-50 text-[10px] font-black">
-                    SDK 6.0.4 Configured
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700">Cashfree App ID (Client ID)</Label>
-                    <Input
-                      placeholder="e.g. CF_APP_123456789"
-                      value={cashfreeAppId}
-                      onChange={e => setCashfreeAppId(e.target.value.trim())}
-                      className="font-mono text-xs font-bold h-10 rounded-xl bg-slate-50 border-slate-200"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700">Cashfree Secret Key</Label>
-                    <Input
-                      type="password"
-                      placeholder="••••••••••••••••••••"
-                      value={cashfreeSecretKey}
-                      onChange={e => setCashfreeSecretKey(e.target.value.trim())}
-                      className="font-mono text-xs font-bold h-10 rounded-xl bg-slate-50 border-slate-200"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label className="text-xs font-bold text-slate-700">Cashfree Environment</Label>
-                    <Select value={cashfreeEnvironment} onValueChange={(val: any) => setCashfreeEnvironment(val)}>
-                      <SelectTrigger className="h-10 bg-slate-50 rounded-xl border-slate-200 text-xs font-bold text-slate-800">
-                        <SelectValue placeholder="Select Environment" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-2xl">
-                        <SelectItem value="SANDBOX" className="text-xs font-medium">Sandbox (Testing / Mock Payment Simulation)</SelectItem>
-                        <SelectItem value="PRODUCTION" className="text-xs font-medium">Production (Live Institutional Banking / NPCI Rails)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                 </div>
               </div>
 

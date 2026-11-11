@@ -41,7 +41,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     branchPermissionBoundaries,
     isProfileLoading,
     isSuperAdmin,
-    twoFactorPolicies,
   } = useData();
   const db = useFirestore();
   const router = useRouter();
@@ -73,17 +72,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const portalRedirect = React.useMemo(() => {
     if (isProfileLoading || !currentUserProfile || !pathname) return null;
 
-    // Require Google Authenticator only when 2FA is globally or account-enforced.
-    // Keep settings reachable so users can complete enrollment without lockout.
-    const isEnforced = twoFactorPolicies?.master2FAEnabled === true && currentUserProfile.twoFactorEnabled === true;
-    const securityRole = String(currentUserProfile.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const requiresAuthenticator = isEnforced && ['branch', 'branch_manager', 'admin', 'head_office', 'executive', 'secretary_education', 'assistant_director'].includes(securityRole);
-    const authenticatorReady = currentUserProfile.twoFactorEnabled === true
-      && currentUserProfile.twoFactorMethod === 'google_authenticator'
-      && Boolean(currentUserProfile.twoFactorSecret);
-    if (requiresAuthenticator && !authenticatorReady && pathname !== '/dashboard/settings' && !pathname.startsWith('/dashboard/settings/')) {
-      return '/dashboard/settings?security=authenticator-required';
-    }
     // Settings must remain accessible
     if (pathname === '/dashboard/settings' || pathname.startsWith('/dashboard/settings/')) return null;
 

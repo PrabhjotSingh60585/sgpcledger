@@ -234,12 +234,8 @@ export function StudentFeeLedger({
       : [],
   [studentReceipts, currentStudent]);
 
-  const totalHistoricalReceipts = React.useMemo(() => 
-    userReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
-  [userReceipts]);
 
   const [expandedReceiptId, setExpandedReceiptId] = React.useState<string | null>(null);
-  const [showReceiptHistory, setShowReceiptHistory] = React.useState(true);
 
   const studentFeeStructure = React.useMemo(() => {
     if (!currentStudent || !feeStructures?.length) return null;
@@ -1293,11 +1289,11 @@ export function StudentFeeLedger({
 
       </div>
 
-      {/* Settlement & Assessment */}
-      <div className="flex flex-col gap-6">
+      {/* Row 2: Assessment Ledger / Component Analysis & Settlement Gateway */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Component Analysis / Assessment Ledger */}
-        <div className="order-2 space-y-4">
+        <div className="space-y-4">
           <Card className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white">
             <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1376,152 +1372,13 @@ export function StudentFeeLedger({
                 </TableBody>
               </Table>
             </CardContent>
-            <div className="border-t border-slate-200 bg-slate-50/80">
-              <button
-                type="button"
-                aria-expanded={showReceiptHistory}
-                onClick={() => setShowReceiptHistory(value => !value)}
-                className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500"
-              >
-                <span className="flex items-center gap-2 text-sm font-black text-slate-800">
-                  <Receipt className="h-4 w-4 text-sky-700" /> Receipt history
-                  <span className="text-xs font-medium text-slate-500">in this assessment ledger</span>
-                </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  <Badge className="border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-800">Total paid: &#8377;{currencyFormatter.format(totalHistoricalReceipts)}</Badge>
-                  <Badge variant="outline" className="border-slate-300 bg-white text-xs text-slate-600">{userReceipts.length} receipts</Badge>
-                  <ChevronRight className={cn('h-4 w-4 text-slate-500 transition-transform duration-300 ease-in-out', showReceiptHistory && 'rotate-90')} />
-                </span>
-              </button>
-              <div className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-in-out', showReceiptHistory ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
-                <div className="min-h-0 overflow-hidden">
-                  <div className="overflow-x-auto border-t border-slate-200 bg-white">
-              <Table>
-                <TableHeader className="bg-slate-50 border-b border-slate-200">
-                  <TableRow className="border-none">
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600 pl-6">Receipt No.</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Amount</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600">Date</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-600 text-right pr-6">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {userReceipts.length > 0 ? (
-                    userReceipts.map((r) => (
-                      <React.Fragment key={r.id}>
-                      <TableRow className="cursor-pointer border-b border-slate-100 text-slate-900 transition-all hover:bg-slate-50/80" onClick={() => setExpandedReceiptId(id => id === r.id ? null : r.id)}>
-                        <TableCell className="pl-6 py-3 font-mono text-xs font-bold text-slate-900">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-black text-sky-800">{r.receiptNo}</span>
-                            {((r as any).gateway === 'razorpay' || r.mode === 'Razorpay') ? (
-                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-sky-400/40 text-sky-700 bg-sky-50">
-                                Razorpay
-                              </Badge>
-                            ) : (r.mode === 'UPI' || (r as any).source === 'online_upi') ? (
-                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-emerald-400/40 text-emerald-700 bg-emerald-50">
-                                UPI
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="text-[9px] font-bold px-1.5 py-0 h-4 border-slate-200 text-slate-600">
-                                {r.mode}
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3 font-black text-sm text-slate-900">
-                          ₹{currencyFormatter.format(r.amount)}
-                        </TableCell>
-                        <TableCell className="py-3 text-[11px] font-bold text-slate-500">
-                          {format(new Date(r.receivedOn), 'dd/MM/yyyy')}
-                        </TableCell>
-                        <TableCell className="pr-6 py-3 text-right">
-                          <div className="flex justify-end gap-1.5">
-                            {canManageReceipts && <EditReceiptDialog receipt={r} />}
-                            {canManageReceipts && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl border border-red-200 text-red-600 hover:bg-red-50">
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent className="rounded-3xl border border-slate-200 shadow-2xl">
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle className="text-xl font-black">Archive Fee Receipt?</AlertDialogTitle>
-                                    <AlertDialogDescription className="font-medium text-sm text-slate-600">
-                                      Permanently delete receipt <b>{r.receiptNo}</b> for ₹{currencyFormatter.format(r.amount)}. Dues will be restored.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel className="rounded-2xl font-bold h-11 px-6">Keep Record</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={async () => {
-                                        try {
-                                          await deleteStudentReceipt(r.id);
-                                          toast({
-                                            title: 'Fee Receipt Deleted 🟢',
-                                            description: `Receipt ${r.receiptNo} removed. Student fee dues recalculated.`,
-                                          });
-                                        } catch (err: any) {
-                                          toast({
-                                            variant: 'destructive',
-                                            title: 'Delete Failed',
-                                            description: err?.message || 'Could not delete receipt.',
-                                          });
-                                        }
-                                      }}
-                                      className="rounded-2xl font-black bg-red-600 hover:bg-red-700 text-white h-11 px-6 shadow-md"
-                                    >
-                                      Delete Receipt
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                            <Button 
-                              variant="outline" 
-                              size="icon" 
-                              className="h-8 w-8 rounded-xl border border-slate-200 text-sky-700 hover:bg-sky-50 shadow-sm" 
-                              onClick={() => handlePrintReceipt(r)}
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                      {expandedReceiptId === r.id && (
-                        <TableRow className="bg-sky-50/60">
-                          <TableCell colSpan={4} className="px-6 py-4">
-                            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                              <div><p className="text-slate-500">Payment method</p><p className="font-bold text-slate-900">{String(r.paymentMode || r.mode || 'Not recorded')} · {((r as any).source === 'online_upi' || (r as any).gateway || /upi|razorpay|card|neft|net.?banking|online|imps|rtgs/i.test(String(r.paymentMode || r.mode || ''))) ? 'Online' : 'Offline / counter'}</p></div>
-                              <div><p className="text-slate-500">Transaction / reference</p><p className="break-all font-mono font-semibold text-slate-900">{r.referenceNo || (r as any).transactionId || (r as any).utr || (r as any).chequeNo || 'Not recorded'}</p></div>
-                              <div><p className="text-slate-500">Period / status</p><p className="font-semibold text-slate-900">{r.period || 'Period not recorded'} · {r.status || 'Paid'}</p></div>
-                              <div className="sm:col-span-2 lg:col-span-3"><p className="mb-1 text-slate-500">Fee-head breakdown</p><div className="flex flex-wrap gap-2">{(r.items || []).map((item, index) => <Badge key={index} variant="outline" className="bg-white">{item.headName}: ₹{currencyFormatter.format(Number(item.paidAmount) || 0)}</Badge>)}</div></div>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={4} className="h-64 text-center opacity-30 uppercase font-black text-xs text-slate-500">
-                        No previous receipts identified in registry
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-                  </div>
-                </div>
-              </div>
-            </div>
           </Card>
         </div>
 
         {/* Settlement Gateway / Receipt Creation */}
-        <div className="order-1 space-y-4">
-          <Card id="fee-settlement-gateway" className="rounded-2xl border border-sky-200 shadow-lg shadow-sky-950/5 overflow-hidden bg-white scroll-mt-24 animate-in fade-in slide-in-from-top-2 duration-500">
-            <CardHeader className="bg-gradient-to-r from-slate-950 via-sky-950 to-slate-900 text-white py-4 px-6 flex flex-row items-center justify-between">
+        <div className="space-y-4">
+          <Card id="fee-settlement-gateway" className="rounded-2xl border border-slate-200/80 shadow-md overflow-hidden bg-white scroll-mt-24">
+            <CardHeader className="bg-slate-900 text-white py-3 px-6 flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-sky-400" />
                 <CardTitle className="text-xs font-black uppercase text-white tracking-wider">
@@ -1784,7 +1641,7 @@ export function StudentFeeLedger({
                       {row.beforeAdmission && <Badge variant="outline" className="ml-2 text-[9px] text-slate-500">Before admission</Badge>}
                     </div>
                     <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Fee Due</p><p className="font-mono font-semibold text-slate-900">₹{currencyFormatter.format(row.due)}</p></div>
-                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Paid</p><button type="button" className="font-mono font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:text-emerald-900 disabled:cursor-default disabled:no-underline" onClick={() => setShowReceiptHistory(true)} title="Open payment history" disabled={row.paid <= 0}>₹{currencyFormatter.format(row.paid)}</button></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Paid</p><span className="font-mono font-bold text-emerald-700">₹{currencyFormatter.format(row.paid)}</span></div>
                     <div><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Balance</p><p className={cn("font-mono font-black", row.balance > 0 ? "text-rose-700" : "text-emerald-700")}>₹{currencyFormatter.format(row.balance)}</p></div>
                     <div className="sm:text-right"><Badge variant="outline" className={row.balance <= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.paid > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-rose-200 bg-rose-50 text-rose-700"}>{row.balance <= 0 ? "Paid" : row.paid > 0 ? "Partial" : "Unpaid"}</Badge></div>
                   </div>

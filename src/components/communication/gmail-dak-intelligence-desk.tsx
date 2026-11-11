@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2, ExternalLink } from 'lucide-react';
+import { ForwardDakToOfficeDialog } from '@/components/communication/forward-dak-to-office-dialog';
 
 type DakRecord = {
   id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string; gmailMessageId?: string;
@@ -32,6 +33,7 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
   const [loading, setLoading] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
   const [registering, setRegistering] = React.useState<string | null>(null);
+  const [forwardRecord, setForwardRecord] = React.useState<DakRecord | null>(null);
   const [filter, setFilter] = React.useState('ALL');
   // Inward/outward Dak is correspondence first: default to parsing every mail
   // from the approved senders and let the user narrow to attachment mail.
@@ -40,6 +42,13 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
   const [senderConfigs, setSenderConfigs] = React.useState<any[]>([]);
   const [senderValue, setSenderValue] = React.useState('');
   const [senderLabel, setSenderLabel] = React.useState('');
+
+  // Dispatching official correspondence is limited to the manager roles the Dak
+  // API accepts; every other role may read and register Dak only.
+  const canForward = React.useMemo(() => {
+    const role = String(currentUserRole || '').toLowerCase().replace(/[\s-]+/g, '_');
+    return ['admin', 'superadmin', 'super_admin', 'head_office', 'secretary', 'secretary_education', 'executive', 'assistant_director', 'branch', 'branch_manager', 'principal'].includes(role);
+  }, [currentUserRole]);
 
   const headers = React.useCallback(async () => {
     if (!currentUser) throw new Error('Please sign in again.');
@@ -290,13 +299,29 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
                   ))}
                   {record.gmailMessageId && <Button asChild size="sm" variant="outline"><a href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(record.gmailMessageId)}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-1 h-3.5 w-3.5"/>Open in Gmail</a></Button>}
                 </div>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setForwardRecord(record)}
+                    disabled={!canForward}
+                    title={canForward ? 'Forward this received mail to an office with attachments and raise a pending duty order' : 'Your role can read Dak but cannot dispatch official correspondence.'}
+                  >
+                    <Send className="mr-2 h-4 w-4" />Forward to office
+                  </Button>
                   <Button size="sm" onClick={() => register(record)} disabled={registering === record.id || record.status === 'REGISTERED'}>{registering === record.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <CheckCircle2 className="mr-2 h-4 w-4"/>}{record.status === 'REGISTERED' ? 'Registered' : record.direction === 'INWARD' ? 'Review & register inward' : 'Mark outward reviewed'}</Button>
                 </div>
               </div>
             ))}
           </div>
         )}
+        <ForwardDakToOfficeDialog
+          open={forwardRecord !== null}
+          onOpenChange={(nextOpen) => { if (!nextOpen) setForwardRecord(null); }}
+          record={forwardRecord}
+          branchId={branchId}
+          onForwarded={load}
+        />
         <p className="text-xs text-muted-foreground">OCR is attempted for image attachments when GOOGLE_CLOUD_VISION_API_KEY is configured. PDFs are retained as originals and marked for PDF OCR; no extracted or inferred values are treated as approved facts.</p>
       </CardContent>
     </Card>

@@ -859,7 +859,6 @@ export function AppSidebar() {
           duty: 'canManageDispatch',
           featureId: 'communication',
           subItems: [
-            { href: '/dashboard/communication?tab=messages', label: isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਤੇ ਬ੍ਰੌਡਕਾਸਟ' : 'Messages & Broadcasts' },
             { href: '/dashboard/communication?tab=feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances' },
             { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },

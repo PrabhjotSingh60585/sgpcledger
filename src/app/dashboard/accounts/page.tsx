@@ -388,6 +388,7 @@ export default function AccountsHubPage() {
 
   // Tally & BRS Subtab state
   const [reconciliationSubtab, setReconciliationSubtab] = useState<'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
+  const [tallyFlowStep, setTallyFlowStep] = useState<1 | 2 | 3 | 4>(1);
   const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
@@ -629,10 +630,10 @@ export default function AccountsHubPage() {
     },
     {
       id: 'tally_gateway_action',
-      title: 'TallyPrime Live Gateway',
+      title: 'Tally Import & Sync',
       punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
-      description: '1-click XML & Excel import from TallyPrime or Tally.ERP 9 via Port 9000, importing Day Book, Vouchers, and Chart of Accounts.',
-      actionLabel: 'Launch Tally Gateway',
+      description: 'One stepped workflow: connect to TallyPrime, pull or push, import XML/Excel/backup, reconcile ledgers and review batches.',
+      actionLabel: 'Open Tally Import & Sync',
       icon: FileSpreadsheet,
       accent: 'orange',
       badge: `${tallyBatches.length} Batches Synced`,
@@ -674,7 +675,6 @@ export default function AccountsHubPage() {
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
     { id: 'tally_reconciliation', label: 'Tally Import & Sync', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null, isHighlight: true, badgeColor: 'bg-amber-400 text-slate-950' },
-    { id: 'tally_gateway', label: 'Tally Live Gateway', icon: Wifi, count: null, isHighlight: true, badgeColor: 'bg-orange-500 text-white' },
     { id: 'financial_centre', label: 'Accounting Hub (15 Slides)', icon: Layers, count: '15 Slides', isHighlight: true },
     { id: 'day_book', label: 'Day / Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
@@ -1732,113 +1732,232 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 6: TALLY SYNC & BANK RECONCILIATION */}
+      {/* TAB 6: TALLY IMPORT & SYNC — one stepped workflow */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <ErpTallyVisibilityControl
-            branchId={effectiveActiveBranchId}
-            erpJournals={serverJournals}
-            tallyEntries={dayBook}
-            onModeChange={setErpDataVisible}
-          />
           <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-bold">ERP / Tally data intake</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {tallyImportsEnabled
-                    ? 'ERP batches can be imported into Account Management.'
-                    : 'Incoming ERP batches are paused. Existing accounting records are unchanged.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className={`text-xs font-bold ${tallyImportsEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {tallyImportsEnabled ? 'Imports on' : 'Imports paused'}
-                </span>
-                <Switch
-                  checked={tallyImportsEnabled}
-                  aria-label="Allow ERP and Tally data imports into Account Management"
-                  onCheckedChange={(enabled) => {
-                    setTallyAccountingImportEnabled(enabled);
-                    setTallyImportsEnabled(enabled);
-                    toast({
-                      title: enabled ? 'ERP imports enabled' : 'ERP imports paused',
-                      description: enabled
-                        ? 'New Tally batches can be imported into Account Management.'
-                        : 'New Tally batches cannot be posted into Account Management until imports are re-enabled.',
-                    });
-                  }}
-                />
+            <CardContent className="p-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { step: 1 as const, label: 'Connect & Sync', hint: 'TallyPrime live gateway' },
+                  { step: 2 as const, label: 'Import Data', hint: 'XML, Excel or backup' },
+                  { step: 3 as const, label: 'Reconcile & Map', hint: 'Ledgers, mapping, exceptions' },
+                  { step: 4 as const, label: 'Review Batches', hint: 'History and rollback' },
+                ].map(item => (
+                  <button
+                    key={item.step}
+                    type="button"
+                    onClick={() => setTallyFlowStep(item.step)}
+                    className={`rounded-xl border p-3 text-left transition-all ${
+                      tallyFlowStep === item.step
+                        ? 'border-orange-400 bg-orange-50 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
+                      tallyFlowStep > item.step
+                        ? 'bg-emerald-600 text-white'
+                        : tallyFlowStep === item.step
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                    }`}>{tallyFlowStep > item.step ? '✓' : item.step}</span>
+                    <span className="mt-2 block text-xs font-black text-slate-900">{item.label}</span>
+                    <span className="block text-[10px] font-semibold text-slate-500">{item.hint}</span>
+                  </button>
+                ))}
               </div>
             </CardContent>
           </Card>
-          {/* Subtabs Pill Switcher */}
-          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('reconciliation_centre')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'reconciliation_centre'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Reconciliation Centre
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('connectors')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              ERP / Tally Connectors
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('mapping')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'mapping'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              COA Mapping Matrix
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('exceptions')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'exceptions'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Exception Quarantine
-            </button>
-          </div>
 
-          {reconciliationSubtab === 'reconciliation_centre' && (
-            <FinancialReconciliationCentre />
+          {tallyFlowStep === 1 && <TallyLiveGatewayTab />}
+
+          {tallyFlowStep === 2 && (
+            <div className="space-y-6">
+              <Card className="border-orange-200 shadow-sm">
+                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Guided 5-step Tally import</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Upload a Tally XML export, Excel day book or backup, map ledgers, validate balances and post the batch.
+                    </p>
+                  </div>
+                  <Link href="/dashboard/accounts/tally-integration">
+                    <Button className="h-10 rounded-xl bg-orange-600 px-5 text-xs font-black uppercase tracking-wider text-white hover:bg-orange-500">
+                      <FileSpreadsheet className="mr-2 h-4 w-4" /> Open Import Centre
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold">ERP / Tally data intake</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {tallyImportsEnabled
+                        ? 'ERP batches can be imported into Account Management.'
+                        : 'Incoming ERP batches are paused. Existing accounting records are unchanged.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`text-xs font-bold ${tallyImportsEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {tallyImportsEnabled ? 'Imports on' : 'Imports paused'}
+                    </span>
+                    <Switch
+                      checked={tallyImportsEnabled}
+                      aria-label="Allow ERP and Tally data imports into Account Management"
+                      onCheckedChange={(enabled) => {
+                        setTallyAccountingImportEnabled(enabled);
+                        setTallyImportsEnabled(enabled);
+                        toast({
+                          title: enabled ? 'ERP imports enabled' : 'ERP imports paused',
+                          description: enabled
+                            ? 'New Tally batches can be imported into Account Management.'
+                            : 'New Tally batches cannot be posted into Account Management until imports are re-enabled.',
+                        });
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           )}
 
-          {reconciliationSubtab === 'connectors' && (
-            <ErpTallyConnectorWizard />
+          {tallyFlowStep === 3 && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('reconciliation_centre')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'reconciliation_centre'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  Reconciliation Centre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('connectors')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  ERP / Tally Connectors
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('mapping')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'mapping'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  COA Mapping Matrix
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('exceptions')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'exceptions'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  Exception Quarantine
+                </button>
+              </div>
+
+              {reconciliationSubtab === 'reconciliation_centre' && (
+                <FinancialReconciliationCentre />
+              )}
+
+              {reconciliationSubtab === 'connectors' && (
+                <ErpTallyConnectorWizard />
+              )}
+
+              {reconciliationSubtab === 'mapping' && (
+                <AccountMappingMatrix />
+              )}
+
+              {reconciliationSubtab === 'exceptions' && (
+                <CentralExceptionControlDesk />
+              )}
+            </div>
           )}
 
-          {reconciliationSubtab === 'mapping' && (
-            <AccountMappingMatrix />
+          {tallyFlowStep === 4 && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Batches</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-slate-900">{tallyBatches.length}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Active</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-emerald-700">{tallyBatches.filter(batch => batch.status === 'Active').length}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-slate-900">{tallyBatches.reduce((sum, batch) => sum + (Number(batch.totalVouchersCount) || 0), 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Rolled Back</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-rose-700">{tallyBatches.filter(batch => batch.status === 'Rolled Back').length}</p>
+                </div>
+              </div>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="px-5 py-3">
+                  <CardTitle className="text-sm font-black">Imported Tally batches</CardTitle>
+                  <CardDescription className="text-xs">Review what was posted, then roll back a batch in the full importer history if needed.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="p-3">Source File</th>
+                          <th className="p-3">Imported</th>
+                          <th className="p-3">Company</th>
+                          <th className="p-3">FY</th>
+                          <th className="p-3 text-right">Vouchers</th>
+                          <th className="p-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tallyBatches.length ? tallyBatches.map(batch => (
+                          <tr key={batch.id} className="border-t border-slate-100">
+                            <td className="p-3 font-semibold">{batch.sourceFileName || batch.fileName || 'Tally batch'}</td>
+                            <td className="p-3">{batch.importedAt ? new Date(batch.importedAt).toLocaleDateString('en-IN') : '—'}</td>
+                            <td className="p-3">{batch.sourceCompany || '—'}</td>
+                            <td className="p-3">{batch.financialYear || '—'}</td>
+                            <td className="p-3 text-right font-mono">{batch.totalVouchersCount || 0}</td>
+                            <td className="p-3">
+                              <Badge variant="outline" className={batch.status === 'Active' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}>
+                                {batch.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        )) : (
+                          <tr>
+                            <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                              No Tally batches imported yet. Start with step 1 or 2.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Link href="/dashboard/accounts/tally-integration">
+                <Button variant="outline" className="h-10 rounded-xl text-xs font-black uppercase tracking-wider">
+                  <History className="mr-2 h-4 w-4" /> Open import history &amp; rollback
+                </Button>
+              </Link>
+            </div>
           )}
-
-          {reconciliationSubtab === 'exceptions' && (
-            <CentralExceptionControlDesk />
-          )}
-
-        </div>
-      )}
-
-      {/* TAB 6b: TALLY LIVE GATEWAY (top-level tab, pull + push) */}
-      {activeTab === 'tally_gateway' && (
-        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <TallyLiveGatewayTab />
         </div>
       )}
 

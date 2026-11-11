@@ -17,7 +17,7 @@ export const GMAIL_DAK_ALLOWED_MIME = new Set([
 ]);
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
 
-function getStorageBucketName(admin?: { app: { options: { storageBucket?: string } } } | null): string {
+export function getStorageBucketName(admin?: { app: { options: { storageBucket?: string } } } | null): string {
   return String(
     admin?.app.options.storageBucket ||
     getEnvValue('FIREBASE_STORAGE_BUCKET') ||

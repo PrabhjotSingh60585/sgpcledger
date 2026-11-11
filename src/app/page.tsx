@@ -1469,7 +1469,6 @@ export default function HomePage() {
               { icon: Users, title: 'Teacher & Staff Identity', punjabi: 'ਅਧਿਆਪਕ ਪ੍ਰੋਫਾਈਲ', desc: 'Review staff profiles, records and assigned institutional information.', href: '/dashboard/staff-documents' },
               { icon: BookOpen, title: 'Video Lessons & Resources', punjabi: 'ਵੀਡੀਓ ਸਿੱਖਿਆ ਸਰੋਤ', desc: 'Open curated video lessons and connect them with chapter resources.', href: '/dashboard/academic-planner?tab=videos' },
               { icon: CalendarDays, title: 'Live Classroom Integration', punjabi: 'ਆਨਲਾਈਨ ਲਾਈਵ ਕਲਾਸ', desc: 'Schedule and manage remote classes, including supported Zoom sessions.', href: '/dashboard/academic-planner?tab=zoom' },
-              { icon: Send, title: 'Student & Family Communication', punjabi: 'ਮਾਪੇ ਤੇ ਵਿਦਿਆਰਥੀ ਸੰਚਾਰ', desc: 'Use school messaging and communication tools for student and family updates.', href: '/dashboard/communication?tab=messages' },
               { icon: ShieldCheck, title: 'Approval Workflows', punjabi: 'ਪ੍ਰਵਾਨਗੀ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ', desc: 'Review and process institutional requests through configured approval workflows.', href: '/dashboard/workflows' },
             ].map(({ icon: Icon, title, punjabi, desc, href }, index) => (
               <Link

@@ -146,8 +146,8 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     id: 'receipt-report',
     title: 'Receipt Report',
     shortTitle: 'Receipt Report',
-    sourceFile: 'Live Fee Hub · Receipt Head Breakdown',
-    description: 'Receipt-wise cash and online payment totals split across every fee head, with a grand total for each receipt.',
+    sourceFile: 'Live Fee Hub · Receipt History',
+    description: 'Receipt history of every fee collection with student, class, fee-head split, payment mode, period and amount.',
     badge: 'Receipt Report',
     accentColor: 'text-teal-500 bg-teal-500/10 border-teal-500/20',
   },
@@ -397,47 +397,34 @@ export function generateLiveDatabaseReport(
     }
 
     case 'receipt-report': {
-      const headNames = Array.from(new Set(receiptList.flatMap(receipt =>
-        (receipt.items || []).map(item => String(item.headName || '').trim()).filter(Boolean)
-      ))).sort((a, b) => a.localeCompare(b));
-      const paymentModes = Array.from(new Set(receiptList.map(receipt => String(receipt.mode || 'Other').trim() || 'Other')))
-        .sort((a, b) => a.localeCompare(b));
-      const isCashMode = (mode: string) => /^cash$/i.test(mode.trim());
-      const onlineModes = paymentModes.filter(mode => !isCashMode(mode));
       headers = [
-        'Receipt No.', 'Date', 'Student Name', 'Class & Section',
-        ...headNames.map(head => 'Cash · ' + head),
-        ...onlineModes.flatMap(mode => headNames.map(head => mode + ' · ' + head)),
-        'Grand Total'
+        'Receipt No.', 'Date', 'Student Name', 'Admission No.', 'Class & Section',
+        'Fee Heads', 'Mode', 'Period', 'Amount (₹)', 'Status',
       ];
       const sortedReceipts = [...receiptList].sort((a, b) =>
         new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime()
       );
       rows = sortedReceipts.map(receipt => {
         const student = studentList.find(item => item.id === receipt.studentId);
-        const mode = String(receipt.mode || 'Other').trim() || 'Other';
-        const itemAmounts = new Map<string, number>();
-        (receipt.items || []).forEach(item => {
-          const head = String(item.headName || '').trim();
-          if (head) itemAmounts.set(head, (itemAmounts.get(head) || 0) + (Number(item.paidAmount) || 0));
-        });
-        const itemTotal = Array.from(itemAmounts.values()).reduce((sum, amount) => sum + amount, 0);
-        const receiptAmount = Number(receipt.amount) || 0;
-        const effectiveTotal = receiptAmount || itemTotal;
-        const headValues = headNames.map(head => itemAmounts.get(head) || 0);
-        const cashValues = headNames.map((head, index) => isCashMode(mode) ? headValues[index] : 0);
-        const paymentValues = onlineModes.flatMap(paymentMode =>
-          headNames.map((head, index) => paymentMode === mode ? headValues[index] : 0)
-        );
-        totalCollected += effectiveTotal;
+        const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
+        totalCollected += amount;
+        const headSummary = (receipt.items || [])
+          .map(item => String(item.headName || '').trim() ? `${item.headName}: ₹${Number(item.paidAmount) || 0}` : '')
+          .filter(Boolean)
+          .join(', ');
         return [
-          receipt.receiptNo || '—',
-          receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
-          student?.name || 'Record unavailable',
+          receipt.receiptNo || receipt.receiptNumber || '—',
+          (receipt.transactionDate || receipt.receivedOn)
+            ? new Date(receipt.transactionDate || receipt.receivedOn).toLocaleDateString('en-IN')
+            : '—',
+          student?.name || receipt.studentName || 'Record unavailable',
+          student?.admissionNo || receipt.admissionNo || '—',
           student ? getClassLabel(student) : '—',
-          ...cashValues,
-          ...paymentValues,
-          effectiveTotal
+          headSummary || '—',
+          receipt.mode || receipt.paymentMode || '—',
+          receipt.period || '—',
+          amount,
+          receipt.status || 'Paid',
         ];
       });
       totalDemand = totalCollected;
