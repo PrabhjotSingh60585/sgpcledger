@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   TrendingUp,
   FileSpreadsheet,
+  Wifi,
   Wallet,
   Scale,
   RefreshCw,
@@ -74,6 +75,7 @@ import { AccountManagementDashboard } from '@/components/accounts/account-manage
 import { ErpTallyVisibilityControl } from '@/components/accounts/erp-tally-visibility-control';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
+import { TallyLiveGatewayTab } from '@/components/accounts/tally-live-gateway-tab';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
@@ -106,6 +108,7 @@ export type AccountsActiveTab =
   | 'journal_ledger'
   | 'chart_of_accounts'
   | 'tally_reconciliation'
+  | 'tally_gateway'
   | 'reconciliation'
   | 'brs'
   | 'cheque_register'
@@ -667,6 +670,7 @@ export default function AccountsHubPage() {
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
     { id: 'tally_reconciliation', label: 'Tally Import & Sync', icon: FileSpreadsheet, count: tallyBatches.length > 0 ? `${tallyBatches.length}` : null, isHighlight: true, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'tally_gateway', label: 'Tally Live Gateway', icon: Wifi, count: null, isHighlight: true, badgeColor: 'bg-orange-500 text-white' },
     { id: 'financial_centre', label: 'Accounting Hub (15 Slides)', icon: Layers, count: '15 Slides', isHighlight: true },
     { id: 'day_book', label: 'Day / Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
@@ -1781,16 +1785,6 @@ export default function AccountsHubPage() {
             </button>
             <button
               type="button"
-              onClick={() => setReconciliationSubtab('tally')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'tally'
-                  ? 'bg-orange-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              TallyPrime Gateway
-            </button>
-            <button
-              type="button"
               onClick={() => setReconciliationSubtab('connectors')}
               className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
                   ? 'bg-blue-600 text-white shadow-xs'
@@ -1857,47 +1851,6 @@ export default function AccountsHubPage() {
             <CentralExceptionControlDesk />
           )}
 
-          {reconciliationSubtab === 'tally' && (
-            <Card className="rounded-3xl border-orange-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader className="py-4 px-6 border-b border-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-orange-50/50">
-                <div>
-                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                    <FileSpreadsheet className="h-5 w-5 text-orange-600" />
-                    <span>TallyPrime Live Gateway & Batch History</span>
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-600 mt-0.5">
-                    Synchronize XML and Excel files directly from TallyPrime or Tally.ERP 9.
-                  </CardDescription>
-                </div>
-
-                <Link href="/dashboard/accounts/tally-integration">
-                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                    <span>Launch Full Tally Importer</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </CardHeader>
-
-              <CardContent className="p-6 space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Import Batches</span>
-                    <p className="text-2xl font-black text-slate-900 font-mono mt-1">{tallyBatches.length}</p>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
-                    <p className="text-2xl font-black text-emerald-700 font-mono mt-1">
-                      {tallyBatches.reduce((s, b) => s + (b.vouchers?.length || 0), 0)}
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Gateway Port</span>
-                    <p className="text-2xl font-black text-orange-700 font-mono mt-1">9000 (HTTP)</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {reconciliationSubtab === 'brs' && (
             <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -1932,6 +1885,13 @@ export default function AccountsHubPage() {
               </CardContent>
             </Card>
           )}
+        </div>
+      )}
+
+      {/* TAB 6b: TALLY LIVE GATEWAY (top-level tab, pull + push) */}
+      {activeTab === 'tally_gateway' && (
+        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <TallyLiveGatewayTab />
         </div>
       )}
 
