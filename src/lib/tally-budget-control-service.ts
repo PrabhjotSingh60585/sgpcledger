@@ -667,7 +667,7 @@ export function calculateBudgetMatrixData(
   // 1. Gather Day Book entries (excluding pure advances to ensure advances are not treated as final expenses)
   dayBook.forEach(entry => {
     if (entry.sourceType === 'advance') return; // Advances tracked separately!
-    const amount = Number(entry.amount || 0);
+    const amount = -Number(entry.amount || 0);
     const voucher = {
       id: entry.id,
       date: entry.date,
@@ -691,7 +691,7 @@ export function calculateBudgetMatrixData(
           voucherNumber: jv.voucherNumber,
           voucherType: 'Journal',
           tallyLedger: e.particulars || '',
-          amount: Number(e.debit),
+          amount: -Number(e.debit),
           narration: jv.narration,
         };
         addVoucher(e.particulars || '', voucher);
@@ -708,7 +708,7 @@ export function calculateBudgetMatrixData(
       voucherNumber: tx.referenceNumber,
       voucherType: 'Payment',
       tallyLedger: tx.narration || '',
-      amount: Number(tx.amount),
+      amount: -Number(tx.amount),
       narration: tx.narration || '',
     };
     addVoucher(tx.narration || '', voucher);

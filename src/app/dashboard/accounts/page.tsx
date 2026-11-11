@@ -387,7 +387,7 @@ export default function AccountsHubPage() {
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
 
   // Tally & BRS Subtab state
-  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques' | 'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
+  const [reconciliationSubtab, setReconciliationSubtab] = useState<'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
   const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
@@ -1275,10 +1275,7 @@ export default function AccountsHubPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setActiveTab('tally_reconciliation');
-                    setReconciliationSubtab('brs');
-                  }}
+                  onClick={() => setActiveTab('brs')}
                   className="h-9 px-3 rounded-xl text-xs font-bold border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 shadow-xs flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -1817,26 +1814,6 @@ export default function AccountsHubPage() {
             >
               Exception Quarantine
             </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('brs')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'brs'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Bank Reconciliation (BRS)
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('cheques')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'cheques'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Cheque Register
-            </button>
           </div>
 
           {reconciliationSubtab === 'reconciliation_centre' && (
@@ -1855,40 +1832,6 @@ export default function AccountsHubPage() {
             <CentralExceptionControlDesk />
           )}
 
-
-          {reconciliationSubtab === 'brs' && (
-            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Scale className="h-5 w-5 text-cyan-600" />
-                  <span>Bank Reconciliation Statement (BRS)</span>
-                </CardTitle>
-                <CardDescription>
-                  Reconcile imported bank statements against Tally ledger transactions. Statement imports do not overwrite Tally balances.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <BRSClient />
-              </CardContent>
-            </Card>
-          )}
-
-          {reconciliationSubtab === 'cheques' && (
-            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileCheck2 className="h-5 w-5 text-rose-600" />
-                  <span>Cheque Register</span>
-                </CardTitle>
-                <CardDescription>
-                  Manage cheque issue, receipt and clearance records within Accounts.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChequeRegisterClient />
-              </CardContent>
-            </Card>
-          )}
         </div>
       )}
 
