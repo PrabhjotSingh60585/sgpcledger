@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
+import { assertAccountingReportValid } from '@/lib/reporting/accounting-validation';
 import {
   ReportDefinition,
   ReportCustomizationTemplate,
@@ -255,6 +256,24 @@ export async function generateCustomPdf(
     });
     bodyRows.push(rowCells);
   });
+
+  // Validate Report Designer totals independently before rendering the PDF.
+  if (pdfConfig.showGrandTotals && exportData.length > 0) {
+    assertAccountingReportValid({
+      metadata: { title: reportTitle },
+      tableData: {
+        columns: finalColumns.map((col) => ({
+          id: col.id,
+          header: col.customHeader || col.id,
+          type: col.type === 'currency' || col.numberFormat === 'currency_inr'
+            ? 'currency'
+            : col.type === 'number' ? 'number' : 'text',
+        })),
+        rows: exportData,
+        totalsRow: numericTotals,
+      },
+    });
+  }
 
   // Add Grand Totals Row if enabled
   if (pdfConfig.showGrandTotals && exportData.length > 0) {
