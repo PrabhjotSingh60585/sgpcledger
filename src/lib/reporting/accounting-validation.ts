@@ -1,0 +1,210 @@
+export interface AccountingValidationIssue {
+  severity: 'error' | 'warning';
+  code: string;
+  message: string;
+  sheet?: string;
+  row?: number;
+  column?: string;
+  expected?: string;
+  actual?: string;
+  difference?: string;
+}
+
+export interface AccountingValidationResult {
+  ok: boolean;
+  checksPassed: number;
+  checksFailed: number;
+  issues: AccountingValidationIssue[];
+  reportTitle: string;
+  checkedAt: string;
+}
+
+type ReportColumnLike = { id: string; header: string; type?: string };
+type ReportRowLike = Record<string, unknown> | unknown[];
+type ReportTableLike = {
+  columns: ReportColumnLike[];
+  rows: ReportRowLike[];
+  totalsRow?: Record<string, unknown> | unknown[];
+};
+type ReportPayloadLike = {
+  metadata?: { title?: string; category?: string };
+  tableData: ReportTableLike;
+  additionalSheets?: Array<{
+    name?: string;
+    title?: string;
+    columns: ReportColumnLike[];
+    rows: ReportRowLike[];
+    totalsRow?: Record<string, unknown> | unknown[];
+  }>;
+};
+
+function valueAt(row: ReportRowLike, column: ReportColumnLike, index: number): unknown {
+  return Array.isArray(row) ? row[index] : row[column.id];
+}
+
+function totalAt(row: Record<string, unknown> | unknown[], column: ReportColumnLike, index: number): unknown {
+  return Array.isArray(row) ? row[index] : row[column.id];
+}
+
+/** Convert a user-visible numeric value to integer minor units without binary-float addition. */
+function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
+  if (value === null || value === undefined || value === '') return 0n;
+  let raw = String(value).trim();
+  if (!raw) return 0n;
+  const negativeByBrackets = /^\(.*\)$/.test(raw);
+  raw = raw.replace(/[₹$€£,\s]/g, '').replace(/^(?:INR|RS\.?)/i, '').replace(/%$/, '');
+  raw = raw.replace(/^\((.*)\)$/, '$1');
+  if (!/^[-+]?\d*(?:\.\d*)?$/.test(raw) || !/\d/.test(raw)) return null;
+  const negative = negativeByBrackets || raw.startsWith('-');
+  raw = raw.replace(/^[-+]/, '');
+  const [wholePart = '0', fractionPart = ''] = raw.split('.');
+  const scale = 10n ** BigInt(decimalPlaces);
+  const whole = BigInt(wholePart || '0') * scale;
+  const padded = (fractionPart + '0'.repeat(decimalPlaces + 1)).slice(0, decimalPlaces + 1);
+  const fraction = BigInt(padded.slice(0, decimalPlaces) || '0');
+  const roundUp = Number(padded[decimalPlaces] || '0') >= 5;
+  const result = whole + fraction + (roundUp ? 1n : 0n);
+  return negative ? -result : result;
+}
+
+function displayUnits(value: bigint, decimalPlaces: number): string {
+  const negative = value < 0n;
+  const absolute = negative ? -value : value;
+  const scale = 10n ** BigInt(decimalPlaces);
+  const whole = absolute / scale;
+  const fraction = String(absolute % scale).padStart(decimalPlaces, '0');
+  return `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
+}
+
+function validateSheet(
+  sheetName: string,
+  table: ReportTableLike,
+  issues: AccountingValidationIssue[],
+): number {
+  let passed = 0;
+  const columns = Array.isArray(table.columns) ? table.columns : [];
+  const rows = Array.isArray(table.rows) ? table.rows : [];
+  if (columns.length === 0) {
+    issues.push({ severity: 'error', code: 'NO_COLUMNS', sheet: sheetName, message: 'The report has no columns to validate.' });
+    return passed;
+  }
+
+  const seen = new Set<string>();
+  columns.forEach((column) => {
+    if (!column?.id || seen.has(column.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_COLUMN', sheet: sheetName, column: column?.header || column?.id, message: 'Column identifiers are missing or duplicated.' });
+    } else {
+      seen.add(column.id);
+      passed += 1;
+    }
+  });
+
+  rows.forEach((row, rowIndex) => {
+    if (Array.isArray(row) && row.length !== columns.length) {
+      issues.push({
+        severity: 'error', code: 'ROW_WIDTH_MISMATCH', sheet: sheetName, row: rowIndex + 1,
+        message: `Row has ${row.length} cells but the report defines ${columns.length} columns.`,
+      });
+    } else {
+      passed += 1;
+    }
+  });
+
+  if (table.totalsRow) {
+    columns.forEach((column, columnIndex) => {
+      if (!['currency', 'number', 'percentage'].includes(String(column.type || '').toLowerCase())) return;
+      const expectedValue = totalAt(table.totalsRow as Record<string, unknown> | unknown[], column, columnIndex);
+      if (expectedValue === undefined || expectedValue === null || expectedValue === '') return;
+      const decimalPlaces = column.type === 'currency' || column.type === 'percentage' ? 2 : 4;
+      const expected = toMinorUnits(expectedValue, decimalPlaces);
+      if (expected === null) return;
+
+      let actual = 0n;
+      let hasUnparseableValue = false;
+      rows.forEach((row) => {
+        const raw = valueAt(row, column, columnIndex);
+        const units = toMinorUnits(raw, decimalPlaces);
+        if (units === null) {
+          if (raw !== null && raw !== undefined && String(raw).trim() !== '') hasUnparseableValue = true;
+          return;
+        }
+        actual += units;
+      });
+      if (hasUnparseableValue) {
+        issues.push({
+          severity: 'warning', code: 'TOTAL_NOT_COMPARABLE', sheet: sheetName, column: column.header,
+          message: 'A non-numeric value was found in this numeric column; its supplied total could not be independently reconciled.',
+        });
+        return;
+      }
+      passed += 1;
+      if (actual !== expected) {
+        const difference = actual - expected;
+        issues.push({
+          severity: 'error', code: 'TOTAL_MISMATCH', sheet: sheetName, column: column.header,
+          message: `Supplied total for "${column.header}" does not equal the independently recalculated row sum.`,
+          expected: displayUnits(actual, decimalPlaces),
+          actual: displayUnits(expected, decimalPlaces),
+          difference: displayUnits(difference, decimalPlaces),
+        });
+      }
+    });
+  }
+
+  const title = sheetName.toLowerCase();
+  if (title.includes('trial balance')) {
+    const debitIndex = columns.findIndex((column) => /debit/i.test(`${column.id} ${column.header}`));
+    const creditIndex = columns.findIndex((column) => /credit/i.test(`${column.id} ${column.header}`));
+    if (debitIndex >= 0 && creditIndex >= 0) {
+      const debitColumn = columns[debitIndex];
+      const creditColumn = columns[creditIndex];
+      const debit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, debitColumn, debitIndex), 2) ?? 0n), 0n);
+      const credit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, creditColumn, creditIndex), 2) ?? 0n), 0n);
+      passed += 1;
+      if (debit !== credit) {
+        issues.push({
+          severity: 'error', code: 'TRIAL_BALANCE_UNBALANCED', sheet: sheetName,
+          message: 'Trial Balance debit and credit totals do not agree.',
+          expected: displayUnits(debit, 2), actual: displayUnits(credit, 2),
+          difference: displayUnits(debit - credit, 2),
+        });
+      }
+    }
+  }
+
+  return passed;
+}
+
+/**
+ * Independent pre-export audit for shared PDF and Excel report builders.
+ * Supplied totals are assertions: they are never silently corrected.
+ */
+export function validateAccountingReport(payload: ReportPayloadLike): AccountingValidationResult {
+  const issues: AccountingValidationIssue[] = [];
+  const reportTitle = payload.metadata?.title || 'Report';
+  let checksPassed = validateSheet(reportTitle, payload.tableData, issues);
+  (payload.additionalSheets || []).forEach((sheet, index) => {
+    checksPassed += validateSheet(sheet.name || sheet.title || `Additional sheet ${index + 2}`, sheet, issues);
+  });
+  const checksFailed = issues.filter((issue) => issue.severity === 'error').length;
+  return {
+    ok: checksFailed === 0,
+    checksPassed,
+    checksFailed,
+    issues,
+    reportTitle,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+export function assertAccountingReportValid(payload: ReportPayloadLike): AccountingValidationResult {
+  const result = validateAccountingReport(payload);
+  if (!result.ok) {
+    const details = result.issues
+      .filter((issue) => issue.severity === 'error')
+      .map((issue) => `[${issue.code}] ${issue.sheet || result.reportTitle}${issue.row ? ` row ${issue.row}` : ''}${issue.column ? ` / ${issue.column}` : ''}: ${issue.message}${issue.expected ? ` Expected ${issue.expected}; supplied ${issue.actual}; difference ${issue.difference}.` : ''}`)
+      .join('\n');
+    throw new Error(`Accounting validation blocked "${result.reportTitle}". Correct the following issue(s) before export:\n${details}`);
+  }
+  return result;
+}
