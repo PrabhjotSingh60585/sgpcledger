@@ -48,9 +48,9 @@ function totalAt(row: Record<string, unknown> | unknown[], column: ReportColumnL
 
 /** Convert a user-visible numeric value to integer minor units without binary-float addition. */
 function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
-  if (value === null || value === undefined || value === '') return 0n;
+  if (value === null || value === undefined || value === '') return BigInt(0);
   let raw = String(value).trim();
-  if (!raw) return 0n;
+  if (!raw) return BigInt(0);
   const negativeByBrackets = /^\(.*\)$/.test(raw);
   raw = raw.replace(/[₹$€£,\s]/g, '').replace(/^(?:INR|RS\.?)/i, '').replace(/%$/, '');
   raw = raw.replace(/^\((.*)\)$/, '$1');
@@ -58,19 +58,19 @@ function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
   const negative = negativeByBrackets || raw.startsWith('-');
   raw = raw.replace(/^[-+]/, '');
   const [wholePart = '0', fractionPart = ''] = raw.split('.');
-  const scale = 10n ** BigInt(decimalPlaces);
+  const scale = 1BigInt(0) ** BigInt(decimalPlaces);
   const whole = BigInt(wholePart || '0') * scale;
   const padded = (fractionPart + '0'.repeat(decimalPlaces + 1)).slice(0, decimalPlaces + 1);
   const fraction = BigInt(padded.slice(0, decimalPlaces) || '0');
   const roundUp = Number(padded[decimalPlaces] || '0') >= 5;
-  const result = whole + fraction + (roundUp ? 1n : 0n);
+  const result = whole + fraction + (roundUp ? BigInt(1) : BigInt(0));
   return negative ? -result : result;
 }
 
 function displayUnits(value: bigint, decimalPlaces: number): string {
-  const negative = value < 0n;
+  const negative = value < BigInt(0);
   const absolute = negative ? -value : value;
-  const scale = 10n ** BigInt(decimalPlaces);
+  const scale = 1BigInt(0) ** BigInt(decimalPlaces);
   const whole = absolute / scale;
   const fraction = String(absolute % scale).padStart(decimalPlaces, '0');
   return `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
@@ -119,7 +119,7 @@ function validateSheet(
       const expected = toMinorUnits(expectedValue, decimalPlaces);
       if (expected === null) return;
 
-      let actual = 0n;
+      let actual = BigInt(0);
       let hasUnparseableValue = false;
       rows.forEach((row) => {
         const raw = valueAt(row, column, columnIndex);
@@ -158,8 +158,8 @@ function validateSheet(
     if (debitIndex >= 0 && creditIndex >= 0) {
       const debitColumn = columns[debitIndex];
       const creditColumn = columns[creditIndex];
-      const debit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, debitColumn, debitIndex), 2) ?? 0n), 0n);
-      const credit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, creditColumn, creditIndex), 2) ?? 0n), 0n);
+      const debit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, debitColumn, debitIndex), 2) ?? BigInt(0)), BigInt(0));
+      const credit = rows.reduce((sum, row) => sum + (toMinorUnits(valueAt(row, creditColumn, creditIndex), 2) ?? BigInt(0)), BigInt(0));
       passed += 1;
       if (debit !== credit) {
         issues.push({
