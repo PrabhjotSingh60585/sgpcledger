@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion, deleteField } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -1495,8 +1495,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db]);
 
   const assignStudentTransport = React.useCallback(async (studentId: string, transportData: Partial<Student>) => {
-    if (db) await updateDoc(doc(db, 'students', studentId), sanitizeUpdate(transportData));
-  }, [db, sanitizeUpdate]);
+    if (!db) return;
+    // Transport fields passed as `undefined` mean "clear this field". The generic
+    // sanitizer drops undefined keys, which left the old route name and trip type
+    // on the student record after a transport removal, so the allocator kept
+    // showing the deleted route.
+    const payload: Record<string, any> = {};
+    Object.entries(transportData).forEach(([key, value]) => {
+      payload[key] = value === undefined ? deleteField() : value;
+    });
+    await updateDoc(doc(db, 'students', studentId), payload);
+  }, [db]);
 
   // Feature 4: Budget
   const addFiscalBudget = React.useCallback(async (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => {

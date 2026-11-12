@@ -72,6 +72,16 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+/**
+ * A student is on transport only while `transportEnrolled` is not explicitly false.
+ * Legacy records can still carry a route name after a removal, so the explicit
+ * flag wins over leftover fare/route fields.
+ */
+const hasActiveTransport = (s: Student) =>
+  s.transportEnrolled === false
+    ? false
+    : Boolean(s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
+
 export function FleetClient() {
   const {
     vehicles,
@@ -215,7 +225,7 @@ export function FleetClient() {
 
   // Student transport stats
   const enrolledStudents = React.useMemo(() => {
-    return (students || []).filter(s => s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
+    return (students || []).filter(hasActiveTransport);
   }, [students]);
 
   const totalMonthlyTransportDemand = React.useMemo(() => {
@@ -247,7 +257,7 @@ export function FleetClient() {
   // Filtered Students for Transport Allocator
   const filteredStudentsForAlloc = React.useMemo(() => {
     return (students || []).filter(s => {
-      const isEnrolled = s.transportEnrolled || (s.transportFare && s.transportFare > 0) || Boolean(s.transportRouteId);
+      const isEnrolled = hasActiveTransport(s);
       if (allocStatusFilter === 'enrolled' && !isEnrolled) return false;
       if (allocStatusFilter === 'not_enrolled' && isEnrolled) return false;
       if (allocClassFilter !== 'all' && s.classId !== allocClassFilter) return false;
@@ -289,8 +299,7 @@ export function FleetClient() {
     });
   };
 
-  const isStudentEnrolled = (s: Student) =>
-    Boolean(s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
+  const isStudentEnrolled = (s: Student) => hasActiveTransport(s);
 
   // Reset Vehicle Form
   const resetVehicleForm = () => {
@@ -548,8 +557,41 @@ export function FleetClient() {
   const handleDeleteRoute = async () => {
     if (!routeToDelete) return;
     try {
-      await deleteTransportRoute(routeToDelete.id);
-      toast({ title: 'Route Removed', description: `Route "${routeToDelete.routeName}" deleted.` });
+      const routeId = routeToDelete.id;
+      const routeLabel = routeToDelete.routeName;
+      const affectedStudents = (students || []).filter(s => s.transportRouteId === routeId);
+
+      await deleteTransportRoute(routeId);
+
+      // Release every student still pointing at the deleted route, otherwise the
+      // old route name stays attached to them in the allocator.
+      let released = 0;
+      for (const student of affectedStudents) {
+        try {
+          await assignStudentTransport(student.id, {
+            transportEnrolled: false,
+            transportRouteId: undefined,
+            transportRouteName: undefined,
+            transportVehicleId: undefined,
+            transportVehicleNo: undefined,
+            transportTripType: undefined,
+            transportFare: 0,
+            transportPickupPoint: undefined,
+            transportDriverContact: undefined,
+          });
+          released += 1;
+        } catch (releaseError) {
+          console.warn('[Fleet] Could not release student from deleted route:', releaseError);
+        }
+      }
+
+      toast({
+        title: 'Route Removed',
+        description:
+          released > 0
+            ? `Route "${routeLabel}" deleted and ${released} student(s) released from it.`
+            : `Route "${routeLabel}" deleted.`,
+      });
       setIsDeleteRouteAlertOpen(false);
       setRouteToDelete(null);
     } catch (err: any) {
@@ -1788,7 +1830,7 @@ export function FleetClient() {
                   </TableRow>
                 ) : (
                   filteredStudentsForAlloc.map(student => {
-                    const isEnrolled = student.transportEnrolled || (student.transportFare && student.transportFare > 0) || Boolean(student.transportRouteId);
+                    const isEnrolled = hasActiveTransport(student);
                     const gradeName = classFees?.find(c => c.id === student.classId)?.name || student.classId;
 
                     return (
@@ -1821,7 +1863,7 @@ export function FleetClient() {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-bold text-xs">
-                          {student.transportRouteName ? (
+                          {isEnrolled && student.transportRouteName ? (
                             <span className="flex items-center gap-1.5 text-slate-900 dark:text-white">
                               <Route className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                               {student.transportRouteName}
@@ -1831,7 +1873,7 @@ export function FleetClient() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {student.transportTripType ? (
+                          {isEnrolled && student.transportTripType ? (
                             <Badge className={cn(
                               'text-[9px] font-bold px-2 py-0.5 rounded-lg border-none',
                               student.transportTripType === 'One Side' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
@@ -1841,17 +1883,17 @@ export function FleetClient() {
                           ) : '-'}
                         </TableCell>
                         <TableCell className="text-right font-black text-xs text-orange-600 tabular-nums">
-                          {student.transportFare ? `₹${student.transportFare.toLocaleString()}` : '-'}
+                          {isEnrolled && student.transportFare ? `₹${student.transportFare.toLocaleString()}` : '-'}
                         </TableCell>
                         <TableCell className="text-xs">
-                          {student.transportPickupPoint ? (
+                          {isEnrolled && student.transportPickupPoint ? (
                             <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
                               <MapPin className="w-3 h-3 text-orange-500 shrink-0" /> {student.transportPickupPoint}
                             </span>
                           ) : '-'}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {student.transportDriverContact || '-'}
+                          {isEnrolled ? student.transportDriverContact || '-' : '-'}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
