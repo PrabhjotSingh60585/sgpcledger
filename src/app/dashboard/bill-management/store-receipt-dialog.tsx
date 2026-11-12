@@ -31,6 +31,7 @@ import type { PurchaseOrder } from '@/lib/types';
 import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-security-key';
 import Image from 'next/image';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
+import { scanReceiptImage, namesMatch } from '@/lib/ai/document-scan';
 
 const storeItemSchema = z.object({
   poItemId: z.string(),
@@ -124,9 +125,38 @@ export function StoreReceiptDialog({
     setShowCamera(false);
   }, []);
 
-  const readReceiptSide = (side: ReceiptSide, dataUrl: string, fileName: string, fileType: string) => {
+  const readReceiptSide = async (side: ReceiptSide, dataUrl: string, fileName: string, fileType: string, sourceFile?: File) => {
     const field = side === 'front' ? 'proofFront' : 'proofBack';
     form.setValue(field, { dataUrl, fileName, fileType: fileType || 'image/jpeg' }, { shouldDirty: true, shouldValidate: true });
+
+    if (side !== 'front' || !sourceFile || !fileType.startsWith('image/')) return;
+
+    try {
+      const { receipt, providerUsed } = await scanReceiptImage(sourceFile, { branchCode: po.branchId || 'HQ' });
+
+      if (receipt.receiptNumber) form.setValue('grnNumber', receipt.receiptNumber, { shouldDirty: true, shouldValidate: true });
+      if (receipt.receiptDate) form.setValue('receivedAt', receipt.receiptDate, { shouldDirty: true, shouldValidate: true });
+      if (receipt.storeLocation) form.setValue('storeLocation', receipt.storeLocation, { shouldDirty: true });
+
+      if (receipt.items.length) {
+        const items = form.getValues('items').map(item => {
+          const matchedLine = receipt.items.find(candidate => namesMatch(candidate.name, item.name));
+          return matchedLine ? { ...item, receivedQuantity: matchedLine.quantity } : item;
+        });
+        form.setValue('items', items, { shouldDirty: true, shouldValidate: true });
+      }
+
+      toast({
+        title: '🤖 AI store receipt pre-fill',
+        description: `${providerUsed} · ${receipt.confidence}% confidence. Confirm every quantity against the physical receipt.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this receipt.',
+      });
+    }
   };
 
   const handleFileChange = (side: ReceiptSide, event: React.ChangeEvent<HTMLInputElement>) => {
@@ -140,7 +170,7 @@ export function StoreReceiptDialog({
       const reader = new FileReader();
       reader.onload = (e) => {
         const dataUrl = e.target?.result as string;
-        void readReceiptSide(side, dataUrl, file.name, file.type || 'image/jpeg');
+        void readReceiptSide(side, dataUrl, file.name, file.type || 'image/jpeg', file);
       };
       reader.onerror = () => toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not read the ${side} receipt image.` });
       reader.readAsDataURL(file);
@@ -170,7 +200,11 @@ export function StoreReceiptDialog({
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
 
-      void readReceiptSide(cameraSide, dataUrl, `store-receipt-${cameraSide}-${Date.now()}.jpg`, 'image/jpeg');
+      const snapName = `store-receipt-${cameraSide}-${Date.now()}.jpg`;
+      void fetch(dataUrl)
+        .then(res => res.blob())
+        .then(blob => readReceiptSide(cameraSide, dataUrl, snapName, 'image/jpeg', new File([blob], snapName, { type: 'image/jpeg' })))
+        .catch(() => {});
       stopCamera();
     }
   };

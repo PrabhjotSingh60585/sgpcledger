@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { scanLetterImage } from '@/lib/ai/document-scan';
 import {
   Send,
   Upload,
@@ -223,6 +224,28 @@ export function CreateOutwardDispatchDialog({
   }, [open, initialDispatch, generateNewDispatchNo, isHeadOffice, myBranch, currentUserProfile]);
 
   // Handle Original Letter File Upload (Convert to base64 data URL)
+  // AI pass: read the attached letter and pre-fill reference, date and subject.
+  const applyAiLetterPrefill = async (image: File) => {
+    try {
+      const { letter, providerUsed } = await scanLetterImage(image);
+
+      if (letter.referenceNumber) setLetterRefNo(letter.referenceNumber);
+      if (letter.letterDate) setLetterDate(letter.letterDate);
+      if (letter.subject) setSubject(letter.subject);
+
+      toast({
+        title: '🤖 AI letter pre-fill',
+        description: `${providerUsed} · ${letter.confidence}% confidence. Confirm the reference number, date and subject before dispatch.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this letter.',
+      });
+    }
+  };
+
   const handleOriginalFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -248,6 +271,9 @@ export function CreateOutwardDispatchDialog({
         title: 'Original Letter Attached',
         description: `${file.name} ready for secure dispatch record.`,
       });
+      if (file.type.startsWith('image/')) {
+        void applyAiLetterPrefill(file);
+      }
     };
     reader.readAsDataURL(file);
   };

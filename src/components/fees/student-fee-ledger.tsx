@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
 import type { Student, StudentReceipt, ClassFee, AdvanceProof } from '@/lib/types';
+import { scanPaymentProof } from '@/lib/ai/document-scan';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -452,14 +453,41 @@ export function StudentFeeLedger({
     }
   };
   
+  // AI pass: read the payment proof and pre-fill the reference, bank and narration.
+  const applyAiPaymentPrefill = async (image: File) => {
+    try {
+      const { payment, providerUsed } = await scanPaymentProof(image);
+
+      if (payment.referenceNumber) setReferenceNo(payment.referenceNumber);
+      if (payment.paidOn) setSelectedDate(payment.paidOn);
+      if (payment.payeeName) setSourceBankName(previous => previous || payment.payeeName!);
+      if (payment.narration) setNarration(previous => previous || payment.narration);
+
+      const amountNote = payment.amount > 0 ? ` · Rs ${payment.amount.toLocaleString('en-IN')}` : '';
+      toast({
+        title: '🤖 AI payment proof pre-fill',
+        description: `${providerUsed} · ${payment.confidence}% confidence${amountNote}. Confirm the reference number before saving the receipt.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this payment proof.',
+      });
+    }
+  };
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (files) {
-      Array.from(files).forEach(file => {
+      Array.from(files).forEach((file, index) => {
         const reader = new FileReader();
         reader.onload = (e) => {
           const dataUrl = e.target?.result as string;
           setReceiptProofs(prev => [...prev, { dataUrl, fileType: file.type, fileName: file.name }]);
+          if (index === 0 && file.type.startsWith('image/')) {
+            void applyAiPaymentPrefill(file);
+          }
         };
         reader.readAsDataURL(file);
       });
