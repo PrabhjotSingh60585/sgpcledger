@@ -24,6 +24,7 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'receipt-report': 'fee_receipts',
   'monthly-collection': 'fee_monthly_collection',
   'fee-activity': 'fee_collection',
+  'same-fee': 'fee_collection',
 };
 
 export type FeeReportCategory = 
@@ -39,7 +40,8 @@ export type FeeReportCategory =
   | 'previous-dues'
   | 'fee-activity'
   | 'receipt-report'
-  | 'monthly-collection';
+  | 'monthly-collection'
+  | 'same-fee';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -168,6 +170,15 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'same-fee',
+    title: 'Same Fee Report (Equal Fee Amounts)',
+    shortTitle: 'Same Fee Report',
+    sourceFile: 'Live Fee Hub · Same-Fee Grouping',
+    description: 'Groups students who pay an identical fee amount together to spot duplicate charges, siblings on the same plan, and fee-structure anomalies. Rows are sorted by fee amount so students paying the same fee appear together.',
+    badge: 'Same Amount',
+    accentColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
   },
 ];
 
@@ -562,6 +573,46 @@ export function generateLiveDatabaseReport(
         totalDemand += annualDemand; totalCollected += received; totalOutstanding += Math.max(0, annualDemand - received);
         return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student),
           (student as any).busRoute || '—', (student as any).busStop || '—', monthly, annualDemand, received];
+      });
+      break;
+    }
+    case 'same-fee': {
+      headers = [
+        'Fee Amount (₹)',
+        'Admission No.',
+        'Student Name',
+        'Class & Section',
+        'Parent Name',
+        'Contact No.',
+        'Paid Amount (₹)',
+        'Dues Balance (₹)',
+        'Status',
+      ];
+      const sameFeeStudents = [...studentList].sort((a, b) => {
+        const demandA = getStudentDemand(a);
+        const demandB = getStudentDemand(b);
+        if (demandB !== demandA) return demandB - demandA;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+      rows = sameFeeStudents.map((student) => {
+        const demand = getStudentDemand(student);
+        const paid = getStudentPaid(student);
+        const balance = Math.max(0, demand - paid);
+        const status = balance <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        totalDemand += demand;
+        totalCollected += paid;
+        totalOutstanding += balance;
+        return [
+          demand,
+          student.admissionNo || '—',
+          student.name || '—',
+          getClassLabel(student),
+          student.fatherName || '—',
+          student.phoneNumber || '—',
+          paid,
+          balance,
+          status,
+        ];
       });
       break;
     }
