@@ -52,6 +52,7 @@ export function generateCustomExcel(
           align: f.defaultAlign || 'left',
           order: idx,
           type: f.type,
+          numberFormat: f.type === 'currency' ? 'currency_inr' : f.type === 'percentage' ? 'percentage' : 'standard',
         }));
 
   // Prepare Array-of-Arrays (AOA)
