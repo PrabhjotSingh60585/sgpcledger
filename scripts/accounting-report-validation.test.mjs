@@ -93,3 +93,24 @@ test('does not reject reports that intentionally omit a totals row', () => {
   });
   assert.equal(result.ok, true);
 });
+
+test('recalculates net operational surplus as income less expenditure and ignores subtotal rows', () => {
+  const result = validateAccountingReport({
+    metadata: { title: 'Income & Expenditure Statement' },
+    tableData: {
+      columns: [
+        { id: 'type', header: 'Section', type: 'text' },
+        { id: 'amount', header: 'Amount', type: 'currency' },
+      ],
+      rows: [
+        ['INCOME', 100],
+        ['SUBTOTAL', 100],
+        ['EXPENDITURE', 75],
+        ['SUBTOTAL', 75],
+      ],
+      totalsRow: ['NET OPERATIONAL SURPLUS / (DEFICIT)', 25],
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.checksFailed, 0);
+});
