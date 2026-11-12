@@ -464,7 +464,7 @@ export function FeesHub() {
         { id: 'settlement', label: 'Counter Settlement', icon: Coins, count: null },
         { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
-        { id: 'receipt_history', label: 'Receipt History', icon: Receipt, count: studentReceipts?.length || null },
+                      {id: 'receipt_history', label: 'Receipt History', icon: Receipt, count: isCounterClosedToday ? null : (studentReceipts?.length || null)},
     ];
 
     if (selectedStudentId) {
@@ -528,6 +528,16 @@ export function FeesHub() {
                 />
 
                 <TabsContent value="fee_dashboard" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
+                    {/* Counter Closed Banner */}
+                    {isCounterClosedToday && (
+                      <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
+                        <Lock className="h-5 w-5 text-amber-600 shrink-0" />
+                        <div>
+                          <p className="font-black text-sm">Counter Settlement Closed - Receipts Locked</p>
+                          <p className="text-xs text-amber-700 mt-0.5">All receipts for today's settlement are now locked. You cannot delete or modify receipts without admin permission. Contact your administrator if you need to delete a receipt with an explanation.</p>
+                        </div>
+                      </div>
+                    )}
                     {/* Top Header */}
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
