@@ -69,6 +69,7 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
     const [template, setTemplate] = React.useState('Standard');
     const [showLogo, setShowLogo] = React.useState(false);
     const [copies, setCopies] = React.useState(2);
+    const [useDefaults, setUseDefaults] = React.useState(true);
     const [receiptSettings, setReceiptSettings] = React.useState<any>({
         customHeader: 'Baba Ajapal Singh Khalsa Public School',
         schoolAddress: 'Alhoran Gate, Nabha',
@@ -94,10 +95,14 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
             if (!active || !snapshot.exists()) return;
             const saved = snapshot.data();
             setReceiptSettings((previous: any) => ({ ...previous, ...saved }));
-            const savedPaper = saved.paperSize === '80mm' ? 'Thermal' : saved.paperSize;
-            if (savedPaper) setPageSize(savedPaper);
-            if (saved.copies != null) setCopies(Math.max(1, Math.min(4, Number(saved.copies) || 1)));
-            setShowLogo(Boolean(saved.logoUrl));
+            // Apply default print settings if available
+            const savedPaper = saved.defaultPaperSize || saved.paperSize || 'A5 Landscape';
+            const paperToUse = savedPaper === '80mm' ? 'Thermal' : savedPaper;
+            if (paperToUse) setPageSize(paperToUse);
+            if (saved.defaultCopies != null) setCopies(Math.max(1, Math.min(4, Number(saved.defaultCopies) || 2)));
+            if (saved.defaultTemplate) setTemplate(saved.defaultTemplate);
+            if (saved.defaultShowLogo !== undefined) setShowLogo(saved.defaultShowLogo);
+            setUseDefaults(true);
         }).catch(() => {});
         return () => { active = false; };
     }, [db, open]);
@@ -337,6 +342,14 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-6 py-4">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="space-y-1">
+                            <Label className="text-xs font-bold text-slate-900">Use Default Print Settings</Label>
+                            <p className="text-[10px] text-slate-500">Apply the default settings configured in Receipt Template Settings</p>
+                        </div>
+                        <Switch checked={useDefaults} onCheckedChange={setUseDefaults} />
+                    </div>
+
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label className="text-right font-bold text-xs">Page Size</Label>
                         <Select value={pageSize} onValueChange={setPageSize}>

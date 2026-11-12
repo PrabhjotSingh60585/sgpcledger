@@ -75,6 +75,9 @@ export function OnlinePaymentPortal({
   const [coupiTestMode, setCoupiTestMode] = useState(true);
   const [coupiLabel, setCoupiLabel] = useState('SGPC Gateway UPI');
   const [hasCoupiSecret, setHasCoupiSecret] = useState(false);
+  // Coupon/Promo code settings
+  const [disableCoupons, setDisableCoupons] = useState(false);
+  const [autoAssignRole, setAutoAssignRole] = useState(false);
   const [isSavingCoupi, setIsSavingCoupi] = useState(false);
   const [isTestingCoupi, setIsTestingCoupi] = useState(false);
   const [coupiHealthStatus, setCoupiHealthStatus] = useState<string | null>(null);
@@ -160,6 +163,8 @@ export function OnlinePaymentPortal({
           setCoupiTestMode(data.testMode ?? true);
           setCoupiLabel(data.paymentMethodLabel || 'SGPC Gateway UPI');
           setHasCoupiSecret(data.hasWebhookSecret === true);
+          setDisableCoupons(data.disableCoupons === true);
+          setAutoAssignRole(data.autoAssignRole === true);
         }
       }
     } catch (e) {
@@ -325,6 +330,8 @@ export function OnlinePaymentPortal({
           enabled: coupiEnabled,
           testMode: coupiTestMode,
           paymentMethodLabel: coupiLabel.trim() || 'Institutional Trust Bank & UPI',
+          disableCoupons: disableCoupons,
+          autoAssignRole: autoAssignRole,
         }),
       });
 
@@ -820,6 +827,37 @@ export function OnlinePaymentPortal({
                       placeholder="SGPC Gateway UPI"
                       className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
                     />
+                  </div>
+
+                  {/* Coupon/Promo Code & Auto Role Settings */}
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payment Gateway Options</h3>
+                    
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="space-y-1">
+                            <Label className="text-xs font-black text-slate-900">Disable Coupons / Promo Codes</Label>
+                            <p className="text-[10px] text-slate-500">Remove coupon/promo code option from payment gateway when collecting online</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={disableCoupons}
+                          onChange={e => setDisableCoupons(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="space-y-1">
+                            <Label className="text-xs font-black text-slate-900">Disable Auto Role Assignment</Label>
+                            <p className="text-[10px] text-slate-500">Prevent automatic role assignment when clicking Collect Online button</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!autoAssignRole}
+                          onChange={e => setAutoAssignRole(!e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                    </div>
                   </div>
 
                   {/* Webhook Endpoint Info Boxes */}
@@ -1550,6 +1588,37 @@ export function OnlinePaymentPortal({
                       placeholder="SGPC Gateway UPI"
                       className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
                     />
+                  </div>
+
+                  {/* Coupon/Promo Code & Auto Role Settings */}
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payment Gateway Options</h3>
+                    
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="space-y-1">
+                            <Label className="text-xs font-black text-slate-900">Disable Coupons / Promo Codes</Label>
+                            <p className="text-[10px] text-slate-500">Remove coupon/promo code option from payment gateway when collecting online</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={disableCoupons}
+                          onChange={e => setDisableCoupons(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="space-y-1">
+                            <Label className="text-xs font-black text-slate-900">Disable Auto Role Assignment</Label>
+                            <p className="text-[10px] text-slate-500">Prevent automatic role assignment when clicking Collect Online button</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!autoAssignRole}
+                          onChange={e => setAutoAssignRole(!e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                    </div>
                   </div>
 
                   {/* Webhook Endpoint Info Boxes */}

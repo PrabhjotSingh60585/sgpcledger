@@ -10,6 +10,8 @@ export interface CoupiGatewayConfig {
   testMode: boolean;         // Sandbox / test indicator
   paymentMethodLabel?: string;
   instituteName?: string;
+  disableCoupons?: boolean;  // Whether to disable coupon/promo code options
+  autoAssignRole?: boolean;  // Whether to auto-assign roles on payment
   updatedAt?: string;
 }
 
@@ -34,6 +36,8 @@ export async function getCoupiCredentials(branchId?: string): Promise<CoupiGatew
   let testMode = process.env.COUPI_TEST_MODE !== 'false';
   let paymentMethodLabel = 'Zero-Fee Sovereign UPI (COUPI)';
   let instituteName = 'SGPC Institution';
+  let disableCoupons = false;
+  let autoAssignRole = false;
 
   try {
     const db = getAdminDb();
@@ -52,6 +56,8 @@ export async function getCoupiCredentials(branchId?: string): Promise<CoupiGatew
           testMode = branchData.testMode ?? data.testMode ?? testMode;
           paymentMethodLabel = branchData.paymentMethodLabel || data.paymentMethodLabel || paymentMethodLabel;
           instituteName = branchData.instituteName || data.instituteName || instituteName;
+          disableCoupons = branchData.disableCoupons ?? data.disableCoupons ?? disableCoupons;
+          autoAssignRole = branchData.autoAssignRole ?? data.autoAssignRole ?? autoAssignRole;
         } else if (data.apiUrl || data.merchantId || data.enabled !== undefined) {
           apiUrl = (data.apiUrl || apiUrl).replace(/\/+$/, '');
           checkoutUrl = (data.checkoutUrl || checkoutUrl).replace(/\/+$/, '');
@@ -61,6 +67,8 @@ export async function getCoupiCredentials(branchId?: string): Promise<CoupiGatew
           testMode = data.testMode ?? testMode;
           paymentMethodLabel = data.paymentMethodLabel || paymentMethodLabel;
           instituteName = data.instituteName || instituteName;
+          disableCoupons = data.disableCoupons ?? disableCoupons;
+          autoAssignRole = data.autoAssignRole ?? autoAssignRole;
         }
       }
     }
@@ -85,6 +93,8 @@ export async function getCoupiCredentials(branchId?: string): Promise<CoupiGatew
     testMode,
     paymentMethodLabel,
     instituteName,
+    disableCoupons,
+    autoAssignRole,
   };
 }
 
