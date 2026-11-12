@@ -46,6 +46,11 @@ function totalAt(row: Record<string, unknown> | unknown[], column: ReportColumnL
   return Array.isArray(row) ? row[index] : row[column.id];
 }
 
+export function isNetSurplusTotalLabel(value: unknown): boolean {
+  const label = String(value ?? '').toLowerCase();
+  return /net.*(surplus|deficit)|(surplus|deficit).*net/.test(label) || /net operational surplus/.test(label);
+}
+
 /** Convert a user-visible numeric value to integer minor units without binary-float addition. */
 function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
   if (value === null || value === undefined || value === '') return BigInt(0);
@@ -121,7 +126,29 @@ function validateSheet(
 
       let actual = BigInt(0);
       let hasUnparseableValue = false;
+      const firstColumn = columns[0];
+      const totalLabel = totalAt(table.totalsRow as Record<string, unknown> | unknown[], firstColumn, 0);
+      const isNetSurplus = isNetSurplusTotalLabel(totalLabel);
+      let classifiedRows = 0;
       rows.forEach((row) => {
+        if (isNetSurplus) {
+          const rowType = String(valueAt(row, firstColumn, 0) ?? '').toUpperCase();
+          const multiplier = rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')
+            ? 1
+            : rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')
+              ? -1
+              : 0;
+          if (multiplier === 0) return;
+          classifiedRows += 1;
+          const raw = valueAt(row, column, columnIndex);
+          const units = toMinorUnits(raw, decimalPlaces);
+          if (units === null) {
+            if (raw !== null && raw !== undefined && String(raw).trim() !== '') hasUnparseableValue = true;
+            return;
+          }
+          actual += units * BigInt(multiplier);
+          return;
+        }
         const raw = valueAt(row, column, columnIndex);
         const units = toMinorUnits(raw, decimalPlaces);
         if (units === null) {
@@ -130,6 +157,13 @@ function validateSheet(
         }
         actual += units;
       });
+      if (isNetSurplus && classifiedRows === 0) {
+        issues.push({
+          severity: 'warning', code: 'NET_TOTAL_NOT_COMPARABLE', sheet: sheetName, column: column.header,
+          message: 'Net surplus total could not be recalculated because the report rows do not identify income and expenditure sections.',
+        });
+        return;
+      }
       if (hasUnparseableValue) {
         issues.push({
           severity: 'warning', code: 'TOTAL_NOT_COMPARABLE', sheet: sheetName, column: column.header,
