@@ -972,9 +972,9 @@ export function StudentFeeLedger({
         </CardContent>
       </Card>
 
-      {currentStudent && (
+            {currentStudent && (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-
+          {/* LEFT — student info, audit & compute, settlement, then payment history */}
           <div className="space-y-6 xl:col-span-8">
           {/* Dossier */}
           <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -1047,166 +1047,10 @@ export function StudentFeeLedger({
               </div>
             </CardContent>
           </Card>
-
-          {/* Assessment ledger */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
-                <Layers className="h-4 w-4 text-sky-600" />
-                Assessment Ledger
-              </CardTitle>
-              <Badge variant="outline" className="text-[10px] font-bold">
-                {feeHeads.filter(h => h.selected).length} active heads
-              </Badge>
-            </CardHeader>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-sky-50/60 px-6 py-2.5">
-              <p className="text-xs font-semibold text-slate-600">Tick the components being collected and edit the realized amount.</p>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                className="h-8 gap-1.5 rounded-lg px-3 text-xs font-bold"
-              >
-                <CreditCard className="h-3.5 w-3.5" /> Collect payment
-              </Button>
-            </div>
-
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-white">
-                    <TableRow className="border-b border-slate-200">
-                      <TableHead className="w-12 pl-6" />
-                      <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Fee component</TableHead>
-                      <TableHead className="w-32 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Computed due</TableHead>
-                      <TableHead className="w-40 pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Realized</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {feeHeads.length > 0 ? (
-                      feeHeads.map((head, idx) => (
-                        <TableRow key={head.id} className="border-b border-slate-100 text-slate-900 hover:bg-slate-50/60">
-                          <TableCell className="pl-6 align-middle">
-                            <Checkbox
-                              checked={head.selected}
-                              onCheckedChange={val => {
-                                const newHeads = [...feeHeads];
-                                newHeads[idx].selected = !!val;
-                                setFeeHeads(newHeads);
-                              }}
-                            />
-                          </TableCell>
-                          <TableCell className="py-3 align-middle">
-                            <div className="text-sm font-bold text-slate-900">{head.name}</div>
-                            {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
-                              <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                                <TicketPercent className="h-3 w-3" />
-                                <span>{head.transportDiscountNote || 'Transport concession'}: −₹{currencyFormatter.format(head.transportDiscountAmount)}</span>
-                              </div>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-right align-middle text-sm font-semibold tabular-nums text-slate-500">
-                            ₹{currencyFormatter.format(head.dueAmount)}
-                          </TableCell>
-                          <TableCell className="pr-6 align-middle">
-                            <Input
-                              type="number"
-                              className="ml-auto h-9 w-32 rounded-lg border border-slate-200 bg-slate-50 text-right text-sm font-black tabular-nums text-slate-900 shadow-sm"
-                              value={head.paidAmount}
-                              onChange={e => {
-                                const newHeads = [...feeHeads];
-                                newHeads[idx].paidAmount = Number(e.target.value);
-                                setFeeHeads(newHeads);
-                              }}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={4} className="h-40 text-center text-sm font-medium italic text-slate-400">
-                          Click “Compute Dues &amp; Concessions” above to load fee components.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Payment history */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
-              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
-                <Receipt className="h-4 w-4 text-emerald-600" />
-                Payment History
-              </CardTitle>
-              <Badge variant="outline" className="text-[10px] font-bold">
-                {userReceipts.length} receipts
-              </Badge>
-            </CardHeader>
-            <CardContent className="p-0">
-              {userReceipts.length ? (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader className="bg-white">
-                      <TableRow className="border-b border-slate-200">
-                        <TableHead className="pl-6 text-[11px] font-black uppercase tracking-wide text-slate-500">Receipt</TableHead>
-                        <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Date</TableHead>
-                        <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Mode</TableHead>
-                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Amount</TableHead>
-                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Print</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {userReceipts.map(receipt => {
-                        const receiptDate = receipt.transactionDate || receipt.receivedOn;
-                        const parsedDate = new Date(receiptDate);
-                        const dateLabel = Number.isNaN(parsedDate.getTime())
-                          ? '—'
-                          : parsedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-                        return (
-                          <TableRow key={receipt.id || receipt.receiptNo} className="text-sm hover:bg-slate-50/60">
-                            <TableCell className="pl-6 font-mono text-xs font-bold text-slate-800">{receipt.receiptNo || '—'}</TableCell>
-                            <TableCell className="text-xs font-semibold text-slate-600">{dateLabel}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-bold">
-                                {receipt.mode || (receipt as any).paymentMode || '—'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right font-black tabular-nums text-slate-900">
-                              ₹{currencyFormatter.format(Number(receipt.amount) || 0)}
-                            </TableCell>
-                            <TableCell className="pr-6 text-right">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100"
-                                onClick={() => handlePrintReceipt(receipt)}
-                                title="Print receipt"
-                                aria-label={`Print receipt ${receipt.receiptNo || ''}`}
-                              >
-                                <Printer className="h-4 w-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="p-6 text-sm text-slate-500">No receipts have been issued for this student yet.</p>
-              )}
-            </CardContent>
-          </Card>
-          </div>
-
-          <div className="space-y-6 xl:col-span-4">
+          {/* Audit & compute with the waiver protocol in one box */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           {/* Audit period */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-none border-0 border-b border-slate-200 shadow-none">
             <CardHeader className="border-b border-slate-200 bg-slate-50 px-6 py-3">
               <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
                 <Calendar className="h-4 w-4 text-sky-600" />
@@ -1283,9 +1127,8 @@ export function StudentFeeLedger({
               </Button>
             </CardContent>
           </Card>
-
           {/* Waivers */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <Card className="rounded-none border-0 shadow-none">
             <CardHeader className="border-b border-slate-200 bg-slate-50 px-6 py-3">
               <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
                 <TicketPercent className="h-4 w-4 text-emerald-600" />
@@ -1397,11 +1240,9 @@ export function StudentFeeLedger({
               </div>
             </CardContent>
           </Card>
-
           </div>
-
           {/* Settlement gateway */}
-          <Card id="fee-settlement-gateway" className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
+          <Card id="fee-settlement-gateway" className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
               <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
                 <Receipt className="h-4 w-4 text-sky-600" />
@@ -1607,9 +1448,165 @@ export function StudentFeeLedger({
               </div>
             </CardContent>
           </Card>
+          {/* Payment history */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <Receipt className="h-4 w-4 text-emerald-600" />
+                Payment History
+              </CardTitle>
+              <Badge variant="outline" className="text-[10px] font-bold">
+                {userReceipts.length} receipts
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-0">
+              {userReceipts.length ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-white">
+                      <TableRow className="border-b border-slate-200">
+                        <TableHead className="pl-6 text-[11px] font-black uppercase tracking-wide text-slate-500">Receipt</TableHead>
+                        <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Date</TableHead>
+                        <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Mode</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Amount</TableHead>
+                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Print</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {userReceipts.map(receipt => {
+                        const receiptDate = receipt.transactionDate || receipt.receivedOn;
+                        const parsedDate = new Date(receiptDate);
+                        const dateLabel = Number.isNaN(parsedDate.getTime())
+                          ? '—'
+                          : parsedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                        return (
+                          <TableRow key={receipt.id || receipt.receiptNo} className="text-sm hover:bg-slate-50/60">
+                            <TableCell className="pl-6 font-mono text-xs font-bold text-slate-800">{receipt.receiptNo || '—'}</TableCell>
+                            <TableCell className="text-xs font-semibold text-slate-600">{dateLabel}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[10px] font-bold">
+                                {receipt.mode || (receipt as any).paymentMode || '—'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-black tabular-nums text-slate-900">
+                              ₹{currencyFormatter.format(Number(receipt.amount) || 0)}
+                            </TableCell>
+                            <TableCell className="pr-6 text-right">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100"
+                                onClick={() => handlePrintReceipt(receipt)}
+                                title="Print receipt"
+                                aria-label={`Print receipt ${receipt.receiptNo || ''}`}
+                              >
+                                <Printer className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <p className="p-6 text-sm text-slate-500">No receipts have been issued for this student yet.</p>
+              )}
+            </CardContent>
+          </Card>
+          </div>
 
+          {/* RIGHT — computed ledger with the whole paid / unpaid position at the bottom */}
+          <div className="space-y-6 xl:col-span-4 xl:self-end">
+          {/* Assessment ledger */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
+                <Layers className="h-4 w-4 text-sky-600" />
+                Assessment Ledger
+              </CardTitle>
+              <Badge variant="outline" className="text-[10px] font-bold">
+                {feeHeads.filter(h => h.selected).length} active heads
+              </Badge>
+            </CardHeader>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-sky-50/60 px-6 py-2.5">
+              <p className="text-xs font-semibold text-slate-600">Tick the components being collected and edit the realized amount.</p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => document.getElementById('fee-settlement-gateway')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                className="h-8 gap-1.5 rounded-lg px-3 text-xs font-bold"
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Collect payment
+              </Button>
+            </div>
+
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-white">
+                    <TableRow className="border-b border-slate-200">
+                      <TableHead className="w-12 pl-6" />
+                      <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Fee component</TableHead>
+                      <TableHead className="w-32 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Computed due</TableHead>
+                      <TableHead className="w-40 pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Realized</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {feeHeads.length > 0 ? (
+                      feeHeads.map((head, idx) => (
+                        <TableRow key={head.id} className="border-b border-slate-100 text-slate-900 hover:bg-slate-50/60">
+                          <TableCell className="pl-6 align-middle">
+                            <Checkbox
+                              checked={head.selected}
+                              onCheckedChange={val => {
+                                const newHeads = [...feeHeads];
+                                newHeads[idx].selected = !!val;
+                                setFeeHeads(newHeads);
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell className="py-3 align-middle">
+                            <div className="text-sm font-bold text-slate-900">{head.name}</div>
+                            {head.isTransport && head.transportDiscountAmount && head.transportDiscountAmount > 0 ? (
+                              <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                                <TicketPercent className="h-3 w-3" />
+                                <span>{head.transportDiscountNote || 'Transport concession'}: −₹{currencyFormatter.format(head.transportDiscountAmount)}</span>
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-right align-middle text-sm font-semibold tabular-nums text-slate-500">
+                            ₹{currencyFormatter.format(head.dueAmount)}
+                          </TableCell>
+                          <TableCell className="pr-6 align-middle">
+                            <Input
+                              type="number"
+                              className="ml-auto h-9 w-32 rounded-lg border border-slate-200 bg-slate-50 text-right text-sm font-black tabular-nums text-slate-900 shadow-sm"
+                              value={head.paidAmount}
+                              onChange={e => {
+                                const newHeads = [...feeHeads];
+                                newHeads[idx].paidAmount = Number(e.target.value);
+                                setFeeHeads(newHeads);
+                              }}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-40 text-center text-sm font-medium italic text-slate-400">
+                          Click “Compute Dues &amp; Concessions” above to load fee components.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
           {/* Monthly ledger */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <CardHeader className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">Monthly Fee Balance</CardTitle>
@@ -1678,10 +1675,11 @@ export function StudentFeeLedger({
               )}
             </CardContent>
           </Card>
+          </div>
         </div>
       )}
 
-      {/* Camera capture */}
+{/* Camera capture */}
       {showCamera && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl">
