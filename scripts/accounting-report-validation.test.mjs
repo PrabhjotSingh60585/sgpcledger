@@ -114,3 +114,18 @@ test('recalculates net operational surplus as income less expenditure and ignore
   assert.equal(result.ok, true);
   assert.equal(result.checksFailed, 0);
 });
+
+test('allows a Trial Balance explicitly labelled as a filtered subset while checking its supplied totals', () => {
+  const result = validateAccountingReport({
+    metadata: {
+      title: 'Trial Balance',
+      kpis: [{ label: 'Filtered Selection Check', value: 'Filtered subset' }],
+    },
+    tableData: {
+      columns: [{ id: 'debit', header: 'Debit', type: 'currency' }, { id: 'credit', header: 'Credit', type: 'currency' }],
+      rows: [{ debit: 100, credit: 40 }],
+      totalsRow: { debit: 100, credit: 40 },
+    },
+  });
+  assert.equal(result.ok, true);
+});
