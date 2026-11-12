@@ -5,7 +5,7 @@ import {
   ExcelSheetDefinition,
 } from './report-types';
 import { REPORT_THEME } from './report-styles';
-import { assertAccountingReportValid, isNetSurplusTotalLabel } from './accounting-validation';
+import { assertAccountingReportValid, isNetSurplusTotalLabel, sumAccountingValues } from './accounting-validation';
 import {
   formatReportDate,
   parseNumericValue,
@@ -154,18 +154,19 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       }
 
       if (['currency', 'number', 'percentage'].includes(String(col.type || ''))) {
-        const sum = rows.reduce((acc, row) => {
-          const raw = Array.isArray(row) ? row[cIdx] : row[col.id];
-          if (isNetSurplus) {
-            const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
-            if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return acc + parseNumericValue(raw);
-            if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return acc - parseNumericValue(raw);
-            return acc;
-          }
-          return acc + parseNumericValue(raw);
-        }, 0);
         const decimalPlaces = col.type === 'currency' || col.type === 'percentage' ? 2 : 4;
-        const cachedValue = Number(sum.toFixed(decimalPlaces));
+        const sumValues = rows.flatMap((row) => {
+          const raw = Array.isArray(row) ? row[cIdx] : row[col.id];
+          if (!isNetSurplus) return [raw];
+          const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
+          if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return [raw];
+          if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) {
+            const text = String(raw ?? '0').replace(/^[-+]/, '');
+            return [`-${text}`];
+          }
+          return [];
+        });
+        const cachedValue = sumAccountingValues(sumValues, decimalPlaces);
         if (rows.length > 0) {
           const columnLetter = getExcelColName(cIdx);
           const firstDataRow = headerRowIndex + 2;
@@ -206,18 +207,20 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith(expectedFormulaPrefix)) {
         throw new Error(`Excel accounting validation failed: missing ${expectedFormulaPrefix} formula at ${address} (${column.header}).`);
       }
-      const expected = rows.reduce((sum, row) => {
-        const raw = Array.isArray(row) ? row[columnIndex] : row[column.id];
-        if (isNetSurplus) {
-          const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
-          if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return sum + parseNumericValue(raw);
-          if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return sum - parseNumericValue(raw);
-          return sum;
-        }
-        return sum + parseNumericValue(raw);
-      }, 0);
       const decimalPlaces = column.type === 'currency' || column.type === 'percentage' ? 2 : 4;
-      if (Math.abs(Number(cell.v) - Number(expected.toFixed(decimalPlaces))) > 1 / (10 ** decimalPlaces)) {
+      const expectedValues = rows.flatMap((row) => {
+        const raw = Array.isArray(row) ? row[columnIndex] : row[column.id];
+        if (!isNetSurplus) return [raw];
+        const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
+        if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return [raw];
+        if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) {
+          const text = String(raw ?? '0').replace(/^[-+]/, '');
+          return [`-${text}`];
+        }
+        return [];
+      });
+      const expected = sumAccountingValues(expectedValues, decimalPlaces);
+      if (Math.abs(Number(cell.v) - expected) > 1 / (10 ** decimalPlaces)) {
         throw new Error(`Excel accounting validation failed: cached formula value mismatch at ${address} (${column.header}).`);
       }
     });
