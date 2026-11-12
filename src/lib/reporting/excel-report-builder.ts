@@ -157,7 +157,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
         const sum = rows.reduce((acc, row) => {
           const raw = Array.isArray(row) ? row[cIdx] : row[col.id];
           if (isNetSurplus) {
-            const rowType = String(Array.isArray(row) ? row[0] : row[columns[0]?.id] ?? '').toUpperCase();
+            const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
             if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return acc + parseNumericValue(raw);
             if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return acc - parseNumericValue(raw);
             return acc;
@@ -209,7 +209,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       const expected = rows.reduce((sum, row) => {
         const raw = Array.isArray(row) ? row[columnIndex] : row[column.id];
         if (isNetSurplus) {
-          const rowType = String(Array.isArray(row) ? row[0] : row[columns[0]?.id] ?? '').toUpperCase();
+          const rowType = String(Array.isArray(row) ? row[0] : row[columns[0].id] ?? '').toUpperCase();
           if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return sum + parseNumericValue(raw);
           if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return sum - parseNumericValue(raw);
           return sum;
