@@ -31,6 +31,7 @@ import {
   CalendarDays,
   Target,
   Warehouse,
+  HardDrive,
   ShieldCheck,
   Inbox,
   Sparkles,
@@ -748,23 +749,25 @@ export function AppSidebar() {
           href: '/dashboard/academics',
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰਬੰਧਨ' : 'Academic Management',
           icon: GraduationCap,
-          color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
+          color: 'bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-700',
           roles: ['admin', 'branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
-            { href: '/dashboard/academics?tab=overview', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਸੰਖੇਪ' : 'Academic Overview', icon: BarChart3 },
-            { href: '/dashboard/academics?tab=students', label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਦਾਖ਼ਲਾ' : 'Students & Admissions', icon: Users },
-            { href: '/dashboard/academics?tab=promotions_credentials', label: isPunjabi ? 'ਤਰੱਕੀ ਅਤੇ ਸਰਟੀਫਿਕੇਟ' : 'Promotions & Certificates', icon: Award },
-            { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers },
-            { href: '/dashboard/academics?tab=mapping', label: isPunjabi ? 'ਅਧਿਆਪਕ-ਵਿਸ਼ਾ ਮੈਪਿੰਗ' : 'Teacher–Subject Mapping', icon: BookOpen },
-            { href: '/dashboard/academics?tab=workload', label: isPunjabi ? 'ਅਧਿਆਪਨ ਕੰਮ ਦਾ ਬੋਝ' : 'Teaching Workload', icon: Target },
-            { href: '/dashboard/academics?tab=timetable-editor', label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਪੀਰੀਅਡ' : 'Timetable & Period Allocation', icon: CalendarDays },
-            { href: '/dashboard/academics?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਬਦਲੀ ਤੇ ਰਾਹਤ' : 'Substitution & Relief', icon: Sparkles },
-            { href: '/dashboard/timetable?tab=diary', label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary & Homework', icon: BookOpen },
-            { href: '/dashboard/udise-preparation', label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation', icon: FileSpreadsheet },
-            { href: '/dashboard/id-cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates', icon: Contact, duty: 'canIssueIdCards', featureId: 'id_cards' },
-            { href: '/dashboard/academics?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Academic Reports', icon: FileText },
+            { href: '/dashboard/academics?tab=overview', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਸੰਖੇਪ' : 'Academic Overview', icon: BarChart3, color: 'from-indigo-400 to-indigo-600' },
+            { href: '/dashboard/academics?tab=students', label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਦਾਖ਼ਲਾ' : 'Students & Admissions', icon: Users, color: 'from-emerald-400 to-emerald-600' },
+            { href: '/dashboard/academics?tab=promotions_credentials', label: isPunjabi ? 'ਤਰੱਕੀ ਅਤੇ ਸਰਟੀਫਿਕੇਟ' : 'Promotions & Certificates', icon: Award, color: 'from-violet-400 to-violet-600' },
+            { href: '/dashboard/academics?tab=classes', label: isPunjabi ? 'ਜਮਾਤਾਂ ਅਤੇ ਸੈਕਸ਼ਨ' : 'Classes & Sections', icon: Layers, color: 'from-blue-400 to-blue-600' },
+            { href: '/dashboard/academics?tab=mapping', label: isPunjabi ? 'ਅਧਿਆਪਕ-ਵਿਸ਼ਾ ਮੈਪਿੰਗ' : 'Teacher–Subject Mapping', icon: BookOpen, color: 'from-fuchsia-400 to-fuchsia-600' },
+            { href: '/dashboard/academics?tab=workload', label: isPunjabi ? 'ਅਧਿਆਪਨ ਕੰਮ ਦਾ ਬੋਝ' : 'Teaching Workload', icon: Target, color: 'from-orange-400 to-orange-600' },
+            { href: '/dashboard/academics?tab=timetable-editor', label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਪੀਰੀਅਡ' : 'Timetable & Period Allocation', icon: CalendarDays, color: 'from-amber-400 to-amber-600' },
+            { href: '/dashboard/academics?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਬਦਲੀ ਤੇ ਰਾਹਤ' : 'Substitution & Relief', icon: Sparkles, color: 'from-cyan-400 to-cyan-600' },
+            { href: '/dashboard/timetable?tab=diary', label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary & Homework', icon: BookOpen, color: 'from-rose-400 to-rose-600' },
+            { href: '/dashboard/udise-preparation', label: isPunjabi ? 'ਯੂਡਾਈਸ+ ਡਾਟਾ ਤਿਆਰੀ' : 'UDISE+ Data Preparation', icon: FileSpreadsheet, color: 'from-teal-400 to-teal-600' },
+            { href: '/dashboard/id-cards', label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ, ਬੱਸ ਪਾਸ ਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID Cards, Bus Pass & Certificates', icon: Contact, duty: 'canIssueIdCards', featureId: 'id_cards', color: 'from-pink-400 to-pink-600' },
+            { href: '/dashboard/academics?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Academic Reports', icon: FileText, color: 'from-slate-400 to-slate-600' },
+            { href: '/dashboard/academics?tab=teacher-availability', label: isPunjabi ? 'ਅਧਿਆਪਕ ਉਪਲਬਧਤਾ' : 'Teacher Availability', icon: Clock, color: 'from-rose-400 to-rose-600' },
+            { href: '/dashboard/academics?tab=workload-reports', label: isPunjabi ? 'ਵਰਕਲੋਡ ਰਿਪੋਰਟ' : 'Workload Reports', icon: Target, color: 'from-orange-400 to-orange-600' },
           ]
         },
         {
@@ -866,7 +869,16 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Gmail Integration' },
           ]
         },
-        { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },
+        {
+          href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },
+        {
+          href: '/dashboard/google-drive',
+          label: isPunjabi ? 'ਗੂਗਲ ਡਰਾਈਵ ਸਟੋਰੇਜ' : 'Google Drive Storage',
+          icon: HardDrive,
+          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-emerald-800',
+          roles: ['admin', 'branch'],
+          featureId: 'communication',
+        },
       ]
     },
   ];
@@ -926,6 +938,10 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
       items: itemsFor(['/dashboard/workflows', '/dashboard/bills-approval', '/dashboard?tab=approvals']),
+    },
+    {
+      label: isPunjabi ? 'ਕਲਾਉਡ ਸਟੋਰੇਜ ਅਤੇ ਪੁਰਾਲੇਖ' : 'CLOUD STORAGE & ARCHIVE',
+      items: itemsFor(['/dashboard/google-drive']),
     },
     {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',

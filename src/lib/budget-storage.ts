@@ -1332,6 +1332,3 @@ export async function generateBudgetSummaryPdf(
 
   return doc;
 }
-
-  return doc;
-}

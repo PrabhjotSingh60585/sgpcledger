@@ -1004,6 +1004,10 @@ export type BiometricRecord = {
   isOnDuty?: boolean;
   durationMinutes?: number;
   remarks?: string;
+  /** Academic timetable periods this staff member covered as a substitute. */
+  substitutionCoveredPeriods?: number;
+  /** Academic timetable periods this staff member was relieved from. */
+  substitutionRelievedPeriods?: number;
 }
 
 export type BiometricData = {

@@ -3060,7 +3060,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) throw new Error('Fee structure database is unavailable. Check your connection and try again.');
     // Check if counter is closed for today - if so, require admin permission
     const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const counterClosed = localStorage.getItem(`sgpc_fee_counter_closed_${branchId || 'central'}_${todayStr}`);
+    const counterClosed = localStorage.getItem(`sgpc_fee_counter_closed_${branchRootId || 'central'}_${todayStr}`);
     
     if (counterClosed && currentUserRole !== 'superadmin' && currentUserRole !== 'admin') {
       toast({ 
@@ -3073,7 +3073,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     
     await deleteDoc(doc(db, 'fee_structures', id));
     toast({ title: 'Fee Structure Deleted', description: 'The fee structure has been removed.' });
-  }, [db, currentUserRole, branchId]);
+  }, [db, currentUserRole, branchRootId]);
   const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);
@@ -3113,8 +3113,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const todayStr = format(new Date(), 'yyyy-MM-dd');
       try {
         const receiptDoc = await getDoc(doc(db, 'student_receipts', id));
-        const receiptDate = receiptDoc.data()?.transactionDate ? new Date(receiptDoc.data().transactionDate).toISOString().split('T')[0] : todayStr;
-        const counterClosedKey = `sgpc_fee_counter_closed_${branchId || 'central'}_${receiptDate}`;
+        const receiptDate = receiptDoc.data()?.transactionDate ? new Date(receiptDoc.data()!.transactionDate).toISOString().split('T')[0] : todayStr;
+        const counterClosedKey = `sgpc_fee_counter_closed_${branchRootId || 'central'}_${receiptDate}`;
         const counterClosed = localStorage.getItem(counterClosedKey);
         
         if (counterClosed && currentUserRole !== 'superadmin' && currentUserRole !== 'admin') {
@@ -3132,7 +3132,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await deleteDoc(doc(db, 'student_receipts', id)); 
       try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
     }
-  }, [db, currentUserRole, branchId]);
+  }, [db, currentUserRole, branchRootId]);
   const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {
     if (!db || !branchRootId || !closing.closingDate) return;
     const id = closing.id || `CLOSING_${branchRootId}_${closing.closingDate}`;

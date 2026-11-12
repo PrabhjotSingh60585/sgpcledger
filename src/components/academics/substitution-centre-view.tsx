@@ -9,9 +9,17 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Sparkles, Calendar, Clock, Undo2, CheckCircle2, ShieldAlert, Search, Filter, History, UserCheck } from 'lucide-react';
-import type { TimetablePeriod, TimetableSubstitutionLog, TeacherSubjectMapping, TeacherAvailability, Employee, DayOfWeek } from '@/lib/types';
+import { Sparkles, Calendar, Clock, Undo2, CheckCircle2, ShieldAlert, Search, Filter, History, UserCheck, Fingerprint, CalendarOff } from 'lucide-react';
+import type { TimetablePeriod, TimetableSubstitutionLog, TeacherSubjectMapping, TeacherAvailability, Employee, DayOfWeek, BiometricRecord, HolidayData, LeaveRequest } from '@/lib/types';
 import { getAutomaticTeacherSuggestions } from '@/lib/timetable-engine';
+import {
+  buildAbsentStaffIds,
+  getHolidayForDate,
+  getStaffAttendanceState,
+  getTimetableDayName,
+  describeAttendanceStatus,
+  hasAttendanceForDate,
+} from '@/lib/attendance-academic-bridge';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -22,6 +30,12 @@ interface SubstitutionCentreViewProps {
   availabilities: TeacherAvailability[];
   employees: Employee[];
   selectedBranchId: string;
+  /** Attendance matrix records (biometricData.data) used to detect absence. */
+  biometricRecords?: BiometricRecord[];
+  /** Institutional holiday calendar — no substitution is required on a holiday. */
+  holidays?: HolidayData | null;
+  /** Approved leave requests, merged with biometric absence. */
+  leaveRequests?: LeaveRequest[];
   onApplySubstitution: (payload: {
     period: TimetablePeriod;
     substituteTeacherId: string;
@@ -40,6 +54,9 @@ export function SubstitutionCentreView({
   availabilities,
   employees,
   selectedBranchId,
+  biometricRecords = [],
+  holidays = null,
+  leaveRequests = [],
   onApplySubstitution,
   onRestoreOriginalTeacher,
   isReadOnly = false,
@@ -72,8 +89,61 @@ export function SubstitutionCentreView({
     return Array.from(set).sort();
   }, [periods]);
 
+  // Keep the weekday aligned with the chosen calendar date.
+  React.useEffect(() => {
+    if (!subDate) return;
+    const derived = getTimetableDayName(subDate);
+    if (derived !== 'Sunday') setSelectedDay(derived as DayOfWeek);
+  }, [subDate]);
+
+  // Institutional holiday on the selected date — no periods are scheduled.
+  const holidayOnDate = React.useMemo(() => getHolidayForDate(holidays, subDate), [holidays, subDate]);
+
+  // Absence derived from the biometric attendance matrix + approved leave.
+  const biometricAbsentIds = React.useMemo(
+    () => buildAbsentStaffIds({ employees, records: biometricRecords, date: subDate, holidays, leaveRequests }),
+    [employees, biometricRecords, subDate, holidays, leaveRequests]
+  );
+
+  const biometricAbsentStaff = React.useMemo(
+    () => teachingStaff.filter(t => biometricAbsentIds.has(t.id)),
+    [teachingStaff, biometricAbsentIds]
+  );
+
+  // The matrix only proves absence when it has been processed for this date.
+  const matrixHasDate = React.useMemo(
+    () => hasAttendanceForDate(biometricRecords, subDate),
+    [biometricRecords, subDate]
+  );
+
+  // Per-teacher attendance state for the selected date (id and name lookup).
+  const attendanceByTeacher = React.useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getStaffAttendanceState>>();
+    (employees || []).forEach(emp => {
+      const state = getStaffAttendanceState({
+        records: biometricRecords,
+        employeeId: emp.id,
+        date: subDate,
+        holidays,
+        substitutions,
+        assumeAbsentWhenMissing: matrixHasDate,
+      });
+      map.set(emp.id, state);
+      if (emp.name) map.set(`name:${String(emp.name).trim().toLowerCase()}`, state);
+    });
+    return map;
+  }, [employees, biometricRecords, subDate, holidays, substitutions, matrixHasDate]);
+
+  const resolveRowAttendance = (period: TimetablePeriod) => {
+    const byId = period.originalTeacherId || period.teacherId;
+    if (byId && attendanceByTeacher.has(byId)) return attendanceByTeacher.get(byId);
+    const name = String(period.originalTeacherName || period.teacherName || '').trim().toLowerCase();
+    return name ? attendanceByTeacher.get(`name:${name}`) : undefined;
+  };
+
   // Affected periods for the selected day & absent teacher
   const affectedPeriods = React.useMemo(() => {
+    if (holidayOnDate) return [];
     return periods
       .filter(p => {
         if (p.day !== selectedDay) return false;
@@ -81,7 +151,7 @@ export function SubstitutionCentreView({
         return true;
       })
       .sort((a, b) => a.periodNumber - b.periodNumber);
-  }, [periods, selectedDay, absentTeacherName]);
+  }, [periods, selectedDay, absentTeacherName, holidayOnDate]);
 
   // Open substitute selection modal
   const openSubstitutePicker = (period: TimetablePeriod) => {
@@ -157,7 +227,73 @@ export function SubstitutionCentreView({
             Detect affected slots when teachers are absent, prioritize same-subject and secondary qualified faculty, and track complete substitution logs.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="gap-1.5 text-[10px] font-black uppercase border-emerald-300 bg-emerald-50 text-emerald-800">
+            <Fingerprint className="h-3.5 w-3.5" /> Biometric Matrix Linked
+          </Badge>
+          <Badge variant="outline" className="gap-1.5 text-[10px] font-black uppercase border-indigo-300 bg-indigo-50 text-indigo-800">
+            <CalendarOff className="h-3.5 w-3.5" /> Holiday Aware
+          </Badge>
+        </div>
       </div>
+
+      {/* Holiday Calendar Banner */}
+      {holidayOnDate && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-5 py-4 flex items-start gap-3">
+          <CalendarOff className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-black text-amber-900 dark:text-amber-200">
+              Holiday Declared — {holidayOnDate.name}
+            </p>
+            <p className="text-xs font-semibold text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+              {subDate} follows the institutional holiday calendar. Classes are suspended, so staff are not marked absent and no substitution is required.
+              {holidayOnDate.description ? ` ${holidayOnDate.description}` : ''}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Biometric absence derived from the attendance matrix */}
+      {!holidayOnDate && biometricAbsentStaff.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 px-5 py-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Fingerprint className="h-4 w-4 text-rose-600" />
+              <p className="text-sm font-black text-rose-900 dark:text-rose-200">
+                {biometricAbsentStaff.length} teaching staff absent per biometric attendance on {subDate}
+              </p>
+            </div>
+            <Badge className="bg-rose-600 text-white text-[10px] font-black uppercase">Attendance Matrix</Badge>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {biometricAbsentStaff.slice(0, 12).map(teacher => (
+              <button
+                key={teacher.id}
+                type="button"
+                onClick={() => setAbsentTeacherName(teacher.name || '')}
+                className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition-colors"
+              >
+                {teacher.name}
+              </button>
+            ))}
+            {biometricAbsentStaff.length > 12 && (
+              <span className="text-[11px] font-bold text-rose-700 self-center">+{biometricAbsentStaff.length - 12} more</span>
+            )}
+          </div>
+          <p className="text-[11px] font-medium text-rose-700/80">
+            Absence comes from the attendance matrix (direct biometric punches, manual marks and approved leave). Select a name to review the periods that need relief.
+          </p>
+        </div>
+      )}
+
+      {!holidayOnDate && !matrixHasDate && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 dark:bg-slate-900/50 px-5 py-3 flex items-center gap-2">
+          <Fingerprint className="h-4 w-4 text-slate-500" />
+          <p className="text-[11px] font-semibold text-slate-600">
+            The attendance matrix has no records for {subDate} yet. Import or sync biometric attendance (Salary › Attendance) to auto-detect absent staff here; approved leave is still applied.
+          </p>
+        </div>
+      )}
 
       {/* Filter and Absence Selector */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 rounded-2xl border bg-slate-50 dark:bg-slate-900/50">
@@ -194,11 +330,15 @@ export function SubstitutionCentreView({
             className="w-full h-10 rounded-xl border border-input bg-white px-3 font-bold text-xs text-slate-900"
           >
             <option value="all">View All Scheduled Staff ({teachersWithClasses.length})</option>
-            {teachersWithClasses.map(t => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
+            {teachersWithClasses.map(t => {
+              const staffMatch = (employees || []).find(e => String(e.name || '').trim() === t);
+              const isBiometricAbsent = staffMatch ? biometricAbsentIds.has(staffMatch.id) : false;
+              return (
+                <option key={t} value={t}>
+                  {t}{isBiometricAbsent ? ' — Biometric Absent' : ''}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -231,7 +371,9 @@ export function SubstitutionCentreView({
             {affectedPeriods.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-10 text-muted-foreground text-xs font-bold">
-                  No scheduled periods found matching the selected day and teacher filter.
+                  {holidayOnDate
+                    ? `Holiday — ${holidayOnDate.name}. Classes are suspended, no substitution is required.`
+                    : 'No scheduled periods found matching the selected day and teacher filter.'}
                 </TableCell>
               </TableRow>
             ) : (
@@ -252,7 +394,24 @@ export function SubstitutionCentreView({
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs font-bold text-slate-700">
-                    {p.originalTeacherName || p.teacherName || 'Assigned Faculty'}
+                    <div>{p.originalTeacherName || p.teacherName || 'Assigned Faculty'}</div>
+                    {(() => {
+                      const state = resolveRowAttendance(p);
+                      if (!state || holidayOnDate) return null;
+                      if (state.status === 'NA' || state.isWeeklyOff) return null;
+                      if (state.isAbsent) {
+                        return (
+                          <Badge className="mt-1 bg-rose-600 text-white text-[9px] font-black uppercase gap-1">
+                            <Fingerprint className="h-2.5 w-2.5" /> Biometric Absent
+                          </Badge>
+                        );
+                      }
+                      return (
+                        <div className="text-[10px] font-medium text-emerald-700 mt-0.5">
+                          {describeAttendanceStatus(state)}
+                        </div>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell>
                     {p.isSubstitution ? (

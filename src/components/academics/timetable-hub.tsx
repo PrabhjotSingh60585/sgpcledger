@@ -67,7 +67,7 @@ export const SUBJECT_CATEGORIES: SubjectCategory[] = [
 export const INITIAL_SUBJECTS: AcademicSubject[] = DEFAULT_ACADEMIC_SUBJECTS;
 
 export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) {
-  const { employees, classFees, branches, currentUserRole, currentUserProfile } = useData();
+  const { employees, classFees, branches, currentUserRole, currentUserProfile, holidays, biometricData, leaveRequests } = useData();
   const { toast } = useToast();
   const auth = useAuth();
 
@@ -1365,6 +1365,9 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             availabilities={teacherAvailabilities}
             employees={employees}
             selectedBranchId={selectedBranchId}
+            biometricRecords={biometricData?.data || []}
+            holidays={holidays}
+            leaveRequests={leaveRequests}
             onApplySubstitution={handleApplyAdvancedSubstitution}
             onRestoreOriginalTeacher={handleRestoreOriginalTeacher}
             isReadOnly={!isExecutiveOrAdmin}
