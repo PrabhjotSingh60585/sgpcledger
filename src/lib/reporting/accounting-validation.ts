@@ -27,7 +27,7 @@ type ReportTableLike = {
   totalsRow?: Record<string, unknown> | unknown[];
 };
 type ReportPayloadLike = {
-  metadata?: { title?: string; category?: string };
+  metadata?: { title?: string; category?: string; kpis?: Array<{ label?: string; value?: unknown }> };
   tableData: ReportTableLike;
   additionalSheets?: Array<{
     name?: string;
@@ -85,6 +85,7 @@ function validateSheet(
   sheetName: string,
   table: ReportTableLike,
   issues: AccountingValidationIssue[],
+  skipTrialBalanceEquality = false,
 ): number {
   let passed = 0;
   const columns = Array.isArray(table.columns) ? table.columns : [];
@@ -186,7 +187,7 @@ function validateSheet(
   }
 
   const title = sheetName.toLowerCase();
-  if (title.includes('trial balance')) {
+  if (title.includes('trial balance') && !skipTrialBalanceEquality) {
     const debitIndex = columns.findIndex((column) => /debit/i.test(`${column.id} ${column.header}`));
     const creditIndex = columns.findIndex((column) => /credit/i.test(`${column.id} ${column.header}`));
     if (debitIndex >= 0 && creditIndex >= 0) {
@@ -216,7 +217,10 @@ function validateSheet(
 export function validateAccountingReport(payload: ReportPayloadLike): AccountingValidationResult {
   const issues: AccountingValidationIssue[] = [];
   const reportTitle = payload.metadata?.title || 'Report';
-  let checksPassed = validateSheet(reportTitle, payload.tableData, issues);
+  const isExplicitFilteredSubset = (payload.metadata?.kpis || []).some((kpi) =>
+    /filtered selection check/i.test(String(kpi.label || '')) && /filtered subset/i.test(String(kpi.value || ''))
+  );
+  let checksPassed = validateSheet(reportTitle, payload.tableData, issues, isExplicitFilteredSubset);
   (payload.additionalSheets || []).forEach((sheet, index) => {
     checksPassed += validateSheet(sheet.name || sheet.title || `Additional sheet ${index + 2}`, sheet, issues);
   });
