@@ -34,6 +34,7 @@ import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import Image from 'next/image';
 import { Checkbox } from '@/components/ui/checkbox';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
+import { scanBillImage } from '@/lib/ai/document-scan';
 
 const committeeBillSchema = z.object({
   vendorId: z.string().min(1, 'Please select or add vendor.'),
@@ -88,9 +89,42 @@ export function CommitteeBillUploadDialog({
     setShowCamera(false);
   }, []);
 
-  const readVendorBill = (dataUrl: string, fileName: string, fileType: string) => {
+  const readVendorBill = async (dataUrl: string, fileName: string, fileType: string, sourceFile?: File) => {
     form.setValue('billDocument', { dataUrl, fileName, fileType }, { shouldDirty: true, shouldValidate: true });
-    toast({ title: 'Invoice Attached', description: 'Enter vendor, invoice number, and date, then compare all details with the original invoice.' });
+    toast({ title: 'Invoice Attached', description: 'Reading the invoice, then compare every field with the original.' });
+
+    if (!sourceFile || !fileType.startsWith('image/')) {
+      toast({
+        title: 'PDF attached',
+        description: 'AI pre-fill works on page images. Upload a JPEG/PNG scan to auto-fill the vendor, invoice number and date.',
+      });
+      return;
+    }
+
+    try {
+      const { bill, providerUsed } = await scanBillImage(sourceFile, { branchCode: 'HQ' });
+      const normalise = (value: string) =>
+        value.toLowerCase().replace(/[^a-z0-9\u0a00-\u0a7f]+/g, ' ').trim();
+      const vendorMatch = bill.vendorName
+        ? vendorParties.find(vendor => normalise(vendor.name) === normalise(bill.vendorName))
+          || vendorParties.find(vendor => normalise(vendor.name).includes(normalise(bill.vendorName).slice(0, 6)))
+        : undefined;
+
+      if (bill.invoiceNumber) form.setValue('billNumber', bill.invoiceNumber, { shouldDirty: true, shouldValidate: true });
+      if (bill.invoiceDate) form.setValue('purchaseDate', bill.invoiceDate, { shouldDirty: true, shouldValidate: true });
+      if (vendorMatch) form.setValue('vendorId', vendorMatch.id, { shouldDirty: true, shouldValidate: true });
+
+      toast({
+        title: '🤖 AI Invoice Pre-fill',
+        description: `${providerUsed} · ${bill.confidence}% confidence. Verify vendor, invoice number and date against the original bill.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this invoice.',
+      });
+    }
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +138,7 @@ export function CommitteeBillUploadDialog({
       const reader = new FileReader();
       reader.onload = (e) => {
         const dataUrl = e.target?.result as string;
-        void readVendorBill(dataUrl, file.name, file.type || 'image/jpeg');
+        void readVendorBill(dataUrl, file.name, file.type || 'image/jpeg', file);
       };
       reader.onerror = () => toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not read the selected vendor invoice.' });
       reader.readAsDataURL(file);
@@ -133,7 +167,11 @@ export function CommitteeBillUploadDialog({
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
 
-      void readVendorBill(dataUrl, `vendor-bill-snap-${Date.now()}.jpg`, 'image/jpeg');
+      const snapName = `vendor-bill-snap-${Date.now()}.jpg`;
+      void fetch(dataUrl)
+        .then(res => res.blob())
+        .then(blob => readVendorBill(dataUrl, snapName, 'image/jpeg', new File([blob], snapName, { type: 'image/jpeg' })))
+        .catch(() => {});
       stopCamera();
     }
   };
@@ -184,7 +222,8 @@ export function CommitteeBillUploadDialog({
           billNumber: data.billNumber,
           purchaseDate: new Date(data.purchaseDate).toISOString(),
           items: extractedItems,
-          gstin: vendorParties.find(v => v.id === data.vendorId)?.gstin || '',        },
+          gstin: vendorParties.find(v => v.id === data.vendorId)?.gstin || '',
+        },
         documents: [...existingDocs, billDoc],
       });
 

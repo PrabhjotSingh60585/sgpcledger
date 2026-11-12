@@ -1,22 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import Tesseract from 'tesseract.js';
 import { Loader2, ScanLine, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { scanBillImage, type ExtractedBill } from '@/lib/ai/document-scan';
 
-export interface ExtractedBill {
-  vendorName: string;
-  gstin: string | null;
-  invoiceNumber: string;
-  invoiceDate: string | null;
-  totalAmount: number;
-  taxAmount: number;
-  budgetHeadCode: string;
-  budgetHeadName: string;
-  confidence: number;
-  narration: string;
-}
+export type { ExtractedBill };
 
 interface BillScannerUploaderProps {
   branchCode?: string;
@@ -44,31 +33,16 @@ export function BillScannerUploader({ branchCode = 'HQ', onBillExtracted, classN
     setStatus('Running local OCR (English + Punjabi)…');
 
     try {
-      const { data } = await Tesseract.recognize(file, 'eng+pan', {
-        logger: message => {
-          if (message.status === 'recognizing text') {
-            setProgress(Math.round(message.progress * 100));
-          }
+      const { bill, providerUsed } = await scanBillImage(file, {
+        branchCode,
+        onProgress: update => {
+          setStatus(update.status);
+          setProgress(update.progress);
         },
       });
 
-      if (!data.text || data.text.trim().length < 5) {
-        throw new Error('No readable text found in this image. Try a clearer photo or a PDF.');
-      }
-
-      setStatus('Mapping to SGPC budget heads…');
-
-      const response = await fetch('/api/scan-bill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rawOcrText: data.text, branchCode }),
-      });
-
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Failed to parse bill');
-
-      setStatus(`Mapped via ${result.providerUsed} (${result.data.confidence}% confidence)`);
-      onBillExtracted?.(result.data as ExtractedBill);
+      setStatus(`Mapped via ${providerUsed} (${bill.confidence}% confidence)`);
+      onBillExtracted?.(bill);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bill scan failed.');
       setStatus('');
