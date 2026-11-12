@@ -81,6 +81,12 @@ function displayUnits(value: bigint, decimalPlaces: number): string {
   return `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
 }
 
+/** Exact decimal sum for cached workbook formula values. Unparseable cells are ignored by design. */
+export function sumAccountingValues(values: unknown[], decimalPlaces = 2): number {
+  const total = values.reduce((sum, value) => sum + (toMinorUnits(value, decimalPlaces) ?? BigInt(0)), BigInt(0));
+  return Number(displayUnits(total, decimalPlaces));
+}
+
 function validateSheet(
   sheetName: string,
   table: ReportTableLike,
