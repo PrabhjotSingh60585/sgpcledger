@@ -5,6 +5,7 @@ import {
   ExcelSheetDefinition,
 } from './report-types';
 import { REPORT_THEME } from './report-styles';
+import { assertAccountingReportValid } from './accounting-validation';
 import {
   formatReportDate,
   parseNumericValue,
@@ -12,9 +13,12 @@ import {
 } from './report-formatters';
 
 export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook {
+  assertAccountingReportValid(payload);
   const { metadata, tableData, additionalSheets } = payload;
   const custom = metadata.excelCustomization;
   const wb = XLSX.utils.book_new();
+  wb.Workbook = wb.Workbook || {};
+  (wb.Workbook as any).CalcPr = { calcMode: 'auto', fullCalcOnLoad: true, forceFullCalc: true };
 
   // 1. Build Primary Worksheet
   const primarySheet = createWorksheet({
@@ -140,20 +144,28 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
         return;
       }
 
-      let val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
-      if (val === undefined || val === null || val === '') {
-        // Auto-sum numeric column if not explicitly supplied
-        if (col.type === 'currency' || col.type === 'number') {
-          const sum = rows.reduce((acc, r) => {
-            const v = Array.isArray(r) ? r[cIdx] : r[col.id];
-            return acc + parseNumericValue(v);
-          }, 0);
-          totalRowValues.push({ t: 'n', v: Math.round(sum) });
+      const val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
+      if (['currency', 'number', 'percentage'].includes(String(col.type || ''))) {
+        const sum = rows.reduce((acc, r) => {
+          const v = Array.isArray(r) ? r[cIdx] : r[col.id];
+          return acc + parseNumericValue(v);
+        }, 0);
+        const decimalPlaces = col.type === 'currency' || col.type === 'percentage' ? 2 : 4;
+        const cachedValue = Number(sum.toFixed(decimalPlaces));
+        if (rows.length > 0) {
+          const columnLetter = getExcelColName(cIdx);
+          const firstDataRow = headerRowIndex + 2;
+          const lastDataRow = headerRowIndex + rows.length + 1;
+          totalRowValues.push({
+            t: 'n',
+            f: `SUM(${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`,
+            v: cachedValue,
+          });
         } else {
-          totalRowValues.push('');
+          totalRowValues.push({ t: 'n', v: val === undefined || val === null || val === '' ? cachedValue : parseNumericValue(val) });
         }
-      } else if (col.type === 'currency' || col.type === 'number') {
-        totalRowValues.push({ t: 'n', v: parseNumericValue(val) });
+      } else if (val === undefined || val === null || val === '') {
+        totalRowValues.push('');
       } else {
         totalRowValues.push({ t: 's', v: String(val) });
       }
@@ -164,6 +176,27 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
 
   // Generate Worksheet
   const ws = XLSX.utils.aoa_to_sheet(aoaData);
+
+  // Independently verify each generated SUM formula and its cached calculation.
+  if (totalsRow && rows.length > 0) {
+    const totalExcelRow = aoaData.length;
+    columns.forEach((column, columnIndex) => {
+      if (!['currency', 'number', 'percentage'].includes(String(column.type || ''))) return;
+      const address = `${getExcelColName(columnIndex)}${totalExcelRow}`;
+      const cell = ws[address];
+      if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith('SUM(')) {
+        throw new Error(`Excel accounting validation failed: missing SUM formula at ${address} (${column.header}).`);
+      }
+      const expected = rows.reduce((sum, row) => {
+        const raw = Array.isArray(row) ? row[columnIndex] : row[column.id];
+        return sum + parseNumericValue(raw);
+      }, 0);
+      const decimalPlaces = column.type === 'currency' || column.type === 'percentage' ? 2 : 4;
+      if (Math.abs(Number(cell.v) - Number(expected.toFixed(decimalPlaces))) > 1 / (10 ** decimalPlaces)) {
+        throw new Error(`Excel accounting validation failed: cached formula value mismatch at ${address} (${column.header}).`);
+      }
+    });
+  }
 
   // 6. Dynamic Auto Column Widths
   const colWidths = columns.map((col, cIdx) => {
