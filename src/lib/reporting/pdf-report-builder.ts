@@ -10,6 +10,7 @@ import {
   ReportKpi,
 } from './report-types';
 import { REPORT_THEME } from './report-styles';
+import { assertAccountingReportValid } from './accounting-validation';
 import {
   formatReportCurrency,
   formatReportDate,
@@ -53,6 +54,8 @@ function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138
 }
 
 export async function buildPdfReport(payload: UniversalReportPayload): Promise<jsPDF> {
+  // Never render a report whose supplied totals fail independent recalculation.
+  assertAccountingReportValid(payload);
   const { metadata, tableData, orientation: explicitOrientation } = payload;
   const custom = metadata.pdfCustomization;
 
