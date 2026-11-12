@@ -25,6 +25,7 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'monthly-collection': 'fee_monthly_collection',
   'fee-activity': 'fee_collection',
   'same-fee': 'fee_collection',
+  'fee-due': 'fee_collection',
 };
 
 export type FeeReportCategory = 
@@ -41,7 +42,8 @@ export type FeeReportCategory =
   | 'fee-activity'
   | 'receipt-report'
   | 'monthly-collection'
-  | 'same-fee';
+  | 'same-fee'
+  | 'fee-due';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -179,6 +181,15 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Groups students who pay an identical fee amount together to spot duplicate charges, siblings on the same plan, and fee-structure anomalies. Rows are sorted by fee amount so students paying the same fee appear together.',
     badge: 'Same Amount',
     accentColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+  },
+  {
+    id: 'fee-due',
+    title: 'Fee Due Report',
+    shortTitle: 'Fee Due',
+    sourceFile: 'Live Fee Hub · Student Dues',
+    description: 'Student-wise pending fee dues with roll number, parent details, due amount, late fine and recovery percentage for the selected session.',
+    badge: 'Fee Dues',
+    accentColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
   },
 ];
 
@@ -612,6 +623,55 @@ export function generateLiveDatabaseReport(
           paid,
           balance,
           status,
+        ];
+      });
+      break;
+    }
+    case 'fee-due': {
+      headers = [
+        'S.No.',
+        'Admission No.',
+        'Roll No.',
+        'Student Name',
+        'Father Name',
+        'Mother Name',
+        'DOB',
+        'Mobile No.',
+        'Class & Section',
+        'Fee Month',
+        'Due Amount (₹)',
+        'Late Fine (₹)',
+        'Percentage',
+      ];
+      const dueStudents = [...studentList].sort((a, b) => {
+        const demandA = getStudentDemand(a);
+        const demandB = getStudentDemand(b);
+        if (demandB !== demandA) return demandB - demandA;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+      rows = dueStudents.map((student, index) => {
+        const demand = getStudentDemand(student);
+        const paid = getStudentPaid(student);
+        const balance = Math.max(0, demand - paid);
+        const lateFine = 0;
+        const percentage = demand > 0 ? Math.round((paid / demand) * 100) : 0;
+        totalDemand += demand;
+        totalCollected += paid;
+        totalOutstanding += balance;
+        return [
+          index + 1,
+          student.admissionNo || '—',
+          (student as any).rollNo || '—',
+          student.name || '—',
+          student.fatherName || '—',
+          (student as any).motherName || '—',
+          (student as any).dob || '—',
+          student.phoneNumber || '—',
+          getClassLabel(student),
+          session,
+          balance,
+          lateFine,
+          percentage,
         ];
       });
       break;
