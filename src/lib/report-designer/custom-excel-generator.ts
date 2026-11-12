@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { ReportDefinition, ReportCustomizationTemplate, CustomColumnConfig } from './template-types';
-import { assertAccountingReportValid } from '@/lib/reporting/accounting-validation';
+import { assertAccountingReportValid, sumAccountingValues } from '@/lib/reporting/accounting-validation';
 
 function isZeroBalanceRow(row: Record<string, any>): boolean {
   const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
@@ -125,7 +125,7 @@ export function generateCustomExcel(
       if (idx === 0) return 'TOTAL / SUMMARY';
       if (numericTotals[col.id] !== undefined) {
         const columnLetter = XLSX.utils.encode_col(idx);
-        const cachedValue = Number(numericTotals[col.id].toFixed(2));
+        const cachedValue = sumAccountingValues(exportData.map((row) => row[col.id]), 2);
         return {
           t: 'n',
           f: `SUM(${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`,
@@ -147,7 +147,7 @@ export function generateCustomExcel(
       if (idx === 0 || numericTotals[col.id] === undefined) return;
       const address = `${XLSX.utils.encode_col(idx)}${totalExcelRow}`;
       const cell = ws[address];
-      const expected = Number(numericTotals[col.id].toFixed(2));
+      const expected = sumAccountingValues(exportData.map((row) => row[col.id]), 2);
       if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith('SUM(') || Math.abs(Number(cell.v) - expected) > 0.01) {
         throw new Error(`Report Designer Excel validation failed for ${address} (${col.id}): missing or incorrect SUM formula.`);
       }
