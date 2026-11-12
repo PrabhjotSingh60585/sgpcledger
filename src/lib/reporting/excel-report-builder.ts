@@ -5,7 +5,7 @@ import {
   ExcelSheetDefinition,
 } from './report-types';
 import { REPORT_THEME } from './report-styles';
-import { assertAccountingReportValid } from './accounting-validation';
+import { assertAccountingReportValid, isNetSurplusTotalLabel } from './accounting-validation';
 import {
   formatReportDate,
   parseNumericValue,
@@ -137,18 +137,32 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
     const totalRowValues: any[] = [];
     const isArrayTotals = Array.isArray(totalsRow);
     const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
+    const totalLabel = isArrayTotals ? (totalsRow as any[])[0] : totalsObj?.[columns[0]?.id];
+    const isNetSurplus = isNetSurplusTotalLabel(totalLabel);
 
     columns.forEach((col, cIdx) => {
+      const val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
       if (cIdx === 0 && (!totalsObj || !totalsObj[col.id])) {
-        totalRowValues.push({ t: 's', v: 'GRAND TOTAL' });
+        totalRowValues.push({ t: 's', v: String(val || 'GRAND TOTAL') });
         return;
       }
 
-      const val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
+      // An explicitly blank total means "not applicable", not "sum this column".
+      if (val === '' || val === null) {
+        totalRowValues.push('');
+        return;
+      }
+
       if (['currency', 'number', 'percentage'].includes(String(col.type || ''))) {
-        const sum = rows.reduce((acc, r) => {
-          const v = Array.isArray(r) ? r[cIdx] : r[col.id];
-          return acc + parseNumericValue(v);
+        const sum = rows.reduce((acc, row) => {
+          const raw = Array.isArray(row) ? row[cIdx] : row[col.id];
+          if (isNetSurplus) {
+            const rowType = String(Array.isArray(row) ? row[0] : row[columns[0]?.id] ?? '').toUpperCase();
+            if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return acc + parseNumericValue(raw);
+            if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return acc - parseNumericValue(raw);
+            return acc;
+          }
+          return acc + parseNumericValue(raw);
         }, 0);
         const decimalPlaces = col.type === 'currency' || col.type === 'percentage' ? 2 : 4;
         const cachedValue = Number(sum.toFixed(decimalPlaces));
@@ -156,39 +170,50 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
           const columnLetter = getExcelColName(cIdx);
           const firstDataRow = headerRowIndex + 2;
           const lastDataRow = headerRowIndex + rows.length + 1;
-          totalRowValues.push({
-            t: 'n',
-            f: `SUM(${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`,
-            v: cachedValue,
-          });
+          const formula = isNetSurplus
+            ? `SUMIF($A$${firstDataRow}:$A$${lastDataRow},"INCOME",${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})-SUMIF($A$${firstDataRow}:$A$${lastDataRow},"EXPENDITURE",${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`
+            : `SUM(${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`;
+          totalRowValues.push({ t: 'n', f: formula, v: cachedValue });
         } else {
-          totalRowValues.push({ t: 'n', v: val === undefined || val === null || val === '' ? cachedValue : parseNumericValue(val) });
+          totalRowValues.push({ t: 'n', v: val === undefined ? cachedValue : parseNumericValue(val) });
         }
-      } else if (val === undefined || val === null || val === '') {
+      } else if (val === undefined) {
         totalRowValues.push('');
       } else {
         totalRowValues.push({ t: 's', v: String(val) });
       }
     });
-
     aoaData.push(totalRowValues);
   }
 
   // Generate Worksheet
   const ws = XLSX.utils.aoa_to_sheet(aoaData);
 
-  // Independently verify each generated SUM formula and its cached calculation.
+  // Independently verify each generated formula and its cached calculation.
   if (totalsRow && rows.length > 0) {
     const totalExcelRow = aoaData.length;
+    const isArrayTotals = Array.isArray(totalsRow);
+    const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
+    const totalLabel = isArrayTotals ? (totalsRow as any[])[0] : totalsObj?.[columns[0]?.id];
+    const isNetSurplus = isNetSurplusTotalLabel(totalLabel);
     columns.forEach((column, columnIndex) => {
       if (!['currency', 'number', 'percentage'].includes(String(column.type || ''))) return;
+      const suppliedTotal = isArrayTotals ? (totalsRow as any[])[columnIndex] : totalsObj?.[column.id];
+      if (suppliedTotal === '' || suppliedTotal === null) return;
       const address = `${getExcelColName(columnIndex)}${totalExcelRow}`;
       const cell = ws[address];
-      if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith('SUM(')) {
-        throw new Error(`Excel accounting validation failed: missing SUM formula at ${address} (${column.header}).`);
+      const expectedFormulaPrefix = isNetSurplus ? 'SUMIF(' : 'SUM(';
+      if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith(expectedFormulaPrefix)) {
+        throw new Error(`Excel accounting validation failed: missing ${expectedFormulaPrefix} formula at ${address} (${column.header}).`);
       }
       const expected = rows.reduce((sum, row) => {
         const raw = Array.isArray(row) ? row[columnIndex] : row[column.id];
+        if (isNetSurplus) {
+          const rowType = String(Array.isArray(row) ? row[0] : row[columns[0]?.id] ?? '').toUpperCase();
+          if (rowType.includes('INCOME') && !rowType.includes('EXPENDITURE')) return sum + parseNumericValue(raw);
+          if (rowType.includes('EXPENDITURE') || rowType.includes('EXPENSE')) return sum - parseNumericValue(raw);
+          return sum;
+        }
         return sum + parseNumericValue(raw);
       }, 0);
       const decimalPlaces = column.type === 'currency' || column.type === 'percentage' ? 2 : 4;
