@@ -3754,6 +3754,16 @@ export type FeedbackCategory =
 
 export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 
+/** The concrete action the developer desk took on a ticket, not just a status flip. */
+export type FeedbackResolutionAction =
+  | 'In Review'
+  | 'Fixed / Deployed'
+  | 'Configuration Updated'
+  | 'Data Corrected'
+  | 'Duplicate'
+  | 'Rejected / Not Reproducible'
+  | 'Needs More Information';
+
 export type StaffFeedback = {
   id: string;
   staffUserId: string;
@@ -3778,6 +3788,13 @@ export type StaffFeedback = {
   adminResponse?: string;
   respondedBy?: string;
   respondedAt?: string;
+  /** What was actually done when the desk answered this ticket. */
+  resolutionAction?: FeedbackResolutionAction;
+  /** Help Desk ticket reference, when the item arrived through that channel. */
+  ticketRef?: string;
+  source?: 'help_desk' | 'staff_hub' | 'developer_desk';
+  /** Every action taken on the ticket, newest last. */
+  adminActionLog?: { action: FeedbackResolutionAction | string; note?: string; by: string; at: string }[];
   createdAt: string;
   updatedAt: string;
 };

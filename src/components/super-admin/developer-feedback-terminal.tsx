@@ -42,12 +42,33 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
-import type { StaffFeedback } from '@/lib/types';
+import type { FeedbackResolutionAction, StaffFeedback } from '@/lib/types';
 import { getStaffFeedbacks, saveStaffFeedback } from '@/lib/feedback-store';
+
+const RESOLUTION_ACTIONS: FeedbackResolutionAction[] = [
+  'In Review',
+  'Fixed / Deployed',
+  'Configuration Updated',
+  'Data Corrected',
+  'Needs More Information',
+  'Duplicate',
+  'Rejected / Not Reproducible',
+];
+
+// The action decides the ticket status; a reply alone never closes a ticket.
+const ACTION_STATUS: Record<FeedbackResolutionAction, StaffFeedback['status']> = {
+  'In Review': 'In Review',
+  'Fixed / Deployed': 'Resolved',
+  'Configuration Updated': 'Resolved',
+  'Data Corrected': 'Resolved',
+  'Needs More Information': 'In Review',
+  Duplicate: 'Dismissed',
+  'Rejected / Not Reproducible': 'Dismissed',
+};
 
 export function DeveloperFeedbackTerminal() {
   const { toast } = useToast();
-  const { currentUser, currentUserProfile } = useData();
+  const { currentUser, currentUserProfile, addSystemNotification } = useData();
 
   const [feedbacks, setFeedbacks] = React.useState<StaffFeedback[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -56,6 +77,7 @@ export function DeveloperFeedbackTerminal() {
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [selectedItem, setSelectedItem] = React.useState<StaffFeedback | null>(null);
   const [adminResponseText, setAdminResponseText] = React.useState('');
+  const [resolutionAction, setResolutionAction] = React.useState<FeedbackResolutionAction>('In Review');
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
 
   const loadFeedbacks = React.useCallback(async () => {
@@ -114,28 +136,73 @@ export function DeveloperFeedbackTerminal() {
     ).length;
   }, [feedbacks]);
 
-  const handleUpdateFeedback = async (newStatus: StaffFeedback['status']) => {
+  const handleApplyAction = async () => {
     if (!selectedItem) return;
+
+    const note = adminResponseText.trim();
+    if (!note) {
+      toast({
+        variant: 'destructive',
+        title: 'Reply Required',
+        description: 'Record the action taken and the reply the submitter will receive.',
+      });
+      return;
+    }
+
+    const nextStatus = ACTION_STATUS[resolutionAction];
+    const actor =
+      currentUser?.displayName ||
+      currentUserProfile?.displayName ||
+      currentUserProfile?.email ||
+      'Super Admin Developer Desk';
+    const at = new Date().toISOString();
 
     setIsUpdatingStatus(true);
     try {
+      const ticketRef = selectedItem.ticketRef || selectedItem.id;
       const updated: StaffFeedback = {
         ...selectedItem,
-        status: newStatus,
-        adminResponse: adminResponseText.trim() ? adminResponseText.trim() : selectedItem.adminResponse,
-        respondedBy: currentUser?.displayName || currentUserProfile?.displayName || 'Super Admin Developer Desk',
-        respondedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        status: nextStatus,
+        adminResponse: note,
+        resolutionAction,
+        respondedBy: actor,
+        respondedAt: at,
+        updatedAt: at,
+        adminActionLog: [
+          ...(selectedItem.adminActionLog || []),
+          { action: resolutionAction, note, by: actor, at },
+        ],
       };
 
       await saveStaffFeedback(updated);
+
+      // The action must reach the person who raised the ticket — not just sit in
+      // this desk. Deliver the resolution into their notification feed.
+      let notified = false;
+      if (selectedItem.staffUserId && selectedItem.staffUserId !== 'anonymous') {
+        try {
+          await addSystemNotification(
+            `Developer Desk · ${resolutionAction}`,
+            `Ticket ${ticketRef} — “${selectedItem.subject}”: ${note}`,
+            nextStatus === 'Resolved' ? 'success' : nextStatus === 'Dismissed' ? 'warning' : 'info',
+            selectedItem.staffUserId
+          );
+          notified = true;
+        } catch (notifyError) {
+          console.warn('[Developer Desk] Could not notify submitter:', notifyError);
+        }
+      }
+
       toast({
-        title: 'Status Updated',
-        description: `Feedback has been set to ${newStatus}.`,
+        title: `Ticket ${resolutionAction}`,
+        description: notified
+          ? `Reply recorded and ${selectedItem.staffName || 'the submitter'} has been notified.`
+          : 'Reply recorded on the ticket. The submitter has no linked login, so no notification was sent.',
       });
 
       setSelectedItem(null);
       setAdminResponseText('');
+      setResolutionAction('In Review');
       loadFeedbacks();
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Update Failed', description: err.message });
@@ -333,17 +400,26 @@ export function DeveloperFeedbackTerminal() {
                     </TableCell>
 
                     <TableCell>
-                      <Badge
-                        className={`text-[9px] font-black uppercase ${
-                          item.status === 'Resolved'
-                            ? 'bg-emerald-600 text-white'
-                            : item.status === 'In Review'
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-amber-500 text-white'
-                        }`}
-                      >
-                        {item.status}
-                      </Badge>
+                      <div className="space-y-1">
+                        <Badge
+                          className={`text-[9px] font-black uppercase ${
+                            item.status === 'Resolved'
+                              ? 'bg-emerald-600 text-white'
+                              : item.status === 'Dismissed'
+                              ? 'bg-slate-600 text-white'
+                              : item.status === 'In Review'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-amber-500 text-white'
+                          }`}
+                        >
+                          {item.status}
+                        </Badge>
+                        {item.resolutionAction && (
+                          <span className="block text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+                            {item.resolutionAction}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
 
                     <TableCell className="text-right">
@@ -354,9 +430,10 @@ export function DeveloperFeedbackTerminal() {
                         onClick={() => {
                           setSelectedItem(item);
                           setAdminResponseText(item.adminResponse || '');
+                          setResolutionAction(item.resolutionAction || 'In Review');
                         }}
                       >
-                        Manage
+                        {item.status === 'Pending' ? 'Respond' : 'Manage'}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -428,32 +505,62 @@ export function DeveloperFeedbackTerminal() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSelectedItem(null)}
-              className="rounded-xl text-xs font-bold"
-            >
-              Close
-            </Button>
-            <div className="flex items-center gap-2">
+          <DialogFooter className="flex-col items-stretch gap-3 pt-3 sm:flex-col">
+            <div className="w-full space-y-1.5">
+              <label className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                Action taken on this ticket
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Select
+                  value={resolutionAction}
+                  onValueChange={(value) => setResolutionAction(value as FeedbackResolutionAction)}
+                >
+                  <SelectTrigger className="h-10 w-full rounded-xl text-xs font-bold sm:max-w-[240px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl">
+                    {RESOLUTION_ACTIONS.map((action) => (
+                      <SelectItem key={action} value={action} className="text-xs font-semibold">
+                        {action}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Badge
+                  className={`text-[9px] font-black uppercase ${
+                    ACTION_STATUS[resolutionAction] === 'Resolved'
+                      ? 'bg-emerald-600 text-white'
+                      : ACTION_STATUS[resolutionAction] === 'Dismissed'
+                      ? 'bg-slate-600 text-white'
+                      : 'bg-blue-600 text-white'
+                  }`}
+                >
+                  Ticket → {ACTION_STATUS[resolutionAction]}
+                </Badge>
+              </div>
+              <p className="text-[10px] font-medium text-muted-foreground">
+                The reply is delivered to the submitter's notification feed along with this action. A written reply is
+                required — the ticket can never be closed silently.
+              </p>
+            </div>
+
+            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="outline"
-                disabled={isUpdatingStatus}
-                onClick={() => handleUpdateFeedback('In Review')}
-                className="rounded-xl text-xs font-bold border-blue-300 text-blue-700 hover:bg-blue-50"
+                onClick={() => setSelectedItem(null)}
+                className="rounded-xl text-xs font-bold"
               >
-                Mark In Review
+                Close
               </Button>
               <Button
                 type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleUpdateFeedback('Resolved')}
-                className="rounded-xl text-xs font-black uppercase bg-emerald-600 hover:bg-emerald-500 text-white"
+                disabled={isUpdatingStatus || !adminResponseText.trim()}
+                onClick={handleApplyAction}
+                className="gap-1.5 rounded-xl text-xs font-black uppercase bg-indigo-600 text-white hover:bg-indigo-500"
               >
-                Resolve &amp; Close
+                {isUpdatingStatus ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                Apply Action &amp; Notify Submitter
               </Button>
             </div>
           </DialogFooter>
