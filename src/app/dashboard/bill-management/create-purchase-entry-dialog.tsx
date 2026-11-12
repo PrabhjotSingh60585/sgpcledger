@@ -36,6 +36,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
 import type { BillQrPrefill } from '@/lib/bill-qr';
+import { scanBillImage } from '@/lib/ai/document-scan';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -230,6 +231,39 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     return true;
   };
 
+  // AI fallback: when the bill carries no PO QR, read the invoice itself and
+  // pre-fill the header fields. Tax splits stay manual for human confirmation.
+  const applyAiBillPrefill = async (dataUrl: string, fileType: string) => {
+    if (!fileType.startsWith('image/')) return;
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const { bill, providerUsed } = await scanBillImage(blob, { branchCode: (po as any).branchId || 'HQ' });
+      const normalise = (value: string) =>
+        value.toLowerCase().replace(/[^a-z0-9\u0a00-\u0a7f]+/g, ' ').trim();
+      const matchedVendor = bill.vendorName
+        ? vendors.find(vendor => normalise(vendor.name) === normalise(bill.vendorName))
+          || vendors.find(vendor => normalise(vendor.name).includes(normalise(bill.vendorName).slice(0, 6)))
+        : undefined;
+      const taxableValue = bill.taxAmount > 0
+        ? Math.max(0, Math.round((bill.totalAmount - bill.taxAmount) * 100) / 100)
+        : bill.totalAmount;
+
+      if (matchedVendor) form.setValue('vendorId', matchedVendor.id, { shouldDirty: true });
+      if (bill.invoiceNumber) form.setValue('billNumber', bill.invoiceNumber, { shouldDirty: true });
+      if (bill.invoiceDate) form.setValue('purchaseDate', bill.invoiceDate, { shouldDirty: true });
+      if (bill.gstin) form.setValue('gstin', bill.gstin, { shouldDirty: true });
+      if (taxableValue > 0) form.setValue('taxableValue', taxableValue, { shouldDirty: true });
+      if (bill.totalAmount > 0) form.setValue('totalBillAmount', bill.totalAmount, { shouldDirty: true });
+
+      toast({
+        title: '🤖 AI bill pre-fill',
+        description: `${providerUsed} · ${bill.confidence}% confidence. Tax split stays manual — confirm CGST/SGST/IGST against the invoice.`,
+      });
+    } catch {
+      // Security-key verification already reported its outcome; AI pre-fill is best-effort.
+    }
+  };
+
   // Auto-fill vendor GSTIN when vendor changes
   const watchedVendorId = form.watch('vendorId');
   React.useEffect(() => {
@@ -257,6 +291,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       if (!token) throw new Error('Please sign in again before verifying this bill.');
       const verification = await verifyPhysicalBillDocument(dataUrl, po.id, token);
       const qrPrefilled = applyBillQrPrefill(verification.billData);
+      if (!qrPrefilled) void applyAiBillPrefill(dataUrl, fileType);
       setBillDocumentVerified(true);
       toast({
         title: qrPrefilled ? 'Bill QR verified and details filled' : 'Security key matched',
