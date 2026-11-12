@@ -52,7 +52,7 @@ const purchaseItemSchema = z.object({
 });
 
 const purchaseEntryFormSchema = z.object({
-  vendorId: z.string().min(1, 'Please select a vendor.'),
+  vendorId: z.string().optional(),
   billNumber: z.string().min(1, 'Vendor bill number is required.'),
   purchaseDate: z.string().min(1, 'Purchase date is required.'),
   items: z.array(purchaseItemSchema),
@@ -62,8 +62,15 @@ const purchaseEntryFormSchema = z.object({
     fileName: z.string(),
   }).optional(),
   bypassStore: z.boolean().default(false).optional(),
+  // Budget head for accounting allocation
+  budgetHeadId: z.string().optional(),
+  // Auto-create vendor when a listed vendor is not selected
+  autoCreateVendor: z.boolean().default(false),
+  newVendorName: z.string().optional(),
+  newVendorGstin: z.string().optional(),
   // GST, TDS & Tax Compliance (Section 6)
   gstin: z.string().optional(),
+  gstRate: z.coerce.number().min(0).default(0),
   taxableValue: z.coerce.number().min(0).default(0),
   cgst: z.coerce.number().min(0).default(0),
   sgst: z.coerce.number().min(0).default(0),
@@ -80,7 +87,7 @@ const purchaseEntryFormSchema = z.object({
 type PurchaseEntryFormValues = z.infer<typeof purchaseEntryFormSchema>;
 
 export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
-  const { parties, updatePurchaseOrder, currentUser } = useData();
+  const { parties, updatePurchaseOrder, currentUser, addParty } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -163,6 +170,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
   };
 
   const vendors = React.useMemo(() => parties.filter(p => p.type === 'Vendor'), [parties]);
+  const budgetHeads = React.useMemo(() => parties.filter(p => p.type === 'Budget Head'), [parties]);
+
+  // Auto-create vendor state
+  const [newVendorId, setNewVendorId] = React.useState<string | null>(null);
 
   const form = useForm<PurchaseEntryFormValues>({
     resolver: zodResolver(purchaseEntryFormSchema),
@@ -177,7 +188,12 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         rate: 0,
       })),
       bypassStore: false,
+      budgetHeadId: po.budgetHeadId || '',
+      autoCreateVendor: false,
+      newVendorName: '',
+      newVendorGstin: '',
       gstin: '',
+      gstRate: 0,
       taxableValue: 0,
       cgst: 0,
       sgst: 0,
@@ -274,6 +290,50 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       }
     }
   }, [watchedVendorId, vendors, form]);
+
+  // Auto-compute GST components when taxable value or GST rate changes
+  const watchedTaxable = form.watch('taxableValue');
+  const watchedGstRate = form.watch('gstRate');
+  const watchedTdsRate = form.watch('tdsRate');
+  const watchedTdsApplicable = form.watch('tdsApplicable');
+  React.useEffect(() => {
+    const taxable = Number(watchedTaxable) || 0;
+    const gstRate = Number(watchedGstRate) || 0;
+    const gstTotal = taxable * (gstRate / 100);
+    // Default intra-state split: CGST + SGST each half, IGST = full for inter-state
+    form.setValue('cgst', Math.round(gstTotal / 2 * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    form.setValue('sgst', Math.round(gstTotal / 2 * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    form.setValue('igst', 0, { shouldValidate: false, shouldDirty: true });
+    form.setValue('cess', 0, { shouldValidate: false, shouldDirty: true });
+    // Auto-compute TDS when applicable
+    if (watchedTdsApplicable) {
+      const tdsRate = Number(watchedTdsRate) || 0;
+      form.setValue('tdsAmount', Math.round(taxable * (tdsRate / 100) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    }
+    // Auto-compute gross total = taxable + total GST - TDS
+    const totalTax = (Number(form.getValues('cgst')) || 0) +
+      (Number(form.getValues('sgst')) || 0) +
+      (Number(form.getValues('igst')) || 0) +
+      (Number(form.getValues('cess')) || 0);
+    const tdsAmt = Number(form.getValues('tdsAmount')) || 0;
+    form.setValue('totalBillAmount', Math.round((taxable + totalTax - tdsAmt) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+  }, [watchedTaxable, watchedGstRate, watchedTdsRate, watchedTdsApplicable, form]);
+
+  // Recompute gross total when any tax component or TDS amount is manually overridden
+  const watchedCgst = form.watch('cgst');
+  const watchedSgst = form.watch('sgst');
+  const watchedIgst = form.watch('igst');
+  const watchedCess = form.watch('cess');
+  const watchedTdsAmt = form.watch('tdsAmount');
+  React.useEffect(() => {
+    const taxable = Number(form.getValues('taxableValue')) || 0;
+    const totalTax = (Number(watchedCgst) || 0) +
+      (Number(watchedSgst) || 0) +
+      (Number(watchedIgst) || 0) +
+      (Number(watchedCess) || 0);
+    const tdsAmt = Number(watchedTdsAmt) || 0;
+    form.setValue('totalBillAmount', Math.round((taxable + totalTax - tdsAmt) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+  }, [watchedCgst, watchedSgst, watchedIgst, watchedCess, watchedTdsAmt, form]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -380,6 +440,24 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         // Final server OCR check prevents a bypass between preview and saving the purchase record.
         await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.id, token);
 
+        // --- Auto-create vendor if not listed ---
+        let resolvedVendorId = data.vendorId || undefined;
+        if (data.autoCreateVendor && data.newVendorName?.trim()) {
+          const created = await addParty({
+            name: data.newVendorName.trim(),
+            type: 'Vendor',
+            email: '',
+            phoneNumber: '',
+            address: '',
+            preapprovedAmount: 0,
+            utilizedAmount: 0,
+            nature: 'Expense',
+          }, currentUser.uid);
+          setNewVendorId(created);
+          resolvedVendorId = created;
+          toast({ title: 'Vendor auto-created', description: `${data.newVendorName.trim()} added to vendor directory.` });
+        }
+
         const newDocument: any = {
             id: `doc_${Date.now()}`,
             stage: 'purchase',
@@ -404,10 +482,12 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         await updatePurchaseOrder(po.id, po.branchId, {
             status: newStatus,
             purchaseDetails: {
-                vendorId: data.vendorId,
+                vendorId: resolvedVendorId,
+                vendorName: data.newVendorName?.trim() || undefined,
                 billNumber: data.billNumber,
                 purchaseDate: new Date(data.purchaseDate).toISOString(),
                 items: data.items,
+                budgetHeadId: data.budgetHeadId || undefined,
                 gstin: data.gstin?.trim() || undefined,
                 taxableValue: effectiveTaxable,
                 cgst: Number(data.cgst) || 0,
@@ -488,7 +568,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                 )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <FormField control={form.control} name="vendorId" render={({ field }) => (
                     <FormItem>
                         <div className="flex items-center justify-between">
@@ -504,9 +584,61 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                         </Select><FormMessage />
                     </FormItem>
                 )} />
+                <FormField control={form.control} name="budgetHeadId" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Budget Head</FormLabel>
+                        <FormControl>
+                            <Select onValueChange={field.onChange} value={field.value || ''} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                                <SelectTrigger><SelectValue placeholder="Select budget head" /></SelectTrigger>
+                                <SelectContent className="rounded-2xl">
+                                    <SelectItem value="" className="font-bold text-slate-400">None / Unallocated</SelectItem>
+                                    {budgetHeads.map(bh => (
+                                        <SelectItem key={bh.id} value={bh.id} className="font-bold">{bh.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="autoCreateVendor" render={({ field }) => (
+                    <FormItem className="flex items-center space-x-2">
+                        <FormControl>
+                            <Checkbox checked={field.value} onCheckedChange={field.onChange} className="h-5 w-5 rounded-md" />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                            <FormLabel className="text-xs font-black uppercase text-muted-foreground">Auto-create vendor</FormLabel>
+                            <FormDescription className="text-[10px] text-slate-500">Create vendor if not listed</FormDescription>
+                        </div>
+                    </FormItem>
+                )} />
                 <FormField control={form.control} name="billNumber" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Invoice No.</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner" /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="purchaseDate" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Billing Date</FormLabel><FormControl><Input type="date" {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-bold" /></FormControl><FormMessage /></FormItem>)} />
             </div>
+
+            {form.getValues('autoCreateVendor') && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <FormField control={form.control} name="newVendorName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">New Vendor Name *</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold shadow-inner" placeholder="Enter vendor name..." /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="newVendorGstin" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">New Vendor GSTIN</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold font-mono uppercase shadow-inner" placeholder="03AAAAA0000A1Z5" /></FormControl>
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="gstin" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Vendor GSTIN</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold font-mono uppercase" placeholder="Auto-filled from vendor" /></FormControl>
+                        </FormItem>
+                    )} />
+                </div>
+            )}
 
             {/* ─── GST, TDS & TAX COMPLIANCE MATRIX (Section 6) ─── */}
             <div className="space-y-4 p-5 rounded-3xl bg-slate-50 border border-slate-200">
@@ -526,6 +658,17 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                         <FormItem>
                           <FormLabel className="text-[10px] font-black uppercase text-slate-500">Vendor GSTIN</FormLabel>
                           <FormControl><Input placeholder="03AAAAA0000A1Z5" {...field} className="h-9 rounded-xl bg-white text-xs font-bold font-mono uppercase" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="gstRate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">GST Rate (%)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="e.g. 18" {...field} className="h-9 rounded-xl bg-white text-xs font-bold font-mono" /></FormControl>
                         </FormItem>
                       )}
                     />
