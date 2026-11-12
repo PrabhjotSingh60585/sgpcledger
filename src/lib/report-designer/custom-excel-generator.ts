@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { ReportDefinition, ReportCustomizationTemplate, CustomColumnConfig } from './template-types';
+import { assertAccountingReportValid, sumAccountingValues } from '@/lib/reporting/accounting-validation';
 
 function isZeroBalanceRow(row: Record<string, any>): boolean {
   const balanceKeys = Object.keys(row).filter((key) => /balance|outstanding|availablefunds|closingfunds/i.test(key.replace(/[ _-]/g, '')));
@@ -29,6 +30,8 @@ export function generateCustomExcel(
   options: CustomExcelExportOptions = {}
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
+  wb.Workbook = wb.Workbook || {};
+  (wb.Workbook as any).CalcPr = { calcMode: 'auto', fullCalcOnLoad: true, forceFullCalc: true };
   const excelConfig = template.excel;
   const exportData = template.hideZeroBalance ? data.filter((row) => !isZeroBalanceRow(row)) : data;
 
@@ -48,6 +51,8 @@ export function generateCustomExcel(
           width: f.defaultWidth || 15,
           align: f.defaultAlign || 'left',
           order: idx,
+          type: f.type,
+          numberFormat: f.type === 'currency' ? 'currency_inr' : f.type === 'percentage' ? 'percentage' : 'standard',
         }));
 
   // Prepare Array-of-Arrays (AOA)
@@ -100,10 +105,33 @@ export function generateCustomExcel(
 
   // 4. Totals Row if enabled
   if (excelConfig.showTotalsRow && exportData.length > 0) {
+    assertAccountingReportValid({
+      metadata: { title: reportDef.title },
+      tableData: {
+        columns: finalColumns.map((col) => ({
+          id: col.id,
+          header: col.customHeader || col.id,
+          type: col.type === 'currency' || col.numberFormat === 'currency_inr'
+            ? 'currency'
+            : col.type === 'number' ? 'number' : col.type === 'percentage' ? 'percentage' : 'text',
+        })),
+        rows: exportData,
+        totalsRow: numericTotals,
+      },
+    });
+
+    const firstDataRow = headerRowIdx + 2;
+    const lastDataRow = headerRowIdx + exportData.length + 1;
     const totalsRowValues = finalColumns.map((col, idx) => {
       if (idx === 0) return 'TOTAL / SUMMARY';
       if (numericTotals[col.id] !== undefined) {
-        return Number(numericTotals[col.id].toFixed(2));
+        const columnLetter = XLSX.utils.encode_col(idx);
+        const cachedValue = sumAccountingValues(exportData.map((row) => row[col.id]), 2);
+        return {
+          t: 'n',
+          f: `SUM(${columnLetter}${firstDataRow}:${columnLetter}${lastDataRow})`,
+          v: cachedValue,
+        };
       }
       return '';
     });
@@ -112,6 +140,20 @@ export function generateCustomExcel(
 
   // Build Sheet from AOA
   const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+  // Verify formula cells and their cached values before returning the workbook.
+  if (excelConfig.showTotalsRow && exportData.length > 0) {
+    const totalExcelRow = aoa.length;
+    finalColumns.forEach((col, idx) => {
+      if (idx === 0 || numericTotals[col.id] === undefined) return;
+      const address = `${XLSX.utils.encode_col(idx)}${totalExcelRow}`;
+      const cell = ws[address];
+      const expected = sumAccountingValues(exportData.map((row) => row[col.id]), 2);
+      if (!cell || typeof cell.f !== 'string' || !cell.f.startsWith('SUM(') || Math.abs(Number(cell.v) - expected) > 0.01) {
+        throw new Error(`Report Designer Excel validation failed for ${address} (${col.id}): missing or incorrect SUM formula.`);
+      }
+    });
+  }
 
   // Set Column Widths
   ws['!cols'] = finalColumns.map((c) => {
