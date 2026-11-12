@@ -58,7 +58,7 @@ function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
   const negative = negativeByBrackets || raw.startsWith('-');
   raw = raw.replace(/^[-+]/, '');
   const [wholePart = '0', fractionPart = ''] = raw.split('.');
-  const scale = 1BigInt(0) ** BigInt(decimalPlaces);
+  const scale = BigInt(10) ** BigInt(decimalPlaces);
   const whole = BigInt(wholePart || '0') * scale;
   const padded = (fractionPart + '0'.repeat(decimalPlaces + 1)).slice(0, decimalPlaces + 1);
   const fraction = BigInt(padded.slice(0, decimalPlaces) || '0');
@@ -70,7 +70,7 @@ function toMinorUnits(value: unknown, decimalPlaces: number): bigint | null {
 function displayUnits(value: bigint, decimalPlaces: number): string {
   const negative = value < BigInt(0);
   const absolute = negative ? -value : value;
-  const scale = 1BigInt(0) ** BigInt(decimalPlaces);
+  const scale = BigInt(10) ** BigInt(decimalPlaces);
   const whole = absolute / scale;
   const fraction = String(absolute % scale).padStart(decimalPlaces, '0');
   return `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
