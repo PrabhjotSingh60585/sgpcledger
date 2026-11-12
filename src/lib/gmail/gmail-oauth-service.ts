@@ -23,6 +23,9 @@ export const GMAIL_SCOPES = {
   COMMUNICATION_SEND: 'https://www.googleapis.com/auth/gmail.send',
   USER_EMAIL: 'https://www.googleapis.com/auth/userinfo.email',
   USER_PROFILE: 'https://www.googleapis.com/auth/userinfo.profile',
+  // Drive storage reuses the same Gmail OAuth consent — no separate setup needed.
+  DRIVE_READONLY: 'https://www.googleapis.com/auth/drive.readonly',
+  DRIVE_FILE: 'https://www.googleapis.com/auth/drive.file',
 };
 
 // In-memory / server-cached connection store fallback (for environments without Firestore Admin initialized)
@@ -108,6 +111,9 @@ export function generateAuthUrl(params: {
 
   // Determine minimal scopes for the specified purpose
   const scopes = [GMAIL_SCOPES.USER_EMAIL, GMAIL_SCOPES.USER_PROFILE];
+
+  // Drive storage reuses the same Gmail OAuth consent — always included so no separate Drive setup is needed.
+  scopes.push(GMAIL_SCOPES.DRIVE_READONLY, GMAIL_SCOPES.DRIVE_FILE);
 
   if (params.purpose === 'banking' || params.purpose === 'both') {
     scopes.push(GMAIL_SCOPES.BANKING_READONLY);
