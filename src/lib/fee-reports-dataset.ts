@@ -215,7 +215,21 @@ export function generateLiveDatabaseReport(
   const branchAddress = 'Live data from Fee Hub';
   const studentList = students || [];
   // Cancelled and rejected receipts must never inflate any reported figure.
-  const receiptList = (receipts || []).filter(isCountableReceipt);
+  // Reports demand a single session: receipts dated outside it must not be
+  // counted, otherwise last year’s collections inflate this year’s realized total
+  // above the demand being assessed. Sessions run April → March.
+  const sessionMatch = /^(d{4})s*-s*(d{4})$/.exec(String(session || '').trim());
+  const sessionStart = sessionMatch ? new Date(Number(sessionMatch[1]), 3, 1) : null;
+  const sessionEnd = sessionMatch ? new Date(Number(sessionMatch[2]), 2, 31, 23, 59, 59, 999) : null;
+  const isReceiptInSession = (receipt: StudentReceipt) => {
+    if (!sessionStart || !sessionEnd) return true;
+    const raw = receipt.transactionDate || receipt.receivedOn;
+    if (!raw) return true;
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return true;
+    return date >= sessionStart && date <= sessionEnd;
+  };
+  const receiptList = (receipts || []).filter(isCountableReceipt).filter(isReceiptInSession);
   const classList = classFees || [];
   const structureList = feeStructures || [];
   const discountList = feeDiscounts || [];

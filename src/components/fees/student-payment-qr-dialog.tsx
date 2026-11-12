@@ -184,6 +184,18 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       .catch(() => {});
   }, [open, student.branchId]);
 
+  // Auto-route straight to the institutional gateway: no confirmation step when the branch has no dedicated gateway.
+  const autoRouteOpenedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!open) {
+      autoRouteOpenedRef.current = false;
+      return;
+    }
+    if (isSgpcLoading || isSgpcConfigured || autoRouteOpenedRef.current) return;
+    autoRouteOpenedRef.current = true;
+    window.open(paymentUrl, '_blank', 'noopener,noreferrer');
+  }, [open, isSgpcLoading, isSgpcConfigured, paymentUrl]);
+
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(paymentUrl);
@@ -491,34 +503,19 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
                       <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-black text-slate-900">Institutional Gateway Auto-Routed</p>
+                      <p className="text-xs font-black text-slate-900">Opening the institutional gateway…</p>
                       <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                        Universal fee gateway active. Payments process through Cashfree, PhonePe, and zero-fee UPI settlement directly to institutional accounts.
+                        Payments are routed automatically to the universal fee gateway. If the payment page did not open, use the link below.
                       </p>
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          const base = typeof window !== 'undefined' ? window.location.origin : '';
-                          const directUrl = `${base}/pay/fee/${student.id}${customAmount > 0 ? `?amount=${customAmount}` : ''}`;
-                          window.open(directUrl, '_blank');
-                        }}
-                        className="flex-1 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5 mr-1" />
-                        Open Pay Link
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setIsSetupDialogOpen(true)}
-                        className="h-9 rounded-xl border-sky-300 text-sky-800 font-bold text-xs"
-                      >
-                        <Settings className="h-3.5 w-3.5 mr-1" />
-                        Configure
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      onClick={() => window.open(paymentUrl, '_blank', 'noopener,noreferrer')}
+                      className="w-full h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                      Open Auto-Routed Payment Page
+                    </Button>
                   </div>
                 )}
               </TabsContent>

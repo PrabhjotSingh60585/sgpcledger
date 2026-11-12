@@ -54,7 +54,6 @@ import {
     Coins,
     Lock,
     Unlock,
-    Receipt,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -318,9 +317,6 @@ export function FeesHub() {
         };
     }, [students, receipts, feeStructures, classFees]);
 
-    const allReceiptHistory = React.useMemo(() => [...receipts]
-        .sort((a, b) => new Date(b.transactionDate || b.receivedOn).getTime() - new Date(a.transactionDate || a.receivedOn).getTime()), [receipts]);
-
     const filteredStudents = React.useMemo(() => {
         let list = [...(students || [])];
 
@@ -464,7 +460,6 @@ export function FeesHub() {
         { id: 'settlement', label: 'Counter Settlement', icon: Coins, count: null },
         { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
-                      {id: 'receipt_history', label: 'Receipt History', icon: Receipt, count: isCounterClosedToday ? null : (studentReceipts?.length || null)},
     ];
 
     if (selectedStudentId) {
@@ -1265,40 +1260,6 @@ export function FeesHub() {
                     <ReportsHub />
                 </TabsContent>
 
-                <TabsContent value="receipt_history" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
-                    <div className="flex flex-wrap items-end justify-between gap-3">
-                        <div>
-                            <h2 className="text-2xl font-black tracking-tight text-slate-900">Receipt History</h2>
-                            <p className="mt-1 text-sm text-slate-500">Searchable record of fee receipts across the selected financial year.</p>
-                        </div>
-                        <Badge variant="outline" className="px-3 py-1">{receipts.length} receipts · {currencyFormatter.format(stats.totalCollected)}</Badge>
-                    </div>
-                    <Card className="overflow-hidden rounded-2xl border-slate-200">
-                        <CardContent className="p-0">
-                            <div className="overflow-x-auto">
-                                <Table>
-                                    <TableHeader><TableRow className="bg-slate-50">
-                                        <TableHead>Receipt No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Payment mode</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Amount</TableHead>
-                                    </TableRow></TableHeader>
-                                    <TableBody>
-                                        {allReceiptHistory.length ? allReceiptHistory.map((receipt: any) => {
-                                            const student = students?.find(item => item.id === receipt.studentId);
-                                            const className = classFees?.find(item => item.id === student?.classId)?.name || '—';
-                                            return <TableRow key={receipt.id || receipt.receiptNo}>
-                                                <TableCell className="font-mono text-xs font-bold">{receipt.receiptNo || '—'}</TableCell>
-                                                <TableCell><div className="font-semibold">{student?.name || 'Student record unavailable'}</div><div className="text-xs text-muted-foreground">{student?.admissionNo || ''}</div></TableCell>
-                                                <TableCell>{className}</TableCell>
-                                                <TableCell><Badge variant="outline">{receipt.mode || receipt.paymentMode || 'Not recorded'}</Badge></TableCell>
-                                                <TableCell>{new Date(receipt.transactionDate || receipt.receivedOn).toLocaleDateString('en-IN')}</TableCell>
-                                                <TableCell className="text-right font-bold">{currencyFormatter.format(Number(receipt.amount) || 0)}</TableCell>
-                                            </TableRow>;
-                                        }) : <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">No receipts found for this financial year.</TableCell></TableRow>}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
             </Tabs>
         </div>
     );

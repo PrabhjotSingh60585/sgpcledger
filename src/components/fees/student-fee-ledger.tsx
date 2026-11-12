@@ -240,6 +240,52 @@ export function StudentFeeLedger({
   [studentReceipts, currentStudent]);
 
 
+  // Payment history filters
+  const [historyMonthFilter, setHistoryMonthFilter] = React.useState('all');
+  const [historyModeFilter, setHistoryModeFilter] = React.useState('all');
+
+  const receiptHistoryMonths = React.useMemo(() => {
+    const months = new Map<string, string>();
+    userReceipts.forEach(receipt => {
+      const date = new Date(receipt.transactionDate || receipt.receivedOn);
+      if (Number.isNaN(date.getTime())) return;
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      if (!months.has(key)) {
+        months.set(key, date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }));
+      }
+    });
+    return Array.from(months.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => b.value.localeCompare(a.value));
+  }, [userReceipts]);
+
+  const receiptHistoryModes = React.useMemo(() => {
+    const modes = new Set<string>();
+    userReceipts.forEach(receipt => {
+      const mode = receipt.mode || receipt.paymentMode;
+      if (mode) modes.add(String(mode));
+    });
+    return Array.from(modes).sort();
+  }, [userReceipts]);
+
+  const filteredReceipts = React.useMemo(() => {
+    return userReceipts.filter(receipt => {
+      if (historyMonthFilter !== 'all') {
+        const date = new Date(receipt.transactionDate || receipt.receivedOn);
+        if (Number.isNaN(date.getTime())) return false;
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        if (key !== historyMonthFilter) return false;
+      }
+      if (historyModeFilter !== 'all') {
+        const mode = receipt.mode || receipt.paymentMode || '';
+        if (String(mode).toLowerCase() !== historyModeFilter.toLowerCase()) return false;
+      }
+      return true;
+    });
+  }, [userReceipts, historyMonthFilter, historyModeFilter]);
+
+  const hasActiveHistoryFilter = historyMonthFilter !== 'all' || historyModeFilter !== 'all';
+
   const [expandedReceiptId, setExpandedReceiptId] = React.useState<string | null>(null);
 
   const studentFeeStructure = React.useMemo(() => {
@@ -1664,11 +1710,58 @@ export function StudentFeeLedger({
                 Payment History
               </CardTitle>
               <Badge variant="outline" className="text-[10px] font-bold">
-                {userReceipts.length} receipts
+                {hasActiveHistoryFilter
+                  ? `${filteredReceipts.length} of ${userReceipts.length} receipts`
+                  : `${userReceipts.length} receipts`}
               </Badge>
             </CardHeader>
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-sky-50/50 px-6 py-2.5">
+              <Select value={historyMonthFilter} onValueChange={setHistoryMonthFilter}>
+                <SelectTrigger className="h-9 w-[150px] rounded-lg border-slate-200 bg-white text-xs font-semibold">
+                  <SelectValue placeholder="All months" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl text-slate-900">
+                  <SelectItem value="all" className="text-xs font-semibold">All months</SelectItem>
+                  {receiptHistoryMonths.map(month => (
+                    <SelectItem key={month.value} value={month.value} className="text-xs font-semibold">
+                      {month.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={historyModeFilter} onValueChange={setHistoryModeFilter}>
+                <SelectTrigger className="h-9 w-[150px] rounded-lg border-slate-200 bg-white text-xs font-semibold">
+                  <SelectValue placeholder="All modes" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl text-slate-900">
+                  <SelectItem value="all" className="text-xs font-semibold">All modes</SelectItem>
+                  {receiptHistoryModes.map(mode => (
+                    <SelectItem key={mode} value={mode} className="text-xs font-semibold">
+                      {mode}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {hasActiveHistoryFilter && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setHistoryMonthFilter('all');
+                    setHistoryModeFilter('all');
+                  }}
+                  className="h-9 rounded-lg px-2 text-xs font-bold text-slate-600"
+                >
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                  Clear
+                </Button>
+              )}
+            </div>
             <CardContent className="p-0">
-              {userReceipts.length ? (
+              {filteredReceipts.length ? (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-white">
@@ -1681,7 +1774,7 @@ export function StudentFeeLedger({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {userReceipts.map(receipt => {
+                      {filteredReceipts.map(receipt => {
                         const receiptDate = receipt.transactionDate || receipt.receivedOn;
                         const parsedDate = new Date(receiptDate);
                         const dateLabel = Number.isNaN(parsedDate.getTime())
@@ -1800,7 +1893,9 @@ export function StudentFeeLedger({
                   </Table>
                 </div>
               ) : (
-                <p className="p-6 text-sm text-slate-500">No receipts have been issued for this student yet.</p>
+                <p className="p-6 text-sm text-slate-500">
+                  {hasActiveHistoryFilter ? 'No receipts match the selected filters.' : 'No receipts have been issued for this student yet.'}
+                </p>
               )}
             </CardContent>
           </Card>
