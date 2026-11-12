@@ -33,7 +33,10 @@ import {
   Receipt,
   Layers,
   ShieldCheck,
-  Calendar
+  Calendar,
+  Lock,
+  Unlock,
+  Pencil
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -99,7 +102,9 @@ export function StudentFeeLedger({
     addStudentReceipt, 
     feeDiscounts, 
     deleteStudentReceipt, 
+    updateStudentReceipt,
     currentUserRole, 
+    currentUserProfile,
     transportRoutes,
     updateStudent
   } = useData();
@@ -808,6 +813,54 @@ export function StudentFeeLedger({
       toast({ variant: 'destructive', title: 'Receipt Failed', description: e.message }); 
     } finally { 
       setIsProcessing(false); 
+    }
+  };
+
+  // Receipt row actions: lock (immutable), edit (unlocked only) and delete.
+  const handleToggleReceiptLock = async (receipt: StudentReceipt) => {
+    if (!canManageReceipts) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Permitted',
+        description: 'Only admin or branch staff can lock or unlock a fee receipt.',
+      });
+      return;
+    }
+
+    const nextLocked = !receipt.isLocked;
+    try {
+      await updateStudentReceipt(receipt.id, {
+        isLocked: nextLocked,
+        lockedAt: nextLocked ? new Date().toISOString() : '',
+        lockedBy: nextLocked
+          ? currentUserProfile?.displayName || currentUserRole || 'Authorised user'
+          : '',
+      });
+      toast({
+        title: nextLocked ? 'Receipt Locked 🔒' : 'Receipt Unlocked 🔓',
+        description: nextLocked
+          ? `${receipt.receiptNo} is now locked and cannot be edited or deleted.`
+          : `${receipt.receiptNo} can be edited or deleted again.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Lock Change Failed', description: err.message });
+    }
+  };
+
+  const handleDeleteReceipt = async (receipt: StudentReceipt) => {
+    if (receipt.isLocked) {
+      toast({
+        variant: 'destructive',
+        title: 'Receipt Is Locked',
+        description: 'Unlock this receipt before deleting it.',
+      });
+      return;
+    }
+    try {
+      await deleteStudentReceipt(receipt.id);
+      toast({ title: 'Receipt Deleted', description: `${receipt.receiptNo} removed from the ledger.` });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
     }
   };
 
@@ -1624,7 +1677,7 @@ export function StudentFeeLedger({
                         <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Date</TableHead>
                         <TableHead className="text-[11px] font-black uppercase tracking-wide text-slate-500">Mode</TableHead>
                         <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Amount</TableHead>
-                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Print</TableHead>
+                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1647,16 +1700,98 @@ export function StudentFeeLedger({
                               ₹{currencyFormatter.format(Number(receipt.amount) || 0)}
                             </TableCell>
                             <TableCell className="pr-6 text-right">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100"
-                                onClick={() => handlePrintReceipt(receipt)}
-                                title="Print receipt"
-                                aria-label={`Print receipt ${receipt.receiptNo || ''}`}
-                              >
-                                <Printer className="h-4 w-4" />
-                              </Button>
+                              <div className="flex items-center justify-end gap-1">
+                                {receipt.isLocked && (
+                                  <Badge
+                                    variant="outline"
+                                    className="mr-1 gap-1 border-amber-300 bg-amber-50 text-[9px] font-black uppercase text-amber-800"
+                                    title={receipt.lockedBy ? `Locked by ${receipt.lockedBy}` : 'Receipt locked'}
+                                  >
+                                    <Lock className="h-2.5 w-2.5" /> Locked
+                                  </Badge>
+                                )}
+
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100"
+                                  onClick={() => handlePrintReceipt(receipt)}
+                                  title="Print receipt"
+                                  aria-label={`Print receipt ${receipt.receiptNo || ''}`}
+                                >
+                                  <Printer className="h-4 w-4" />
+                                </Button>
+
+                                {receipt.isLocked ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled
+                                    className="h-8 w-8 rounded-lg text-slate-300"
+                                    title="Unlock the receipt to edit it"
+                                    aria-label="Receipt is locked"
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                ) : (
+                                  <EditReceiptDialog receipt={receipt} />
+                                )}
+
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={cn(
+                                    'h-8 w-8 rounded-lg',
+                                    receipt.isLocked
+                                      ? 'text-amber-700 hover:bg-amber-50'
+                                      : 'text-slate-600 hover:bg-slate-100'
+                                  )}
+                                  onClick={() => void handleToggleReceiptLock(receipt)}
+                                  disabled={!canManageReceipts}
+                                  title={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
+                                  aria-label={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
+                                >
+                                  {receipt.isLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                                </Button>
+
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={receipt.isLocked}
+                                      className={cn(
+                                        'h-8 w-8 rounded-lg',
+                                        receipt.isLocked
+                                          ? 'text-slate-300'
+                                          : 'text-rose-600 hover:bg-rose-50'
+                                      )}
+                                      title={receipt.isLocked ? 'Unlock the receipt to delete it' : 'Delete receipt'}
+                                      aria-label="Delete receipt"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-2xl">
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Delete receipt {receipt.receiptNo}?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        This permanently removes the receipt from the ledger. Locked receipts and settled
+                                        counters require an administrator.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => void handleDeleteReceipt(receipt)}
+                                        className="rounded-xl bg-rose-600 text-white hover:bg-rose-500"
+                                      >
+                                        Delete Receipt
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </div>
                             </TableCell>
                           </TableRow>
                         );

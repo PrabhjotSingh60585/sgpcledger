@@ -2023,6 +2023,10 @@ export type StudentReceipt = {
   onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
   paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
   status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
+  /** Locked receipts cannot be edited or deleted until an authorised user unlocks them. */
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
   studentName?: string;
   admissionNo?: string;
   className?: string;
