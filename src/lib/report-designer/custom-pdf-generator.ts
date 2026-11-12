@@ -267,7 +267,7 @@ export async function generateCustomPdf(
           header: col.customHeader || col.id,
           type: col.type === 'currency' || col.numberFormat === 'currency_inr'
             ? 'currency'
-            : col.type === 'number' ? 'number' : 'text',
+            : col.type === 'number' ? 'number' : col.type === 'percentage' ? 'percentage' : 'text',
         })),
         rows: exportData,
         totalsRow: numericTotals,
