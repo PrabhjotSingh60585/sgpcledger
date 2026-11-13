@@ -249,7 +249,6 @@ export function BudgetsClient() {
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
     tallyLedgerMappings,
-      tallyLedgerMappings,
       branchId: currentBranchId || undefined,
     });
   }, [
