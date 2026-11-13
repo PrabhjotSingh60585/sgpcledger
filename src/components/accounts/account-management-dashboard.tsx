@@ -69,6 +69,7 @@ import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings } from '@/hooks/use-tally-ledger-mappings';
 
 interface AccountManagementDashboardProps {
   accounts: AccountHead[];
@@ -120,6 +121,7 @@ export function AccountManagementDashboard({
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
 
   // Ledger Source Filter: 'ALL' (Tally + ERP Reconciled), 'TALLY_ONLY', or 'ERP_ONLY'
   const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>('ALL');
@@ -228,8 +230,9 @@ export function AccountManagementDashboard({
     parties,
     dayBookEntries: dayBook,
     tallyErpMappings,
+    tallyLedgerMappings,
     branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
-  }), [studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances, salaries, employees, fiscalBudgets, parties, dayBook, tallyErpMappings, selectedBranchId]);
+  }), [studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances, salaries, employees, fiscalBudgets, parties, dayBook, tallyErpMappings, tallyLedgerMappings, selectedBranchId]);
 
   const reportableTransactions = useMemo(() => {
     let list = integratedLedger.allTransactions.filter(tx =>
