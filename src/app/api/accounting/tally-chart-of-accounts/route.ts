@@ -123,7 +123,7 @@ export async function GET(request: Request) {
     let query: any = db.collection('tally_chart_of_accounts');
     if (branchId) query = query.where('branchId', '==', branchId);
     const snap = await query.limit(5000).get();
-    const ledgers = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+    const ledgers = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).filter((row: any) => row.active !== false).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
     return NextResponse.json({ success: true, branchId: branchId || 'all', count: ledgers.length, ledgers }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[Tally Chart of Accounts] Read failed', error);
