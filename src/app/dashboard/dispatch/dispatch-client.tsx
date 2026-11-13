@@ -912,7 +912,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                                                     <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-300 text-[9px] font-bold">
                                                         Confidential
                                                     </Badge>
-                                                }
+                                                 )}
                                                 {letter.urgent && (
                                                     <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 text-[9px] font-bold">
                                                         Urgent
