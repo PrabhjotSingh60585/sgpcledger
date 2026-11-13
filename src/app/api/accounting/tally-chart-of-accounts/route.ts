@@ -48,9 +48,14 @@ export async function POST(request: Request) {
     if (!Number.isFinite(openingBalance) || openingBalance < 0 || openingBalance > 1e14) return fail(`Invalid opening balance for ledger ${name}.`, 400);
     const balanceType = String(raw?.balanceType || 'Dr').toUpperCase() === 'CR' ? 'Cr' : 'Dr';
     const parent = String(raw?.tallyParent || raw?.parent || 'Primary').trim().slice(0, 240);
-    const ledgerId = digest(`${branchId}|${companyName.toLocaleLowerCase()}|${key}`);
+    const tallyMasterId = String(raw?.tallyMasterId || '').trim().slice(0, 120);
+    const tallyGuid = String(raw?.tallyGuid || '').trim().slice(0, 160);
+    const tallyAlterId = String(raw?.tallyAlterId || '').trim().slice(0, 120);
+    const nativeIdentity = tallyGuid || tallyMasterId || key;
+    const ledgerId = digest(`${branchId}|${companyName.toLocaleLowerCase()}|${nativeIdentity}`);
     normalized.push({
       ledgerId, branchId, companyName, name, normalizedName: key, parent,
+      tallyMasterId, tallyGuid, tallyAlterId,
       openingBalance, balanceType,
       source: 'TALLY_CHART_OF_ACCOUNTS', active: true,
       syncedAt: new Date().toISOString(), syncedBy: auth.principal.uid,
