@@ -124,6 +124,15 @@ export default function TallyLedgerMappingPage() {
     }
     return [];
   }, [kind, parties, fiscalBudgets]);
+  const mappedLedgerOptions = React.useMemo(() => {
+    const unique = new Map<string, { id: string; name: string }>();
+    activeMappings.forEach(mapping => {
+      if (mapping.tallyLedgerId && mapping.tallyLedgerName) {
+        unique.set(mapping.tallyLedgerId, { id: mapping.tallyLedgerId, name: mapping.tallyLedgerName });
+      }
+    });
+    return Array.from(unique.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeMappings]);
   const filteredMappings = mappings.filter(m =>
     [m.sourceName, m.tallyLedgerName, ...(m.aliases || [])].some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
   );
@@ -292,12 +301,12 @@ export default function TallyLedgerMappingPage() {
         <CardContent className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <div className="space-y-1.5">
-              <Label>Fetch staged vouchers for one exact Tally ledger</Label>
+              <Label>Fetch only mapped Tally ledgers</Label>
               <Select value={ledgerFilterId || 'ALL'} onValueChange={value => setLedgerFilterId(value === 'ALL' ? '' : value)}>
                 <SelectTrigger><SelectValue placeholder="All ledgers (review only)" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All ledgers (review only)</SelectItem>
-                  {ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name}</SelectItem>)}
+                  {mappedLedgerOptions.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
