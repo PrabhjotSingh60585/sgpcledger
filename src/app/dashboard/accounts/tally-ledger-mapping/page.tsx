@@ -101,6 +101,23 @@ export default function TallyLedgerMappingPage() {
 
   const activeMappings = React.useMemo(() => mappings.filter(m => m.status === 'active'), [mappings]);
   const selectedLedger = ledgerCatalog.find(item => item.id === targetLedgerId);
+  const sourceOptions = React.useMemo(() => {
+    if (kind === 'vendor') {
+      return parties.filter((party: any) => party.type === 'Vendor' && party.isActive !== false)
+        .map((party: any) => ({ id: String(party.id), name: String(party.name) }));
+    }
+    if (kind === 'budget_head') {
+      const fromBudgets = fiscalBudgets.map((budget: any) => ({
+        id: String(budget.budgetHeadId || budget.id),
+        name: String(budget.budgetHeadName || ''),
+      })).filter((item: any) => item.id && item.name);
+      const fromParties = parties.filter((party: any) => party.type === 'Budget Head' && party.isActive !== false)
+        .map((party: any) => ({ id: String(party.id), name: String(party.name) }));
+      return Array.from(new Map([...fromBudgets, ...fromParties].map((item: any) => [item.id, item])).values())
+        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+    }
+    return [];
+  }, [kind, parties, fiscalBudgets]);
   const filteredMappings = mappings.filter(m =>
     [m.sourceName, m.tallyLedgerName, ...(m.aliases || [])].some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
   );
@@ -224,6 +241,17 @@ export default function TallyLedgerMappingPage() {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-1.5"><Label>Mapping type</Label><Select value={kind} onValueChange={value => setKind(value as MappingKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="budget_head">Budget head</SelectItem><SelectItem value="vendor">Vendor / party</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></div>
+          <div className="space-y-1.5">
+            <Label>Pick existing ERP master (optional)</Label>
+            <Select value={sourceId || undefined} onValueChange={value => {
+              const selected = sourceOptions.find((item: any) => item.id === value);
+              setSourceId(value);
+              if (selected) setSourceName(selected.name);
+            }}>
+              <SelectTrigger><SelectValue placeholder={kind === 'vendor' ? 'Choose ERP vendor' : kind === 'budget_head' ? 'Choose approved budget head' : 'Enter bank name manually'} /></SelectTrigger>
+              <SelectContent>{sourceOptions.map((item: any) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           <div className="space-y-1.5"><Label>SGPC source name</Label><Input value={sourceName} onChange={e => setSourceName(e.target.value)} placeholder="e.g. Electrical Expenses" /></div>
           <div className="space-y-1.5"><Label>Stable source ID (optional)</Label><Input value={sourceId} onChange={e => setSourceId(e.target.value)} placeholder="Auto-generated from source name" /></div>
           <div className="space-y-1.5"><Label>Exact Tally ledger</Label><Select value={targetLedgerId} onValueChange={setTargetLedgerId}><SelectTrigger><SelectValue placeholder="Select imported Tally ledger" /></SelectTrigger><SelectContent>{ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name} ({ledger.occurrences})</SelectItem>)}</SelectContent></Select>{ledgerCatalog.length === 0 && <p className="text-xs text-amber-700">No staged ledger names found. Import/stage Tally vouchers first; full Chart of Accounts sync will expand this list.</p>}</div>
