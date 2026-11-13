@@ -22,7 +22,7 @@ type Mapping = {
   id: string; branchId: string; kind: MappingKind; sourceId: string; sourceName: string;
   aliases?: string[]; tallyLedgerId: string; tallyLedgerName: string; status: 'active' | 'inactive'; version: number;
 };
-type AutoMapSuggestion = { sourceId: string; sourceName: string; tallyLedgerId: string; tallyLedgerName: string; score: number; secondScore: number; };
+type AutoMapSuggestion = { kind: MappingKind; sourceId: string; sourceName: string; tallyLedgerId: string; tallyLedgerName: string; score: number; secondScore: number; };
 type StagedVoucher = {
   id: string; branchId: string; voucherType: string; voucherNumber: string; date: string;
   amount: number; narration: string; partyLedger: string;
@@ -35,16 +35,37 @@ const exact = (a: unknown, b: unknown) => String(a || '').trim() === String(b ||
 const normalizeLedgerName = (value: unknown) => String(value || '').toLocaleLowerCase()
   .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ')
   .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+const LEDGER_SYNONYMS: Record<string, string> = {
+  electricity: 'electricity', power: 'electricity', bijli: 'electricity',
+  water: 'water', paani: 'water',
+  salary: 'salary', salaries: 'salary', wage: 'salary', wages: 'salary',
+  telephone: 'communication', phone: 'communication', mobile: 'communication',
+  internet: 'communication', broadband: 'communication', wifi: 'communication',
+  stationery: 'stationery', printing: 'stationery',
+  audit: 'audit', auditor: 'audit',
+  repair: 'maintenance', repairs: 'maintenance', maintenance: 'maintenance',
+  epf: 'provident', pf: 'provident', provident: 'provident',
+  esi: 'esi', esic: 'esi',
+  supplier: 'vendor', suppliers: 'vendor', vendor: 'vendor', vendors: 'vendor',
+};
+const LEDGER_STOP_WORDS = new Set(['the', 'and', 'of', 'for', 'to', 'in', 'a', 'an', 'account', 'ledger', 'dr', 'cr']);
+const ledgerTokens = (value: string) => normalizeLedgerName(value).split(' ')
+  .filter(token => token && !LEDGER_STOP_WORDS.has(token))
+  .map(token => LEDGER_SYNONYMS[token] || token);
 const ledgerMatchScore = (source: string, target: string) => {
   const a = normalizeLedgerName(source), b = normalizeLedgerName(target);
   if (!a || !b) return 0;
   if (a === b) return 1;
-  const at = new Set(a.split(' ')), bt = new Set(b.split(' '));
+  const strip = (value: string) => value.replace(/\\b(a c|ac|account|ledger|dr|cr)\\b/g, ' ').replace(/\\s+/g, ' ').trim();
+  if (strip(a) && strip(a) === strip(b)) return 0.97;
+  const at = new Set(ledgerTokens(source)), bt = new Set(ledgerTokens(target));
+  if (!at.size || !bt.size) return 0;
   const overlap = [...at].filter(token => bt.has(token)).length;
   const jaccard = overlap / new Set([...at, ...bt]).size;
+  const coverage = overlap / Math.max(at.size, bt.size);
   const containment = overlap / Math.min(at.size, bt.size);
-  const prefix = a.startsWith(b) || b.startsWith(a) ? 0.12 : 0;
-  return Math.min(0.89, jaccard * 0.68 + containment * 0.32 + prefix);
+  const prefix = a.startsWith(b) || b.startsWith(a) ? 0.06 : 0;
+  return Math.min(0.94, jaccard * 0.55 + coverage * 0.25 + containment * 0.20 + prefix);
 };
 
 export default function TallyLedgerMappingPage() {
@@ -220,7 +241,7 @@ export default function TallyLedgerMappingPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          action: 'save', branchId, kind, sourceId: suggestion.sourceId,
+          action: 'save', branchId, kind: suggestion.kind, sourceId: suggestion.sourceId,
           sourceName: suggestion.sourceName, tallyLedgerId: suggestion.tallyLedgerId,
           tallyLedgerName: suggestion.tallyLedgerName, aliases: [],
         }),
@@ -324,7 +345,7 @@ export default function TallyLedgerMappingPage() {
           <CardDescription>Map one SGPC budget head, vendor or bank identity to one exact Tally ledger. Similar names are never auto-approved.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <div className="space-y-1.5"><Label>Mapping type</Label><Select value={kind} onValueChange={value => setKind(value as MappingKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="budget_head">Budget head</SelectItem><SelectItem value="vendor">Vendor / party</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>Mapping type</Label><Select value={kind} onValueChange={value => { setKind(value as MappingKind); setAutoSuggestions([]); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="budget_head">Budget head</SelectItem><SelectItem value="vendor">Vendor / party</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></div>
           <div className="space-y-1.5">
             <Label>Pick existing ERP master (optional)</Label>
             <Select value={sourceId || undefined} onValueChange={value => {
