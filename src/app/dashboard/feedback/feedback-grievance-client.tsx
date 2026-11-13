@@ -118,6 +118,18 @@ export function FeedbackGrievanceClient() {
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [branchFilter, setBranchFilter] = React.useState<string>('all');
+
+  // Real branch identifiers used by the grievance register (never user UIDs).
+  const branchOptions = React.useMemo(() => {
+    const seen = new Set<string>();
+    return (branches || [])
+      .map((branch: any) => ({
+        id: String(branch.id || branch.code || ""),
+        name: String(branch.name || branch.branchName || branch.code || branch.id || "Branch"),
+      }))
+      .filter((branch) => Boolean(branch.id) && !seen.has(branch.id) && Boolean(seen.add(branch.id)));
+  }, [branches]);
   const [selectedTicket, setSelectedTicket] = React.useState<GrievanceTicket | null>(null);
   const [detailsTicket, setDetailsTicket] = React.useState<GrievanceTicket | null>(null);
 
@@ -331,6 +343,13 @@ export function FeedbackGrievanceClient() {
     if (statusFilter !== 'all') {
       list = list.filter((t) => t.status === statusFilter);
     }
+    if (branchFilter !== 'all') {
+      list = list.filter((t) => {
+        const id = String(t.branchId || '').toLowerCase();
+        if (branchFilter === 'unassigned') return !id || id === 'head_office';
+        return id === branchFilter.toLowerCase();
+      });
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(
@@ -343,7 +362,7 @@ export function FeedbackGrievanceClient() {
       );
     }
     return list;
-  }, [tickets, statusFilter, searchQuery]);
+  }, [tickets, statusFilter, branchFilter, searchQuery]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 w-full max-w-none text-slate-900 dark:text-slate-100 pb-20">
@@ -717,6 +736,20 @@ export function FeedbackGrievanceClient() {
                 />
               </div>
 
+              {canReviewTickets && (
+                <Select value={branchFilter} onValueChange={setBranchFilter}>
+                  <SelectTrigger className="h-9 w-52 rounded-xl bg-slate-50 dark:bg-slate-800 border-none font-bold text-xs">
+                    <SelectValue placeholder="Branch" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-xl">
+                    <SelectItem value="all" className="font-bold">All Branches</SelectItem>
+                    {branchOptions.map((branch) => (
+                      <SelectItem key={branch.id} value={branch.id} className="font-bold">{branch.name}</SelectItem>
+                    ))}
+                    <SelectItem value="unassigned" className="font-bold text-slate-500">Unassigned / Head Office</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="h-9 w-40 rounded-xl bg-slate-50 dark:bg-slate-800 border-none font-bold text-xs">
                   <SelectValue placeholder="Status" />

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -258,7 +259,20 @@ export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStru
 
             <div className="flex flex-wrap justify-between gap-3 pt-6">
               <div>
-                {structure && !confirmDelete && <Button type="button" variant="outline" className="rounded-xl font-bold text-destructive border-destructive/30" disabled={isSubmitting || structure.isLocked} onClick={() => setConfirmDelete(true)}>
+                {structure && !confirmDelete && <Button type="button" variant="outline" className="rounded-xl font-bold text-destructive border-destructive/30" disabled={isSubmitting || structure.isLocked} onClick={() => {
+                  // Check if counter is closed
+                  const todayStr = format(new Date(), 'yyyy-MM-dd');
+                  const counterClosed = localStorage.getItem(`sgpc_fee_counter_closed_${currentBranchId || 'central'}_${todayStr}`);
+                  if (counterClosed) {
+                    toast({ 
+                      variant: 'destructive', 
+                      title: 'Counter Closed - Deletion Restricted', 
+                      description: 'Cannot delete fee structure after counter settlement. Contact admin for permission.' 
+                    });
+                    return;
+                  }
+                  setConfirmDelete(true);
+                }}>
                   <Trash2 className="mr-2 h-4 w-4" /> Delete Template
                 </Button>}
                 {structure && confirmDelete && <div className="flex items-center gap-2">

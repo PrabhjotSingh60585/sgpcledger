@@ -28,9 +28,8 @@ export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth
       return cachedAdminResult;
     }
 
-    // getEnvValue() also reads the .env.local discovered via SGPC_USER_DATA_DIR /
-    // SGPC_APP_ROOT, which is how the packaged desktop app (whose process.cwd() is
-    // the .next/standalone build output) resolves its service account.
+    // getEnvValue() checks the environment and .env.local files discovered from
+    // the application root and current server directory.
     const projectId =
       getEnvValue('FIREBASE_PROJECT_ID') ||
       getEnvValue('NEXT_PUBLIC_FIREBASE_PROJECT_ID') ||

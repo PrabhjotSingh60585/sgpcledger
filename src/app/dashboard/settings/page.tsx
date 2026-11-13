@@ -36,6 +36,7 @@ import {
 } from 'firebase/auth';
 import { useAuth } from '@/firebase';
 import { useData } from '@/context/data-context';
+import { setSession2FaVerified } from '@/lib/two-factor-session';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import Link from 'next/link';
@@ -1059,6 +1060,11 @@ function TwoFactorSecurityCard() {
     setTestTotpResult(null);
     try {
       await callTotpApi('enroll', totpCode);
+      const signedInUser = auth.currentUser;
+      if (signedInUser) {
+        setSession2FaVerified(signedInUser.uid, signedInUser.email);
+        await signedInUser.getIdTokenResult(true);
+      }
       setTotpSetup(null);
       setTotpCode('');
       toast({

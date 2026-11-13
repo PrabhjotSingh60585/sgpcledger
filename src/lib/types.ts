@@ -1004,6 +1004,10 @@ export type BiometricRecord = {
   isOnDuty?: boolean;
   durationMinutes?: number;
   remarks?: string;
+  /** Academic timetable periods this staff member covered as a substitute. */
+  substitutionCoveredPeriods?: number;
+  /** Academic timetable periods this staff member was relieved from. */
+  substitutionRelievedPeriods?: number;
 }
 
 export type BiometricData = {
@@ -1864,7 +1868,16 @@ export type Student = {
   transportVehicleId?: string;
   transportVehicleNo?: string;
   transportTripType?: 'One Side' | 'Both Sides';
+  transportRouteNumber?: string;
   transportFare?: number;
+  /** Student-specific month amount overrides, keyed by English month name. */
+  monthlyFeeOverrides?: Record<string, number>;
+  monthlyTransportFareOverrides?: Record<string, number>;
+  /** Explanation captured for each month-specific fee override. */
+  monthlyFeeOverrideReasons?: Record<string, string>;
+  monthlyTransportFareOverrideReasons?: Record<string, string>;
+  /** First fiscal month to apply this student's fee structure, when explicitly set. */
+  feeStructureStartMonth?: string;
   transportPickupPoint?: string;
   transportStop?: string;
   emergencyContact?: string;
@@ -2010,6 +2023,10 @@ export type StudentReceipt = {
   onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
   paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
   status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
+  /** Locked receipts cannot be edited or deleted until an authorised user unlocks them. */
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
   studentName?: string;
   admissionNo?: string;
   className?: string;
@@ -2746,6 +2763,9 @@ export type JournalVoucher = {
   approvedBy?: string;
   branchId?: string;
   createdAt: string;
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
 };
 
 export type DayBookEntry = {
@@ -3738,6 +3758,16 @@ export type FeedbackCategory =
 
 export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 
+/** The concrete action the developer desk took on a ticket, not just a status flip. */
+export type FeedbackResolutionAction =
+  | 'In Review'
+  | 'Fixed / Deployed'
+  | 'Configuration Updated'
+  | 'Data Corrected'
+  | 'Duplicate'
+  | 'Rejected / Not Reproducible'
+  | 'Needs More Information';
+
 export type StaffFeedback = {
   id: string;
   staffUserId: string;
@@ -3762,6 +3792,13 @@ export type StaffFeedback = {
   adminResponse?: string;
   respondedBy?: string;
   respondedAt?: string;
+  /** What was actually done when the desk answered this ticket. */
+  resolutionAction?: FeedbackResolutionAction;
+  /** Help Desk ticket reference, when the item arrived through that channel. */
+  ticketRef?: string;
+  source?: 'help_desk' | 'staff_hub' | 'developer_desk';
+  /** Every action taken on the ticket, newest last. */
+  adminActionLog?: { action: FeedbackResolutionAction | string; note?: string; by: string; at: string }[];
   createdAt: string;
   updatedAt: string;
 };

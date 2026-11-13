@@ -72,13 +72,48 @@ export function Header() {
       selectedUserIdForAdmin, 
       setSelectedUserIdForAdmin,
       isSuperAdmin,
+      isExecutive: isExecutiveScope,
+      isHeadOffice: isHeadOfficeScope,
+      branches,
     } = useData();
     const { language, setLanguage, toggleLanguage, isPunjabi, t } = useLanguage();
     const auth = useAuth();
     const { setTheme } = useTheme();
     const isAdmin = currentUserRole === 'admin';
     const isExecutive = currentUserRole === 'executive';
-    const canFilterBranches = isAdmin || isExecutive;
+    // Central oversight desks that may scope the institution to a single branch.
+    // iadesgpc@gmail.com is the canonical Central Admin (Operational ERP Auditor)
+    // and must get exactly the same global hub filter as the Secretary Education desk.
+    const cleanUserEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    const isCanonicalCentralAdmin = cleanUserEmail === 'iadesgpc@gmail.com';
+    const canFilterBranches =
+        isSuperAdmin ||
+        isCanonicalCentralAdmin ||
+        isAdmin ||
+        isExecutive ||
+        isExecutiveScope ||
+        isHeadOfficeScope ||
+        String(currentUserRole || '').toLowerCase().includes('admin');
+
+    // Hub filter options: every branch record, then any branch account that is not
+    // already represented. Keyed by the same id the scope resolver uses so the
+    // selection actually filters data for every oversight role.
+    const branchFilterOptions = React.useMemo(() => {
+        const merged = new Map<string, string>();
+        (branches || []).forEach((branch: any) => {
+            const id = String(branch?.branchId || branch?.id || branch?.contactEmail || '').trim();
+            if (!id) return;
+            merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
+        });
+        (safeNonAdminUsers || []).forEach(account => {
+            const id = String(account.uid || account.id || account.branchId || account.email || '').trim();
+            if (!id) return;
+            merged.set(id, merged.get(id) || account.displayName || account.name || account.email || id);
+        });
+        return Array.from(merged.entries())
+            .map(([uid, label]) => ({ uid, label }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+    }, [branches, safeNonAdminUsers]);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isRefreshing, setIsRefreshing] = React.useState(false);
     const { isImmersive, toggleImmersive } = useImmersiveMode();
@@ -102,24 +137,17 @@ export function Header() {
         setTimeout(() => setIsRefreshing(false), 1200);
     }, [isRefreshing, router]);
 
-    // Full-screen state must reflect BOTH activation paths:
-    //  1. Browser/DOM fullscreen (web deployment + header toggle) -> fullscreenchange
-    //  2. Native OS fullscreen (Electron F11 / menu / auto-launch) -> sgpc-fullscreen-change
-    //     (the desktop engine tags <html data-sgpc-fullscreen="1"> because DOM fullscreen
-    //      is not used when Electron itself puts the window into full screen)
+    // Keep the button state in sync with browser fullscreen controls and shortcuts.
     React.useEffect(() => {
         const checkFs = () => {
-            const nativeFs = document.documentElement.dataset.sgpcFullscreen === '1';
-            setIsFullscreen(!!document.fullscreenElement || nativeFs);
+            setIsFullscreen(!!document.fullscreenElement);
         };
         document.addEventListener('fullscreenchange', checkFs);
         document.addEventListener('webkitfullscreenchange', checkFs);
-        document.addEventListener('sgpc-fullscreen-change', checkFs);
         checkFs();
         return () => {
             document.removeEventListener('fullscreenchange', checkFs);
             document.removeEventListener('webkitfullscreenchange', checkFs);
-            document.removeEventListener('sgpc-fullscreen-change', checkFs);
         };
     }, []);
 
@@ -194,17 +222,17 @@ export function Header() {
 
                 {/* 2. ADMIN / EXECUTIVE BRANCH FILTER (Compact & Sleek) */}
                 {canFilterBranches && (
-                    <div className="hidden 2xl:flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
-                        <Filter className="h-3.5 w-3.5 text-primary ml-1" />
+                    <div className="flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
+                        <Filter className="h-3.5 w-3.5 text-primary ml-1 shrink-0" />
                         <Select onValueChange={handleUserSelect} value={selectedUserIdForAdmin || 'all-users'}>
-                            <SelectTrigger className="w-[150px] h-8 border-none bg-transparent font-bold text-[10px] uppercase tracking-tighter text-foreground p-1">
+                            <SelectTrigger className="w-[130px] sm:w-[170px] h-8 border-none bg-transparent font-bold text-[10px] uppercase tracking-tighter text-foreground p-1">
                                 <SelectValue placeholder="All Branches" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-xl shadow-2xl">
+                            <SelectContent className="rounded-xl shadow-2xl max-h-80">
                                 <SelectItem value="all-users" className="font-bold text-primary">Global Hub (All)</SelectItem>
-                                {safeNonAdminUsers.map(user => (
-                                    <SelectItem key={user.uid} value={user.uid}>
-                                        {user.displayName || user.email}
+                                {branchFilterOptions.map(option => (
+                                    <SelectItem key={option.uid} value={option.uid}>
+                                        {option.label}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

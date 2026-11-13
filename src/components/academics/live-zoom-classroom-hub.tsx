@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   Video,
   Play,
@@ -79,12 +80,10 @@ export function LiveZoomClassroomHub() {
   const [defaultPmi, setDefaultPmi] = useState('9847291845');
   const [autoRecord, setAutoRecord] = useState(true);
 
-  // Derived available classes
+  // Derived available classes respecting srNo sequence
   const availableClasses = useMemo(() => {
-    const fromFees = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const standard = ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
-    const merged = Array.from(new Set([...fromFees, ...standard]));
-    return merged.sort();
+    return getOrderedClassList(classFees, standard);
   }, [classFees]);
 
   const availableSubjects = [

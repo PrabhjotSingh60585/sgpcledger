@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getOrderedClassList, sortClassesBySequence } from '@/lib/class-order-helper';
 import {
   BookOpen,
   Calendar,
@@ -121,7 +122,7 @@ export function DigitalDiaryHub() {
   const availableClasses = useMemo(() => {
     const fromFees = (classFees || []).map(c => c.name || c.className || '').filter((c): c is string => Boolean(c));
     const fromEntries = entries.map(e => e.class).filter((c): c is string => Boolean(c));
-    return Array.from(new Set([...fromFees, ...fromEntries])).sort();
+    return getOrderedClassList(classFees, [...fromFees, ...fromEntries]);
   }, [classFees, entries]);
 
   // Create entry mutation
@@ -295,8 +296,9 @@ export function DigitalDiaryHub() {
   }, [entries, searchQuery, selectedClass, selectedSubject]);
 
   const uniqueClasses = useMemo(() => {
-    return Array.from(new Set(entries.map(e => e.class).filter((c): c is string => Boolean(c)))).sort();
-  }, [entries]);
+    const raw = Array.from(new Set(entries.map(e => e.class).filter((c): c is string => Boolean(c))));
+    return sortClassesBySequence(raw, classFees);
+  }, [entries, classFees]);
 
   const uniqueSubjects = useMemo(() => {
     return Array.from(new Set(entries.map(e => e.subject).filter((s): s is string => Boolean(s)))).sort();

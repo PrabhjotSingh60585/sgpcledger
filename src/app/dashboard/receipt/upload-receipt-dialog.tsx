@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PlusCircle, Upload, Camera, FileText, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
-import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 
 const receiptFormSchema = z.object({
   receiptNo: z.string().min(1, 'Receipt number is required.'),
@@ -40,7 +39,6 @@ export function UploadReceiptDialog() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
-  const [isScanning, setIsScanning] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(receiptFormSchema),
@@ -111,40 +109,6 @@ export function UploadReceiptDialog() {
       setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = stream; }, 100);
     } catch (err) {
       toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access camera.' });
-    }
-  };
-
-  const handleAiScan = async () => {
-    const file = form.getValues('file');
-    if (!file) {
-      toast({ variant: 'destructive', title: 'No Scan File', description: 'Please upload a letter scan or take a photo first.' });
-      return;
-    }
-    
-    setIsScanning(true);
-    try {
-      const data = await generateFirebaseAIJson<{
-        sender?: string;
-        date?: string;
-        subject?: string;
-        refNo?: string;
-      }>(
-        'Read this scanned incoming institutional letter and extract sender, letter date in YYYY-MM-DD format, subject or brief summary, and printed reference or dispatch number. Return JSON with sender, date, subject, and refNo. Use empty strings when a field is not legible.',
-        { mediaUrl: file.dataUrl, systemInstruction: 'You are a document OCR assistant. Transcribe only what is visible in the supplied document. Do not infer missing sender names, dates, or reference numbers.' },
-      );
-      if (data) {
-        if (data.sender) form.setValue('sender', data.sender);
-        if (data.subject) form.setValue('subject', data.subject);
-        if (data.date) form.setValue('date', data.date);
-        if (data.refNo) {
-          form.setValue('notes', `Letter Ref No: ${data.refNo}. ${form.getValues('notes') || ''}`);
-        }
-        toast({ title: 'Scan Complete', description: 'Letter metadata has been filled.' });
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'AI Extraction Failed', description: err.message || 'Error occurred.' });
-    } finally {
-      setIsScanning(false);
     }
   };
 
@@ -242,18 +206,6 @@ export function UploadReceiptDialog() {
                     <Button type="button" variant="ghost" size="icon" onClick={() => form.setValue('file', undefined as any)}><X className="h-4 w-4" /></Button>
                   </div>
                   
-                  <Button 
-                    type="button" 
-                    onClick={handleAiScan} 
-                    disabled={isScanning}
-                    className="w-full h-10 rounded-xl bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 border border-amber-500/25 font-bold transition-all gap-2"
-                  >
-                    {isScanning ? (
-                      <><Loader2 className="h-4 w-4 animate-spin" /> Extracting details with Gemini...</>
-                    ) : (
-                      'Scan Letter Details with Gemini AI'
-                    )}
-                  </Button>
                 </div>
               )}
               {form.formState.errors.file && <p className="text-sm font-medium text-destructive">{form.formState.errors.file.message}</p>}

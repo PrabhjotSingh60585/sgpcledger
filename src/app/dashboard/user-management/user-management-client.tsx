@@ -5,11 +5,8 @@ import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { OnboardUserTab } from './onboard-user-tab';
 import { OverviewTab } from './overview-tab';
 import { UserDirectoryTab } from './user-directory-tab';
-import { RolesTab } from './roles-tab';
-import { InvitationsTab } from './invitations-tab';
 import { Security2FATab } from './security-2fa-tab';
 import { AccessHistoryTab } from './access-history-tab';
 import { UserProfileDrawer } from './user-profile-drawer';
@@ -144,7 +141,7 @@ export function UserManagementClient() {
   const getAllowedTab = (tab: string | null) => {
     if (!tab) return 'overview';
     if (tab === 'members') return 'directory';
-    if (['overview', 'directory', 'onboard', 'roles', 'permissions', 'invitations', 'security', 'history'].includes(tab)) {
+    if (['overview', 'directory', 'permissions', 'security', 'history'].includes(tab)) {
       return tab;
     }
     return 'overview';
@@ -780,7 +777,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
   const handleSendAppGmail = async (userItem: any) => {
     setSendingGmailId(userItem.id);
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
       const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
       const res = await sendEmailInvitationAction({
@@ -838,7 +835,7 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     let sentCount = 0;
     let failCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
     const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
     for (let i = 0; i < pendingInvites.length; i++) {
@@ -985,24 +982,8 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               <Users className="h-3.5 w-3.5" />
               <span>User Directory</span>
             </TabsTrigger>
-            {(isAdmin || isBranch || isSuperAdmin) && (
-              <TabsTrigger
-                value="onboard"
-                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Onboard User</span>
-              </TabsTrigger>
-            )}
-            {(isAdmin || isBranch || isSuperAdmin) && (
-              <TabsTrigger
-                value="roles"
-                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              >
-                <Briefcase className="h-3.5 w-3.5" />
-                <span>Roles & Designations</span>
-              </TabsTrigger>
-            )}
+
+
             {(isAdmin || isBranch || isSuperAdmin) && (
               <TabsTrigger
                 value="permissions"
@@ -1012,15 +993,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                 <span>Permissions</span>
               </TabsTrigger>
             )}
-            {(isAdmin || isBranch || isSuperAdmin) && (
-              <TabsTrigger
-                value="invitations"
-                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>Invitations & Activation</span>
-              </TabsTrigger>
-            )}
+
             {(isAdmin || isBranch || isSuperAdmin) && (
               <TabsTrigger
                 value="security"
@@ -1068,17 +1041,9 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           />
         </TabsContent>
 
-        {(isAdmin || isBranch || isSuperAdmin) && (
-          <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
-            <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
-          </TabsContent>
-        )}
 
-        {(isAdmin || isBranch || isSuperAdmin) && (
-          <TabsContent value="roles" className="m-0 focus-visible:ring-0">
-            <RolesTab records={directoryUserRecords} />
-          </TabsContent>
-        )}
+
+
 
         {(isAdmin || isBranch || isSuperAdmin) && (
           <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
@@ -1086,15 +1051,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           </TabsContent>
         )}
 
-        {(isAdmin || isBranch || isSuperAdmin) && (
-          <TabsContent value="invitations" className="m-0 focus-visible:ring-0">
-            <InvitationsTab
-              records={directoryUserRecords}
-              currentUserProfile={currentUserProfile}
-              onRefreshDirectory={handleRefreshStaffDirectory}
-            />
-          </TabsContent>
-        )}
+
 
         {(isAdmin || isBranch || isSuperAdmin) && (
           <TabsContent value="security" className="m-0 focus-visible:ring-0">

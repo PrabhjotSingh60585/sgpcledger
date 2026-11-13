@@ -37,6 +37,7 @@ export function TeacherSubjectMappingView({
   const [searchTerm, setSearchTerm] = React.useState('');
   const [filterSubject, setFilterSubject] = React.useState('all');
   const [filterClass, setFilterClass] = React.useState('all');
+  const [filterTeacherId, setFilterTeacherId] = React.useState('all');
 
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingMapping, setEditingMapping] = React.useState<TeacherSubjectMapping | null>(null);
@@ -51,10 +52,22 @@ export function TeacherSubjectMappingView({
   const [formNotes, setFormNotes] = React.useState('');
   const [isSaving, setIsSaving] = React.useState(false);
 
-  // Teaching staff from existing HR employees
+  // Teaching staff from existing HR employees. Explicit non-teaching records are
+  // excluded, but records with no faculty type fall back to their designation or
+  // assigned subjects so real teachers never disappear from the picker.
   const teachingStaff = React.useMemo(() => {
+    const looksLikeTeacher = (e: Employee) => {
+      const type = String(e.facultyType || '').trim().toLowerCase();
+      if (type === 'teaching') return true;
+      if (type) return false;
+      if ((e.subjects || []).length > 0) return true;
+      return /teacher|faculty|lecturer|professor|instructor|principal|head ?mistress/i.test(
+        String(e.designation || '')
+      );
+    };
+
     return (employees || [])
-      .filter(e => e.facultyType === 'Teaching' || !e.facultyType)
+      .filter(looksLikeTeacher)
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }, [employees]);
 
@@ -146,6 +159,8 @@ export function TeacherSubjectMappingView({
 
   const filteredMappings = React.useMemo(() => {
     return mappings.filter(m => {
+      if (filterTeacherId !== 'all' && m.teacherId !== filterTeacherId) return false;
+
       const q = searchTerm.toLowerCase();
       const matchSearch =
         !q ||
@@ -163,7 +178,7 @@ export function TeacherSubjectMappingView({
 
       return matchSearch && matchSubject && matchClass;
     });
-  }, [mappings, searchTerm, filterSubject, filterClass]);
+  }, [mappings, searchTerm, filterSubject, filterClass, filterTeacherId]);
 
   return (
     <div className="space-y-6">
@@ -189,7 +204,22 @@ export function TeacherSubjectMappingView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl border bg-slate-50 dark:bg-slate-900/50">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 p-4 rounded-2xl border bg-slate-50 dark:bg-slate-900/50">
+        <div>
+          <select
+            value={filterTeacherId}
+            onChange={e => setFilterTeacherId(e.target.value)}
+            className="w-full h-10 rounded-xl border border-input bg-white px-3 text-xs font-bold text-slate-900"
+            aria-label="Select teaching staff"
+          >
+            <option value="all">All Teaching Staff ({teachingStaff.length})</option>
+            {teachingStaff.map(t => (
+              <option key={t.id} value={t.id}>
+                {t.name}{t.designation ? ` — ${t.designation}` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -349,12 +379,20 @@ export function TeacherSubjectMappingView({
                 disabled={Boolean(editingMapping)}
                 className="w-full h-11 rounded-xl border border-input bg-white px-3 font-bold text-sm text-slate-900"
               >
+                <option value="">
+                  {teachingStaff.length === 0 ? '— No teaching staff in the HR registry —' : '— Select teaching staff —'}
+                </option>
                 {teachingStaff.map(t => (
                   <option key={t.id} value={t.id}>
                     {t.name} {t.designation ? `(${t.designation})` : ''}
                   </option>
                 ))}
               </select>
+              {teachingStaff.length === 0 && (
+                <p className="text-[11px] font-semibold text-amber-700">
+                  Add staff in Staff Management with faculty type “Teaching” to make them selectable here.
+                </p>
+              )}
             </div>
 
             {/* Primary Subjects Selection */}

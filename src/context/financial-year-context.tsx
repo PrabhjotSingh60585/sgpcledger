@@ -21,6 +21,28 @@ export function getCurrentFinancialYear(): string {
   return `${start}-${start + 1}`;
 }
 
+/**
+ * Returns a list of supported financial years including the current year,
+ * 1-2 future planning years, and at least 10 previous historical years.
+ */
+export function getSupportedFinancialYears(options?: { includeAll?: boolean; pastYears?: number; futureYears?: number }): string[] {
+  const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
+  const pastYears = options?.pastYears ?? 12; // default 12 years back (covers 10+ previous years)
+  const futureYears = options?.futureYears ?? 2; // up to 2 years ahead
+
+  const years: string[] = [];
+  if (options?.includeAll) {
+    years.push('ALL');
+  }
+
+  for (let offset = futureYears; offset >= -pastYears; offset--) {
+    const start = currentStart + offset;
+    years.push(`${start}-${start + 1}`);
+  }
+
+  return years;
+}
+
 export function getFinancialYearBounds(year: string): { start: string; end: string } | null {
   if (year === 'ALL') return null;
   const match = /^(\d{4})-(\d{4})$/.exec(year);
@@ -83,7 +105,7 @@ export function useFinancialYear() {
 export function FinancialYearSelector() {
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
   const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
-  const options = ['ALL', ...Array.from({ length: 12 }, (_, index) => {
+  const options = ['ALL', ...Array.from({ length: 15 }, (_, index) => {
     const start = currentStart - index;
     return `${start}-${start + 1}`;
   })];

@@ -419,7 +419,7 @@ export async function POST(req: Request) {
 
       case 'sendEmailInvitation': {
         subject = `Invitation to join SGPC Ledger: ${(params.role || 'Staff').toUpperCase()}`;
-        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to SGPC Ledger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch || 'Central Branch'}</p><p><a href="${params.portalUrl || 'https://sgpcledger.org/login'}">Click here to accept the invitation and set up your account.</a></p></div>`;
+        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to SGPC Ledger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch || 'Central Branch'}</p><p><a href="${params.portalUrl || 'https://www.sgpcledger.org/login'}">Click here to accept the invitation and set up your account.</a></p></div>`;
         text = subject;
         break;
       }

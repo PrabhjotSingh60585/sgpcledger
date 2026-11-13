@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt } from '@/lib/types';
+import type { Student, OnlineFeePayment, BranchGatewayConfig, FeeStructure, StudentReceipt, FeeDiscount } from '@/lib/types';
 import { FISCAL_MONTHS, buildStudentFeeReport } from '@/lib/student-fee-report';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
@@ -80,11 +80,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [razorpayKeyId, setRazorpayKeyId] = useState<string>('');
   const [razorpayEnabled, setRazorpayEnabled] = useState<boolean>(true);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = useState(false);
-  const [phonePeEnabled, setPhonePeEnabled] = useState(false);
-  const [isPhonePeProcessing, setIsPhonePeProcessing] = useState(false);
-  const [phonePeReturnMessage, setPhonePeReturnMessage] = useState('');
-  const checkedPhonePeOrder = React.useRef('');
-  const phonePeOrderId = searchParams?.get('phonepe_order_id') || '';
 
   // Gateway tabs selection state
   const [activePaymentTab, setActivePaymentTab] = useState<string>('razorpay');
@@ -101,6 +96,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [paymentMode, setPaymentMode] = useState<'full' | 'custom'>('full');
   const [selectedFeeHeadIds, setSelectedFeeHeadIds] = useState<string[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
+  const [feeDiscounts, setFeeDiscounts] = useState<FeeDiscount[]>([]);
   const [feeReceipts, setFeeReceipts] = useState<StudentReceipt[]>([]);
   const [onlinePayments, setOnlinePayments] = useState<OnlineFeePayment[]>([]);
   const [feeDataLoaded, setFeeDataLoaded] = useState(false);
@@ -113,7 +109,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const [tillMonth, setTillMonth] = useState<string>(currentFiscalMonth);
   const [utrNumber, setUtrNumber] = useState('');
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
-  const [isReadingScreenshot, setIsReadingScreenshot] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState('');
   const [pendingPaymentId, setPendingPaymentId] = useState('');
   const [payerName, setPayerName] = useState('');
@@ -155,6 +150,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         if (ledger.studentClassName && !st.className && !st.currentClass) st.className = String(ledger.studentClassName);
         setStudent(st);
         setFeeStructures(Array.isArray(ledger.feeStructures) ? ledger.feeStructures as FeeStructure[] : []);
+        setFeeDiscounts(Array.isArray(ledger.feeDiscounts) ? ledger.feeDiscounts as FeeDiscount[] : []);
         setFeeReceipts(Array.isArray(ledger.receipts) ? ledger.receipts as StudentReceipt[] : []);
         setOnlinePayments(Array.isArray(ledger.onlinePayments) ? ledger.onlinePayments as OnlineFeePayment[] : []);
         setFeeDataLoaded(true);
@@ -200,13 +196,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           }
         } catch (_) {}
 
-        try {
-          const phonePeRes = await fetch(`/api/phonepe/config?branchId=${encodeURIComponent(st.branchId || '')}`, { cache: 'no-store' });
-          if (phonePeRes.ok) {
-            const phonePeData = await phonePeRes.json();
-            setPhonePeEnabled(phonePeData.enabled === true);
-          }
-        } catch (_) {}
 
         // 3. Load Razorpay gateway status from API
         try {
@@ -223,7 +212,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
         // COUPI/Sovereign UPI is not a separate payment method.
         // UPI QR and intent payments are provided by the official SGPC Gateway.
         setCoupiEnabled(false);
-        setActivePaymentTab(phonePeOrderId || gatewayParam === 'phonepe' ? 'phonepe' : 'razorpay');
+        setActivePaymentTab('razorpay');
 
         // 5. Load SGPC Gateway configuration for branch
         try {
@@ -276,35 +265,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
     load();
   }, [studentId]);
 
-  const verifyPhonePeReturn = async (orderId: string) => {
-    if (!orderId || checkedPhonePeOrder.current === orderId) return;
-    checkedPhonePeOrder.current = orderId;
-    setIsPhonePeProcessing(true);
-    setPhonePeReturnMessage('Checking payment status with PhonePe…');
-    try {
-      const response = await fetch('/api/phonepe/verify', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId }),
-      });
-      const result = await response.json();
-      if (result.success && result.state === 'COMPLETED') {
-        setReceiptInfo({ receiptNo: result.receiptNo, amount: result.amount, method: 'PhonePe Online Gateway', transactionId: result.transactionId, date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), isInstantVerified: true });
-        setPhonePeReturnMessage('Payment verified. Your fee receipt is ready.');
-        setSubmitted(true);
-      } else if (result.pending) {
-        checkedPhonePeOrder.current = '';
-        setPhonePeReturnMessage('PhonePe has not confirmed this payment yet. Use Check payment status again in a moment.');
-      } else {
-        throw new Error(result.error || 'PhonePe could not verify this payment.');
-      }
-    } catch (error) {
-      checkedPhonePeOrder.current = '';
-      setPhonePeReturnMessage(error instanceof Error ? error.message : 'Could not verify PhonePe payment.');
-    } finally { setIsPhonePeProcessing(false); }
-  };
-
-  useEffect(() => {
-    if (phonePeOrderId) void verifyPhonePeReturn(phonePeOrderId);
-  }, [phonePeOrderId]);
 
   // Optional automatic confirmation: listen only to the server-updated payment
   // session. A screenshot or typed UTR never marks a payment as paid.
@@ -334,10 +294,10 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
   const tillMonthIndex = Math.max(0, FISCAL_MONTHS.indexOf(tillMonth as (typeof FISCAL_MONTHS)[number]));
   const eligibleReceipts = feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified'));
   const selectedPeriodFeeReport = student && feeStructures.length
-    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: tillMonthIndex + 1 })
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, feeDiscounts, monthsElapsed: tillMonthIndex + 1 })
     : null;
   const annualFeeReport = student && feeStructures.length
-    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, monthsElapsed: 12 })
+    ? buildStudentFeeReport({ student, studentReceipts: eligibleReceipts, feeStructures, feeDiscounts, monthsElapsed: 12 })
     : null;
   // Full Fee means the complete fiscal-year balance; Custom Amount uses the selected period.
   const computedFeeReport = paymentMode === 'full' ? annualFeeReport : selectedPeriodFeeReport;
@@ -642,29 +602,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
       alert(err?.message || 'Could not launch Razorpay. Please try UPI scan instead.');
     } finally {
       setIsRazorpayProcessing(false);
-    }
-  };
-
-  const handlePhonePePayment = async () => {
-    const numAmount = Number(amount);
-    if (!Number.isFinite(numAmount) || numAmount <= 0 || !student || !validateSelectedPaymentAmount(numAmount)) {
-      alert('Please enter a valid fee amount.');
-      return;
-    }
-    setIsPhonePeProcessing(true);
-    try {
-      const response = await fetch('/api/phonepe/order', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId: student.id, branchId: student.branchId, amount: numAmount, period, payerName, payerPhone }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.success || !result.redirectUrl) throw new Error(result.error || 'Could not start PhonePe checkout.');
-      const checkout = new URL(result.redirectUrl);
-      if (checkout.protocol !== 'https:') throw new Error('PhonePe returned an insecure checkout address.');
-      window.location.assign(checkout.toString());
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'PhonePe checkout could not be started.');
-      setIsPhonePeProcessing(false);
     }
   };
 
@@ -1121,6 +1058,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     student,
                     studentReceipts: feeReceipts.filter(r => r.status !== 'Cancelled' && r.onlinePaymentStatus !== 'pending_verification' && !(r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')),
                     feeStructures,
+                    feeDiscounts,
                     monthsElapsed: idx + 1,
                   }) : null;
                   if (report?.hasFeeStructure) {
@@ -1191,16 +1129,24 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <span className="text-slate-700">Total fee due</span>
                   <span className="text-slate-950 dark:text-white font-black">{INR(computedFeeReport.totalDue)}</span>
                 </div>
-                {student?.discountName && Number(student.discountValue) > 0 && (
-                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
-                    <span className="text-emerald-800">Discount — {student.discountName} ({student.discountType === 'Percentage' ? student.discountValue + '%' : INR(Number(student.discountValue))})</span>
-                    <span className="font-bold text-emerald-800">Applied</span>
+                {Number(computedFeeReport.approvedDiscount) > 0 && (
+                  <div className="space-y-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-emerald-800">Discount — {computedFeeReport.discountLabel || student?.discountName || 'Approved concession'}</span>
+                      <span className="font-black text-emerald-800">−{INR(Number(computedFeeReport.approvedDiscount))}</span>
+                    </div>
+                    {Number(computedFeeReport.tuitionDiscount) > 0 && (
+                      <p className="text-[10px] font-bold text-emerald-800">Fee concession: {INR(Number(computedFeeReport.tuitionDiscount))}</p>
+                    )}
+                    {Number(computedFeeReport.transportDiscount) > 0 && (
+                      <p className="text-[10px] font-bold text-emerald-800">Transport concession: {INR(Number(computedFeeReport.transportDiscount))}</p>
+                    )}
                   </div>
                 )}
-                {!student?.discountName && computedFeeReport.discountLabel && (
-                  <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs">
-                    <span className="text-emerald-800">Discount — {computedFeeReport.discountLabel}</span>
-                    <span className="font-bold text-emerald-800">Assigned</span>
+                {Number(computedFeeReport.approvedDiscount) > 0 && (
+                  <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-xs font-black">
+                    <span className="text-slate-700">Total after discount (before payments)</span>
+                    <span className="text-emerald-700">{INR(Math.max(0, computedFeeReport.grossDues - computedFeeReport.approvedDiscount + computedFeeReport.effectiveFine))}</span>
                   </div>
                 )}
                 <p className="text-[10px] text-slate-500">Only configured fee heads and recorded discount details are shown. Any fine appears only when a fine amount is available in the fee calculation.</p>
@@ -1224,7 +1170,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-600 pl-1">Step 2: Choose Payment Method</Label>
           
           <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
-            <TabsList className={`grid ${sgpcConfigured ? (phonePeEnabled ? 'grid-cols-4' : 'grid-cols-3') : (phonePeEnabled ? 'grid-cols-3' : 'grid-cols-2')} h-auto min-h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
+            <TabsList className={`grid ${sgpcConfigured ? 'grid-cols-3' : 'grid-cols-2'} h-auto min-h-14 bg-white border border-slate-200 p-1.5 rounded-2xl gap-1`}>
               {sgpcConfigured && sgpcConfig && (
                 <TabsTrigger 
                   value="sgpc" 
@@ -1242,7 +1188,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 <CreditCard className="h-4 w-4 shrink-0" />
                 <span className="truncate">Cards &amp; NetBanking</span>
               </TabsTrigger>
-              {phonePeEnabled && <TabsTrigger value="phonepe" className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-violet-700 data-[state=active]:text-white text-slate-600 transition-all truncate"><CreditCard className="h-4 w-4 shrink-0" /><span className="truncate">PhonePe</span></TabsTrigger>}
             </TabsList>
 
             {/* TAB: SGPC INSTITUTIONAL GATEWAY */}
@@ -1311,7 +1256,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         Scan With Any UPI App
                       </p>
                       <p className="text-[10px] text-slate-500 text-center mt-0.5">
-                        Google Pay • PhonePe • Paytm • BHIM • Cred • Banking Apps
+                        Google Pay • BHIM • Paytm • Cred • Banking Apps
                       </p>
 
                       {/* Intent & Quick Actions */}
@@ -1392,7 +1337,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                     {/* Screenshot upload sits in the previously empty space beside the QR. */}
                     <div className="lg:col-span-7 min-w-0 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4 sm:p-5 space-y-3">
                       <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-amber-700"/><h4 className="text-sm font-black text-slate-900">Upload Payment Confirmation</h4></div>
-                      <p className="text-xs text-slate-600">After paying, upload the UPI/bank success screenshot. The transaction reference may be read automatically; the screenshot alone is not payment confirmation.</p>
+                      <p className="text-xs text-slate-600">After paying, upload the UPI/bank success screenshot and enter the transaction reference manually. The screenshot alone is not payment confirmation.</p>
                       <Label className="text-[10px] font-black uppercase tracking-widest text-slate-700">Payment screenshot (PNG, JPG, WEBP · max 8 MB · Recent &lt;15 mins)</Label>
                       <Input type="file" accept="image/png,image/jpeg,image/webp" className="h-auto min-h-11 text-xs bg-white border-slate-200 text-slate-900 rounded-lg file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-2 file:text-xs" onChange={async e => {
                         const file=e.target.files?.[0]||null; setPaymentScreenshot(file); setScreenshotPreview(file?URL.createObjectURL(file):''); if(!file)return;
@@ -1407,29 +1352,11 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                           return;
                         }
 
-                        setIsReadingScreenshot(true);
-                        try {
-                          const fd = new FormData();
-                          fd.append('image', file);
-                          const res = await fetch('/api/payments/ocr-utr', { method: 'POST', body: fd });
-                          const data = await res.json();
-                          if (res.ok && data.utr) {
-                            setUtrNumber(String(data.utr).toUpperCase());
-                          } else {
-                            // Friendly fallback to manual entry without loud blocking popups
-                            console.warn('[Screenshot OCR]', data.error);
-                          }
-                        } catch {
-                          console.warn('Screenshot reading service unavailable; fallback to manual entry.');
-                        } finally {
-                          setIsReadingScreenshot(false);
-                        }
                       }}/>
-                      {isReadingScreenshot&&<p className="text-xs text-amber-800 animate-pulse">Reading transaction reference…</p>}
                       {screenshotPreview&&<div className="rounded-lg border border-slate-200 bg-white p-2"><p className="text-xs font-semibold text-slate-700 truncate">{paymentScreenshot?.name}</p><img src={screenshotPreview} alt="Payment screenshot preview" className="mt-2 max-h-48 max-w-full rounded-lg object-contain"/></div>}
                       <div className="rounded-lg bg-white border border-amber-200 p-3">
                         <p className="text-xs text-slate-700">
-                          {utrNumber ? <>Transaction reference detected: <strong className="font-mono">{utrNumber}</strong></> : 'Upload screenshot or type your UTR manually below.'}
+                          {utrNumber ? <>Transaction reference: <strong className="font-mono">{utrNumber}</strong></> : 'Upload screenshot or type your UTR manually below.'}
                         </p>
                         <p className="mt-1 text-[10px] text-slate-500">Official receipt issues automatically upon verified bank settlement.</p>
                       </div>
@@ -1560,7 +1487,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         <div className="bg-white border border-amber-500/20 rounded-xl p-2.5 text-[11px] text-slate-600 flex items-start gap-2">
                           <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                           <span>
-                            <strong>Direct Institutional Bank Settlement:</strong> NetBanking, IMPS, NEFT, Google Pay, PhonePe, and Paytm supported. Funds are credited directly into the trust bank account.
+                            <strong>Direct Institutional Bank Settlement:</strong> NetBanking, IMPS, NEFT, Google Pay, BHIM, and Paytm supported. Funds are credited directly into the trust bank account.
                           </span>
                         </div>
                       </div>
@@ -1632,7 +1559,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                         )}
                       </div>
                       <p className="text-slate-600 text-xs mt-1">
-                        Sovereign Indian UPI payment channel with direct instant confirmation. Supports Google Pay, PhonePe, Paytm, BHIM, and all UPI apps.
+                        Sovereign Indian UPI payment channel with direct instant confirmation. Supports Google Pay, BHIM, Paytm, and all UPI apps.
                       </p>
                     </div>
                   </div>
@@ -1640,8 +1567,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
                       { title: 'Google Pay', desc: 'Direct UPI Intent' },
-                      { title: 'PhonePe', desc: 'Zero Transaction Fee' },
-                      { title: 'Paytm UPI', desc: 'Instant Verification' },
+                                            { title: 'Paytm UPI', desc: 'Instant Verification' },
                       { title: 'Any Bank UPI', desc: 'SBI, HDFC, ICICI' },
                     ].map(m => (
                       <div key={m.title} className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
@@ -1683,14 +1609,14 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                       </Badge>
                     </div>
                     <p className="text-slate-600 text-xs mt-1">
-                      Pay via Google Pay, PhonePe, Paytm, Debit Card, Credit Card, or Net Banking.
+                      Pay via Google Pay, BHIM, Paytm, Debit Card, Credit Card, or Net Banking.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { title: 'UPI Apps', desc: 'GPay, PhonePe, BHIM' },
+                    { title: 'UPI Apps', desc: 'GPay, BHIM, Paytm' },
                     { title: 'Cards', desc: 'Visa, MasterCard, RuPay' },
                     { title: 'NetBanking', desc: 'All 50+ Indian Banks' },
                     { title: 'Wallets', desc: 'Paytm, Mobikwik, etc.' },
@@ -1720,14 +1646,6 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                 </p>
               </div>
             </TabsContent>
-            {phonePeEnabled && <TabsContent value="phonepe" className="pt-2 focus-visible:ring-0">
-              <div className="rounded-3xl border border-violet-200 bg-white p-6 shadow-xl">
-                <div className="mb-5 flex items-start gap-3"><div className="rounded-xl bg-violet-100 p-2 text-violet-800"><Shield className="h-5 w-5" /></div><div><h3 className="text-base font-black text-slate-900">PhonePe Secure Checkout</h3><p className="mt-1 text-sm text-slate-600">Pay through PhonePe UPI, cards, and supported payment methods. A verified receipt will appear after PhonePe confirms the payment.</p></div></div>
-                {phonePeOrderId && <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900"><p>{phonePeReturnMessage}</p><Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void verifyPhonePeReturn(phonePeOrderId)} disabled={isPhonePeProcessing}>{isPhonePeProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}Check payment status</Button></div>}
-                <Button onClick={handlePhonePePayment} disabled={isPhonePeProcessing || !amount || Number(amount) <= 0} className="h-14 w-full rounded-2xl bg-violet-700 text-sm font-black uppercase tracking-wider text-white hover:bg-violet-800">{isPhonePeProcessing ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Connecting to PhonePe…</> : <><Sparkles className="mr-2 h-5 w-5" />Pay {amount ? INR(Number(amount)) : 'Now'} with PhonePe</>}</Button>
-                <p className="mt-3 text-center text-xs text-slate-500">Payment status is checked directly against PhonePe before creating a fee receipt.</p>
-              </div>
-            </TabsContent>}
           </Tabs>
         </div>
 

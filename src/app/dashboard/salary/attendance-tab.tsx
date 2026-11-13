@@ -1765,18 +1765,27 @@ function BiometricUploadCard({
   };
 
   return (
-    <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-      <CardHeader className="bg-primary/5 py-8 md:py-10 text-center border-b">
-        <div className="flex items-center justify-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px] mb-2">
-          <Sparkles className="h-4 w-4" /> Universal Attendance Hub
+    <Card className="rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden bg-white text-slate-900">
+      <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 px-6 py-6 text-white md:px-8">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
+                <Sparkles className="h-3.5 w-3.5" /> Universal Attendance Hub
+              </div>
+              <CardTitle className="text-xl font-black tracking-tight text-white md:text-2xl">Machine Data Link</CardTitle>
+            </div>
+          </div>
+          <CardDescription className="max-w-xl text-xs font-medium text-slate-300 md:text-sm">
+            Support raw machine logs (.dat, .txt, .log), attendance PDFs, and spreadsheets with Half-Day and On-Duty rules.
+          </CardDescription>
         </div>
-        <CardTitle className="text-3xl md:text-4xl font-black tracking-tighter">Machine Data Link</CardTitle>
-        <CardDescription className="font-medium text-sm md:text-base text-slate-600 max-w-2xl mx-auto">
-          Support raw machine logs (.dat, .txt, .log), attendance PDFs, and spreadsheets with Half-Day and On-Duty rules.
-        </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-6 md:p-12 space-y-8">
+      <CardContent className="p-4 md:p-8 space-y-6">
         {/* Unified biometric devices and configuration replaces the legacy upload/live-pull cards. */}
         <div className="pt-2 w-full">
           <Tabs defaultValue={view === "all" ? "devices" : view} className="w-full space-y-4">
@@ -3626,10 +3635,83 @@ export default function AttendanceManagementTab() {
   return (
     <div className="space-y-6">
 
-      {/* TOP WORKFLOW STAGES SELECTOR */}
-      <div className="bg-white border border-slate-200/90 rounded-3xl p-3 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {STAGES.map((stage) => {
+      {/* NEW LOOK: Attendance command hero */}
+      <div className="relative overflow-hidden rounded-[2rem] border border-slate-800 bg-slate-950 p-6 text-white shadow-2xl md:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-emerald-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="relative grid gap-6 lg:grid-cols-[1.6fr_1fr] lg:items-center">
+          <div className="space-y-4">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
+              <Fingerprint className="h-3.5 w-3.5" /> Attendance Management
+            </span>
+            <div className="space-y-2">
+              <h1 className="text-3xl font-black tracking-tight md:text-4xl">Workforce Attendance Control</h1>
+              <p className="max-w-2xl text-xs font-medium leading-relaxed text-slate-300 md:text-sm">
+                Sync biometric machines, resolve unmapped punches, apply institutional rules, and publish a payroll-ready muster — all from one command surface.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                onClick={() => setActiveTab('detailed-report')}
+                className="h-10 gap-2 rounded-xl bg-emerald-500 text-xs font-black text-slate-950 hover:bg-emerald-400"
+              >
+                <LayoutGrid className="h-4 w-4" /> Open Attendance Matrix
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setActiveTab('live-logs')}
+                className="h-10 gap-2 rounded-xl border-white/20 bg-white/5 text-xs font-bold text-white hover:bg-white/10"
+              >
+                <Activity className="h-4 w-4" /> Live Punch Stream
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setActiveTab('institutional-holidays')}
+                className="h-10 gap-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <CalendarDays className="h-4 w-4" /> Holiday Calendar
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-slate-400">
+                Institutional Period <Calendar className="h-3.5 w-3.5 text-emerald-300" />
+              </div>
+              <div className="mt-1 text-xl font-black">{format(new Date(year, month - 1), 'MMMM yyyy')}</div>
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+                <Clock className="h-3 w-3" /> Stage {STAGES.findIndex(s => s.id === currentStage.id) + 1} of {STAGES.length}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-3">
+                <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">Unmapped</div>
+                <div className="text-lg font-black text-white">{unmappedBadgeCount}</div>
+              </div>
+              <div className="rounded-2xl border border-sky-400/20 bg-sky-500/10 p-3">
+                <div className="text-[10px] font-black uppercase tracking-widest text-sky-300">Pending Leaves</div>
+                <div className="text-lg font-black text-white">{pendingLeavesCount}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* NEW LOOK: Workflow stage navigator */}
+      <div className="rounded-[2rem] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur">
+        <div className="flex items-center justify-between px-1 pb-2">
+          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Workflow Stages</span>
+          <span className="hidden items-center gap-1.5 text-[10px] font-bold text-slate-500 sm:flex">
+            <Zap className="h-3 w-3 text-emerald-600" /> {currentStage.subtitle}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {STAGES.map((stage, index) => {
             const Icon = stage.icon;
             const isStageActive = currentStage.id === stage.id;
             return (
@@ -3638,52 +3720,47 @@ export default function AttendanceManagementTab() {
                 type="button"
                 onClick={() => handleSelectStage(stage.id)}
                 className={cn(
-                  "flex items-start justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer group",
+                  "group relative flex items-center gap-3 rounded-2xl border p-3 text-left transition-all duration-200",
                   isStageActive
-                    ? cn("shadow-md ring-2 ring-offset-1 ring-slate-900/10", stage.activeColor)
-                    : "border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300 text-slate-700"
+                    ? "border-slate-900 bg-slate-900 text-white shadow-lg"
+                    : "border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                 )}
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className={cn(
-                    "p-2 rounded-xl shrink-0 transition-colors",
-                    isStageActive ? "bg-white shadow-xs text-slate-900" : "bg-slate-200/70 text-slate-600 group-hover:bg-white"
+                <span className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[11px] font-black",
+                  isStageActive ? "border-white/20 bg-white/10 text-emerald-300" : "border-slate-200 bg-white text-slate-500"
+                )}>
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn(
+                    "block truncate text-xs font-black tracking-tight",
+                    isStageActive ? "text-white" : "text-slate-900"
                   )}>
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className={cn(
-                      "text-[10px] font-black uppercase tracking-wider block leading-none mb-1",
-                      isStageActive ? "text-slate-900/70" : "text-slate-400"
-                    )}>
-                      {stage.stageNumber}
-                    </span>
-                    <h4 className="text-xs font-black text-slate-900 truncate tracking-tight">
-                      {stage.title}
-                    </h4>
-                    <p className="text-[11px] font-semibold text-slate-500 truncate mt-0.5">
-                      {stage.subtitle}
-                    </p>
-                  </div>
-                </div>
-                {stage.badge !== null && (
-                  <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black shadow-xs shrink-0 animate-pulse", stage.badgeColor)}>
+                    {stage.title}
+                  </span>
+                  <span className={cn(
+                    "mt-0.5 block truncate text-[11px] font-semibold",
+                    isStageActive ? "text-slate-300" : "text-slate-500"
+                  )}>
+                    {stage.subtitle}
+                  </span>
+                </span>
+                {stage.badge !== null ? (
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black shadow-xs", stage.badgeColor)}>
                     {stage.badge}
                   </span>
+                ) : (
+                  <Icon className={cn("h-4 w-4 shrink-0", isStageActive ? "text-emerald-300" : "text-slate-400")} />
                 )}
               </button>
             );
           })}
         </div>
 
-        {/* SUBTABS BAR: Rendered below the top stages for smooth navigation */}
         {currentStage.id !== 'leave-hub' && (
-          <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 mr-1.5 flex items-center gap-1">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
-                {currentStage.title} Views:
-              </span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100/80 p-1">
               {currentStage.subtabs.map((subtab) => {
                 const SubIcon = subtab.icon;
                 const isSubActive = activeTab === subtab.id;
@@ -3693,16 +3770,16 @@ export default function AttendanceManagementTab() {
                     type="button"
                     onClick={() => setActiveTab(subtab.id)}
                     className={cn(
-                      "flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer",
+                      "flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all",
                       isSubActive
-                        ? "bg-slate-900 text-white shadow-sm"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
                     )}
                   >
                     <SubIcon className="h-3.5 w-3.5" />
                     {subtab.label}
                     {Boolean('badge' in subtab && subtab.badge && subtab.badge > 0) && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white shadow-xs">
+                      <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[9px] font-black text-white shadow-xs">
                         {subtab.badge}
                       </span>
                     )}
@@ -3710,8 +3787,11 @@ export default function AttendanceManagementTab() {
                 );
               })}
             </div>
-            <div className="text-[11px] font-bold text-slate-600 hidden sm:block">
-              Institutional Period: <span className="text-slate-900 font-black">{month}/{year}</span>
+            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" /> Period
+              <span className="rounded-lg bg-slate-900 px-2 py-0.5 font-black text-white">
+                {format(new Date(year, month - 1), 'MMM yyyy')}
+              </span>
             </div>
           </div>
         )}

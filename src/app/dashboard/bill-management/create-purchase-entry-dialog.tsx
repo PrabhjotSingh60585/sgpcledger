@@ -26,17 +26,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 import { useData } from '@/context/data-context';
 import type { PurchaseOrder } from '@/lib/types';
 import QRCode from 'qrcode';
-import { Upload, Camera, ScanLine, Trash2, ShoppingCart, X, Sparkles, Loader2, Printer, QrCode } from 'lucide-react';
+import { Upload, Camera, Trash2, ShoppingCart, X, Printer, QrCode } from 'lucide-react';
 import Image from 'next/image';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import { verifyPhysicalBillDocument } from '@/lib/verify-physical-bill-document';
 import type { BillQrPrefill } from '@/lib/bill-qr';
+import { scanBillImage } from '@/lib/ai/document-scan';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -52,7 +52,7 @@ const purchaseItemSchema = z.object({
 });
 
 const purchaseEntryFormSchema = z.object({
-  vendorId: z.string().min(1, 'Please select a vendor.'),
+  vendorId: z.string().optional(),
   billNumber: z.string().min(1, 'Vendor bill number is required.'),
   purchaseDate: z.string().min(1, 'Purchase date is required.'),
   items: z.array(purchaseItemSchema),
@@ -62,8 +62,15 @@ const purchaseEntryFormSchema = z.object({
     fileName: z.string(),
   }).optional(),
   bypassStore: z.boolean().default(false).optional(),
+  // Budget head for accounting allocation
+  budgetHeadId: z.string().optional(),
+  // Auto-create vendor when a listed vendor is not selected
+  autoCreateVendor: z.boolean().default(false),
+  newVendorName: z.string().optional(),
+  newVendorGstin: z.string().optional(),
   // GST, TDS & Tax Compliance (Section 6)
   gstin: z.string().optional(),
+  gstRate: z.coerce.number().min(0).default(0),
   taxableValue: z.coerce.number().min(0).default(0),
   cgst: z.coerce.number().min(0).default(0),
   sgst: z.coerce.number().min(0).default(0),
@@ -80,14 +87,12 @@ const purchaseEntryFormSchema = z.object({
 type PurchaseEntryFormValues = z.infer<typeof purchaseEntryFormSchema>;
 
 export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
-  const { parties, updatePurchaseOrder, currentUser } = useData();
+  const { parties, updatePurchaseOrder, currentUser, addParty } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
-  const [isExtracting, setIsExtracting] = React.useState(false);
-  const [isScanning, setIsScanning] = React.useState(false);
   const [isVerifyingKey, setIsVerifyingKey] = React.useState(false);
   const [billDocumentVerified, setBillDocumentVerified] = React.useState(false);
 
@@ -164,105 +169,11 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     }
   };
 
-  const handleAIAutoFill = async () => {
-    if (!billDocument?.dataUrl) return;
-    setIsExtracting(true);
-    try {
-      const parsed = await generateFirebaseAIJson<{
-        vendorName?: string;
-        billNumber?: string;
-        purchaseDate?: string;
-        gstin?: string;
-        taxableValue?: number;
-        cgst?: number;
-        sgst?: number;
-        igst?: number;
-        cess?: number;
-        tdsApplicable?: boolean;
-        tdsSection?: string;
-        tdsRate?: number;
-        tdsAmount?: number;
-        totalBillAmount?: number;
-        taxExemptionReason?: string;
-        lineItems?: Array<{ name?: string; quantity?: number; rate?: number }>;
-      }>(
-        `Available vendor names: ${vendors.map((vendor) => vendor.name).join(' | ') || 'none'}.
-Approved purchase-order line items in order: ${po.items.map((item) => `${item.name} (ordered quantity ${item.quantity})`).join('; ')}.
-Read this invoice and extract only clearly printed values. Return JSON with vendorName, billNumber, purchaseDate (YYYY-MM-DD), gstin, taxableValue (before tax), cgst, sgst, igst, cess, tdsApplicable, tdsSection, tdsRate, tdsAmount, totalBillAmount (gross invoice total before TDS), taxExemptionReason, and lineItems (name, quantity, rate, mapped to the approved items above in order). Use numbers, not currency-formatted strings. Return null for values that are absent or unclear. Do not invent or calculate values that are not visible.`,
-        { mediaUrl: billDocument.dataUrl },
-      );
-
-      if (parsed.billNumber) {
-        form.setValue('billNumber', parsed.billNumber);
-      }
-      if (parsed.purchaseDate) {
-        const parsedDate = new Date(`${parsed.purchaseDate}T00:00:00Z`);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.purchaseDate) && Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === parsed.purchaseDate) {
-          form.setValue('purchaseDate', parsed.purchaseDate);
-        }
-      }
-      if (parsed.gstin) form.setValue('gstin', parsed.gstin.trim().toUpperCase());
-
-      const numericFields = ['taxableValue', 'cgst', 'sgst', 'igst', 'cess', 'tdsRate', 'tdsAmount', 'totalBillAmount'] as const;
-      for (const field of numericFields) {
-        const extractedValue = parsed[field];
-        const value = Number(extractedValue);
-        if (extractedValue !== null && extractedValue !== undefined && Number.isFinite(value) && value >= 0) {
-          form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
-        }
-      }
-      if (typeof parsed.tdsApplicable === 'boolean') form.setValue('tdsApplicable', parsed.tdsApplicable);
-      if (parsed.tdsSection) form.setValue('tdsSection', parsed.tdsSection);
-      if (parsed.taxExemptionReason) form.setValue('taxExemptionReason', parsed.taxExemptionReason);
-      
-      if (parsed.vendorName) {
-        const vendorName = parsed.vendorName.toLowerCase();
-        const matchedVendor = vendors.find(v => v.name.toLowerCase().includes(vendorName) || vendorName.includes(v.name.toLowerCase()));
-        if (matchedVendor) {
-          form.setValue('vendorId', matchedVendor.id);
-        }
-      }
-
-      if (Array.isArray(parsed.lineItems)) {
-        const currentItems = form.getValues('items') || [];
-        const updatedItems = currentItems.map((item, idx) => {
-          const extracted = parsed.lineItems?.[idx];
-          if (!extracted) return item;
-          const quantity = Number(extracted.quantity);
-          const rate = Number(extracted.rate);
-          return {
-            ...item,
-            name: typeof extracted.name === 'string' && extracted.name.trim() ? extracted.name.trim() : item.name,
-            quantity: extracted.quantity != null && Number.isFinite(quantity) && quantity >= 0 ? quantity : item.quantity,
-            rate: extracted.rate != null && Number.isFinite(rate) && rate >= 0 ? rate : item.rate,
-          };
-        });
-        form.setValue('items', updatedItems, { shouldDirty: true });
-      }
-      const currentItems = form.getValues('items');
-      const itemsTotal = currentItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.rate || 0), 0);
-      if (!(Number(form.getValues('taxableValue')) > 0) && itemsTotal > 0) {
-        form.setValue('taxableValue', itemsTotal, { shouldDirty: true });
-      }
-      const computedGross = Number(form.getValues('taxableValue') || itemsTotal) +
-        Number(form.getValues('cgst') || 0) +
-        Number(form.getValues('sgst') || 0) +
-        Number(form.getValues('igst') || 0) +
-        Number(form.getValues('cess') || 0);
-      if (!(Number(form.getValues('totalBillAmount')) > 0) && computedGross > 0) {
-        form.setValue('totalBillAmount', computedGross, { shouldDirty: true });
-      }
-
-      toast({ title: "AI Auto-Fill Complete", description: "Invoice, item rates, GST, TDS and totals were read where visible. Verify every value against the original bill before saving or printing." });
-    } catch (err) {
-      console.error(err);
-      toast({ variant: "destructive", title: "Extraction Failed", description: "Could not read invoice content." });
-    } finally {
-      setIsExtracting(false);
-    }
-  };
-
   const vendors = React.useMemo(() => parties.filter(p => p.type === 'Vendor'), [parties]);
+  const budgetHeads = React.useMemo(() => parties.filter(p => p.type === 'Budget Head'), [parties]);
+
+  // Auto-create vendor state
+  const [newVendorId, setNewVendorId] = React.useState<string | null>(null);
 
   const form = useForm<PurchaseEntryFormValues>({
     resolver: zodResolver(purchaseEntryFormSchema),
@@ -277,7 +188,12 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
         rate: 0,
       })),
       bypassStore: false,
+      budgetHeadId: po.budgetHeadId || '',
+      autoCreateVendor: false,
+      newVendorName: '',
+      newVendorGstin: '',
       gstin: '',
+      gstRate: 0,
       taxableValue: 0,
       cgst: 0,
       sgst: 0,
@@ -331,6 +247,39 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
     return true;
   };
 
+  // AI fallback: when the bill carries no PO QR, read the invoice itself and
+  // pre-fill the header fields. Tax splits stay manual for human confirmation.
+  const applyAiBillPrefill = async (dataUrl: string, fileType: string) => {
+    if (!fileType.startsWith('image/')) return;
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const { bill, providerUsed } = await scanBillImage(blob, { branchCode: (po as any).branchId || 'HQ' });
+      const normalise = (value: string) =>
+        value.toLowerCase().replace(/[^a-z0-9\u0a00-\u0a7f]+/g, ' ').trim();
+      const matchedVendor = bill.vendorName
+        ? vendors.find(vendor => normalise(vendor.name) === normalise(bill.vendorName))
+          || vendors.find(vendor => normalise(vendor.name).includes(normalise(bill.vendorName).slice(0, 6)))
+        : undefined;
+      const taxableValue = bill.taxAmount > 0
+        ? Math.max(0, Math.round((bill.totalAmount - bill.taxAmount) * 100) / 100)
+        : bill.totalAmount;
+
+      if (matchedVendor) form.setValue('vendorId', matchedVendor.id, { shouldDirty: true });
+      if (bill.invoiceNumber) form.setValue('billNumber', bill.invoiceNumber, { shouldDirty: true });
+      if (bill.invoiceDate) form.setValue('purchaseDate', bill.invoiceDate, { shouldDirty: true });
+      if (bill.gstin) form.setValue('gstin', bill.gstin, { shouldDirty: true });
+      if (taxableValue > 0) form.setValue('taxableValue', taxableValue, { shouldDirty: true });
+      if (bill.totalAmount > 0) form.setValue('totalBillAmount', bill.totalAmount, { shouldDirty: true });
+
+      toast({
+        title: '🤖 AI bill pre-fill',
+        description: `${providerUsed} · ${bill.confidence}% confidence. Tax split stays manual — confirm CGST/SGST/IGST against the invoice.`,
+      });
+    } catch {
+      // Security-key verification already reported its outcome; AI pre-fill is best-effort.
+    }
+  };
+
   // Auto-fill vendor GSTIN when vendor changes
   const watchedVendorId = form.watch('vendorId');
   React.useEffect(() => {
@@ -341,6 +290,50 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
       }
     }
   }, [watchedVendorId, vendors, form]);
+
+  // Auto-compute GST components when taxable value or GST rate changes
+  const watchedTaxable = form.watch('taxableValue');
+  const watchedGstRate = form.watch('gstRate');
+  const watchedTdsRate = form.watch('tdsRate');
+  const watchedTdsApplicable = form.watch('tdsApplicable');
+  React.useEffect(() => {
+    const taxable = Number(watchedTaxable) || 0;
+    const gstRate = Number(watchedGstRate) || 0;
+    const gstTotal = taxable * (gstRate / 100);
+    // Default intra-state split: CGST + SGST each half, IGST = full for inter-state
+    form.setValue('cgst', Math.round(gstTotal / 2 * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    form.setValue('sgst', Math.round(gstTotal / 2 * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    form.setValue('igst', 0, { shouldValidate: false, shouldDirty: true });
+    form.setValue('cess', 0, { shouldValidate: false, shouldDirty: true });
+    // Auto-compute TDS when applicable
+    if (watchedTdsApplicable) {
+      const tdsRate = Number(watchedTdsRate) || 0;
+      form.setValue('tdsAmount', Math.round(taxable * (tdsRate / 100) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+    }
+    // Auto-compute gross total = taxable + total GST - TDS
+    const totalTax = (Number(form.getValues('cgst')) || 0) +
+      (Number(form.getValues('sgst')) || 0) +
+      (Number(form.getValues('igst')) || 0) +
+      (Number(form.getValues('cess')) || 0);
+    const tdsAmt = Number(form.getValues('tdsAmount')) || 0;
+    form.setValue('totalBillAmount', Math.round((taxable + totalTax - tdsAmt) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+  }, [watchedTaxable, watchedGstRate, watchedTdsRate, watchedTdsApplicable, form]);
+
+  // Recompute gross total when any tax component or TDS amount is manually overridden
+  const watchedCgst = form.watch('cgst');
+  const watchedSgst = form.watch('sgst');
+  const watchedIgst = form.watch('igst');
+  const watchedCess = form.watch('cess');
+  const watchedTdsAmt = form.watch('tdsAmount');
+  React.useEffect(() => {
+    const taxable = Number(form.getValues('taxableValue')) || 0;
+    const totalTax = (Number(watchedCgst) || 0) +
+      (Number(watchedSgst) || 0) +
+      (Number(watchedIgst) || 0) +
+      (Number(watchedCess) || 0);
+    const tdsAmt = Number(watchedTdsAmt) || 0;
+    form.setValue('totalBillAmount', Math.round((taxable + totalTax - tdsAmt) * 100) / 100, { shouldValidate: false, shouldDirty: true });
+  }, [watchedCgst, watchedSgst, watchedIgst, watchedCess, watchedTdsAmt, form]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -358,6 +351,7 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
       if (!token) throw new Error('Please sign in again before verifying this bill.');
       const verification = await verifyPhysicalBillDocument(dataUrl, po.id, token);
       const qrPrefilled = applyBillQrPrefill(verification.billData);
+      if (!qrPrefilled) void applyAiBillPrefill(dataUrl, fileType);
       setBillDocumentVerified(true);
       toast({
         title: qrPrefilled ? 'Bill QR verified and details filled' : 'Security key matched',
@@ -369,7 +363,7 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
       toast({
         variant: 'destructive',
         title: 'Bill loaded; security key not verified',
-        description: `${error?.message || 'The QR/security key could not be verified.'} You may use AI Auto-Fill, but attach this PO’s QR to the original bill and upload or scan it again before submitting.`,
+        description: `${error?.message || 'The QR/security key could not be verified.'} You may use attach this PO’s QR to the original bill and upload or scan it again before submitting.`,
       });
     }
   };
@@ -396,28 +390,6 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
     } finally {
       setIsVerifyingKey(false);
       if (event.target) event.target.value = '';
-    }
-  };
-
-  const handlePrinterScan = async () => {
-    const scanDocument = (window as any).sgpcApi?.scanDocument;
-    if (typeof scanDocument !== 'function') {
-      toast({ variant: 'destructive', title: 'Desktop Scanner Required', description: 'Connect the printer/scanner and use the Windows SGPC Ledger desktop app. Web mode cannot directly access a TWAIN/WIA scanner.' });
-      return;
-    }
-    setIsScanning(true);
-    try {
-      const result = await scanDocument();
-      if (!result?.success || !result.dataUrl) throw new Error(result?.error || 'Scanner did not return a document.');
-      await loadAndVerifyBillDocument(
-        result.dataUrl,
-        result.fileType || 'image/jpeg',
-        result.fileName || `scanned-bill-${Date.now()}.jpg`,
-      );
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Scan Failed', description: error?.message || 'Could not scan from the connected printer/scanner.' });
-    } finally {
-      setIsScanning(false);
     }
   };
 
@@ -468,6 +440,24 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
         // Final server OCR check prevents a bypass between preview and saving the purchase record.
         await verifyPhysicalBillDocument(data.billDocument.dataUrl, po.id, token);
 
+        // --- Auto-create vendor if not listed ---
+        let resolvedVendorId = data.vendorId || undefined;
+        if (data.autoCreateVendor && data.newVendorName?.trim()) {
+          const created = await addParty({
+            name: data.newVendorName.trim(),
+            type: 'Vendor',
+            email: '',
+            phoneNumber: '',
+            address: '',
+            preapprovedAmount: 0,
+            utilizedAmount: 0,
+            nature: 'Expense',
+          }, currentUser.uid);
+          setNewVendorId(created);
+          resolvedVendorId = created;
+          toast({ title: 'Vendor auto-created', description: `${data.newVendorName.trim()} added to vendor directory.` });
+        }
+
         const newDocument: any = {
             id: `doc_${Date.now()}`,
             stage: 'purchase',
@@ -492,10 +482,12 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
         await updatePurchaseOrder(po.id, po.branchId, {
             status: newStatus,
             purchaseDetails: {
-                vendorId: data.vendorId,
+                vendorId: resolvedVendorId,
+                vendorName: data.newVendorName?.trim() || undefined,
                 billNumber: data.billNumber,
                 purchaseDate: new Date(data.purchaseDate).toISOString(),
                 items: data.items,
+                budgetHeadId: data.budgetHeadId || undefined,
                 gstin: data.gstin?.trim() || undefined,
                 taxableValue: effectiveTaxable,
                 cgst: Number(data.cgst) || 0,
@@ -550,7 +542,7 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
                     </div>
                 </div>
                 <p className="font-mono text-2xl font-black tracking-[0.25em]">{po.physicalVerificationKey || 'Not available for this legacy request'}</p>
-                <p className="text-xs text-muted-foreground">Complete or AI-fill the invoice details and verify them against the original. Print outputs only a responsive QR at the top-right; choose the original bill’s paper size and feed that bill into the printer. Scanning the QR verifies the PO key and can refill these fields.</p>
+                <p className="text-xs text-muted-foreground">Complete or manual entry the invoice details and verify them against the original. Print outputs only a responsive QR at the top-right; choose the original bill’s paper size and feed that bill into the printer. Scanning the QR verifies the PO key and can refill these fields.</p>
             </div>
 
             <div className='space-y-2 border rounded-3xl p-6 bg-muted/20 relative group'>
@@ -558,20 +550,7 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
                     <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Camera</Button>
-                    <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handlePrinterScan} disabled={isScanning}>{isScanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}{isScanning ? 'Scanning…' : 'Scan Bill'}</Button>
-                    {isVerifyingKey && <p className="mt-3 text-xs font-semibold text-amber-700">Scanning page and matching the 8-digit security key…</p>}\n                {billDocument && (
-                      <Button 
-                        type="button" 
-                        variant="default" 
-                        size="sm" 
-                        className="rounded-xl font-black bg-primary text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
-                        onClick={handleAIAutoFill}
-                        disabled={isExtracting}
-                      >
-                        {isExtracting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 animate-pulse text-white" />}
-                        AI Auto-Fill
-                      </Button>
-                    )}
+                    {isVerifyingKey && <p className="mt-3 text-xs font-semibold text-amber-700">Scanning page and matching the 8-digit security key…</p>}\n                
                 </div>
                 <Input type="file" ref={fileInputRef} className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
                 {billDocument && (
@@ -584,12 +563,12 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
                   <p className={`mt-2 text-xs font-semibold ${billDocumentVerified ? 'text-emerald-700' : 'text-amber-700'}`}>
                     {billDocumentVerified
                       ? 'PO security key verified.'
-                      : 'Not verified yet. AI Auto-Fill is available; after printing the QR onto the original bill, upload or scan it again before submitting.'}
+                      : 'Not verified yet. Print the PO QR on the original bill and upload or scan it to verify the security key before submitting.'}
                   </p>
                 )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <FormField control={form.control} name="vendorId" render={({ field }) => (
                     <FormItem>
                         <div className="flex items-center justify-between">
@@ -605,9 +584,61 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
                         </Select><FormMessage />
                     </FormItem>
                 )} />
+                <FormField control={form.control} name="budgetHeadId" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Budget Head</FormLabel>
+                        <FormControl>
+                            <Select onValueChange={field.onChange} value={field.value || ''} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                                <SelectTrigger><SelectValue placeholder="Select budget head" /></SelectTrigger>
+                                <SelectContent className="rounded-2xl">
+                                    <SelectItem value="" className="font-bold text-slate-400">None / Unallocated</SelectItem>
+                                    {budgetHeads.map(bh => (
+                                        <SelectItem key={bh.id} value={bh.id} className="font-bold">{bh.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="autoCreateVendor" render={({ field }) => (
+                    <FormItem className="flex items-center space-x-2">
+                        <FormControl>
+                            <Checkbox checked={field.value} onCheckedChange={field.onChange} className="h-5 w-5 rounded-md" />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                            <FormLabel className="text-xs font-black uppercase text-muted-foreground">Auto-create vendor</FormLabel>
+                            <FormDescription className="text-[10px] text-slate-500">Create vendor if not listed</FormDescription>
+                        </div>
+                    </FormItem>
+                )} />
                 <FormField control={form.control} name="billNumber" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Invoice No.</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner" /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={form.control} name="purchaseDate" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Billing Date</FormLabel><FormControl><Input type="date" {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-bold" /></FormControl><FormMessage /></FormItem>)} />
             </div>
+
+            {form.getValues('autoCreateVendor') && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <FormField control={form.control} name="newVendorName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">New Vendor Name *</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold shadow-inner" placeholder="Enter vendor name..." /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="newVendorGstin" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">New Vendor GSTIN</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold font-mono uppercase shadow-inner" placeholder="03AAAAA0000A1Z5" /></FormControl>
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="gstin" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Vendor GSTIN</FormLabel>
+                            <FormControl><Input {...field} className="h-11 rounded-2xl bg-white text-xs font-bold font-mono uppercase" placeholder="Auto-filled from vendor" /></FormControl>
+                        </FormItem>
+                    )} />
+                </div>
+            )}
 
             {/* ─── GST, TDS & TAX COMPLIANCE MATRIX (Section 6) ─── */}
             <div className="space-y-4 p-5 rounded-3xl bg-slate-50 border border-slate-200">
@@ -627,6 +658,17 @@ Read this invoice and extract only clearly printed values. Return JSON with vend
                         <FormItem>
                           <FormLabel className="text-[10px] font-black uppercase text-slate-500">Vendor GSTIN</FormLabel>
                           <FormControl><Input placeholder="03AAAAA0000A1Z5" {...field} className="h-9 rounded-xl bg-white text-xs font-bold font-mono uppercase" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="gstRate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">GST Rate (%)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="e.g. 18" {...field} className="h-9 rounded-xl bg-white text-xs font-bold font-mono" /></FormControl>
                         </FormItem>
                       )}
                     />

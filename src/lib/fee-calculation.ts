@@ -11,7 +11,7 @@
  * Net Outstanding = Gross Dues - Approved Discounts + Effective Fines - Verified Paid
  */
 
-import type { Student, StudentReceipt, FeeStructure, FeeDiscount } from '@/lib/types';
+import type { Student, StudentReceipt, FeeStructure, FeeDiscount, ClassFee } from '@/lib/types';
 
 export const FISCAL_MONTHS = [
   'April', 'May', 'June', 'July', 'August', 'September',
@@ -24,6 +24,11 @@ export type AdmissionMonthBillingWindow = {
   startMonthIndex: number;
   adjustmentMonthIndex: number | null;
 };
+
+export function getStudentFeeStructureStartMonthIndex(student: Pick<Student, 'feeStructureStartMonth'>): number {
+  const index = FISCAL_MONTHS.indexOf(student.feeStructureStartMonth as FiscalMonth);
+  return index >= 0 ? index : 0;
+}
 
 export function getAdmissionMonthBillingWindow(
   admissionDate: string | undefined,
@@ -233,27 +238,42 @@ export function calculateStudentFeeSummary({
       ? Math.max(0, Math.min(FISCAL_MONTHS.length, monthsElapsed))
       : currentMonthIndex + 1;
   const admissionWindow = getAdmissionMonthBillingWindow(student.admissionDate, asOfDate);
+  const feeStartMonthIndex = Math.max(admissionWindow.startMonthIndex, getStudentFeeStructureStartMonthIndex(student));
   const admissionMonthFeePercent = getAdmissionMonthFeePercent(student);
-  const billedMonthNames = FISCAL_MONTHS.slice(admissionWindow.startMonthIndex, billableMonthsCount);
+  const billedMonthNames = FISCAL_MONTHS.slice(feeStartMonthIndex, billableMonthsCount);
 
   const heads: FeeHeadSummary[] = [];
 
   // 4. Calculate dues from structured fee heads
   if (structure?.heads?.length) {
     structure.heads.forEach((head) => {
-      const dueAmount = billedMonthNames.reduce(
-        (sum, month) => {
-          const monthIndex = FISCAL_MONTHS.indexOf(month);
-          const monthlyAmount = Number(head.monthlyAmounts?.[month]) || 0;
-          return sum + getAdmissionAdjustedMonthlyFee(
-            monthlyAmount,
+      const dueAmount = billedMonthNames.reduce((sum, month) => {
+        const monthIndex = FISCAL_MONTHS.indexOf(month);
+        const monthlyAmounts = structure.heads.map(item => ({
+          head: item,
+          amount: getAdmissionAdjustedMonthlyFee(
+            Number(item.monthlyAmounts?.[month]) || 0,
             monthIndex,
             admissionWindow.adjustmentMonthIndex,
             admissionMonthFeePercent,
-          );
-        },
-        0
-      );
+          ),
+        }));
+        const defaultTotal = monthlyAmounts.reduce((total, item) => total + item.amount, 0);
+        const override = student.monthlyFeeOverrides?.[month];
+        if (override === undefined || defaultTotal <= 0) {
+          return sum + (monthlyAmounts.find(item => item.head.id === head.id)?.amount || 0);
+        }
+        const target = Math.max(0, Number(override) || 0);
+        let allocated = 0;
+        const allocations = monthlyAmounts.map((item, index) => {
+          const amount = index === monthlyAmounts.length - 1
+            ? target - allocated
+            : Math.round(target * item.amount / defaultTotal);
+          allocated += amount;
+          return { id: item.head.id, amount };
+        });
+        return sum + (allocations.find(item => item.id === head.id)?.amount || 0);
+      }, 0);
       const paidAmount = paidByHead.get(head.name.trim().toLowerCase()) || 0;
       heads.push({
         headId: head.id,
@@ -267,7 +287,7 @@ export function calculateStudentFeeSummary({
   }
 
   // 5. Add custom fee heads attached to student record
-  (billableMonthsCount > admissionWindow.startMonthIndex ? student.customFeeHeads || [] : []).forEach((customHead) => {
+  (billableMonthsCount > feeStartMonthIndex ? student.customFeeHeads || [] : []).forEach((customHead) => {
     const dueAmount = Number(customHead.amount) || 0;
     const paidAmount = paidByHead.get((customHead.headName || '').trim().toLowerCase()) || 0;
     heads.push({
@@ -285,7 +305,9 @@ export function calculateStudentFeeSummary({
     const transportMonthlyRate = Number(student.transportFare) || 0;
     const transportDue = billedMonthNames.reduce(
       (sum, month) => sum + getAdmissionAdjustedMonthlyFee(
-        transportMonthlyRate,
+        student.monthlyTransportFareOverrides?.[month] !== undefined
+          ? Math.max(0, Number(student.monthlyTransportFareOverrides[month]) || 0)
+          : transportMonthlyRate,
         FISCAL_MONTHS.indexOf(month),
         admissionWindow.adjustmentMonthIndex,
         admissionMonthFeePercent,
@@ -306,7 +328,8 @@ export function calculateStudentFeeSummary({
   // 7. Calculate gross dues
   const grossDues = heads.reduce((sum, h) => sum + h.dueAmount, 0);
 
-  // 8. Calculate Tuition / General Discount
+  // 8. Calculate Tuition-Only Discount
+  // Rule: Discounts / Concessions apply ONLY on Tuition Fee head
   let tuitionDiscount = 0;
   let discountLabel: string | undefined;
 
@@ -316,23 +339,28 @@ export function calculateStudentFeeSummary({
     resolvedDiscount = feeDiscounts.find((d) => d.id === student.discountId && d.isActive !== false);
   }
 
-  const nonTransportGross = heads
-    .filter((h) => !h.isTransport)
-    .reduce((sum, h) => sum + h.dueAmount, 0);
+  // Find pure tuition head dues (matching tuition fee)
+  // If no head explicitly matches 'tuition', fallback to general non-transport fee base
+  const tuitionHead = heads.find(
+    (h) => !h.isTransport && /tuition/i.test(h.headName || '')
+  );
+  const tuitionBaseGross = tuitionHead
+    ? tuitionHead.dueAmount
+    : heads.filter((h) => !h.isTransport).reduce((sum, h) => sum + h.dueAmount, 0);
 
   if (resolvedDiscount) {
     discountLabel = resolvedDiscount.name;
     if (resolvedDiscount.discountType === 'Percentage') {
-      tuitionDiscount = Math.round(nonTransportGross * (Number(resolvedDiscount.value) / 100));
+      tuitionDiscount = Math.round(tuitionBaseGross * (Number(resolvedDiscount.value) / 100));
     } else {
-      tuitionDiscount = Math.min(nonTransportGross, Number(resolvedDiscount.value) || 0);
+      tuitionDiscount = Math.min(tuitionBaseGross, Number(resolvedDiscount.value) || 0);
     }
   } else if (student.discountValue && Number(student.discountValue) > 0) {
     discountLabel = student.discountName || 'Special Concession';
     if (student.discountType === 'Percentage') {
-      tuitionDiscount = Math.round(nonTransportGross * (Number(student.discountValue) / 100));
+      tuitionDiscount = Math.round(tuitionBaseGross * (Number(student.discountValue) / 100));
     } else {
-      tuitionDiscount = Math.min(nonTransportGross, Number(student.discountValue) || 0);
+      tuitionDiscount = Math.min(tuitionBaseGross, Number(student.discountValue) || 0);
     }
   }
 
@@ -454,5 +482,75 @@ export function calculateClassFeeSummary({
     netOutstanding,
     perStudentAverageRate,
     collectionRatePercent,
+  };
+}
+
+/**
+ * Resolved money position for one student, used by the reports, the dashboard
+ * and the analytics layer so all three can never disagree.
+ *
+ * Demand = gross dues − approved concession + effective fine.
+ * Students without an assigned fee structure keep their class-fee schedule as
+ * the tuition base; transport and custom heads are added on top of it.
+ */
+export type StudentFeePosition = {
+  summary: StudentFeeAccountingSummary;
+  grossDues: number;
+  concession: number;
+  demand: number;
+  paid: number;
+  outstanding: number;
+};
+
+export function resolveStudentFeePosition({
+  student,
+  studentReceipts = [],
+  classFees = [],
+  feeStructures = [],
+  feeDiscounts = [],
+  monthsElapsed,
+}: {
+  student: Student;
+  studentReceipts?: StudentReceipt[];
+  classFees?: ClassFee[];
+  feeStructures?: FeeStructure[];
+  feeDiscounts?: FeeDiscount[];
+  monthsElapsed?: number;
+}): StudentFeePosition {
+  const summary = calculateStudentFeeSummary({
+    student,
+    studentReceipts,
+    feeStructures,
+    feeDiscounts,
+    monthsElapsed,
+  });
+
+  const structure = resolveStudentFeeStructure(student, feeStructures);
+  const classFee = (classFees || []).find((entry) => entry.id === student.classId);
+  const legacyGross = (classFee?.fees || []).reduce(
+    (sum, fee) => sum + (Number(fee.amount) || 0),
+    0,
+  );
+  const discountValue = Number(student.discountValue) || 0;
+  let legacyConcession = 0;
+  if (student.discountType === 'Percentage' && discountValue > 0) {
+    legacyConcession = Math.round(legacyGross * (discountValue / 100));
+  } else if (student.discountType === 'Fixed' && discountValue > 0) {
+    legacyConcession = Math.min(legacyGross, discountValue);
+  }
+
+  const extraHeads = summary.heads.reduce((sum, head) => sum + (Number(head.dueAmount) || 0), 0);
+  const grossDues = structure ? summary.grossDues : legacyGross + extraHeads;
+  const concession = structure ? summary.approvedDiscount : legacyConcession;
+  const demand = Math.max(0, grossDues - concession + summary.effectiveFine);
+  const paid = summary.paidAmount;
+
+  return {
+    summary,
+    grossDues,
+    concession,
+    demand,
+    paid,
+    outstanding: Math.max(0, demand - paid),
   };
 }

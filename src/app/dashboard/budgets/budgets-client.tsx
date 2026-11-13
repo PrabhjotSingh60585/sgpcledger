@@ -1516,11 +1516,15 @@ export function BudgetsClient() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="2025-2026">2025–2026</SelectItem>
-                    <SelectItem value="2026-2027">2026–2027</SelectItem>
-                    <SelectItem value="2027-2028">2027–2028</SelectItem>
-                    <SelectItem value="2028-2029">2028–2029</SelectItem>
-                    <SelectItem value="2029-2030">2029–2030</SelectItem>
+                    {Array.from({ length: 14 }, (_, idx) => {
+                      const start = 2028 - idx;
+                      const fy = `${start}-${start + 1}`;
+                      return (
+                        <SelectItem key={fy} value={fy}>
+                          {fy.replace('-', '–')}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

@@ -121,6 +121,9 @@ export function AccountManagementDashboard({
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
 
+  // Ledger Source Filter: 'ALL' (Tally + ERP Reconciled), 'TALLY_ONLY', or 'ERP_ONLY'
+  const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>('ALL');
+
   const matchesFinancialYear = (record: any) => {
     const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
     if (date) return isDateInSelectedFinancialYear(date);
@@ -228,9 +231,17 @@ export function AccountManagementDashboard({
     branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
   }), [studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances, salaries, employees, fiscalBudgets, parties, dayBook, tallyErpMappings, selectedBranchId]);
 
-  const reportableTransactions = useMemo(() => integratedLedger.allTransactions.filter(tx =>
-    selectedFinancialYear === 'ALL' || tx.fiscalYear === selectedFinancialYear
-  ), [integratedLedger, selectedFinancialYear]);
+  const reportableTransactions = useMemo(() => {
+    let list = integratedLedger.allTransactions.filter(tx =>
+      selectedFinancialYear === 'ALL' || tx.fiscalYear === selectedFinancialYear
+    );
+    if (dataSourceFilter === 'TALLY_ONLY') {
+      list = list.filter(tx => tx.source === 'day_book' && tx.accountingSource === 'TALLY');
+    } else if (dataSourceFilter === 'ERP_ONLY') {
+      list = list.filter(tx => tx.source !== 'day_book' || tx.accountingSource !== 'TALLY');
+    }
+    return list;
+  }, [integratedLedger, selectedFinancialYear, dataSourceFilter]);
 
   // 1. CALCULATE TOP 5 KEY METRICS (100% REAL LIVE RECORDS - ZERO MOCK DATA)
   const metrics = useMemo(() => {
@@ -665,6 +676,57 @@ export function AccountManagementDashboard({
                 })}
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Data Source Filter: Tally / ERP / Tally + ERP (Reconciled) */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDataSourceFilter('ALL')}
+              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+                dataSourceFilter === 'ALL'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Consolidated Tally & ERP with deduplicated reconciliation sync"
+            >
+              <span>Tally + ERP</span>
+              <Badge variant="outline" className={`ml-1 px-1 py-0 text-[9px] border-none ${dataSourceFilter === 'ALL' ? 'bg-blue-500/40 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                Reconciled
+              </Badge>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDataSourceFilter('TALLY_ONLY')}
+              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+                dataSourceFilter === 'TALLY_ONLY'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Show only imported Tally vouchers and Day Book records"
+            >
+              <span>Only Tally</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDataSourceFilter('ERP_ONLY')}
+              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+                dataSourceFilter === 'ERP_ONLY'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
+            >
+              <span>Only ERP</span>
+            </Button>
           </div>
 
           {/* Data Freshness Indicator & Refresh Button */}

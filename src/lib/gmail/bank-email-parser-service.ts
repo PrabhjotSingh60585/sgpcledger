@@ -131,11 +131,11 @@ export function normalizeDateToIso(rawDate: string): string {
   }
 
   // DD-MM-YYYY or DD/MM/YYYY
-  const dmyMatch = rawDate.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  const dmyMatch = rawDate.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (dmyMatch) {
     const day = dmyMatch[1].padStart(2, '0');
     const month = dmyMatch[2].padStart(2, '0');
-    const year = dmyMatch[3];
+    const year = dmyMatch[3].length === 2 ? `20${dmyMatch[3]}` : dmyMatch[3];
     return `${year}-${month}-${day}`;
   }
 
@@ -145,11 +145,11 @@ export function normalizeDateToIso(rawDate: string): string {
     jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
   };
 
-  const monMatch = rawDate.match(/(\d{1,2})[-/.\s]([a-zA-Z]{3})[-/.\s](\d{4})/);
+  const monMatch = rawDate.match(/(\d{1,2})[-/.\s]([a-zA-Z]{3})[-/.\s](\d{2,4})/);
   if (monMatch) {
     const day = monMatch[1].padStart(2, '0');
     const mon = monthNames[monMatch[2].toLowerCase()];
-    const year = monMatch[3];
+    const year = monMatch[3].length === 2 ? `20${monMatch[3]}` : monMatch[3];
     if (mon) return `${year}-${mon}-${day}`;
   }
 
@@ -167,10 +167,13 @@ export function normalizeDateToIso(rawDate: string): string {
  */
 export function extractAmount(text: string): number | null {
   // Matches "Rs. 25,000.00", "INR 1,50,000", "₹ 4,500.50"
+  // Alerts are routinely sent without thousands separators ("Rs.48500.00",
+  // "INR 125651"), so accept a full digit run with optional Indian/Western
+  // grouping instead of capping the integer part at three digits.
   const patterns = [
-    /(?:INR|Rs\.?|₹)\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)/i,
-    /(?:amount\s*(?:of)?\s*(?:INR|Rs\.?|₹)?)\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)/i,
-    /(?:for|by|with)\s*(?:INR|Rs\.?|₹)\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)/i,
+    /(?:INR|Rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:amount\s*(?:of)?\s*(?:INR|Rs\.?|₹)?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:for|by|with)\s*(?:INR|Rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
   ];
 
   for (const pat of patterns) {
@@ -274,7 +277,7 @@ export function parseBankAlertEmail(input: RawEmailInput): ParsedBankAlert {
   const narration = extractNarration(cleanBody, bankName, transactionType);
 
   // Extract date from email text, or fallback to header date, or current date
-  const dateMatch = fullText.match(/\b(\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}[-/.\s][a-zA-Z]{3}[-/.\s]\d{4})\b/);
+  const dateMatch = fullText.match(/\b(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[-/.\s][a-zA-Z]{3}[-/.\s]\d{2,4})\b/);
   const rawDateStr = dateMatch ? dateMatch[0] : input.dateHeader || new Date().toISOString();
   const transactionDate = normalizeDateToIso(rawDateStr);
 

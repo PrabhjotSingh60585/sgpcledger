@@ -86,6 +86,15 @@ export async function POST(req: Request) {
         twoFactorUpdatedAt: new Date().toISOString(),
       }, { merge: true });
 
+      // The enrollment code itself proves possession of the authenticator.
+      // Mark this sign-in as verified so protected APIs work immediately after
+      // setup, without forcing the user to complete the same code twice.
+      const userRecord = await actor.auth.getUser(actor.uid);
+      await actor.auth.setCustomUserClaims(actor.uid, {
+        ...(userRecord.customClaims || {}),
+        twoFactorVerifiedAt: Math.floor(Date.now() / 1000) + 30,
+      });
+
       return NextResponse.json({ success: true, verified: true, message: 'Authenticator enrolled successfully.' });
     }
 

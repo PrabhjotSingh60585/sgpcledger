@@ -19,7 +19,7 @@ import {
   DialogFooter 
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { useFinancialYear } from '@/context/financial-year-context';
+import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 import { 
   UploadCloud, 
   FileSpreadsheet, 
@@ -125,12 +125,7 @@ export default function TallyIntegrationPage() {
   // Selected configurations
   const [targetBranch, setTargetBranch] = useState(() => currentUserProfile?.branchName || 'Main Campus');
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
-  useEffect(() => {
-    if (selectedFinancialYear === 'ALL') {
-      const start = Number(getFinancialYear(new Date()).slice(0, 4));
-      setSelectedFinancialYear(`${start}-${start + 1}`);
-    }
-  }, [selectedFinancialYear, setSelectedFinancialYear]);
+  // Retain the selected financial year (including ALL for multi-year batch reconciliation or specific 10+ historical FYs)
   const [importMode, setImportMode] = useState<'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH'>('BOTH');
   const [selectedTargetModules, setSelectedTargetModules] = useState<TallyTargetModule[]>(['ALL_MODULES']);
   const [moduleFilter, setModuleFilter] = useState<'ALL' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS'>('ALL');
@@ -250,12 +245,11 @@ export default function TallyIntegrationPage() {
   }, []);
 
   const financialYearOptions = useMemo(() => {
-    const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
-    const years = Array.from({ length: 6 }, (_, index) => {
-      const startYear = currentStartYear - 3 + index;
-      return { value: `${startYear}-${startYear + 1}`, label: `FY ${startYear}-${String(startYear + 1).slice(-2)}` };
-    });
-    return years;
+    const list = getSupportedFinancialYears({ includeAll: true, pastYears: 12, futureYears: 2 });
+    return list.map(y => ({
+      value: y,
+      label: y === 'ALL' ? '✨ All Financial Years (Multi-Year Auto Detection)' : `FY ${y.slice(0, 4)}-${y.slice(-2)} (${y})`,
+    }));
   }, []);
 
   // =========================================================================
@@ -745,7 +739,29 @@ export default function TallyIntegrationPage() {
   const [isPushingLive, setIsPushingLive] = useState(false);
   const [livePushResult, setLivePushResult] = useState<any>(null);
 
-  // Test Ping
+  // Shared gateway transport. /api/tally requires a verified Firebase ID token
+  // and an explicit branch scope, so every gateway call must send both.
+  const requestTallyGateway = async (payload: Record<string, any>) => {
+    if (!currentUser) {
+      throw new Error('Authentication required. Please sign in again.');
+    }
+    const branchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
+    if (!branchId) {
+      throw new Error('No branch selected. Select a branch before using the Tally gateway.');
+    }
+    const token = await currentUser.getIdToken();
+    const res = await fetch('/api/tally', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...payload, branchId }),
+    });
+    const data = await res.json().catch(() => ({} as any));
+    if (!res.ok) {
+      throw new Error(data?.error || `Tally gateway responded with HTTP ${res.status}.`);
+    }
+    return data;
+  };
+
   const handleTestTallyPing = async () => {
     setIsTestingConnection(true);
     setConnectionStatus({ tested: false, connected: false });
@@ -753,12 +769,7 @@ export default function TallyIntegrationPage() {
     const targetPort = Number(tallyPort) || 9000;
 
     try {
-      const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ping', host: targetHost, port: targetPort }),
-      });
-      const data = await res.json();
+      const data = await requestTallyGateway({ action: 'ping', host: targetHost, port: targetPort });
       if (data.connected) {
         setConnectionStatus({ tested: true, connected: true, message: data.message });
         toast({ title: 'TallyPrime Online 🟢', description: `XML Server active on port ${targetPort}.` });
@@ -768,6 +779,7 @@ export default function TallyIntegrationPage() {
       }
     } catch (e: any) {
       setConnectionStatus({ tested: true, connected: false, error: e.message });
+      toast({ variant: 'destructive', title: 'Tally Gateway Error', description: e.message });
     } finally {
       setIsTestingConnection(false);
     }
@@ -782,19 +794,13 @@ export default function TallyIntegrationPage() {
     try {
       const isAll = selectedFinancialYear === 'ALL';
       const dates = !isAll ? getFinancialYearDates(selectedFinancialYear) : { start: undefined, end: undefined };
-      const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'fetch_all',
-          host: targetHost,
-          port: targetPort,
-          fromDate: dates.start,
-          toDate: dates.end,
-        }),
+      const data = await requestTallyGateway({
+        action: 'fetch_all',
+        host: targetHost,
+        port: targetPort,
+        fromDate: dates.start,
+        toDate: dates.end,
       });
-
-      const data = await res.json();
       if (data.success && data.xml) {
         const parsed = parseTallyXml(data.xml);
         setCompanyName(parsed.companyName || 'TallyPrime Live Company');
@@ -956,17 +962,12 @@ ${bodyData}
     const targetPort = Number(tallyPort) || 9000;
 
     try {
-      const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'push',
-          host: targetHost,
-          port: targetPort,
-          xmlPayload: exportTallyXml,
-        }),
+      const pushData = await requestTallyGateway({
+        action: 'push',
+        host: targetHost,
+        port: targetPort,
+        xmlPayload: exportTallyXml,
       });
-      const pushData = await res.json();
       setLivePushResult(pushData);
       if (pushData && pushData.success) {
         toast({

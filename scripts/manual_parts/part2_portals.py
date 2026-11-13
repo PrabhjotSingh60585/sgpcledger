@@ -97,7 +97,7 @@ def add_chapters_1_to_5(story, styles):
 
     story.append(Paragraph("2.3 Hardware Biometric and Desktop Integration", styles['H2']))
     story.append(Paragraph(
-        "For field operations, SGPC Ledger provides cross-platform desktop integration via Electron and mobile execution via Capacitor Android. "
+        "For field operations, SGPC Ledger provides a responsive web portal and installable progressive web app. "
         "Biometric devices connect either via local network TCP/IP sockets or synchronize into a local MySQL instance (port 3306) which an automated "
         "background sync worker periodically pushes to the Firestore cloud.",
         styles['Body']

@@ -89,3 +89,22 @@ The dedicated Gmail secrets are recommended. If they are omitted, the server der
 - [ ] Run the repository's typecheck, lint, unit tests and production build before merging and deploying.
 
 No production build or Vercel deployment is asserted by this implementation branch. Merge only after the verification checklist passes in CI/staging.
+
+## Sync diagnostics (per-message skip reasons)
+
+`POST /api/gmail/diagnostics` (or `GET` with the same parameters in the query string) reads a real mailbox and reports, for each message, whether the bank or Dak sync would import it, treat it as a duplicate, or skip it — with the exact reason code.
+
+Parameters:
+
+- `branchId` (required): institution/branch that owns the Gmail connection.
+- `startDate`, `endDate` (required): inclusive `YYYY-MM-DD` range.
+- `connectionId` (optional): defaults to the institution's connected Banking or Banking + Communication mailbox.
+- `directions` (optional): `BANK`, `INWARD`, `OUTWARD` — comma separated for GET, array for POST; defaults to all three.
+- `maxResults` (optional): messages scanned per direction, 1–100, default 25.
+- `attachmentsOnly` (optional): mirrors the Dak desk toggle so "skipped: no attachment" is reported truthfully.
+
+Authentication uses the normal Firebase ID token (`Authorization: Bearer <token>`) and the caller must belong to the requested branch. The endpoint only reads: it never writes Firestore records, Dak entries or mailbox state.
+
+Reason codes: `READY`, `DUPLICATE_MESSAGE`, `UNAPPROVED_SENDER`, `NO_AMOUNT`, `NO_TRANSACTION_TYPE`, `OUTSIDE_DATE_RANGE`, `NO_APPROVED_SENDERS`, `NO_ATTACHMENT`, `NO_SUPPORTED_ATTACHMENT`, `READ_ERROR`, `MAILBOX_QUERY_FAILED`.
+
+The scan intentionally lists a wider set of mail than the syncs (no sender or keyword filters), so unapproved senders and unparsable alerts surface as explicit reasons instead of silently missing mail.

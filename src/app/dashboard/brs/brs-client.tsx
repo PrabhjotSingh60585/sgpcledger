@@ -681,34 +681,6 @@ export function BRSClient() {
     };
   }, [bankStatementTransactions, accountsBankTransactions, cashBookEntries, startDate, endDate]);
 
-  const handleAIClick = () => {
-    const unmatchedBankText = (reconData?.unmatchedBank || []).map(b => ({
-      date: format(new Date(b.transactionDate), 'dd/MM/yyyy'),
-      particulars: b.description,
-      amount: b.amount,
-      ref: b.bankReferenceNumber
-    }));
-
-    const unmatchedCashText = (reconData?.unmatchedCash || []).map(c => ({
-      date: format(new Date(c.entryDate), 'dd/MM/yyyy'),
-      particulars: c.description,
-      amount: c.amount,
-      ref: c.internalReference
-    }));
-
-    const promptText = `I need you to audit and perform reconciliation analysis. Below are the lists of unmatched entries from our Bank Statement and Cash Book. Look for transactions that could be matches, noting slight differences in names, dates (usually within a 5-day window), or amounts.
-
-### Bank Statement Unmatched:
-\${JSON.stringify(unmatchedBankText, null, 2)}
-
-### Cash Book (Office Ledger) Unmatched:
-\${JSON.stringify(unmatchedCashText, null, 2)}
-
-Please suggest potential matched pairs, explain why they match, and point out any discrepancies. Output the suggestion in a structured format with bold bullet points.`;
-
-    window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { query: promptText } }));
-  };
-
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
       (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
@@ -926,13 +898,13 @@ Please suggest potential matched pairs, explain why they match, and point out an
             const bankDetail = bankDetails.find(bank => bank.id === bankId);
             const bankName = bankDetail?.bankName || newBankName || 'Imported Bank Account';
             const bankGLAccount = resolveBankAssetGLAccount(bankName, bankDetail?.accountNumber || newAccountNumber || '', accountsList);
-            const preparedBy = currentUserProfile?.displayName || 'AI Accounts Import';
+            const preparedBy = currentUserProfile?.displayName || 'Bank Statement Import';
             const newJournalVouchers: JournalVoucher[] = [];
             const newDayBookEntries: DayBookEntry[] = [];
 
             for (const transaction of transactions) {
                 const reference = transaction.bankReferenceNumber;
-                const automationReference = `AI-BANK:${reference}`;
+                const automationReference = `BANK-IMPORT:${reference}`;
                 // Authoritative duplicate prevention: Skip if already accounted for in server journals, local vouchers, daybook or cashbook
                 if (
                     existingCashRefs.has(automationReference) ||
@@ -944,7 +916,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 const isDeposit = transaction.amount >= 0;
                 const amount = Math.abs(transaction.amount);
                 const glAccount = resolveBankGLAccount(transaction.description, isDeposit, accountsList);
-                const voucherNumber = `AI-${transaction.transactionDate.slice(0, 10).replace(/-/g, '')}-${reference.slice(-6)}`;
+                const voucherNumber = `IMPORT-${transaction.transactionDate.slice(0, 10).replace(/-/g, '')}-${reference.slice(-6)}`;
                 
                 // Bank leg strictly mapped to authentic Bank GL Account
                 const bankEntry = {
@@ -969,7 +941,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 };
                 newJournalVouchers.push({
                     id: uuidv4(), voucherNumber, date: transaction.transactionDate.slice(0, 10),
-                    referenceNumber: reference, narration: `[AI Accounts] ${transaction.description}`,
+                    referenceNumber: reference, narration: `[Bank Import] ${transaction.description}`,
                     entries: [bankEntry, counterpartEntry], totalDebit: amount, totalCredit: amount,
                     status: 'Draft', preparedBy, branchId: currentBranchId || undefined, createdAt: new Date().toISOString(),
                 });
@@ -977,12 +949,12 @@ Please suggest potential matched pairs, explain why they match, and point out an
                     id: uuidv4(), date: transaction.transactionDate.slice(0, 10), time: new Date().toISOString().slice(11, 19),
                     voucherNumber, voucherNo: voucherNumber, voucherType: isDeposit ? 'Receipt' : 'Payment', type: isDeposit ? 'Receipt' : 'Payment',
                     debitAccount: isDeposit ? bankGLAccount.name : glAccount.name, creditAccount: isDeposit ? glAccount.name : bankGLAccount.name,
-                    accountHead: glAccount.name, particulars: `[AI Accounts] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
+                    accountHead: glAccount.name, particulars: `[Bank Import] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
                     amount, sourceType: 'bank_statement', sourceId: transaction.bankReferenceNumber, branchId: currentBranchId || undefined,
                 });
                 await addCashBookEntry({
                     entryDate: transaction.transactionDate,
-                    description: `[AI Accounts] ${transaction.description}`,
+                    description: `[Bank Import] ${transaction.description}`,
                     amount: transaction.amount,
                     entryType: isDeposit ? 'Receipt' : 'Payment',
                     internalReference: automationReference,
@@ -1290,7 +1262,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             <CardTitle className="text-xl font-black">
                                 {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
                             </CardTitle>
-                            <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
+                            <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create categorized draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
                             {stagingTarget === 'bank' && (<>
                             <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                               <div className="rounded-xl bg-muted/50 p-3"><span className="block text-muted-foreground">Opening boundary</span><strong>{statementFirstDate || '—'}</strong></div>
@@ -1464,22 +1436,6 @@ Please suggest potential matched pairs, explain why they match, and point out an
 
         <TabsContent value="reconcile" className="m-0 focus-visible:ring-0">
           <div className="space-y-10 text-slate-900">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white dark:bg-slate-900 p-6 rounded-3xl border shadow-md gap-4">
-              <div>
-                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary animate-pulse" /> AI Match Suggester
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">Let Gemini analyze unmatched cash book rows against bank statement entries to suggest reconciliations.</p>
-              </div>
-              <Button 
-                variant="default" 
-                onClick={handleAIClick} 
-                className="rounded-xl h-10 font-black uppercase tracking-wider text-[10px] bg-primary text-white hover:bg-primary/95 flex items-center gap-2 shrink-0 shadow-lg"
-                disabled={!reconData?.unmatchedBank.length && !reconData?.unmatchedCash.length}
-              >
-                <Sparkles className="h-3.5 w-3.5" /> Suggest Matches
-              </Button>
-            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-slate-900">
               <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden text-slate-900 bg-white/50 backdrop-blur-sm">
                 <CardHeader className="bg-primary text-white py-6 px-8">

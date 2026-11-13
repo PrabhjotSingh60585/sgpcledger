@@ -27,7 +27,11 @@ import {
   ShieldCheck, 
   Calendar,
   Building2,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Lock,
+  Unlock,
+  Save,
+  CheckSquare
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -436,6 +440,182 @@ export default function JournalVouchersPage() {
     ]);
   };
 
+  const [selectedVoucherIds, setSelectedVoucherIds] = useState<string[]>([]);
+
+  // Toggle individual voucher lock status
+  const handleToggleLock = (id: string, currentLockState: boolean) => {
+    if (String(id).startsWith('server-jv:')) {
+      toast({ variant: 'destructive', title: 'Server Journal', description: 'Server-synchronized journals are audit locked by default.' });
+      return;
+    }
+    const updated = vouchers.map(v => {
+      if (v.id === id) {
+        return {
+          ...v,
+          isLocked: !currentLockState,
+          lockedAt: !currentLockState ? new Date().toISOString() : undefined,
+          lockedBy: !currentLockState ? (currentUserProfile?.displayName || currentUser?.email || 'Authorized Auditor') : undefined,
+        };
+      }
+      return v;
+    });
+    handleSave(updated);
+    toast({
+      title: !currentLockState ? 'Voucher Locked 🔒' : 'Voucher Unlocked 🔓',
+      description: `Journal voucher ${!currentLockState ? 'has been locked to prevent deletion or alteration.' : 'has been unlocked.'}`,
+    });
+  };
+
+  // Lock all vouchers
+  const handleLockAll = () => {
+    const mutableVouchers = vouchers.filter(v => !String(v.id).startsWith('server-jv:'));
+    if (mutableVouchers.length === 0) {
+      toast({ title: 'No Vouchers', description: 'No local journal vouchers available to lock.' });
+      return;
+    }
+    const updated = vouchers.map(v => {
+      if (String(v.id).startsWith('server-jv:')) return v;
+      return {
+        ...v,
+        isLocked: true,
+        lockedAt: new Date().toISOString(),
+        lockedBy: currentUserProfile?.displayName || currentUser?.email || 'Authorized Auditor',
+      };
+    });
+    handleSave(updated);
+    toast({
+      title: 'All Vouchers Locked 🔒',
+      description: `All ${mutableVouchers.length} journal vouchers have been locked and protected against modifications.`,
+    });
+  };
+
+  // Unlock all vouchers
+  const handleUnlockAll = () => {
+    const updated = vouchers.map(v => {
+      if (String(v.id).startsWith('server-jv:')) return v;
+      return {
+        ...v,
+        isLocked: false,
+        lockedAt: undefined,
+        lockedBy: undefined,
+      };
+    });
+    handleSave(updated);
+    toast({
+      title: 'All Vouchers Unlocked 🔓',
+      description: 'All editable journal vouchers have been unlocked.',
+    });
+  };
+
+  // Delete all unlocked vouchers (Bulk Clean / Delete All)
+  const handleDeleteAllUnlocked = () => {
+    const deletable = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked);
+    const lockedCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && v.isLocked).length;
+
+    if (deletable.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Cannot Delete',
+        description: lockedCount > 0 
+          ? `All ${lockedCount} vouchers are locked. Unlock them first if you wish to remove them.`
+          : 'No editable journal vouchers to delete.',
+      });
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete ${deletable.length} unlocked journal vouchers? ${lockedCount > 0 ? `(${lockedCount} locked vouchers will be safely preserved).` : ''}`)) {
+      return;
+    }
+
+    // Revert balance changes for all deleted vouchers
+    let currentAccounts = getStoredAccounts();
+    deletable.forEach(voucher => {
+      if (voucher.status !== 'Draft' && voucher.status !== 'Voided') {
+        currentAccounts = applyVoucherToBalances(currentAccounts, voucher, -1);
+      }
+    });
+    saveStoredAccounts(currentAccounts);
+
+    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked);
+    handleSave(remaining);
+    setSelectedVoucherIds([]);
+    toast({
+      title: 'Vouchers Removed',
+      description: `Deleted ${deletable.length} unlocked voucher(s). Account balances updated.`,
+    });
+  };
+
+  // Delete selected vouchers
+  const handleDeleteSelected = () => {
+    if (selectedVoucherIds.length === 0) return;
+    const selectedVouchers = vouchers.filter(v => selectedVoucherIds.includes(v.id));
+    const lockedSelected = selectedVouchers.filter(v => v.isLocked || String(v.id).startsWith('server-jv:'));
+    
+    if (lockedSelected.length > 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Locked Vouchers Selected',
+        description: `${lockedSelected.length} of the selected voucher(s) are locked or server-controlled and cannot be deleted. Unlock them first.`,
+      });
+      return;
+    }
+
+    if (!confirm(`Delete ${selectedVouchers.length} selected journal voucher(s)?`)) return;
+
+    let currentAccounts = getStoredAccounts();
+    selectedVouchers.forEach(voucher => {
+      if (voucher.status !== 'Draft' && voucher.status !== 'Voided') {
+        currentAccounts = applyVoucherToBalances(currentAccounts, voucher, -1);
+      }
+    });
+    saveStoredAccounts(currentAccounts);
+
+    const remaining = vouchers.filter(v => !selectedVoucherIds.includes(v.id));
+    handleSave(remaining);
+    setSelectedVoucherIds([]);
+    toast({
+      title: 'Selected Vouchers Deleted',
+      description: `Successfully deleted ${selectedVouchers.length} voucher(s).`,
+    });
+  };
+
+  // Lock selected vouchers
+  const handleLockSelected = (lockState: boolean) => {
+    if (selectedVoucherIds.length === 0) return;
+    const updated = vouchers.map(v => {
+      if (selectedVoucherIds.includes(v.id) && !String(v.id).startsWith('server-jv:')) {
+        return {
+          ...v,
+          isLocked: lockState,
+          lockedAt: lockState ? new Date().toISOString() : undefined,
+          lockedBy: lockState ? (currentUserProfile?.displayName || currentUser?.email || 'Authorized Auditor') : undefined,
+        };
+      }
+      return v;
+    });
+    handleSave(updated);
+    toast({
+      title: lockState ? 'Selected Vouchers Locked 🔒' : 'Selected Vouchers Unlocked 🔓',
+      description: `Updated lock status for ${selectedVoucherIds.length} voucher(s).`,
+    });
+  };
+
+  // Toggle selection for all filtered vouchers
+  const handleToggleSelectAll = () => {
+    if (selectedVoucherIds.length === filteredVouchers.length) {
+      setSelectedVoucherIds([]);
+    } else {
+      setSelectedVoucherIds(filteredVouchers.map(v => v.id));
+    }
+  };
+
+  // Toggle single selection
+  const handleToggleSelectOne = (id: string) => {
+    setSelectedVoucherIds(prev => 
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
   const handleDelete = (id: string, vchNo: string) => {
     if (String(id).startsWith('server-jv:')) {
       toast({ variant: 'destructive', title: 'Server Journal Is Read-Only', description: 'Server-posted accounting journals cannot be voided from the legacy voucher screen. Use the audited reversal workflow.' });
@@ -443,6 +623,10 @@ export default function JournalVouchersPage() {
     }
     const target = vouchers.find(v => v.id === id);
     if (!target) return;
+    if (target.isLocked) {
+      toast({ variant: 'destructive', title: 'Voucher Is Locked 🔒', description: `${vchNo} is locked. You must unlock it before deleting or reversing.` });
+      return;
+    }
     if (target.status === 'Voided') {
       toast({ variant: 'destructive', title: 'Already Voided', description: 'This voucher has already been voided and cannot be changed again.' });
       return;
@@ -522,6 +706,47 @@ export default function JournalVouchersPage() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {/* BULK ACTIONS FOR ALL / SELECTED VOUCHERS */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleLockAll}
+              className="h-8 px-2.5 rounded-xl text-xs font-black uppercase text-amber-900 hover:bg-amber-100 hover:text-amber-950 flex items-center gap-1"
+              title="Lock all journal vouchers to protect from deletion and edits"
+            >
+              <Lock className="h-3.5 w-3.5 text-amber-700" />
+              <span>Lock All</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleUnlockAll}
+              className="h-8 px-2.5 rounded-xl text-xs font-black uppercase text-slate-700 hover:bg-slate-200 flex items-center gap-1"
+              title="Unlock all journal vouchers"
+            >
+              <Unlock className="h-3.5 w-3.5 text-slate-600" />
+              <span>Unlock All</span>
+            </Button>
+
+            <div className="h-4 w-px bg-slate-300 mx-0.5" />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleDeleteAllUnlocked}
+              className="h-8 px-2.5 rounded-xl text-xs font-black uppercase text-rose-600 hover:bg-rose-100 hover:text-rose-700 flex items-center gap-1"
+              title="Delete all unlocked vouchers (locked vouchers remain safe)"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+              <span>Delete All (Unlocked)</span>
+            </Button>
+          </div>
+
           <Link href="/dashboard/accounts/tally-integration">
             <Button
               variant="outline"
@@ -748,33 +973,102 @@ export default function JournalVouchersPage() {
                 <SelectItem value="DRAFT">Draft</SelectItem>
               </SelectContent>
             </Select>
+
+            {/* SELECTION BAR WHEN ROWS ARE CHECKED */}
+            {selectedVoucherIds.length > 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-xl animate-in fade-in">
+                <span className="text-xs font-bold text-blue-900">
+                  {selectedVoucherIds.length} Selected
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleLockSelected(true)}
+                  className="h-7 px-2 text-[10px] font-black uppercase text-amber-800 border-amber-300 hover:bg-amber-100 flex items-center gap-1"
+                >
+                  <Lock className="h-3 w-3" />
+                  <span>Lock</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleLockSelected(false)}
+                  className="h-7 px-2 text-[10px] font-black uppercase text-slate-700 hover:bg-slate-100 flex items-center gap-1"
+                >
+                  <Unlock className="h-3 w-3" />
+                  <span>Unlock</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleDeleteSelected}
+                  className="h-7 px-2 text-[10px] font-black uppercase flex items-center gap-1"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Delete</span>
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border overflow-hidden">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow>
+                  <TableHead className="w-[40px] text-center">
+                    <input 
+                      type="checkbox"
+                      checked={filteredVouchers.length > 0 && selectedVoucherIds.length === filteredVouchers.length}
+                      onChange={handleToggleSelectAll}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer h-4 w-4"
+                      title="Select all vouchers"
+                    />
+                  </TableHead>
                   <TableHead className="w-[120px] text-[10px] font-black uppercase">Voucher #</TableHead>
                   <TableHead className="w-[100px] text-[10px] font-black uppercase">Date</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Debit / Credit Split</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Narration & Ref</TableHead>
                   <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Voucher Amount</TableHead>
-                  <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Status</TableHead>
-                  <TableHead className="w-[110px] text-[10px] font-black uppercase text-right">Actions</TableHead>
+                  <TableHead className="w-[110px] text-[10px] font-black uppercase text-center">Status & Lock</TableHead>
+                  <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredVouchers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground font-bold">
+                    <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-bold">
                       No journal vouchers found. Click "Create Journal Voucher" to post.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredVouchers.map(jv => (
-                    <TableRow key={jv.id} className="hover:bg-slate-50/70 transition-colors">
+                  filteredVouchers.map(jv => {
+                    const isSelected = selectedVoucherIds.includes(jv.id);
+                    const isServer = String(jv.id).startsWith('server-jv:');
+                    return (
+                    <TableRow 
+                      key={jv.id} 
+                      className={`hover:bg-slate-50/70 transition-colors ${
+                        isSelected ? 'bg-blue-50/60' : jv.isLocked ? 'bg-amber-50/20' : ''
+                      }`}
+                    >
+                      <TableCell className="text-center">
+                        <input 
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectOne(jv.id)}
+                          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer h-4 w-4"
+                        />
+                      </TableCell>
+
                       <TableCell className="font-mono font-black text-xs text-slate-800">
-                        {jv.voucherNumber}
+                        <div className="flex items-center gap-1.5">
+                          <span>{jv.voucherNumber}</span>
+                          {jv.isLocked && (
+                            <span title={`Locked by ${jv.lockedBy || 'Auditor'}`}>
+                              <Lock className="h-3 w-3 text-amber-600 shrink-0" />
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
 
                       <TableCell className="font-mono text-xs text-slate-700">
@@ -810,16 +1104,47 @@ export default function JournalVouchersPage() {
                       </TableCell>
 
                       <TableCell className="text-center">
-                        <Badge variant="outline" className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                          jv.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' :
-                          'bg-amber-50 text-amber-700 border-amber-300'
-                        }`}>
-                          {jv.status}
-                        </Badge>
+                        <div className="flex flex-col items-center gap-1">
+                          <Badge variant="outline" className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
+                            jv.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' :
+                            'bg-amber-50 text-amber-700 border-amber-300'
+                          }`}>
+                            {jv.status}
+                          </Badge>
+                          {jv.isLocked ? (
+                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[8px] font-black uppercase px-1.5 py-0 flex items-center gap-0.5">
+                              <Lock className="h-2.5 w-2.5" /> Locked
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-slate-500 border-slate-200 text-[8px] font-black uppercase px-1.5 py-0">
+                              Unlocked
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
 
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {/* LOCK / UNLOCK TOGGLE FOR EACH VOUCHER */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={isServer}
+                            className={`h-7 w-7 rounded-lg ${
+                              jv.isLocked 
+                                ? 'text-amber-600 hover:text-amber-800 hover:bg-amber-50' 
+                                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                            }`}
+                            onClick={() => handleToggleLock(jv.id, Boolean(jv.isLocked))}
+                            title={jv.isLocked ? "Unlock this voucher" : "Lock this voucher"}
+                          >
+                            {jv.isLocked ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : (
+                              <Unlock className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+
                           <Button 
                             variant="ghost" 
                             size="icon" 
@@ -842,16 +1167,18 @@ export default function JournalVouchersPage() {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                            disabled={jv.isLocked || isServer}
+                            className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed"
                             onClick={() => handleDelete(jv.id, jv.voucherNumber)}
-                            title="Void Voucher"
+                            title={jv.isLocked ? "Voucher is locked. Unlock to delete" : "Void / Delete Voucher"}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))
+                  );
+                  })
                 )}
               </TableBody>
             </Table>

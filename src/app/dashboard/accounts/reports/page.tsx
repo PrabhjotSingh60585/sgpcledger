@@ -25,11 +25,14 @@ import {
   BookOpen, 
   Search,
   ArrowRight,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
+import { TallyErpEntryReconciliationTab } from '@/components/accounts/tally-erp-entry-reconciliation-tab';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
+import { buildTallyBalanceSheet, buildTallyTrialBalance } from '@/lib/accounting/tally-statements';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import Link from 'next/link';
@@ -184,33 +187,18 @@ export default function AccountsReportsPage() {
     }
   }, []);
 
-  // Trial Balance Calculations
-  const trialBalanceRows = useMemo(() => {
-    return accounts.map(acc => {
-      const openingSide = acc.openingBalanceType || acc.balanceType;
-      let signedBalance = (openingSide === 'Dr' ? 1 : -1) * Math.abs(acc.openingBalance || 0);
-      jvs.filter(voucher => (voucher.status === 'Posted' || voucher.status === 'Approved') && voucher.date <= reportPeriod.endDate)
-        .forEach(voucher => voucher.entries.filter(entry => entry.accountId === acc.id).forEach(entry => {
-          signedBalance += entry.debit - entry.credit;
-        }));
-      serverJournalEntries.filter(journal => journal.accountingDate <= reportPeriod.endDate).forEach(journal => {
-        journal.lines.filter(line => line.accountId === acc.id).forEach(line => {
-          signedBalance += line.debit - line.credit;
-        });
-      });
-      dayBook.filter(entry => isDayBookEntryIncludedInFinancialReports(entry) && entry.date <= reportPeriod.endDate).forEach(entry => {
-        const isDebit = entry.debitAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
-        const isCredit = entry.creditAccount.trim().toLowerCase() === acc.name.trim().toLowerCase();
-        if (isDebit) signedBalance += entry.amount;
-        if (isCredit) signedBalance -= entry.amount;
-      });
-      return {
-        ...acc,
-        debit: Math.max(0, Number(signedBalance.toFixed(2))),
-        credit: Math.max(0, Number((-signedBalance).toFixed(2))),
-      };
-    });
-  }, [accounts, dayBook, jvs, serverJournalEntries, reportPeriod.endDate]);
+  // Trial Balance — Tally-style: opening balance, debit/credit movements, then
+  // closing balance. Day Book rows that duplicate a posted journal voucher are
+  // counted once, so imported vouchers are never double-posted.
+  const trialBalance = useMemo(() => buildTallyTrialBalance({
+    accounts,
+    journalVouchers: jvs,
+    serverJournals: serverJournalEntries,
+    dayBookEntries: dayBook,
+    fromDate: reportPeriod.startDate,
+    asOfDate: reportPeriod.endDate,
+  }), [accounts, jvs, serverJournalEntries, dayBook, reportPeriod.startDate, reportPeriod.endDate]);
+  const trialBalanceRows = trialBalance.rows;
 
   const filteredTrialBalanceRows = useMemo(() => {
     const needle = trialBalanceSearchTerm.trim().toLocaleLowerCase();
@@ -230,15 +218,15 @@ export default function AccountsReportsPage() {
     const groups = new Map<string, {
       category: AccountHead['category'];
       name: string;
-      accounts: AccountHead[];
+      accounts: typeof trialBalanceRows;
       debit: number;
       credit: number;
     }>();
 
-    accounts.forEach(account => {
+    trialBalanceRows.forEach(account => {
       const name = account.subCategory.trim() || 'Ungrouped';
       const key = `${account.category}:${name}`;
-      const group = groups.get(key) || {
+      const group: { category: AccountHead['category']; name: string; accounts: typeof trialBalanceRows; debit: number; credit: number } = groups.get(key) || {
         category: account.category,
         name,
         accounts: [],
@@ -246,8 +234,8 @@ export default function AccountsReportsPage() {
         credit: 0,
       };
       group.accounts.push(account);
-      const balance = account.currentBalance || 0;
-      if (account.balanceType === 'Dr') group.debit += balance;
+      const balance = account.closingBalance || 0;
+      if (account.closingBalanceType === 'Dr') group.debit += balance;
       else group.credit += balance;
       groups.set(key, group);
     });
@@ -255,7 +243,7 @@ export default function AccountsReportsPage() {
     return Array.from(groups.values()).sort((a, b) =>
       a.category.localeCompare(b.category) || a.name.localeCompare(b.name)
     );
-  }, [accounts]);
+  }, [trialBalanceRows]);
 
   const filteredAccountGroups = useMemo(() => {
     const query = groupSearchTerm.trim().toLocaleLowerCase();
@@ -264,6 +252,16 @@ export default function AccountsReportsPage() {
       `${group.category} ${group.name}`.toLocaleLowerCase().includes(query)
     );
   }, [accountGroups, groupSearchTerm]);
+
+  const filteredGroupTotals = useMemo(() => filteredAccountGroups.reduce(
+    (totals, group) => ({
+      groupCount: totals.groupCount + 1,
+      accountCount: totals.accountCount + group.accounts.length,
+      debit: totals.debit + group.debit,
+      credit: totals.credit + group.credit,
+    }),
+    { groupCount: 0, accountCount: 0, debit: 0, credit: 0 }
+  ), [filteredAccountGroups]);
 
   const groupSummaryTotals = useMemo(() => accountGroups.reduce(
     (totals, group) => ({
@@ -291,14 +289,14 @@ export default function AccountsReportsPage() {
   const expenseHeads = useMemo(() => accounts.filter(a => a.category === 'Expense'), [accounts]);
   const totalIncome = useMemo(() => incomeHeads.reduce((s, a) => s + (a.currentBalance || 0), 0), [incomeHeads]);
   const totalExpense = useMemo(() => expenseHeads.reduce((s, a) => s + (a.currentBalance || 0), 0), [expenseHeads]);
-  const netSurplus = totalIncome - totalExpense;
+  // netSurplus is derived from the Tally statements below, so the Balance Sheet
+  // and the Income & Expenditure view cannot disagree.
 
-  // Balance Sheet Calculations
-  const periodAccounts = useMemo(() => trialBalanceRows.map((account) => ({
-    ...account,
-    currentBalance: Math.abs(account.debit - account.credit),
-    balanceType: account.debit >= account.credit ? 'Dr' as const : 'Cr' as const,
-  })), [trialBalanceRows]);
+  // Balance Sheet — grouped by the Tally parent group stored on each ledger,
+  // with the period's Profit & Loss carried to the capital side so the two
+  // sides can actually tally. Any residual difference is disclosed.
+  const balanceSheet = useMemo(() => buildTallyBalanceSheet(trialBalance), [trialBalance]);
+  const periodAccounts = trialBalanceRows;
   const assetHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Asset'), [periodAccounts]);
   const liabilityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Liability'), [periodAccounts]);
   const equityHeads = useMemo(() => periodAccounts.filter(a => a.category === 'Equity'), [periodAccounts]);
@@ -308,9 +306,34 @@ export default function AccountsReportsPage() {
   ), [assetHeads, balanceSheetCategory]);
   const filteredLiabilityHeads = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Liability' ? liabilityHeads : [], [liabilityHeads, balanceSheetCategory]);
   const filteredEquityHeads = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity' ? equityHeads : [], [equityHeads, balanceSheetCategory]);
-  const filteredAssetsTotal = useMemo(() => filteredAssetHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredAssetHeads]);
-  const filteredLiabilitiesTotal = useMemo(() => filteredLiabilityHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredLiabilityHeads]);
-  const filteredEquityTotal = useMemo(() => filteredEquityHeads.reduce((sum, account) => sum + (account.currentBalance || 0), 0), [filteredEquityHeads]);
+
+  const showAssetSide = balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Asset' || balanceSheetCategory === 'BANK_ACCOUNTS';
+  const bankAccountsOnly = balanceSheetCategory === 'BANK_ACCOUNTS';
+  const visibleAssetGroups = useMemo(() => (showAssetSide ? balanceSheet.assets : [])
+    .map(group => {
+      if (!bankAccountsOnly) return group;
+      const accounts = group.accounts.filter(account => /bank/i.test(account.subCategory));
+      return {
+        ...group,
+        accounts,
+        total: accounts.reduce((sum, account) => sum + (account.balanceType === 'Dr' ? account.balance : -account.balance), 0),
+      };
+    })
+    .filter(group => group.accounts.length > 0), [balanceSheet.assets, showAssetSide, bankAccountsOnly]);
+  const visibleLiabilityGroups = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Liability' ? balanceSheet.liabilities : [], [balanceSheet.liabilities, balanceSheetCategory]);
+  const visibleEquityGroups = useMemo(() => balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity' ? balanceSheet.equity : [], [balanceSheet.equity, balanceSheetCategory]);
+  const filteredAssetsTotal = useMemo(() => visibleAssetGroups.reduce((sum, group) => sum + group.total, 0), [visibleAssetGroups]);
+  const filteredLiabilitiesTotal = useMemo(() => visibleLiabilityGroups.reduce((sum, group) => sum + group.total, 0), [visibleLiabilityGroups]);
+  const filteredEquityTotal = useMemo(() => visibleEquityGroups.reduce((sum, group) => sum + group.total, 0), [visibleEquityGroups]);
+  const visibleProfit = (balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity') ? balanceSheet.netProfit : 0;
+  const visibleLoss = showAssetSide ? balanceSheet.netLoss : 0;
+  const visibleCapitalTotal = filteredLiabilitiesTotal + filteredEquityTotal + visibleProfit;
+  const visibleAssetTotalWithLoss = filteredAssetsTotal + visibleLoss;
+  const visibleDifference = visibleAssetTotalWithLoss - visibleCapitalTotal;
+  const netSurplus = balanceSheet.netProfit - balanceSheet.netLoss;
+  // A category filter shows part of the sheet only, so it must not be reported
+  // as an imbalance; the full statement check still governs the message.
+  const statementTallies = balanceSheetCategory === 'ALL' ? Math.abs(visibleDifference) < 0.05 : balanceSheet.balanced;
 
   // General Ledger Statement Drill-down
   const selectedAccount = useMemo(() => accounts.find(a => a.id === selectedLedgerAccountId), [accounts, selectedLedgerAccountId]);
@@ -981,6 +1004,12 @@ export default function AccountsReportsPage() {
           <TabsTrigger value="ledger-statement" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <BookOpen className="h-3.5 w-3.5 mr-2 text-purple-600" /> General Ledger Drill-Down (ਖਾਤਾ ਬਹੀ)
           </TabsTrigger>
+          <TabsTrigger value="group-summary" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <BarChart3 className="h-3.5 w-3.5 mr-2 text-slate-600" /> Group Summary (ਸਮੂਹ ਸਾਰ)
+          </TabsTrigger>
+          <TabsTrigger value="entry-reconciliation" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <ArrowLeftRight className="h-3.5 w-3.5 mr-2 text-indigo-600" /> Tally ⇄ ERP Entries
+          </TabsTrigger>
 
         </TabsList>
 
@@ -990,10 +1019,10 @@ export default function AccountsReportsPage() {
             <CardHeader className="p-4 md:p-6 pb-2 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-lg font-black uppercase">
-                  Trial Balance as of {reportPeriod.endDate}
+                  Trial Balance · {reportPeriod.startDate} to {reportPeriod.endDate}
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
-                  Audited Trial Balance verifying Double-Entry Equilibrium (Debit = Credit).
+                  Tally-style statement: opening balance as on {reportPeriod.startDate}, debit and credit for the period, closing balance as on {reportPeriod.endDate}. Opening + movement always reconciles to closing.
                 </CardDescription>
               </div>
 
@@ -1011,6 +1040,21 @@ export default function AccountsReportsPage() {
               </div>
             </CardHeader>
             <CardContent className="p-4">
+              {(trialBalance.diagnostics.duplicateDayBookEntries > 0 || trialBalance.diagnostics.unmatchedDayBookEntries > 0) && (
+                <div className="mb-3 space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] font-semibold text-amber-900">
+                  <p className="font-black uppercase tracking-wider">Statement reconciliation</p>
+                  {trialBalance.diagnostics.duplicateDayBookEntries > 0 && (
+                    <p>
+                      {trialBalance.diagnostics.duplicateDayBookEntries} Day Book rows were already posted as journal vouchers and are counted once, removing {currencyFormatter.format(trialBalance.diagnostics.duplicateDayBookAmount)} of double posting.
+                    </p>
+                  )}
+                  {trialBalance.diagnostics.unmatchedDayBookEntries > 0 && (
+                    <p>
+                      {trialBalance.diagnostics.unmatchedDayBookEntries} Day Book lines could not be matched to a Chart of Accounts ledger ({currencyFormatter.format(trialBalance.diagnostics.unmatchedDayBookAmount)}). Map those ledger names to reconcile with Tally.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="rounded-xl border border-dashed bg-slate-50/70 p-4 space-y-3">
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div>
@@ -1063,9 +1107,12 @@ export default function AccountsReportsPage() {
                     <TableRow>
                       <TableHead className="w-[100px] text-[10px] font-black uppercase">Code</TableHead>
                       <TableHead className="text-[10px] font-black uppercase">Account Head Title</TableHead>
-                      <TableHead className="w-[130px] text-[10px] font-black uppercase">Category</TableHead>
+                      <TableHead className="w-[120px] text-[10px] font-black uppercase">Category</TableHead>
+                      <TableHead className="w-[160px] text-[10px] font-black uppercase">Tally Group</TableHead>
+                      <TableHead className="w-[150px] text-[10px] font-black uppercase text-right">Opening Balance</TableHead>
                       <TableHead className="w-[150px] text-[10px] font-black uppercase text-right">Debit (Dr) ₹</TableHead>
                       <TableHead className="w-[150px] text-[10px] font-black uppercase text-right">Credit (Cr) ₹</TableHead>
+                      <TableHead className="w-[160px] text-[10px] font-black uppercase text-right">Closing Balance</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1085,25 +1132,40 @@ export default function AccountsReportsPage() {
                             {row.category}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right font-mono font-black text-xs text-slate-900">
+                        <TableCell className="text-[11px] font-semibold text-slate-600">{row.subCategory}</TableCell>
+                        <TableCell className="text-right font-mono text-[11px] text-slate-700">
+                          {row.openingBalance > 0 ? `${currencyFormatter.format(row.openingBalance)} ${row.openingBalanceType}` : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs text-emerald-800">
                           {row.debit > 0 ? currencyFormatter.format(row.debit) : '-'}
                         </TableCell>
-                        <TableCell className="text-right font-mono font-black text-xs text-slate-900">
+                        <TableCell className="text-right font-mono font-black text-xs text-rose-800">
                           {row.credit > 0 ? currencyFormatter.format(row.credit) : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs text-slate-900">
+                          {row.closingBalance > 0 ? `${currencyFormatter.format(row.closingBalance)} ${row.closingBalanceType}` : '-'}
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                   <TableFooter className="bg-slate-100 font-black text-xs">
                     <TableRow>
-                      <TableCell colSpan={3} className="uppercase tracking-wider">
-                        Grand Total Balance
+                      <TableCell colSpan={4} className="uppercase tracking-wider">
+                        Grand Total · {Math.abs(trialBalance.totals.closingDifference) < 0.05
+                          ? 'closing Dr = Cr (tallies)'
+                          : `closing difference ${currencyFormatter.format(Math.abs(trialBalance.totals.closingDifference))}`}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-[11px] text-slate-700">
+                        {currencyFormatter.format(trialBalance.totals.openingDr)} Dr / {currencyFormatter.format(trialBalance.totals.openingCr)} Cr
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm text-emerald-800">
                         {currencyFormatter.format(filteredTrialDebit)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm text-emerald-800">
                         {currencyFormatter.format(filteredTrialCredit)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-[11px] text-slate-900">
+                        {currencyFormatter.format(trialBalance.totals.closingDr)} Dr / {currencyFormatter.format(trialBalance.totals.closingCr)} Cr
                       </TableCell>
                     </TableRow>
                   </TableFooter>
@@ -1135,48 +1197,92 @@ export default function AccountsReportsPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className={`flex flex-col gap-1 rounded-xl border p-4 md:flex-row md:items-center md:justify-between ${statementTallies ? 'border-emerald-200 bg-emerald-50/70' : 'border-rose-200 bg-rose-50/70'}`}>
+            <div>
+              <p className={`text-xs font-black uppercase tracking-wider ${statementTallies ? 'text-emerald-800' : 'text-rose-800'}`}>
+                {balanceSheetCategory === 'ALL'
+                  ? (statementTallies ? 'Balance Sheet tallies — grouped like Tally' : `Balance Sheet difference: ${currencyFormatter.format(Math.abs(visibleDifference))}`)
+                  : `Filtered view · full Balance Sheet ${balanceSheet.balanced ? 'tallies' : `has a difference of ${currencyFormatter.format(Math.abs(balanceSheet.difference))}`}`}
+              </p>
+              <p className="text-[11px] font-semibold text-slate-600">
+                Opening balances + posted vouchers → closing balances. The current period {balanceSheet.netLoss > 0 ? 'deficit' : 'surplus'} of {currencyFormatter.format(Math.abs(netSurplus))} is carried to the capital side, and ledgers are grouped by their Tally parent group.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              <Badge variant="outline" className="border-slate-300 bg-white">Assets {currencyFormatter.format(filteredAssetsTotal)}</Badge>
+              <Badge variant="outline" className="border-slate-300 bg-white">Liabilities {currencyFormatter.format(filteredLiabilitiesTotal)}</Badge>
+              <Badge variant="outline" className="border-slate-300 bg-white">Capital {currencyFormatter.format(filteredEquityTotal + visibleProfit)}</Badge>
+              <Badge variant="outline" className="border-slate-300 bg-white">Groups {visibleEquityGroups.length + visibleLiabilityGroups.length + visibleAssetGroups.length}</Badge>
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* LIABILITIES & CAPITAL */}
             <Card className="rounded-2xl border-slate-200 shadow-sm">
               <CardHeader className="bg-slate-50 p-4 border-b">
                 <CardTitle className="text-sm font-black uppercase text-slate-800 flex items-center justify-between">
                   <span>Liabilities & Capital Funds</span>
-                  <span>{currencyFormatter.format(filteredLiabilitiesTotal + filteredEquityTotal + ((balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity') ? netSurplus : 0))}</span>
+                  <span>{currencyFormatter.format(visibleCapitalTotal)}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableBody>
-                    <TableRow className="bg-slate-50/60 font-bold text-xs">
-                      <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Capital & Corpus Funds</TableCell>
-                    </TableRow>
-                    {filteredEquityHeads.map(e => (
-                      <TableRow key={e.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{e.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs">
-                          {currencyFormatter.format(e.currentBalance)}
-                        </TableCell>
+                    {visibleEquityGroups.length === 0 && visibleLiabilityGroups.length === 0 && (
+                      <TableRow>
+                        <TableCell className="text-xs text-muted-foreground">No capital or liability ledgers for this filter.</TableCell>
                       </TableRow>
+                    )}
+                    {visibleEquityGroups.map(group => (
+                      <React.Fragment key={group.key}>
+                        <TableRow className="bg-slate-50/60 font-bold text-xs">
+                          <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">{group.name}</TableCell>
+                        </TableRow>
+                        {group.accounts.map(account => (
+                          <TableRow key={account.id}>
+                            <TableCell className="pl-6 text-xs font-bold text-slate-900">{account.code} · {account.name}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-xs">{currencyFormatter.format(account.balance)} {account.balanceType}</TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow>
+                          <TableCell className="text-right text-[10px] font-black uppercase text-slate-500">Subtotal · {group.name}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-black text-slate-900">{currencyFormatter.format(group.total)}</TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     ))}
-                    {(balanceSheetCategory === 'ALL' || balanceSheetCategory === 'Equity') && <TableRow>
-                      <TableCell className="text-xs font-bold text-emerald-700">Add: Current Year Surplus</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-xs text-emerald-700">
+
+                    <TableRow>
+                      <TableCell className="text-xs font-bold text-emerald-700">
+                        Profit & Loss A/c — current period {balanceSheet.netLoss > 0 ? 'deficit' : 'surplus'}
+                      </TableCell>
+                      <TableCell className={`text-right font-mono font-bold text-xs ${netSurplus < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
                         {currencyFormatter.format(netSurplus)}
                       </TableCell>
-                    </TableRow>}
-
-                    <TableRow className="bg-slate-50/60 font-bold text-xs">
-                      <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Current Liabilities & Creditors</TableCell>
                     </TableRow>
-                    {filteredLiabilityHeads.map(l => (
-                      <TableRow key={l.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{l.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs">
-                          {currencyFormatter.format(l.currentBalance)}
-                        </TableCell>
-                      </TableRow>
+
+                    {visibleLiabilityGroups.map(group => (
+                      <React.Fragment key={group.key}>
+                        <TableRow className="bg-slate-50/60 font-bold text-xs">
+                          <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">{group.name}</TableCell>
+                        </TableRow>
+                        {group.accounts.map(account => (
+                          <TableRow key={account.id}>
+                            <TableCell className="pl-6 text-xs font-bold text-slate-900">{account.code} · {account.name}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-xs">{currencyFormatter.format(account.balance)} {account.balanceType}</TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow>
+                          <TableCell className="text-right text-[10px] font-black uppercase text-slate-500">Subtotal · {group.name}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-black text-slate-900">{currencyFormatter.format(group.total)}</TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     ))}
                   </TableBody>
+                  <TableFooter className="bg-slate-100 text-xs">
+                    <TableRow>
+                      <TableCell className="uppercase tracking-wider">Total Liabilities & Capital</TableCell>
+                      <TableCell className="text-right font-mono font-black">{currencyFormatter.format(visibleCapitalTotal)}</TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </CardContent>
             </Card>
@@ -1186,36 +1292,47 @@ export default function AccountsReportsPage() {
               <CardHeader className="bg-slate-50 p-4 border-b">
                 <CardTitle className="text-sm font-black uppercase text-slate-800 flex items-center justify-between">
                   <span>Assets & Properties</span>
-                  <span>{currencyFormatter.format(filteredAssetsTotal)}</span>
+                  <span>{currencyFormatter.format(visibleAssetTotalWithLoss)}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableBody>
-                    <TableRow className="bg-slate-50/60 font-bold text-xs">
-                      <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Fixed Assets & Land</TableCell>
-                    </TableRow>
-                    {filteredAssetHeads.filter(a => a.subCategory.includes('Fixed')).map(a => (
-                      <TableRow key={a.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{a.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs">
-                          {currencyFormatter.format(a.currentBalance)}
-                        </TableCell>
+                    {visibleAssetGroups.length === 0 && (
+                      <TableRow>
+                        <TableCell className="text-xs text-muted-foreground">No asset ledgers for this filter.</TableCell>
                       </TableRow>
+                    )}
+                    {visibleAssetGroups.map(group => (
+                      <React.Fragment key={group.key}>
+                        <TableRow className="bg-slate-50/60 font-bold text-xs">
+                          <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">{group.name}</TableCell>
+                        </TableRow>
+                        {group.accounts.map(account => (
+                          <TableRow key={account.id}>
+                            <TableCell className="pl-6 text-xs font-bold text-slate-900">{account.code} · {account.name}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-xs">{currencyFormatter.format(account.balance)} {account.balanceType}</TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow>
+                          <TableCell className="text-right text-[10px] font-black uppercase text-slate-500">Subtotal · {group.name}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-black text-slate-900">{currencyFormatter.format(group.total)}</TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     ))}
-
-                    <TableRow className="bg-slate-50/60 font-bold text-xs">
-                      <TableCell colSpan={2} className="text-muted-foreground uppercase text-[10px]">Current Assets, Bank & Cash</TableCell>
-                    </TableRow>
-                    {filteredAssetHeads.filter(a => !a.subCategory.includes('Fixed')).map(a => (
-                      <TableRow key={a.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{a.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs">
-                          {currencyFormatter.format(a.currentBalance)}
-                        </TableCell>
+                    {balanceSheet.netLoss > 0 && (
+                      <TableRow>
+                        <TableCell className="text-xs font-bold text-rose-700">Loss for the current period (P&amp;L A/c)</TableCell>
+                        <TableCell className="text-right font-mono font-bold text-xs text-rose-700">{currencyFormatter.format(balanceSheet.netLoss)}</TableCell>
                       </TableRow>
-                    ))}
+                    )}
                   </TableBody>
+                  <TableFooter className="bg-slate-100 text-xs">
+                    <TableRow>
+                      <TableCell className="uppercase tracking-wider">Total Assets</TableCell>
+                      <TableCell className="text-right font-mono font-black">{currencyFormatter.format(visibleAssetTotalWithLoss)}</TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </CardContent>
             </Card>
@@ -1331,6 +1448,99 @@ export default function AccountsReportsPage() {
         </TabsContent>
 
         {/* TAB 5: ACCOUNT GROUP SUMMARY */}
+        <TabsContent value="group-summary" className="space-y-4">
+          <Card className="rounded-2xl shadow-sm border-slate-200">
+            <CardHeader className="p-4 md:p-6 pb-3 border-b">
+              <CardTitle className="text-lg font-black uppercase">Tally Group Summary</CardTitle>
+              <CardDescription className="text-xs font-medium">
+                Closing balances grouped by Tally parent group for {reportPeriod.startDate} to {reportPeriod.endDate}. Groups use the same balances as the Trial Balance and Balance Sheet.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-md">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    aria-label="Search account groups"
+                    value={groupSearchTerm}
+                    onChange={(event) => setGroupSearchTerm(event.target.value)}
+                    placeholder="Filter by group name or category…"
+                    className="h-10 rounded-xl pl-9 text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="text-xs">Groups {filteredGroupTotals.groupCount}</Badge>
+                  <Badge variant="outline" className="text-xs">Ledgers {filteredGroupTotals.accountCount}</Badge>
+                  <Badge
+                    variant="outline"
+                    className={Math.abs(filteredGroupTotals.debit - filteredGroupTotals.credit) < 0.05
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-black'
+                      : 'border-rose-300 bg-rose-50 text-rose-800 text-xs font-black'}
+                  >
+                    {Math.abs(filteredGroupTotals.debit - filteredGroupTotals.credit) < 0.05
+                      ? 'Group totals tally'
+                      : `Difference ${currencyFormatter.format(Math.abs(filteredGroupTotals.debit - filteredGroupTotals.credit))}`}
+                  </Badge>
+                </div>
+              </div>
+              <div className="rounded-xl border overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-50">
+                    <TableRow>
+                      <TableHead className="text-[10px] font-black uppercase">Tally Group</TableHead>
+                      <TableHead className="w-[140px] text-[10px] font-black uppercase">Category</TableHead>
+                      <TableHead className="w-[110px] text-[10px] font-black uppercase text-right">Ledgers</TableHead>
+                      <TableHead className="w-[160px] text-[10px] font-black uppercase text-right">Debit (Dr) ₹</TableHead>
+                      <TableHead className="w-[160px] text-[10px] font-black uppercase text-right">Credit (Cr) ₹</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAccountGroups.map(group => (
+                      <TableRow key={`${group.category}:${group.name}`} className="hover:bg-slate-50/70">
+                        <TableCell className="text-xs font-bold text-slate-900">{group.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary" className="text-[9px] font-bold">{group.category}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-slate-600">{group.accounts.length}</TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs text-emerald-800">
+                          {group.debit > 0 ? currencyFormatter.format(group.debit) : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs text-rose-800">
+                          {group.credit > 0 ? currencyFormatter.format(group.credit) : '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredAccountGroups.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                          No groups match this filter.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                  <TableFooter className="bg-slate-100 font-black text-xs">
+                    <TableRow>
+                      <TableCell colSpan={2} className="uppercase tracking-wider">Total of {filteredGroupTotals.groupCount} groups</TableCell>
+                      <TableCell className="text-right font-mono">{filteredGroupTotals.accountCount}</TableCell>
+                      <TableCell className="text-right font-mono text-emerald-800">{currencyFormatter.format(filteredGroupTotals.debit)}</TableCell>
+                      <TableCell className="text-right font-mono text-rose-800">{currencyFormatter.format(filteredGroupTotals.credit)}</TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+
+        {/* TAB 6: TALLY ⇄ ERP ENTRY RECONCILIATION */}
+        <TabsContent value="entry-reconciliation" className="space-y-4">
+          <TallyErpEntryReconciliationTab
+            journalVouchers={jvs}
+            dayBookEntries={dayBook}
+            serverJournals={serverJournalEntries}
+          />
+        </TabsContent>
 
       </Tabs>
     </div>

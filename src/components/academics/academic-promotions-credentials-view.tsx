@@ -16,8 +16,17 @@ export function AcademicPromotionsCredentialsView() {
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string>('');
 
+  const sortedClassFees = React.useMemo(() => {
+    return [...classFees].sort((a, b) => {
+      const srA = a.srNo ?? 9999;
+      const srB = b.srNo ?? 9999;
+      if (srA !== srB) return srA - srB;
+      return (a.name || a.className || '').localeCompare(b.name || b.className || '', undefined, { numeric: true });
+    });
+  }, [classFees]);
+
   const filteredStudents = React.useMemo(() => {
-    return students.filter(s => {
+    const list = students.filter(s => {
       const matchClass = selectedClassId === 'ALL' || s.classId === selectedClassId;
       const q = searchQuery.toLowerCase().trim();
       const matchSearch = !q ||
@@ -26,7 +35,20 @@ export function AcademicPromotionsCredentialsView() {
         (s.fatherName || '').toLowerCase().includes(q);
       return matchClass && matchSearch;
     });
-  }, [students, selectedClassId, searchQuery]);
+
+    return list.sort((a, b) => {
+      const itemA = classFees.find(c => c.id === a.classId);
+      const itemB = classFees.find(c => c.id === b.classId);
+      const srA = itemA?.srNo ?? 9999;
+      const srB = itemB?.srNo ?? 9999;
+      if (srA !== srB) return srA - srB;
+      const classA = itemA?.name || a.className || '';
+      const classB = itemB?.name || b.className || '';
+      return classA.localeCompare(classB, undefined, { numeric: true })
+        || String(a.section || 'A').localeCompare(String(b.section || 'A'), undefined, { numeric: true })
+        || String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }, [students, selectedClassId, searchQuery, classFees]);
 
   // Set default selected student if not selected
   React.useEffect(() => {
@@ -89,7 +111,7 @@ export function AcademicPromotionsCredentialsView() {
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="ALL" className="font-bold">All Academic Classes</SelectItem>
-                  {classFees.map(c => (
+                  {sortedClassFees.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.name || c.className}</SelectItem>
                   ))}
                 </SelectContent>

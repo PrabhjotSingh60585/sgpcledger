@@ -16,6 +16,8 @@ import {
   Target,
   FileText,
   BarChart3,
+  ArrowRight,
+  CalendarOff,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -39,6 +41,7 @@ import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { AcademicPromotionsCredentialsView } from './academic-promotions-credentials-view';
+import { buildAbsentStaffIds, getHolidayForDate } from '@/lib/attendance-academic-bridge';
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog, AcademicSubject } from '@/lib/types';
 
 export function AcademicCommandCentre() {
@@ -48,7 +51,7 @@ export function AcademicCommandCentre() {
   const teacherFilterParam = searchParams.get('teacherId') || '';
   const [activeTab, setActiveTab] = React.useState<string>(tabParam);
 
-  const { employees, classFees, branches, currentUserRole, currentUserProfile, leaveRequests, biometricData } = useData();
+  const { employees, classFees, branches, currentUserRole, currentUserProfile, leaveRequests, biometricData, holidays } = useData();
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -63,6 +66,20 @@ export function AcademicCommandCentre() {
     params.set('tab', val);
     router.replace(`/dashboard/academics?${params.toString()}`);
   };
+
+  // The Timetable Studio (Class / Teacher / Mapping / Availability / Suggestions /
+  // Substitution / Workload / Subjects) is ONE workspace that already owns its
+  // own view selector. It used to be mounted from five separate outer tabs,
+  // which stacked two navigation bars and produced duplicate entries, so any
+  // other entry point now resolves into that single studio tab.
+  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'substitution', 'reports', 'settings'];
+  const activeTopTab = TIMETABLE_STUDIO_TABS.includes(activeTab) ? 'studio' : activeTab;
+  const studioInitialTab =
+    activeTab === 'mapping' ? 'mapping'
+      : activeTab === 'substitution' ? 'substitution'
+        : activeTab === 'settings' ? 'availability'
+          : activeTab === 'workload' || activeTab === 'reports' ? 'workload'
+            : 'class';
 
   // Branch filter
   const isExecutiveOrAdmin = ['executive', 'superadmin', 'admin'].includes(currentUserRole);
@@ -92,32 +109,32 @@ export function AcademicCommandCentre() {
     return set.size;
   }, [classFees]);
 
-  // Approved absent teachers today for substitution alerting
+  // Absent teachers today — biometric attendance matrix + approved leave, holiday aware.
   const todayStr = new Date().toISOString().split('T')[0];
+  const todayHoliday = React.useMemo(() => getHolidayForDate(holidays, todayStr), [holidays, todayStr]);
   const absentTeachersToday = React.useMemo(() => {
-    const absentIds = new Set<string>();
-    (leaveRequests || []).forEach((lr: any) => {
-      if (lr.status === 'Approved' || lr.status === 'Sanctioned') {
-        if (lr.startDate <= todayStr && lr.endDate >= todayStr) {
-          absentIds.add(lr.employeeId);
-        }
-      }
+    const absentIds = buildAbsentStaffIds({
+      employees: teachingStaff,
+      records: biometricData?.data || [],
+      date: todayStr,
+      holidays,
+      leaveRequests,
     });
     return teachingStaff.filter(t => absentIds.has(t.id));
-  }, [leaveRequests, teachingStaff, todayStr]);
+  }, [leaveRequests, teachingStaff, todayStr, biometricData, holidays]);
 
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6 p-4 pb-12 md:p-8">
       {/* Executive Academic Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-6 md:p-8 text-white shadow-2xl border border-indigo-900/40">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-violet-950 via-fuchsia-900 to-indigo-950 p-6 md:p-8 text-white shadow-2xl border border-fuchsia-800/40">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 text-indigo-300">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+            <div className="flex items-center gap-2.5 text-fuchsia-300">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-fuchsia-500/20 text-fuchsia-300">
                 <GraduationCap className="h-5 w-5" />
               </span>
               <span className="text-xs font-black uppercase tracking-[0.25em]">Institutional Academic Management</span>
-              <Badge className="bg-indigo-500/20 text-indigo-200 border-indigo-400/30 text-[10px] font-black uppercase">
+              <Badge className="bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/30 text-[10px] font-black uppercase">
                 Central ERP Hub
               </Badge>
             </div>
@@ -132,7 +149,7 @@ export function AcademicCommandCentre() {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               onClick={() => handleTabChange('timetable-editor')}
-              className="rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-10 px-4 shadow-lg shadow-indigo-900/40"
+              className="rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-bold text-xs h-10 px-4 shadow-lg shadow-fuchsia-900/40"
             >
               <CalendarDays className="mr-2 h-4 w-4" /> Open Timetable Editor
             </Button>
@@ -153,24 +170,21 @@ export function AcademicCommandCentre() {
       </div>
 
       {/* Main Academic Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+      <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-auto w-max min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
-            {[
-              { value: 'overview', label: 'Overview', icon: BarChart3 },
-              { value: 'students', label: 'Students & Admissions', icon: Users },
-              { value: 'classes', label: 'Classes & Sections', icon: Layers },
-              { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap },
-              { value: 'timetable-editor', label: 'Timetable & Periods', icon: CalendarDays },
-              { value: 'mapping', label: 'Teacher and Subject Mapping', icon: BookOpen },
-              { value: 'workload', label: 'Teaching Workload', icon: Target },
-              { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, badge: absentTeachersToday.length },
-              { value: 'reports', label: 'Academic Reports', icon: FileText },
-              { value: 'settings', label: 'Setup & Rules', icon: Settings },
+                          {[
+              { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
+              { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
+              { value: 'classes', label: 'Classes & Sections', icon: Layers, color: 'blue' },
+              { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
+              { value: 'studio', label: 'Timetable & Workload Studio', icon: CalendarDays, color: 'amber' },
+              { value: 'teacher-availability', label: 'Teacher Availability', icon: Clock, color: 'rose' },
+              { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, color: 'cyan' },
+              { value: 'workload-reports', label: 'Workload Reports', icon: Target, color: 'orange' },
             ].map(tab => (
-              <TabsTrigger key={tab.value} value={tab.value} className="flex shrink-0 items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm">
+              <TabsTrigger key={tab.value} value={tab.value} className={`flex shrink-0 items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:shadow-sm ${tab.color === 'indigo' ? 'data-[state=active]:bg-indigo-600 data-[state=active]:text-white' : tab.color === 'emerald' ? 'data-[state=active]:bg-emerald-600 data-[state=active]:text-white' : tab.color === 'blue' ? 'data-[state=active]:bg-blue-600 data-[state=active]:text-white' : tab.color === 'violet' ? 'data-[state=active]:bg-violet-600 data-[state=active]:text-white' : tab.color === 'amber' ? 'data-[state=active]:bg-amber-600 data-[state=active]:text-white' : tab.color === 'rose' ? 'data-[state=active]:bg-rose-600 data-[state=active]:text-white' : tab.color === 'cyan' ? 'data-[state=active]:bg-cyan-600 data-[state=active]:text-white' : tab.color === 'orange' ? 'data-[state=active]:bg-orange-600 data-[state=active]:text-white' : 'data-[state=active]:bg-slate-800 data-[state=active]:text-white'}`}>
                 <tab.icon className="h-3.5 w-3.5" /><span>{tab.label}</span>
-                {'badge' in tab && tab.badge ? <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">{tab.badge}</span> : null}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -184,9 +198,9 @@ export function AcademicCommandCentre() {
                 <div>
                   <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Teaching Faculty</p>
                   <p className="text-3xl font-black text-slate-900 mt-1">{teachingStaff.length}</p>
-                  <p className="text-xs text-indigo-600 font-semibold mt-1">From central staff directory</p>
+                  <p className="text-xs text-fuchsia-600 font-semibold mt-1">From central staff directory</p>
                 </div>
-                <div className="h-12 w-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+                <div className="h-12 w-12 rounded-2xl bg-fuchsia-50 flex items-center justify-center text-fuchsia-600">
                   <Users className="h-6 w-6" />
                 </div>
               </CardContent>
@@ -210,11 +224,11 @@ export function AcademicCommandCentre() {
                 <div>
                   <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Today's Absent Faculty</p>
                   <p className="text-3xl font-black text-slate-900 mt-1">{absentTeachersToday.length}</p>
-                  <p className="text-xs text-amber-600 font-semibold mt-1">
+                  <p className="text-xs text-rose-600 font-semibold mt-1">
                     {absentTeachersToday.length > 0 ? 'Relief required' : 'All faculty active'}
                   </p>
                 </div>
-                <div className="h-12 w-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600">
+                <div className="h-12 w-12 rounded-2xl bg-rose-50 flex items-center justify-center text-rose-600">
                   <Clock className="h-6 w-6" />
                 </div>
               </CardContent>
@@ -242,7 +256,7 @@ export function AcademicCommandCentre() {
                   <h3 className="text-base font-black text-slate-900">Academic Operations Command</h3>
                   <p className="text-xs text-slate-500">Manage teaching assignments and weekly institutional schedules</p>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => handleTabChange('timetable-editor')} className="text-xs font-bold text-indigo-600">
+                <Button size="sm" variant="ghost" onClick={() => handleTabChange('timetable-editor')} className="text-xs font-bold text-fuchsia-600">
                   View Full Timetable →
                 </Button>
               </div>
@@ -250,15 +264,15 @@ export function AcademicCommandCentre() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div
                   onClick={() => handleTabChange('mapping')}
-                  className="p-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 hover:bg-indigo-50 cursor-pointer transition-colors space-y-2"
+                  className="p-4 rounded-2xl border border-fuchsia-100 bg-fuchsia-50/50 hover:bg-fuchsia-50 cursor-pointer transition-colors space-y-2"
                 >
-                  <div className="flex items-center gap-2 text-indigo-900 font-black text-sm">
-                    <BookOpen className="h-4 w-4 text-indigo-600" /> Teacher–Subject Mapping
+                  <div className="flex items-center gap-2 text-fuchsia-900 font-black text-sm">
+                    <BookOpen className="h-4 w-4 text-fuchsia-600" /> Teacher–Subject Mapping
                   </div>
                   <p className="text-xs text-slate-600">
                     Assign teachers to primary, secondary and elective subjects across classes and sections.
                   </p>
-                  <span className="text-[11px] font-bold text-indigo-700">Open Mapping Matrix →</span>
+                  <span className="text-[11px] font-bold text-fuchsia-700">Open Mapping Matrix →</span>
                 </div>
 
                 <div
@@ -314,7 +328,15 @@ export function AcademicCommandCentre() {
                 </Badge>
               </div>
 
-              {absentTeachersToday.length === 0 ? (
+              {todayHoliday ? (
+                <div className="p-8 text-center space-y-2">
+                  <CalendarOff className="h-8 w-8 text-amber-500 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">Holiday — {todayHoliday.name}</p>
+                  <p className="text-[11px] text-slate-500">
+                    Follows the institutional holiday calendar. Classes are suspended, so no staff absence or relief is recorded today.
+                  </p>
+                </div>
+              ) : absentTeachersToday.length === 0 ? (
                 <div className="p-8 text-center space-y-2">
                   <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
                   <p className="text-xs font-bold text-slate-700">No Teaching Absences Today</p>
@@ -363,34 +385,69 @@ export function AcademicCommandCentre() {
           <ClassManagementHub />
         </TabsContent>
 
-        {/* 3. TEACHER–SUBJECT MAPPING TAB */}
-        <TabsContent value="mapping" className="space-y-6 m-0">
-          <TimetableHub initialTab="mapping" />
+        {/* TIMETABLE, MAPPING, WORKLOAD, SUBSTITUTION & REPORTS — ONE STUDIO */}
+        <TabsContent value="studio" className="space-y-6 m-0">
+          <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
         </TabsContent>
 
-        {/* 4. TEACHING WORKLOAD TAB */}
-        <TabsContent value="workload" className="space-y-6 m-0">
-          <TimetableHub initialTab="workload" />
+        {/* TEACHER AVAILABILITY TAB - redirects to Timetable Studio */}
+        <TabsContent value="teacher-availability" className="space-y-6 m-0">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center max-w-lg">
+              <Clock className="h-12 w-12 text-rose-500 mx-auto mb-4" />
+              <h3 className="text-xl font-black text-slate-900 mb-2">Teacher Availability Management</h3>
+              <p className="text-sm text-slate-600 mb-6">
+                Configure teacher working days, period blocks, and availability rules.
+              </p>
+              <Button
+                onClick={() => handleTabChange('studio')}
+                className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-6"
+              >
+                Open in Timetable Studio
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </TabsContent>
 
-        {/* 5. TIMETABLE & PERIODS TAB */}
-        <TabsContent value="timetable-editor" className="space-y-6 m-0">
-          <TimetableHub initialTab="class" />
-        </TabsContent>
-
-        {/* 6. SUBSTITUTION & RELIEF TAB */}
+        {/* SUBSTITUTION & RELIEF TAB - redirects to Timetable Studio */}
         <TabsContent value="substitution" className="space-y-6 m-0">
-          <TimetableHub initialTab="substitution" />
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center max-w-lg">
+              <Sparkles className="h-12 w-12 text-cyan-500 mx-auto mb-4" />
+              <h3 className="text-xl font-black text-slate-900 mb-2">Substitution & Relief Management</h3>
+              <p className="text-sm text-slate-600 mb-6">
+                Assign relief teachers for absent staff and manage substitution logs.
+              </p>
+              <Button
+                onClick={() => handleTabChange('studio')}
+                className="rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-6"
+              >
+                Open in Timetable Studio
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </TabsContent>
 
-        {/* 7. ACADEMIC REPORTS TAB */}
-        <TabsContent value="reports" className="space-y-6 m-0">
-          <TimetableHub initialTab="workload" />
-        </TabsContent>
-
-        {/* 8. ACADEMIC SETTINGS TAB */}
-        <TabsContent value="settings" className="space-y-6 m-0">
-          <TimetableHub initialTab="availability" />
+        {/* WORKLOAD REPORTS TAB - redirects to Timetable Studio */}
+        <TabsContent value="workload-reports" className="space-y-6 m-0">
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center max-w-lg">
+              <Target className="h-12 w-12 text-orange-500 mx-auto mb-4" />
+              <h3 className="text-xl font-black text-slate-900 mb-2">Workload Reports & Analytics</h3>
+              <p className="text-sm text-slate-600 mb-6">
+                View teaching workload distribution, period allocations, and staff load reports.
+              </p>
+              <Button
+                onClick={() => handleTabChange('studio')}
+                className="rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-bold px-6"
+              >
+                Open in Timetable Studio
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

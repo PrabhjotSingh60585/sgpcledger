@@ -1,8 +1,5 @@
 .hotswa/
 .hotswan/
-sgpcledger_flutter/build/
-sgpcledger_flutter/.gradle/
-sgpcledger_flutter/android/.gradle/
 *.xls
 *.xlsx
 .firebase/logs/

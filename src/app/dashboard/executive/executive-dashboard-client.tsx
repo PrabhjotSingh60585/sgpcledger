@@ -697,9 +697,15 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
                 <SelectValue placeholder="Fiscal Year" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2026-2027">FY 2026-2027</SelectItem>
-                <SelectItem value="2025-2026">FY 2025-2026</SelectItem>
-                <SelectItem value="2024-2025">FY 2024-2025</SelectItem>
+                {Array.from({ length: 14 }, (_, idx) => {
+                  const start = 2026 - idx;
+                  const fy = `${start}-${start + 1}`;
+                  return (
+                    <SelectItem key={fy} value={fy}>
+                      FY {fy}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

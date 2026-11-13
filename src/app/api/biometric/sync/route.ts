@@ -252,7 +252,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // 9. If in Desktop / Local mode with writable disk, also save to local DB
+    // 9. Keep a local JSON cache when this server has a writable filesystem.
     try {
       const { saveLocalPunches } = require('@/lib/local-biometric-db');
       saveLocalPunches(

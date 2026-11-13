@@ -152,32 +152,95 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
     }
 
-    // Authenticated student/parent academic history. Only the signed-in student or a verified sibling may be requested.
-    if (body.action === 'student-academic-history') {
+    // Authenticated student/parent academic history. A student may request their own
+    // record or a verified sibling; a parent must match the linked student record.
+    if (body.action === 'student-academic-history' || body.action === 'student-dashboard-service') {
       const bearer = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!bearer) return NextResponse.json({ error: 'Student portal authentication required.' }, { status: 401 });
       const decoded = await adminAuth.verifyIdToken(bearer);
       const profileSnap = await db.collection('users').doc(decoded.uid).get();
       const profile = profileSnap.exists ? profileSnap.data() || {} : {};
-      if (String(profile.role || '').toLowerCase() !== 'student' || !profile.studentId ||
+      const role = String(profile.role || '').toLowerCase();
+      if (!['student', 'parent', 'guardian'].includes(role) ||
           ['deleted', 'suspended', 'inactive'].includes(String(profile.status || 'active').toLowerCase())) {
-        return NextResponse.json({ error: 'A valid active student portal account is required.' }, { status: 403 });
+        return NextResponse.json({ error: 'An active student or parent portal account is required.' }, { status: 403 });
       }
-      const requestedStudentId = String(body.studentId || profile.studentId);
-      if (requestedStudentId !== String(profile.studentId)) {
-        const [baseSnap, targetSnap] = await Promise.all([
-          db.collection('students').doc(String(profile.studentId)).get(),
-          db.collection('students').doc(requestedStudentId).get(),
-        ]);
-        const base = baseSnap.exists ? baseSnap.data() || {} : {};
-        const target = targetSnap.exists ? targetSnap.data() || {} : {};
-        const verifiedSibling = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
-          String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
-        if (!verifiedSibling) return NextResponse.json({ error: 'You do not have access to this student academic record.' }, { status: 403 });
-      }
+      const requestedStudentId = String(body.studentId || profile.studentId || '');
+      if (!requestedStudentId) return NextResponse.json({ error: 'A linked student record is required.' }, { status: 400 });
       const studentSnap = await db.collection('students').doc(requestedStudentId).get();
-      if (!studentSnap.exists || String(studentSnap.data()?.branchId || '') !== String(profile.branchId || '')) {
+      if (!studentSnap.exists) {
         return NextResponse.json({ error: 'Student record not found in your assigned branch.' }, { status: 404 });
+      }
+      const target = studentSnap.data() || {};
+      if (!profile.branchId || String(target.branchId || '') !== String(profile.branchId)) {
+        return NextResponse.json({ error: 'Student record not found in your assigned branch.' }, { status: 404 });
+      }
+
+      let linked = role === 'student' && String(profile.studentId || '') === requestedStudentId;
+      if (!linked && role === 'student' && profile.studentId) {
+        const baseSnap = await db.collection('students').doc(String(profile.studentId)).get();
+        const base = baseSnap.exists ? baseSnap.data() || {} : {};
+        linked = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
+          String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
+      }
+      if (!linked && role !== 'student') {
+        const normalize = (value: unknown) => String(value || '').trim().toLowerCase();
+        const cleanPhone = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10);
+        const userEmails = [decoded.email, profile.email].map(normalize).filter(Boolean);
+        const studentEmails = [target.fatherEmail, target.parentEmail].map(normalize).filter(Boolean);
+        const userPhone = cleanPhone(profile.phone || profile.phoneNumber);
+        const studentPhones = [target.fatherPhone, target.parentPhone, target.phoneNumber, target.contactNumber]
+          .map(cleanPhone).filter((value) => value.length >= 7);
+        linked = String(target.portalUserId || target.userId || '') === decoded.uid ||
+          (userEmails.length > 0 && userEmails.some((email) => studentEmails.includes(email))) ||
+          (userPhone.length >= 7 && studentPhones.some((phone) => phone.endsWith(userPhone) || userPhone.endsWith(phone)));
+        if (!linked && profile.studentId) {
+          const baseSnap = await db.collection('students').doc(String(profile.studentId)).get();
+          const base = baseSnap.exists ? baseSnap.data() || {} : {};
+          linked = base.siblingGroupVerified === true && target.siblingGroupVerified === true &&
+            String(base.siblingGroupId || '') !== '' && String(base.siblingGroupId || '') === String(target.siblingGroupId || '');
+        }
+      }
+      if (!linked) return NextResponse.json({ error: 'You do not have access to this student academic record.' }, { status: 403 });
+
+      if (body.action === 'student-dashboard-service') {
+        const service = String(body.service || '');
+        const serviceCollections: Record<string, string> = {
+          timetable: 'academic_timetables',
+          attendance: 'student_attendance',
+          id_card: 'generated_id_cards',
+          bus_pass: 'academic_bus_passes',
+          certificate: 'issued_certificates',
+        };
+        const collectionName = serviceCollections[service];
+        if (!collectionName) return NextResponse.json({ error: 'Unsupported student dashboard service.' }, { status: 400 });
+        const serviceQuery = db.collection(collectionName);
+        const recordsSnap = await (service === 'attendance'
+          ? serviceQuery.where('studentId', '==', requestedStudentId).get()
+          : serviceQuery.where('branchId', '==', String(target.branchId)).get());
+        const studentId = requestedStudentId;
+        const admissionNo = String(target.admissionNo || '').trim().toLowerCase();
+        const classNames = [target.className, target.currentClass, target.classId]
+          .map((value: unknown) => String(value || '').trim().toLowerCase()).filter(Boolean);
+        const section = String(target.section || '').trim().toLowerCase();
+        const records = recordsSnap.docs.flatMap((recordDoc: any) => {
+          const record = recordDoc.data() || {};
+          if (String(record.branchId || '') !== String(target.branchId || '')) return [];
+          if (service === 'timetable') {
+            const recordClass = String(record.className || record.class || record.classId || '').trim().toLowerCase();
+            const recordSection = String(record.section || '').trim().toLowerCase();
+            if (!classNames.includes(recordClass) || (recordSection && recordSection !== 'all' && section && recordSection !== section)) return [];
+          } else {
+            const ids = [record.studentId, record.recipientId, record.student?.id]
+              .map((value: unknown) => String(value || '').trim());
+            const admissions = [record.admissionNo, record.recipientAdmissionNo]
+              .map((value: unknown) => String(value || '').trim().toLowerCase());
+            if (!ids.includes(studentId) && (!admissionNo || !admissions.includes(admissionNo))) return [];
+            if (service === 'certificate' && String(record.recipientType || 'student').toLowerCase() !== 'student') return [];
+          }
+          return [{ id: recordDoc.id, ...record }];
+        }).sort((a: any, b: any) => String(b.date || b.issuedAt || b.createdAt || '').localeCompare(String(a.date || a.issuedAt || a.createdAt || '')));
+        return NextResponse.json({ success: true, service, records }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
       }
       const [snapshotsSnap, historySnap] = await Promise.all([
         db.collection('examination_result_snapshots').where('branchId', '==', String(profile.branchId || '')).get(),
@@ -242,10 +305,11 @@ export async function POST(request: Request) {
       const studentId = studentSnap.id;
       const student: any = { id: studentSnap.id, ...(studentSnap.data() || {}) };
       const resolvedPaymentClassName = await resolveClassName(db, student);
-      const [structuresSnap, receiptsSnap, onlinePaymentsSnap] = await Promise.all([
+      const [structuresSnap, receiptsSnap, onlinePaymentsSnap, discountsSnap] = await Promise.all([
         db.collection('fee_structures').where('branchId', '==', String(student.branchId || '')).get(),
         db.collection('student_receipts').where('studentId', '==', studentId).get(),
         db.collection('online_fee_payments').where('studentId', '==', studentId).get(),
+        db.collection('fee_discounts').where('branchId', '==', String(student.branchId || '')).get(),
       ]);
       const structures = structuresSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
       let assigned = student.feeStructureId
@@ -288,6 +352,18 @@ export async function POST(request: Request) {
           createdAt: String(data.createdAt || ''),
         };
       });
+      // Expose only the concession assigned to this student. The branch-wide
+      // discount register is never returned to the public payment page.
+      const feeDiscounts = discountsSnap.docs
+        .map((d: any) => ({ id: d.id, ...(d.data() || {}) }))
+        .filter((discount: any) => Boolean(student.discountId) && discount.id === String(student.discountId))
+        .map((discount: any) => ({
+          id: discount.id,
+          name: String(discount.name || 'Concession'),
+          discountType: String(discount.discountType || 'Percentage'),
+          value: Number(discount.value || 0),
+          isActive: discount.isActive !== false,
+        }));
       const onlinePayments = onlinePaymentsSnap.docs.map((d: any) => {
         const data = d.data() || {};
         // Do not expose payer contact details, screenshots, internal notes, or gateway secrets.
@@ -324,9 +400,28 @@ export async function POST(request: Request) {
           branchName: String(student.branchName || ''),
           fatherPhone: String(student.fatherPhone || ''),
           phoneNumber: String(student.phoneNumber || ''),
+          studentType: String(student.studentType || ''),
+          // Fee-calculation fields. Without these the public ledger cannot apply
+          // the assigned concession or transport charge and shows gross dues.
+          discountId: String(student.discountId || ''),
+          discountName: String(student.discountName || ''),
+          discountType: String(student.discountType || ''),
+          discountValue: Number(student.discountValue || 0),
+          transportEnrolled: Boolean(student.transportEnrolled),
+          transportFare: Number(student.transportFare || 0),
+          transportDiscountType: String(student.transportDiscountType || ''),
+          transportDiscountValue: Number(student.transportDiscountValue || 0),
+          admissionDate: String(student.admissionDate || ''),
+          admissionMonthFeePercent: Number(student.admissionMonthFeePercent ?? 100),
+          feeStructureStartMonth: String(student.feeStructureStartMonth || ''),
+          monthlyFeeOverrides: student.monthlyFeeOverrides || {},
+          monthlyTransportFareOverrides: student.monthlyTransportFareOverrides || {},
+          fineAmount: Number(student.fineAmount ?? student.lateFine ?? 0),
+          fineWaived: Boolean(student.fineWaived),
         },
         studentClassName: resolvedPaymentClassName,
         feeStructures: assigned ? [assigned] : [],
+        feeDiscounts,
         receipts,
         onlinePayments,
       }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });

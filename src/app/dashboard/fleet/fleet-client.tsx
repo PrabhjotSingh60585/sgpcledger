@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -70,6 +71,16 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
+
+/**
+ * A student is on transport only while `transportEnrolled` is not explicitly false.
+ * Legacy records can still carry a route name after a removal, so the explicit
+ * flag wins over leftover fare/route fields.
+ */
+const hasActiveTransport = (s: Student) =>
+  s.transportEnrolled === false
+    ? false
+    : Boolean(s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
 
 export function FleetClient() {
   const {
@@ -167,6 +178,17 @@ export function FleetClient() {
   const [allocClassFilter, setAllocClassFilter] = React.useState('all');
   const [allocStatusFilter, setAllocStatusFilter] = React.useState<'all' | 'enrolled' | 'not_enrolled'>('all');
 
+  // Bulk transport application
+  const [selectedStudentIds, setSelectedStudentIds] = React.useState<Set<string>>(new Set());
+  const [isBulkApplyOpen, setIsBulkApplyOpen] = React.useState(false);
+  const [bulkRouteId, setBulkRouteId] = React.useState('');
+  const [bulkTripType, setBulkTripType] = React.useState<'One Side' | 'Both Sides'>('Both Sides');
+  const [bulkFare, setBulkFare] = React.useState<number>(1000);
+  const [bulkPickup, setBulkPickup] = React.useState('');
+  const [bulkOverwrite, setBulkOverwrite] = React.useState(true);
+  const [isBulkApplying, setIsBulkApplying] = React.useState(false);
+  const [bulkProgress, setBulkProgress] = React.useState({ done: 0, total: 0 });
+
   // Fuel Log Dialog
   const [isFuelLogOpen, setIsFuelLogOpen] = React.useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = React.useState('');
@@ -203,7 +225,7 @@ export function FleetClient() {
 
   // Student transport stats
   const enrolledStudents = React.useMemo(() => {
-    return (students || []).filter(s => s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
+    return (students || []).filter(hasActiveTransport);
   }, [students]);
 
   const totalMonthlyTransportDemand = React.useMemo(() => {
@@ -235,7 +257,7 @@ export function FleetClient() {
   // Filtered Students for Transport Allocator
   const filteredStudentsForAlloc = React.useMemo(() => {
     return (students || []).filter(s => {
-      const isEnrolled = s.transportEnrolled || (s.transportFare && s.transportFare > 0) || Boolean(s.transportRouteId);
+      const isEnrolled = hasActiveTransport(s);
       if (allocStatusFilter === 'enrolled' && !isEnrolled) return false;
       if (allocStatusFilter === 'not_enrolled' && isEnrolled) return false;
       if (allocClassFilter !== 'all' && s.classId !== allocClassFilter) return false;
@@ -250,6 +272,34 @@ export function FleetClient() {
       return true;
     });
   }, [students, allocStatusFilter, allocClassFilter, allocSearch]);
+
+  // ---- Bulk transport application -------------------------------------------------
+  const selectedStudents = React.useMemo(
+    () => filteredStudentsForAlloc.filter(s => selectedStudentIds.has(s.id)),
+    [filteredStudentsForAlloc, selectedStudentIds]
+  );
+
+  const allVisibleSelected =
+    filteredStudentsForAlloc.length > 0 && filteredStudentsForAlloc.every(s => selectedStudentIds.has(s.id));
+
+  const toggleStudentSelection = (id: string) => {
+    setSelectedStudentIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = (checked: boolean) => {
+    setSelectedStudentIds(prev => {
+      const next = new Set(prev);
+      filteredStudentsForAlloc.forEach(s => (checked ? next.add(s.id) : next.delete(s.id)));
+      return next;
+    });
+  };
+
+  const isStudentEnrolled = (s: Student) => hasActiveTransport(s);
 
   // Reset Vehicle Form
   const resetVehicleForm = () => {
@@ -507,8 +557,41 @@ export function FleetClient() {
   const handleDeleteRoute = async () => {
     if (!routeToDelete) return;
     try {
-      await deleteTransportRoute(routeToDelete.id);
-      toast({ title: 'Route Removed', description: `Route "${routeToDelete.routeName}" deleted.` });
+      const routeId = routeToDelete.id;
+      const routeLabel = routeToDelete.routeName;
+      const affectedStudents = (students || []).filter(s => s.transportRouteId === routeId);
+
+      await deleteTransportRoute(routeId);
+
+      // Release every student still pointing at the deleted route, otherwise the
+      // old route name stays attached to them in the allocator.
+      let released = 0;
+      for (const student of affectedStudents) {
+        try {
+          await assignStudentTransport(student.id, {
+            transportEnrolled: false,
+            transportRouteId: undefined,
+            transportRouteName: undefined,
+            transportVehicleId: undefined,
+            transportVehicleNo: undefined,
+            transportTripType: undefined,
+            transportFare: 0,
+            transportPickupPoint: undefined,
+            transportDriverContact: undefined,
+          });
+          released += 1;
+        } catch (releaseError) {
+          console.warn('[Fleet] Could not release student from deleted route:', releaseError);
+        }
+      }
+
+      toast({
+        title: 'Route Removed',
+        description:
+          released > 0
+            ? `Route "${routeLabel}" deleted and ${released} student(s) released from it.`
+            : `Route "${routeLabel}" deleted.`,
+      });
       setIsDeleteRouteAlertOpen(false);
       setRouteToDelete(null);
     } catch (err: any) {
@@ -589,6 +672,95 @@ export function FleetClient() {
     } catch (err: any) {
       toast({ title: 'Removal Failed', description: err.message, variant: 'destructive' });
     }
+  };
+
+  // ---- Bulk Transport Application -------------------------------------------------
+  const openBulkApply = () => {
+    if (selectedStudents.length === 0) {
+      toast({
+        title: 'Select Students',
+        description: 'Tick one or more students in the allocator table, then apply a route in bulk.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const seedStudent = selectedStudents[0];
+    const seedRouteId = selectedStudents.find(s => s.transportRouteId)?.transportRouteId
+      || transportRoutes?.[0]?.id
+      || '';
+    const seedRoute = transportRoutes?.find(r => r.id === seedRouteId);
+    const seedTrip = seedStudent?.transportTripType === 'One Side' ? 'One Side' : 'Both Sides';
+
+    setBulkRouteId(seedRouteId);
+    setBulkTripType(seedTrip);
+    setBulkFare(
+      seedRoute
+        ? (seedTrip === 'One Side' ? seedRoute.fareOneSide : seedRoute.fareTwoSide)
+        : Number(seedStudent?.transportFare) || 0
+    );
+    setBulkPickup(seedStudent?.transportPickupPoint || seedRoute?.stops?.[0] || '');
+    setBulkOverwrite(true);
+    setBulkProgress({ done: 0, total: 0 });
+    setIsBulkApplyOpen(true);
+  };
+
+  const handleBulkApplyTransport = async () => {
+    const selectedRoute = transportRoutes?.find(r => r.id === bulkRouteId);
+    if (!selectedRoute) {
+      toast({ title: 'Select Route', description: 'Choose the route to apply to the selected students.', variant: 'destructive' });
+      return;
+    }
+
+    // "Apply to everyone" replaces existing allocations; otherwise only fill the gaps.
+    const targets = selectedStudents.filter(s => bulkOverwrite || !isStudentEnrolled(s));
+    if (targets.length === 0) {
+      toast({
+        title: 'Nothing to Apply',
+        description: 'All selected students already have transport. Enable “replace existing allocation” to overwrite.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsBulkApplying(true);
+    setBulkProgress({ done: 0, total: targets.length });
+    let applied = 0;
+    const failures: string[] = [];
+
+    for (let index = 0; index < targets.length; index += 1) {
+      const student = targets[index];
+      try {
+        await assignStudentTransport(student.id, {
+          transportEnrolled: true,
+          transportRouteId: selectedRoute.id,
+          transportRouteName: selectedRoute.routeName,
+          transportVehicleId: selectedRoute.vehicleId,
+          transportVehicleNo: selectedRoute.vehicleRegistration,
+          transportTripType: bulkTripType,
+          transportFare: Number(bulkFare) || 0,
+          transportPickupPoint: bulkPickup.trim() || undefined,
+          transportDriverContact: selectedRoute.driverPhone,
+        });
+        applied += 1;
+      } catch (err: any) {
+        failures.push(`${student.name}: ${err?.message || 'failed'}`);
+      }
+      setBulkProgress({ done: index + 1, total: targets.length });
+    }
+
+    setIsBulkApplying(false);
+    setSelectedStudentIds(new Set());
+    setIsBulkApplyOpen(false);
+
+    toast({
+      title: `Bulk transport applied to ${applied} student(s) 🚌`,
+      description:
+        failures.length > 0
+          ? `${failures.length} could not be updated — ${failures.slice(0, 2).join('; ')}`
+          : `All assigned to ${selectedRoute.routeName} (${bulkTripType} @ ₹${Number(bulkFare) || 0}/mo). Fee ledgers synced.`,
+      variant: failures.length > 0 ? 'destructive' : undefined,
+    });
   };
 
   // Handle Add Fuel Log
@@ -1566,6 +1738,16 @@ export function FleetClient() {
               </div>
 
               <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
+                <Button
+                  onClick={openBulkApply}
+                  disabled={selectedStudentIds.size === 0}
+                  title={selectedStudentIds.size === 0 ? 'Tick students below to apply a route in bulk' : undefined}
+                  className="h-10 gap-2 rounded-xl bg-orange-600 text-xs font-black uppercase text-white hover:bg-orange-700 disabled:opacity-40"
+                >
+                  <Bus className="h-4 w-4" />
+                  Bulk Apply{selectedStudentIds.size > 0 ? ` (${selectedStudentIds.size})` : ''}
+                </Button>
+
                 <Select value={allocStatusFilter} onValueChange={(v: any) => setAllocStatusFilter(v)}>
                   <SelectTrigger className="h-10 rounded-xl text-xs font-bold min-w-[140px]"><SelectValue /></SelectTrigger>
                   <SelectContent className="rounded-xl text-xs">
@@ -1592,10 +1774,41 @@ export function FleetClient() {
             </div>
           </Card>
 
+          {selectedStudentIds.size > 0 && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-orange-500/30 dark:bg-orange-950/20">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-orange-900 dark:text-orange-200">
+                <Bus className="h-4 w-4" />
+                {selectedStudentIds.size} student(s) selected for bulk transport
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setSelectedStudentIds(new Set())}
+                  className="h-9 rounded-xl text-xs font-bold"
+                >
+                  Clear Selection
+                </Button>
+                <Button
+                  onClick={openBulkApply}
+                  className="h-9 gap-1.5 rounded-xl bg-orange-600 text-xs font-black uppercase text-white hover:bg-orange-700"
+                >
+                  <Bus className="h-4 w-4" /> Bulk Apply Transport
+                </Button>
+              </div>
+            </div>
+          )}
+
           <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <Table>
               <TableHeader className="bg-slate-50 dark:bg-slate-800/50">
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allVisibleSelected}
+                      onCheckedChange={(checked) => toggleAllVisible(checked === true)}
+                      aria-label="Select all listed students"
+                    />
+                  </TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Admission No</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Student Name</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Grade</TableHead>
@@ -1611,17 +1824,28 @@ export function FleetClient() {
               <TableBody>
                 {filteredStudentsForAlloc.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="h-32 text-center text-muted-foreground text-xs font-medium">
+                    <TableCell colSpan={11} className="h-32 text-center text-muted-foreground text-xs font-medium">
                       No students match the selected filter criteria.
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredStudentsForAlloc.map(student => {
-                    const isEnrolled = student.transportEnrolled || (student.transportFare && student.transportFare > 0) || Boolean(student.transportRouteId);
+                    const isEnrolled = hasActiveTransport(student);
                     const gradeName = classFees?.find(c => c.id === student.classId)?.name || student.classId;
 
                     return (
-                      <TableRow key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <TableRow
+                        key={student.id}
+                        data-state={selectedStudentIds.has(student.id) ? 'selected' : undefined}
+                        className="hover:bg-slate-50/50 data-[state=selected]:bg-orange-50/60 dark:hover:bg-slate-800/30 dark:data-[state=selected]:bg-orange-950/25"
+                      >
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedStudentIds.has(student.id)}
+                            onCheckedChange={() => toggleStudentSelection(student.id)}
+                            aria-label={`Select ${student.name}`}
+                          />
+                        </TableCell>
                         <TableCell className="font-mono font-bold text-xs text-orange-600 dark:text-orange-400">
                           {student.admissionNo}
                         </TableCell>
@@ -1639,7 +1863,7 @@ export function FleetClient() {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-bold text-xs">
-                          {student.transportRouteName ? (
+                          {isEnrolled && student.transportRouteName ? (
                             <span className="flex items-center gap-1.5 text-slate-900 dark:text-white">
                               <Route className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                               {student.transportRouteName}
@@ -1649,7 +1873,7 @@ export function FleetClient() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {student.transportTripType ? (
+                          {isEnrolled && student.transportTripType ? (
                             <Badge className={cn(
                               'text-[9px] font-bold px-2 py-0.5 rounded-lg border-none',
                               student.transportTripType === 'One Side' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
@@ -1659,17 +1883,17 @@ export function FleetClient() {
                           ) : '-'}
                         </TableCell>
                         <TableCell className="text-right font-black text-xs text-orange-600 tabular-nums">
-                          {student.transportFare ? `₹${student.transportFare.toLocaleString()}` : '-'}
+                          {isEnrolled && student.transportFare ? `₹${student.transportFare.toLocaleString()}` : '-'}
                         </TableCell>
                         <TableCell className="text-xs">
-                          {student.transportPickupPoint ? (
+                          {isEnrolled && student.transportPickupPoint ? (
                             <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
                               <MapPin className="w-3 h-3 text-orange-500 shrink-0" /> {student.transportPickupPoint}
                             </span>
                           ) : '-'}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {student.transportDriverContact || '-'}
+                          {isEnrolled ? student.transportDriverContact || '-' : '-'}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
@@ -1823,6 +2047,153 @@ export function FleetClient() {
                   </DialogFooter>
                 </div>
               )}
+            </DialogContent>
+          </Dialog>
+
+          {/* Bulk Transport Application Dialog */}
+          <Dialog open={isBulkApplyOpen} onOpenChange={(open) => { if (!isBulkApplying) setIsBulkApplyOpen(open); }}>
+            <DialogContent className="max-w-lg rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                  <Bus className="w-5 h-5 text-orange-600" /> Bulk Apply Transport
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Apply one route, trip type and monthly fare to every selected student. Each student&apos;s fee ledger is synced with the transport charge.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 pt-2">
+                <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-[11px] font-bold text-orange-900 dark:border-orange-500/30 dark:bg-orange-950/20 dark:text-orange-200">
+                  {selectedStudents.length} student(s) selected
+                  {selectedStudents.length > 0 && (
+                    <span className="block font-medium opacity-80">
+                      {selectedStudents.slice(0, 4).map(s => s.name).join(', ')}
+                      {selectedStudents.length > 4 ? ` +${selectedStudents.length - 4} more` : ''}
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold">Transport Route *</Label>
+                  <Select
+                    value={bulkRouteId}
+                    onValueChange={(val) => {
+                      setBulkRouteId(val);
+                      const r = transportRoutes?.find(x => x.id === val);
+                      if (r) {
+                        setBulkFare(bulkTripType === 'One Side' ? r.fareOneSide : r.fareTwoSide);
+                        if (!bulkPickup.trim() && r.stops && r.stops.length > 0) setBulkPickup(r.stops[0]);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="rounded-xl text-xs"><SelectValue placeholder="Choose Route..." /></SelectTrigger>
+                    <SelectContent className="rounded-xl text-xs">
+                      {transportRoutes?.filter(r => r.status === 'Active').map(r => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.routeName} (1-Side: ₹{r.fareOneSide} | 2-Side: ₹{r.fareTwoSide})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold">Trip Type *</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      type="button"
+                      variant={bulkTripType === 'One Side' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setBulkTripType('One Side');
+                        const r = transportRoutes?.find(x => x.id === bulkRouteId);
+                        if (r) setBulkFare(r.fareOneSide);
+                      }}
+                      className={cn('h-10 rounded-xl text-xs font-bold gap-1.5', bulkTripType === 'One Side' && 'bg-orange-500 hover:bg-orange-600 text-white')}
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> One Side
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={bulkTripType === 'Both Sides' ? 'default' : 'outline'}
+                      onClick={() => {
+                        setBulkTripType('Both Sides');
+                        const r = transportRoutes?.find(x => x.id === bulkRouteId);
+                        if (r) setBulkFare(r.fareTwoSide);
+                      }}
+                      className={cn('h-10 rounded-xl text-xs font-bold gap-1.5', bulkTripType === 'Both Sides' && 'bg-orange-500 hover:bg-orange-600 text-white')}
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> Both Sides
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Monthly Fare (₹) *</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={bulkFare}
+                      onChange={e => setBulkFare(Number(e.target.value))}
+                      className="h-10 rounded-xl text-xs font-black text-orange-600"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Pickup Point</Label>
+                    <Input
+                      placeholder="e.g. Model Town Chowk"
+                      value={bulkPickup}
+                      onChange={e => setBulkPickup(e.target.value)}
+                      className="h-10 rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">Replace existing allocation</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Off = only students without transport are updated. On = every selected student is moved to this route.
+                    </p>
+                  </div>
+                  <Switch checked={bulkOverwrite} onCheckedChange={setBulkOverwrite} />
+                </div>
+
+                {isBulkApplying && (
+                  <div className="space-y-1.5">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-orange-500 transition-all"
+                        style={{ width: `${bulkProgress.total ? Math.round((bulkProgress.done / bulkProgress.total) * 100) : 0}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] font-bold text-muted-foreground">
+                      Applying {bulkProgress.done} of {bulkProgress.total}…
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBulkApplying}
+                  onClick={() => setIsBulkApplyOpen(false)}
+                  className="rounded-xl text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleBulkApplyTransport}
+                  disabled={isBulkApplying || !bulkRouteId || selectedStudents.length === 0}
+                  className="gap-1.5 rounded-xl bg-orange-600 text-xs font-bold text-white hover:bg-orange-700"
+                >
+                  {isBulkApplying ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  {isBulkApplying ? `Applying ${bulkProgress.done}/${bulkProgress.total}` : `Apply to ${selectedStudents.length} Student(s)`}
+                </Button>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         </TabsContent>

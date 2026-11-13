@@ -27,8 +27,28 @@ import {
   LifeBuoy,
   HelpCircle,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
+import { getStaffFeedbacks, saveStaffFeedback } from '@/lib/feedback-store';
+import type { FeedbackCategory, FeedbackPriority, StaffFeedback } from '@/lib/types';
+
+// Help Desk tickets are stored in the same queue the Developer Desk reads, so a
+// ticket is never just "sent to the developer" — it lands there and is answered
+// with an action + reply that comes back to the submitter.
+const TICKET_CATEGORY_MAP: Record<SupportTicketItem['category'], FeedbackCategory> = {
+  issue: 'Institutional Issue',
+  feedback: 'Suggestion / Improvement',
+  feature_idea: 'Developer Feedback / Suggestion',
+  priority_ticket: 'Institutional Issue',
+};
+
+const TICKET_PRIORITY_MAP: Record<SupportTicketItem['urgency'], FeedbackPriority> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Urgent',
+};
 
 interface SupportTicketItem {
   id: string;
@@ -56,6 +76,27 @@ export default function HelpDeskPage() {
 
   // Stored submitted tickets history in local storage for transparency
   const [ticketHistory, setTicketHistory] = React.useState<SupportTicketItem[]>([]);
+  // Developer Desk answers, keyed by ticket reference
+  const [replies, setReplies] = React.useState<Record<string, StaffFeedback>>({});
+  const [isLoadingReplies, setIsLoadingReplies] = React.useState(false);
+
+  const loadReplies = React.useCallback(async () => {
+    setIsLoadingReplies(true);
+    try {
+      const all = await getStaffFeedbacks();
+      const mine: Record<string, StaffFeedback> = {};
+      all
+        .filter((item) => item.source === 'help_desk' || item.ticketRef)
+        .forEach((item) => {
+          mine[item.ticketRef || item.id] = item;
+        });
+      setReplies(mine);
+    } catch (err) {
+      console.warn('[Help Desk] Could not load developer replies:', err);
+    } finally {
+      setIsLoadingReplies(false);
+    }
+  }, []);
 
   React.useEffect(() => {
     try {
@@ -64,7 +105,8 @@ export default function HelpDeskPage() {
         setTicketHistory(JSON.parse(stored));
       }
     } catch (_) {}
-  }, []);
+    void loadReplies();
+  }, [loadReplies]);
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,10 +138,35 @@ export default function HelpDeskPage() {
       setTicketHistory(updated);
       localStorage.setItem('sgpc_developer_support_tickets', JSON.stringify(updated));
 
-      // Also persist to audit/dispatch log if firestore is connected
+      // Register the ticket in the Developer Desk queue so it can be answered
+      // with a real action, not only forwarded.
+      try {
+        await saveStaffFeedback({
+          id: newTicket.id,
+          staffUserId: currentUser?.uid || currentUserProfile?.uid || 'anonymous',
+          staffName: newTicket.userName,
+          staffEmail: newTicket.userEmail,
+          branchId: newTicket.branchId,
+          branchName: currentUserProfile?.branchName || 'Institution Branch',
+          submitterRole: String(currentUserProfile?.role || 'staff'),
+          category: TICKET_CATEGORY_MAP[category],
+          priority: TICKET_PRIORITY_MAP[urgency],
+          subject: newTicket.subject,
+          description: newTicket.description,
+          status: 'Pending',
+          ticketRef: newTicket.id,
+          source: 'help_desk',
+          createdAt: newTicket.createdAt,
+          updatedAt: newTicket.createdAt,
+        });
+        await loadReplies();
+      } catch (queueError) {
+        console.warn('[Help Desk] Could not queue ticket in the Developer Desk:', queueError);
+      }
+
       toast({
-        title: 'Ticket Dispatched to Developer',
-        description: `Ticket ${newTicket.id} logged. Lead Developer Prabhjot Singh has been alerted.`,
+        title: 'Ticket Queued in Developer Desk',
+        description: `Ticket ${newTicket.id} is now in the developer queue. The resolution action and reply will appear against this ticket.`,
       });
 
       setSubject('');
@@ -292,19 +359,31 @@ export default function HelpDeskPage() {
                   History of reported technical issues and proposals
                 </CardDescription>
               </div>
-              {ticketHistory.length > 0 && (
+              <div className="flex items-center gap-1">
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    localStorage.removeItem('sgpc_developer_support_tickets');
-                    setTicketHistory([]);
-                  }}
-                  className="text-[10px] font-bold uppercase text-muted-foreground hover:text-rose-500"
+                  onClick={() => void loadReplies()}
+                  disabled={isLoadingReplies}
+                  className="text-[10px] font-bold uppercase text-muted-foreground hover:text-emerald-600 gap-1.5"
                 >
-                  Clear History
+                  <RefreshCw className={`h-3 w-3 ${isLoadingReplies ? 'animate-spin' : ''}`} />
+                  Developer Replies
                 </Button>
-              )}
+                {ticketHistory.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      localStorage.removeItem('sgpc_developer_support_tickets');
+                      setTicketHistory([]);
+                    }}
+                    className="text-[10px] font-bold uppercase text-muted-foreground hover:text-rose-500"
+                  >
+                    Clear History
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="p-6">
               {ticketHistory.length === 0 ? (
@@ -342,6 +421,34 @@ export default function HelpDeskPage() {
                         <p className="text-xs text-muted-foreground line-clamp-2">
                           {t.description}
                         </p>
+
+                        {(() => {
+                          const reply = replies[t.id];
+                          if (!reply) return null;
+                          const replyStatus = reply.status;
+                          return (
+                            <div
+                              className={`mt-2 rounded-xl border p-3 text-[11px] font-medium ${
+                                replyStatus === 'Resolved'
+                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                  : replyStatus === 'Dismissed'
+                                  ? 'border-slate-300 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200'
+                                  : 'border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-200'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-wide">
+                                <span>Developer Desk · {reply.resolutionAction || replyStatus}</span>
+                                {reply.respondedBy && <span className="opacity-70">by {reply.respondedBy}</span>}
+                                {reply.respondedAt && (
+                                  <span className="opacity-70">{new Date(reply.respondedAt).toLocaleString('en-IN')}</span>
+                                )}
+                              </div>
+                              {reply.adminResponse && (
+                                <p className="mt-1 leading-relaxed">{reply.adminResponse}</p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
@@ -356,8 +463,18 @@ export default function HelpDeskPage() {
                         >
                           {t.urgency.toUpperCase()}
                         </Badge>
-                        <Badge variant="outline" className="text-emerald-600 border-emerald-500/30 bg-emerald-500/10">
-                          {t.status}
+                        <Badge
+                          className={
+                            (replies[t.id]?.status || t.status) === 'Resolved'
+                              ? 'bg-emerald-600 text-white'
+                              : (replies[t.id]?.status || t.status) === 'Dismissed'
+                              ? 'bg-slate-600 text-white'
+                              : (replies[t.id]?.status || t.status) === 'In Review'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-amber-500 text-white'
+                          }
+                        >
+                          {replies[t.id]?.status || t.status}
                         </Badge>
                       </div>
                     </div>

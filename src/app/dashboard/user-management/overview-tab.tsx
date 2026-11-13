@@ -99,14 +99,7 @@ export function OverviewTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              type="button"
-              onClick={() => onNavigateTab('onboard')}
-              className="h-11 rounded-2xl font-black text-xs gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-lg active:scale-95 transition-all"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>Onboard Staff Member</span>
-            </Button>
+
             <Button
               type="button"
               variant="outline"
@@ -166,7 +159,7 @@ export function OverviewTab({
 
         {/* 3. Pending Activations */}
         <div 
-          onClick={() => onNavigateTab('invitations')}
+          onClick={() => onNavigateTab('directory')}
           className="p-4 rounded-3xl border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/40 dark:bg-amber-950/20 shadow-xs hover:shadow-md transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between">
@@ -229,7 +222,7 @@ export function OverviewTab({
 
         {/* 6. Staff Without User Accounts */}
         <div 
-          onClick={() => onNavigateTab('onboard')}
+          onClick={() => onNavigateTab('directory')}
           className="p-4 rounded-3xl border border-sky-200/80 dark:border-sky-800/40 bg-sky-50/40 dark:bg-sky-950/20 shadow-xs hover:shadow-md transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between">
@@ -390,15 +383,15 @@ export function OverviewTab({
           <CardContent className="space-y-2.5 pt-1">
             <button
               type="button"
-              onClick={() => onNavigateTab('onboard')}
+              onClick={() => onNavigateTab('directory')}
               className="w-full flex items-center justify-between p-3 rounded-2xl border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition-all text-left group cursor-pointer"
             >
               <div className="space-y-0.5 min-w-0 pr-2">
                 <h4 className="text-xs font-black text-slate-900 group-hover:text-emerald-700 truncate">
-                  1. Onboard Staff from HR Directory
+                  1. Review User Directory & Account Links
                 </h4>
                 <p className="text-[11px] text-slate-500 truncate">
-                  Select staff without accounts, assign presets, and dispatch credentials.
+                  Search user accounts, inspect status, and link staff dossiers.
                 </p>
               </div>
               <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 shrink-0" />
@@ -406,15 +399,15 @@ export function OverviewTab({
 
             <button
               type="button"
-              onClick={() => onNavigateTab('invitations')}
+              onClick={() => onNavigateTab('security')}
               className="w-full flex items-center justify-between p-3 rounded-2xl border border-slate-200/80 hover:border-amber-300 hover:bg-amber-50/40 transition-all text-left group cursor-pointer"
             >
               <div className="space-y-0.5 min-w-0 pr-2">
                 <h4 className="text-xs font-black text-slate-900 group-hover:text-amber-700 truncate">
-                  2. Dispatch Pending Invitations ({pendingActivationsCount})
+                  2. Enforce Two-Factor Security Policy
                 </h4>
                 <p className="text-[11px] text-slate-500 truncate">
-                  Send live email invitations with temporary passwords via Gmail SMTP.
+                  Review 2FA coverage and account security settings.
                 </p>
               </div>
               <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-amber-600 shrink-0" />

@@ -50,7 +50,6 @@ import { cn } from '@/lib/utils';
 import type { DispatchLetter, OutwardDispatchDocument } from '@/lib/types';
 
 // Child Modules
-import { MessagingHub } from '@/components/messaging/messaging-hub';
 import { FeedbackGrievanceClient } from '@/app/dashboard/feedback/feedback-grievance-client';
 import { SurveysClient } from '@/app/dashboard/surveys/surveys-client';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
@@ -61,7 +60,6 @@ import { EmailIntegrationSlide } from '@/components/gmail/email-integration-slid
 
 export type CommunicationTab =
   | 'overview'
-  | 'messages'
   | 'feedback'
   | 'surveys'
   | 'permissions_duties'
@@ -71,7 +69,7 @@ export type CommunicationTab =
   | 'email_integration';
 
 const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'dispatch', 'messages', 'feedback', 'surveys', 'permissions_duties', 'email_integration',
+  'overview', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration',
 ];
 
 function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
@@ -242,21 +240,13 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {isPunjabi
-                ? 'ਮੈਸੇਜਿੰਗ (ਐਸ.ਐਮ.ਐਸ./ਈਮੇਲ/ਵ੍ਹਟਸਐਪ), ਸਟਾਫ ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ, ਸਰਵੇਖਣ, ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀ ਰੋਸਟਰਾਂ ਦਾ ਕੇਂਦਰੀ ਪ੍ਰਬੰਧ।'
-                : 'Unified operational nexus governing automated broadcasts, employee feedback & grievances, institutional surveys, official permission orders, staff duty rosters, and DAK dispatch tracking.'}
+                ? 'ਸਟਾਫ ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ, ਸਰਵੇਖਣ, ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀ ਰੋਸਟਰਾਂ ਦਾ ਕੇਂਦਰੀ ਪ੍ਰਬੰਧ।'
+                : 'Unified operational nexus governing employee feedback & grievances, institutional surveys, official permission orders, staff duty rosters, and DAK dispatch tracking.'}
             </p>
           </div>
 
           {/* Quick Command Action Strip */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              onClick={() => handleTabChange('messages')}
-              size="sm"
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
-            >
-              <Send className="w-3.5 h-3.5" />
-              {isPunjabi ? 'ਨਵਾਂ ਮੈਸੇਜ / ਬ੍ਰੌਡਕਾਸਟ' : 'New Broadcast'}
-            </Button>
             <Button
               onClick={() => setCreateDispatchOpen(true)}
               size="sm"
@@ -328,31 +318,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
       </div>
 
       {/* ─── 2. TOP METRIC KPI CARDS STRIP ──────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        {/* Card 1: Broadcasts */}
-        <Card
-          onClick={() => handleTabChange('messages')}
-          className="cursor-pointer border-slate-200 dark:border-slate-800 hover:border-indigo-400 hover:shadow-md transition-all group"
-        >
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isPunjabi ? 'ਮੈਸੇਜਿੰਗ' : 'Messages'}
-              </span>
-              <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400 group-hover:scale-110 transition-transform">
-                <Send className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                SMS / Email
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">100%</span> Active Gateway
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
 
         {/* Card 2: Permissions */}
         <Card
@@ -487,19 +453,6 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           </button>
 
 
-          {/* Tab 3: Messages */}
-          <button
-            onClick={() => handleTabChange('messages')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'messages'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <Send className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਤੇ ਬ੍ਰੌਡਕਾਸਟ' : 'Messages & Broadcasts'}</span>
-          </button>
 
           {/* Tab 3: Feedback */}
           <button
@@ -704,30 +657,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           </Card>
 
           {/* Core Channels Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Quick Action Channel: Broadcasts */}
-            <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Send className="w-4 h-4 text-indigo-600" />
-                  {isPunjabi ? 'ਮੈਸੇਜਿੰਗ ਅਤੇ ਬ੍ਰੌਡਕਾਸਟ' : 'Broadcast Center'}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Instant SMS notifications, fee alerts, and holiday greetings.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 rounded-xl border border-indigo-100 dark:border-indigo-900/40 text-xs text-indigo-900 dark:text-indigo-300">
-                  Ready to send fee reminders, attendance SMS, and circular announcements.
-                </div>
-                <Button
-                  onClick={() => handleTabChange('messages')}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-9 rounded-xl"
-                >
-                  Open Messaging Terminal
-                </Button>
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             {/* Quick Action Channel: Feedback & Grievances */}
             <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
@@ -778,15 +708,6 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             </Card>
           </div>
         </div>
-      )}
-
-      {/* TAB 2: MESSAGING (SMS / EMAIL / WHATSAPP / BROADCASTS) */}
-      {activeTab === 'messages' && (
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardContent className="p-4 sm:p-6">
-            <MessagingHub />
-          </CardContent>
-        </Card>
       )}
 
       {/* TAB 3: FEEDBACK & GRIEVANCES */}

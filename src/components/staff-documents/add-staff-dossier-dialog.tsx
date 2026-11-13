@@ -60,27 +60,10 @@ import { DesignationSelect } from '@/components/common/designation-select';
 import { ContractTypeSelect } from '@/components/common/contract-type-select';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { calculate89DayEndDate } from '@/lib/eighty-nine-days';
+import { DEFAULT_ACADEMIC_SUBJECTS } from '@/lib/academic-subjects';
+import { useAuth } from '@/firebase/provider';
 import type { Employee, VanDetail } from '@/lib/types';
 import Image from 'next/image';
-
-const SUBJECT_OPTIONS = [
-  'English',
-  'Punjabi',
-  'Hindi',
-  'Mathematics',
-  'Science',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'Environmental Science',
-  'Computer Science',
-  'Social Science',
-  'History',
-  'Physical Education',
-  'Music',
-  'Art',
-  'Other',
-];
 
 const COMMON_SCHOOL_DESIGNATIONS = [
   'Principal',
@@ -126,12 +109,40 @@ interface AddStaffDossierDialogProps {
 }
 
 export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSelfService = false }: AddStaffDossierDialogProps) {
-  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles, parties } = useData();
+  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles, parties, currentUser, currentUserProfile, currentBranchId } = useData();
+  const auth = useAuth();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = React.useState(false);
+  const [academicSubjectOptions, setAcademicSubjectOptions] = React.useState<string[]>(DEFAULT_ACADEMIC_SUBJECTS.map(subject => subject.name));
+  const [isLoadingAcademicSubjects, setIsLoadingAcademicSubjects] = React.useState(false);
+  const subjectBranchId = currentBranchId || currentUserProfile?.branchId || 'main_branch';
+
+  React.useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const loadSubjects = async () => {
+      setIsLoadingAcademicSubjects(true);
+      try {
+        const token = await (auth?.currentUser || currentUser)?.getIdToken?.();
+        const response = await fetch(`/api/academics/records?module=subjects&branchId=${encodeURIComponent(subjectBranchId)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load ERP academic subjects.');
+        const names: string[] = [...new Set<string>((data.records || []).filter((subject: any) => subject.isActive !== false).map((subject: any) => String(subject.name || '').trim()).filter(Boolean))];
+        if (!cancelled) setAcademicSubjectOptions(names.length ? names : DEFAULT_ACADEMIC_SUBJECTS.map(subject => subject.name));
+      } catch (error) {
+        console.warn('Using the shared academic subject defaults:', error);
+      } finally {
+        if (!cancelled) setIsLoadingAcademicSubjects(false);
+      }
+    };
+    void loadSubjects();
+    return () => { cancelled = true; };
+  }, [open, subjectBranchId, auth, currentUser]);
 
   // Photo state
   const [photoUrl, setPhotoUrl] = React.useState<string>('');
@@ -181,6 +192,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     officialEmail: '',
     currentAddress: '',
     permanentAddress: '',
+    emergencyContact: '',
+    emergencyPhone: '',
 
     // Identity Details
     aadhaarNumber: '',
@@ -198,6 +211,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     contractEndDate: calculate89DayEndDate(new Date()),
     employmentNature: 'Permanent' as 'Permanent' | 'Probation' | 'Temporary' | 'Contractual' | 'Tenure',
     joiningDate: new Date().toISOString().split('T')[0],
+    confirmationDate: '',
+    retirementDate: '',
+    appointmentOrderNo: '',
+    appointmentOrderDate: '',
+    department: '',
     schoolDesignation: '',
     customDesignation: '',
     subjects: [] as string[],
@@ -221,6 +239,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     groupId: 'none',
     shiftId: 'none',
     salaryStructureId: 'none',
+    salaryStructureEffectiveDate: '',
     calculationSource: 'Basic Salary' as 'Basic Salary' | 'Daily Wage' | 'Monthly Rent' | 'Gross Salary' | 'Part-time',
     contractorId: 'none',
     amount: 0,
@@ -288,6 +307,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       officialEmail: emp.officialEmail || '',
       currentAddress: emp.currentAddress || '',
       permanentAddress: emp.permanentAddress || '',
+      emergencyContact: emp.emergencyContact || '',
+      emergencyPhone: emp.emergencyPhone || '',
 
       aadhaarNumber: emp.aadhaarNumber || '',
       panNumber: emp.panNumber || '',
@@ -301,6 +322,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       contractEndDate: emp.contractEndDate ? emp.contractEndDate.split('T')[0] : '',
       employmentNature: emp.employmentNature || 'Permanent',
       joiningDate: emp.joiningDate ? emp.joiningDate.split('T')[0] : (emp.appointmentDate ? emp.appointmentDate.split('T')[0] : ''),
+      confirmationDate: emp.confirmationDate ? emp.confirmationDate.split('T')[0] : '',
+      retirementDate: emp.retirementDate ? emp.retirementDate.split('T')[0] : '',
+      appointmentOrderNo: emp.appointmentOrderNo || '',
+      appointmentOrderDate: emp.appointmentOrderDate ? emp.appointmentOrderDate.split('T')[0] : '',
+      department: emp.department || '',
       schoolDesignation: emp.designation || '',
       customDesignation: '',
       subjects: Array.isArray(emp.subjects) ? emp.subjects : [],
@@ -321,6 +347,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       groupId: emp.groupId || 'none',
       shiftId: emp.shiftId || 'none',
       salaryStructureId: emp.salaryStructureId || 'none',
+      salaryStructureEffectiveDate: emp.salaryStructureEffectiveDate ? emp.salaryStructureEffectiveDate.split('T')[0] : '',
       calculationSource: (emp.calculationSource as any) || 'Basic Salary',
       contractorId: emp.contractorId || 'none',
       amount: emp.amount || 0,
@@ -379,6 +406,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
           officialEmail: '',
           currentAddress: '',
           permanentAddress: '',
+          emergencyContact: '',
+          emergencyPhone: '',
 
           aadhaarNumber: '',
           panNumber: '',
@@ -389,6 +418,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
           contractEndDate: calculate89DayEndDate(new Date()),
           employmentNature: 'Permanent',
           joiningDate: new Date().toISOString().split('T')[0],
+          confirmationDate: '',
+          retirementDate: '',
+          appointmentOrderNo: '',
+          appointmentOrderDate: '',
+          department: '',
           schoolDesignation: '',
           customDesignation: '',
           subjects: [],
@@ -409,6 +443,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
           groupId: 'none',
           shiftId: 'none',
           salaryStructureId: 'none',
+          salaryStructureEffectiveDate: '',
           calculationSource: 'Basic Salary',
           amount: 0,
           payScaleName: '',
@@ -462,6 +497,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         officialEmail: '',
         currentAddress: '',
         permanentAddress: '',
+        emergencyContact: '',
+        emergencyPhone: '',
 
         aadhaarNumber: '',
         panNumber: '',
@@ -472,6 +509,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         contractEndDate: calculate89DayEndDate(new Date()),
         employmentNature: 'Permanent',
         joiningDate: new Date().toISOString().split('T')[0],
+        confirmationDate: '',
+        retirementDate: '',
+        appointmentOrderNo: '',
+        appointmentOrderDate: '',
+        department: '',
         schoolDesignation: '',
         customDesignation: '',
         subjects: [],
@@ -492,6 +534,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         groupId: 'none',
         shiftId: 'none',
         salaryStructureId: 'none',
+        salaryStructureEffectiveDate: '',
         calculationSource: 'Basic Salary',
         amount: 0,
         payScaleName: '',
@@ -662,6 +705,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         officialEmail: formData.officialEmail.trim() || undefined,
         currentAddress: formData.currentAddress.trim() || undefined,
         permanentAddress: formData.permanentAddress.trim() || undefined,
+        emergencyContact: formData.emergencyContact.trim() || undefined,
+        emergencyPhone: formData.emergencyPhone.trim() || undefined,
 
         aadhaarNumber: formData.aadhaarNumber.trim() || undefined,
         panNumber: formData.panNumber.trim() ? formData.panNumber.trim().toUpperCase() : undefined,
@@ -680,8 +725,13 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         contractEndDate: formData.contractEndDate ? new Date(formData.contractEndDate).toISOString() : undefined,
         employmentNature: formData.employmentNature,
         joiningDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : undefined,
+        confirmationDate: formData.confirmationDate ? new Date(formData.confirmationDate).toISOString() : undefined,
+        retirementDate: formData.retirementDate ? new Date(formData.retirementDate).toISOString() : undefined,
+        appointmentOrderNo: formData.appointmentOrderNo.trim() || undefined,
+        appointmentOrderDate: formData.appointmentOrderDate ? new Date(formData.appointmentOrderDate).toISOString() : undefined,
         appointmentDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : (matchedEmp?.appointmentDate || undefined),
         designation: finalDesignation,
+        department: formData.department.trim() || undefined,
         subjects: formData.facultyType === 'Teaching' ? formData.subjects : [],
         primarySubject: formData.facultyType === 'Teaching' ? (formData.primarySubject || (formData.subjects[0] || undefined)) : undefined,
 
@@ -708,6 +758,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         groupId: formData.groupId !== 'none' ? formData.groupId : (matchedEmp?.groupId || undefined),
         shiftId: formData.shiftId !== 'none' ? formData.shiftId : (matchedEmp?.shiftId || undefined),
         salaryStructureId: formData.salaryStructureId !== 'none' ? formData.salaryStructureId : (matchedEmp?.salaryStructureId || undefined),
+        salaryStructureEffectiveDate: formData.salaryStructureEffectiveDate ? new Date(formData.salaryStructureEffectiveDate).toISOString() : matchedEmp?.salaryStructureEffectiveDate,
         biometricId: formData.biometricId.trim() || matchedEmp?.biometricId || undefined,
         accountNumber: formData.accountNumber.trim() || matchedEmp?.accountNumber || undefined,
         ifscCode: formData.ifscCode.trim() || matchedEmp?.ifscCode || undefined,
@@ -893,6 +944,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               officialEmail: '',
                               currentAddress: '',
                               permanentAddress: '',
+                              emergencyContact: '',
+                              emergencyPhone: '',
                               aadhaarNumber: '',
                               panNumber: '',
                               facultyType: 'Teaching',
@@ -901,6 +954,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               contractEndDate: calculate89DayEndDate(new Date()),
                               employmentNature: 'Permanent',
                               joiningDate: new Date().toISOString().split('T')[0],
+                              confirmationDate: '',
+                              retirementDate: '',
+                              appointmentOrderNo: '',
+                              appointmentOrderDate: '',
+                              department: '',
                               schoolDesignation: '',
                               customDesignation: '',
                               subjects: [],
@@ -918,6 +976,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               groupId: 'none',
                               shiftId: 'none',
                               salaryStructureId: 'none',
+                              salaryStructureEffectiveDate: '',
                               calculationSource: 'Basic Salary',
                               amount: 0,
                               payScaleName: '',
@@ -1421,6 +1480,14 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                       className="rounded-2xl bg-slate-50 dark:bg-slate-800 resize-none font-medium text-xs"
                     />
                   </div>
+
+                  <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-rose-100 bg-rose-50/60 p-4 dark:border-rose-900/50 dark:bg-rose-950/20">
+                    <div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-rose-800 dark:text-rose-200"><AlertTriangle className="h-4 w-4" /> Emergency contact for attendance &amp; safety</div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground">Emergency Contact Name</Label><Input value={formData.emergencyContact} onChange={e => setFormData({ ...formData, emergencyContact: e.target.value })} placeholder="Family member or alternate contact" className="h-11 rounded-xl bg-white dark:bg-slate-900" /></div>
+                      <div className="space-y-1.5"><Label className="text-[10px] font-black uppercase text-muted-foreground">Emergency Phone</Label><Input type="tel" value={formData.emergencyPhone} onChange={e => setFormData({ ...formData, emergencyPhone: e.target.value })} placeholder="Contact number" className="h-11 rounded-xl bg-white dark:bg-slate-900" /></div>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -1618,6 +1685,31 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                   </div>
 
                   <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Department / ERP Cost Centre</Label>
+                    <Input value={formData.department} onChange={e => setFormData({ ...formData, department: e.target.value })} placeholder="e.g. Accounts, Academics, Transport" className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Confirmation Date</Label>
+                    <Input type="date" value={formData.confirmationDate} onChange={e => setFormData({ ...formData, confirmationDate: e.target.value })} className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Retirement Date</Label>
+                    <Input type="date" value={formData.retirementDate} onChange={e => setFormData({ ...formData, retirementDate: e.target.value })} className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Appointment Order No.</Label>
+                    <Input value={formData.appointmentOrderNo} onChange={e => setFormData({ ...formData, appointmentOrderNo: e.target.value })} placeholder="Official order reference" className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-mono font-bold" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Appointment Order Date</Label>
+                    <Input type="date" value={formData.appointmentOrderDate} onChange={e => setFormData({ ...formData, appointmentOrderDate: e.target.value })} className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold" />
+                  </div>
+
+                  <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-indigo-700">
                       Lifecycle Status <span className="text-destructive">*</span>
                     </Label>
@@ -1773,12 +1865,12 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                           Subjects <span className="text-destructive">*</span>
                         </Label>
                         <span className="text-[10px] text-muted-foreground font-semibold">
-                          Select all subjects assigned to this teaching faculty member ({formData.subjects.length} selected)
+                          Select subjects from the branch academic registry ({formData.subjects.length} selected)
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/50 border">
-                        {SUBJECT_OPTIONS.map((sub) => {
+                        {[...new Set([...academicSubjectOptions, ...formData.subjects])].map((sub) => {
                           const isSelected = formData.subjects.includes(sub);
                           return (
                             <label
@@ -1799,6 +1891,9 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                           );
                         })}
                       </div>
+                      <p className="text-[10px] text-muted-foreground">
+                        {isLoadingAcademicSubjects ? 'Loading subjects from Academics…' : 'Subjects are shared with Academics → Subject Registry for this branch.'}
+                      </p>
                     </div>
 
                     {/* Primary Subject Selection */}
@@ -2106,6 +2201,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Salary Structure Effective From</Label>
+                    <Input type="date" disabled={isSelfService} value={formData.salaryStructureEffectiveDate} onChange={e => setFormData({ ...formData, salaryStructureEffectiveDate: e.target.value })} className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold" />
                   </div>
 
                   <div className="space-y-1.5">

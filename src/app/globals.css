@@ -282,13 +282,7 @@
       overflow: visible !important;
       max-height: none !important;
     }
-    .print-signature-footer {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-      margin-top: 3.5rem !important;
-      padding-top: 1.5rem !important;
-      width: 100% !important;
-    }
+
   }
 }
 
@@ -331,22 +325,10 @@
    runs the application in full screen, that cap is removed so the data-dense
    grids use the entire panel edge-to-edge.
 
-   Three independent activation paths are supported:
-     1. Browser / DOM full screen (web deployment + header maximize button)
-        -> native :fullscreen pseudo-class
-     2. Native OS full screen inside the desktop app (F11, View menu, or the
-        automatic "full screen for app functions" launch behaviour)
-        -> <html data-sgpc-fullscreen="1"> injected by the Electron main process
-     3. In-app Immersive / "Slide Full Screen" mode (header button, user menu,
-        Alt+F, or the desktop engine) -> <html data-sgpc-immersive="1"> set by
-        ImmersiveModeProvider. Unlike 1 & 2 this hides the sidebar + header
-        chrome and applies to every slide/module at once.
-   Pressing Esc / F11 (or the floating Exit Full Screen button) restores the
-   capped layout on every platform.
+   Browser full screen expands the dashboard content to the full viewport.
    ============================================================================ */
 html:fullscreen,
-html:-webkit-full-screen,
-html[data-sgpc-fullscreen='1'] {
+html:-webkit-full-screen {
   width: 100vw;
   height: 100vh;
   /* Avoid the default black letterbox behind a full-screen document */
@@ -364,11 +346,9 @@ html[data-sgpc-fullscreen='1'] {
 
 :fullscreen .app-content-shell,
 :-webkit-full-screen .app-content-shell,
-html[data-sgpc-fullscreen='1'] .app-content-shell,
 html[data-sgpc-immersive='1'] .app-content-shell,
 :fullscreen .app-content-shell > div,
 :-webkit-full-screen .app-content-shell > div,
-html[data-sgpc-fullscreen='1'] .app-content-shell > div,
 html[data-sgpc-immersive='1'] .app-content-shell > div {
   max-width: none !important;
   width: 100% !important;
@@ -380,11 +360,9 @@ html[data-sgpc-immersive='1'] .app-content-shell > div {
 @media (min-width: 1536px) {
   :fullscreen .app-content-shell,
   :-webkit-full-screen .app-content-shell,
-  html[data-sgpc-fullscreen='1'] .app-content-shell,
   html[data-sgpc-immersive='1'] .app-content-shell,
   :fullscreen .app-content-shell > div,
   :-webkit-full-screen .app-content-shell > div,
-  html[data-sgpc-fullscreen='1'] .app-content-shell > div,
   html[data-sgpc-immersive='1'] .app-content-shell > div {
     padding-left: 2rem !important;
     padding-right: 2rem !important;

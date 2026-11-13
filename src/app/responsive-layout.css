@@ -1,6 +1,6 @@
 /*
  * SGPC Ledger — responsive layout layer
- * Shared viewport, content, form, table and dialog safeguards for web, PWA and Electron.
+ * Shared viewport, content, form, table and dialog safeguards for web and PWA.
  * Keep module-specific layouts intact; this layer only removes common overflow constraints.
  */
 :root {

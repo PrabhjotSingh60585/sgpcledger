@@ -190,17 +190,25 @@ export function StudentManagementHub() {
       );
     }
     return list.sort((a, b) => {
-      const classA = classFees?.find(item => item.id === a.classId)?.name || a.className || '';
-      const classB = classFees?.find(item => item.id === b.classId)?.name || b.className || '';
+      const itemA = classFees?.find(item => item.id === a.classId);
+      const itemB = classFees?.find(item => item.id === b.classId);
+      const srA = itemA?.srNo ?? 9999;
+      const srB = itemB?.srNo ?? 9999;
+      if (srA !== srB) return srA - srB;
+      const classA = itemA?.name || a.className || '';
+      const classB = itemB?.name || b.className || '';
       return classA.localeCompare(classB, undefined, { numeric: true, sensitivity: 'base' })
         || String(a.section || 'A').localeCompare(String(b.section || 'A'), undefined, { numeric: true, sensitivity: 'base' })
         || String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
     });
   }, [students, classFees, searchQuery, selectedClassId, selectedSection, selectedStudentType, selectedStatus, isAdmin, isBranch, staffInChargeClassIds]);
 
-  const sortedClasses = React.useMemo(() => [...(classFees || [])].sort((a, b) =>
-    String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })
-  ), [classFees]);
+  const sortedClasses = React.useMemo(() => [...(classFees || [])].sort((a, b) => {
+    const srA = a.srNo ?? 9999;
+    const srB = b.srNo ?? 9999;
+    if (srA !== srB) return srA - srB;
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+  }), [classFees]);
 
   const availableSections = React.useMemo(() => {
     const roster = (students || []).filter(student => selectedClassId === 'all' || student.classId === selectedClassId);
@@ -914,7 +922,7 @@ export function StudentManagementHub() {
                   <Input value={accessCodeSearch} onChange={event => setAccessCodeSearch(event.target.value)} placeholder="Search registered students..." className="rounded-xl" />
                   <Select value={accessCodeClassFilter} onValueChange={setAccessCodeClassFilter}>
                     <SelectTrigger className="rounded-xl"><SelectValue placeholder="Filter by class" /></SelectTrigger>
-                    <SelectContent><SelectItem value="all">All classes</SelectItem>{(classFees || []).map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+                    <SelectContent><SelectItem value="all">All classes</SelectItem>{sortedClasses.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
                   </Select>
                   <Select value={accessCodeGroupFilter} onValueChange={setAccessCodeGroupFilter}>
                     <SelectTrigger className="rounded-xl"><SelectValue placeholder="Filter by section / group" /></SelectTrigger>

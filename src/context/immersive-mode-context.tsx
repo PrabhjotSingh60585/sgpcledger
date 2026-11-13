@@ -14,13 +14,11 @@ import React, { createContext, useContext, useEffect, useCallback, useState, Rea
  *   2. User menu -> Slide Full Screen
  *   3. Keyboard: Alt+F toggles, Esc exits (Esc is ignored while a dialog,
  *      dropdown or text field is focused so those keep their own behaviour)
- *   4. Desktop engine / native menu via window events
+ *   4. Shell integrations via window events
  *      'sgpc-immersive-toggle' | 'sgpc-immersive-enter' | 'sgpc-immersive-exit'
  *
  * The state is mirrored onto <html data-sgpc-immersive="1"> and broadcast as an
- * 'sgpc-immersive-change' DOM event, mirroring the existing
- * data-sgpc-fullscreen / 'sgpc-fullscreen-change' contract used by the Electron
- * engine and by the edge-to-edge rules in globals.css.
+ * 'sgpc-immersive-change' DOM event used by the edge-to-edge rules in globals.css.
  */
 export interface ImmersiveModeContextType {
   isImmersive: boolean;
@@ -75,7 +73,7 @@ export function ImmersiveModeProvider({ children }: { children: ReactNode }) {
     applyImmersiveMarker(false);
   }, []);
 
-  // Desktop engine / native menu bridge
+  // Shell integration bridge
   useEffect(() => {
     const handleToggle = () => toggleImmersive();
     const handleEnter = () => enterImmersive();

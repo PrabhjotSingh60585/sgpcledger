@@ -7,6 +7,8 @@
 
 **SGPC Ledger** is a multi-tenant, Chartered Accountant–grade institutional accounting and school management ERP developed for institutions governed by the **Shiromani Gurdwara Parbandhak Committee (S.G.P.C.)**.
 
+The current application target is the responsive web app and PWA. Android and desktop packaging have been removed while those clients are redesigned.
+
 The platform enforces the core principle:
 > **One business event → One controlled transaction → Multiple linked outcomes → One single source of truth.**
 
@@ -50,7 +52,6 @@ The platform enforces the core principle:
 | **Payment Gateway Webhooks** | Fee Collection | **Verified** | `src/app/api/coupi/webhook/`<br>`src/app/api/razorpay/verify/` | Server-side signature verification |
 | **Branch Scope & RBAC Migration** | Security & Auth | **Verified** | `scripts/migrate-rbac.js` | `scripts/rbac-migration.test.js` (4/4 pass) |
 | **Release & Security CI Gate** | DevOps / Quality | **Verified** | `.github/workflows/security-checks.yml` | Blocking CI passes (audit, tests, typecheck) |
-| **Android Keystore Protection** | Security / Mobile | **Verified** | `android/app/build.gradle`<br>`docs/security-keystore-rotation.md` | Secrets injected via CI; `.gitignore` enforced |
 | **Biometric Attendance** | ERP / HR | **Verified** | `src/app/api/biometric/sync/route.ts` | Biometric push endpoint & deduplication |
 | **Student Lifecycle & Enrolment** | ERP / Academics | **Verified** | `src/app/dashboard/student/` | Student CRUD, sibling links, fee structures |
 | **Bank Reconciliation (BRS)** | Accounting | **Partial** | `src/app/dashboard/banking/reconciliation/` | UI auto-matching active; server lock pending |
@@ -92,7 +93,6 @@ npm run build
 
 - [Branch Workflow & Integration Register](file:///c:/sgpcledger-main/docs/BRANCH_WORKFLOW_INTEGRATION_REGISTER.md): Exhaustive operational contracts and state transitions.
 - [Biometric Attendance Beginner Setup Guide](docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md): Step-by-step instructions for all seven attendance setup methods, including Realtime FK Server limitations.
-- [Security Keystore Rotation Guide](file:///c:/sgpcledger-main/docs/security-keystore-rotation.md): Android release key handling and secrets isolation.
 - [Auditor Control Centre Architecture](file:///c:/sgpcledger-main/docs/AUDITOR_CONTROL_CENTRE_IMPLEMENTATION.md): Central audit workflows and voucher controls.
 - [Secretary Education Oversight](file:///c:/sgpcledger-main/docs/SECRETARY_EDUCATION_OVERSIGHT_EXTENSION.md): High-value approval thresholds (>₹5,000) and sanctions.
 

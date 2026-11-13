@@ -110,7 +110,7 @@ export function BankEmailReconciliationDesk() {
         toast({
           variant: 'destructive',
           title: 'Sync Warning',
-          description: data.message || 'Could not scan Gmail.',
+          description: data.message || data.error || 'Could not scan Gmail.',
         });
       }
     } catch (err: any) {

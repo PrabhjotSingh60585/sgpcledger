@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
+import { scanBillImage } from '@/lib/ai/document-scan';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -110,11 +111,36 @@ export function ClearAdvanceBillDialog({
     }
   }, [open, outstandingAmount, form]);
 
+  // AI pass: read the attached vendor bill and pre-fill the settlement form.
+  const applyAiBillPrefill = async (image: File) => {
+    try {
+      const { bill, providerUsed } = await scanBillImage(image, { branchCode: currentBranchId || 'HQ' });
+
+      if (bill.invoiceNumber) form.setValue('billInvoiceNumber', bill.invoiceNumber, { shouldDirty: true, shouldValidate: true });
+      if (bill.invoiceDate) form.setValue('billDate', bill.invoiceDate, { shouldDirty: true, shouldValidate: true });
+      if (bill.totalAmount > 0) {
+        form.setValue('billAmount', Math.min(bill.totalAmount, outstandingAmount), { shouldDirty: true, shouldValidate: true });
+      }
+      if (bill.narration) form.setValue('description', bill.narration, { shouldDirty: true, shouldValidate: true });
+
+      toast({
+        title: '🤖 AI bill pre-fill',
+        description: `${providerUsed} · ${bill.confidence}% confidence. Amount is capped at the outstanding advance — verify it against the bill.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this bill.',
+      });
+    }
+  };
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
 
-    Array.from(files).forEach((file) => {
+    Array.from(files).forEach((file, index) => {
       if (file.size > 5 * 1024 * 1024) {
         toast({
           variant: 'destructive',
@@ -135,6 +161,9 @@ export function ClearAdvanceBillDialog({
             fileName: file.name,
           },
         ]);
+        if (index === 0 && file.type.startsWith('image/')) {
+          void applyAiBillPrefill(file);
+        }
       };
       reader.readAsDataURL(file);
     });

@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   TrendingUp,
   FileSpreadsheet,
+  Wifi,
   Wallet,
   Scale,
   RefreshCw,
@@ -50,9 +51,12 @@ import {
   Sparkles,
   Mail,
   Cpu,
+  Lock,
+  Unlock,
+  Trash2,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
-import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
@@ -68,8 +72,10 @@ import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
+import { ErpTallyVisibilityControl } from '@/components/accounts/erp-tally-visibility-control';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
+import { TallyLiveGatewayTab } from '@/components/accounts/tally-live-gateway-tab';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
@@ -102,6 +108,7 @@ export type AccountsActiveTab =
   | 'journal_ledger'
   | 'chart_of_accounts'
   | 'tally_reconciliation'
+  | 'tally_gateway'
   | 'reconciliation'
   | 'brs'
   | 'cheque_register'
@@ -141,6 +148,7 @@ export default function AccountsHubPage() {
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
   const [tallyImportsEnabled, setTallyImportsEnabled] = useState(true);
+  const [erpDataVisible, setErpDataVisible] = useState(true);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
@@ -198,21 +206,25 @@ export default function AccountsHubPage() {
     }> = [];
 
     // Filter server journals by current branch if set
-    const relevantJournals = effectiveActiveBranchId
+    const relevantJournals = (effectiveActiveBranchId
       ? (serverJournals || []).filter((j: any) => j.branchId === effectiveActiveBranchId)
-      : (serverJournals || []);
+      : (serverJournals || [])
+    ).filter((j: any) => j?.demoRecord !== true && j?.demoAccount !== true && !String(j?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExceptions = effectiveActiveBranchId
+    const relevantExceptions = (effectiveActiveBranchId
       ? (postingExceptions || []).filter((ex: any) => ex.branchId === effectiveActiveBranchId)
-      : (postingExceptions || []);
+      : (postingExceptions || [])
+    ).filter((ex: any) => ex?.demoRecord !== true && ex?.demoAccount !== true && !String(ex?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantAdvances = effectiveActiveBranchId
+    const relevantAdvances = (effectiveActiveBranchId
       ? (advances || []).filter((a: any) => a.branchId === effectiveActiveBranchId)
-      : (advances || []);
+      : (advances || [])
+    ).filter((a: any) => a?.demoRecord !== true && a?.demoAccount !== true && !String(a?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
-    const relevantExpenses = effectiveActiveBranchId
+    const relevantExpenses = (effectiveActiveBranchId
       ? (expenses || []).filter((e: any) => e.branchId === effectiveActiveBranchId)
-      : (expenses || []);
+      : (expenses || [])
+    ).filter((e: any) => e?.demoRecord !== true && e?.demoAccount !== true && !String(e?.branchCode || '').toUpperCase().startsWith('DEMO-'));
 
     // A. Posting Exceptions
     relevantExceptions.forEach((ex: any) => {
@@ -375,7 +387,8 @@ export default function AccountsHubPage() {
   const [transactionModeFilter, setTransactionModeFilter] = useState<'ALL' | 'Cash' | 'Bank Transfer' | 'Cheque' | 'UPI'>('ALL');
 
   // Tally & BRS Subtab state
-  const [reconciliationSubtab, setReconciliationSubtab] = useState<'tally' | 'brs' | 'cheques' | 'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
+  const [reconciliationSubtab, setReconciliationSubtab] = useState<'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
+  const [tallyFlowStep, setTallyFlowStep] = useState<1 | 2 | 3 | 4>(1);
   const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
@@ -459,7 +472,7 @@ export default function AccountsHubPage() {
       const docs: ServerJournal[] = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as any),
-      })).filter((entry) => entry.status === 'posted' && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005);
+      })).filter((entry) => entry.status === 'posted' && entry.totalDebit > 0 && Math.abs(entry.totalDebit - entry.totalCredit) < 0.005 && entry?.demoRecord !== true && entry?.demoAccount !== true && !String(entry?.branchCode || '').toUpperCase().startsWith('DEMO-'));
       setServerJournals(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore journal listener failed:', err));
 
@@ -471,7 +484,7 @@ export default function AccountsHubPage() {
       const docs = snapshot.docs.map((d) => ({
         id: d.id,
         ...(d.data() as any),
-      }));
+      })).filter((entry: any) => entry?.demoRecord !== true && entry?.demoAccount !== true && !String(entry?.branchCode || '').toUpperCase().startsWith('DEMO-'));
       setPostingExceptions(docs);
     }, (err) => console.warn('[Accounts Hub] Firestore exceptions listener failed:', err));
 
@@ -617,10 +630,10 @@ export default function AccountsHubPage() {
     },
     {
       id: 'tally_gateway_action',
-      title: 'TallyPrime Live Gateway',
+      title: 'Tally Import & Sync',
       punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
-      description: '1-click XML & Excel import from TallyPrime or Tally.ERP 9 via Port 9000, importing Day Book, Vouchers, and Chart of Accounts.',
-      actionLabel: 'Launch Tally Gateway',
+      description: 'One stepped workflow: connect to TallyPrime, pull or push, import XML/Excel/backup, reconcile ledgers and review batches.',
+      actionLabel: 'Open Tally Import & Sync',
       icon: FileSpreadsheet,
       accent: 'orange',
       badge: `${tallyBatches.length} Batches Synced`,
@@ -812,6 +825,7 @@ export default function AccountsHubPage() {
 
       {/* TAB 1: EXECUTIVE FINANCIAL COMMAND CENTRE */}
       {(activeTab === 'dashboard' || activeTab === 'overview') && (
+        erpDataVisible ? (
         <AccountManagementDashboard
           accounts={accounts}
           dayBook={dayBook}
@@ -843,6 +857,42 @@ export default function AccountsHubPage() {
           }}
           onRefreshData={loadLocalData}
         />
+        ) : (
+          <Card className="border-orange-200 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-orange-600" /> Tally-Imported Accounting View</CardTitle>
+              <CardDescription>ERP-generated dashboard data is hidden. This view contains only locally tracked Tally-imported accounting entries.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {(() => {
+                const activeBatchIds = new Set(tallyBatches.filter(batch => batch.status !== 'Rolled Back').map(batch => batch.id));
+                const tallyRows = dayBook.filter(entry => activeBatchIds.has(entry.sourceId || ''));
+                const tallyJournals = vouchers.filter(voucher => [...activeBatchIds].some(id => voucher.id.includes(id)));
+                const total = tallyRows.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+                return (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Active Tally batches</p><p className="text-2xl font-black">{activeBatchIds.size}</p></div>
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Imported Day Book rows</p><p className="text-2xl font-black">{tallyRows.length}</p></div>
+                      <div className="rounded-xl border bg-slate-50 p-4"><p className="text-xs text-muted-foreground">Imported Journal Vouchers</p><p className="text-2xl font-black">{tallyJournals.length}</p></div>
+                    </div>
+                    <p className="text-sm font-bold">Tally Day Book total: {inr(total)}</p>
+                    <div className="max-h-[420px] overflow-auto rounded-xl border">
+                      <table className="w-full text-xs">
+                        <thead className="sticky top-0 bg-slate-100"><tr><th className="p-3 text-left">Date</th><th className="p-3 text-left">Voucher</th><th className="p-3 text-left">Particulars</th><th className="p-3 text-right">Amount</th><th className="p-3 text-left">Batch</th></tr></thead>
+                        <tbody className="divide-y">
+                          {tallyRows.map(entry => <tr key={entry.id}><td className="p-3">{entry.date}</td><td className="p-3 font-mono">{entry.voucherNumber}</td><td className="p-3">{entry.particulars}</td><td className="p-3 text-right">{inr(Number(entry.amount) || 0)}</td><td className="p-3">{entry.sourceId}</td></tr>)}
+                          {!tallyRows.length && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No active Tally-imported rows are available in this browser's local accounting store.</td></tr>}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Tally-only view is based on active import batch identifiers. It does not delete ERP records or alter source transactions.</p>
+                  </>
+                );
+              })()}
+            </CardContent>
+          </Card>
+        )
       )}
 
       {/* LEGACY DASHBOARD PANELS (INTERNAL BACKUP) */}
@@ -1225,10 +1275,7 @@ export default function AccountsHubPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setActiveTab('tally_reconciliation');
-                    setReconciliationSubtab('brs');
-                  }}
+                  onClick={() => setActiveTab('brs')}
                   className="h-9 px-3 rounded-xl text-xs font-bold border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 shadow-xs flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -1360,12 +1407,77 @@ export default function AccountsHubPage() {
                 </div>
               </div>
 
-              <Link href="/dashboard/accounts/journal-vouchers">
-                <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center gap-1.5">
-                  <Plus className="h-4 w-4" />
-                  <span>Create Journal Voucher</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const mutableVouchers = vouchers.filter(v => !String(v.id).startsWith('server-jv:'));
+                    if (mutableVouchers.length === 0) {
+                      toast({ title: 'No Local Vouchers', description: 'No local journal vouchers to lock.' });
+                      return;
+                    }
+                    const updated = vouchers.map(v => String(v.id).startsWith('server-jv:') ? v : { ...v, isLocked: true, lockedAt: new Date().toISOString() });
+                    saveStoredJournalVouchers(updated);
+                    setVouchers(updated);
+                    toast({ title: 'All Vouchers Locked 🔒', description: `Locked ${mutableVouchers.length} local vouchers against modification.` });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Lock All</span>
                 </Button>
-              </Link>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const updated = vouchers.map(v => String(v.id).startsWith('server-jv:') ? v : { ...v, isLocked: false, lockedAt: undefined, lockedBy: undefined });
+                    saveStoredJournalVouchers(updated);
+                    setVouchers(updated);
+                    toast({ title: 'All Vouchers Unlocked 🔓', description: 'All editable journal vouchers have been unlocked.' });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-slate-300 text-slate-700 bg-white hover:bg-slate-100 flex items-center gap-1.5"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>Unlock All</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const deletable = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked);
+                    const lockedCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && v.isLocked).length;
+                    if (deletable.length === 0) {
+                      toast({
+                        variant: 'destructive',
+                        title: 'Cannot Delete',
+                        description: lockedCount > 0 ? `All ${lockedCount} vouchers are locked. Unlock them first.` : 'No editable journal vouchers to delete.',
+                      });
+                      return;
+                    }
+                    if (!confirm(`Delete ${deletable.length} unlocked journal vouchers? ${lockedCount > 0 ? `(${lockedCount} locked vouchers will remain safely preserved).` : ''}`)) {
+                      return;
+                    }
+                    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked);
+                    saveStoredJournalVouchers(remaining);
+                    setVouchers(remaining);
+                    toast({ title: 'Vouchers Deleted', description: `Successfully deleted ${deletable.length} unlocked voucher(s).` });
+                  }}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete All (Unlocked)</span>
+                </Button>
+
+                <Link href="/dashboard/accounts/journal-vouchers">
+                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center gap-1.5">
+                    <Plus className="h-4 w-4" />
+                    <span>Create / Manage Vouchers</span>
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
 
             <CardContent className="p-4">
@@ -1379,6 +1491,7 @@ export default function AccountsHubPage() {
                       <th className="p-3 text-left">Status</th>
                       <th className="p-3 text-right">Debit (₹)</th>
                       <th className="p-3 text-right">Credit (₹)</th>
+                      <th className="p-3 text-center w-28">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -1395,27 +1508,88 @@ export default function AccountsHubPage() {
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalDebit)}</td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(j.totalCredit)}</td>
+                        <td className="p-3 text-center">
+                          <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-500 border-slate-200">
+                            Server Sync
+                          </Badge>
+                        </td>
                       </tr>
                     ))}
                     {/* Local vouchers */}
-                    {vouchers.slice(0, 10).map((v) => (
+                    {vouchers.map((v) => (
                       <tr key={v.id} className="hover:bg-slate-50">
                         <td className="p-3 font-mono text-slate-600">{v.date}</td>
-                        <td className="p-3 font-mono font-bold text-slate-900">{v.voucherNumber}</td>
+                        <td className="p-3 font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                          {v.voucherNumber}
+                          {v.isLocked && <Lock className="h-3 w-3 text-amber-600" title="Locked" />}
+                        </td>
                         <td className="p-3 font-medium text-slate-800 truncate max-w-sm">{v.narration}</td>
                         <td className="p-3">
-                          <Badge variant="outline" className="text-[10px]">
-                            {v.status || 'Posted'}
-                          </Badge>
+                          <div className="flex items-center gap-1">
+                            <Badge variant="outline" className="text-[10px]">
+                              {v.status || 'Posted'}
+                            </Badge>
+                            {v.isLocked && (
+                              <Badge className="bg-amber-100 text-amber-800 border-none text-[9px] font-bold">
+                                Locked 🔒
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalDebit)}</td>
                         <td className="p-3 text-right font-mono font-bold text-slate-900">{inr(v.totalCredit)}</td>
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = vouchers.map(item => item.id === v.id ? { ...item, isLocked: !v.isLocked, lockedAt: !v.isLocked ? new Date().toISOString() : undefined } : item);
+                                saveStoredJournalVouchers(updated);
+                                setVouchers(updated);
+                                toast({
+                                  title: !v.isLocked ? 'Voucher Locked 🔒' : 'Voucher Unlocked 🔓',
+                                  description: `Voucher ${v.voucherNumber} has been ${!v.isLocked ? 'locked' : 'unlocked'}.`,
+                                });
+                              }}
+                              className={`p-1.5 rounded-lg transition-colors ${v.isLocked ? 'text-amber-700 hover:bg-amber-100' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                              title={v.isLocked ? 'Unlock voucher' : 'Lock voucher'}
+                            >
+                              {v.isLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (v.isLocked) {
+                                  toast({
+                                    variant: 'destructive',
+                                    title: 'Voucher Locked',
+                                    description: 'This voucher is locked. Unlock it before deleting.',
+                                  });
+                                  return;
+                                }
+                                if (!confirm(`Delete journal voucher ${v.voucherNumber}?`)) return;
+                                const updated = vouchers.filter(item => item.id !== v.id);
+                                saveStoredJournalVouchers(updated);
+                                setVouchers(updated);
+                                toast({
+                                  title: 'Voucher Deleted',
+                                  description: `Voucher ${v.voucherNumber} removed.`,
+                                });
+                              }}
+                              disabled={v.isLocked}
+                              className={`p-1.5 rounded-lg transition-colors ${v.isLocked ? 'text-slate-300 cursor-not-allowed' : 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'}`}
+                              title="Delete voucher"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                     {serverJournals.length === 0 && vouchers.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-muted-foreground font-bold">
-                          No journal vouchers recorded yet. Click &apos;Create Journal Voucher&apos; to begin.
+                        <td colSpan={7} className="p-8 text-center text-muted-foreground font-bold">
+                          No journal vouchers recorded yet. Click &apos;Create / Manage Vouchers&apos; to begin.
                         </td>
                       </tr>
                     )}
@@ -1558,204 +1732,231 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 6: TALLY SYNC & BANK RECONCILIATION */}
+      {/* TAB 6: TALLY IMPORT & SYNC — one stepped workflow */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
           <Card className="border-slate-200 shadow-sm">
-            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-bold">ERP / Tally data intake</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {tallyImportsEnabled
-                    ? 'ERP batches can be imported into Account Management.'
-                    : 'Incoming ERP batches are paused. Existing accounting records are unchanged.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className={`text-xs font-bold ${tallyImportsEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {tallyImportsEnabled ? 'Imports on' : 'Imports paused'}
-                </span>
-                <Switch
-                  checked={tallyImportsEnabled}
-                  aria-label="Allow ERP and Tally data imports into Account Management"
-                  onCheckedChange={(enabled) => {
-                    setTallyAccountingImportEnabled(enabled);
-                    setTallyImportsEnabled(enabled);
-                    toast({
-                      title: enabled ? 'ERP imports enabled' : 'ERP imports paused',
-                      description: enabled
-                        ? 'New Tally batches can be imported into Account Management.'
-                        : 'New Tally batches cannot be posted into Account Management until imports are re-enabled.',
-                    });
-                  }}
-                />
+            <CardContent className="p-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { step: 1 as const, label: 'Connect & Sync', hint: 'TallyPrime live gateway' },
+                  { step: 2 as const, label: 'Import Data', hint: 'XML, Excel or backup' },
+                  { step: 3 as const, label: 'Reconcile & Map', hint: 'Ledgers, mapping, exceptions' },
+                  { step: 4 as const, label: 'Review Batches', hint: 'History and rollback' },
+                ].map(item => (
+                  <button
+                    key={item.step}
+                    type="button"
+                    onClick={() => setTallyFlowStep(item.step)}
+                    className={`rounded-xl border p-3 text-left transition-all ${
+                      tallyFlowStep === item.step
+                        ? 'border-orange-400 bg-orange-50 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
+                      tallyFlowStep > item.step
+                        ? 'bg-emerald-600 text-white'
+                        : tallyFlowStep === item.step
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                    }`}>{tallyFlowStep > item.step ? '✓' : item.step}</span>
+                    <span className="mt-2 block text-xs font-black text-slate-900">{item.label}</span>
+                    <span className="block text-[10px] font-semibold text-slate-500">{item.hint}</span>
+                  </button>
+                ))}
               </div>
             </CardContent>
           </Card>
-          {/* Subtabs Pill Switcher */}
-          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('reconciliation_centre')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'reconciliation_centre'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Reconciliation Centre
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('tally')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'tally'
-                  ? 'bg-orange-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              TallyPrime Gateway
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('connectors')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              ERP / Tally Connectors
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('mapping')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'mapping'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              COA Mapping Matrix
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('exceptions')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'exceptions'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Exception Quarantine
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('brs')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'brs'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Bank Reconciliation (BRS)
-            </button>
-            <button
-              type="button"
-              onClick={() => setReconciliationSubtab('cheques')}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'cheques'
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              Cheque Register
-            </button>
-          </div>
 
-          {reconciliationSubtab === 'reconciliation_centre' && (
-            <FinancialReconciliationCentre />
-          )}
+          {tallyFlowStep === 1 && <TallyLiveGatewayTab />}
 
-          {reconciliationSubtab === 'connectors' && (
-            <ErpTallyConnectorWizard />
-          )}
-
-          {reconciliationSubtab === 'mapping' && (
-            <AccountMappingMatrix />
-          )}
-
-          {reconciliationSubtab === 'exceptions' && (
-            <CentralExceptionControlDesk />
-          )}
-
-          {reconciliationSubtab === 'tally' && (
-            <Card className="rounded-3xl border-orange-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader className="py-4 px-6 border-b border-orange-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-orange-50/50">
-                <div>
-                  <CardTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-                    <FileSpreadsheet className="h-5 w-5 text-orange-600" />
-                    <span>TallyPrime Live Gateway & Batch History</span>
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-600 mt-0.5">
-                    Synchronize XML and Excel files directly from TallyPrime or Tally.ERP 9.
-                  </CardDescription>
-                </div>
-
-                <Link href="/dashboard/accounts/tally-integration">
-                  <Button className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md flex items-center gap-1.5">
-                    <span>Launch Full Tally Importer</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              </CardHeader>
-
-              <CardContent className="p-6 space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Import Batches</span>
-                    <p className="text-2xl font-black text-slate-900 font-mono mt-1">{tallyBatches.length}</p>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
-                    <p className="text-2xl font-black text-emerald-700 font-mono mt-1">
-                      {tallyBatches.reduce((s, b) => s + (b.vouchers?.length || 0), 0)}
+          {tallyFlowStep === 2 && (
+            <div className="space-y-6">
+              <Card className="border-orange-200 shadow-sm">
+                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">Guided 5-step Tally import</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Upload a Tally XML export, Excel day book or backup, map ledgers, validate balances and post the batch.
                     </p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground">Gateway Port</span>
-                    <p className="text-2xl font-black text-orange-700 font-mono mt-1">9000 (HTTP)</p>
+                  <Link href="/dashboard/accounts/tally-integration">
+                    <Button className="h-10 rounded-xl bg-orange-600 px-5 text-xs font-black uppercase tracking-wider text-white hover:bg-orange-500">
+                      <FileSpreadsheet className="mr-2 h-4 w-4" /> Open Import Centre
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold">ERP / Tally data intake</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {tallyImportsEnabled
+                        ? 'ERP batches can be imported into Account Management.'
+                        : 'Incoming ERP batches are paused. Existing accounting records are unchanged.'}
+                    </p>
                   </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`text-xs font-bold ${tallyImportsEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {tallyImportsEnabled ? 'Imports on' : 'Imports paused'}
+                    </span>
+                    <Switch
+                      checked={tallyImportsEnabled}
+                      aria-label="Allow ERP and Tally data imports into Account Management"
+                      onCheckedChange={(enabled) => {
+                        setTallyAccountingImportEnabled(enabled);
+                        setTallyImportsEnabled(enabled);
+                        toast({
+                          title: enabled ? 'ERP imports enabled' : 'ERP imports paused',
+                          description: enabled
+                            ? 'New Tally batches can be imported into Account Management.'
+                            : 'New Tally batches cannot be posted into Account Management until imports are re-enabled.',
+                        });
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {tallyFlowStep === 3 && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('reconciliation_centre')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'reconciliation_centre'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  Reconciliation Centre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('connectors')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'connectors'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  ERP / Tally Connectors
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('mapping')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'mapping'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  COA Mapping Matrix
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReconciliationSubtab('exceptions')}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${reconciliationSubtab === 'exceptions'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  Exception Quarantine
+                </button>
+              </div>
+
+              {reconciliationSubtab === 'reconciliation_centre' && (
+                <FinancialReconciliationCentre />
+              )}
+
+              {reconciliationSubtab === 'connectors' && (
+                <ErpTallyConnectorWizard />
+              )}
+
+              {reconciliationSubtab === 'mapping' && (
+                <AccountMappingMatrix />
+              )}
+
+              {reconciliationSubtab === 'exceptions' && (
+                <CentralExceptionControlDesk />
+              )}
+            </div>
+          )}
+
+          {tallyFlowStep === 4 && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Batches</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-slate-900">{tallyBatches.length}</p>
                 </div>
-              </CardContent>
-            </Card>
-          )}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Active</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-emerald-700">{tallyBatches.filter(batch => batch.status === 'Active').length}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Imported Vouchers</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-slate-900">{tallyBatches.reduce((sum, batch) => sum + (Number(batch.totalVouchersCount) || 0), 0)}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
+                  <span className="text-[10px] font-black uppercase text-muted-foreground">Rolled Back</span>
+                  <p className="mt-1 text-2xl font-black font-mono text-rose-700">{tallyBatches.filter(batch => batch.status === 'Rolled Back').length}</p>
+                </div>
+              </div>
 
-          {reconciliationSubtab === 'brs' && (
-            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Scale className="h-5 w-5 text-cyan-600" />
-                  <span>Bank Reconciliation Statement (BRS)</span>
-                </CardTitle>
-                <CardDescription>
-                  Reconcile imported bank statements against Tally ledger transactions. Statement imports do not overwrite Tally balances.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <BRSClient />
-              </CardContent>
-            </Card>
-          )}
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="px-5 py-3">
+                  <CardTitle className="text-sm font-black">Imported Tally batches</CardTitle>
+                  <CardDescription className="text-xs">Review what was posted, then roll back a batch in the full importer history if needed.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="p-3">Source File</th>
+                          <th className="p-3">Imported</th>
+                          <th className="p-3">Company</th>
+                          <th className="p-3">FY</th>
+                          <th className="p-3 text-right">Vouchers</th>
+                          <th className="p-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tallyBatches.length ? tallyBatches.map(batch => (
+                          <tr key={batch.id} className="border-t border-slate-100">
+                            <td className="p-3 font-semibold">{batch.sourceFileName || batch.fileName || 'Tally batch'}</td>
+                            <td className="p-3">{batch.importedAt ? new Date(batch.importedAt).toLocaleDateString('en-IN') : '—'}</td>
+                            <td className="p-3">{batch.sourceCompany || '—'}</td>
+                            <td className="p-3">{batch.financialYear || '—'}</td>
+                            <td className="p-3 text-right font-mono">{batch.totalVouchersCount || 0}</td>
+                            <td className="p-3">
+                              <Badge variant="outline" className={batch.status === 'Active' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}>
+                                {batch.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        )) : (
+                          <tr>
+                            <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                              No Tally batches imported yet. Start with step 1 or 2.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
 
-          {reconciliationSubtab === 'cheques' && (
-            <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileCheck2 className="h-5 w-5 text-rose-600" />
-                  <span>Cheque Register</span>
-                </CardTitle>
-                <CardDescription>
-                  Manage cheque issue, receipt and clearance records within Accounts.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChequeRegisterClient />
-              </CardContent>
-            </Card>
+              <Link href="/dashboard/accounts/tally-integration">
+                <Button variant="outline" className="h-10 rounded-xl text-xs font-black uppercase tracking-wider">
+                  <History className="mr-2 h-4 w-4" /> Open import history &amp; rollback
+                </Button>
+              </Link>
+            </div>
           )}
         </div>
       )}

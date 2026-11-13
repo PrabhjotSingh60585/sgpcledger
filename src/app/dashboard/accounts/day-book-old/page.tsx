@@ -204,10 +204,15 @@ export default function DayBookOldPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Financial Years</SelectItem>
-                <SelectItem value="2024-2025">FY 2024-2025</SelectItem>
-                <SelectItem value="2023-2024">FY 2023-2024</SelectItem>
-                <SelectItem value="2022-2023">FY 2022-2023</SelectItem>
-                <SelectItem value="2021-2022">FY 2021-2022</SelectItem>
+                {Array.from({ length: 14 }, (_, idx) => {
+                  const start = 2026 - idx;
+                  const fy = `${start}-${start + 1}`;
+                  return (
+                    <SelectItem key={fy} value={fy}>
+                      FY {fy}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

@@ -21,6 +21,8 @@ export async function GET(request: Request) {
       hasWebhookSecret: Boolean(creds.webhookSecret),
       paymentMethodLabel: creds.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)',
       instituteName: creds.instituteName || 'SGPC Institution',
+      disableCoupons: creds.disableCoupons || false,
+      autoAssignRole: creds.autoAssignRole || false,
     });
   } catch (error: any) {
     return NextResponse.json(
@@ -53,6 +55,8 @@ export async function POST(request: Request) {
       testMode = true,
       paymentMethodLabel,
       instituteName,
+      disableCoupons,
+      autoAssignRole,
       action,
     } = body;
 
@@ -168,6 +172,8 @@ export async function POST(request: Request) {
         testMode: Boolean(testMode),
         paymentMethodLabel: paymentMethodLabel || existingBranch.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)',
         instituteName: instituteName || existingBranch.instituteName || 'SGPC Institution',
+        disableCoupons: Boolean(disableCoupons),
+        autoAssignRole: Boolean(autoAssignRole),
         updatedAt: new Date().toISOString(),
       };
 

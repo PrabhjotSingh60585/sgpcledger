@@ -45,6 +45,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { X } from 'lucide-react';
 import { getStoredAccounts } from '@/lib/accounts-store';
+import { scanBillImage, nearestTaxSlab } from '@/lib/ai/document-scan';
 
 const TAX_OPTIONS = [
   { id: 'NONE', label: 'No Tax (0%)', rate: 0, isTds: false },
@@ -358,6 +359,60 @@ export function AddExpenseDialog() {
     });
   };
 
+  // AI pass: OCR the attached bill and let the provider cascade fill the voucher line.
+  const runAiBillScan = React.useCallback(async (image: Blob, index: number) => {
+    try {
+      const { bill, providerUsed } = await scanBillImage(image, { branchCode: 'HQ' });
+      const current = form.getValues(`items.${index}`);
+      const allParties = [...relevantParties, ...budgetHeads];
+      const normalise = (value: string) =>
+        value.toLowerCase().replace(/[^a-z0-9\u0a00-\u0a7f]+/g, ' ').trim();
+
+      const vendorMatch = bill.vendorName
+        ? allParties.find(party => normalise(party.name) === normalise(bill.vendorName))
+          || allParties.find(party => normalise(party.name).includes(normalise(bill.vendorName).slice(0, 6)))
+        : undefined;
+      const headMatch = bill.budgetHeadName
+        ? budgetHeads.find(party => normalise(party.name).includes(normalise(bill.budgetHeadName).slice(0, 6)))
+          || budgetHeads.find(party => normalise(party.name).includes(String(bill.budgetHeadCode).toLowerCase()))
+        : undefined;
+
+      const total = bill.totalAmount > 0 ? bill.totalAmount : current.amount;
+      const derivedRate = total > 0 && bill.taxAmount > 0
+        ? nearestTaxSlab(Math.round((bill.taxAmount / Math.max(total - bill.taxAmount, 1)) * 1000) / 10)
+        : current.taxRate;
+      const base = derivedRate > 0 ? Math.round((total / (1 + derivedRate / 100)) * 100) / 100 : total;
+      const taxAmount = derivedRate > 0 ? Math.round((total - base) * 100) / 100 : 0;
+      const taxOption = TAX_OPTIONS.find(option => option.rate === derivedRate && !option.isTds);
+
+      update(index, {
+        ...current,
+        amount: total,
+        baseAmount: base,
+        taxRate: derivedRate,
+        taxAmount,
+        taxType: !current.taxType || current.taxType === 'NONE' ? (taxOption?.id || current.taxType) : current.taxType,
+        date: bill.invoiceDate || current.date,
+        partyId: vendorMatch?.id || headMatch?.id || current.partyId,
+        description: bill.narration
+          || (bill.vendorName
+            ? `${bill.vendorName}${bill.invoiceNumber ? ` — Invoice ${bill.invoiceNumber}` : ''}`
+            : current.description),
+      });
+
+      toast({
+        title: '🤖 AI Bill Scan Complete',
+        description: `${providerUsed} · ${bill.confidence}% confidence${bill.budgetHeadCode ? ` · ${bill.budgetHeadCode} ${bill.budgetHeadName}` : ''}`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI bill scan skipped',
+        description: err instanceof Error ? err.message : 'Could not read this bill.',
+      });
+    }
+  }, [budgetHeads, form, relevantParties, toast, update]);
+
   const handleCameraOpen = async (index: number) => {
     setActiveItemIndex(index);
     try {
@@ -393,8 +448,13 @@ export function AddExpenseDialog() {
         bills: updatedBills,
       });
 
-      // Run auto-detector
-      autoDetectBillData(capturedName, activeItemIndex);
+      // Run auto-detector, then refine with the AI cascade on the captured image
+      const itemIndex = activeItemIndex;
+      autoDetectBillData(capturedName, itemIndex);
+      void fetch(dataUrl)
+        .then(res => res.blob())
+        .then(blob => runAiBillScan(blob, itemIndex))
+        .catch(() => {});
 
       stopCamera();
       setActiveItemIndex(null);
@@ -416,6 +476,7 @@ export function AddExpenseDialog() {
           update(index, { ...currentItemValues, bills: newBills });
           if (fIdx === 0) {
             autoDetectBillData(file.name, index);
+            void runAiBillScan(file, index);
           }
         };
         reader.readAsDataURL(file);

@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion, deleteField } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -728,8 +728,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const allUsersCollection = useMemoFirebase(() => {
     if (!db || !currentUserProfile) return null;
-    if (currentUserRole === 'user') return null; // Standard employees don't need users lists
-    if (isAdmin && !selectedUserIdForAdmin && user) {
+    if (currentUserRole === 'user' && !isExecutive && !isHeadOffice) return null; // Standard employees don't need users lists
+    // Institution-wide oversight desks (Admin, Secretary Education, Head Office) read the
+    // full user directory so the global hub filter can list and scope every branch.
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin && user) {
       return collection(db, 'users');
     }
     if (branchRootId) {
@@ -750,7 +752,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         : query(collection(db, 'users'), where('branchId', '==', branchRootId));
     }
     return null;
-  }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
+  }, [db, isAdmin, isExecutive, isHeadOffice, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
   const adminCreatedUsersCollection = useMemoFirebase(() => {
@@ -1493,8 +1495,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db]);
 
   const assignStudentTransport = React.useCallback(async (studentId: string, transportData: Partial<Student>) => {
-    if (db) await updateDoc(doc(db, 'students', studentId), sanitizeUpdate(transportData));
-  }, [db, sanitizeUpdate]);
+    if (!db) return;
+    // Transport fields passed as `undefined` mean "clear this field". The generic
+    // sanitizer drops undefined keys, which left the old route name and trip type
+    // on the student record after a transport removal, so the allocator kept
+    // showing the deleted route.
+    const payload: Record<string, any> = {};
+    Object.entries(transportData).forEach(([key, value]) => {
+      payload[key] = value === undefined ? deleteField() : value;
+    });
+    await updateDoc(doc(db, 'students', studentId), payload);
+  }, [db]);
 
   // Feature 4: Budget
   const addFiscalBudget = React.useCallback(async (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => {
@@ -3056,8 +3067,22 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, sanitizeUpdate]);
   const deleteFeeStructure = React.useCallback(async (id: string) => {
     if (!db) throw new Error('Fee structure database is unavailable. Check your connection and try again.');
+    // Check if counter is closed for today - if so, require admin permission
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const counterClosed = localStorage.getItem(`sgpc_fee_counter_closed_${branchRootId || 'central'}_${todayStr}`);
+    
+    if (counterClosed && currentUserRole !== 'superadmin' && currentUserRole !== 'admin') {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Counter Closed - Deletion Restricted', 
+        description: 'Cannot delete fee structure after counter settlement. Contact admin for permission.' 
+      });
+      return;
+    }
+    
     await deleteDoc(doc(db, 'fee_structures', id));
-  }, [db]);
+    toast({ title: 'Fee Structure Deleted', description: 'The fee structure has been removed.' });
+  }, [db, currentUserRole, branchRootId]);
   const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);
@@ -3092,9 +3117,31 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, sanitizeUpdate]);
   const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteStudentReceipt = React.useCallback(async (id: string) => { 
-    if (db) await deleteDoc(doc(db, 'student_receipts', id)); 
-    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
-  }, [db]);
+    if (db) {
+      // Check if counter is closed for the receipt date - if so, require admin permission with explanation
+      const todayStr = format(new Date(), 'yyyy-MM-dd');
+      try {
+        const receiptDoc = await getDoc(doc(db, 'student_receipts', id));
+        const receiptDate = receiptDoc.data()?.transactionDate ? new Date(receiptDoc.data()!.transactionDate).toISOString().split('T')[0] : todayStr;
+        const counterClosedKey = `sgpc_fee_counter_closed_${branchRootId || 'central'}_${receiptDate}`;
+        const counterClosed = localStorage.getItem(counterClosedKey);
+        
+        if (counterClosed && currentUserRole !== 'superadmin' && currentUserRole !== 'admin') {
+          toast({ 
+            variant: 'destructive', 
+            title: 'Receipt Locked - Deletion Restricted', 
+            description: 'This receipt cannot be deleted after counter settlement. Please provide an explanation and contact admin for permission to delete this receipt.' 
+          });
+          return;
+        }
+      } catch (e) {
+        console.warn('Could not verify receipt lock status:', e);
+      }
+      
+      await deleteDoc(doc(db, 'student_receipts', id)); 
+      try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+    }
+  }, [db, currentUserRole, branchRootId]);
   const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {
     if (!db || !branchRootId || !closing.closingDate) return;
     const id = closing.id || `CLOSING_${branchRootId}_${closing.closingDate}`;

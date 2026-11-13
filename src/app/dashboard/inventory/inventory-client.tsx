@@ -18,6 +18,7 @@ import {
     Layers
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 // Functional components for Stock, Store, and Fixed Assets
 import StockItemsTab from '../stock/stock-items-tab';
@@ -35,7 +36,7 @@ import { Clock } from 'lucide-react';
 
 export function InventoryClient() {
   const { stockItems, storeItems, stores, fixedAssets, purchaseOrders, currentBranchId, isSuperAdmin, isExecutive, isHeadOffice } = useData();
-  const [activeTab, setActiveTab] = React.useState('pending');
+  const [activeTab, setActiveTab] = React.useState('overview');
   
   const stats = React.useMemo(() => {
     const allStock = stockItems || [];
@@ -58,6 +59,12 @@ export function InventoryClient() {
 
     const pendingRepairs = allAssets.filter(a => a.status === 'Under Maintenance').length;
     const totalPending = pendingGRN + lowStock + pendingRepairs;
+    const lowStockItems = [...allStock, ...allStore]
+        .filter(item => item.quantity <= (item.reorderLevel || 0))
+        .sort((a, b) => (a.quantity - (a.reorderLevel || 0)) - (b.quantity - (b.reorderLevel || 0)))
+        .slice(0, 6);
+    const assetsInService = allAssets.filter(asset => asset.status === 'Active / In Use').length;
+    const paidPurchases = allPOs.filter(po => po.status === 'Paid').length;
 
     return {
         totalSKUs: allStock.length + allStore.length,
@@ -68,7 +75,10 @@ export function InventoryClient() {
         totalStores: stores?.length || 0,
         pendingGRN,
         pendingRepairs,
-        totalPending
+        totalPending,
+        lowStockItems,
+        assetsInService,
+        paidPurchases,
     };
   }, [stockItems, storeItems, stores, fixedAssets, purchaseOrders, currentBranchId, isSuperAdmin, isExecutive, isHeadOffice]);
 
@@ -136,7 +146,10 @@ export function InventoryClient() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-8">
         <div className="flex justify-center border-b pb-2">
-            <TabsList className="bg-muted/40 p-1.5 rounded-2xl h-12 gap-2 border">
+            <TabsList className="bg-muted/40 p-1.5 rounded-2xl h-auto min-h-12 gap-2 border flex-wrap">
+                <TabsTrigger value="overview" className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-slate-900 data-[state=active]:text-white flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" /> Overview
+                </TabsTrigger>
                 <TabsTrigger 
                   value="pending" 
                   className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-rose-600 data-[state=active]:text-white transition-all flex items-center gap-2 shadow-sm relative"
@@ -175,6 +188,66 @@ export function InventoryClient() {
                 </TabsTrigger>
             </TabsList>
         </div>
+
+        <TabsContent value="overview" className="m-0 space-y-6 focus-visible:ring-0">
+            <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                {[
+                    { label: 'Stock & store items', value: stats.totalSKUs, detail: 'Catalog SKUs', icon: Layers, color: 'text-indigo-700', tab: 'central-stock' },
+                    { label: 'Units on hand', value: Number(stats.totalVolume || 0).toLocaleString(), detail: 'Across stock and stores', icon: Archive, color: 'text-sky-700', tab: 'central-stock' },
+                    { label: 'Reorder alerts', value: stats.lowStock, detail: 'At or below reorder level', icon: AlertTriangle, color: stats.lowStock ? 'text-rose-700' : 'text-emerald-700', tab: 'pending' },
+                    { label: 'Fixed assets', value: stats.totalAssets, detail: 'Registered assets', icon: Building2, color: 'text-amber-700', tab: 'fixed-assets' },
+                    { label: 'Assets in service', value: stats.assetsInService, detail: 'Active status', icon: ShieldCheck, color: 'text-emerald-700', tab: 'fixed-assets' },
+                    { label: 'Pending GRNs', value: stats.pendingGRN, detail: 'Approved orders awaiting receipt', icon: ClipboardList, color: 'text-violet-700', tab: 'pending' },
+                ].map(item => (
+                    <Card key={item.label} role="button" tabIndex={0} onClick={() => setActiveTab(item.tab)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setActiveTab(item.tab); }} className="cursor-pointer rounded-2xl border-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                        <CardContent className="p-4">
+                            <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-muted-foreground">{item.label}</p><item.icon className={`h-4 w-4 shrink-0 ${item.color}`} /></div>
+                            <p className={`mt-3 text-2xl font-black tabular-nums ${item.color}`}>{item.value}</p>
+                            <p className="mt-1 text-[10px] text-muted-foreground">{item.detail}</p>
+                        </CardContent>
+                    </Card>
+                ))}
+            </section>
+
+            <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                <Card className="rounded-2xl lg:col-span-2">
+                    <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4 text-rose-600" /> Low stock watchlist</CardTitle>
+                        <CardDescription>Items at or below their configured reorder threshold.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {stats.lowStockItems.length ? <div className="divide-y">
+                            {stats.lowStockItems.map(item => (
+                                <div key={item.id} className="flex items-center justify-between gap-4 py-3">
+                                    <div className="min-w-0"><p className="truncate text-sm font-bold">{item.name}</p><p className="text-xs text-muted-foreground">Reorder at {item.reorderLevel || 0} {item.unit}</p></div>
+                                    <div className="shrink-0 text-right"><p className="text-sm font-black text-rose-700">{item.quantity} {item.unit}</p><p className="text-[10px] text-muted-foreground">on hand</p></div>
+                                </div>
+                            ))}
+                        </div> : <p className="py-8 text-center text-sm text-muted-foreground">No items are at or below their reorder level.</p>}
+                        <Button variant="outline" className="mt-3 w-full" onClick={() => setActiveTab('pending')}>Open inventory action desk</Button>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl">
+                    <CardHeader className="pb-3"><CardTitle className="text-base">Needs attention</CardTitle><CardDescription>Live operational queues</CardDescription></CardHeader>
+                    <CardContent className="space-y-3">
+                        {[
+                            { label: 'Purchase receipts without GRN', value: stats.pendingGRN, icon: ClipboardList, tab: 'pending' },
+                            { label: 'Assets under maintenance', value: stats.pendingRepairs, icon: Building2, tab: 'fixed-assets' },
+                            { label: 'Paid purchase orders', value: stats.paidPurchases, icon: FileText, tab: 'pending' },
+                        ].map(row => <button key={row.label} onClick={() => setActiveTab(row.tab)} className="flex w-full items-center gap-3 rounded-xl border p-3 text-left transition hover:bg-muted/50">
+                            <row.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <span className="flex-1 text-xs font-semibold">{row.label}</span>
+                            <Badge variant="secondary">{row.value}</Badge>
+                        </button>)}
+                        <div className="grid grid-cols-2 gap-2 pt-2">
+                            <Button size="sm" onClick={() => setActiveTab('central-stock')}><Archive className="mr-2 h-4 w-4" /> Central stock</Button>
+                            <Button size="sm" variant="outline" onClick={() => setActiveTab('branch-store')}><Store className="mr-2 h-4 w-4" /> Branch store</Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            </section>
+        </TabsContent>
 
         {/* 0. PENDING ACTIONS & OPERATIONS LAUNCHPAD */}
         <TabsContent value="pending" className="m-0 focus-visible:ring-0">

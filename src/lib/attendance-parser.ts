@@ -27,6 +27,11 @@ export interface EmployeeAttendanceSummary {
   holidaysOff: number;
   casualLeaves: number;
   medicalLeaves: number;
+  clQuota: number;
+  clExcess: number;
+  clRequiresBranchVerification: boolean;
+  onDutyRequiresDocument: boolean;
+  rejoiningHalfDays: number;
   unexcusedAbsents: number;
   totalAbsenceUnits: number; // absents + 0.5 * halfDays
   allowedLeaves: number;
@@ -783,9 +788,50 @@ export function evaluateAttendanceRules(
     }
 
     // Leave & Absence Calculation
+    // CL quota: use allowedCL (per-month casual leave quota) or allowedLeavesPerMonth fallback
+    const clQuota = emp.allowedCL ?? emp.allowedLeavesPerMonth ?? 0;
+    const medicalQuota = emp.allowedML ?? 0;
+
+    // 89-day rejoining rule: if an employee was absent for 89+ consecutive days
+    // and returns, the rejoining day is auto-marked as Half Day (HD)
+    let rejoiningHalfDays = 0;
+    const sortedDates = Object.keys(empRecords).sort();
+    let consecutiveAbsence = 0;
+    let lastPresentDate: string | null = null;
+    for (let day = 1; day <= daysToEvaluate; day++) {
+      const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+      const rec = empRecords[dateStr];
+      if (rec && rec.status !== 'A' && rec.status !== 'LWP') {
+        // Employee was present/on leave/OD on this day
+        if (consecutiveAbsence >= 89 && lastPresentDate) {
+          // Rejoining after 89+ days absence → auto HD
+          if (rec.status === 'P') {
+            dailyStatus[day] = { date: dateStr, day, status: 'HD', inTime: rec.inTime, outTime: rec.outTime, remarks: 'Auto Half Day (89-day rejoining rule)' };
+            halfDays++;
+            presentDays = Math.max(0, presentDays - 1);
+            rejoiningHalfDays++;
+          }
+        }
+        consecutiveAbsence = 0;
+        lastPresentDate = dateStr;
+      } else if (!rec || rec.status === 'A' || rec.status === 'LWP') {
+        consecutiveAbsence++;
+      }
+    }
+
+    // CL enforcement: cap CL at quota, convert excess to LWP
+    // Biometric-timing CL requires branch verification before being counted
+    const clRequiresBranchVerification = casualLeaves > 0;
+    const clExcess = Math.max(0, casualLeaves - clQuota);
+    // Auto LWP: when CL quota is exceeded, excess CL days become LWP
+    const autoLwpFromClExcess = clExcess;
+
+    // On-duty requires document upload (order book, etc.) for confirmation
+    const onDutyRequiresDocument = onDutyDays > 0;
+
     const totalAbsenceUnits = unexcusedAbsents + (0.5 * halfDays);
-    const allowedLeaves = emp.allowedLeavesPerMonth || 0;
-    const lwp = Math.max(0, totalAbsenceUnits - allowedLeaves);
+    const allowedLeaves = clQuota + medicalQuota;
+    const lwp = Math.max(0, totalAbsenceUnits - allowedLeaves) + autoLwpFromClExcess;
     const breakDays = 0; // standard breakDays if applicable
 
     const payableDays = Math.max(0, totalDays - lwp - breakDays);
@@ -824,7 +870,12 @@ export function evaluateAttendanceRules(
       payableDays,
       breakDays,
       proratedBasic,
-      dailyStatus
+      dailyStatus,
+      clQuota,
+      clExcess,
+      clRequiresBranchVerification,
+      onDutyRequiresDocument,
+      rejoiningHalfDays
     });
   }
 

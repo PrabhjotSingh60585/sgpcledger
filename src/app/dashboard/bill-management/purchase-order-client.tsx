@@ -202,6 +202,22 @@ export function PurchaseOrderClient() {
         } as Record<string, number>;
     }, [userFinanceItems, myCreatedPOs, withPurchaseCommitteePOs, withStorePOs, pendingBillReviewPOs, awaitingFinalApprovalPOs, approvedPOs, paidPOs]);
 
+    // Purchase dashboard roll-up: one place to see the whole procurement pipeline.
+    const poValue = (po: PurchaseOrder) =>
+        (po.purchaseDetails?.items.reduce((s, i) => s + (i.quantity * i.rate), 0) || po.items.reduce((s, i) => s + i.estimatedAmount, 0));
+
+    const dashboardMetrics = React.useMemo(() => {
+        const pos = purchaseOrders || [];
+        const active = pos.filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status));
+        return {
+            activeCount: active.length,
+            openValue: active.reduce((sum, po) => sum + (poValue(po) || 0), 0),
+            awaitingAction: withPurchaseCommitteePOs.length + withStorePOs.length + pendingBillReviewPOs.length + awaitingFinalApprovalPOs.length,
+            releasedCount: paidPOs.length,
+            releasedValue: paidPOs.reduce((sum, po) => sum + (poValue(po) || 0), 0),
+        };
+    }, [purchaseOrders, withPurchaseCommitteePOs, withStorePOs, pendingBillReviewPOs, awaitingFinalApprovalPOs, paidPOs]);
+
     return (
         <div className="space-y-6 text-slate-900 animate-in fade-in duration-500">
             <OrderFlowNetworkWarning />
@@ -224,9 +240,60 @@ export function PurchaseOrderClient() {
                 )}
             </div>
 
+            {/* ── PURCHASE DASHBOARD & HUB ───────────────────────────────── */}
+            <section className="rounded-3xl border border-slate-200 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-5 text-white shadow-lg">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] tracking-wider">
+                                PURCHASE HUB
+                            </Badge>
+                            <span className="text-[11px] font-mono text-slate-300">
+                                {filteredSteps.length} workflow stages
+                            </span>
+                        </div>
+                        <h2 className="text-lg font-black uppercase tracking-tight mt-1.5">
+                            Purchase &amp; Procurement Dashboard
+                        </h2>
+                        <p className="text-[11px] text-slate-300 mt-0.5 max-w-2xl">
+                            Requisition to disbursement in one place. Live counts for every stage are shown below; pick a stage to work on it.
+                        </p>
+                    </div>
+                    <div className="text-left sm:text-right shrink-0">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Open Commitment
+                        </p>
+                        <p className="text-2xl font-black font-mono text-amber-300">
+                            {currencyFormatter.format(dashboardMetrics.openValue)}
+                        </p>
+                        <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+                            {currencyFormatter.format(dashboardMetrics.releasedValue)} released
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {[
+                        { label: 'Active Requisitions', value: dashboardMetrics.activeCount, tone: 'text-white' },
+                        { label: 'Awaiting Action', value: dashboardMetrics.awaitingAction, tone: 'text-amber-300' },
+                        { label: 'With Committee', value: withPurchaseCommitteePOs.length, tone: 'text-white' },
+                        { label: 'Store Pending', value: withStorePOs.length, tone: 'text-white' },
+                        { label: 'Ready to Pay', value: approvedPOs.length, tone: 'text-emerald-300' },
+                        { label: 'Released', value: dashboardMetrics.releasedCount, tone: 'text-emerald-300' },
+                    ].map((card) => (
+                        <div key={card.label} className="rounded-2xl bg-white/10 border border-white/10 p-3">
+                            <p className="text-[9px] font-black uppercase tracking-widest text-slate-300 leading-tight">
+                                {card.label}
+                            </p>
+                            <p className={cn('text-xl font-black font-mono mt-1', card.tone)}>{card.value}</p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
             <Tabs value={activeWorkflowTab} onValueChange={(val) => { setActiveWorkflowTab(val); setSelectedPOId(null); }} className="space-y-6">
-                <div className="w-full overflow-x-auto no-scrollbar py-1">
-                    <TabsList className="h-auto w-full min-w-[760px] bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+                <div className="w-full">
+                    <TabsList className="h-auto w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 items-stretch gap-1.5 backdrop-blur-md shadow-sm">
                         {filteredSteps.map((step, idx) => {
                             const count = stepCounts[step.id] || 0;
                             return (
@@ -234,13 +301,13 @@ export function PurchaseOrderClient() {
                                     key={step.id} 
                                     value={step.id}
                                     className={cn(
-                                        "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl transition-all duration-200 text-xs font-bold text-slate-600 dark:text-slate-300",
+                                        "flex flex-col items-center justify-center gap-1 py-2 px-2 min-w-0 rounded-xl transition-all duration-200 text-[11px] font-bold text-slate-600 dark:text-slate-300",
                                         "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:border data-[state=active]:border-slate-200/80 dark:data-[state=active]:border-slate-700",
                                         "hover:text-slate-900 dark:hover:text-white"
                                     )}
                                 >
                                     <step.icon className="h-4 w-4 shrink-0" />
-                                    <span className="truncate">{step.label}</span>
+                                    <span className="truncate max-w-full">{step.label}</span>
                                     {count > 0 && (
                                         <Badge variant="secondary" className={cn(
                                             "h-5 min-w-[20px] px-1.5 rounded-full text-[10px] font-black shrink-0",

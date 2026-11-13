@@ -1,10 +1,9 @@
 /**
  * Runtime verification for src/lib/runtime-credentials.ts.
  *
- * The desktop app boots the Next.js standalone engine after process.chdir(), so
- * process.cwd() is NOT the application root. This test reproduces that exact
- * situation and asserts that SMTP, Firebase and biometric credentials still
- * resolve - and that writes never land in the install directory or the repo.
+ * A Next.js standalone server may start after process.chdir(), so process.cwd()
+ * is not necessarily the application root. This test reproduces that case and
+ * checks credential discovery and safe write locations.
  *
  * Run:  node --experimental-strip-types scripts/test-runtime-credentials.mjs
  */
@@ -25,7 +24,7 @@ const check = (name, cond, extra) => {
   results.push((cond ? 'PASS  ' : 'FAIL  ') + name + (extra ? '  [' + String(extra).slice(0, 60) + ']' : ''));
 };
 
-// --- Reproduce the desktop bootstrap: cwd is the standalone build output. -----
+// --- Reproduce a standalone server: cwd is its output directory. --------------
 const fakeCwd = path.join(outDir, 'standalone-sim');
 fs.mkdirSync(fakeCwd, { recursive: true });
 process.env.SGPC_USER_DATA_DIR = path.join(outDir, 'userdata');
@@ -33,7 +32,7 @@ process.env.SGPC_APP_ROOT = appRoot;
 fs.mkdirSync(process.env.SGPC_USER_DATA_DIR, { recursive: true });
 process.chdir(fakeCwd);
 
-check('cwd is NOT the app root (desktop bug reproduced)', process.cwd() !== appRoot, process.cwd());
+check('cwd is not the app root (standalone case reproduced)', process.cwd() !== appRoot, process.cwd());
 const files = discoverEnvFiles();
 check('finds bundled .env.local via SGPC_APP_ROOT',
   files.includes(path.join(appRoot, '.env.local')), files.map(f => path.basename(path.dirname(f))).join(','));

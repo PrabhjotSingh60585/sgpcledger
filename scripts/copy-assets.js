@@ -42,12 +42,6 @@ targetDirs.forEach((dir) => {
     path.join(dir, 'public')
   );
 
-  // 3. Copy build directory
-  copyFolderSync(
-    path.join(rootDir, 'build'),
-    path.join(dir, 'build')
-  );
-
   // Never copy .env files into standalone output. Production secrets must be
   // injected by the runtime environment, not embedded in distributable artifacts.
   // This also avoids copying the same potentially large config files repeatedly.
@@ -58,52 +52,6 @@ targetDirs.forEach((dir) => {
     fs.copyFileSync(bioConfig, path.join(dir, 'biometric.config.json'));
   }
   // Runtime biometric records and SMTP credentials must be provisioned securely
-  // at runtime; never embed private data or mail credentials in desktop artifacts.
+  // at runtime, never embedded in distributable artifacts.
 });
-
-// Sync FULL offline bundle to Android assets folder
-const androidAssetsDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public');
-if (fs.existsSync(path.join(rootDir, 'android'))) {
-  console.log('Bundling full offline web & desktop resources into Android assets...');
-
-  // Clean assets folder first
-  if (fs.existsSync(androidAssetsDir)) {
-    fs.rmSync(androidAssetsDir, { recursive: true, force: true });
-  }
-  fs.mkdirSync(androidAssetsDir, { recursive: true });
-
-  // Copy public folder
-  copyFolderSync(path.join(rootDir, 'public'), androidAssetsDir);
-
-  // Copy build folder
-  copyFolderSync(path.join(rootDir, 'build'), path.join(androidAssetsDir, 'build'));
-
-  // Copy .next/static folder
-  copyFolderSync(path.join(rootDir, '.next', 'static'), path.join(androidAssetsDir, '_next', 'static'));
-
-  // Copy .next/server folder from standalone
-  if (fs.existsSync(path.join(standaloneDir, '.next', 'server'))) {
-    copyFolderSync(path.join(standaloneDir, '.next', 'server'), path.join(androidAssetsDir, 'server_bundle'));
-  }
-
-  // Copy local database & config files
-  const bioDb = path.join(rootDir, 'local_biometric_db.json');
-  if (fs.existsSync(bioDb)) fs.copyFileSync(bioDb, path.join(androidAssetsDir, 'local_biometric_db.json'));
-
-  const bioConfig = path.join(rootDir, 'biometric.config.json');
-  if (fs.existsSync(bioConfig)) fs.copyFileSync(bioConfig, path.join(androidAssetsDir, 'biometric.config.json'));
-
-  const verJson = path.join(rootDir, 'version.json');
-  if (fs.existsSync(verJson)) fs.copyFileSync(verJson, path.join(androidAssetsDir, 'version.json'));
-
-  const xlsx1 = path.join(rootDir, 'public', 'Budget_Report_2025.xlsx');
-  if (fs.existsSync(xlsx1)) fs.copyFileSync(xlsx1, path.join(androidAssetsDir, 'Budget_Report_2025.xlsx'));
-
-  const xlsx2 = path.join(rootDir, 'docs', 'MnPerformance_1.xlsx');
-  if (fs.existsSync(xlsx2)) fs.copyFileSync(xlsx2, path.join(androidAssetsDir, 'MnPerformance_1.xlsx'));
-
-  const attDir = path.join(rootDir, 'Attendance.in');
-  if (fs.existsSync(attDir)) copyFolderSync(attDir, path.join(androidAssetsDir, 'Attendance.in'));
-}
-
-console.log('Full offline desktop & Android asset bundle prepared successfully!');
+console.log('Standalone web assets prepared successfully!');

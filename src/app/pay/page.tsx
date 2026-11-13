@@ -34,8 +34,10 @@ function FeePortalLookupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   
-  const initialBranchId = searchParams?.get('branchId') || '';
-  const initialSchoolName = searchParams?.get('school') || '';
+  // Public homepage and directory links use ?branch= / ?schoolName=, so accept
+  // both spellings instead of silently dropping the selected institution.
+  const initialBranchId = searchParams?.get('branchId') || searchParams?.get('branch') || '';
+  const initialSchoolName = searchParams?.get('school') || searchParams?.get('schoolName') || '';
 
   const [schools, setSchools] = useState<SgpcSchoolDirectoryItem[]>(SGPC_SCHOOLS_DIRECTORY);
   const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
@@ -63,7 +65,7 @@ function FeePortalLookupContent() {
 
   const selectedSchool = useMemo(() => {
     if (selectedBranchId) {
-      return schools.find(s => s.branchId === selectedBranchId) || null;
+      return schools.find(s => s.branchId === selectedBranchId || s.id === selectedBranchId) || null;
     }
     if (initialSchoolName) {
       return schools.find(s => s.name.toLowerCase().includes(initialSchoolName.toLowerCase())) || null;
@@ -488,7 +490,7 @@ function FeePortalLookupContent() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 text-center shadow-lg">
             <QrCode className="h-7 w-7 text-sky-600 dark:text-sky-400 mx-auto mb-2" />
             <h3 className="text-xs font-black text-slate-950 dark:text-white uppercase tracking-wider">Zero Transaction Surcharge</h3>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-bold mt-1">Universal UPI QR code for Google Pay, PhonePe, and Paytm</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-bold mt-1">Universal UPI QR code for Google Pay, BHIM, and Paytm</p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 text-center shadow-lg">
             <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />

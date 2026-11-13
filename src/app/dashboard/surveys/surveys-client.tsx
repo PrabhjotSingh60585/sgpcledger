@@ -167,6 +167,7 @@ export function SurveysClient() {
     currentUserRole,
     currentUserProfile,
     currentUser,
+    branches,
     safeNonAdminUsers,
     selectedUserIdForAdmin,
     isSuperAdmin,
@@ -181,13 +182,28 @@ export function SurveysClient() {
   const isBranchUser = !isAdmin && (effectiveRole === 'branch' || effectiveRole === 'user');
 
   // Resolved branch ID for current user
-  const currentBranchId =
-    currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || 'branch_default';
-  const currentBranchName =
-    currentUserProfile?.branchName ||
-    currentUserProfile?.displayName ||
-    currentUser?.displayName ||
-    'My Branch / School';
+  const resolvedBranch = React.useMemo(
+    () =>
+      (branches || []).find(
+        (branch: any) =>
+          branch.id === currentUserProfile?.branchId ||
+          branch.code === currentUserProfile?.branchId ||
+          branch.id === currentUserProfile?.branchCode ||
+          branch.code === currentUserProfile?.branchCode,
+      ),
+    [branches, currentUserProfile?.branchId, currentUserProfile?.branchCode],
+  );
+  const currentBranchId = String(
+    currentUserProfile?.branchId || currentUserProfile?.branchCode || currentUser?.uid || 'branch_default',
+  );
+  const currentBranchName = String(
+    (resolvedBranch as any)?.name ||
+      (resolvedBranch as any)?.branchName ||
+      currentUserProfile?.branchName ||
+      currentUserProfile?.displayName ||
+      currentUser?.displayName ||
+      'My Branch / School',
+  );
 
   // State
   const [activeTab, setActiveTab] = React.useState<string>('forms');
@@ -234,21 +250,27 @@ export function SurveysClient() {
 
   // Available branches list
   const availableBranches = React.useMemo(() => {
-    const list = (safeNonAdminUsers || []).map((u) => ({
-      id: u.uid,
-      name: u.displayName || u.email || 'Branch Office',
-      email: u.email,
-    }));
-    if (list.length === 0) {
-      return [
-        { id: 'branch_school_a', name: 'Khalsa College Senior Secondary School (Amritsar)', email: 'schoola@sgpc.org' },
-        { id: 'branch_school_b', name: 'Sri Guru Ram Das Academy', email: 'schoolb@sgpc.org' },
-        { id: 'branch_school_c', name: 'Baba Deep Singh Public School', email: 'schoolc@sgpc.org' },
-        { id: 'branch_school_d', name: 'Khalsa Senior Secondary School (Ludhiana)', email: 'schoold@sgpc.org' },
-      ];
+    const seen = new Set<string>();
+    const registered = (branches || [])
+      .map((branch: any) => ({
+        id: String(branch.id || branch.code || ""),
+        name: String(branch.name || branch.branchName || branch.code || branch.id || "Branch Office"),
+        email: String(branch.email || ""),
+      }))
+      .filter((branch) => Boolean(branch.id) && !seen.has(branch.id) && Boolean(seen.add(branch.id)));
+    if (registered.length > 0) return registered;
+    // Fall back to branch-scoped directory accounts only when no branch register is loaded.
+    const fromDirectory = new Map<string, { id: string; name: string; email: string }>();
+    for (const user of safeNonAdminUsers || []) {
+      if (!user.branchId || fromDirectory.has(user.branchId)) continue;
+      fromDirectory.set(user.branchId, {
+        id: user.branchId,
+        name: user.branchName || user.displayName || user.email || "Branch Office",
+        email: user.email || "",
+      });
     }
-    return list;
-  }, [safeNonAdminUsers]);
+    return Array.from(fromDirectory.values());
+  }, [branches, safeNonAdminUsers]);
 
   // Load surveys and responses
   const refreshData = React.useCallback(async () => {

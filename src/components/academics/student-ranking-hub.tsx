@@ -23,6 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   Award,
   Sparkles,
@@ -65,11 +66,9 @@ export function StudentRankingHub() {
   const [evaluations, setEvaluations] = useState<StudentMonthlyEvaluation[]>(INITIAL_EVALUATIONS);
   const [awards, setAwards] = useState<StudentOfTheMonthAward[]>(INITIAL_AWARDS);
 
-  // Available classes strictly derived from real classFees / sections
+  // Available classes strictly derived from real classFees / sections respecting srNo sequence
   const availableClasses = useMemo(() => {
-    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
-    const unique = Array.from(new Set(list));
-    return unique.sort();
+    return getOrderedClassList(classFees);
   }, [classFees]);
 
   const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || '');

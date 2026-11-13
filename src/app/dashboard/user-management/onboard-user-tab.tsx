@@ -454,7 +454,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       const portalUrl =
         typeof window !== 'undefined'
           ? `${window.location.origin}/login`
-          : 'https://sgpcledger.org/login';
+          : 'https://www.sgpcledger.org/login';
 
       // Auto-match existing staff dossier if none was explicitly selected
       let effectiveEmployeeId = selectedEmployeeId || undefined;
@@ -594,7 +594,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   // Copy Full Credential Dossier (Formatted for WhatsApp / SMS / Email)
   const handleCopyFullCredentials = () => {
     if (!createdResult) return;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sgpcledger.org';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
     const text = `🏢 SGPC INSTITUTIONAL LEDGER - STAFF ACCESS CREDENTIALS\n\nDear ${createdResult.name},\nYour account has been provisioned on the SGPC Ledger portal.\n\n🔗 Login Portal: ${origin}/login\n📧 Login ID (Email): ${createdResult.email}\n🔑 Temporary Access Key: ${createdResult.temporaryPassword}\n🎖️ Designation: ${createdResult.designation}\n🛡️ Assigned Clearance: ${createdResult.presetName}\n\n⚠️ You will be prompted to set your permanent secure password upon your initial sign-in.`;
 
     navigator.clipboard.writeText(text);
@@ -611,7 +611,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     if (!createdResult) return;
     setIsResendingGmail(true);
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://www.sgpcledger.org/login';
       const res = await sendEmailInvitationAction({
         recipientEmail: createdResult.email,
         recipientName: createdResult.name,

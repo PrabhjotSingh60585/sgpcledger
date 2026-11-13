@@ -39,6 +39,10 @@ import {
   Send,
   History,
   Lock,
+  Unlock,
+  Trash2,
+  CheckCheck,
+  Ban,
 } from 'lucide-react';
 import {
   type ReconciliationMatchingStatus,
@@ -80,10 +84,15 @@ export function FinancialReconciliationCentre() {
   const [selectedLedgerIdForMap, setSelectedLedgerIdForMap] = React.useState('');
   const [manualAccountHead, setManualAccountHead] = React.useState('');
 
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  const reEvaluate = React.useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
   // 1. Gather Imported transactions from Tally Day Book and Bank Imports
-  const dayBookRows = React.useMemo(() => getStoredDayBook(), []);
-  const journalVouchers = React.useMemo(() => getStoredJournalVouchers(), []);
-  const chartOfAccounts = React.useMemo(() => getStoredAccounts(), []);
+  const dayBookRows = React.useMemo(() => getStoredDayBook(), [refreshKey]);
+  const journalVouchers = React.useMemo(() => getStoredJournalVouchers(), [refreshKey]);
+  const chartOfAccounts = React.useMemo(() => getStoredAccounts(), [refreshKey]);
 
   // Map dayBook and journal vouchers into unified types
   const importedRows: ImportedTransactionRow[] = React.useMemo(() => {
@@ -402,6 +411,103 @@ export function FinancialReconciliationCentre() {
     setActionReason('');
   };
 
+  // Bulk Action: Map All Candidates
+  const handleMapAll = () => {
+    const candidates = results.filter(r => r.status === 'Matched' || r.status === 'Partially Matched');
+    if (candidates.length === 0) {
+      toast({ title: 'No Candidates', description: 'No matched or partially matched items available to map.' });
+      return;
+    }
+    const currentMappings = getStoredTallyErpMappings();
+    const newMappings = [...currentMappings];
+    let count = 0;
+    candidates.forEach(cand => {
+      if (!cand.ledger?.id) return;
+      if (!newMappings.some(m => m.tallyTransactionId === cand.importedId)) {
+        newMappings.push({
+          id: `map_${Date.now()}_${count}`,
+          tallyTransactionId: cand.importedId,
+          erpTransactionId: cand.ledger.id,
+          branchId: currentBranchId || 'default',
+          mappedAt: new Date().toISOString(),
+          mappedBy: currentUserProfile?.email || 'Auditor (Bulk)',
+        });
+        recordAuditLog('CONFIRM_MATCH', cand.importedId, cand.ledger.id, undefined, { bulkMapped: true, confidence: cand.confidenceScore });
+        count++;
+      }
+    });
+    saveStoredTallyErpMappings(newMappings);
+    toast({
+      title: 'Bulk Mapping Complete ✅',
+      description: `Successfully mapped and verified ${count} candidate transaction(s).`,
+    });
+    reEvaluate();
+  };
+
+  // Bulk Action: Reject All Mismatches
+  const handleRejectAllMismatches = () => {
+    const mismatches = results.filter(r => r.status === 'Unmatched' || r.status === 'Duplicate');
+    if (mismatches.length === 0) {
+      toast({ title: 'No Mismatches', description: 'No unmatched or duplicate records to reject.' });
+      return;
+    }
+    if (!confirm(`Are you sure you want to reject all ${mismatches.length} unmatched/duplicate transactions?`)) {
+      return;
+    }
+    mismatches.forEach(m => {
+      recordAuditLog('REJECT', m.importedId, m.ledger?.id, undefined, { bulkRejected: true, reason: 'Bulk mismatch rejection' });
+    });
+    toast({
+      title: 'Bulk Rejection Logged 🛑',
+      description: `Rejected ${mismatches.length} unmatched/duplicate records.`,
+    });
+    reEvaluate();
+  };
+
+  // Bulk Action: Purge / Delete All Imported Data
+  const handleDeleteAllImportedData = () => {
+    if (!confirm('Are you sure you want to delete ALL imported Tally Day Book and imported voucher data? This will clear all imported rows completely.')) {
+      return;
+    }
+    try {
+      localStorage.setItem('sgpc_day_book_entries_v1', JSON.stringify([]));
+      const currentJVs = getStoredJournalVouchers();
+      const nonTallyJVs = currentJVs.filter(jv => !String(jv.id).startsWith('tjv-') && !String(jv.voucherNumber || '').startsWith('tjv-'));
+      saveStoredJournalVouchers(nonTallyJVs);
+      localStorage.removeItem('sgpc_tally_batches_v1');
+      localStorage.removeItem('sgpc_tally_erp_mappings_v1');
+      window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+      window.dispatchEvent(new CustomEvent('sgpc:vouchers-updated'));
+      toast({
+        title: 'Imported Data Cleared 🗑️',
+        description: 'All imported Tally Day Book and journal vouchers have been purged from storage.',
+      });
+      reEvaluate();
+    } catch (err) {
+      console.error(err);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not purge imported data.' });
+    }
+  };
+
+  // Bulk Action: Lock All Reconciled Entries
+  const handleLockReconciled = () => {
+    const currentJVs = getStoredJournalVouchers();
+    let lockedCount = 0;
+    const updated = currentJVs.map(jv => {
+      const isCandidate = results.some(r => r.ledger?.id === jv.id && (r.status === 'Matched' || r.status === 'Partially Matched'));
+      if (isCandidate && !jv.isLocked) {
+        lockedCount++;
+        return { ...jv, isLocked: true, lockedAt: new Date().toISOString(), lockedBy: currentUserProfile?.email || 'Auditor' };
+      }
+      return jv;
+    });
+    saveStoredJournalVouchers(updated);
+    toast({
+      title: 'Reconciled Vouchers Locked 🔒',
+      description: `Protected ${lockedCount} matched journal voucher(s) against alteration or deletion.`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -537,9 +643,53 @@ export function FinancialReconciliationCentre() {
               Side-by-side reconciliation of external imports versus SGPC Ledger authoritative accounts
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleMapAll}
+              className="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1.5"
+              title="Bulk link all matched & partially matched transactions"
+            >
+              <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Map All</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRejectAllMismatches}
+              className="h-8 px-2.5 rounded-xl text-xs font-bold border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5"
+              title="Bulk mark unmatched & duplicates as rejected"
+            >
+              <Ban className="h-3.5 w-3.5 text-amber-600" />
+              <span>Reject All</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLockReconciled}
+              className="h-8 px-2.5 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 flex items-center gap-1.5"
+              title="Lock all matched journal vouchers against changes"
+            >
+              <Lock className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Lock Reconciled</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDeleteAllImportedData}
+              className="h-8 px-2.5 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 flex items-center gap-1.5"
+              title="Purge all imported Tally Day Book and Tally JVs completely"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+              <span>Delete All Data</span>
+            </Button>
+
+            <div className="relative w-56">
+              <Search className="absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 placeholder="Search reference, account, party..."
                 value={searchQuery}

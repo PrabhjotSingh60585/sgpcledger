@@ -36,9 +36,11 @@ import {
   Sparkles,
   Building2,
   Landmark,
-  Globe2
+  Globe2,
+  Bell
 } from 'lucide-react';
 import type { HolidayItem, HolidayCategory } from '@/lib/types';
+import { useAuth } from '@/firebase/provider';
 import {
   getPunjabGovtHolidays,
   getSgpcHolidays,
@@ -57,8 +59,42 @@ export default function HolidayManagerDialog({
   onOpenChange,
   defaultYear = new Date().getFullYear(),
 }: HolidayManagerDialogProps) {
-  const { holidays, updateHolidays, currentUserProfile } = useData();
+  const { holidays, updateHolidays, currentUserProfile, currentBranchId } = useData();
   const { toast } = useToast();
+  const auth = useAuth();
+  const [notifyingId, setNotifyingId] = React.useState<string | null>(null);
+
+  // Push a holiday notice to the student & parent portal accounts of this branch.
+  const handleNotifyStudents = async (item: HolidayItem) => {
+    setNotifyingId(item.id);
+    try {
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) throw new Error('Sign in again to send holiday notices.');
+      const response = await fetch('/api/academics/holiday-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          date: item.date,
+          name: item.name,
+          description: item.description,
+          category: item.category,
+          branchId: currentBranchId || undefined,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.error || 'Failed to send holiday notices.');
+      }
+      toast({
+        title: 'Holiday Notice Sent',
+        description: `${data.delivered ?? 0} student/parent account(s) notified about "${item.name}".`,
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Notice Failed', description: e.message || 'Could not send holiday notices.' });
+    } finally {
+      setNotifyingId(null);
+    }
+  };
 
   const [selectedYear, setSelectedYear] = React.useState<number>(defaultYear);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -510,6 +546,17 @@ export default function HolidayManagerDialog({
                           {item.description || '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleNotifyStudents(item)}
+                            disabled={notifyingId === item.id}
+                            className="h-7 w-7 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                            title="Notify students about this holiday"
+                          >
+                            {notifyingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+                          </Button>
                           <Button
                             type="button"
                             size="icon"

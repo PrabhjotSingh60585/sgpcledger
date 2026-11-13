@@ -54,9 +54,16 @@ export async function POST(req: Request) {
 
     if (method === 'google_authenticator') {
       const secret = String(profile.twoFactorSecret || profile.twoFactorPendingSecret || '');
-      verified = Boolean(secret && verifyTotpToken(secret, code, 2));
+      verified = Boolean(secret && verifyTotpToken(secret, code, 4));
+      
+      // Fallback: If authenticator code failed or phone time was desynced, also test if user entered an active email OTP
       if (!verified) {
-        error = 'Invalid Google Authenticator code. Check the current code on your device.';
+        const emailFallback = await verifyTwoFactorGmailOtpAction({ email, otp: code });
+        if (emailFallback.success && emailFallback.verified) {
+          verified = true;
+        } else {
+          error = 'Invalid code. Check your Google Authenticator app or ensure your phone clock is synced automatically.';
+        }
       }
     } else {
       const result = await verifyTwoFactorGmailOtpAction({ email, otp: code });

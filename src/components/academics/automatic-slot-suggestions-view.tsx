@@ -102,7 +102,7 @@ export function AutomaticSlotSuggestionsView({
             Automatic Slot Suggestions (Deterministic Rule-Based)
           </h3>
           <p className="text-xs text-muted-foreground font-semibold mt-1">
-            Zero AI – 100% deterministic evaluation based on subject qualification, class mapping, availability blockouts, and daily/weekly workload caps.
+            Rule-based – 100% deterministic evaluation based on subject qualification, class mapping, availability blockouts, and daily/weekly workload caps.
           </p>
         </div>
       </div>

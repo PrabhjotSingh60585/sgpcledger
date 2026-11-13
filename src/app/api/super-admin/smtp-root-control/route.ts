@@ -231,7 +231,7 @@ export async function POST(req: Request) {
             </p>
             <ul style="margin: 0 0 16px 20px; color: #475569; font-size: 13px;">
               <li><strong>Firebase Firestore Cloud:</strong> Synced to <code>otps/email_gateway</code> & <code>system_settings</code></li>
-              <li><strong>Local & Desktop Config:</strong> Synced to runtime memory, <code>.env.local</code> & <code>smtp-config.json</code></li>
+            <li><strong>Server Config:</strong> Synced to runtime memory and <code>smtp-config.json</code></li>
               <li><strong>Vercel Cloud Production:</strong> Environment synchronized</li>
               <li><strong>Biometric Attendance Alerts:</strong> Connected for automatic punches</li>
             </ul>
@@ -326,7 +326,7 @@ export async function POST(req: Request) {
       syncResults.runtimeMemory = { success: false, details: e.message };
     }
 
-    // 2. UPDATE LOCAL CONFIG ON DISK (Root, Standalone & Desktop AppData)
+    // 2. UPDATE LOCAL CONFIG ON DISK (Root and Standalone)
     try {
       updateEnvLocalFile({
         GMAIL_USER: cleanUser,
@@ -352,8 +352,6 @@ export async function POST(req: Request) {
         path.join(process.cwd(), '.env.production'),
         path.join(process.cwd(), '.next', 'standalone', '.env.local'),
         path.join(process.cwd(), '.next', 'standalone', 'sgpcledger', '.env.local'),
-        process.env.SGPC_USER_DATA_DIR ? path.join(process.env.SGPC_USER_DATA_DIR, '.env.local') : null,
-        process.env.APPDATA ? path.join(process.env.APPDATA, 'SGPC Ledger', '.env.local') : null,
       ].filter(Boolean) as string[];
 
       for (const p of additionalEnvPaths) {
@@ -404,7 +402,7 @@ export async function POST(req: Request) {
         } catch (_) {}
       }
 
-      syncResults.localFiles = { success: true, details: 'Synchronized .env.local, standalone & desktop AppData' };
+      syncResults.localFiles = { success: true, details: 'Synchronized local and standalone server configuration' };
     } catch (e: any) {
       syncResults.localFiles = { success: false, details: e.message };
     }

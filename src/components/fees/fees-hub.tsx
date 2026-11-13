@@ -70,13 +70,13 @@ import { EditClassDialog } from './edit-class-dialog';
 import { FeeStructureDialog } from './fee-structure-dialog';
 import ManageDiscountsTab from './manage-discounts-tab';
 import { ReportsHub } from './reports-hub';
+import { FeeAnalyticsDashboard } from './fee-analytics-dashboard';
 import { EditStudentDialog } from './edit-student-dialog';
 import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { ReceiptDesigner } from './receipt-designer';
 import { BulkOperationsDialog } from './bulk-operations-dialog';
 import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
-import { AIReportGenerator } from './ai-report-generator';
 import FineConfigurationTab from './fine-configuration-tab';
 import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
 import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
@@ -157,7 +157,6 @@ export function FeesHub() {
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
     const [configTab, setConfigTab] = React.useState('fee_structures');
     const [admissionsTab, setAdmissionsTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
-    const [reportsTab, setReportsTab] = React.useState<'reports' | 'ai'>('reports');
     const [isChecklistDismissed, setIsChecklistDismissed] = React.useState(false);
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -524,6 +523,16 @@ export function FeesHub() {
                 />
 
                 <TabsContent value="fee_dashboard" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
+                    {/* Counter Closed Banner */}
+                    {isCounterClosedToday && (
+                      <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
+                        <Lock className="h-5 w-5 text-amber-600 shrink-0" />
+                        <div>
+                          <p className="font-black text-sm">Counter Settlement Closed - Receipts Locked</p>
+                          <p className="text-xs text-amber-700 mt-0.5">All receipts for today's settlement are now locked. You cannot delete or modify receipts without admin permission. Contact your administrator if you need to delete a receipt with an explanation.</p>
+                        </div>
+                      </div>
+                    )}
                     {/* Top Header */}
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -722,6 +731,9 @@ export function FeesHub() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Advanced analytics: class-ordered charts */}
+            <FeeAnalyticsDashboard />
 
             {/* Quick Analytics & Insights Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1240,32 +1252,14 @@ export function FeesHub() {
                             </div>
                             <h2 className="text-2xl font-black tracking-tight text-slate-900">Fee Audit & Intelligence Bureau</h2>
                             <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                                Daily collection summaries, mode-wise breakdowns, defaulter lists, student fee ledgers, and AI-powered fee intelligence reports.
+                                Daily collection summaries, mode-wise breakdowns, defaulter lists, student fee ledgers, and collection analysis.
                             </p>
                         </div>
                     </div>
 
-                    <Tabs value={reportsTab} onValueChange={(val) => setReportsTab(val as any)} className="w-full space-y-6">
-                        <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex">
-                            <TabsList className="bg-transparent h-auto p-0 flex gap-2">
-                                <TabsTrigger value="reports" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white">
-                                    Comprehensive Fee Reports
-                                </TabsTrigger>
-                                <TabsTrigger value="ai" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white flex items-center gap-1.5">
-                                    <Sparkles className="h-3.5 w-3.5 text-amber-400" /> AI Fee Intelligence
-                                </TabsTrigger>
-                            </TabsList>
-                        </div>
-
-                        <TabsContent value="reports" className="m-0 focus-visible:ring-0">
-                            <ReportsHub />
-                        </TabsContent>
-
-                        <TabsContent value="ai" className="m-0 focus-visible:ring-0">
-                            <AIReportGenerator />
-                        </TabsContent>
-                    </Tabs>
+                    <ReportsHub />
                 </TabsContent>
+
             </Tabs>
         </div>
     );

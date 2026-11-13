@@ -28,6 +28,12 @@ export function ReceiptDesigner() {
         schoolAddress: 'Alhoran Gate, Nabha',
         schoolPhone: '6239760585',
         receiptPrefix: 'REC',
+        // Default print settings
+        defaultPaperSize: 'A5 Landscape',
+        defaultCopies: 2,
+        defaultTemplate: 'Standard',
+        defaultShowLogo: false,
+        // Receipt display settings
         paperSize: 'A5 Landscape',
         copies: '2',
         customFooter: 'Thank you for your timely payment. This is a computer generated receipt.',
@@ -60,6 +66,7 @@ export function ReceiptDesigner() {
             await setDoc(doc(db, 'system_settings', 'fee_receipt_template'), {
                 ...settings,
                 copies: Math.max(1, Math.min(4, Number(settings.copies) || 1)),
+                defaultCopies: Math.max(1, Math.min(4, Number(settings.defaultCopies) || 2)),
                 updatedAt: new Date().toISOString(),
                 updatedBy: currentUser?.uid || '',
             }, { merge: true });
@@ -151,6 +158,63 @@ export function ReceiptDesigner() {
                                     <p className="text-xs text-slate-500">Show a light institutional watermark on the receipt.</p>
                                 </div>
                                 <Switch checked={settings.showWatermark} onCheckedChange={(c) => setSettings({...settings, showWatermark: c})} />
+                            </div>
+                        </div>
+
+                        <div className="h-px w-full bg-slate-100" />
+
+                        {/* Default Print Settings */}
+                        <div className="space-y-6">
+                            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Default Print Settings</h3>
+                            <p className="text-xs text-slate-500">These settings will be pre-selected when printing fee receipts.</p>
+                            
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Default Paper Size</Label>
+                                    <Select value={settings.defaultPaperSize} onValueChange={(value) => setSettings({...settings, defaultPaperSize: value})}>
+                                        <SelectTrigger className="rounded-xl bg-slate-50"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="A4">A4 Portrait</SelectItem>
+                                            <SelectItem value="A5 Landscape">A5 Landscape</SelectItem>
+                                            <SelectItem value="80mm">80mm Thermal</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Default Copies</Label>
+                                    <Select value={settings.defaultCopies.toString()} onValueChange={(value) => setSettings({...settings, defaultCopies: parseInt(value) || 1})}>
+                                        <SelectTrigger className="rounded-xl bg-slate-50"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="1">1 Copy</SelectItem>
+                                            <SelectItem value="2">2 Copies</SelectItem>
+                                            <SelectItem value="3">3 Copies</SelectItem>
+                                            <SelectItem value="4">4 Copies</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Default Template</Label>
+                                    <Select value={settings.defaultTemplate} onValueChange={(value) => setSettings({...settings, defaultTemplate: value})}>
+                                        <SelectTrigger className="rounded-xl bg-slate-50"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Standard">Standard</SelectItem>
+                                            <SelectItem value="Detailed">Detailed</SelectItem>
+                                            <SelectItem value="Minimal">Minimal</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs font-bold text-slate-700">Default Logo</Label>
+                                            <p className="text-xs text-slate-500">Show logo by default when printing.</p>
+                                        </div>
+                                        <Switch checked={settings.defaultShowLogo} onCheckedChange={(c) => setSettings({...settings, defaultShowLogo: c})} />
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

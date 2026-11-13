@@ -263,6 +263,30 @@ export function StaffManagementHub() {
     return branchEmployees.filter(e => !e.staffId || !e.aadhaarNumber || !e.panNumber || !e.accountNumber);
   }, [branchEmployees]);
 
+  const branchLeaveRequests = React.useMemo(() => {
+    const employeeIds = new Set(branchEmployees.map(employee => employee.id));
+    return (leaveRequests || []).filter((request: any) => employeeIds.has(request.employeeId));
+  }, [leaveRequests, branchEmployees]);
+  const leavePipeline = React.useMemo(() => ({
+    pending: branchLeaveRequests.filter((request: any) => request.status === 'Pending').length,
+    hrVerified: branchLeaveRequests.filter((request: any) => request.status === 'HR_Verified').length,
+    approvedThisMonth: branchLeaveRequests.filter((request: any) => {
+      if (!['Approved', 'Sanctioned'].includes(request.status)) return false;
+      const date = new Date(request.approvedAt || request.createdAt || request.startDate);
+      const now = new Date();
+      return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+    }).length,
+  }), [branchLeaveRequests]);
+  const salaryPipeline = React.useMemo(() => {
+    const employeeIds = new Set(branchEmployees.map(employee => employee.id));
+    const branchSalaries = (salaries || []).filter((salary: any) => employeeIds.has(salary.employeeId));
+    return {
+      submitted: branchSalaries.filter((salary: any) => salary.status === 'submitted').length,
+      draft: branchSalaries.filter((salary: any) => salary.status === 'draft').length,
+      approved: branchSalaries.filter((salary: any) => salary.status === 'approved').length,
+    };
+  }, [salaries, branchEmployees]);
+
   // Directory Search and Multi-Filtering State
   const [directorySearch, setDirectorySearch] = React.useState('');
   const [filterDepartment, setFilterDepartment] = React.useState('ALL');
@@ -276,6 +300,10 @@ export function StaffManagementHub() {
     branchEmployees.forEach(e => { if (e.department) set.add(e.department); });
     return Array.from(set).sort();
   }, [branchEmployees]);
+
+  const departmentDistribution = React.useMemo(() => departmentsList
+    .map(department => ({ department, count: branchEmployees.filter(employee => employee.department === department).length }))
+    .sort((a, b) => b.count - a.count), [departmentsList, branchEmployees]);
 
   const designationsList = React.useMemo(() => {
     const set = new Set<string>();
@@ -678,7 +706,7 @@ export function StaffManagementHub() {
         {/* 1. HR OVERVIEW TAB */}
         <TabsContent value="overview" className="space-y-6 m-0">
           {/* Top Interactive Metric Cards (Clicking opens filtered directory) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
             <Card
               onClick={() => { setActiveDirectoryFilter('all'); handleTabChange('directory'); }}
               className="rounded-2xl border-slate-200 p-3 shadow-2xs hover:shadow-md cursor-pointer transition-all hover:-translate-y-0.5"
@@ -743,6 +771,14 @@ export function StaffManagementHub() {
               <p className="text-2xl font-black text-slate-900 mt-1">{incompleteProfiles.length}</p>
               <p className="text-[10px] text-slate-500 font-bold mt-0.5">Profile Gaps</p>
             </Card>
+            <Card
+              onClick={() => handleTabChange('reports')}
+              className="rounded-2xl border-blue-200 bg-blue-50/40 p-3 shadow-2xs hover:shadow-md cursor-pointer transition-all hover:-translate-y-0.5"
+            >
+              <p className="text-[10px] font-black uppercase text-blue-700">Payroll Queue</p>
+              <p className="text-2xl font-black text-blue-950 mt-1">{salaryPipeline.submitted}</p>
+              <p className="text-[10px] text-blue-600 font-bold mt-0.5">Submitted for review</p>
+            </Card>
           </div>
 
           {/* Department Distribution & Visual Analytics */}
@@ -759,8 +795,7 @@ export function StaffManagementHub() {
               </div>
 
               <div className="space-y-3 pt-2">
-                {departmentsList.map(dept => {
-                  const count = branchEmployees.filter(e => e.department === dept).length;
+                {departmentDistribution.slice(0, 8).map(({ department: dept, count }) => {
                   const pct = totalStaffCount > 0 ? Math.round((count / totalStaffCount) * 100) : 0;
                   return (
                     <div key={dept} className="space-y-1.5">
@@ -804,6 +839,37 @@ export function StaffManagementHub() {
                   <BookOpen className="mr-2 h-4 w-4 text-purple-600" /> Print Official Service Book
                 </Button>
 
+              </div>
+            </Card>
+
+            <Card className="rounded-3xl border-slate-200 shadow-sm p-5 space-y-4">
+              <div className="border-b pb-3">
+                <h3 className="text-base font-black text-slate-900">People &amp; Payroll Snapshot</h3>
+                <p className="mt-1 text-xs text-slate-500">Live counts from this staff roster</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { label: 'Active staff', value: activeEmployees.length, color: 'text-emerald-700' },
+                  { label: 'Inactive', value: inactiveEmployees.length, color: 'text-slate-700' },
+                  { label: 'Salary drafts', value: salaryPipeline.draft, color: 'text-amber-700' },
+                  { label: 'Payroll approved', value: salaryPipeline.approved, color: 'text-indigo-700' },
+                ].map(item => (
+                  <div key={item.label} className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-500">{item.label}</p>
+                    <p className={`mt-1 text-xl font-black ${item.color}`}>{item.value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-xs font-black text-slate-800">Leave review pipeline</p>
+                <div className="flex flex-wrap gap-2 text-[10px] font-bold">
+                  <Badge variant="outline">Pending {leavePipeline.pending}</Badge>
+                  <Badge variant="outline">HR verified {leavePipeline.hrVerified}</Badge>
+                  <Badge variant="outline">Approved this month {leavePipeline.approvedThisMonth}</Badge>
+                </div>
+                <Button size="sm" variant="outline" className="w-full rounded-xl" onClick={() => router.push('/dashboard/leaves')}>
+                  Review leave requests <ArrowRight className="ml-2 h-3.5 w-3.5" />
+                </Button>
               </div>
             </Card>
           </div>
