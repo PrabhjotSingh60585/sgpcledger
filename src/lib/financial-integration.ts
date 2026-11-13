@@ -336,6 +336,8 @@ export interface BuildFinancialLedgerInput {
   dayBookEntries?: DayBookEntry[];
   /** Confirmed one-to-one Tally↔ERP links shared by every financial consumer. */
   tallyErpMappings?: TallyErpMapping[];
+  /** Approved Tally ledger → SGPC account identities; used to display canonical budget-head names. */
+  tallyLedgerMappings?: Array<{ kind: 'budget_head' | 'vendor' | 'bank'; sourceId: string; sourceName: string; tallyLedgerName: string; status?: string }>;
   /** Reconciliation UI needs both source sides; reporting consumers use the default suppressed view. */
   includeReconciledPairs?: boolean;
   branchId?: string | null;
@@ -363,6 +365,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     parties = [],
     dayBookEntries = [],
     tallyErpMappings = [],
+    tallyLedgerMappings = [],
     includeReconciledPairs = false,
     branchId,
   } = input;
@@ -787,6 +790,20 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       fiscalBudgets,
       parties
     );
+    // Approved account mappings override heuristic account-name matching for
+    // imported Tally vouchers. Preserve original debit/credit ledger fields above;
+    // only the institutional reporting identity is canonicalised here.
+    const canonicalCandidates = isTallyImport && accountHead
+      ? tallyLedgerMappings.filter(mapping =>
+          mapping.kind === 'budget_head' &&
+          mapping.status !== 'inactive' &&
+          String(mapping.tallyLedgerName || '').trim().toLocaleLowerCase() === accountHead.toLocaleLowerCase()
+        )
+      : [];
+    const canonicalHead = canonicalCandidates.length === 1 ? canonicalCandidates[0] : null;
+    const canonicalCategory = canonicalHead
+      ? matchTransactionToBudgetHead(canonicalHead.sourceId, canonicalHead.sourceName, isIncome ? 'income' : 'expense', fiscalBudgets, parties).category
+      : matchedHead.category;
     const fy = getFiscalYear(date);
     const quarter = getFiscalQuarter(date);
     const { monthKey, monthName } = getMonthKeyAndName(date);
@@ -795,9 +812,9 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       type: isIncome ? 'income' : 'expenditure',
       source: 'day_book',
       date, fiscalYear: fy, quarter, monthKey, monthName, amount,
-      category: matchedHead.category,
-      budgetHeadId: matchedHead.budgetHeadId,
-      budgetHeadName: matchedHead.budgetHeadName,
+      category: canonicalCategory,
+      budgetHeadId: canonicalHead?.sourceId || matchedHead.budgetHeadId,
+      budgetHeadName: canonicalHead?.sourceName || matchedHead.budgetHeadName,
       particulars: bankAccount ? `${particulars} | Bank ledger: ${bankAccount}` : particulars,
       narration,
       debitAccount,
