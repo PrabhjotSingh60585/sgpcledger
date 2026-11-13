@@ -56,7 +56,7 @@ const studentFormSchema = z.object({
   religion: z.string().min(1, 'Religion is required.'),
   caste: z.string().optional(),
   community: z.string().min(1, 'Community is required.'),
-  email: z.string().email('Valid email is required.').min(1, 'Email is required.'),
+  email: z.string().email('Invalid email format').optional().or(z.literal('')),
   motherTongue: z.string().optional(),
   academicYear: z.string().min(1, 'Academic year is required.'),
   classId: z.string().min(1, 'Class level is required.'),
@@ -545,7 +545,58 @@ export function AddStudentDialog({
                                   <div className="flex items-center space-x-2"><RadioGroupItem value="Old" id="old-adm" /><Label htmlFor="old-adm" className="font-bold text-sm uppercase cursor-pointer">Re-Adm</Label></div>
                                 </RadioGroup></FormControl><FormMessage /></FormItem>
                           )} />
+                          <FormField control={form.control} name="section" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Section*</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue placeholder="A / B / C..." /></SelectTrigger></FormControl>
+                                <SelectContent className="rounded-2xl shadow-2xl">
+                                  {['A','B','C','D','E','F','G','H'].map(s => <SelectItem key={s} value={s} className="font-bold">{s}</SelectItem>)}
+                                </SelectContent>
+                              </Select><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form.control} name="admissionCategory" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Admission Category*</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue placeholder="Category..." /></SelectTrigger></FormControl>
+                                <SelectContent className="rounded-2xl shadow-2xl">
+                                  {['Regular','RTE','Management','Sports','NRI','Staff Ward','Minority','EWS'].map(c => <SelectItem key={c} value={c} className="font-bold">{c}</SelectItem>)}
+                                </SelectContent>
+                              </Select><FormMessage /></FormItem>
+                          )} />
                       </div>
+                      </div>
+                      <div className="pt-6 border-t border-slate-200/80 space-y-4">
+                        <div className="flex items-center gap-2 text-purple-600 font-black uppercase tracking-wider text-xs">
+                          <Info className="h-4 w-4" /> Community, Religion &amp; Contact Details
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                          <FormField control={form.control} name="religion" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Religion*</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue placeholder="Select Religion" /></SelectTrigger></FormControl>
+                                <SelectContent className="rounded-2xl shadow-2xl">
+                                  {['Sikhism','Hinduism','Islam','Christianity','Buddhism','Jainism','Other'].map(r => <SelectItem key={r} value={r} className="font-bold">{r}</SelectItem>)}
+                                </SelectContent>
+                              </Select><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form.control} name="community" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Community*</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue placeholder="Select Community" /></SelectTrigger></FormControl>
+                                <SelectContent className="rounded-2xl shadow-2xl">
+                                  {['General','OBC','SC','ST','EWS','Minority','Other'].map(c => <SelectItem key={c} value={c} className="font-bold">{c}</SelectItem>)}
+                                </SelectContent>
+                              </Select><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form.control} name="admissionDate" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Admission Date*</FormLabel>
+                              <FormControl><Input type="date" {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl><FormMessage /></FormItem>
+                          )} />
+                          <FormField control={form.control} name="email" render={({ field }) => (
+                            <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Student / Parent Email</FormLabel>
+                              <FormControl><Input {...field} type="email" placeholder="optional@email.com" className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl><FormMessage /></FormItem>
+                          )} />
+                        </div>
                       </div>
                     </TabsContent>
 

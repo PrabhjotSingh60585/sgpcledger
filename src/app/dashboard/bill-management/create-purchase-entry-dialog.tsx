@@ -453,9 +453,11 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
             utilizedAmount: 0,
             nature: 'Expense',
           }, currentUser.uid);
-          setNewVendorId(created);
-          resolvedVendorId = created;
-          toast({ title: 'Vendor auto-created', description: `${data.newVendorName.trim()} added to vendor directory.` });
+          if (created) {
+            setNewVendorId(created);
+            resolvedVendorId = created;
+            toast({ title: 'Vendor auto-created', description: `${data.newVendorName.trim()} added to vendor directory.` });
+          }
         }
 
         const newDocument: any = {

@@ -187,7 +187,7 @@ interface DataContextType {
   isEmployeesLoading: boolean;
   cleanupOrphanedAuthUsers: () => Promise<{ success: boolean; deletedCount?: number; message?: string; error?: string; deletedUsers?: any[] }>;
   bulkUpdate2FA: (enabled: boolean, userIds: string[]) => Promise<{ success: boolean; count: number; error?: string }>;
-  addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => void;
+  addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => Promise<string>;
   updateParty: (partyId: string, userId: string, updates: Partial<Party>) => Promise<void>;
   deleteParty: (partyId: string, userId: string) => void;
   updateEmployee: (employeeId: string, updates: Partial<Employee>) => Promise<void>;
@@ -1914,7 +1914,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) throw new Error('Firestore database is unavailable.');
     await setDoc(doc(db, 'users', target), sanitizeUpdate(d), { merge: true });
   }, [user, db, sanitizeUpdate]);
-  const addParty = React.useCallback(async (d: any, uid: string) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id }); } }, [db, branchRootId, sanitizeUpdate]);
+  const addParty = React.useCallback(async (d: any, uid: string) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id });
+      return id;
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
   const updateParty = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'parties', id), sanitizeUpdate(u)); }, [db, branchRootId, sanitizeUpdate]);
   const deleteParty = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'parties', id)); }, [db, branchRootId]);
   const updateEmployee = React.useCallback(async (id: string, u: any) => {
