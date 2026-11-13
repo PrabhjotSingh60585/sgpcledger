@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { parseTallyXml } from '@/lib/tally-importer';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
 import type { TallyImportBatch } from '@/lib/tally-importer';
-import { ExternalLink, Download, Upload, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { ExternalLink, Download, Upload, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertTriangle, GitMerge } from 'lucide-react';
 import Link from 'next/link';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -132,11 +132,18 @@ export function TallyLiveGatewayTab() {
               Connect to a running TallyPrime instance on localhost or any LAN address. Pull masters + vouchers, or push SGPC vouchers into Tally.
             </CardDescription>
           </div>
-          <Link href="/dashboard/accounts/tally-integration">
-            <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-orange-300 text-orange-700 hover:bg-orange-50 flex items-center gap-1.5">
-              <ExternalLink className="h-3.5 w-3.5" /> Full Importer
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/accounts/tally-integration">
+              <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-orange-300 text-orange-700 hover:bg-orange-50 flex items-center gap-1.5">
+                <ExternalLink className="h-3.5 w-3.5" /> Full Importer
+              </Button>
+            </Link>
+            <Link href="/dashboard/accounts/tally-ledger-mapping">
+              <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-sky-300 text-sky-700 hover:bg-sky-50 flex items-center gap-1.5">
+                <GitMerge className="h-3.5 w-3.5" /> Ledger Mapping
+              </Button>
+            </Link>
+          </div>
         </CardHeader>
         <CardContent className="p-6 space-y-6">
           {/* Connection config */}
