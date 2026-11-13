@@ -32,9 +32,10 @@ export function useTallyLedgerMappings(): TallyLedgerAccountMapping[] {
       try {
         const token = await currentUser.getIdToken();
         const role = String(currentUserProfile?.role || '').toLowerCase();
-        const branchId = ['branch', 'branch_manager', 'principal'].includes(role)
+        const isBranchRole = ['branch', 'branch_manager', 'principal'].includes(role);
+        const branchId = isBranchRole
           ? String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '')
-          : String(currentBranchId || '');
+          : ''; // Central finance loads institution-wide mappings for cross-branch reporting.
         const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
         const response = await fetch(`/api/accounting/tally-ledger-mappings${query}`, {
           headers: { Authorization: `Bearer ${token}` },
