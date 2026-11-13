@@ -215,7 +215,7 @@ export function TallyLiveGatewayTab() {
                   className="h-9 w-full rounded-xl text-xs font-black uppercase tracking-wider bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-1.5"
                 >
                   {isPulling ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                  {isPulling ? 'Pulling…' : 'Pull All Data'}
+                  {isPulling ? 'Syncing masters…' : 'Sync Chart of Accounts'}
                 </Button>
                 {pullResult && (
                   <p className="mt-2 text-[10px] font-bold text-sky-800">
