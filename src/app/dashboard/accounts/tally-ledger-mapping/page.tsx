@@ -221,7 +221,7 @@ export default function TallyLedgerMappingPage() {
         })).sort((a, b) => b.score - a.score);
         const best = ranked[0], second = ranked[1];
         return best ? {
-          sourceId: source.id, sourceName: source.name,
+          kind, sourceId: source.id, sourceName: source.name,
           tallyLedgerId: best.ledger.id, tallyLedgerName: best.ledger.name,
           score: best.score, secondScore: second?.score || 0,
         } : null;
