@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, RefreshCw, Save, Search, ShieldCheck, GitMerge, AlertTriangle, CheckCircle2, Link2 } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Search, ShieldCheck, GitMerge, AlertTriangle, CheckCircle2, Link2, WandSparkles } from 'lucide-react';
 
 type MappingKind = 'budget_head' | 'vendor' | 'bank';
 type Ledger = { id: string; name: string; occurrences: number };
@@ -22,6 +22,7 @@ type Mapping = {
   id: string; branchId: string; kind: MappingKind; sourceId: string; sourceName: string;
   aliases?: string[]; tallyLedgerId: string; tallyLedgerName: string; status: 'active' | 'inactive'; version: number;
 };
+type AutoMapSuggestion = { sourceId: string; sourceName: string; tallyLedgerId: string; tallyLedgerName: string; score: number; secondScore: number; };
 type StagedVoucher = {
   id: string; branchId: string; voucherType: string; voucherNumber: string; date: string;
   amount: number; narration: string; partyLedger: string;
@@ -31,6 +32,20 @@ type StagedVoucher = {
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const exact = (a: unknown, b: unknown) => String(a || '').trim() === String(b || '').trim();
+const normalizeLedgerName = (value: unknown) => String(value || '').toLocaleLowerCase()
+  .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/&/g, ' and ')
+  .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+const ledgerMatchScore = (source: string, target: string) => {
+  const a = normalizeLedgerName(source), b = normalizeLedgerName(target);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const at = new Set(a.split(' ')), bt = new Set(b.split(' '));
+  const overlap = [...at].filter(token => bt.has(token)).length;
+  const jaccard = overlap / new Set([...at, ...bt]).size;
+  const containment = overlap / Math.min(at.size, bt.size);
+  const prefix = a.startsWith(b) || b.startsWith(a) ? 0.12 : 0;
+  return Math.min(0.89, jaccard * 0.68 + containment * 0.32 + prefix);
+};
 
 export default function TallyLedgerMappingPage() {
   const {
@@ -51,7 +66,7 @@ export default function TallyLedgerMappingPage() {
   const [vouchers, setVouchers] = React.useState<StagedVoucher[]>([]);
   const [search, setSearch] = React.useState('');
   const [loading, setLoading] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);\n  const [autoSuggestions, setAutoSuggestions] = React.useState<AutoMapSuggestion[]>([]);\n  const [suggesting, setSuggesting] = React.useState(false);\n  const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
   const tallyErpMappings = useTallyErpMappings();
 
@@ -168,6 +183,60 @@ export default function TallyLedgerMappingPage() {
     return { rows, mappedLines, unmappedLines };
   }, [vouchers, activeMappings]);
 
+  const runAutoMap = () => {
+    if (!sourceOptions.length || !ledgerCatalog.length) {
+      toast({ variant: 'destructive', title: 'Masters required', description: 'Sync the Tally Chart of Accounts and ensure ERP budget heads or vendors are available.' });
+      return;
+    }
+    setSuggesting(true);
+    try {
+      const existing = new Set(activeMappings.filter(item => item.kind === kind).map(item => item.sourceId));
+      const suggestions = sourceOptions.filter((source: any) => !existing.has(source.id)).map((source: any) => {
+        const ranked = ledgerCatalog.map(ledger => ({
+          ledger, score: ledgerMatchScore(source.name, ledger.name),
+        })).sort((a, b) => b.score - a.score);
+        const best = ranked[0], second = ranked[1];
+        return best ? {
+          sourceId: source.id, sourceName: source.name,
+          tallyLedgerId: best.ledger.id, tallyLedgerName: best.ledger.name,
+          score: best.score, secondScore: second?.score || 0,
+        } : null;
+      }).filter((item): item is AutoMapSuggestion => Boolean(item && item.score >= 0.30))
+        .sort((a, b) => b.score - a.score);
+      setAutoSuggestions(suggestions);
+      toast({ title: 'Auto Map suggestions ready', description: `${suggestions.length} possible matches found. Review and approve each mapping.` });
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const saveAutoSuggestion = async (suggestion: AutoMapSuggestion) => {
+    if (!currentUser || !branchId) return;
+    const key = suggestion.sourceId;
+    setSavingSuggestion(key);
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/tally-ledger-mappings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'save', branchId, kind, sourceId: suggestion.sourceId,
+          sourceName: suggestion.sourceName, tallyLedgerId: suggestion.tallyLedgerId,
+          tallyLedgerName: suggestion.tallyLedgerName, aliases: [],
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Suggested mapping could not be saved.');
+      setAutoSuggestions(current => current.filter(item => item.sourceId !== key));
+      toast({ title: 'Mapping approved', description: `${suggestion.sourceName} is now mapped exactly to ${suggestion.tallyLedgerName}.` });
+      await load();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Could not approve suggestion', description: e.message || 'Please retry.' });
+    } finally {
+      setSavingSuggestion('');
+    }
+  };
+
   const saveMapping = async () => {
     if (!currentUser || !branchId) {
       toast({ variant: 'destructive', title: 'Branch context required', description: 'Select an authorised branch before saving mappings.' });
@@ -272,6 +341,36 @@ export default function TallyLedgerMappingPage() {
           <div className="space-y-1.5"><Label>Exact Tally ledger</Label><Select value={targetLedgerId} onValueChange={setTargetLedgerId}><SelectTrigger><SelectValue placeholder="Select imported Tally ledger" /></SelectTrigger><SelectContent>{ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name} ({ledger.occurrences})</SelectItem>)}</SelectContent></Select>{ledgerCatalog.length === 0 && <p className="text-xs text-amber-700">No staged ledger names found. Import/stage Tally vouchers first; full Chart of Accounts sync will expand this list.</p>}</div>
           <div className="space-y-1.5 lg:col-span-2"><Label>Approved source aliases (comma-separated)</Label><Input value={aliases} onChange={e => setAliases(e.target.value)} placeholder="Alternative ERP/vendor spellings, only when verified" /></div>
           <div className="flex items-end"><Button onClick={saveMapping} disabled={saving || !sourceName.trim() || !selectedLedger} className="w-full gap-2 rounded-xl"><Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save approved mapping'}</Button></div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-violet-200">
+        <CardHeader>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base"><WandSparkles className="h-5 w-5 text-violet-700" /> Auto Map ERP masters to Tally</CardTitle>
+              <CardDescription>Compares the selected ERP master type with the imported Tally Chart of Accounts. Suggestions are not saved until an authorised user approves them.</CardDescription>
+            </div>
+            <Button onClick={runAutoMap} disabled={suggesting || loading || !sourceOptions.length || !ledgerCatalog.length} className="gap-2 rounded-xl"><WandSparkles className="h-4 w-4" /> {suggesting ? 'Finding matches…' : 'Auto Map & Suggest'}</Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">Current type: <strong>{kind === 'vendor' ? 'ERP vendors' : kind === 'budget_head' ? 'ERP budget heads' : 'Bank accounts'}</strong>. Exact and close name matches rank higher. Similarity is a suggestion only; no fuzzy match is ever auto-approved.</p>
+          {autoSuggestions.length > 0 ? <div className="space-y-2">
+            {autoSuggestions.map(item => {
+              const strong = item.score >= 0.82 && item.score - item.secondScore >= 0.12;
+              const review = item.score >= 0.55;
+              return <div key={item.sourceId} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{item.sourceName}</div>
+                  <div className="my-1 flex items-center gap-2 text-xs text-muted-foreground"><span>Suggested Tally ledger:</span><span className="font-semibold text-foreground">{item.tallyLedgerName}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><Badge variant={strong ? 'default' : 'secondary'}>{Math.round(item.score * 100)}% name similarity</Badge><Badge variant="outline">{strong ? 'Strong suggestion' : review ? 'Review before approval' : 'Weak match'}</Badge>{item.secondScore > 0 && item.score - item.secondScore < 0.12 && <Badge variant="destructive">Multiple close matches</Badge>}</div>
+                </div>
+                <Button size="sm" disabled={!review || Boolean(savingSuggestion)} onClick={() => void saveAutoSuggestion(item)} className="shrink-0 gap-2">{savingSuggestion === item.sourceId ? 'Saving…' : <><CheckCircle2 className="h-4 w-4" /> Approve mapping</>}</Button>
+              </div>;
+            })}
+          </div> : <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Choose Budget head or Vendor above, then select Auto Map & Suggest. Existing active mappings are skipped.</p>}
+          {autoSuggestions.length > 0 && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => setAutoSuggestions([])}>Clear suggestions</Button></div>}
         </CardContent>
       </Card>
 
