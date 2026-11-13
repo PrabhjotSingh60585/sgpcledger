@@ -127,6 +127,21 @@ export async function POST(request: Request) {
   const aliases = Array.isArray(body.aliases)
     ? Array.from(new Set(body.aliases.map((item: unknown) => String(item || '').trim()).filter(Boolean))).slice(0, 30)
     : [];
+  if (action === 'save') {
+    let verifiedLedger = false;
+    const masterSnap = await db.collection('tally_chart_of_accounts').doc(tallyLedgerId).get();
+    if (masterSnap.exists) {
+      const master = masterSnap.data() || {};
+      verifiedLedger = master.branchId === branchId && master.active !== false && String(master.name || '').trim() === tallyLedgerName;
+    } else if (tallyLedgerId === `name:${hash(tallyLedgerName.toLocaleLowerCase())}`) {
+      const staged = await db.collection('tally_import_staging').where('branchId', '==', branchId).limit(1000).get();
+      verifiedLedger = staged.docs.some((doc: any) =>
+        (Array.isArray(doc.data()?.ledgerEntries) ? doc.data().ledgerEntries : [])
+          .some((line: any) => String(line?.ledgerName || '').trim() === tallyLedgerName)
+      );
+    }
+    if (!verifiedLedger) return error('Selected Tally ledger is not present in this branch Chart of Accounts or staged ledger catalogue. Refresh the masters and select an exact ledger.', 409);
+  }
   const mappingId = hash(`${branchId}|${kind}|${sourceId}`);
   const mappingRef = db.collection('tally_ledger_mappings').doc(mappingId);
   const historyRef = db.collection('tally_ledger_mapping_history').doc();
