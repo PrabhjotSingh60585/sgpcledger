@@ -1252,7 +1252,7 @@ export function autoMapTallyLedgers(
   existingAccounts: AccountHead[]
 ): ParsedTallyLedger[] {
   const normalize = (value: string) => String(value || '').toLocaleLowerCase()
-    .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
   const stripAccountingSuffix = (value: string) => normalize(value)
     .replace(/\b(a c|ac|account|ledger|dr|cr)\b/g, ' ')
