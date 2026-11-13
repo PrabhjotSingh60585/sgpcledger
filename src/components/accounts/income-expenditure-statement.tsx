@@ -123,7 +123,6 @@ export function IncomeExpenditureStatement() {
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
     tallyLedgerMappings,
-      tallyLedgerMappings,
       includeReconciledPairs: true,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
