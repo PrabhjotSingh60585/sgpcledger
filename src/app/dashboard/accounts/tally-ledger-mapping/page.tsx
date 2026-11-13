@@ -6,6 +6,7 @@ import { useData } from '@/context/data-context';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings, TALLY_LEDGER_MAPPINGS_UPDATED_EVENT } from '@/hooks/use-tally-ledger-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -93,6 +94,7 @@ export default function TallyLedgerMappingPage() {
   const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
 
   React.useEffect(() => {
     const refreshDayBook = () => setTallyDayBookEntries(getStoredDayBook());
@@ -108,10 +110,10 @@ export default function TallyLedgerMappingPage() {
   const integratedTransactions = React.useMemo(() => buildIntegratedFinancialLedger({
     studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances,
     salaries, employees, fiscalBudgets, parties, dayBookEntries: tallyDayBookEntries,
-    tallyErpMappings, includeReconciledPairs: true, branchId,
+    tallyErpMappings, tallyLedgerMappings, includeReconciledPairs: true, branchId,
   }).allTransactions, [
     studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances,
-    salaries, employees, fiscalBudgets, parties, tallyDayBookEntries, tallyErpMappings, branchId,
+    salaries, employees, fiscalBudgets, parties, tallyDayBookEntries, tallyErpMappings, tallyLedgerMappings, branchId,
   ]);
 
   const load = React.useCallback(async () => {
@@ -251,6 +253,7 @@ export default function TallyLedgerMappingPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Suggested mapping could not be saved.');
+      window.dispatchEvent(new Event(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT));
       setAutoSuggestions(current => current.filter(item => item.sourceId !== key));
       toast({ title: 'Mapping approved', description: `${suggestion.sourceName} is now mapped exactly to ${suggestion.tallyLedgerName}.` });
       await load();
@@ -289,6 +292,7 @@ export default function TallyLedgerMappingPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Mapping could not be saved.');
+      window.dispatchEvent(new Event(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT));
       toast({ title: 'Ledger mapping saved', description: `${sourceName.trim()} now routes only to ${selectedLedger.name}.` });
       setSourceName(''); setSourceId(''); setAliases(''); setTargetLedgerId('');
       await load();
@@ -313,6 +317,7 @@ export default function TallyLedgerMappingPage() {
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not deactivate mapping.');
+      window.dispatchEvent(new Event(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT));
       toast({ title: 'Mapping deactivated', description: 'Existing records and mapping history have been preserved.' });
       await load();
     } catch (e: any) {
