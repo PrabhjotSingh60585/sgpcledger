@@ -221,7 +221,7 @@ export async function GET(request: Request) {
   const requestedLedger = String(params.get('ledgerName') || '').trim();
   if (requestedLedger.length > 240) return jsonError('Ledger filter is too long.', 400);
   const requestedLimit = Number(params.get('limit') || 100);
-  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(300, Math.floor(requestedLimit))) : 100;
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(1000, Math.floor(requestedLimit))) : 100;
   try {
     let query: any = db.collection('tally_import_staging');
     if (branchId) query = query.where('branchId', '==', branchId);
