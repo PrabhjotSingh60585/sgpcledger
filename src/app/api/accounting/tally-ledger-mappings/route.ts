@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   }
   const branchId = auth.isBranch ? auth.ownBranch : requestedBranch;
   try {
-    let query: any = db.collection('tally_ledger_mappings').orderBy('sourceName');
+    let query: any = db.collection('tally_ledger_mappings');
     if (branchId) query = query.where('branchId', '==', branchId);
     const [mappingSnap, stagingSnap] = await Promise.all([
       query.limit(1000).get(),
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       branchId: branchId || 'all',
-      mappings: mappingSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })),
+      mappings: mappingSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => String(a.sourceName || '').localeCompare(String(b.sourceName || '')),),
       ledgerCatalog: Array.from(ledgerMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
       ledgerCatalogSource: 'Exact original ledger names found in immutable staged Tally vouchers. Import the Tally Chart of Accounts to expand this catalog.',
     }, { headers: { 'Cache-Control': 'no-store' } });
