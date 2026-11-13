@@ -56,7 +56,7 @@ const ledgerMatchScore = (source: string, target: string) => {
   const a = normalizeLedgerName(source), b = normalizeLedgerName(target);
   if (!a || !b) return 0;
   if (a === b) return 1;
-  const strip = (value: string) => value.replace(/\\b(a c|ac|account|ledger|dr|cr)\\b/g, ' ').replace(/\\s+/g, ' ').trim();
+  const strip = (value: string) => value.replace(/\b(a c|ac|account|ledger|dr|cr)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (strip(a) && strip(a) === strip(b)) return 0.97;
   const at = new Set(ledgerTokens(source)), bt = new Set(ledgerTokens(target));
   if (!at.size || !bt.size) return 0;
@@ -87,7 +87,8 @@ export default function TallyLedgerMappingPage() {
   const [vouchers, setVouchers] = React.useState<StagedVoucher[]>([]);
   const [search, setSearch] = React.useState('');
   const [loading, setLoading] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);\n  const [autoSuggestions, setAutoSuggestions] = React.useState<AutoMapSuggestion[]>([]);\n  const [suggesting, setSuggesting] = React.useState(false);\n  const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
+  const [saving, setSaving] = React.useState(false);
+  const [autoSuggestions, setAutoSuggestions] = React.useState<AutoMapSuggestion[]>([]);\n  const [suggesting, setSuggesting] = React.useState(false);\n  const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
   const tallyErpMappings = useTallyErpMappings();
 
@@ -267,7 +268,7 @@ export default function TallyLedgerMappingPage() {
       toast({ variant: 'destructive', title: 'Mapping incomplete', description: 'Enter the SGPC budget head/vendor/bank name and choose its exact Tally ledger.' });
       return;
     }
-    const stableSourceId = sourceId.trim() || sourceName.trim().toLocaleLowerCase().replace(/[\\/]+/g, '-').replace(/\\s+/g, '-');
+    const stableSourceId = sourceId.trim() || sourceName.trim().toLocaleLowerCase().replace(/[\\/]+/g, '-').replace(/\s+/g, '-');
     if (!stableSourceId) {
       toast({ variant: 'destructive', title: 'Source identifier required', description: 'Provide a stable source ID for this mapping.' });
       return;
