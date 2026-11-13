@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/login/layout,_N_T_/login/principal/layout,_N_T_/login/principal/page,_N_T_/login/principal"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/9a3705f90915fb35cdad8f2925cf43d00c528bda5556eced4ae7cd68410ce167/$/login/principal",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/login/principal/page"
+    },
+    "isFallback": false
+  }
+}

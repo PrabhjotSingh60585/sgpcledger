@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/accounts/layout,_N_T_/dashboard/accounts/income-expenditure/layout,_N_T_/dashboard/accounts/income-expenditure/page,_N_T_/dashboard/accounts/income-expenditure"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/9de2d1421e11282af3c4635cf2c3f24b47120c9436af1e418ce7a0d9defc3fa7/$/dashboard/accounts/income-expenditure",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/accounts/income-expenditure/page"
+    },
+    "isFallback": false
+  }
+}

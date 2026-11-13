@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/school-enquiry/layout,_N_T_/school-enquiry/page,_N_T_/school-enquiry"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/fe2a115bf2f52dd33341f0b6c710824714a065e09b79708ee7f2b12da423c492/$/school-enquiry",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/school-enquiry/page"
+    },
+    "isFallback": false
+  }
+}

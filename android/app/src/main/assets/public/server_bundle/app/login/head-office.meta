@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/login/layout,_N_T_/login/head-office/layout,_N_T_/login/head-office/page,_N_T_/login/head-office"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/83020f18228d3e82d4e0a818d7f9de77d519a2b85598aacefebaf48a97316a44/$/login/head-office",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/login/head-office/page"
+    },
+    "isFallback": false
+  }
+}

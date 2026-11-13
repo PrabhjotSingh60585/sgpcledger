@@ -232,6 +232,10 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
       avatarUrl,
       purpose: stateData.purpose || 'both',
       scopes: (tokens.scope || '').split(' ').filter(Boolean),
+      // Drive scopes are stored on the connection record so the Google Drive
+      // storage helpers (google-drive.ts) can reuse the same Gmail OAuth consent
+      // without a separate Drive setup.
+      hasDriveAccess: (tokens.scope || '').split(' ').filter(Boolean).includes('https://www.googleapis.com/auth/drive.readonly') && (tokens.scope || '').split(' ').filter(Boolean).includes('https://www.googleapis.com/auth/drive.file'),
       status: 'Connected',
       connectedAt: new Date().toISOString(),
       lastVerifiedAt: new Date().toISOString(),

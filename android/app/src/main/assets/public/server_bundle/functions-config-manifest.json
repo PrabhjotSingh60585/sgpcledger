@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/auth/2fa/complete": {},
+    "/api/auth/2fa/totp": {},
+    "/api/auth/principal-signup": {},
+    "/api/auth/portal-signup": {},
+    "/api/auth/regenerate-signup-code": {},
+    "/api/auth/staff-account-status": {},
+    "/api/auth/staff-signup-codes/regenerate": {},
+    "/api/auth/staff-signup": {},
+    "/api/auth/verify-users": {},
+    "/api/bill-verification/ocr": {},
+    "/api/branch/principal-invite": {},
+    "/api/payments/ocr-utr": {}
+  }
+}

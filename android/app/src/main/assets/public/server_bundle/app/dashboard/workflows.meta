@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/workflows/layout,_N_T_/dashboard/workflows/page,_N_T_/dashboard/workflows"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/02d8a424d40a42d46d1ad6460e522332dec80262688b4b966c40634b6fbd45c9/$/dashboard/workflows",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/workflows/page"
+    },
+    "isFallback": false
+  }
+}

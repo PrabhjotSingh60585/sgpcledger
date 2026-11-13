@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/approvals/layout,_N_T_/dashboard/approvals/page,_N_T_/dashboard/approvals"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/8698bdce3e756d69817152483bb87145349cd211862e6a0596fa6ac01e3f04ee/$/dashboard/approvals",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/approvals/page"
+    },
+    "isFallback": false
+  }
+}

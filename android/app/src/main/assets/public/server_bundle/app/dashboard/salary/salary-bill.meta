@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/salary/layout,_N_T_/dashboard/salary/salary-bill/layout,_N_T_/dashboard/salary/salary-bill/page,_N_T_/dashboard/salary/salary-bill"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7e59e01a2a2184a4474e2dffe2b003cde30140e6b9c7f87b64fff94463bead51/$/dashboard/salary/salary-bill",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/salary/salary-bill/page"
+    },
+    "isFallback": false
+  }
+}

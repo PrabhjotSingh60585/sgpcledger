@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/user-management/layout,_N_T_/dashboard/user-management/page,_N_T_/dashboard/user-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/be169c94e1ea6ade03a100d68fe23b341bd71e1ee45d06fe4848069dafd8aa0a/$/dashboard/user-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/user-management/page"
+    },
+    "isFallback": false
+  }
+}

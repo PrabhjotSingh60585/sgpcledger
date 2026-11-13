@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/budget-summary/layout,_N_T_/dashboard/reports/budget-summary/page,_N_T_/dashboard/reports/budget-summary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f0abfdf0fc72e403d686cc89b8bfb52a1fe46819e7e3296aab9d732464202b01/$/dashboard/reports/budget-summary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/budget-summary/page"
+    },
+    "isFallback": false
+  }
+}

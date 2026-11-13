@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/academic-planner/layout,_N_T_/dashboard/academic-planner/page,_N_T_/dashboard/academic-planner"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/706cc440704dfe148af0f5140f28a0980140390bd7530ddcf1ac37265c6e1fc7/$/dashboard/academic-planner",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/academic-planner/page"
+    },
+    "isFallback": false
+  }
+}

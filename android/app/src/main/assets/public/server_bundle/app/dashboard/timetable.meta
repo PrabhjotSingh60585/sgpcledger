@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/timetable/layout,_N_T_/dashboard/timetable/page,_N_T_/dashboard/timetable"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/2631420d8d94b5d7045d4a329277a425e8cb787cd224e3c2bfed800516655351/$/dashboard/timetable",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/timetable/page"
+    },
+    "isFallback": false
+  }
+}

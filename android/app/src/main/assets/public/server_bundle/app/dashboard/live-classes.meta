@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/live-classes/layout,_N_T_/dashboard/live-classes/page,_N_T_/dashboard/live-classes"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/24dd3eaa6d60d756ab263222e77d8fceeaa1984ad4235ff0cd43094ad68f7612/$/dashboard/live-classes",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/live-classes/page"
+    },
+    "isFallback": false
+  }
+}

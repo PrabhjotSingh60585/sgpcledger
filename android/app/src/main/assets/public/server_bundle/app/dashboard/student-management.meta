@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/student-management/layout,_N_T_/dashboard/student-management/page,_N_T_/dashboard/student-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/b96a412d0b22b633b0d295b2e5feba3112a12ce17e804368e95c039dbfbc720d/$/dashboard/student-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/student-management/page"
+    },
+    "isFallback": false
+  }
+}

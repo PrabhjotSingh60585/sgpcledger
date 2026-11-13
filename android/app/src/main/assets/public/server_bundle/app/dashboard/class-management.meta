@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/class-management/layout,_N_T_/dashboard/class-management/page,_N_T_/dashboard/class-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/1455da8dd2693af674ce4cdb29a5912db3eb1ef7ad84795f3e8c70ba2cb97ab8/$/dashboard/class-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/class-management/page"
+    },
+    "isFallback": false
+  }
+}

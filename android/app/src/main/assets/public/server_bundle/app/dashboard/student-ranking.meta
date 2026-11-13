@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/student-ranking/layout,_N_T_/dashboard/student-ranking/page,_N_T_/dashboard/student-ranking"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/8e81fd1d883b292667e841357d70af233f809c083bb376d10d1dd911c6fcc00e/$/dashboard/student-ranking",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/student-ranking/page"
+    },
+    "isFallback": false
+  }
+}

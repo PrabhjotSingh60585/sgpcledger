@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/academics/layout,_N_T_/dashboard/academics/page,_N_T_/dashboard/academics"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7bd922668d88a7ef07637daaef95a7d673dc079eb70f49dc194e3bf7580f8348/$/dashboard/academics",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/academics/page"
+    },
+    "isFallback": false
+  }
+}

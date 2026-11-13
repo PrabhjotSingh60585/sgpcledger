@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/stock/layout,_N_T_/dashboard/stock/category/layout,_N_T_/dashboard/stock/category/page,_N_T_/dashboard/stock/category"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/ba8cd1845020f7ef681b609dd88f059b0ef5c0edbb7271f5377f37951bd355bf/$/dashboard/stock/category",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/stock/category/page"
+    },
+    "isFallback": false
+  }
+}

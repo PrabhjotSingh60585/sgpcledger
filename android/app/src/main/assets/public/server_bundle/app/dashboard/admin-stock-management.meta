@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/admin-stock-management/layout,_N_T_/dashboard/admin-stock-management/page,_N_T_/dashboard/admin-stock-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/ef5ed279c40b6aa51d5375cdff1715316bdeeda6db96a935c60f3269c4e382e2/$/dashboard/admin-stock-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/admin-stock-management/page"
+    },
+    "isFallback": false
+  }
+}

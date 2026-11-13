@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/outstanding-advances/layout,_N_T_/dashboard/reports/outstanding-advances/page,_N_T_/dashboard/reports/outstanding-advances"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/bf8c9ab9d2b1466f717bd33ff973d547da13d7320cf48da6ff0bed60347fd39d/$/dashboard/reports/outstanding-advances",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/outstanding-advances/page"
+    },
+    "isFallback": false
+  }
+}

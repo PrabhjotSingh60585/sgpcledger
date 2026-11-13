@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/acr/layout,_N_T_/dashboard/acr/page,_N_T_/dashboard/acr"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/9b46502268a25f26c386e3ccf9813658ad0195c50e6f07bea10a1c5b0f8e482c/$/dashboard/acr",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/acr/page"
+    },
+    "isFallback": false
+  }
+}

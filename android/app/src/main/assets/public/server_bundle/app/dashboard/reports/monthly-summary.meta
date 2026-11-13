@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/monthly-summary/layout,_N_T_/dashboard/reports/monthly-summary/page,_N_T_/dashboard/reports/monthly-summary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f087be536994462aeb51e312a666c329bce7f733c9e3d76e7093bd3ad5ac2c66/$/dashboard/reports/monthly-summary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/monthly-summary/page"
+    },
+    "isFallback": false
+  }
+}

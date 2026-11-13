@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/accounts/layout,_N_T_/dashboard/accounts/journal-vouchers/layout,_N_T_/dashboard/accounts/journal-vouchers/page,_N_T_/dashboard/accounts/journal-vouchers"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e60b2e577512c368b379fbc98cdbb7fda4615b3e827f766bc1fe2571625c5ca7/$/dashboard/accounts/journal-vouchers",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/accounts/journal-vouchers/page"
+    },
+    "isFallback": false
+  }
+}

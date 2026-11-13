@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/bills-approval/layout,_N_T_/dashboard/bills-approval/page,_N_T_/dashboard/bills-approval"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/da46a818fdaed473d54e64b72a3c3f661099a3487439c96950212768aeb4fc8a/$/dashboard/bills-approval",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/bills-approval/page"
+    },
+    "isFallback": false
+  }
+}

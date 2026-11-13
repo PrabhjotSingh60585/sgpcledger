@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/employee-list/layout,_N_T_/dashboard/reports/employee-list/page,_N_T_/dashboard/reports/employee-list"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/16bf3b3c9a1d4c54b8598147801bc9b36022bb4b799333a384aa6a07fab03219/$/dashboard/reports/employee-list",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/employee-list/page"
+    },
+    "isFallback": false
+  }
+}

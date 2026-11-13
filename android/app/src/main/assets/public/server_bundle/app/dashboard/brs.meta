@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/brs/layout,_N_T_/dashboard/brs/page,_N_T_/dashboard/brs"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7700cdd15ab8349ca1afcb71f4206e464d8afc53cf690067e0f730e65413091f/$/dashboard/brs",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/brs/page"
+    },
+    "isFallback": false
+  }
+}

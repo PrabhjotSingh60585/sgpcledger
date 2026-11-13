@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/digital-diary/layout,_N_T_/dashboard/digital-diary/page,_N_T_/dashboard/digital-diary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/259d9d353257b4f99d74884dd3e3b0ee1cf657126a19d5d19fb8fecde2394067/$/dashboard/digital-diary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/digital-diary/page"
+    },
+    "isFallback": false
+  }
+}

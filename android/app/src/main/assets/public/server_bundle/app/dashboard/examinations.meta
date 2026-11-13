@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/examinations/layout,_N_T_/dashboard/examinations/page,_N_T_/dashboard/examinations"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/5df44a79c89718cc31ab4942133c0fa6f287501fc6da399ddb376790d993cd48/$/dashboard/examinations",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/examinations/page"
+    },
+    "isFallback": false
+  }
+}

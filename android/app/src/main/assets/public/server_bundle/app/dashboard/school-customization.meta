@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/school-customization/layout,_N_T_/dashboard/school-customization/page,_N_T_/dashboard/school-customization"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/21a7ad3b28d8504f221895d7525158f7c61f95deca12d201c8530a3e52d2bc40/$/dashboard/school-customization",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/school-customization/page"
+    },
+    "isFallback": false
+  }
+}

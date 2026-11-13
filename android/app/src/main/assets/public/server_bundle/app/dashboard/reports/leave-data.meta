@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/leave-data/layout,_N_T_/dashboard/reports/leave-data/page,_N_T_/dashboard/reports/leave-data"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/bc4693cd31dc2fc590d67271becc270691bb3d898abb594efa8e461078e38533/$/dashboard/reports/leave-data",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/leave-data/page"
+    },
+    "isFallback": false
+  }
+}

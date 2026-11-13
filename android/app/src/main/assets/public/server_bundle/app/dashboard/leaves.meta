@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/leaves/layout,_N_T_/dashboard/leaves/page,_N_T_/dashboard/leaves"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e973f73661d347f449e41a21d8407e351cd97bc098aa141b92d7f86d11ad8d25/$/dashboard/leaves",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/leaves/page"
+    },
+    "isFallback": false
+  }
+}

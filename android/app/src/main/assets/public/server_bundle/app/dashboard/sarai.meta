@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/sarai/layout,_N_T_/dashboard/sarai/page,_N_T_/dashboard/sarai"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/6a335d4669ab8f445be0b0fdb03938a48dbccd0e986c85e266640cf1ac9fe2df/$/dashboard/sarai",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/sarai/page"
+    },
+    "isFallback": false
+  }
+}

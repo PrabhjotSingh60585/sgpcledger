@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/e-learning/layout,_N_T_/dashboard/e-learning/page,_N_T_/dashboard/e-learning"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/63293211804c2856b1f3fe8625e8e347919d1c898dba91473e07fd3b0e9e5a53/$/dashboard/e-learning",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/e-learning/page"
+    },
+    "isFallback": false
+  }
+}

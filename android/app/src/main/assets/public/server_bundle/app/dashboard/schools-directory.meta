@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/schools-directory/layout,_N_T_/dashboard/schools-directory/page,_N_T_/dashboard/schools-directory"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/4a8e9f23b505722ba46780a872452c12e47e6e44271526e9198739f8223ab7c9/$/dashboard/schools-directory",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/schools-directory/page"
+    },
+    "isFallback": false
+  }
+}

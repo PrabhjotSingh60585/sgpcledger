@@ -29,6 +29,10 @@ export interface GmailConnectionRecord {
   error?: string;
   // Encrypted tokens are managed server-side only in gmail_tokens collection
   hasRefreshToken: boolean;
+  // Whether the stored Gmail OAuth consent includes Drive access.
+  // The Drive scopes are part of the same consent as the Gmail scopes, so no
+  // separate Drive app or setup is required.
+  hasDriveAccess: boolean;
   encryptedRefreshToken?: string;
   accessToken?: string;
   tokenExpiresAt?: number;

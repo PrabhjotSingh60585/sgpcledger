@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/bank-statement-import/layout,_N_T_/dashboard/bank-statement-import/page,_N_T_/dashboard/bank-statement-import"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/a7e383c6e65909b8275a8bf04c66e1876c3f6aa9fb058121b77baed0dbaeab16/$/dashboard/bank-statement-import",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/bank-statement-import/page"
+    },
+    "isFallback": false
+  }
+}

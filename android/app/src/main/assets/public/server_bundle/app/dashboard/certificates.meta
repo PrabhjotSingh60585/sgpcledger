@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/certificates/layout,_N_T_/dashboard/certificates/page,_N_T_/dashboard/certificates"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/a6ba7055024c64358f9ca8d66487508b117ce006ff0a3fbcdee009c4f8ff1fdb/$/dashboard/certificates",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/certificates/page"
+    },
+    "isFallback": false
+  }
+}

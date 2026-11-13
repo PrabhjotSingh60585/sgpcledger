@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/advance-summary/layout,_N_T_/dashboard/reports/advance-summary/page,_N_T_/dashboard/reports/advance-summary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/be46b15953b62043811edb70585e02e841bcbf71bf459223d838af3c627fb791/$/dashboard/reports/advance-summary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/advance-summary/page"
+    },
+    "isFallback": false
+  }
+}

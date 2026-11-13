@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/bill-management/layout,_N_T_/dashboard/bill-management/page,_N_T_/dashboard/bill-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f4eb732aa05634a2d257486fe63e82ab54e1d4aee2430d910bde679759115ad1/$/dashboard/bill-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/bill-management/page"
+    },
+    "isFallback": false
+  }
+}

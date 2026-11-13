@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/tally/layout,_N_T_/dashboard/reports/tally/page,_N_T_/dashboard/reports/tally"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/efd55437071c55e1925e47dbd704ea5c5315e1862b4a4451fdfe953dec2808f7/$/dashboard/reports/tally",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/tally/page"
+    },
+    "isFallback": false
+  }
+}

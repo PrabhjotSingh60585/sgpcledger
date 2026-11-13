@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/admin-grant-management/layout,_N_T_/dashboard/admin-grant-management/page,_N_T_/dashboard/admin-grant-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/db4d67e1cbeddc63bff9a4510c8d152ce17e4a63c79b8a911962866274d4471c/$/dashboard/admin-grant-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/admin-grant-management/page"
+    },
+    "isFallback": false
+  }
+}

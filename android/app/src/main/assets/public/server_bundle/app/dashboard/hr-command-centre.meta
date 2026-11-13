@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/hr-command-centre/layout,_N_T_/dashboard/hr-command-centre/page,_N_T_/dashboard/hr-command-centre"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d959c0a1be7e041a035d6ba5ca8932cfc26e3c8630a5505dd931828a0e97972d/$/dashboard/hr-command-centre",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/hr-command-centre/page"
+    },
+    "isFallback": false
+  }
+}

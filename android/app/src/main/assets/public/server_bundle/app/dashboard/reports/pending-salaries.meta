@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/pending-salaries/layout,_N_T_/dashboard/reports/pending-salaries/page,_N_T_/dashboard/reports/pending-salaries"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d17e28f7c969c59c6d4afb6eb73ca788c517d9cfd38d8ea53dca3ee69389559e/$/dashboard/reports/pending-salaries",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/pending-salaries/page"
+    },
+    "isFallback": false
+  }
+}

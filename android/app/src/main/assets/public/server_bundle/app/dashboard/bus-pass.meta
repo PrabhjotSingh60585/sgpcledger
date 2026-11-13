@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/bus-pass/layout,_N_T_/dashboard/bus-pass/page,_N_T_/dashboard/bus-pass"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/3b44d6471c60eafe515ec6aa95c6fb2435ed1ee72743cd6ed25c790371fb14b2/$/dashboard/bus-pass",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/bus-pass/page"
+    },
+    "isFallback": false
+  }
+}

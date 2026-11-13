@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/internal-audit-hub/layout,_N_T_/dashboard/reports/internal-audit-hub/page,_N_T_/dashboard/reports/internal-audit-hub"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/0484966b3d5e9a85696a586cd7890e9f41204f2e7e242615c2582f1c3caecaa4/$/dashboard/reports/internal-audit-hub",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/internal-audit-hub/page"
+    },
+    "isFallback": false
+  }
+}

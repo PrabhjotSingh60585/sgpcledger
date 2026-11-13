@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/super-admin/layout,_N_T_/dashboard/super-admin/page,_N_T_/dashboard/super-admin"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f7ec08c24c1cf68f8f6d22a94a9384c23aa05f7f58dba93eeaba925e5ac972e5/$/dashboard/super-admin",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/super-admin/page"
+    },
+    "isFallback": false
+  }
+}

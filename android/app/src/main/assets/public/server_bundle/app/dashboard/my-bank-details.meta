@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/my-bank-details/layout,_N_T_/dashboard/my-bank-details/page,_N_T_/dashboard/my-bank-details"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/9b1a31581747c7998841966f7dcd033c4bb8b585d62211aa4665a05837f5e04d/$/dashboard/my-bank-details",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/my-bank-details/page"
+    },
+    "isFallback": false
+  }
+}

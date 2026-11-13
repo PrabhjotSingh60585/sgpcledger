@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/fee-management/layout,_N_T_/dashboard/fee-management/page,_N_T_/dashboard/fee-management"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/cae40e4fdeef8b1bfc69cefdfcba44257456efdb730773f3ffcd051cc4ba3883/$/dashboard/fee-management",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/fee-management/page"
+    },
+    "isFallback": false
+  }
+}

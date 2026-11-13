@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/approved-salary/layout,_N_T_/dashboard/reports/approved-salary/page,_N_T_/dashboard/reports/approved-salary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/77d211425592d9b31ae0e5ea5d5f8e07d10963a8057f79d62a77b17f72469fa9/$/dashboard/reports/approved-salary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/approved-salary/page"
+    },
+    "isFallback": false
+  }
+}

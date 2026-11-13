@@ -1,0 +1,172 @@
+exports.id=4620,exports.ids=[4620],exports.modules={31716:(a,b,c)=>{"use strict";Object.defineProperty(b,"__esModule",{value:!0}),!function(a,b){for(var c in b)Object.defineProperty(a,c,{enumerable:!0,get:b[c]})}(b,{isRequestAPICallableInsideAfter:function(){return i},throwForSearchParamsAccessInUseCache:function(){return h},throwWithStaticGenerationBailoutError:function(){return f},throwWithStaticGenerationBailoutErrorWithDynamicError:function(){return g}});let d=c(11938),e=c(3295);function f(a,b){throw Object.defineProperty(new d.StaticGenBailoutError(`Route ${a} couldn't be rendered statically because it used ${b}. See more info here: https://nextjs.org/docs/app/building-your-application/rendering/static-and-dynamic#dynamic-rendering`),"__NEXT_ERROR_CODE",{value:"E576",enumerable:!1,configurable:!0})}function g(a,b){throw Object.defineProperty(new d.StaticGenBailoutError(`Route ${a} with \`dynamic = "error"\` couldn't be rendered statically because it used ${b}. See more info here: https://nextjs.org/docs/app/building-your-application/rendering/static-and-dynamic#dynamic-rendering`),"__NEXT_ERROR_CODE",{value:"E543",enumerable:!1,configurable:!0})}function h(a,b){let c=Object.defineProperty(Error(`Route ${a.route} used "searchParams" inside "use cache". Accessing dynamic request data inside a cache scope is not supported. If you need some search params inside a cached function await "searchParams" outside of the cached function and pass only the required search params as arguments to the cached function. See more info here: https://nextjs.org/docs/messages/next-request-in-use-cache`),"__NEXT_ERROR_CODE",{value:"E779",enumerable:!1,configurable:!0});throw Error.captureStackTrace(c,b),a.invalidDynamicUsageError??=c,c}function i(){let a=e.afterTaskAsyncStorage.getStore();return(null==a?void 0:a.rootTaskSpawnPhase)==="action"}},31858:(a,b,c)=>{"use strict";c.a(a,async(a,d)=>{try{c.d(b,{E4:()=>t,L0:()=>l,Os:()=>m,bK:()=>n,kT:()=>q,mg:()=>p,zL:()=>o});var e=c(29021),f=c.n(e),g=c(33873),h=c.n(g),i=c(43513),j=c(72970),k=a([i,j]);[i,j]=k.then?(await k)():k;let r=h().join(process.cwd(),"src","lib","workflow-smtp-templates.json"),s=h().join(process.cwd(),"src","lib","local-workflow-email-logs.json"),t={sendLeaveStatusNotification:{id:"sendLeaveStatusNotification",category:"hr",name:"Leave Status Notification",punjabi:"ਛੁੱਟੀ ਦੀ ਪ੍ਰਵਾਨਗੀ ਜਾਂ ਰੱਦ ਹੋਣ ਦੀ ਸੂਚਨਾ",description:"Triggered when a staff leave request is approved, rejected, or updated.",punjabiDesc:"ਜਦੋਂ ਕਿਸੇ ਕਰਮਚਾਰੀ ਦੀ ਛੁੱਟੀ ਦੀ ਅਰਜ਼ੀ ਪ੍ਰਵਾਨ ਜਾਂ ਰੱਦ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।",enabled:!0,subject:"SGPC Leave Update: Leave Request {{status}} for {{employeeName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
+  <div style="background: linear-gradient(135deg, #1e293b, #0f172a); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fbbf24; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8;">Human Resources & Personnel Directorate</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <h2 style="margin: 0 0 16px 0; font-size: 18px; color: #0f172a; font-weight: 700;">ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖਾਲਸਾ, ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</h2>
+    <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px 0;">Dear <strong>{{employeeName}}</strong>, your leave application has been formally reviewed and registered with status: <strong style="color: #2563eb;">{{status}}</strong>.</p>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Leave Type:</td><td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">{{leaveType}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Duration:</td><td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">{{startDate}} to {{endDate}} ({{totalDays}} Days)</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Reviewing Officer:</td><td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">{{approverName}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Branch / Institution:</td><td style="padding: 10px 0; color: #0f172a; font-weight: 600; text-align: right;">{{branchName}}</td></tr>
+    </table>
+    <div style="background-color: #f8fafc; border-left: 4px solid #3b82f6; padding: 12px 16px; border-radius: 4px; font-size: 12px; color: #475569;">
+      <strong>Official Note:</strong> {{remarks}}
+    </div>
+  </div>
+  <div style="background-color: #f8fafc; padding: 16px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b;">
+    Sri Amritsar Sahib, Punjab • SGPC Institutional ERP Ledger
+  </div>
+</div>
+    `.trim(),variables:[{key:"employeeName",label:"Employee Name",example:"Harpreet Singh"},{key:"status",label:"Status (Approved/Rejected)",example:"Approved"},{key:"leaveType",label:"Leave Type",example:"Casual Leave"},{key:"startDate",label:"Start Date",example:"2026-10-01"},{key:"endDate",label:"End Date",example:"2026-10-03"},{key:"totalDays",label:"Total Days",example:"3"},{key:"approverName",label:"Approver Name",example:"Secretary Sahib"},{key:"branchName",label:"Branch Name",example:"Sri Darbar Sahib"},{key:"remarks",label:"Remarks / Reason",example:"Sanctioned under annual staff quota."}]},sendSalaryRejectionNotification:{id:"sendSalaryRejectionNotification",category:"hr",name:"Payroll Audit Salary Rejection",punjabi:"ਤਨਖਾਹ ਰਿਕਾਰਡ ਆਡਿਟ ਇਤਰਾਜ਼ / ਵਾਪਸੀ ਸੂਚਨਾ",description:"Triggered when salary calculation or payroll record is rejected by audit/approver.",punjabiDesc:"ਜਦੋਂ ਆਡਿਟ ਜਾਂ ਮੁੱਖ ਦਫ਼ਤਰ ਵੱਲੋਂ ਕਿਸੇ ਤਨਖਾਹ ਰਿਕਾਰਡ ਵਿੱਚ ਇਤਰਾਜ਼ ਲਗਾਇਆ ਜਾਵੇ।",enabled:!0,subject:"SGPC Payroll Audit: Salary Record Returned for {{employeeName}} ({{monthName}} {{year}})",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #fee2e2;">
+  <div style="background: linear-gradient(135deg, #991b1b, #7f1d1d); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fecaca; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Payroll Audit Clearance Notice</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #fca5a5;">Central Accounts & Internal Audit Directorate</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #374151; line-height: 1.6; margin: 0 0 20px 0;">The monthly salary record for <strong>{{employeeName}}</strong> (Code: <code>{{employeeCode}}</code>) for period <strong>{{monthName}} {{year}}</strong> has been returned with audit remarks.</p>
+    <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+      <p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 700; color: #991b1b; text-transform: uppercase;">Audit Objection / Reason:</p>
+      <p style="margin: 0; font-size: 13px; color: #7f1d1d; font-weight: 600;">{{reason}}</p>
+    </div>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #6b7280;">Net Salary Amount:</td><td style="padding: 8px 0; text-align: right; font-weight: 700;">₹{{netSalary}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #6b7280;">Auditing Officer:</td><td style="padding: 8px 0; text-align: right; font-weight: 600;">{{reviewerName}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #6b7280;">Branch:</td><td style="padding: 8px 0; text-align: right; font-weight: 600;">{{branchName}}</td></tr>
+    </table>
+  </div>
+</div>
+    `.trim(),variables:[{key:"employeeName",label:"Employee Name",example:"Gurpreet Singh"},{key:"employeeCode",label:"Employee Code",example:"EMP-1049"},{key:"monthName",label:"Month",example:"October"},{key:"year",label:"Year",example:"2026"},{key:"netSalary",label:"Net Salary",example:"38,500"},{key:"reason",label:"Audit Reason",example:"Leave deduction discrepancy on biometric record."},{key:"reviewerName",label:"Reviewer Name",example:"Chief Accounts Officer"},{key:"branchName",label:"Branch Name",example:"Section 4 Head Office"}]},sendPayrollBatchDisbursalNotification:{id:"sendPayrollBatchDisbursalNotification",category:"hr",name:"Payroll Batch Disbursal Directive",punjabi:"ਤਨਖਾਹ ਬੈਚ ਜਾਰੀ ਕਰਨ ਦਾ ਹੁਕਮ",description:"Triggered when a monthly salary batch is sanctioned and disbursed to staff bank accounts.",punjabiDesc:"ਜਦੋਂ ਮਹੀਨਾਵਾਰ ਤਨਖਾਹ ਬੈਚ ਪ੍ਰਵਾਨ ਹੋ ਕੇ ਬੈਂਕ ਖਾਤਿਆਂ ਵਿੱਚ ਜਾਰੀ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।",enabled:!0,subject:"SGPC Finance Directive: Payroll Batch Disbursed ({{monthName}} {{year}}) - {{branchName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #d1fae5;">
+  <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #a7f3d0; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Payroll Batch Disbursal Sanction</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #6ee7b7;">Institutional Treasury & Bank Transfer Division</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #1f2937; line-height: 1.6; margin: 0 0 20px 0;">Official notice of salary disbursal execution for <strong>{{monthName}} {{year}}</strong> at <strong>{{branchName}}</strong>.</p>
+    <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px;">
+      <p style="margin: 0; font-size: 11px; text-transform: uppercase; font-weight: 700; color: #065f46; letter-spacing: 1px;">Total Disbursed Net Amount</p>
+      <p style="margin: 8px 0 0 0; font-size: 28px; font-weight: 900; color: #047857;">₹{{totalNetSalary}}</p>
+      <p style="margin: 4px 0 0 0; font-size: 12px; color: #059669;">Disbursed to {{totalStaff}} staff members</p>
+    </div>
+    <p style="font-size: 12px; color: #6b7280; margin: 0;">Authorized & Sanctioned By: <strong>{{sanctionedBy}}</strong></p>
+  </div>
+</div>
+    `.trim(),variables:[{key:"monthName",label:"Month",example:"October"},{key:"year",label:"Year",example:"2026"},{key:"branchName",label:"Branch Name",example:"Sri Anandpur Sahib"},{key:"totalStaff",label:"Total Staff Count",example:"142"},{key:"totalNetSalary",label:"Total Net Salary",example:"42,85,600"},{key:"sanctionedBy",label:"Sanctioning Authority",example:"Secretary Finance"}]},sendAdvanceSummarySanctionNotification:{id:"sendAdvanceSummarySanctionNotification",category:"finance",name:"Advance Requisition Sanction Order",punjabi:"ਕਰਮਚਾਰੀ ਪੇਸ਼ਗੀ (ਐਡਵਾਂਸ) ਪ੍ਰਵਾਨਗੀ ਹੁਕਮ",description:"Triggered when staff advance payment requisitions are formally approved.",punjabiDesc:"ਜਦੋਂ ਕਰਮਚਾਰੀਆਂ ਦੀ ਪੇਸ਼ਗੀ ਰਕਮ ਸੰਸਥਾ ਵੱਲੋਂ ਪ੍ਰਵਾਨ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।",enabled:!0,subject:"SGPC Accounts Directive: Advance Summary Sanction Order ({{periodName}}) - {{branchName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e0e7ff;">
+  <div style="background: linear-gradient(135deg, #3730a3, #4338ca); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #c7d2fe; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Advance Payment Sanction Order</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #a5b4fc;">Central Finance & Audit Commission</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #374151; line-height: 1.6; margin: 0 0 20px 0;">Advance requisitions summary for <strong>{{periodName}}</strong> at <strong>{{branchName}}</strong> has been reviewed and sanctioned.</p>
+    <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+      <div style="flex: 1; background: #f8fafc; padding: 16px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
+        <span style="font-size: 11px; color: #64748b; font-weight: 600;">Requisitions</span>
+        <h3 style="margin: 6px 0 0 0; font-size: 20px; color: #0f172a;">{{totalRequisitions}}</h3>
+      </div>
+      <div style="flex: 1; background: #f8fafc; padding: 16px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
+        <span style="font-size: 11px; color: #64748b; font-weight: 600;">Sanctioned Total</span>
+        <h3 style="margin: 6px 0 0 0; font-size: 20px; color: #4338ca;">₹{{totalSanctionedAmount}}</h3>
+      </div>
+    </div>
+    <p style="font-size: 12px; color: #6b7280; margin: 0;">Authorized & Sanctioned By: <strong>{{sanctionedBy}}</strong></p>
+  </div>
+</div>
+    `.trim(),variables:[{key:"periodName",label:"Period / Month",example:"October 2026"},{key:"branchName",label:"Branch Name",example:"Amritsar Central"},{key:"totalRequisitions",label:"Total Count",example:"12"},{key:"totalSanctionedAmount",label:"Sanctioned Amount",example:"1,45,000"},{key:"sanctionedBy",label:"Sanctioned By",example:"Head Accountant"}]},sendBudgetAllocationNotification:{id:"sendBudgetAllocationNotification",category:"finance",name:"Budget Allocation Approval Notice",punjabi:"ਬਜਟ ਅਲਾਟਮੈਂਟ ਪ੍ਰਵਾਨਗੀ ਸੂਚਨਾ",description:"Triggered when a budget head allocation is approved or adjusted.",punjabiDesc:"ਜਦੋਂ ਕਿਸੇ ਮੱਦ (Budget Head) ਦਾ ਬਜਟ ਪ੍ਰਵਾਨ ਜਾਂ ਸੋਧਿਆ ਜਾਵੇ।",enabled:!0,subject:"SGPC Finance Notice: Budget Allocation Approved - {{headName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
+  <div style="background: linear-gradient(135deg, #1e3a8a, #172554); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #93c5fd; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Budget Allocation Sanction</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #bfdbfe;">Institutional Budget & Planning Directorate</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #334155; line-height: 1.6; margin: 0 0 20px 0;">Official allocation granted for budget head: <strong>{{headName}}</strong> (Category: {{category}}).</p>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px;">
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Sanctioned Amount:</td><td style="padding: 10px 0; font-size: 16px; font-weight: 800; color: #1e3a8a; text-align: right;">₹{{preapprovedAmount}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Fiscal Year:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{fiscalYear}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Branch / Institution:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{branchName}}</td></tr>
+      <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 10px 0; color: #64748b;">Allocating Authority:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{allocatingAuthority}}</td></tr>
+    </table>
+  </div>
+</div>
+    `.trim(),variables:[{key:"headName",label:"Budget Head Name",example:"Langar Rasad & Provisions"},{key:"category",label:"Category",example:"Religious & Welfare"},{key:"preapprovedAmount",label:"Allocated Amount",example:"50,00,000"},{key:"fiscalYear",label:"Fiscal Year",example:"2026-2027"},{key:"branchName",label:"Branch Name",example:"Sri Fatehgarh Sahib"},{key:"allocatingAuthority",label:"Allocating Authority",example:"Budget Committee"}]},sendPOFinalExecutiveSanctionNotification:{id:"sendPOFinalExecutiveSanctionNotification",category:"procurement",name:"Purchase Order Final Executive Sanction",punjabi:"ਖ਼ਰੀਦ ਆਰਡਰ ਅੰਤਿਮ ਪ੍ਰਵਾਨਗੀ ਹੁਕਮ",description:"Triggered when a high-value purchase order receives final executive clearance from President/Secretary.",punjabiDesc:"ਜਦੋਂ ਪ੍ਰਧਾਨ/ਸਕੱਤਰ ਸਾਹਿਬ ਵੱਲੋਂ ਖ਼ਰੀਦ ਆਰਡਰ ਨੂੰ ਅੰਤਿਮ ਪ੍ਰਵਾਨਗੀ ਦਿੱਤੀ ਜਾਵੇ।",enabled:!0,subject:"SGPC Executive Order: Final Sanction Granted for Purchase Order {{poNumber}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #fef3c7;">
+  <div style="background: linear-gradient(135deg, #78350f, #92400e); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fde68a; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Executive Purchase Sanction</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #fef08a;">Office of the Executive Secretariat</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #374151; line-height: 1.6; margin: 0 0 20px 0;">Executive clearance granted for Purchase Order: <strong>{{poNumber}}</strong> in favor of vendor <strong>{{vendorName}}</strong>.</p>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px;">
+      <tr style="border-bottom: 1px solid #fef3c7;"><td style="padding: 10px 0; color: #78350f;">Sanctioned Total:</td><td style="padding: 10px 0; font-size: 16px; font-weight: 800; color: #92400e; text-align: right;">₹{{totalAmount}}</td></tr>
+      <tr style="border-bottom: 1px solid #fef3c7;"><td style="padding: 10px 0; color: #78350f;">Branch / Gurdwara:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{branchName}}</td></tr>
+      <tr style="border-bottom: 1px solid #fef3c7;"><td style="padding: 10px 0; color: #78350f;">Delivery Terms:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{deliveryTerms}}</td></tr>
+      <tr style="border-bottom: 1px solid #fef3c7;"><td style="padding: 10px 0; color: #78350f;">Executive Authority:</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">{{presidentSecretaryName}}</td></tr>
+    </table>
+  </div>
+</div>
+    `.trim(),variables:[{key:"poNumber",label:"PO Number",example:"PO-2026-0891"},{key:"vendorName",label:"Vendor Name",example:"Amritsar Steel Fabricators"},{key:"totalAmount",label:"Total Amount",example:"3,85,000"},{key:"branchName",label:"Branch Name",example:"General Store Central"},{key:"deliveryTerms",label:"Delivery Terms",example:"Within 15 days at site"},{key:"presidentSecretaryName",label:"Executive Authority",example:"Secretary SGPC"}]},sendLowStockCriticalAlertNotification:{id:"sendLowStockCriticalAlertNotification",category:"procurement",name:"Critical Low Stock Warning",punjabi:"ਸਟੋਰ ਵਿੱਚ ਵਸਤੂ ਘੱਟਣ ਦੀ ਗੰਭੀਰ ਚੇਤਾਵਨੀ",description:"Triggered when inventory level falls below defined re-order threshold.",punjabiDesc:"ਜਦੋਂ ਸਟੋਰ ਵਿੱਚ ਕਿਸੇ ਲੋੜੀਂਦੀ ਵਸਤੂ ਦਾ ਸਟਾਕ ਮਿਥੀ ਸੀਮਾ ਤੋਂ ਘੱਟ ਜਾਵੇ।",enabled:!0,subject:"SGPC Store Critical Alert: Low Stock Warning for {{itemName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #fed7aa;">
+  <div style="background: linear-gradient(135deg, #c2410c, #9a3412); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #ffedd5; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Inventory Threshold Warning</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #fed7aa;">Central Store & Supply Chain Management</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #374151; line-height: 1.6; margin: 0 0 20px 0;">Item <strong>{{itemName}}</strong> at <strong>{{branchName}}</strong> has dropped below the minimum critical buffer level.</p>
+    <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+      <div style="flex: 1; background: #fff7ed; padding: 16px; border-radius: 8px; border: 1px solid #fed7aa; text-align: center;">
+        <span style="font-size: 11px; color: #9a3412; font-weight: 600;">Remaining Balance</span>
+        <h3 style="margin: 6px 0 0 0; font-size: 22px; color: #c2410c;">{{currentQuantity}}</h3>
+      </div>
+      <div style="flex: 1; background: #fff7ed; padding: 16px; border-radius: 8px; border: 1px solid #fed7aa; text-align: center;">
+        <span style="font-size: 11px; color: #9a3412; font-weight: 600;">Minimum Required</span>
+        <h3 style="margin: 6px 0 0 0; font-size: 22px; color: #431407;">{{minStockLevel}}</h3>
+      </div>
+    </div>
+    <p style="font-size: 12px; color: #6b7280; margin: 0;">Store Keeper In-charge: <strong>{{storeKeeperName}}</strong></p>
+  </div>
+</div>
+    `.trim(),variables:[{key:"itemName",label:"Item Name",example:"Desi Ghee (Tin 15kg)"},{key:"branchName",label:"Branch Name",example:"Sri Harmandir Sahib Store"},{key:"currentQuantity",label:"Current Quantity",example:"14 Tins"},{key:"minStockLevel",label:"Minimum Buffer",example:"50 Tins"},{key:"storeKeeperName",label:"Store Keeper",example:"Bhai Avtar Singh"}]},sendEmailInvitation:{id:"sendEmailInvitation",category:"security",name:"Institutional Staff Onboarding Invitation",punjabi:"ਸਟਾਫ਼ ਖਾਤਾ ਸੱਦਾ-ਪੱਤਰ (ਆਨਬੋਰਡਿੰਗ)",description:"Triggered when a new administrator, branch manager, or staff user is invited.",punjabiDesc:"ਜਦੋਂ ਕਿਸੇ ਨਵੇਂ ਕਰਮਚਾਰੀ ਜਾਂ ਪ੍ਰਬੰਧਕ ਨੂੰ ਸਿਸਟਮ ਵਰਤੋਂ ਲਈ ਸੱਦਾ ਭੇਜਿਆ ਜਾਵੇ।",enabled:!0,subject:"SGPC Ledger: Official Invitation to join as {{role}} - {{branch}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">
+  <div style="background: linear-gradient(135deg, #1e293b, #0f172a); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fbbf24; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #94a3b8;">Institutional ERP Ledger Platform</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <h2 style="margin: 0 0 16px 0; font-size: 18px; color: #0f172a; font-weight: 700;">ਜੀ ਆਇਆਂ ਨੂੰ (Welcome)</h2>
+    <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px 0;">You have been officially invited to access the SGPC Institutional ERP Ledger platform in capacity of <strong>{{role}}</strong> at <strong>{{branch}}</strong>.</p>
+    <div style="text-align: center; margin: 28px 0;">
+      <a href="{{portalUrl}}" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 700; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Accept Official Invitation</a>
+    </div>
+    <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">Link valid for official staff activation only.</p>
+  </div>
+</div>
+    `.trim(),variables:[{key:"role",label:"Assigned Role",example:"Branch Manager"},{key:"branch",label:"Branch / Gurdwara",example:"Sri Damdama Sahib"},{key:"portalUrl",label:"Portal Link",example:"https://sgpcledger.org/login"}]},sendBiometricAnomalyAlert:{id:"sendBiometricAnomalyAlert",category:"security",name:"Biometric Attendance Exception Alert",punjabi:"ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਅਸੰਗਤਤਾ ਚੇਤਾਵਨੀ",description:"Triggered when biometric machine records late arrivals, punch mismatches, or missing logs.",punjabiDesc:"ਜਦੋਂ ਬਾਇਓਮੈਟ੍ਰਿਕ ਮਸ਼ੀਨ ਰਾਹੀਂ ਹਾਜ਼ਰੀ ਵਿੱਚ ਦੇਰੀ ਜਾਂ ਗ਼ੈਰ-ਹਾਜ਼ਰੀ ਦਰਜ ਹੋਵੇ।",enabled:!0,subject:"SGPC Biometric Alert: Attendance Irregularity Recorded for {{employeeName}}",bodyHtml:`
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #fed7aa;">
+  <div style="background: linear-gradient(135deg, #7c2d12, #9a3412); padding: 24px; text-align: center; color: #ffffff;">
+    <p style="margin: 0; font-size: 11px; letter-spacing: 2px; color: #fed7aa; font-weight: 700;">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</p>
+    <h1 style="margin: 8px 0 0 0; font-size: 20px; font-weight: 800;">Biometric Attendance Alert</h1>
+    <p style="margin: 4px 0 0 0; font-size: 12px; color: #ffedd5;">Automated Hardware Webhook Telemetry</p>
+  </div>
+  <div style="padding: 32px 24px;">
+    <p style="font-size: 14px; color: #374151; line-height: 1.6; margin: 0 0 20px 0;">An attendance anomaly has been detected on biometric machine <strong>{{deviceSerial}}</strong> at <strong>{{branchName}}</strong>.</p>
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px;">
+      <tr style="border-bottom: 1px solid #ffedd5;"><td style="padding: 8px 0; color: #9a3412;">Staff Name:</td><td style="padding: 8px 0; font-weight: 700; text-align: right;">{{employeeName}} ({{employeeCode}})</td></tr>
+      <tr style="border-bottom: 1px solid #ffedd5;"><td style="padding: 8px 0; color: #9a3412;">Timestamp:</td><td style="padding: 8px 0; font-weight: 600; text-align: right;">{{punchTime}}</td></tr>
+      <tr style="border-bottom: 1px solid #ffedd5;"><td style="padding: 8px 0; color: #9a3412;">Exception Type:</td><td style="padding: 8px 0; font-weight: 700; color: #dc2626; text-align: right;">{{anomalyType}}</td></tr>
+    </table>
+  </div>
+</div>
+    `.trim(),variables:[{key:"employeeName",label:"Employee Name",example:"Bhai Jaswant Singh"},{key:"employeeCode",label:"Employee Code",example:"EMP-2041"},{key:"deviceSerial",label:"Device / IP",example:"ESSL-BIO-04 (192.168.1.200)"},{key:"branchName",label:"Branch Name",example:"Central Accounts Office"},{key:"punchTime",label:"Punch Time",example:"2026-10-01 10:45 AM"},{key:"anomalyType",label:"Anomaly Type",example:"Late Arrival (Grace Exceeded)"}]}},u=null,v=[];async function l(){if(u)return u;let a={globalSmtpEnabled:!0,templates:{...t}};try{if(f().existsSync(r)){let b=f().readFileSync(r,"utf-8"),c=JSON.parse(b);c&&"boolean"==typeof c.globalSmtpEnabled&&(a.globalSmtpEnabled=c.globalSmtpEnabled),c&&c.templates&&(a.templates={...a.templates,...c.templates})}}catch(a){console.warn("[WorkflowSmtp] Local file read warning:",a)}try{let b=(0,i.RA)();if(b){let c=await b.collection("system_settings").doc("workflow_smtp_templates").get();if(c.exists){let b=c.data();"boolean"==typeof b.globalSmtpEnabled&&(a.globalSmtpEnabled=b.globalSmtpEnabled),b.templates&&(a.templates={...a.templates,...b.templates})}}}catch(a){console.warn("[WorkflowSmtp] Firestore read warning:",a)}return u=a,a}async function m(a,b){let c=await l(),d={globalSmtpEnabled:"boolean"==typeof a.globalSmtpEnabled?a.globalSmtpEnabled:c.globalSmtpEnabled,templates:{...c.templates,...a.templates||{}},updatedAt:new Date().toISOString(),updatedBy:b||"super-admin"};u=d;try{f().writeFileSync(r,JSON.stringify(d,null,2),"utf-8")}catch(a){console.warn("[WorkflowSmtp] Failed writing local templates file:",a)}try{let a=(0,i.RA)();a&&await a.collection("system_settings").doc("workflow_smtp_templates").set(d,{merge:!0})}catch(a){console.warn("[WorkflowSmtp] Failed updating Firestore templates:",a)}return d}function n(a,b){return a?a.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,(a,c)=>{let d=b[c];return null!=d?String(d):""}):""}async function o(a){let b={...a,id:`wfl_${Date.now()}_${Math.random().toString(36).substring(2,7)}`,timestamp:new Date().toISOString()};v.unshift(b),v.length>200&&(v=v.slice(0,200));try{let a=[];f().existsSync(s)&&(a=JSON.parse(f().readFileSync(s,"utf-8")||"[]")),a.unshift(b),a.length>200&&(a=a.slice(0,200)),f().writeFileSync(s,JSON.stringify(a,null,2),"utf-8")}catch(a){console.warn("[WorkflowSmtp] Local log write warning:",a)}try{let a=(0,i.RA)();a&&await a.collection("workflow_email_logs").doc(b.id).set(b)}catch(a){console.warn("[WorkflowSmtp] Firestore log write warning:",a)}return b}async function p(a=60){try{let b=(0,i.RA)();if(b){let c=await b.collection("workflow_email_logs").orderBy("timestamp","desc").limit(a).get();if(!c.empty){let a=c.docs.map(a=>a.data());return v=a,a}}}catch(a){console.warn("[WorkflowSmtp] Firestore read logs warning:",a)}try{if(f().existsSync(s)){let b=JSON.parse(f().readFileSync(s,"utf-8")||"[]");return v=Array.isArray(b)?b.slice(0,a):[]}}catch(a){console.warn("[WorkflowSmtp] Local read logs warning:",a)}return v.slice(0,a)}async function q(a){let b=await (0,j.ry)(),c=await (0,j.dispatchRealLiveEmail)({toEmail:a.toEmail,subject:a.subject,html:a.html,text:a.text||a.subject,fromName:"SGPC Ledger Central Dispatch",fromEmail:b.fromEmail||b.user,user:b.user,pass:b.pass,host:b.host,port:b.port}),d=await o({workflowId:"super_admin_custom_override",action:"edit_and_resend",toEmail:a.toEmail,subject:a.subject,html:a.html,text:a.text,status:c.success?"EDITED_RESENT":"FAILED",editedBy:a.editedBy,editedAt:new Date().toISOString(),error:c.error||null,metadata:{originalLogId:a.logId,dispatchedVia:c.transport}});return{success:c.success,messageId:c.messageId,error:c.error,log:d}}d()}catch(a){d(a)}})},41943:(a,b,c)=>{"use strict";c.d(b,{px:()=>f});var d=c(29021),e=c(33873);function f(a){let b=process.env[a];return void 0!==b&&""!==b?b:function(){let a={};for(let b of function(){let a=[],b=process.env.SGPC_USER_DATA_DIR;b&&a.push(b);let c=process.env.SGPC_APP_ROOT;c&&a.push(c);let d=process.env.INIT_CWD;d&&a.push(d);try{"function"==typeof process.cwd&&a.push(process.cwd())}catch(a){}return a.filter((b,c)=>b&&a.indexOf(b)===c)}()){let c=e.join(b,".env.local");try{if(!d.existsSync(c))continue;let b=function(a){let b={},c="";try{c=d.readFileSync(a,"utf8")}catch(a){return b}return c.split(/\r?\n/).forEach(a=>{let c=a.trim();if(!c||c.startsWith("#"))return;let d=c.indexOf("=");if(d<=0)return;let e=c.substring(0,d).trim();if(!e)return;let f=c.substring(d+1).trim();(f.startsWith('"')&&f.endsWith('"')||f.startsWith("'")&&f.endsWith("'"))&&(f=f.slice(1,-1)),f.includes("\\n")&&(f=f.replace(/\\n/g,"\n")),b[e]=f}),b}(c);for(let c of Object.keys(b))void 0===a[c]&&(a[c]=b[c])}catch(a){}}return a}()[a]}},43513:(a,b,c)=>{"use strict";c.a(a,async(a,d)=>{try{c.d(b,{RA:()=>n,f9:()=>k,iY:()=>m});var e=c(9801),f=c(14276),g=c(7879),h=c(41943),i=a([e,f,g]);function j(a){if(!a)return;let b=a.trim();return(b.startsWith('"')&&b.endsWith('"')||b.startsWith("'")&&b.endsWith("'"))&&(b=b.slice(1,-1)),b.replace(/\\n/g,"\n")}[e,f,g]=i.then?(await i)():i;let l=null;function k(){if(l)return l;try{let a;if((0,e.getApps)().length>0){let a=(0,e.getApp)(),b=(0,g.getFirestore)(a);try{b.settings({ignoreUndefinedProperties:!0})}catch(a){}return l={app:a,auth:(0,f.getAuth)(a),db:b}}let b=(0,h.px)("FIREBASE_PROJECT_ID")||(0,h.px)("NEXT_PUBLIC_FIREBASE_PROJECT_ID")||"studio-2642813347-1f8c4",d=(0,h.px)("FIREBASE_CLIENT_EMAIL"),i=j((0,h.px)("FIREBASE_PRIVATE_KEY"));if(!d||!i)try{let a=c(29021),b=c(33873);for(let c of[b.resolve(process.cwd(),"studio-2642813347-1f8c4-firebase-adminsdk-fbsvc-c0a3465cd5.json"),b.resolve(process.cwd(),"serviceAccountKey.json")])if(a.existsSync(c)){let b=JSON.parse(a.readFileSync(c,"utf8"));if(b.client_email&&b.private_key){d=b.client_email,i=j(b.private_key);break}}}catch(a){}a=d&&i?(0,e.initializeApp)({credential:(0,e.cert)({projectId:b,clientEmail:d,privateKey:i}),projectId:b}):(0,e.initializeApp)({projectId:b});let k=(0,g.getFirestore)(a);try{k.settings({ignoreUndefinedProperties:!0})}catch(a){}return l={app:a,auth:(0,f.getAuth)(a),db:k}}catch(a){return console.warn("[Firebase Admin Initialization Notice]:",a?.message||a),null}}let m=()=>{let a=k();return a?a.auth:null},n=()=>{let a=k();return a?a.db:null};d()}catch(a){d(a)}})},78335:()=>{},84226:(a,b)=>{"use strict";Object.defineProperty(b,"__esModule",{value:!0}),!function(a,b){for(var c in b)Object.defineProperty(a,c,{enumerable:!0,get:b[c]})}(b,{describeHasCheckingStringProperty:function(){return e},describeStringPropertyAccess:function(){return d},wellKnownProperties:function(){return f}});let c=/^[A-Za-z_$][A-Za-z0-9_$]*$/;function d(a,b){return c.test(b)?"`"+a+"."+b+"`":"`"+a+"["+JSON.stringify(b)+"]`"}function e(a,b){let c=JSON.stringify(b);return"`Reflect.has("+a+", "+c+")`, `"+c+" in "+a+"`, or similar"}let f=new Set(["hasOwnProperty","isPrototypeOf","propertyIsEnumerable","toString","valueOf","toLocaleString","then","catch","finally","status","displayName","_debugInfo","toJSON","$$typeof","__esModule","@@iterator"])},96487:()=>{}};

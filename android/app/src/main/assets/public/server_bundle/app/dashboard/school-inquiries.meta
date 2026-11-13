@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/school-inquiries/layout,_N_T_/dashboard/school-inquiries/page,_N_T_/dashboard/school-inquiries"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7f90bafcd0f86d8dc952f55d9396bcba31834a1d0462d5faca3ed1711cf5f9e9/$/dashboard/school-inquiries",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/school-inquiries/page"
+    },
+    "isFallback": false
+  }
+}

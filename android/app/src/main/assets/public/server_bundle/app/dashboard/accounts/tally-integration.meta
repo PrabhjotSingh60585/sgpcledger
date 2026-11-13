@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/accounts/layout,_N_T_/dashboard/accounts/tally-integration/layout,_N_T_/dashboard/accounts/tally-integration/page,_N_T_/dashboard/accounts/tally-integration"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/4e3ec39fab2b533a71598e52111b9221a0d2dd7664d4b833ac18109505c6b10b/$/dashboard/accounts/tally-integration",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/accounts/tally-integration/page"
+    },
+    "isFallback": false
+  }
+}

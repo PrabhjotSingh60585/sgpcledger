@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/pending-payments/layout,_N_T_/dashboard/reports/pending-payments/page,_N_T_/dashboard/reports/pending-payments"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/52ae6232d0841e428845ed1f6a408c8543341402bd992f0f7c856cebfe8832c5/$/dashboard/reports/pending-payments",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/pending-payments/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/login/layout,_N_T_/login/assistant-director/layout,_N_T_/login/assistant-director/page,_N_T_/login/assistant-director"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f8335247a82784c2c1dd24d27475a0ad8468c0eea7c82669b12ac627888ea9cd/$/login/assistant-director",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/login/assistant-director/page"
+    },
+    "isFallback": false
+  }
+}

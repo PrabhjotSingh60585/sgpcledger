@@ -1,0 +1,1 @@
+"use strict";exports.id=5142,exports.ids=[5142],exports.modules={65142:(a,b,c)=>{c.r(b),c.d(b,{App:()=>d});let d=(0,c(1022).F3)("App",{web:()=>c.e(4928).then(c.bind(c,74928)).then(a=>new a.AppWeb)})}};

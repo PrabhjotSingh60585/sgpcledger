@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/attendance-sheet/layout,_N_T_/dashboard/reports/attendance-sheet/page,_N_T_/dashboard/reports/attendance-sheet"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/9b7754d0e0e43ca02a285e7085e7d07946b9b92136e396a5d9fbda3060fbbad9/$/dashboard/reports/attendance-sheet",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/attendance-sheet/page"
+    },
+    "isFallback": false
+  }
+}

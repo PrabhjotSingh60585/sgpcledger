@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/opening-balances/layout,_N_T_/dashboard/reports/opening-balances/page,_N_T_/dashboard/reports/opening-balances"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/773fe70e410cf7be3b48f4276fb2296b22cee30c75218d5dbfbca15fa84344a9/$/dashboard/reports/opening-balances",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/opening-balances/page"
+    },
+    "isFallback": false
+  }
+}

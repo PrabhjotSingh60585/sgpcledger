@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/accounts/layout,_N_T_/dashboard/accounts/day-book-old/layout,_N_T_/dashboard/accounts/day-book-old/page,_N_T_/dashboard/accounts/day-book-old"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/c040a726676e465b8019ba0f06c3a7c01fc00fea34927a758d8f016f746e32eb/$/dashboard/accounts/day-book-old",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/accounts/day-book-old/page"
+    },
+    "isFallback": false
+  }
+}

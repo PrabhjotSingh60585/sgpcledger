@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/staff-documents/layout,_N_T_/dashboard/staff-documents/page,_N_T_/dashboard/staff-documents"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/424e6fa5c9b0d8987f3931897f490b9b5f786d8370366c945f94fb7562bf314b/$/dashboard/staff-documents",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/staff-documents/page"
+    },
+    "isFallback": false
+  }
+}

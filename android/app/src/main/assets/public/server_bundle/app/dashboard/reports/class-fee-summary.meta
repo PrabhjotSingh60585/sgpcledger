@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/class-fee-summary/layout,_N_T_/dashboard/reports/class-fee-summary/page,_N_T_/dashboard/reports/class-fee-summary"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/de1b6f444edae75faa8251a09c787a54cac10418b1ed439af7e375441c23f4c8/$/dashboard/reports/class-fee-summary",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/class-fee-summary/page"
+    },
+    "isFallback": false
+  }
+}

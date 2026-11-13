@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/login/layout,_N_T_/login/branch/layout,_N_T_/login/branch/page,_N_T_/login/branch"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d1f96e37540099f2a3dd519ff7a7bdce57e78c81edc4d5b18122c7805c9bcbc0/$/login/branch",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/login/branch/page"
+    },
+    "isFallback": false
+  }
+}

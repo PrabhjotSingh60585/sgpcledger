@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/tax-compliance/layout,_N_T_/dashboard/reports/tax-compliance/page,_N_T_/dashboard/reports/tax-compliance"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/5f8dd8057a2c526307b0a7b274aa46d82bb9f3228d6881f6bf5451ae31f3d64f/$/dashboard/reports/tax-compliance",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/tax-compliance/page"
+    },
+    "isFallback": false
+  }
+}

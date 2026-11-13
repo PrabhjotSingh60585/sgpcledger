@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/employee-accounts/layout,_N_T_/dashboard/reports/employee-accounts/page,_N_T_/dashboard/reports/employee-accounts"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/31ea1d75977e34946154615658c75ad7243633d2e06b8bc1d44175e18fa90932/$/dashboard/reports/employee-accounts",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/employee-accounts/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/help/layout,_N_T_/dashboard/help/page,_N_T_/dashboard/help"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/ea025b12f1f64717d2649fb57bd246933c66fbfb928b74c4c09e80a5aeedff6c/$/dashboard/help",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/help/page"
+    },
+    "isFallback": false
+  }
+}

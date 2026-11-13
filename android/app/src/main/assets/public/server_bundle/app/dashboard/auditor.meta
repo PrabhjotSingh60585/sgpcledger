@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/auditor/layout,_N_T_/dashboard/auditor/page,_N_T_/dashboard/auditor"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/b6761a99f704fa606f302cd095abe5898c794759b9fe0071b464767edfc814b8/$/dashboard/auditor",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/auditor/page"
+    },
+    "isFallback": false
+  }
+}

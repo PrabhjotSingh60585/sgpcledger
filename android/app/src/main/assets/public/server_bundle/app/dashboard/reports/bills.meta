@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/bills/layout,_N_T_/dashboard/reports/bills/page,_N_T_/dashboard/reports/bills"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/51d212da889868a95c216eb70fdf89688deea5c359a02bdd7b509bb55389db14/$/dashboard/reports/bills",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/bills/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/cheque-register/layout,_N_T_/dashboard/cheque-register/page,_N_T_/dashboard/cheque-register"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/943dc797a435250652aff92b63a529dc73459c2bf68e53f7feb92782f1522ac5/$/dashboard/cheque-register",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/cheque-register/page"
+    },
+    "isFallback": false
+  }
+}

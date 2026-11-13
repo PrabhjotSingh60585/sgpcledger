@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/inventory/layout,_N_T_/dashboard/inventory/page,_N_T_/dashboard/inventory"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d26b6549b27028fd029b92c6a9b07efe25ee2b16799c406bb54f716300198501/$/dashboard/inventory",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/inventory/page"
+    },
+    "isFallback": false
+  }
+}

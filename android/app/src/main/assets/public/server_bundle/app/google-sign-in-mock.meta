@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/google-sign-in-mock/layout,_N_T_/google-sign-in-mock/page,_N_T_/google-sign-in-mock"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/11aaff8b8483e2f5f5315c99922c8167676c664dca4713776ef799c65e3c941b/$/google-sign-in-mock",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/google-sign-in-mock/page"
+    },
+    "isFallback": false
+  }
+}

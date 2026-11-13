@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/fleet/layout,_N_T_/dashboard/fleet/page,_N_T_/dashboard/fleet"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/94f80567925097c53afdea540c84e9a5b299f5e97157f77f32b11e2678f884ad/$/dashboard/fleet",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/fleet/page"
+    },
+    "isFallback": false
+  }
+}

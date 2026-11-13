@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/batch-modules/layout,_N_T_/dashboard/batch-modules/page,_N_T_/dashboard/batch-modules"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/00fc93b84e9527a4f39ebfa814ed4a4589f7f75706e3f66b1112ec578030cf4c/$/dashboard/batch-modules",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/batch-modules/page"
+    },
+    "isFallback": false
+  }
+}

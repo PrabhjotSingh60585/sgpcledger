@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/id-cards/layout,_N_T_/dashboard/id-cards/page,_N_T_/dashboard/id-cards"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/b1dbba518bbee3488688c3384943e5baae12d152aadc76759013b8969d378010/$/dashboard/id-cards",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/id-cards/page"
+    },
+    "isFallback": false
+  }
+}

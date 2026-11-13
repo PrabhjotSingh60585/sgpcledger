@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dashboard/layout,_N_T_/dashboard/reports/layout,_N_T_/dashboard/reports/variance-forecast/layout,_N_T_/dashboard/reports/variance-forecast/page,_N_T_/dashboard/reports/variance-forecast"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/755e06e6498f8663c25346709396954622dacc3f3d540d08c965b1a7e853c61c/$/dashboard/reports/variance-forecast",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dashboard/reports/variance-forecast/page"
+    },
+    "isFallback": false
+  }
+}

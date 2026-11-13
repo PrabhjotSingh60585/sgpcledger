@@ -1,0 +1,24 @@
+
+{
+  "name": "SGPC Ledger — Institutional ERP & Education",
+  "short_name": "SGPC Ledger",
+  "description": "Integrated institutional ERP for finance, school administration, academic planning, digital learning, payroll, fees, budgets and multi-branch governance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#00171f",
+  "theme_color": "#00171f",
+  "icons": [
+    {
+      "src": "/sgpc-3d-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/sgpc-3d-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
