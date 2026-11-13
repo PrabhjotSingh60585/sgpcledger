@@ -218,13 +218,15 @@ export async function GET(request: Request) {
   if (branchRoles.includes(role) && (!ownBranch || (requestedBranch && requestedBranch !== ownBranch))) {
     return jsonError('You can only inspect your own branch Tally staging.', 403);
   }
+  const requestedLedger = String(params.get('ledgerName') || '').trim();
+  if (requestedLedger.length > 240) return jsonError('Ledger filter is too long.', 400);
   const requestedLimit = Number(params.get('limit') || 100);
-  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(300, Math.floor(requestedLimit))) : 100;
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(1000, Math.floor(requestedLimit))) : 100;
   try {
     let query: any = db.collection('tally_import_staging');
     if (branchId) query = query.where('branchId', '==', branchId);
     const snapshot = await query.limit(limit).get();
-    const vouchers = snapshot.docs.map((doc: any) => {
+    const allVouchers = snapshot.docs.map((doc: any) => {
       const row = doc.data() || {};
       return {
         id: doc.id, batchId: row.batchId || '', branchId: row.branchId || '',
@@ -236,7 +238,12 @@ export async function GET(request: Request) {
         status: row.status || 'awaiting_mapping', postingStatus: row.postingStatus || 'not_posted',
         importedAt: row.importedAt || null, importedBy: row.importedBy || '',
       };
-    }).sort((a: any, b: any) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')));
+    });
+    // Exact name filter only: do not use fuzzy matching or fall through to other ledgers.
+    const vouchers = allVouchers.filter((row: any) => !requestedLedger ||
+      row.partyLedger === requestedLedger ||
+      row.ledgerEntries.some((line: any) => String(line?.ledgerName || '').trim() === requestedLedger)
+    ).sort((a: any, b: any) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')));
     return NextResponse.json({
       success: true, scope: { branchId: branchId || 'all' }, count: vouchers.length, vouchers,
       note: 'This is a bounded staging queue. Staged vouchers are not posted journals and do not affect official financial statements.',

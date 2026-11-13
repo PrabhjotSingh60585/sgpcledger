@@ -96,6 +96,7 @@ import {
 } from './budget-heads-data';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings } from '@/hooks/use-tally-ledger-mappings';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { useLanguage } from '@/context/language-context';
 
@@ -127,6 +128,7 @@ export function BudgetsClient() {
 
   const { toast } = useToast();
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
 
   // Navigation
   const [activeTab, setActiveTab] = React.useState<string>('06_approved_register');
@@ -246,6 +248,7 @@ export function BudgetsClient() {
       parties,
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
+    tallyLedgerMappings,
       branchId: currentBranchId || undefined,
     });
   }, [
@@ -262,6 +265,7 @@ export function BudgetsClient() {
     parties,
     tallyDayBookEntries,
     tallyErpMappings,
+    tallyLedgerMappings,
     currentBranchId,
   ]);
 

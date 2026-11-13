@@ -16,6 +16,7 @@ import {
   FinancialTransaction,
 } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings } from '@/hooks/use-tally-ledger-mappings';
 import { getStoredAccounts, getStoredDayBook } from '@/lib/accounts-store';
 import { AccountHead, ApprovalRequest } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -84,6 +85,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   const router = useRouter();
   const { toast } = useToast();
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
   const db = useFirestore();
 
   const {
@@ -264,6 +266,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       parties,
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
+    tallyLedgerMappings,
       branchId: branchFilter,
     });
   }, [
@@ -281,6 +284,7 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     parties,
     tallyDayBookEntries,
     tallyErpMappings,
+    tallyLedgerMappings,
   ]);
 
   // Filtered transactions by fiscal year & chosen period

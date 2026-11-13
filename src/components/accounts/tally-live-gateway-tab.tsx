@@ -18,23 +18,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
 import { parseTallyXml } from '@/lib/tally-importer';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
 import type { TallyImportBatch } from '@/lib/tally-importer';
-import { ExternalLink, Download, Upload, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { ExternalLink, Download, Upload, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertTriangle, GitMerge } from 'lucide-react';
 import Link from 'next/link';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 export function TallyLiveGatewayTab() {
   const { toast } = useToast();
+  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const branchId = String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '').trim();
   const [tallyHost, setTallyHost] = React.useState('127.0.0.1');
   const [tallyPort, setTallyPort] = React.useState('9000');
   const [isTesting, setIsTesting] = React.useState(false);
   const [connectionStatus, setConnectionStatus] = React.useState<{ tested: boolean; connected: boolean; message?: string; error?: string }>({ tested: false, connected: false });
   const [isPulling, setIsPulling] = React.useState(false);
   const [isPushing, setIsPushing] = React.useState(false);
-  const [pullResult, setPullResult] = React.useState<{ vouchers: number; ledgers: number; company: string } | null>(null);
+  const [pullResult, setPullResult] = React.useState<{ vouchers: number; ledgers: number; company: string; synced?: number } | null>(null);
   const [pushResult, setPushResult] = React.useState<any>(null);
   const [batches, setBatches] = React.useState<TallyImportBatch[]>([]);
 
@@ -49,10 +52,12 @@ export function TallyLiveGatewayTab() {
     setIsTesting(true);
     setConnectionStatus({ tested: false, connected: false });
     try {
+      if (!currentUser || !branchId) throw new Error('Sign in and select your branch before connecting to Tally.');
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/tally', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ping', host: targetHost, port: targetPort }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'ping', host: targetHost, port: targetPort, branchId }),
       });
       const data = await res.json();
       if (data.connected) {
@@ -73,19 +78,25 @@ export function TallyLiveGatewayTab() {
     setIsPulling(true);
     setPullResult(null);
     try {
+      if (!currentUser || !branchId) throw new Error('Sign in and select your branch before syncing Tally masters.');
+      const token = await currentUser.getIdToken();
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
       const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'fetch_all', host: targetHost, port: targetPort }),
+        method: 'POST', headers,
+        body: JSON.stringify({ action: 'fetch_masters', host: targetHost, port: targetPort, branchId }),
       });
       const data = await res.json();
-      if (data.success && data.xml) {
-        const parsed = parseTallyXml(data.xml);
-        setPullResult({ vouchers: parsed.vouchers.length, ledgers: parsed.ledgers.length, company: parsed.companyName || 'TallyPrime Live Company' });
-        toast({ title: 'Pulled from Tally 🟢', description: `${parsed.vouchers.length} vouchers, ${parsed.ledgers.length} ledgers from ${targetHost}:${targetPort}.` });
-      } else {
-        toast({ variant: 'destructive', title: 'Pull Failed', description: data.error || 'Could not fetch from Tally.' });
-      }
+      if (!res.ok || !data.success || !data.xml) throw new Error(data.error || 'Could not fetch the Tally Chart of Accounts.');
+      const parsed = parseTallyXml(data.xml);
+      if (!parsed.ledgers.length) throw new Error('Tally returned no ledger masters. Check that All Masters export is enabled and the correct company is open.');
+      const syncResponse = await fetch('/api/accounting/tally-chart-of-accounts', {
+        method: 'POST', headers,
+        body: JSON.stringify({ branchId, companyName: parsed.companyName || 'TallyPrime Live Company', ledgers: parsed.ledgers }),
+      });
+      const syncData = await syncResponse.json();
+      if (!syncResponse.ok || !syncData.success) throw new Error(syncData.error || 'Tally masters were read but could not be saved to the branch ledger catalogue.');
+      setPullResult({ vouchers: 0, ledgers: parsed.ledgers.length, company: parsed.companyName || 'TallyPrime Live Company', synced: syncData.synced });
+      toast({ title: 'Tally Chart of Accounts synced', description: `${syncData.synced} exact ledger masters saved for ${branchId}. Voucher fetching remains a separate import step.` });
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Connection Error', description: e.message });
     } finally {
@@ -98,10 +109,12 @@ export function TallyLiveGatewayTab() {
     setPushResult(null);
     try {
       // Build a minimal export payload from stored journals
+      if (!currentUser || !branchId) throw new Error('Sign in and select your branch before using the Tally gateway.');
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/tally', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'push', host: targetHost, port: targetPort, xmlPayload: '<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME></REQUESTDESC><REQUESTDATA></REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>' }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'push', host: targetHost, port: targetPort, branchId, xmlPayload: '<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME></REQUESTDESC><REQUESTDATA></REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>' }),
       });
       const data = await res.json();
       setPushResult(data);
@@ -129,14 +142,21 @@ export function TallyLiveGatewayTab() {
               <span>TallyPrime Live Gateway</span>
             </CardTitle>
             <CardDescription className="text-xs text-slate-600 mt-0.5">
-              Connect to a running TallyPrime instance on localhost or any LAN address. Pull masters + vouchers, or push SGPC vouchers into Tally.
+              Connect to TallyPrime on the branch LAN. Pull and persist the full Chart of Accounts; import vouchers separately after ledger mapping.
             </CardDescription>
           </div>
-          <Link href="/dashboard/accounts/tally-integration">
-            <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-orange-300 text-orange-700 hover:bg-orange-50 flex items-center gap-1.5">
-              <ExternalLink className="h-3.5 w-3.5" /> Full Importer
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/accounts/tally-integration">
+              <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-orange-300 text-orange-700 hover:bg-orange-50 flex items-center gap-1.5">
+                <ExternalLink className="h-3.5 w-3.5" /> Full Importer
+              </Button>
+            </Link>
+            <Link href="/dashboard/accounts/tally-ledger-mapping">
+              <Button variant="outline" className="h-9 px-4 rounded-xl text-xs font-black uppercase tracking-wider border-sky-300 text-sky-700 hover:bg-sky-50 flex items-center gap-1.5">
+                <GitMerge className="h-3.5 w-3.5" /> Ledger Mapping
+              </Button>
+            </Link>
+          </div>
         </CardHeader>
         <CardContent className="p-6 space-y-6">
           {/* Connection config */}
@@ -195,11 +215,11 @@ export function TallyLiveGatewayTab() {
                   className="h-9 w-full rounded-xl text-xs font-black uppercase tracking-wider bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-1.5"
                 >
                   {isPulling ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                  {isPulling ? 'Pulling…' : 'Pull All Data'}
+                  {isPulling ? 'Syncing masters…' : 'Sync Chart of Accounts'}
                 </Button>
                 {pullResult && (
                   <p className="mt-2 text-[10px] font-bold text-sky-800">
-                    ✓ {pullResult.vouchers} vouchers, {pullResult.ledgers} ledgers from {pullResult.company}
+                    ✓ {pullResult.ledgers} Chart of Accounts ledgers synced from {pullResult.company} (branch {branchId})
                   </p>
                 )}
               </CardContent>

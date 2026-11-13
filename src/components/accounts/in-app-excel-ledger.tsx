@@ -51,6 +51,7 @@ import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings } from '@/hooks/use-tally-ledger-mappings';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 
 export interface ExcelDayBookRow {
@@ -77,6 +78,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export function InAppExcelLedger() {
   const { toast } = useToast();
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
   const db = useFirestore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const {
@@ -243,6 +245,7 @@ export function InAppExcelLedger() {
       parties,
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
+    tallyLedgerMappings,
       branchId: currentBranchId,
     });
 
@@ -303,6 +306,7 @@ export function InAppExcelLedger() {
     parties,
     tallyDayBookEntries,
     tallyErpMappings,
+    tallyLedgerMappings,
     currentBranchId,
     toast,
   ]);
