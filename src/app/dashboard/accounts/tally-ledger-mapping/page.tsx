@@ -88,7 +88,7 @@ export default function TallyLedgerMappingPage() {
       const filteredLedger = catalog.find((item: Ledger) => item.id === ledgerFilterId);
       const stagingUrl = new URL('/api/accounting/tally-staging', window.location.origin);
       stagingUrl.searchParams.set('branchId', branchId);
-      stagingUrl.searchParams.set('limit', '300');
+      stagingUrl.searchParams.set('limit', '1000');
       if (filteredLedger) stagingUrl.searchParams.set('ledgerName', filteredLedger.name);
       const stagingResponse = await fetch(stagingUrl.toString(), { headers, cache: 'no-store' });
       const stagingData = await stagingResponse.json();
