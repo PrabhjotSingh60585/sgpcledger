@@ -802,9 +802,10 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
         )
       : [];
     const canonicalHead = canonicalCandidates.length === 1 ? canonicalCandidates[0] : null;
-    const canonicalCategory = canonicalHead
-      ? matchTransactionToBudgetHead(canonicalHead.sourceId, canonicalHead.sourceName, isIncome ? 'income' : 'expense', fiscalBudgets, parties).category
-      : matchedHead.category;
+    const canonicalBudget = canonicalHead
+      ? matchTransactionToBudgetHead(canonicalHead.sourceId, canonicalHead.sourceName, isIncome ? 'income' : 'expense', fiscalBudgets, parties)
+      : null;
+    const canonicalCategory = canonicalBudget?.category || matchedHead.category;
     const fy = getFiscalYear(date);
     const quarter = getFiscalQuarter(date);
     const { monthKey, monthName } = getMonthKeyAndName(date);
@@ -814,7 +815,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       source: 'day_book',
       date, fiscalYear: fy, quarter, monthKey, monthName, amount,
       category: canonicalCategory,
-      budgetHeadId: canonicalHead?.sourceId || matchedHead.budgetHeadId,
+      budgetHeadId: canonicalBudget?.budgetHeadId || canonicalHead?.sourceId || matchedHead.budgetHeadId,
       budgetHeadName: canonicalHead?.sourceName || matchedHead.budgetHeadName,
       particulars: bankAccount ? `${particulars} | Bank ledger: ${bankAccount}` : particulars,
       narration,
