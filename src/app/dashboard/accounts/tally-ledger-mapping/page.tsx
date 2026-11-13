@@ -44,6 +44,7 @@ export default function TallyLedgerMappingPage() {
   const [sourceName, setSourceName] = React.useState('');
   const [sourceId, setSourceId] = React.useState('');
   const [targetLedgerId, setTargetLedgerId] = React.useState('');
+  const [ledgerFilterId, setLedgerFilterId] = React.useState('');
   const [aliases, setAliases] = React.useState('');
   const [ledgerCatalog, setLedgerCatalog] = React.useState<Ledger[]>([]);
   const [mappings, setMappings] = React.useState<Mapping[]>([]);
@@ -80,22 +81,27 @@ export default function TallyLedgerMappingPage() {
     try {
       const token = await currentUser.getIdToken();
       const headers = { Authorization: `Bearer ${token}` };
-      const [mappingResponse, stagingResponse] = await Promise.all([
-        fetch(`/api/accounting/tally-ledger-mappings?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' }),
-        fetch(`/api/accounting/tally-staging?branchId=${encodeURIComponent(branchId)}&limit=300`, { headers, cache: 'no-store' }),
-      ]);
-      const [mappingData, stagingData] = await Promise.all([mappingResponse.json(), stagingResponse.json()]);
+      const mappingResponse = await fetch(`/api/accounting/tally-ledger-mappings?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' });
+      const mappingData = await mappingResponse.json();
       if (!mappingResponse.ok || !mappingData.success) throw new Error(mappingData.error || 'Could not load mapping records.');
+      const catalog = Array.isArray(mappingData.ledgerCatalog) ? mappingData.ledgerCatalog : [];
+      const filteredLedger = catalog.find((item: Ledger) => item.id === ledgerFilterId);
+      const stagingUrl = new URL('/api/accounting/tally-staging', window.location.origin);
+      stagingUrl.searchParams.set('branchId', branchId);
+      stagingUrl.searchParams.set('limit', '300');
+      if (filteredLedger) stagingUrl.searchParams.set('ledgerName', filteredLedger.name);
+      const stagingResponse = await fetch(stagingUrl.toString(), { headers, cache: 'no-store' });
+      const stagingData = await stagingResponse.json();
       if (!stagingResponse.ok || !stagingData.success) throw new Error(stagingData.error || 'Could not load staged Tally vouchers.');
       setMappings(Array.isArray(mappingData.mappings) ? mappingData.mappings : []);
-      setLedgerCatalog(Array.isArray(mappingData.ledgerCatalog) ? mappingData.ledgerCatalog : []);
+      setLedgerCatalog(catalog);
       setVouchers(Array.isArray(stagingData.vouchers) ? stagingData.vouchers : []);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Could not load ledger mapping', description: e.message || 'Please retry.' });
     } finally {
       setLoading(false);
     }
-  }, [currentUser, branchId, toast]);
+  }, [currentUser, branchId, ledgerFilterId, toast]);
 
   React.useEffect(() => { void load(); }, [load]);
 
@@ -284,6 +290,19 @@ export default function TallyLedgerMappingPage() {
           <CardDescription>Every staged Tally line is checked against approved target ledger names. Only exact matches are classified; all other lines remain unmatched and cannot be routed elsewhere.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className="space-y-1.5">
+              <Label>Fetch staged vouchers for one exact Tally ledger</Label>
+              <Select value={ledgerFilterId || 'ALL'} onValueChange={value => setLedgerFilterId(value === 'ALL' ? '' : value)}>
+                <SelectTrigger><SelectValue placeholder="All ledgers (review only)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All ledgers (review only)</SelectItem>
+                  {ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button variant="outline" onClick={() => void load()} disabled={loading} className="gap-2"><RefreshCw className="h-4 w-4" /> Fetch exact selection</Button>
+          </div>
           <div className="flex flex-wrap gap-2"><Badge className="bg-emerald-600">{reconciliation.mappedLines} mapped lines</Badge><Badge variant="destructive">{reconciliation.unmappedLines} unmapped lines</Badge><Badge variant="outline">{vouchers.length} staged vouchers</Badge></div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px] text-sm">
