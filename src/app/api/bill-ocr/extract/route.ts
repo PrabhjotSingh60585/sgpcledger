@@ -225,10 +225,10 @@ Do not add fields beyond this schema. Do not output markdown or text outside the
       return NextResponse.json({ error: 'OCR could not confidently read this page. Upload a clearer scan.' }, { status: 422 });
     }
 
-    const vendorField: ExtractedField = { value: (pickStringValue([parsed.vendorName as unknown as string | null]) as string | null), confidence: 'medium' };
-    const gstinField: ExtractedField = { value: (pickStringValue([parsed.gstin as unknown as string | null]) as string | null), confidence: 'medium' };
-    const billNoField: ExtractedField = { value: (pickStringValue([parsed.billNumber as unknown as string | null]) as string | null), confidence: 'medium' };
-    const dateField: ExtractedField = { value: (pickStringValue([parsed.billDate as unknown as string | null]) as string | null), confidence: 'medium' };
+    const vendorField: ExtractedField = { value: (pickStringValue([parsed.vendorName as unknown as string | null]) as string | number | null), confidence: 'medium' };
+    const gstinField: ExtractedField = { value: (pickStringValue([parsed.gstin as unknown as string | null]) as string | number | null), confidence: 'medium' };
+    const billNoField: ExtractedField = { value: (pickStringValue([parsed.billNumber as unknown as string | null]) as string | number | null), confidence: 'medium' };
+    const dateField: ExtractedField = { value: (pickStringValue([parsed.billDate as unknown as string | null]) as string | number | null), confidence: 'medium' };
     const taxableRaw = parsed.taxableValue;
     const taxableNorm = normalizeCurrency(typeof taxableRaw === 'string' ? taxableRaw : null);
     const taxableField: ExtractedField = { value: taxableNorm.value, confidence: taxableNorm.value != null ? 'high' : 'low' };
