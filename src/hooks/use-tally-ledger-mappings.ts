@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useData } from '@/context/data-context';
 
+export const TALLY_LEDGER_MAPPINGS_UPDATED_EVENT = 'sgpc:tally-ledger-mappings-updated';
+
 export type TallyLedgerAccountMapping = {
   id: string;
   branchId: string;
@@ -49,10 +51,12 @@ export function useTallyLedgerMappings(): TallyLedgerAccountMapping[] {
     };
     const onRefresh = () => { void refresh(); };
     void refresh();
+    window.addEventListener(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT, onRefresh);
     window.addEventListener('focus', onRefresh);
     window.addEventListener('storage', onRefresh);
     return () => {
       cancelled = true;
+      window.removeEventListener(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT, onRefresh);
       window.removeEventListener('focus', onRefresh);
       window.removeEventListener('storage', onRefresh);
     };
