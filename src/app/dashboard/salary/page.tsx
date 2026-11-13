@@ -94,8 +94,8 @@ export default function SalaryManagementPage() {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
-        { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
+        { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
