@@ -33,8 +33,8 @@ type StagedVoucher = {
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const exact = (a: unknown, b: unknown) => String(a || '').trim() === String(b || '').trim();
 const normalizeLedgerName = (value: unknown) => String(value || '').toLocaleLowerCase()
-  .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/&/g, ' and ')
-  .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ')
+  .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 const ledgerMatchScore = (source: string, target: string) => {
   const a = normalizeLedgerName(source), b = normalizeLedgerName(target);
   if (!a || !b) return 0;
