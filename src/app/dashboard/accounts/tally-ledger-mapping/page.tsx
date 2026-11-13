@@ -88,7 +88,9 @@ export default function TallyLedgerMappingPage() {
   const [search, setSearch] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [autoSuggestions, setAutoSuggestions] = React.useState<AutoMapSuggestion[]>([]);\n  const [suggesting, setSuggesting] = React.useState(false);\n  const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
+  const [autoSuggestions, setAutoSuggestions] = React.useState<AutoMapSuggestion[]>([]);
+  const [suggesting, setSuggesting] = React.useState(false);
+  const [savingSuggestion, setSavingSuggestion] = React.useState<string>('');
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
   const tallyErpMappings = useTallyErpMappings();
 
