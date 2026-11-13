@@ -26,6 +26,7 @@ import { AssignBudgetDialog } from './assign-budget-dialog';
 import { AssignCommitteeDialog } from './assign-committee-dialog';
 import { CommitteeBillUploadDialog } from './committee-bill-upload-dialog';
 import { BranchTaxEntryDialog } from './branch-tax-entry-dialog';
+import { OcrBillFormDialog } from './ocr-bill-form-dialog';
 import { StoreReceiptDialog } from './store-receipt-dialog';
 import { BranchDossierReviewDialog } from './branch-dossier-review-dialog';
 import { generatePurchaseDossierPdf } from '@/lib/purchase-dossier-pdf';
@@ -206,6 +207,7 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
         {po.status === 'Pending Branch Tax Entry' && (
             <>
                 {(isBranch || canBillReview) && <BranchTaxEntryDialog po={po} />}
+                {(isBranch || canBillReview) && <OcrBillFormDialog po={po} />}
             </>
         )}
         {po.status === 'With Store' && (
