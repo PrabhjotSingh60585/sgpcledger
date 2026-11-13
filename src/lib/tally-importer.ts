@@ -40,6 +40,9 @@ export interface ParsedTallyLedger {
   tallyName: string;
   tallyParent: string;
   tallyGroup?: string;
+  tallyMasterId?: string;
+  tallyGuid?: string;
+  tallyAlterId?: string;
   proposedClassification?: string;
   openingBalance: number;
   balanceType: 'Dr' | 'Cr';
@@ -569,6 +572,9 @@ export function parseTallyXml(xmlContent: string): {
         id: `tledger-${ledgers.length + 1}`,
         tallyName: name,
         tallyParent: parent,
+        tallyMasterId: firstTag(node, 'MASTERID')?.textContent?.trim() || undefined,
+        tallyGuid: firstTag(node, 'GUID')?.textContent?.trim() || undefined,
+        tallyAlterId: firstTag(node, 'ALTERID')?.textContent?.trim() || undefined,
         openingBalance: Math.abs(opNum),
         balanceType: isDr ? 'Dr' : 'Cr',
         confidence: 0,
@@ -853,6 +859,9 @@ export function parseTallyXmlViaRegex(rawXml: string, defaultCompany: string = '
       id: `tledger-${ledgers.length + 1}`,
       tallyName: name,
       tallyParent: parent,
+      tallyMasterId: getTag(snippet, 'MASTERID') || undefined,
+      tallyGuid: getTag(snippet, 'GUID') || undefined,
+      tallyAlterId: getTag(snippet, 'ALTERID') || undefined,
       openingBalance: Math.abs(opNum),
       balanceType: isDr ? 'Dr' : 'Cr',
       confidence: 0,
