@@ -121,8 +121,8 @@ export async function POST(request: Request) {
   const tallyLedgerName = String(body.tallyLedgerName || '').trim().slice(0, 240);
   const tallyLedgerId = String(body.tallyLedgerId || '').trim().slice(0, 240);
   if (!sourceName) return error('A source budget head, vendor or bank name is required.', 400);
-  if (action === 'save' && (!tallyLedgerName || !tallyLedgerId)) {
-    return error('Choose an exact Tally ledger before saving this mapping.', 400);
+  if (action === 'save' && (!tallyLedgerName || !tallyLedgerId || tallyLedgerId.length > 240 || tallyLedgerId.includes('/'))) {
+    return error('Choose a valid exact Tally ledger before saving this mapping.', 400);
   }
   const aliases = Array.isArray(body.aliases)
     ? Array.from(new Set(body.aliases.map((item: unknown) => String(item || '').trim()).filter(Boolean))).slice(0, 30)
