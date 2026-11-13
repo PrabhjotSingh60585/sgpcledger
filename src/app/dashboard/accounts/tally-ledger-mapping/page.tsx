@@ -145,7 +145,7 @@ export default function TallyLedgerMappingPage() {
       toast({ variant: 'destructive', title: 'Mapping incomplete', description: 'Enter the SGPC budget head/vendor/bank name and choose its exact Tally ledger.' });
       return;
     }
-    const stableSourceId = sourceId.trim() || sourceName.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const stableSourceId = sourceId.trim() || sourceName.trim().toLocaleLowerCase().replace(/[\\/]+/g, '-').replace(/\\s+/g, '-');
     if (!stableSourceId) {
       toast({ variant: 'destructive', title: 'Source identifier required', description: 'Provide a stable source ID for this mapping.' });
       return;
