@@ -3,6 +3,10 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
+import { getStoredDayBook } from '@/lib/accounts-store';
+import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,7 +33,11 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 const exact = (a: unknown, b: unknown) => String(a || '').trim() === String(b || '').trim();
 
 export default function TallyLedgerMappingPage() {
-  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const {
+    currentUser, currentUserProfile, currentBranchId,
+    studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills,
+    advances, salaries, employees, fiscalBudgets, parties,
+  } = useData();
   const { toast } = useToast();
   const branchId = String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '').trim();
   const [kind, setKind] = React.useState<MappingKind>('budget_head');
@@ -43,6 +51,28 @@ export default function TallyLedgerMappingPage() {
   const [search, setSearch] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
+  const tallyErpMappings = useTallyErpMappings();
+
+  React.useEffect(() => {
+    const refreshDayBook = () => setTallyDayBookEntries(getStoredDayBook());
+    refreshDayBook();
+    window.addEventListener('sgpc:daybook-updated', refreshDayBook);
+    window.addEventListener('storage', refreshDayBook);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshDayBook);
+      window.removeEventListener('storage', refreshDayBook);
+    };
+  }, []);
+
+  const integratedTransactions = React.useMemo(() => buildIntegratedFinancialLedger({
+    studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances,
+    salaries, employees, fiscalBudgets, parties, dayBookEntries: tallyDayBookEntries,
+    tallyErpMappings, includeReconciledPairs: true, branchId,
+  }).allTransactions, [
+    studentReceipts, donations, golakCounts, purchaseOrders, expenses, bills, advances,
+    salaries, employees, fiscalBudgets, parties, tallyDayBookEntries, tallyErpMappings, branchId,
+  ]);
 
   const load = React.useCallback(async () => {
     if (!currentUser || !branchId) return;
@@ -229,7 +259,9 @@ export default function TallyLedgerMappingPage() {
           </div>
           {vouchers.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No staged vouchers are available for this branch yet.</p>}
           <div className="rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground">This preview performs exact ledger classification, not journal posting. It does not change balances or create Receipt, Payment or Contra vouchers. ERP transaction-level links remain in the existing one-to-one Tally–ERP reconciliation workflow.</div>
-          <Link href="/dashboard/accounts" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><Link2 className="h-4 w-4" /> Open Account Management for ERP–Tally reconciliation</Link>
+          <div className="rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground">The existing ERP–Tally bridge below compares the unified financial transaction stream, applies exact reference/date/amount matches, and stores confirmed manual links one-to-one on the server. Ambiguous suggestions still require an accountant's confirmation.</div>
+          <TallyErpReconciliationBridge transactions={integratedTransactions} />
+          <Link href="/dashboard/accounts" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><Link2 className="h-4 w-4" /> Open Account Management</Link>
         </CardContent>
       </Card>
     </div>
