@@ -831,7 +831,7 @@ export function parseTallyXmlViaRegex(rawXml: string, defaultCompany: string = '
   }
 
   const getTag = (xmlSnippet: string, tagName: string): string => {
-    const rx = new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+    const rx = new RegExp(`<${tagName}[^>]*>([\s\\S]*?)<\\/${tagName}>`, 'i');
     const m = xmlSnippet.match(rx);
     return m ? m[1].replace(/<[^>]+>/g, '').trim() : '';
   };
@@ -1253,10 +1253,10 @@ export function autoMapTallyLedgers(
 ): ParsedTallyLedger[] {
   const normalize = (value: string) => String(value || '').toLocaleLowerCase()
     .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
   const stripAccountingSuffix = (value: string) => normalize(value)
-    .replace(/\\b(a c|ac|account|ledger|dr|cr)\\b/g, ' ')
-    .replace(/\\s+/g, ' ').trim();
+    .replace(/\b(a c|ac|account|ledger|dr|cr)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
 
   return tallyLedgers.map(tLedger => {
     const rawName = String(tLedger.tallyName || '').trim();
