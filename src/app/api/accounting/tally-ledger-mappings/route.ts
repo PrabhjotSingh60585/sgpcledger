@@ -50,12 +50,17 @@ export async function GET(request: Request) {
   try {
     let query: any = db.collection('tally_ledger_mappings');
     if (branchId) query = query.where('branchId', '==', branchId);
-    const [mappingSnap, stagingSnap] = await Promise.all([
+    const [mappingSnap, stagingSnap, chartSnap] = await Promise.all([
       query.limit(1000).get(),
       (() => {
         let staging: any = db.collection('tally_import_staging');
         if (branchId) staging = staging.where('branchId', '==', branchId);
         return staging.limit(1000).get();
+      })(),
+      (() => {
+        let chart: any = db.collection('tally_chart_of_accounts');
+        if (branchId) chart = chart.where('branchId', '==', branchId);
+        return chart.limit(5000).get();
       })(),
     ]);
     const ledgerMap = new Map<string, { id: string; name: string; occurrences: number }>();
@@ -69,12 +74,24 @@ export async function GET(request: Request) {
         ledgerMap.set(id, { id, name, occurrences: (prior?.occurrences || 0) + 1 });
       });
     });
+    // Prefer stable Chart of Accounts IDs; staged voucher names are a fallback
+    // for ledgers that were not present in the most recent master export.
+    chartSnap.docs.forEach((doc: any) => {
+      const row = doc.data() || {};
+      const name = String(row.name || '').trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase();
+      const prior = Array.from(ledgerMap.values()).find(item => item.name.toLocaleLowerCase() === key);
+      if (prior) ledgerMap.delete(prior.id);
+      ledgerMap.set(doc.id, { id: doc.id, name, occurrences: prior?.occurrences || 0 } as any);
+    });
     return NextResponse.json({
       success: true,
       branchId: branchId || 'all',
-      mappings: mappingSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => String(a.sourceName || '').localeCompare(String(b.sourceName || '')),),
+      mappings: mappingSnap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => String(a.sourceName || '').localeCompare(String(b.sourceName || ''))),
       ledgerCatalog: Array.from(ledgerMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
-      ledgerCatalogSource: 'Exact original ledger names found in immutable staged Tally vouchers. Import the Tally Chart of Accounts to expand this catalog.',
+      ledgerCatalogSource: chartSnap.empty ? 'Staged Tally voucher ledgers (sync the complete Tally Chart of Accounts for the full master list).' : 'Persisted Tally Chart of Accounts plus staged voucher ledgers.',
+      chartOfAccountsCount: chartSnap.size,
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error('[Tally ledger mappings] Read failed', e);
