@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     chartSnap.docs.forEach((doc: any) => {
       const row = doc.data() || {};
       const name = String(row.name || '').trim();
-      if (!name) return;
+      if (!name || row.active === false) return;
       const key = name.toLocaleLowerCase();
       const prior = Array.from(ledgerMap.values()).find(item => item.name.toLocaleLowerCase() === key);
       if (prior) ledgerMap.delete(prior.id);
