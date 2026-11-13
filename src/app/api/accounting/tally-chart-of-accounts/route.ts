@@ -62,7 +62,6 @@ export async function POST(request: Request) {
   const batchId = digest(`${branchId}|${companyName.toLocaleLowerCase()}|${normalized.map(x => x.ledgerId).sort().join('|')}`);
   const now = new Date().toISOString();
   try {
-    let created = 0;
     let updated = 0;
     // Firestore batches are capped at 500 writes; keep a margin for metadata.
     for (let offset = 0; offset < normalized.length; offset += 400) {
@@ -73,6 +72,20 @@ export async function POST(request: Request) {
         updated += 1;
       }
       await batch.commit();
+    }
+    // Retire ledgers omitted from a successful full-master export while preserving their history.
+    const existingSnap = await db.collection('tally_chart_of_accounts').where('branchId', '==', branchId).limit(5000).get();
+    const currentIds = new Set(normalized.map(row => row.ledgerId));
+    const staleDocs = existingSnap.docs.filter((doc: any) => {
+      const row = doc.data() || {};
+      return row.companyName === companyName && row.active !== false && !currentIds.has(doc.id);
+    });
+    for (let offset = 0; offset < staleDocs.length; offset += 400) {
+      const staleBatch = db.batch();
+      staleDocs.slice(offset, offset + 400).forEach((doc: any) => {
+        staleBatch.set(doc.ref, { active: false, supersededAt: now, supersededBySyncBatchId: batchId }, { merge: true });
+      });
+      await staleBatch.commit();
     }
     const syncRef = db.collection('tally_chart_of_accounts_syncs').doc(batchId);
     await syncRef.set({
@@ -85,7 +98,7 @@ export async function POST(request: Request) {
       recordId: batchId, branchId, actorUid: auth.principal.uid, actorRole: auth.role,
       ledgerCount: normalized.length, createdAt: now,
     });
-    return NextResponse.json({ success: true, branchId, companyName, synced: normalized.length, created: created + normalized.length, updated, syncBatchId: batchId }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ success: true, branchId, companyName, synced: normalized.length, updated, deactivated: staleDocs.length, syncBatchId: batchId }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[Tally Chart of Accounts] Sync failed', error);
     return fail('Unable to persist the Tally Chart of Accounts. Retry the sync; existing mappings are unchanged.', 500);
