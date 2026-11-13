@@ -267,7 +267,6 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
     tallyLedgerMappings,
-      tallyLedgerMappings,
       branchId: branchFilter,
     });
   }, [
