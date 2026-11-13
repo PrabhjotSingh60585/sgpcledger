@@ -1,0 +1,237 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ArrowLeft, RefreshCw, Save, Search, ShieldCheck, GitMerge, AlertTriangle, CheckCircle2, Link2 } from 'lucide-react';
+
+type MappingKind = 'budget_head' | 'vendor' | 'bank';
+type Ledger = { id: string; name: string; occurrences: number };
+type Mapping = {
+  id: string; branchId: string; kind: MappingKind; sourceId: string; sourceName: string;
+  aliases?: string[]; tallyLedgerId: string; tallyLedgerName: string; status: 'active' | 'inactive'; version: number;
+};
+type StagedVoucher = {
+  id: string; branchId: string; voucherType: string; voucherNumber: string; date: string;
+  amount: number; narration: string; partyLedger: string;
+  ledgerEntries: Array<{ ledgerName: string; amount: number; side: 'debit' | 'credit' }>;
+  status: string; postingStatus: string;
+};
+
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+const exact = (a: unknown, b: unknown) => String(a || '').trim() === String(b || '').trim();
+
+export default function TallyLedgerMappingPage() {
+  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const { toast } = useToast();
+  const branchId = String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '').trim();
+  const [kind, setKind] = React.useState<MappingKind>('budget_head');
+  const [sourceName, setSourceName] = React.useState('');
+  const [sourceId, setSourceId] = React.useState('');
+  const [targetLedgerId, setTargetLedgerId] = React.useState('');
+  const [aliases, setAliases] = React.useState('');
+  const [ledgerCatalog, setLedgerCatalog] = React.useState<Ledger[]>([]);
+  const [mappings, setMappings] = React.useState<Mapping[]>([]);
+  const [vouchers, setVouchers] = React.useState<StagedVoucher[]>([]);
+  const [search, setSearch] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    if (!currentUser || !branchId) return;
+    setLoading(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const headers = { Authorization: `Bearer ${token}` };
+      const [mappingResponse, stagingResponse] = await Promise.all([
+        fetch(`/api/accounting/tally-ledger-mappings?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' }),
+        fetch(`/api/accounting/tally-staging?branchId=${encodeURIComponent(branchId)}&limit=300`, { headers, cache: 'no-store' }),
+      ]);
+      const [mappingData, stagingData] = await Promise.all([mappingResponse.json(), stagingResponse.json()]);
+      if (!mappingResponse.ok || !mappingData.success) throw new Error(mappingData.error || 'Could not load mapping records.');
+      if (!stagingResponse.ok || !stagingData.success) throw new Error(stagingData.error || 'Could not load staged Tally vouchers.');
+      setMappings(Array.isArray(mappingData.mappings) ? mappingData.mappings : []);
+      setLedgerCatalog(Array.isArray(mappingData.ledgerCatalog) ? mappingData.ledgerCatalog : []);
+      setVouchers(Array.isArray(stagingData.vouchers) ? stagingData.vouchers : []);
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Could not load ledger mapping', description: e.message || 'Please retry.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [currentUser, branchId, toast]);
+
+  React.useEffect(() => { void load(); }, [load]);
+
+  const activeMappings = React.useMemo(() => mappings.filter(m => m.status === 'active'), [mappings]);
+  const selectedLedger = ledgerCatalog.find(item => item.id === targetLedgerId);
+  const filteredMappings = mappings.filter(m =>
+    [m.sourceName, m.tallyLedgerName, ...(m.aliases || [])].some(value => String(value || '').toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const reconciliation = React.useMemo(() => {
+    let mappedLines = 0;
+    let unmappedLines = 0;
+    const rows = vouchers.map(voucher => {
+      const lines = Array.isArray(voucher.ledgerEntries) ? voucher.ledgerEntries : [];
+      const lineResults = lines.map(line => {
+        const matched = activeMappings.filter(mapping => exact(mapping.tallyLedgerName, line.ledgerName));
+        return { ...line, mapping: matched.length === 1 ? matched[0] : null, ambiguous: matched.length > 1 };
+      });
+      mappedLines += lineResults.filter(line => line.mapping).length;
+      unmappedLines += lineResults.filter(line => !line.mapping).length;
+      const partyMapping = voucher.partyLedger
+        ? activeMappings.find(mapping => mapping.kind === 'vendor' && exact(mapping.tallyLedgerName, voucher.partyLedger))
+        : undefined;
+      return {
+        ...voucher,
+        lineResults,
+        mappedCount: lineResults.filter(line => line.mapping).length,
+        unmappedCount: lineResults.filter(line => !line.mapping).length,
+        partyMapped: !voucher.partyLedger || Boolean(partyMapping),
+      };
+    });
+    return { rows, mappedLines, unmappedLines };
+  }, [vouchers, activeMappings]);
+
+  const saveMapping = async () => {
+    if (!currentUser || !branchId) {
+      toast({ variant: 'destructive', title: 'Branch context required', description: 'Select an authorised branch before saving mappings.' });
+      return;
+    }
+    if (!sourceName.trim() || !selectedLedger) {
+      toast({ variant: 'destructive', title: 'Mapping incomplete', description: 'Enter the SGPC budget head/vendor/bank name and choose its exact Tally ledger.' });
+      return;
+    }
+    const stableSourceId = sourceId.trim() || sourceName.trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!stableSourceId) {
+      toast({ variant: 'destructive', title: 'Source identifier required', description: 'Provide a stable source ID for this mapping.' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/tally-ledger-mappings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'save', branchId, kind, sourceId: stableSourceId, sourceName: sourceName.trim(),
+          tallyLedgerId: selectedLedger.id, tallyLedgerName: selectedLedger.name,
+          aliases: aliases.split(',').map(value => value.trim()).filter(Boolean),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Mapping could not be saved.');
+      toast({ title: 'Ledger mapping saved', description: `${sourceName.trim()} now routes only to ${selectedLedger.name}.` });
+      setSourceName(''); setSourceId(''); setAliases(''); setTargetLedgerId('');
+      await load();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Mapping not saved', description: e.message || 'Please retry.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deactivate = async (mapping: Mapping) => {
+    if (!currentUser) return;
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/tally-ledger-mappings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: 'deactivate', branchId: mapping.branchId, kind: mapping.kind,
+          sourceId: mapping.sourceId, sourceName: mapping.sourceName,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not deactivate mapping.');
+      toast({ title: 'Mapping deactivated', description: 'Existing records and mapping history have been preserved.' });
+      await load();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Action failed', description: e.message || 'Please retry.' });
+    }
+  };
+
+  if (!branchId) {
+    return <div className="p-6"><Card><CardContent className="p-6 text-sm">A branch must be selected before loading branch-scoped Tally mappings.</CardContent></Card></div>;
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <Link href="/dashboard/accounts/tally-integration" className="mb-3 inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" /> Back to Tally Integration</Link>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">Intelligent Ledger Mapping & Reconciliation</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Branch: {branchId} · Exact Tally ledger routing · No fuzzy auto-posting</p>
+        </div>
+        <Button variant="outline" onClick={() => void load()} disabled={loading} className="gap-2 rounded-xl"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh data</Button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card><CardContent className="p-4"><p className="text-xs font-semibold text-muted-foreground">Active mappings</p><p className="mt-1 text-2xl font-black">{activeMappings.length}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs font-semibold text-muted-foreground">Tally ledgers discovered</p><p className="mt-1 text-2xl font-black">{ledgerCatalog.length}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs font-semibold text-muted-foreground">Staged vouchers</p><p className="mt-1 text-2xl font-black">{vouchers.length}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs font-semibold text-muted-foreground">Unmapped ledger lines</p><p className="mt-1 text-2xl font-black text-amber-600">{reconciliation.unmappedLines}</p></CardContent></Card>
+      </div>
+
+      <Card className="border-sky-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base"><GitMerge className="h-5 w-5 text-sky-700" /> Create or update an exact mapping</CardTitle>
+          <CardDescription>Map one SGPC budget head, vendor or bank identity to one exact Tally ledger. Similar names are never auto-approved.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-1.5"><Label>Mapping type</Label><Select value={kind} onValueChange={value => setKind(value as MappingKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="budget_head">Budget head</SelectItem><SelectItem value="vendor">Vendor / party</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>SGPC source name</Label><Input value={sourceName} onChange={e => setSourceName(e.target.value)} placeholder="e.g. Electrical Expenses" /></div>
+          <div className="space-y-1.5"><Label>Stable source ID (optional)</Label><Input value={sourceId} onChange={e => setSourceId(e.target.value)} placeholder="Auto-generated from source name" /></div>
+          <div className="space-y-1.5"><Label>Exact Tally ledger</Label><Select value={targetLedgerId} onValueChange={setTargetLedgerId}><SelectTrigger><SelectValue placeholder="Select imported Tally ledger" /></SelectTrigger><SelectContent>{ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name} ({ledger.occurrences})</SelectItem>)}</SelectContent></Select>{ledgerCatalog.length === 0 && <p className="text-xs text-amber-700">No staged ledger names found. Import/stage Tally vouchers first; full Chart of Accounts sync will expand this list.</p>}</div>
+          <div className="space-y-1.5 lg:col-span-2"><Label>Approved source aliases (comma-separated)</Label><Input value={aliases} onChange={e => setAliases(e.target.value)} placeholder="Alternative ERP/vendor spellings, only when verified" /></div>
+          <div className="flex items-end"><Button onClick={saveMapping} disabled={saving || !sourceName.trim() || !selectedLedger} className="w-full gap-2 rounded-xl"><Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save approved mapping'}</Button></div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div><CardTitle className="text-base">Approved mapping register</CardTitle><CardDescription>Mappings are persisted centrally per branch, versioned and audited.</CardDescription></div>
+            <div className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search source, alias or ledger" /></div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm">
+              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Type</th><th className="p-2">SGPC source / aliases</th><th className="p-2">Exact Tally ledger</th><th className="p-2">Version</th><th className="p-2">Status</th><th className="p-2">Action</th></tr></thead>
+              <tbody>{filteredMappings.map(mapping => <tr key={mapping.id} className="border-b last:border-0"><td className="p-2 capitalize">{mapping.kind.replace('_', ' ')}</td><td className="p-2"><div className="font-semibold">{mapping.sourceName}</div><div className="text-xs text-muted-foreground">{(mapping.aliases || []).join(', ') || mapping.sourceId}</div></td><td className="p-2 font-medium">{mapping.tallyLedgerName}</td><td className="p-2 tabular-nums">{mapping.version}</td><td className="p-2"><Badge variant={mapping.status === 'active' ? 'default' : 'secondary'}>{mapping.status}</Badge></td><td className="p-2">{mapping.status === 'active' && <Button size="sm" variant="outline" onClick={() => void deactivate(mapping)}>Deactivate</Button>}</td></tr>)}</tbody>
+            </table>
+          </div>
+          {filteredMappings.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No mappings found for this branch and search.</p>}
+        </CardContent>
+      </Card>
+
+      <Card className="border-emerald-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-5 w-5 text-emerald-700" /> Exact-ledger reconciliation preview</CardTitle>
+          <CardDescription>Every staged Tally line is checked against approved target ledger names. Only exact matches are classified; all other lines remain unmatched and cannot be routed elsewhere.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2"><Badge className="bg-emerald-600">{reconciliation.mappedLines} mapped lines</Badge><Badge variant="destructive">{reconciliation.unmappedLines} unmapped lines</Badge><Badge variant="outline">{vouchers.length} staged vouchers</Badge></div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[800px] text-sm">
+              <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Date / Voucher</th><th className="p-2">Narration / Party</th><th className="p-2 text-right">Amount</th><th className="p-2">Ledger lines</th><th className="p-2">Routing result</th></tr></thead>
+              <tbody>{reconciliation.rows.map(voucher => <tr key={voucher.id} className="border-b last:border-0 align-top"><td className="p-2 whitespace-nowrap">{voucher.date}<div className="font-mono text-xs text-muted-foreground">{voucher.voucherType} · {voucher.voucherNumber}</div></td><td className="p-2"><div className="max-w-[260px] truncate">{voucher.narration || '—'}</div><div className="text-xs text-muted-foreground">{voucher.partyLedger || 'No party ledger'}</div></td><td className="p-2 text-right tabular-nums">{money.format(voucher.amount || 0)}</td><td className="p-2"><div className="space-y-1">{voucher.lineResults.map((line, index) => <div key={index} className="text-xs">{line.ledgerName}: {line.mapping ? <span className="font-semibold text-emerald-700">{line.mapping.sourceName}</span> : <span className="text-amber-700">Unmapped</span>}</div>)}</div></td><td className="p-2">{voucher.unmappedCount === 0 && voucher.partyMapped ? <Badge className="bg-emerald-600"><CheckCircle2 className="mr-1 h-3 w-3" /> All lines mapped</Badge> : <Badge variant="destructive"><AlertTriangle className="mr-1 h-3 w-3" /> Review required</Badge>}</td></tr>)}</tbody>
+            </table>
+          </div>
+          {vouchers.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No staged vouchers are available for this branch yet.</p>}
+          <div className="rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground">This preview performs exact ledger classification, not journal posting. It does not change balances or create Receipt, Payment or Contra vouchers. ERP transaction-level links remain in the existing one-to-one Tally–ERP reconciliation workflow.</div>
+          <Link href="/dashboard/accounts" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><Link2 className="h-4 w-4" /> Open Account Management for ERP–Tally reconciliation</Link>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
