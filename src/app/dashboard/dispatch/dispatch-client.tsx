@@ -1016,6 +1016,34 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                     </div>
                 </CardHeader>
 
+                {/* Top Upload Toolbar – send to office + upload directly */}
+                <div className="bg-slate-50/40 dark:bg-slate-800/30 px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            onClick={() => setCreateDispatchOpen(true)}
+                            className="rounded-2xl text-xs font-black h-10 px-5 bg-emerald-600 hover:bg-emerald-700 text-white gap-2 active:scale-95 transition-all shadow-sm"
+                        >
+                            <Send className="w-4 h-4" /> Send to Office
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() => setCreateDispatchOpen(true)}
+                            className="rounded-2xl text-xs font-bold h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 gap-2"
+                        >
+                            <Upload className="w-4 h-4" /> Upload Letter
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={handleCreateNew}
+                            className="rounded-2xl text-xs font-bold h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 gap-2"
+                        >
+                            <PlusCircle className="w-4 h-4 text-primary" /> Letter Wizard
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+
                 {/* Filter and Quick Views Navigation Toolbar */}
                 <div className="bg-slate-50/40 dark:bg-slate-800/30 px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-2">
