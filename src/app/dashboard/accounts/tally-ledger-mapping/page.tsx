@@ -111,7 +111,13 @@ export default function TallyLedgerMappingPage() {
     const rows = vouchers.map(voucher => {
       const lines = Array.isArray(voucher.ledgerEntries) ? voucher.ledgerEntries : [];
       const lineResults = lines.map(line => {
-        const matched = activeMappings.filter(mapping => exact(mapping.tallyLedgerName, line.ledgerName));
+        // Party ledgers are resolved only through vendor mappings. Other lines
+        // use budget-head/bank mappings; a same-name party can never hijack an expense line.
+        const isPartyLine = Boolean(voucher.partyLedger && exact(voucher.partyLedger, line.ledgerName));
+        const allowedKinds: MappingKind[] = isPartyLine ? ['vendor'] : ['budget_head', 'bank'];
+        const matched = activeMappings.filter(mapping =>
+          allowedKinds.includes(mapping.kind) && exact(mapping.tallyLedgerName, line.ledgerName)
+        );
         return { ...line, mapping: matched.length === 1 ? matched[0] : null, ambiguous: matched.length > 1 };
       });
       mappedLines += lineResults.filter(line => line.mapping).length;
