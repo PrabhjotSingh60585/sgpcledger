@@ -1251,140 +1251,65 @@ export function autoMapTallyLedgers(
   tallyLedgers: ParsedTallyLedger[],
   existingAccounts: AccountHead[]
 ): ParsedTallyLedger[] {
-  const normalize = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const cleanSuffix = (s: string) =>
-    (s || '')
-      .toLowerCase()
-      .replace(/\b(a\/c|ac|account|ledger|dr|cr)\b/gi, '')
-      .replace(/[^a-z0-9]/g, '')
-      .trim();
-
-  // Known synonyms & keywords for institutional school ledgers
-  const SYNONYM_GROUPS: { keywords: string[]; targetKeywords: string[] }[] = [
-    { keywords: ['cash', 'cash in hand', 'petty cash'], targetKeywords: ['cash in hand', 'cash'] },
-    { keywords: ['fee', 'fees', 'tuition fee', 'admission fee', 'school fee', 'collection'], targetKeywords: ['fee', 'tuition fee', 'fee collection', 'income'] },
-    { keywords: ['salary', 'salaries', 'staff salary', 'teaching staff'], targetKeywords: ['salary', 'staff salary', 'salaries'] },
-    { keywords: ['electricity', 'power', 'bijli'], targetKeywords: ['electricity', 'power'] },
-    { keywords: ['water', 'paani'], targetKeywords: ['water'] },
-    { keywords: ['telephone', 'phone', 'mobile', 'internet', 'broadband', 'wifi'], targetKeywords: ['telephone', 'internet', 'communication'] },
-    { keywords: ['stationery', 'printing', 'books'], targetKeywords: ['printing', 'stationery'] },
-    { keywords: ['audit', 'audit fee', 'auditor'], targetKeywords: ['audit'] },
-    { keywords: ['repair', 'maintenance', 'building maintenance'], targetKeywords: ['repair', 'maintenance'] },
-    { keywords: ['epf', 'provident fund', 'pf'], targetKeywords: ['provident fund', 'epf'] },
-    { keywords: ['esi', 'esic'], targetKeywords: ['esi'] },
-  ];
+  const normalize = (value: string) => String(value || '').toLocaleLowerCase()
+    .normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+  const stripAccountingSuffix = (value: string) => normalize(value)
+    .replace(/\\b(a c|ac|account|ledger|dr|cr)\\b/g, ' ')
+    .replace(/\\s+/g, ' ').trim();
 
   return tallyLedgers.map(tLedger => {
-    const rawTally = tLedger.tallyName.trim();
-    const normTally = normalize(rawTally);
-    const strippedTally = cleanSuffix(rawTally);
+    const rawName = String(tLedger.tallyName || '').trim();
+    const normalizedName = normalize(rawName);
+    const suffixStrippedName = stripAccountingSuffix(rawName);
+    const exactMatches = existingAccounts.filter(account =>
+      String(account.name || '').trim().toLocaleLowerCase() === rawName.toLocaleLowerCase()
+    );
+    const normalizedMatches = existingAccounts.filter(account =>
+      normalize(account.name) === normalizedName
+    );
+    const suffixMatches = suffixStrippedName.length >= 3
+      ? existingAccounts.filter(account => stripAccountingSuffix(account.name) === suffixStrippedName)
+      : [];
 
-    // 1. Exact Name Match (100% confidence)
-    const exact = existingAccounts.find(a => a.name.trim().toLowerCase() === rawTally.toLowerCase());
-    if (exact) {
+    // Only unique, deterministic matches may be prefilled. Bank-name guesses,
+    // broad synonyms and substring matches are intentionally left for review:
+    // they previously selected the first plausible account even when ambiguous.
+    const match = exactMatches.length === 1
+      ? { account: exactMatches[0], confidence: 100, matchType: 'exact' as const }
+      : exactMatches.length > 1
+        ? null
+        : normalizedMatches.length === 1
+          ? { account: normalizedMatches[0], confidence: 95, matchType: 'normalized' as const }
+          : normalizedMatches.length > 1
+            ? null
+            : suffixMatches.length === 1
+              ? { account: suffixMatches[0], confidence: 90, matchType: 'normalized' as const }
+              : null;
+
+    if (!match) {
       return {
         ...tLedger,
-        mappedAccountId: exact.id,
-        mappedAccountName: exact.name,
-        mappedAccountCode: exact.code,
-        confidence: 100,
-        matchType: 'exact',
+        mappedAccountId: undefined,
+        mappedAccountName: undefined,
+        mappedAccountCode: undefined,
+        confidence: 0,
+        matchType: 'unmapped' as const,
+        isNewAccountProposed: false,
       };
-    }
-
-    // 2. Normalized Match (95% confidence)
-    const normMatch = existingAccounts.find(a => normalize(a.name) === normTally);
-    if (normMatch) {
-      return {
-        ...tLedger,
-        mappedAccountId: normMatch.id,
-        mappedAccountName: normMatch.name,
-        mappedAccountCode: normMatch.code,
-        confidence: 95,
-        matchType: 'normalized',
-      };
-    }
-
-    // 3. Suffix / A/C Stripped Match (90% confidence)
-    if (strippedTally.length >= 3) {
-      const strippedMatch = existingAccounts.find(a => cleanSuffix(a.name) === strippedTally);
-      if (strippedMatch) {
-        return {
-          ...tLedger,
-          mappedAccountId: strippedMatch.id,
-          mappedAccountName: strippedMatch.name,
-          mappedAccountCode: strippedMatch.code,
-          confidence: 90,
-          matchType: 'normalized',
-        };
-      }
-    }
-
-    // 4. Bank Account Heuristic Match (e.g. matching "SBI", "PNB", "HDFC", "State Bank")
-    const bankKeywords = ['sbi', 'pnb', 'hdfc', 'icici', 'axis', 'canara', 'baroda', 'state bank', 'punjab national'];
-    const tallyLower = rawTally.toLowerCase();
-    const matchedBankKey = bankKeywords.find(k => tallyLower.includes(k));
-    if (matchedBankKey) {
-      const bankAccount = existingAccounts.find(a => a.category === 'Asset' && a.name.toLowerCase().includes(matchedBankKey));
-      if (bankAccount) {
-        return {
-          ...tLedger,
-          mappedAccountId: bankAccount.id,
-          mappedAccountName: bankAccount.name,
-          mappedAccountCode: bankAccount.code,
-          confidence: 88,
-          matchType: 'normalized',
-        };
-      }
-    }
-
-    // 5. Institutional Synonym Groups (85% confidence)
-    for (const group of SYNONYM_GROUPS) {
-      const tallyMatchesGroup = group.keywords.some(k => tallyLower === k || tallyLower.includes(k));
-      if (tallyMatchesGroup) {
-        const candidate = existingAccounts.find(a => {
-          const aLower = a.name.toLowerCase();
-          return group.targetKeywords.some(tk => aLower === tk || aLower.includes(tk));
-        });
-        if (candidate) {
-          return {
-            ...tLedger,
-            mappedAccountId: candidate.id,
-            mappedAccountName: candidate.name,
-            mappedAccountCode: candidate.code,
-            confidence: 85,
-            matchType: 'normalized',
-          };
-        }
-      }
-    }
-
-    // 6. Substring containment match (80% confidence for distinct names >= 5 chars)
-    if (normTally.length >= 5) {
-      const subMatch = existingAccounts.find(a => {
-        const na = normalize(a.name);
-        return na.length >= 5 && (na.includes(normTally) || normTally.includes(na));
-      });
-      if (subMatch) {
-        return {
-          ...tLedger,
-          mappedAccountId: subMatch.id,
-          mappedAccountName: subMatch.name,
-          mappedAccountCode: subMatch.code,
-          confidence: 80,
-          matchType: 'normalized',
-        };
-      }
     }
 
     return {
       ...tLedger,
-      confidence: 0,
-      matchType: 'unmapped',
+      mappedAccountId: match.account.id,
+      mappedAccountName: match.account.name,
+      mappedAccountCode: match.account.code,
+      confidence: match.confidence,
+      matchType: match.matchType,
+      isNewAccountProposed: false,
     };
   });
 }
-
 /**
  * 5. Validate Vouchers against Balances, Period & Duplicates
  */
