@@ -80,6 +80,7 @@ export default function TallyLedgerMappingPage() {
   const [kind, setKind] = React.useState<MappingKind>('budget_head');
   const [sourceName, setSourceName] = React.useState('');
   const [sourceId, setSourceId] = React.useState('');
+  const [sourceNature, setSourceNature] = React.useState<'Income' | 'Expense'>('Expense');
   const [targetLedgerId, setTargetLedgerId] = React.useState('');
   const [ledgerFilterId, setLedgerFilterId] = React.useState('');
   const [aliases, setAliases] = React.useState('');
@@ -303,6 +304,45 @@ export default function TallyLedgerMappingPage() {
     }
   };
 
+  const createMissingMasterAndMap = async () => {
+    if (!currentUser || !branchId || !sourceName.trim() || !selectedLedger || kind === 'bank') return;
+    setSaving(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const masterResponse = await fetch('/api/accounting/tally-ledger-masters', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ branchId, kind, name: sourceName.trim(), nature: sourceNature }),
+      });
+      const masterResult = await masterResponse.json();
+      if (!masterResponse.ok || !masterResult.success || !masterResult.party?.id) {
+        throw new Error(masterResult.error || 'ERP master could not be created.');
+      }
+      const mappingResponse = await fetch('/api/accounting/tally-ledger-mappings', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'save', branchId, kind, sourceId: masterResult.party.id,
+          sourceName: masterResult.party.name, tallyLedgerId: selectedLedger.id,
+          tallyLedgerName: selectedLedger.name, aliases: aliases.split(',').map(value => value.trim()).filter(Boolean),
+        }),
+      });
+      const mappingResult = await mappingResponse.json();
+      if (!mappingResponse.ok || !mappingResult.success) {
+        throw new Error(`ERP master was created, but mapping approval failed: ${mappingResult.error || 'Retry mapping from the existing ERP master.'}`);
+      }
+      window.dispatchEvent(new Event(TALLY_LEDGER_MAPPINGS_UPDATED_EVENT));
+      toast({ title: 'ERP master created and mapped', description: `${masterResult.party.name} is now the approved institutional identity for ${selectedLedger.name}.` });
+      setSourceName(''); setSourceId(masterResult.party.id); setAliases(''); setTargetLedgerId('');
+      await load();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Could not create and map ERP master', description: e.message || 'Please retry.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const deactivate = async (mapping: Mapping) => {
     if (!currentUser) return;
     try {
@@ -350,7 +390,7 @@ export default function TallyLedgerMappingPage() {
       <Card className="border-sky-200">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base"><GitMerge className="h-5 w-5 text-sky-700" /> Create or update an exact mapping</CardTitle>
-          <CardDescription>Map one SGPC budget head, vendor or bank identity to one exact Tally ledger. Similar names are never auto-approved.</CardDescription>
+          <CardDescription>Map an existing ERP budget head/vendor or create a missing ERP budget-head/vendor master, then link it to one exact Tally ledger. Similar names are never auto-approved.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-1.5"><Label>Mapping type</Label><Select value={kind} onValueChange={value => { setKind(value as MappingKind); setAutoSuggestions([]); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="budget_head">Budget head</SelectItem><SelectItem value="vendor">Vendor / party</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></div>
@@ -367,9 +407,11 @@ export default function TallyLedgerMappingPage() {
           </div>
           <div className="space-y-1.5"><Label>SGPC source name</Label><Input value={sourceName} onChange={e => setSourceName(e.target.value)} placeholder="e.g. Electrical Expenses" /></div>
           <div className="space-y-1.5"><Label>Stable source ID (optional)</Label><Input value={sourceId} onChange={e => setSourceId(e.target.value)} placeholder="Auto-generated from source name" /></div>
+          {kind === 'budget_head' && <div className="space-y-1.5"><Label>New budget head nature</Label><Select value={sourceNature} onValueChange={value => setSourceNature(value as 'Income' | 'Expense')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Expense">Expense</SelectItem><SelectItem value="Income">Income</SelectItem></SelectContent></Select></div>}
           <div className="space-y-1.5"><Label>Exact Tally ledger</Label><Select value={targetLedgerId} onValueChange={setTargetLedgerId}><SelectTrigger><SelectValue placeholder="Select imported Tally ledger" /></SelectTrigger><SelectContent>{ledgerCatalog.map(ledger => <SelectItem key={ledger.id} value={ledger.id}>{ledger.name} ({ledger.occurrences})</SelectItem>)}</SelectContent></Select>{ledgerCatalog.length === 0 && <p className="text-xs text-amber-700">No staged ledger names found. Import/stage Tally vouchers first; full Chart of Accounts sync will expand this list.</p>}</div>
           <div className="space-y-1.5 lg:col-span-2"><Label>Approved source aliases (comma-separated)</Label><Input value={aliases} onChange={e => setAliases(e.target.value)} placeholder="Alternative ERP/vendor spellings, only when verified" /></div>
           <div className="flex items-end"><Button onClick={saveMapping} disabled={saving || !sourceName.trim() || !selectedLedger} className="w-full gap-2 rounded-xl"><Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save approved mapping'}</Button></div>
+          {kind !== 'bank' && !sourceOptions.some(item => item.id === sourceId) && <div className="flex items-end"><Button variant="outline" onClick={createMissingMasterAndMap} disabled={saving || !sourceName.trim() || !selectedLedger} className="w-full gap-2 rounded-xl"><CheckCircle2 className="h-4 w-4" /> Create ERP master & map</Button></div>}
         </CardContent>
       </Card>
 
