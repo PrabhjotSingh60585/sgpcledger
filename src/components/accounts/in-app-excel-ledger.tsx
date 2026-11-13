@@ -246,7 +246,6 @@ export function InAppExcelLedger() {
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
     tallyLedgerMappings,
-      tallyLedgerMappings,
       branchId: currentBranchId,
     });
 
