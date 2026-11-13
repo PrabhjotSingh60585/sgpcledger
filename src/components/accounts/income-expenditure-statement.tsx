@@ -46,6 +46,7 @@ import {
   getFiscalYear,
 } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { useTallyLedgerMappings } from '@/hooks/use-tally-ledger-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
 import { getSuppressedErpTransactionIds } from '@/lib/tally-erp-bridge';
 
@@ -103,6 +104,7 @@ export function IncomeExpenditureStatement() {
   const [auditSourceFilter, setAuditSourceFilter] = useState<string>('all');
   const [transactionSourceFilter, setTransactionSourceFilter] = useState<'all' | 'account_management' | 'tally' | 'other_modules'>('all');
   const tallyErpMappings = useTallyErpMappings();
+  const tallyLedgerMappings = useTallyLedgerMappings();
 
   // Build unified non-duplicated financial ledger
   const { allTransactions } = useMemo(() => {
@@ -120,6 +122,8 @@ export function IncomeExpenditureStatement() {
       parties,
       dayBookEntries: tallyDayBookEntries,
       tallyErpMappings,
+    tallyLedgerMappings,
+      tallyLedgerMappings,
       includeReconciledPairs: true,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
@@ -137,6 +141,7 @@ export function IncomeExpenditureStatement() {
     parties,
     tallyDayBookEntries,
     tallyErpMappings,
+    tallyLedgerMappings,
     selectedBranchId,
   ]);
 
