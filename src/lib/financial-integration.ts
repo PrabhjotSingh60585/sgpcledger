@@ -337,7 +337,7 @@ export interface BuildFinancialLedgerInput {
   /** Confirmed one-to-one Tally↔ERP links shared by every financial consumer. */
   tallyErpMappings?: TallyErpMapping[];
   /** Approved Tally ledger → SGPC account identities; used to display canonical budget-head names. */
-  tallyLedgerMappings?: Array<{ kind: 'budget_head' | 'vendor' | 'bank'; sourceId: string; sourceName: string; tallyLedgerName: string; status?: string }>;
+  tallyLedgerMappings?: Array<{ branchId?: string; kind: 'budget_head' | 'vendor' | 'bank'; sourceId: string; sourceName: string; tallyLedgerName: string; status?: string }>;
   /** Reconciliation UI needs both source sides; reporting consumers use the default suppressed view. */
   includeReconciledPairs?: boolean;
   branchId?: string | null;
@@ -797,6 +797,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       ? tallyLedgerMappings.filter(mapping =>
           mapping.kind === 'budget_head' &&
           mapping.status !== 'inactive' &&
+          (!mapping.branchId || !entry.branchId || mapping.branchId === entry.branchId) &&
           String(mapping.tallyLedgerName || '').trim().toLocaleLowerCase() === accountHead.toLocaleLowerCase()
         )
       : [];
