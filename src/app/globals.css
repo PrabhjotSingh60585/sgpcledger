@@ -608,3 +608,22 @@ html[data-sgpc-immersive='1'] .app-content-shell {
     transition: none !important;
   }
 }
+
+/* Performance optimizations for low-end / older hardware */
+@media screen and (max-width: 1024px), screen and (update: slow) {
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .shadow-2xl, .shadow-xl {
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1) !important;
+  }
+}
+
+/* GPU memory savings on low-spec systems: text and image rendering improvements */
+html {
+  text-rendering: optimizeSpeed;
+}
+img {
+  content-visibility: auto;
+}
