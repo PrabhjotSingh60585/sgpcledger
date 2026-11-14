@@ -44,6 +44,9 @@ import {
   UserCheck,
   AlertCircle,
   TrendingUp,
+  FolderArchive,
+  Archive,
+  Tag,
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -61,6 +64,7 @@ import { MessagingHub } from '@/components/messaging/messaging-hub';
 import { ComposeEmailDialog } from '@/components/communication/compose-email-dialog';
 import { UnifiedCommunicationTimeline, UnifiedTimelineItem } from '@/components/communication/unified-communication-timeline';
 import { CommunicationReportsHub } from '@/components/communication/communication-reports-hub';
+import { ArchivedEmailsHub } from '@/components/communication/archived-emails-hub';
 
 export type CommunicationTab =
   | 'overview'
@@ -72,10 +76,11 @@ export type CommunicationTab =
   | 'gmail_inbox'
   | 'gmail_settings'
   | 'email_integration'
-  | 'reports';
+  | 'reports'
+  | 'archived_emails';
 
 const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration', 'reports',
+  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration', 'reports', 'archived_emails',
 ];
 
 function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
@@ -658,6 +663,20 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             <BarChart3 className="w-4 h-4 text-purple-300" />
             <span>{isPunjabi ? 'ਰਜਿਸਟਰ ਤੇ ਰਿਪੋਰਟਾਂ' : 'Registers & Reports'}</span>
           </button>
+
+          {/* Tab 9: Categorized Archived Emails (Special Tab) */}
+          <button
+            onClick={() => handleTabChange('archived_emails')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
+              activeTab === 'archived_emails'
+                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
+            )}
+          >
+            <FolderArchive className="w-4 h-4 text-amber-400" />
+            <span>{isPunjabi ? 'ਸ਼੍ਰੇਣੀਬੱਧ ਆਰਕਾਈਵ ਮੇਲ' : 'Archived Mail & Categories'}</span>
+          </button>
         </div>
 
         <Button
@@ -1168,6 +1187,13 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           dispatchLetters={dispatchLetters || []}
           receiptLetters={receiptLetters || []}
           duties={activeDuties}
+        />
+      )}
+
+      {/* TAB 9: CATEGORIZED ARCHIVED EMAILS */}
+      {activeTab === 'archived_emails' && (
+        <ArchivedEmailsHub
+          onComposeClick={() => setComposeEmailModalOpen(true)}
         />
       )}
 
