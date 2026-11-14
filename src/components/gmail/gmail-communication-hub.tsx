@@ -50,8 +50,11 @@ export function GmailCommunicationHub() {
   // Compose state
   const [isComposeOpen, setIsComposeOpen] = React.useState(false);
   const [composeTo, setComposeTo] = React.useState('');
+  const [composeCc, setComposeCc] = React.useState('');
+  const [composeBcc, setComposeBcc] = React.useState('');
   const [composeSubject, setComposeSubject] = React.useState('');
   const [composeBody, setComposeBody] = React.useState('');
+  const [composeAttachments, setComposeAttachments] = React.useState<Array<{ filename: string; mimeType: string; base64Content: string; size: number }>>([]);
   const [isSending, setIsSending] = React.useState(false);
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
@@ -129,6 +132,29 @@ export function GmailCommunicationHub() {
     }
   };
 
+  // Read compose attachments using the same guarded limits as official Dak forwarding.
+  const handleComposeFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const accepted: Array<{ filename: string; mimeType: string; base64Content: string; size: number }> = [];
+    for (const file of Array.from(files).slice(0, 5)) {
+      if (file.size > 15 * 1024 * 1024) {
+        toast({ variant: 'destructive', title: 'Attachment too large', description: `${file.name} exceeds the 15 MB mailing limit.` });
+        continue;
+      }
+      const base64Content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => { const value = String(reader.result || ''); resolve(value.slice(value.indexOf(',') + 1)); };
+        reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+        reader.readAsDataURL(file);
+      }).catch((error: Error) => {
+        toast({ variant: 'destructive', title: 'Attachment not read', description: error.message });
+        return '';
+      });
+      if (base64Content) accepted.push({ filename: file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120), mimeType: file.type || 'application/octet-stream', base64Content, size: file.size });
+    }
+    if (accepted.length) setComposeAttachments(current => [...current, ...accepted].slice(0, 5));
+  };
+
   // Send email
   const handleSendEmail = async () => {
     if (!composeTo || !composeSubject || !composeBody) {
@@ -143,9 +169,12 @@ export function GmailCommunicationHub() {
         headers: await getAuthHeaders(),
         body: JSON.stringify({
           connectionId: activeConnectionId,
-          to: composeTo.split(',').map(s => s.trim()),
+          to: composeTo.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
+          cc: composeCc.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
+          bcc: composeBcc.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
           subject: composeSubject,
           body: composeBody,
+          attachments: composeAttachments.map(({ filename, mimeType, base64Content }) => ({ filename, mimeType, base64Content })),
         }),
       });
       const data = await res.json();
@@ -153,8 +182,11 @@ export function GmailCommunicationHub() {
         toast({ title: 'Email Sent 🚀', description: 'Institutional email dispatched via Gmail API.' });
         setIsComposeOpen(false);
         setComposeTo('');
+        setComposeCc('');
+        setComposeBcc('');
         setComposeSubject('');
         setComposeBody('');
+        setComposeAttachments([]);
         fetchMessages();
       } else {
         toast({ variant: 'destructive', title: 'Failed to Send', description: data.error || 'Could not send email.' });
@@ -369,7 +401,7 @@ export function GmailCommunicationHub() {
 
       {/* ── Compose Modal with Templates ──────────────────────────────────────── */}
       <Dialog open={isComposeOpen} onOpenChange={setIsComposeOpen}>
-        <DialogContent className="sm:max-w-2xl rounded-3xl p-6">
+        <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl p-6">
           <DialogHeader>
             <DialogTitle className="text-lg font-black flex items-center gap-2">
               <Send className="h-4 w-4 text-primary" /> Compose Institutional Mail
@@ -401,6 +433,17 @@ export function GmailCommunicationHub() {
               />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-bold">Copy (CC) — optional:</Label>
+                <Input value={composeCc} onChange={e => setComposeCc(e.target.value)} placeholder="secretary@sgpc.org" className="mt-1 h-10 rounded-full text-xs" />
+              </div>
+              <div>
+                <Label className="text-xs font-bold">Blind Copy (BCC) — optional:</Label>
+                <Input value={composeBcc} onChange={e => setComposeBcc(e.target.value)} placeholder="records@sgpc.org" className="mt-1 h-10 rounded-full text-xs" />
+              </div>
+            </div>
+
             <div>
               <Label className="text-xs font-bold">Subject:</Label>
               <Input
@@ -420,6 +463,18 @@ export function GmailCommunicationHub() {
                 placeholder="Write message content here…"
                 className="mt-1 rounded-xl text-xs font-medium font-sans"
               />
+            </div>
+
+            <div className="rounded-2xl border p-3 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold"><Paperclip className="h-4 w-4 text-primary" /> Attachments to send</div>
+              <p className="text-[10px] text-muted-foreground">Attach up to 5 files, maximum 15 MB each.</p>
+              {composeAttachments.map((file, index) => (
+                <div key={`${file.filename}-${index}`} className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
+                  <span className="truncate">{file.filename} · {Math.max(1, Math.round(file.size / 1024))} KB</span>
+                  <button type="button" className="text-destructive font-semibold" onClick={() => setComposeAttachments(current => current.filter((_, i) => i !== index))}>Remove</button>
+                </div>
+              ))}
+              <Input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt" onChange={event => { void handleComposeFiles(event.target.files); event.target.value = ''; }} className="text-xs rounded-full" />
             </div>
           </div>
 
