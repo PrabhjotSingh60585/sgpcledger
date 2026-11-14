@@ -208,6 +208,20 @@ interface DataContextType {
   updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>) => Promise<void>;
   updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status'], remarks?: string) => Promise<void>;
   deleteExpense: (expenseId: string, userId: string) => void;
+  attachBillToExpense: (params: {
+    expenseId: string;
+    billNumber?: string;
+    billDate?: string;
+    vendorName?: string;
+    totalAmount?: number;
+    url: string;
+    fileType: string;
+    fileName?: string;
+    storeReceipt?: any;
+    supportingDocuments?: any[];
+  }) => Promise<string>;
+  updateBillSupportingDocuments: (billId: string, supportingDoc: any, remarks?: string) => Promise<void>;
+  addStoreReceiptToBill: (billId: string, storeReceipt: any) => Promise<void>;
   clearAllUtilizedAmounts: () => Promise<void>;
   getEntityName: (partyId: string) => string;
   getUserName: (userId: string) => string;
@@ -2146,6 +2160,118 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); 
     try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
   }, [db, branchRootId]);
+
+  const attachBillToExpense = React.useCallback(async (params: {
+    expenseId: string;
+    billNumber?: string;
+    billDate?: string;
+    vendorName?: string;
+    totalAmount?: number;
+    url: string;
+    fileType: string;
+    fileName?: string;
+    storeReceipt?: any;
+    supportingDocuments?: any[];
+  }): Promise<string> => {
+    if (!branchRootId || !db || !user) throw new Error('Branch session not initialized.');
+    const billId = uuidv4();
+    const timestamp = new Date().toISOString();
+    const actorRole = String(currentUserProfile?.role || currentUserRole || 'user').toLowerCase();
+    const actorName = currentUserProfile?.name || user.displayName || user.email || 'Authorized Officer';
+
+    const auditHistory = [
+      {
+        id: uuidv4(),
+        action: 'UPLOADED' as const,
+        actorUid: user.uid,
+        actorRole,
+        actorName,
+        remarks: 'Bill invoice attached to expense dossier',
+        timestamp,
+      }
+    ];
+
+    const storeReceipts = params.storeReceipt ? [params.storeReceipt] : [];
+    const storeReceiptStatus = storeReceipts.length > 0 ? ('fully_received' as const) : ('not_received' as const);
+
+    const billPayload: any = {
+      id: billId,
+      expenseId: params.expenseId,
+      userId: user.uid,
+      branchId: branchRootId,
+      url: params.url,
+      fileType: params.fileType,
+      fileName: params.fileName || 'Invoice',
+      uploadDate: timestamp,
+      uploadedBy: user.uid,
+      uploadedByName: actorName,
+      status: 'Pending',
+      billNumber: params.billNumber || '',
+      billDate: params.billDate || timestamp.split('T')[0],
+      vendorName: params.vendorName || '',
+      totalAmount: Number(params.totalAmount || 0),
+      storeReceiptStatus,
+      storeReceipts,
+      supportingDocuments: params.supportingDocuments || [],
+      auditHistory,
+    };
+
+    const cleanBill = sanitizeUpdate(billPayload);
+    await setDoc(doc(db, 'users', branchRootId, 'bills', billId), cleanBill);
+
+    // Link bill ID into the Expense document
+    const expenseRef = doc(db, 'users', branchRootId, 'expenses', params.expenseId);
+    await updateDoc(expenseRef, {
+      billIds: arrayUnion(billId),
+      billProofUrl: params.url,
+      billNo: params.billNumber || undefined,
+    });
+
+    return billId;
+  }, [branchRootId, db, user, currentUserProfile, currentUserRole, sanitizeUpdate]);
+
+  const updateBillSupportingDocuments = React.useCallback(async (billId: string, supportingDoc: any, remarks?: string) => {
+    if (!branchRootId || !db || !user) return;
+    const billRef = doc(db, 'users', branchRootId, 'bills', billId);
+    const timestamp = new Date().toISOString();
+    const actorRole = String(currentUserProfile?.role || currentUserRole || 'user').toLowerCase();
+    const actorName = currentUserProfile?.name || user.displayName || user.email || 'Authorized Officer';
+
+    await updateDoc(billRef, {
+      supportingDocuments: arrayUnion(supportingDoc),
+      auditHistory: arrayUnion({
+        id: uuidv4(),
+        action: 'DOCUMENT_ADDED',
+        actorUid: user.uid,
+        actorRole,
+        actorName,
+        remarks: remarks || `Attached supporting document: ${supportingDoc.label || supportingDoc.type}`,
+        timestamp,
+      })
+    });
+  }, [branchRootId, db, user, currentUserProfile, currentUserRole]);
+
+  const addStoreReceiptToBill = React.useCallback(async (billId: string, storeReceipt: any) => {
+    if (!branchRootId || !db || !user) return;
+    const billRef = doc(db, 'users', branchRootId, 'bills', billId);
+    const timestamp = new Date().toISOString();
+    const actorRole = String(currentUserProfile?.role || currentUserRole || 'user').toLowerCase();
+    const actorName = currentUserProfile?.name || user.displayName || user.email || 'Authorized Officer';
+
+    await updateDoc(billRef, {
+      storeReceipts: arrayUnion(storeReceipt),
+      storeReceiptStatus: 'fully_received',
+      auditHistory: arrayUnion({
+        id: uuidv4(),
+        action: 'STORE_RECEIPT_ADDED',
+        actorUid: user.uid,
+        actorRole,
+        actorName,
+        remarks: `Recorded Store GRN ${storeReceipt.grnNumber}`,
+        timestamp,
+      })
+    });
+  }, [branchRootId, db, user, currentUserProfile, currentUserRole]);
   const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
 
   const addBankDetail = React.useCallback(async (d: any): Promise<string> => {
@@ -3498,7 +3624,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     notifications: filterAdminDemoRows(notifications, excludeDemoRecordsFromAdmin), cheques: filterAdminDemoRows(cheques, excludeDemoRecordsFromAdmin), leaveRequests: filterAdminDemoRows(leaveRequests, excludeDemoRecordsFromAdmin), staffProfileUpdateRequests: filterAdminDemoRows(staffProfileUpdateRequests, excludeDemoRecordsFromAdmin), dispatchLetters: filterAdminDemoRows(dispatchLetters, excludeDemoRecordsFromAdmin), receiptLetters: filterAdminDemoRows(receiptLetters, excludeDemoRecordsFromAdmin), communications: filterAdminDemoRows(communications, excludeDemoRecordsFromAdmin), staffDocuments: filterAdminDemoRows(staffDocuments, excludeDemoRecordsFromAdmin), students: filterAdminDemoRows(students, excludeDemoRecordsFromAdmin), classFees: filterAdminDemoRows(classFees, excludeDemoRecordsFromAdmin), feeStructures: filterAdminDemoRows(feeStructures, excludeDemoRecordsFromAdmin), feeDiscounts: filterAdminDemoRows(feeDiscounts, excludeDemoRecordsFromAdmin), studentReceipts: filterAdminDemoRows(studentReceipts, excludeDemoRecordsFromAdmin), dailyClosings: filterAdminDemoRows(dailyClosings, excludeDemoRecordsFromAdmin),
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
     saveDailyClosing,
-    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addPurchaseStoreLedgerEntries, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, attachBillToExpense, updateBillSupportingDocuments, addStoreReceiptToBill, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addPurchaseStoreLedgerEntries, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
@@ -3531,7 +3657,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     notifications, cheques, leaveRequests, staffProfileUpdateRequests, dispatchLetters, receiptLetters, communications, staffDocuments, students, classFees, feeStructures, feeDiscounts, studentReceipts, dailyClosings,
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
     saveDailyClosing,
-    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addPurchaseStoreLedgerEntries, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, attachBillToExpense, updateBillSupportingDocuments, addStoreReceiptToBill, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addPurchaseStoreLedgerEntries, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, updateDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument,
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
@@ -3722,6 +3848,9 @@ const defaultFallbackContext: DataContextType = {
   updateExpense: async () => { },
   updateExpenseStatus: async () => { },
   deleteExpense: () => { },
+  attachBillToExpense: async () => '',
+  updateBillSupportingDocuments: async () => { },
+  addStoreReceiptToBill: async () => { },
   clearAllUtilizedAmounts: async () => { },
   getEntityName: () => '',
   getUserName: () => '',

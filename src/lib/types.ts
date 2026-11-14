@@ -436,6 +436,55 @@ export type Expense = {
   approvalHistory?: Array<{ fromStatus?: string; toStatus: string; actorUid: string; actorRole: string; actorName?: string; remarks?: string; createdAt: string }>;
 };
 
+export type StoreReceiptItem = {
+  id?: string;
+  poItemId?: string;
+  name: string;
+  orderedQuantity?: number;
+  receivedQuantity: number;
+  unit?: string;
+  rate?: number;
+  amount?: number;
+  notes?: string;
+};
+
+export type StoreReceiptRecord = {
+  id: string;
+  receivedAt: string;
+  grnNumber: string;
+  stockRegisterFolio?: string;
+  storeLocation?: string;
+  receivedBy?: string;
+  receivedByName?: string;
+  conditionNotes?: string;
+  items: StoreReceiptItem[];
+  challanNumber?: string;
+  challanDate?: string;
+  deliveryCarrier?: string;
+};
+
+export type BillSupportingDocument = {
+  id: string;
+  type: 'invoice' | 'store_receipt' | 'delivery_challan' | 'purchase_order' | 'quotation' | 'inspection_note' | 'other';
+  label?: string;
+  url: string;
+  fileType: string;
+  fileName: string;
+  uploadedBy: string;
+  uploadedByName?: string;
+  uploadedAt: string;
+};
+
+export type BillAuditAction = {
+  id: string;
+  action: 'UPLOADED' | 'DOCUMENT_ADDED' | 'DOCUMENT_REMOVED' | 'STORE_RECEIPT_ADDED' | 'PASSED' | 'REJECTED' | 'RETURNED';
+  actorUid: string;
+  actorRole: string;
+  actorName?: string;
+  remarks?: string;
+  timestamp: string;
+};
+
 export type Bill = {
   id: string;
   expenseId: string;
@@ -445,13 +494,21 @@ export type Bill = {
   fileType: string;
   uploadDate: string;
   uploadedBy: string;
+  uploadedByName?: string;
   status: 'Pending' | 'Passed' | 'Rejected' | 'Approved' | 'Draft' | string;
   billNumber?: string;
   vendorName?: string;
+  vendorId?: string;
+  budgetHeadId?: string;
   totalAmount?: number;
   billDate?: string;
   amount?: number;
   description?: string;
+  // Unified Dossier fields
+  storeReceiptStatus?: 'not_received' | 'partially_received' | 'fully_received';
+  storeReceipts?: StoreReceiptRecord[];
+  supportingDocuments?: BillSupportingDocument[];
+  auditHistory?: BillAuditAction[];
 };
 
 export type BankSyncStatus = 'LIVE' | 'STALE' | 'NOT_CONNECTED' | 'SYNC_FAILED' | 'MANUAL_STATEMENT';

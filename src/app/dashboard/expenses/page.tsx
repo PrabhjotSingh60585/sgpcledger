@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
+import { AttachBillAndDocumentsDialog } from '@/components/expenses/attach-bill-and-documents-dialog';
 import { useFirestore } from '@/firebase/provider';
 import { generateSecurePdf } from '@/lib/secure-export';
 
@@ -77,6 +78,7 @@ function MyExpensesTab() {
                   <TableCell>{expense.description}</TableCell>
                   <TableCell className="text-right">{currencyFormatter.format(expense.amount)}</TableCell>
                   <TableCell className="flex justify-end gap-2">
+                    <AttachBillAndDocumentsDialog expense={expense} />
                     <EditExpenseDialog expense={expense} />
                     <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDelete(expense)}>
                       <Trash2 className="h-4 w-4" />
