@@ -842,8 +842,8 @@ export function CreatePurchaseOrderDialog({
       <ComposeEmailDialog
         open={draftRequestModalOpen}
         onOpenChange={setDraftRequestModalOpen}
-        defaultTo="secretary@sgpc.org, accounts@sgpc.org"
-        defaultSubject={`Permission Sanction Request for Purchase Order exceeding ${purchaseLimitStatus.tier} Limit`}
+        defaultTo="educationsgpc@yahoo.com, secratoryedutionsgpc@gmail.com"
+        defaultSubject={`Requisition for Prior Financial Sanction / Approval for Institutional Purchases - ${purchaseLimitStatus.tier}`}
         defaultBody={`Respected Secretary / Director (Education),
 
 Subject: Requisition for Prior Financial Sanction / Approval for Institutional Purchases
@@ -861,7 +861,7 @@ SGPC Institutional Branch`}
         onSent={() => {
           toast({
             title: 'Permission Request Dispatched',
-            description: 'Letter sent to the Central Secretariat via verified Gmail. Once received in DAK, you can link it directly.',
+            description: 'Letter sent to educationsgpc@yahoo.com & secratoryedutionsgpc@gmail.com via verified Gmail. Once received in DAK, you can link it directly.',
           });
         }}
       />
