@@ -166,20 +166,32 @@ function confidenceBadgeVariant(c: 'high' | 'medium' | 'low'): 'default' | 'seco
 }
 
 export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
-  const { parties, updatePurchaseOrder, currentUser, currentUserProfile } = useData();
+  const { parties, updatePurchaseOrder, currentUser, currentUserProfile, fiscalBudgets = [], addParty } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [extract, setExtract] = React.useState<ExtractState>({ status: 'idle', result: null, previewUrl: null, error: null });
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isCreatingVendor, setIsCreatingVendor] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
+  // Existing registered vendors (strictly type Supplier/Vendor, distinct from Budget Heads)
   const vendorParty = React.useMemo(() => {
-    return (parties || []).find(p => p.id === po.purchaseDetails?.vendorId);
+    return (parties || []).find(p => p.id === po.purchaseDetails?.vendorId && (p.type === 'Supplier' || p.type === 'Vendor' || !p.type));
   }, [parties, po.purchaseDetails?.vendorId]);
 
-  const budgetHeads = React.useMemo(() => {
-    return (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant');
-  }, [parties]);
+  // Approved Budget Heads strictly distinguished from Vendors
+  const approvedBudgetHeads = React.useMemo(() => {
+    const heads = (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant');
+    return heads.map(h => {
+      const budget = (fiscalBudgets || []).find(fb => fb.budgetHeadId === h.id || fb.budgetHeadName?.toLowerCase() === h.name.toLowerCase());
+      return {
+        ...h,
+        allocatedAmount: budget?.allocatedAmount || 0,
+        fiscalYear: budget?.fiscalYear || '',
+        budgetStatus: budget?.status || 'Approved',
+      };
+    });
+  }, [parties, fiscalBudgets]);
 
   const defaultDate = po.purchaseDetails?.purchaseDate
     ? po.purchaseDetails.purchaseDate.split('T')[0]
@@ -320,6 +332,19 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
     const igstDerived = result.igstAmount || 0;
     const totalDerived = result.totalAmount || (result.taxableValue ? result.taxableValue + cgstDerived + sgstDerived + igstDerived + result.cessAmount : 0);
 
+    // Auto-match budget head from approved fiscal budgets / budget heads
+    let matchedBudgetHeadId = form.getValues('budgetHeadId');
+    if (result.suggestedBudgetHead) {
+      const normalise = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const normSuggested = normalise(result.suggestedBudgetHead);
+      const foundHead = approvedBudgetHeads.find(bh =>
+        normalise(bh.name).includes(normSuggested) || normSuggested.includes(normalise(bh.name))
+      );
+      if (foundHead) {
+        matchedBudgetHeadId = foundHead.id;
+      }
+    }
+
     form.reset({
       vendorName: result.vendorName || form.getValues('vendorName'),
       gstin: result.gstin || form.getValues('gstin'),
@@ -337,7 +362,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       tdsAmount: String(result.tdsAmount ?? form.getValues('tdsAmount')),
       tdsApplicable: result.tdsApplicable,
       taxExemptionReason: form.getValues('taxExemptionReason'),
-      budgetHeadId: form.getValues('budgetHeadId'),
+      budgetHeadId: matchedBudgetHeadId,
       notes: form.getValues('notes'),
       enteredSecurityKey: form.getValues('enteredSecurityKey'),
     });
@@ -387,8 +412,33 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
 
     setIsSubmitting(true);
     try {
+      // 1. Check or auto-create Vendor ID in directory if vendor does not exist yet
+      let finalVendorId = po.purchaseDetails?.vendorId;
+      if (data.vendorName && (!finalVendorId || finalVendorId === 'direct_vendor' || finalVendorId === '')) {
+        const existingParty = (parties || []).find(
+          p => p.name.trim().toLowerCase() === data.vendorName.trim().toLowerCase() && (p.type === 'Supplier' || p.type === 'Vendor' || !p.type)
+        );
+        if (existingParty) {
+          finalVendorId = existingParty.id;
+        } else if (currentUser?.uid) {
+          // Auto-create permanent vendor in institutional directory
+          setIsCreatingVendor(true);
+          finalVendorId = await addParty({
+            name: data.vendorName.trim(),
+            type: 'Supplier',
+            gstin: data.gstin?.trim() || undefined,
+            openingBalance: 0,
+            status: 'Active',
+          } as any, currentUser.uid);
+          toast({
+            title: '✨ Vendor Registered',
+            description: `Auto-created vendor "${data.vendorName}" in the institutional Vendor Directory.`,
+          });
+        }
+      }
+
       const branchTaxRecord = {
-        vendorId: po.purchaseDetails?.vendorId || 'direct_vendor',
+        vendorId: finalVendorId || 'direct_vendor',
         vendorName: data.vendorName,
         billNumber: data.billNumber,
         purchaseDate: new Date(data.purchaseDate).toISOString(),
@@ -412,10 +462,11 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
 
       await updatePurchaseOrder(po.id, po.branchId, {
         status: 'With Store',
+        budgetHeadId: data.budgetHeadId || po.budgetHeadId,
         branchTaxDetails: branchTaxRecord,
         purchaseDetails: {
           ...(po.purchaseDetails || { items: [] }),
-          vendorId: po.purchaseDetails?.vendorId || 'direct_vendor',
+          vendorId: finalVendorId || 'direct_vendor',
           billNumber: data.billNumber,
           purchaseDate: new Date(data.purchaseDate).toISOString(),
           gstin: data.gstin,
@@ -744,23 +795,35 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
 
               <FormField control={form.control} name="budgetHeadId" render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-xs font-black uppercase text-slate-700">Budget Head*</FormLabel>
+                  <div className="flex items-center justify-between">
+                    <FormLabel className="text-xs font-black uppercase text-slate-700">Approved Budget Head*</FormLabel>
+                    <span className="text-[10px] text-slate-400 font-bold">Distinct from Vendor</span>
+                  </div>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="h-10 rounded-xl bg-white border-slate-200 font-bold text-xs">
-                        <SelectValue placeholder="Select a budget head" />
+                        <SelectValue placeholder="Select an approved budget head" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {budgetHeads.map(b => (
-                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      {approvedBudgetHeads.map(b => (
+                        <SelectItem key={b.id} value={b.id}>
+                          <div className="flex items-center justify-between w-full gap-3">
+                            <span className="font-bold">{b.name}</span>
+                            {b.allocatedAmount > 0 && (
+                              <span className="text-[10px] font-mono text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                Limit: {currencyFormatterShort.format(b.allocatedAmount)}
+                              </span>
+                            )}
+                          </div>
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
                   {extract.result?.suggestedBudgetHead && (
                     <FormDescription className="text-[10px] text-indigo-700 font-bold mt-1">
-                      Suggested from bill form: {extract.result.suggestedBudgetHead}
+                      ⚡ Suggested from OCR reading: {extract.result.suggestedBudgetHead}
                     </FormDescription>
                   )}
                 </FormItem>
