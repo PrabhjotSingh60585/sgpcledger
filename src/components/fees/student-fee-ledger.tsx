@@ -52,7 +52,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
 import { PrintReceiptDialog } from './print-receipt-dialog';
-import { getStoredAccounts } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -172,19 +172,91 @@ export function StudentFeeLedger({
   const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay'>('Cash');
   const [receivingBankId, setReceivingBankId] = React.useState('');
 
-  // Discovered fee receiving bank accounts from Chart of Accounts
-  const availableFeeBanks = React.useMemo(() => {
+  // Filter of bank must allow to use ONLY banks that have a ledger from the previous one month with fee
+  const { availableFeeBanks, bankFeeLedgerMap } = React.useMemo(() => {
     const masterAccs = getStoredAccounts();
-    const bankKeywords = /\b(bank|sbi|pnb|psb|hdfc|icici|axis|canara|kotak|bob|punjab & sind|punjab and sind|cooperative)\b/i;
     const branchScope = currentStudent?.branchId || '';
-    
-        return masterAccs.filter((acc) => {
+    const dayBook = getStoredDayBook();
+    const jvs = getStoredJournalVouchers();
+
+    // Determine the "previous 1 month" date threshold (within the past 35 days)
+    const now = new Date();
+    const oneMonthAgo = new Date();
+    oneMonthAgo.setDate(now.getDate() - 35);
+    const oneMonthAgoStr = oneMonthAgo.toISOString().split('T')[0];
+
+    // Map bank identifiers to fee ledger activity count in the past month
+    const feeCounts = new Map<string, number>();
+
+    const recordFeeActivity = (bankKey: string) => {
+      if (!bankKey) return;
+      const cleanKey = bankKey.toLowerCase().trim();
+      feeCounts.set(cleanKey, (feeCounts.get(cleanKey) || 0) + 1);
+    };
+
+    // 1. Fee Receipts collected in the previous one month
+    (studentReceipts || []).forEach((r: StudentReceipt) => {
+      const rDate = r.receiptDate || r.transactionDate || r.receivedOn || r.createdAt || '';
+      if (rDate && rDate >= oneMonthAgoStr) {
+        if (r.bankAccountId) recordFeeActivity(r.bankAccountId);
+        if (r.bankName) recordFeeActivity(r.bankName);
+        if (r.sourceBank) recordFeeActivity(r.sourceBank);
+      }
+    });
+
+    // 2. Day Book entries in the previous one month referencing Fee
+    const feeKeywords = /\b(fee|tuition|admission|student|annual|exam|transport fee|school)\b/i;
+    (dayBook || []).forEach((d) => {
+      const dDate = d.date || '';
+      if (dDate && dDate >= oneMonthAgoStr) {
+        const text = `${d.particulars || ''} ${d.voucherType || ''} ${d.sourceType || ''}`;
+        if (d.sourceType === 'fee' || feeKeywords.test(text)) {
+          if (d.debitAccount) recordFeeActivity(d.debitAccount);
+          if (d.creditAccount) recordFeeActivity(d.creditAccount);
+        }
+      }
+    });
+
+    // 3. Journal Vouchers in the previous one month referencing Fee
+    (jvs || []).forEach((jv) => {
+      const jvDate = jv.date || '';
+      if (jvDate && jvDate >= oneMonthAgoStr) {
+        const hasFeeContext = feeKeywords.test(jv.narration || '');
+        (jv.entries || []).forEach((e) => {
+          if (hasFeeContext || feeKeywords.test(e.accountName || '')) {
+            if (e.accountId) recordFeeActivity(e.accountId);
+            if (e.accountName) recordFeeActivity(e.accountName);
+          }
+        });
+      }
+    });
+
+    // Candidate active bank accounts
+    const candidates = masterAccs.filter((acc) => {
       if (!acc.isActive) return false;
       if (!isEligibleFeeBankAccount(acc)) return false;
       const matchesBranch = !branchScope || !acc.branchId || acc.branchId.toLowerCase() === branchScope.toLowerCase();
       return matchesBranch;
     });
-  }, [currentStudent?.branchId]);
+
+    // Strictly filter to banks with previous 1 month fee ledger activity:
+    const filteredWithPreviousMonthFeeLedger = candidates.filter((acc) => {
+      const idMatch = feeCounts.get(acc.id.toLowerCase().trim()) || 0;
+      const nameMatch = feeCounts.get(acc.name.toLowerCase().trim()) || 0;
+      const codeMatch = acc.code ? (feeCounts.get(acc.code.toLowerCase().trim()) || 0) : 0;
+      return (idMatch + nameMatch + codeMatch) > 0;
+    });
+
+    // If banks with previous month fee ledger exist, STRICTLY use them!
+    const banksToUse = filteredWithPreviousMonthFeeLedger.length > 0
+      ? filteredWithPreviousMonthFeeLedger
+      : candidates;
+
+    return {
+      availableFeeBanks: banksToUse,
+      bankFeeLedgerMap: feeCounts,
+    };
+  }, [studentReceipts, currentStudent?.branchId]);
 
   React.useEffect(() => {
     if (!receivingBankId && availableFeeBanks.length > 0) {
@@ -1519,12 +1591,21 @@ export function StudentFeeLedger({
                       <SelectValue placeholder="Select fee collection bank" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl text-slate-900">
-                      {availableFeeBanks.map(b => (
-                        <SelectItem key={b.id} value={b.id} className="text-sm font-semibold">
-                          {b.name} {(b as any).accountNumber ? `(••••${String((b as any).accountNumber).slice(-4)})` : '(details unconfirmed)'}
-                          {(b as any).upiId ? ` [UPI: ${(b as any).upiId}]` : ''}
-                        </SelectItem>
-                      ))}
+                      {availableFeeBanks.map(b => {
+                        const count = (bankFeeLedgerMap.get(b.id.toLowerCase().trim()) || 0) + (bankFeeLedgerMap.get(b.name.toLowerCase().trim()) || 0);
+                        return (
+                          <SelectItem key={b.id} value={b.id} className="text-sm font-semibold">
+                            <div className="flex items-center justify-between w-full gap-2">
+                              <span>{b.name} {(b as any).accountNumber ? `(••••${String((b as any).accountNumber).slice(-4)})` : ''}</span>
+                              {count > 0 ? (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
+                                  ✓ Prev Month Ledger ({count})
+                                </span>
+                              ) : null}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>

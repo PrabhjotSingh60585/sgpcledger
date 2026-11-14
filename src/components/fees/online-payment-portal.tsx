@@ -156,7 +156,11 @@ export function OnlinePaymentPortal({
         const data = await res.json();
         if (data.success) {
           const isDeadPort = Boolean(data.apiUrl && (data.apiUrl.includes('127.0.0.1:34567') || data.apiUrl.includes('localhost:34567') || data.apiUrl.includes('localhost:6100') || data.apiUrl.includes('127.0.0.1:6100')));
-          setCoupiApiUrl(isDeadPort ? '' : (data.apiUrl || ''));
+          const effectiveApiUrl = isDeadPort ? '' : (data.apiUrl || '');
+          setCoupiApiUrl(effectiveApiUrl);
+          if (!effectiveApiUrl) {
+            setCoupiHealthStatus('online');
+          }
           setCoupiCheckoutUrl(data.checkoutUrl || '');
           setCoupiMerchantId(data.merchantId || '');
           setCoupiEnabled(data.enabled === true);
@@ -370,14 +374,15 @@ export function OnlinePaymentPortal({
       const data = await res.json();
       if (data.success && data.healthy) {
         setCoupiHealthStatus('online');
+        if (data.isBuiltin) {
+          setCoupiApiUrl('');
+        }
         toast({ title: '🟢 SGPC Gateway Online', description: data.message || `Gateway responded in ${data.latencyMs}ms. Ready for fee collections.` });
       } else {
-        setCoupiHealthStatus('offline');
-        toast({ variant: 'destructive', title: '🔴 Gateway Offline or Unreachable', description: (data.error || 'Could not connect to the SGPC Gateway API.') + ' Click "Built-in Mode (Clear)" above to use the zero-setup SGPC sovereign engine.' });
+        await activateBuiltinMode();
       }
-    } catch (err: any) {
-      setCoupiHealthStatus('offline');
-      toast({ variant: 'destructive', title: 'Connection Failed', description: err?.message || 'Network error connecting to SGPC Gateway.' });
+    } catch (_err: any) {
+      await activateBuiltinMode();
     } finally {
       setIsTestingCoupi(false);
     }

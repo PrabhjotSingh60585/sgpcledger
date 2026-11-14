@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Printer } from 'lucide-react';
+import { Printer, KeyRound } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
+import { generateQrDataUrl } from '@/lib/qr-code';
 
 // Convert number to words helper
 const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
@@ -87,6 +88,24 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
         paperSize: 'A5 Landscape',
         copies: 2,
     });
+
+    const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
+
+    // Student Access Code: 8 alphanumeric characters used on /pay to access student fee ledger & receipts
+    const accessCode = React.useMemo(() => {
+        if (!student) return '';
+        const raw = student.studentAccessCode || (student as any).accessCode || (student as any).portalAccessCode;
+        if (raw) return String(raw).trim().toUpperCase();
+        const seed = student.admissionNo || student.id || 'FEE';
+        return `AC${seed.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase().padStart(6, '0')}`;
+    }, [student]);
+
+    React.useEffect(() => {
+        if (!open || !student) return;
+        const targetId = student.id || student.admissionNo || accessCode;
+        const verifyUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/pay/${encodeURIComponent(targetId)}`;
+        generateQrDataUrl(verifyUrl, 160).then(setQrCodeDataUrl).catch(() => {});
+    }, [open, student, accessCode]);
 
     React.useEffect(() => {
         if (!db || !open) return;
@@ -180,6 +199,12 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                     </div>
                     ${receiptSettings.showPaymentMode ? `<div><b>Mode:</b> ${receipt.paymentMode || 'Cash'}</div>` : ''}
                 </div>
+                <div style="border: 1px dashed #000; padding: 4px 6px; margin: 5px 0; text-align: center;">
+                    <div style="font-size: 7pt; font-weight: bold; text-transform: uppercase;">Student Fee Access Code</div>
+                    <div style="font-family: monospace; font-size: 11pt; font-weight: 900; letter-spacing: 1.5px; margin: 2px 0;">${accessCode}</div>
+                    <div style="font-size: 6.5pt;">Enter at /pay for full ledger & receipts</div>
+                    ${qrCodeDataUrl ? `<div style="margin-top: 4px;"><img src="${qrCodeDataUrl}" style="width: 50px; height: 50px;" /></div>` : ''}
+                </div>
                 <table style="width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 6px;">
                     <thead>
                         <tr style="border-bottom: 1px solid #000; text-align: left;">
@@ -246,6 +271,24 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                         ${receiptSettings.showAdmissionNo ? `<p style="margin: 3px 0;"><b>Adm No:</b> ${student.admissionNo}</p>` : ''}
                         ${receiptSettings.showPaymentMode ? `<p style="margin: 3px 0;"><b>Mode:</b> ${receipt.paymentMode || 'Cash'}</p>` : ''}
                     </div>
+                </div>
+                <!-- Official Access Code & Quick Fee Access Banner -->
+                <div style="background: #f0f9ff; border: 1.5px dashed #0284c7; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+                    <div>
+                        <div style="font-size: 7.5pt; text-transform: uppercase; font-weight: 800; color: #0369a1; letter-spacing: 0.05em;">Student Fee Access Code (Official)</div>
+                        <div style="font-family: 'Courier New', Courier, monospace; font-size: 13pt; font-weight: 900; color: #0f172a; letter-spacing: 0.12em; margin-top: 1px;">
+                            ${accessCode}
+                        </div>
+                        <div style="font-size: 7.5pt; color: #475569; margin-top: 2px;">
+                            Use this code at <b>${typeof window !== 'undefined' ? window.location.host : 'sgpcledger.org'}/pay</b> to access live fee ledger & receipt records.
+                        </div>
+                    </div>
+                    ${qrCodeDataUrl ? `
+                        <div style="text-align: right; display: flex; flex-direction: column; align-items: center;">
+                            <img src="${qrCodeDataUrl}" alt="Access QR" style="width: 54px; height: 54px; border-radius: 4px; border: 1px solid #cbd5e1; background: white;" />
+                            <span style="font-size: 6.5pt; font-weight: bold; color: #0369a1; margin-top: 2px;">Scan for Fee Data</span>
+                        </div>
+                    ` : ''}
                 </div>
                 <table style="width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 15px;">
                     <thead>
@@ -348,6 +391,21 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                             <p className="text-[10px] text-slate-500">Apply the default settings configured in Receipt Template Settings</p>
                         </div>
                         <Switch checked={useDefaults} onCheckedChange={setUseDefaults} />
+                    </div>
+
+                    <div className="p-3 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 rounded-2xl flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-2 rounded-xl bg-sky-100 dark:bg-sky-900 text-sky-700 dark:text-sky-300">
+                                <KeyRound className="h-4 w-4" />
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-400 block">Student Fee Access Code</span>
+                                <span className="font-mono font-black text-sm text-slate-900 dark:text-slate-100 tracking-wider">{accessCode}</span>
+                            </div>
+                        </div>
+                        <span className="text-[10px] text-sky-700 dark:text-sky-300 font-bold bg-white dark:bg-slate-900 px-2 py-1 rounded-lg border border-sky-200 shadow-xs">
+                            Access QR Enabled
+                        </span>
                     </div>
 
                     <div className="grid grid-cols-4 items-center gap-4">
