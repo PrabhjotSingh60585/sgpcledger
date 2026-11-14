@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -74,6 +75,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function ReportsHub() {
+    const { toast } = useToast();
     const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId } = useData();
 
     // Active Selection State
@@ -92,6 +94,7 @@ export function ReportsHub() {
     const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
     const [isQrModalOpen, setIsQrModalOpen] = React.useState<boolean>(false);
     const [downloadingPdfReportId, setDownloadingPdfReportId] = React.useState<FeeReportCategory | null>(null);
+    const [downloadingExcelReportId, setDownloadingExcelReportId] = React.useState<FeeReportCategory | null>(null);
     
     // Uploaded Custom File State
     const [uploadedReportData, setUploadedReportData] = React.useState<FeeReportData | null>(null);
@@ -426,6 +429,37 @@ export function ReportsHub() {
             console.error('Fee report PDF download failed:', error);
         } finally {
             setDownloadingPdfReportId(null);
+        }
+    };
+
+    const handleQuickExcelDownload = async (reportId: FeeReportCategory) => {
+        setDownloadingExcelReportId(reportId);
+        try {
+            const reportSession = selectedSession;
+            const reportData = generateLiveDatabaseReport(
+                reportId,
+                students || [],
+                studentReceipts || [],
+                classFees || [],
+                feeStructures || [],
+                branchName,
+                reportSession,
+                feeDiscounts || []
+            );
+            exportReportToExcel(reportData, branchName, reportSession);
+            toast({
+                title: 'Excel Export Ready',
+                description: `Exported ${reportData.title} to Excel (.xlsx) format.`,
+            });
+        } catch (error: any) {
+            console.error('Fee report Excel download failed:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Excel Export Failed',
+                description: error?.message || 'Could not export fee report to Excel.',
+            });
+        } finally {
+            setDownloadingExcelReportId(null);
         }
     };
 
@@ -1142,6 +1176,7 @@ export function ReportsHub() {
                         const isSelected = selectedReportId === def.id && dataSource !== 'uploaded';
                         const isOfficialSgpc = def.id.startsWith('sgpc-');
                         const isDownloading = downloadingPdfReportId === def.id;
+                        const isDownloadingExcel = downloadingExcelReportId === def.id;
                         return (
                             <Card key={def.id} className={cn(
                                 "group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900",
@@ -1161,29 +1196,40 @@ export function ReportsHub() {
                                         <span className="min-w-0 flex-1 truncate">{def.sourceFile}</span>
                                         <span className={cn("shrink-0 font-semibold", isOfficialSgpc ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500")}>{isOfficialSgpc ? "Official" : "Report"}</span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-3 gap-1.5">
                                         <Button
                                             type="button"
                                             variant={isSelected ? "default" : "outline"}
-                                            className="h-10 min-w-0 gap-1.5 text-xs"
+                                            className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold"
                                             onClick={() => {
                                                 setSelectedReportId(def.id);
                                                 if (def.id === 'sgpc-comparative-2025-26') setSelectedSession('2025-2026');
-                                                else if (def.id === 'sgpc-session-2024-25') setSelectedSession('2024-2025');
                                                 if (dataSource === 'uploaded') setDataSource('live');
                                             }}
                                         >
-                                            <LayoutGrid className="h-4 w-4 shrink-0" />
-                                            {isSelected ? "View selected" : "Open report"}
+                                            <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="truncate">{isSelected ? "Viewing" : "Open"}</span>
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={isDownloadingExcel}
+                                            className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                                            onClick={() => handleQuickExcelDownload(def.id)}
+                                            title="Export Report Data as Excel (.xlsx)"
+                                        >
+                                            {isDownloadingExcel ? <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />}
+                                            <span className="truncate">Excel</span>
                                         </Button>
                                         <Button
                                             type="button"
                                             disabled={isDownloading}
-                                            className="h-10 min-w-0 gap-1.5 bg-amber-500 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                                            className="h-9 min-w-0 px-2 gap-1 bg-amber-500 text-[11px] font-black text-slate-950 hover:bg-amber-400"
                                             onClick={() => handleQuickPdfDownload(def.id)}
+                                            title="Download QR-Enabled Official PDF"
                                         >
-                                            {isDownloading ? <RefreshCw className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-                                            <span className="truncate">{isDownloading ? "Preparing…" : "PDF + QR"}</span>
+                                            {isDownloading ? <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Download className="h-3.5 w-3.5 shrink-0" />}
+                                            <span className="truncate">{isDownloading ? "..." : "PDF"}</span>
                                         </Button>
                                     </div>
                                     <p className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
