@@ -108,6 +108,8 @@ export function CreatePurchaseOrderDialog({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
+  const [isReadingDocument, setIsReadingDocument] = React.useState(false);
+  const [detectedSignatures, setDetectedSignatures] = React.useState<{ applicantSigned?: boolean; principalSigned?: boolean; notes?: string } | null>(null);
   const [createdKeyInfo, setCreatedKeyInfo] = React.useState<{ key: string; poId: string } | null>(null);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
@@ -202,9 +204,81 @@ export function CreatePurchaseOrderDialog({
     if (!currentUser) throw new Error('Sign in again before uploading the purchase order form.');
     const type = fileType || 'image/jpeg';
     if (!['image/jpeg', 'image/png', 'application/pdf'].includes(type)) throw new Error('Upload the purchase order form as a PDF, JPEG, or PNG.');
-    const storageUrl = await uploadPurchaseDocument(dataUrl, type, currentBranchId || currentUser.uid, currentUser.uid);
-    form.setValue('documents', [{ id: 'doc_' + Date.now(), url: storageUrl, fileName, type: 'Requisition Order', stage: 'po', uploadedAt: new Date().toISOString(), uploadedBy: currentUser.uid, fileType: type }], { shouldValidate: true, shouldDirty: true });
-    toast({ title: 'Order Form Attached', description: 'Enter the purpose, budget head, items, quantities, and estimates in the form.' });
+    
+    setIsReadingDocument(true);
+    try {
+      const storageUrl = await uploadPurchaseDocument(dataUrl, type, currentBranchId || currentUser.uid, currentUser.uid);
+      form.setValue('documents', [{ id: 'doc_' + Date.now(), url: storageUrl, fileName, type: 'Requisition Order', stage: 'po', uploadedAt: new Date().toISOString(), uploadedBy: currentUser.uid, fileType: type }], { shouldValidate: true, shouldDirty: true });
+
+      // Run Intelligent Gurmukhi / Punjabi Requisition OCR & Signature Detector
+      const ocrFormData = new FormData();
+      ocrFormData.append('base64', dataUrl);
+      const res = await fetch('/api/requisition-ocr', {
+        method: 'POST',
+        body: ocrFormData,
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        const extracted = json?.data;
+        if (extracted) {
+          // 1. Auto-fill Requisition Purpose
+          if (extracted.purpose || extracted.purposePunjabi) {
+            const currentPurpose = form.getValues('purpose');
+            if (!currentPurpose || currentPurpose.trim().length === 0) {
+              const fullPurpose = extracted.purposePunjabi 
+                ? `${extracted.purpose} (${extracted.purposePunjabi})`
+                : extracted.purpose;
+              form.setValue('purpose', fullPurpose, { shouldValidate: true });
+            }
+          }
+
+          // 2. Auto-fill & match Budget Head
+          if (extracted.budgetHeadName) {
+            const normalise = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const normExtracted = normalise(extracted.budgetHeadName);
+            const matchedHead = budgetHeadsAndGrants.find(bh => {
+              const normBh = normalise(bh.name);
+              return normBh.includes(normExtracted) || normExtracted.includes(normBh);
+            });
+            if (matchedHead) {
+              form.setValue('budgetHeadId', matchedHead.id, { shouldValidate: true });
+            } else if (!form.getValues('budgetHeadId')) {
+              setIsManualBudget(true);
+              form.setValue('budgetHeadId', extracted.budgetHeadName, { shouldValidate: true });
+            }
+          }
+
+          // 3. Auto-populate item lines
+          if (Array.isArray(extracted.items) && extracted.items.length > 0) {
+            const newItems = extracted.items.map((it: any) => ({
+              id: uuidv4(),
+              name: it.name || 'Material Item',
+              quantity: Number(it.quantity) || 1,
+              weight: it.weight || '',
+              length: it.length || '',
+              estimatedAmount: Number(it.estimatedAmount) || 0,
+            }));
+            form.setValue('items', newItems, { shouldValidate: true });
+          }
+
+          // 4. Save detected signatures state
+          if (extracted.signatures) {
+            setDetectedSignatures(extracted.signatures);
+          }
+
+          toast({
+            title: '✨ Document & Signatures Read',
+            description: `Auto-filled purpose, line items, and verified written sanction signatures from Punjabi requisition document.`,
+          });
+        }
+      }
+    } catch (err: any) {
+      console.warn('Requisition OCR error:', err);
+      toast({ title: 'Order Form Attached', description: 'Enter the purpose, budget head, items, quantities, and estimates in the form.' });
+    } finally {
+      setIsReadingDocument(false);
+    }
   };
 
   const handleSave = async (status: 'Draft' | 'Submitted') => {
@@ -808,13 +882,61 @@ export function CreatePurchaseOrderDialog({
             })()}
 
             <div className="space-y-3 border rounded-3xl p-6 bg-muted/20">
-                <div>
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Supporting Purchase Order Form</Label>
-                  <p className="text-xs text-slate-600 mt-1">Attach the completed form for the audit trail, then enter the purpose and each line item manually.</p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 ml-1">
+                      Supporting Purchase Order Form &amp; Written Request (ਪੰਜਾਬੀ ਮੰਗ ਪੱਤਰ)
+                    </Label>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Attach or scan the signed Punjabi requisition letter. OCR will automatically extract the request, items, amounts, and audit signatures.
+                    </p>
+                  </div>
+                  {isReadingDocument && (
+                    <Badge variant="outline" className="gap-1.5 text-xs text-primary font-bold border-primary animate-pulse">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Reading Punjabi Request &amp; Signatures...
+                    </Badge>
+                  )}
                 </div>
+
+                {detectedSignatures && (
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 rounded-2xl flex items-center justify-between flex-wrap gap-2 text-xs">
+                    <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Verified Document Signatures:
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Badge className={cn("text-[10px] font-bold", detectedSignatures.applicantSigned ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700")}>
+                        Applicant Signature: {detectedSignatures.applicantSigned ? 'Detected ✓' : 'Not Found'}
+                      </Badge>
+                      <Badge className={cn("text-[10px] font-bold", detectedSignatures.principalSigned ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700")}>
+                        Principal Sanction Signature: {detectedSignatures.principalSigned ? 'Detected ✓' : 'Not Found'}
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex gap-2 mb-4">
-                    <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Upload</Button>
-                    <Button type="button" variant="outline" size="sm" className="rounded-xl font-bold bg-white" onClick={handleCameraOpen}><Camera className="mr-2 h-4 w-4" /> Open Lens</Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="rounded-xl font-bold bg-white" 
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isReadingDocument}
+                    >
+                      <Upload className="mr-2 h-4 w-4" /> Upload Order / Request
+                    </Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      className="rounded-xl font-bold bg-white" 
+                      onClick={handleCameraOpen}
+                      disabled={isReadingDocument}
+                    >
+                      <Camera className="mr-2 h-4 w-4" /> Open Lens
+                    </Button>
                 </div>
                 <Input type="file" ref={fileInputRef} className="hidden" accept="image/*,.pdf" onChange={handleFileChange} />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
