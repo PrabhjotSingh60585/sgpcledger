@@ -143,6 +143,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
   // Dialog states
   const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
   const [emailInitialSection, setEmailInitialSection] = React.useState<'connections' | 'inbox' | 'banking' | 'dak'>('connections');
+  const [openComposeOnMount, setOpenComposeOnMount] = React.useState(false);
   const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
   const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
   const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
@@ -259,7 +260,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ / ਡਾਕ' : 'Issue Order / Dispatch'}
             </Button>
             <Button
-              onClick={() => { setEmailInitialSection('inbox'); handleTabChange('email_integration'); }}
+              onClick={() => { setEmailInitialSection('inbox'); setOpenComposeOnMount(true); handleTabChange('email_integration'); }}
               size="sm"
               className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
             >
@@ -1014,7 +1015,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
       {/* Gmail settings, mail, banking and Dak share one slide. */}
       {activeTab === 'email_integration' && (
-        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} />
+        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} />
       )}
 
       {/* 5. MODALS & DIALOGS */}
