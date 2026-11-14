@@ -34,7 +34,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Camera, PlusCircle, Trash2, Upload, Sparkles, Receipt, Landmark, Calculator } from 'lucide-react';
+import { Camera, PlusCircle, Trash2, Upload, Sparkles, Receipt, Landmark, Calculator, Loader2, UserPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { AddPartyDialog } from '../parties/add-party-dialog';
@@ -99,7 +99,7 @@ type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
 export function AddExpenseDialog() {
   const { user: currentUser } = useUser();
-  const { addExpense, addCheque, parties, currentUserRole, bankDetails, advances, allUsers } = useData();
+  const { addExpense, addCheque, parties, addParty, currentUserRole, bankDetails, advances, allUsers } = useData();
   const { toast } = useToast();
   
   const [open, setOpen] = React.useState(false);
@@ -108,6 +108,51 @@ export function AddExpenseDialog() {
   const [showCamera, setShowCamera] = React.useState(false);
   const [activeItemIndex, setActiveItemIndex] = React.useState<number | null>(null);
   const [chartAccounts, setChartAccounts] = React.useState<any[]>([]);
+
+  // Quick-Add Party state inside Bill Form
+  const [quickAddPartyOpen, setQuickAddPartyOpen] = React.useState(false);
+  const [newPartyName, setNewPartyName] = React.useState('');
+  const [newPartyType, setNewPartyType] = React.useState<'Vendor' | 'Supplier' | 'Contractor' | 'Staff' | 'Payee'>('Vendor');
+  const [newPartyPhone, setNewPartyPhone] = React.useState('');
+  const [targetPartyItemIndex, setTargetPartyItemIndex] = React.useState<number | null>(null);
+  const [isSavingParty, setIsSavingParty] = React.useState(false);
+
+  const handleSaveQuickParty = async () => {
+    if (!newPartyName.trim()) {
+      toast({ variant: 'destructive', title: 'Party Name Required', description: 'Enter the vendor, firm or payee name.' });
+      return;
+    }
+    setIsSavingParty(true);
+    try {
+      const createdId = await addParty(
+        {
+          name: newPartyName.trim(),
+          type: newPartyType as any,
+          phone: newPartyPhone.trim() || undefined,
+        },
+        currentUser?.uid || ''
+      );
+
+      if (targetPartyItemIndex !== null && createdId) {
+        form.setValue(`items.${targetPartyItemIndex}.partyId`, createdId);
+      }
+      toast({
+        title: 'Party Registered ✓',
+        description: `"${newPartyName.trim()}" is now registered and selected for this bill item.`,
+      });
+      setNewPartyName('');
+      setNewPartyPhone('');
+      setQuickAddPartyOpen(false);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not add party',
+        description: err?.message || 'Failed to register party.',
+      });
+    } finally {
+      setIsSavingParty(false);
+    }
+  };
 
   // Load all Tally & Chart of Accounts
   React.useEffect(() => {
@@ -834,8 +879,20 @@ export function AddExpenseDialog() {
                     <FormField control={form.control} name={`items.${index}.partyId`} render={({ field }) => (
                       <FormItem className="lg:col-span-2">
                         <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center justify-between">
-                          <span>Beneficiary / Vendor (Party)</span>
-                          <span className="text-[9px] text-primary lowercase font-medium">payee</span>
+                          <span className="flex items-center gap-1.5">
+                            Beneficiary / Vendor (Party)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTargetPartyItemIndex(index);
+                              setQuickAddPartyOpen(true);
+                            }}
+                            className="text-[10px] text-primary hover:underline font-bold flex items-center gap-1 cursor-pointer bg-primary/10 px-2 py-0.5 rounded-md"
+                          >
+                            <UserPlus className="h-3 w-3 inline" />
+                            + Add Party
+                          </button>
                         </FormLabel>
                         <Select onValueChange={field.onChange} value={field.value || ''}>
                           <FormControl>
@@ -843,7 +900,23 @@ export function AddExpenseDialog() {
                               <SelectValue placeholder="Select vendor, firm or payee..." />
                             </SelectTrigger>
                           </FormControl>
-                          <SelectContent className="rounded-2xl shadow-2xl max-h-64">
+                          <SelectContent className="rounded-2xl shadow-2xl max-h-72">
+                            <div className="p-1.5 border-b border-slate-100 dark:border-slate-800">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  setTargetPartyItemIndex(index);
+                                  setQuickAddPartyOpen(true);
+                                }}
+                                className="w-full h-8 text-[11px] font-black uppercase text-primary border-primary/30 hover:bg-primary/10 rounded-xl flex items-center justify-center gap-1.5"
+                              >
+                                <UserPlus className="h-3.5 w-3.5" />
+                                + Register New Party / Vendor
+                              </Button>
+                            </div>
                             <SelectGroup>
                               <SelectLabel className="text-[9px] font-black uppercase opacity-50">Authorized Vendors & Payees</SelectLabel>
                               {relevantParties.length === 0 ? (
@@ -1121,6 +1194,82 @@ export function AddExpenseDialog() {
         accept="image/*,.pdf"
         onChange={(e) => activeItemIndex !== null && handleFileChange(e, activeItemIndex)}
       />
+
+      {/* QUICK ADD PARTY IN BILL FORM DIALOG */}
+      <Dialog open={quickAddPartyOpen} onOpenChange={setQuickAddPartyOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border shadow-2xl z-[200]">
+          <DialogHeader className="space-y-1">
+            <DialogTitle className="text-base font-black uppercase text-slate-900 dark:text-white flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-primary" />
+              Add New Party / Vendor
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Quickly register a new supplier, contractor, vendor or payee directly to this bill item.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3.5 py-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-black uppercase text-slate-700 dark:text-slate-300">
+                Party / Vendor Name *
+              </label>
+              <Input
+                placeholder="e.g. Krishna Trading Co., Gurpreet Singh"
+                value={newPartyName}
+                onChange={(e) => setNewPartyName(e.target.value)}
+                className="h-10 rounded-xl font-bold"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-black uppercase text-slate-700 dark:text-slate-300">
+                Category / Type
+              </label>
+              <Select value={newPartyType} onValueChange={(val: any) => setNewPartyType(val)}>
+                <SelectTrigger className="h-10 rounded-xl font-bold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="Vendor" className="font-bold">Vendor</SelectItem>
+                  <SelectItem value="Supplier" className="font-bold">Supplier</SelectItem>
+                  <SelectItem value="Contractor" className="font-bold">Contractor</SelectItem>
+                  <SelectItem value="Staff" className="font-bold">Staff</SelectItem>
+                  <SelectItem value="Payee" className="font-bold">Payee / Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-black uppercase text-slate-700 dark:text-slate-300">
+                Contact Phone (Optional)
+              </label>
+              <Input
+                placeholder="e.g. +91 98765 43210"
+                value={newPartyPhone}
+                onChange={(e) => setNewPartyPhone(e.target.value)}
+                className="h-10 rounded-xl font-medium"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setQuickAddPartyOpen(false)}
+              className="rounded-xl font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveQuickParty}
+              disabled={isSavingParty || !newPartyName.trim()}
+              className="bg-primary text-white rounded-xl font-black gap-2 shadow-md"
+            >
+              {isSavingParty ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+              Save &amp; Select
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

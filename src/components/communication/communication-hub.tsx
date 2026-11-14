@@ -47,10 +47,13 @@ import {
   FolderArchive,
   Archive,
   Tag,
+  HardDrive,
+  CloudUpload,
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
 import type { DispatchLetter, OutwardDispatchDocument } from '@/lib/types';
+import { AuthorizeGmailDialog } from '@/app/dashboard/receipt/authorize-gmail-dialog';
 
 // Child Modules
 import { FeedbackGrievanceClient } from '@/app/dashboard/feedback/feedback-grievance-client';
@@ -112,6 +115,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
   const initialActive = normalizeCommunicationTab(tabParam) || normalizeCommunicationTab(defaultInitialTab) || 'overview';
 
   const [activeTab, setActiveTab] = React.useState<CommunicationTab>(initialActive);
+  const [authorizeGmailOpen, setAuthorizeGmailOpen] = React.useState(false);
 
   // Sync state if URL search param changes
   React.useEffect(() => {
@@ -545,151 +549,206 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         </Card>
       </div>
 
-      {/* ─── 3. TAB NAVIGATION PILL BAR (SOLID FOUNDATION) ──────────────────────── */}
-      <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tab 1: Overview */}
-          <button
-            onClick={() => handleTabChange('overview')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'overview'
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-md'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
+      {/* ─── 3. TAB NAVIGATION (ORGANIZED COHESIVE PILLARS) ──────────────────────── */}
+      <div className="space-y-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl">
+            {/* Pillar 1: Overview */}
+            <button
+              onClick={() => handleTabChange('overview')}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
+                activeTab === 'overview'
+                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
+              )}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>{isPunjabi ? 'ਸੰਖੇਪ ਜਾਇਜ਼ਾ' : 'Overview'}</span>
+            </button>
+
+            {/* Pillar 2: Broadcast Messaging */}
+            <button
+              onClick={() => handleTabChange('messages')}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
+                activeTab === 'messages'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
+              )}
+            >
+              <Send className="w-4 h-4" />
+              <span>{isPunjabi ? 'ਸੁਨੇਹੇ ਅਤੇ ਪ੍ਰਸਾਰਣ' : 'SMS & WhatsApp'}</span>
+            </button>
+
+            {/* Pillar 3: Email & Cloud Storage */}
+            <button
+              onClick={() => handleTabChange('email_attachments')}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
+                ['email_attachments', 'email_integration'].includes(activeTab)
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
+              )}
+            >
+              <HardDrive className="w-4 h-4 text-sky-300" />
+              <span>{isPunjabi ? 'ਈਮੇਲ ਤੇ ਡਰਾਈਵ ਸਟੋਰੇਜ' : 'Email & Drive Storage'}</span>
+            </button>
+
+            {/* Pillar 4: Operations & Grievance Desk */}
+            <button
+              onClick={() => handleTabChange('permissions_duties')}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all relative',
+                ['permissions_duties', 'feedback', 'surveys'].includes(activeTab)
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
+              )}
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              <span>{isPunjabi ? 'ਆਦੇਸ਼, ਡਿਊਟੀਆਂ ਤੇ ਫੀਡਬੈਕ' : 'Duties & Operations'}</span>
+              {totalActionableOrders > 0 && (
+                <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0 h-4 min-w-[16px] rounded-full font-black animate-pulse">
+                  {totalActionableOrders}
+                </Badge>
+              )}
+            </button>
+
+            {/* Pillar 5: Registers & Archives */}
+            <button
+              onClick={() => handleTabChange('reports')}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
+                ['reports', 'archived_emails'].includes(activeTab)
+                  ? 'bg-purple-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
+              )}
+            >
+              <FolderArchive className="w-4 h-4 text-purple-300" />
+              <span>{isPunjabi ? 'ਰਜਿਸਟਰ ਤੇ ਆਰਕਾਈਵ' : 'Registers & Archives'}</span>
+            </button>
+          </div>
+
+          <Button
+            onClick={fetchWorkflowSummary}
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2.5 text-xs text-muted-foreground hover:text-slate-900 dark:hover:text-slate-100 shrink-0 gap-1.5"
+            disabled={isFetchingWorkflow}
           >
-            <BarChart3 className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਸੰਖੇਪ ਜਾਇਜ਼ਾ' : 'Overview'}</span>
-          </button>
-
-          {/* Tab 2: Broadcast Messaging */}
-          <button
-            onClick={() => handleTabChange('messages')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'messages'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <Send className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਸੁਨੇਹੇ ਅਤੇ ਪ੍ਰਸਾਰਣ' : 'SMS & WhatsApp'}</span>
-          </button>
-
-          {/* Tab 3: Email & Attachments Desk (Replaces external Gmail & Dispatch button) */}
-          <button
-            onClick={() => handleTabChange('email_attachments')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'email_attachments'
-                ? 'bg-sky-700 text-white shadow-md shadow-sky-700/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <Paperclip className="w-4 h-4 text-sky-400" />
-            <span>{isPunjabi ? 'ਈਮੇਲ ਤੇ ਫਾਈਲ ਅਟੈਚਮੈਂਟ' : 'Email & Attachments Desk'}</span>
-          </button>
-
-
-
-          {/* Tab 3: Feedback */}
-          <button
-            onClick={() => handleTabChange('feedback')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'feedback'
-                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances'}</span>
-          </button>
-
-          {/* Tab 4: Surveys */}
-          <button
-            onClick={() => handleTabChange('surveys')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'surveys'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <ClipboardList className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms'}</span>
-          </button>
-
-          {/* Tab 5: Permissions & Duties (Highlighted with live badge) */}
-          <button
-            onClick={() => handleTabChange('permissions_duties')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all relative',
-              activeTab === 'permissions_duties'
-                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <ClipboardCheck className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders'}</span>
-            {totalActionableOrders > 0 && (
-              <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0 h-4 min-w-[16px] rounded-full font-black animate-pulse">
-                {totalActionableOrders}
-              </Badge>
-            )}
-          </button>
-
-          {/* All Gmail features open in one integration slide. */}
-          <button
-            onClick={() => handleTabChange('email_integration')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'email_integration'
-                ? 'bg-indigo-700 text-white shadow-md shadow-indigo-700/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <Mail className="w-4 h-4 text-sky-400" />
-            <span>Gmail Integration</span>
-          </button>
-
-          {/* Tab 8: Institutional Reports & Registers */}
-          <button
-            onClick={() => handleTabChange('reports')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'reports'
-                ? 'bg-purple-700 text-white shadow-md shadow-purple-700/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <BarChart3 className="w-4 h-4 text-purple-300" />
-            <span>{isPunjabi ? 'ਰਜਿਸਟਰ ਤੇ ਰਿਪੋਰਟਾਂ' : 'Registers & Reports'}</span>
-          </button>
-
-          {/* Tab 9: Categorized Archived Emails (Special Tab) */}
-          <button
-            onClick={() => handleTabChange('archived_emails')}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'archived_emails'
-                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
-            )}
-          >
-            <FolderArchive className="w-4 h-4 text-amber-400" />
-            <span>{isPunjabi ? 'ਸ਼੍ਰੇਣੀਬੱਧ ਆਰਕਾਈਵ ਮੇਲ' : 'Archived Mail & Categories'}</span>
-          </button>
+            <RefreshCw className={cn('w-3.5 h-3.5', isFetchingWorkflow && 'animate-spin')} />
+            <span className="hidden sm:inline">{isPunjabi ? 'ਤਾਜ਼ਾ ਕਰੋ' : 'Refresh'}</span>
+          </Button>
         </div>
 
-        <Button
-          onClick={fetchWorkflowSummary}
-          variant="ghost"
-          size="sm"
-          className="h-8 px-2.5 text-xs text-muted-foreground hover:text-slate-900 dark:hover:text-slate-100 shrink-0 gap-1.5"
-          disabled={isFetchingWorkflow}
-        >
-          <RefreshCw className={cn('w-3.5 h-3.5', isFetchingWorkflow && 'animate-spin')} />
+        {/* Secondary Contextual Sub-Pills for Multi-Feature Hubs */}
+        {['email_attachments', 'email_integration'].includes(activeTab) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
+            <button
+              onClick={() => handleTabChange('email_attachments')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'email_attachments'
+                  ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <Paperclip className="w-3.5 h-3.5" />
+              <span>Email &amp; Attachments Desk</span>
+            </button>
+            <button
+              onClick={() => handleTabChange('email_integration')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'email_integration'
+                  ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Gmail &amp; System Integration</span>
+            </button>
+            <button
+              onClick={() => router.push('/dashboard/google-drive')}
+              className="px-3 py-1 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 transition-all flex items-center gap-1.5"
+            >
+              <HardDrive className="w-3.5 h-3.5 text-amber-500" />
+              <span>Zero-Cost Google Drive Storage</span>
+              <ExternalLink className="w-3 h-3 opacity-60" />
+            </button>
+          </div>
+        )}
+
+        {['permissions_duties', 'feedback', 'surveys'].includes(activeTab) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
+            <button
+              onClick={() => handleTabChange('permissions_duties')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'permissions_duties'
+                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>Permissions &amp; Duty Orders</span>
+            </button>
+            <button
+              onClick={() => handleTabChange('feedback')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'feedback'
+                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Staff Feedback &amp; Grievances</span>
+            </button>
+            <button
+              onClick={() => handleTabChange('surveys')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'surveys'
+                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Surveys &amp; Forms</span>
+            </button>
+          </div>
+        )}
+
+        {['reports', 'archived_emails'].includes(activeTab) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
+            <button
+              onClick={() => handleTabChange('reports')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'reports'
+                  ? 'bg-purple-100 text-purple-900 dark:bg-purple-900/50 dark:text-purple-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Official DAK &amp; Dispatch Registers</span>
+            </button>
+            <button
+              onClick={() => handleTabChange('archived_emails')}
+              className={cn(
+                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
+                activeTab === 'archived_emails'
+                  ? 'bg-purple-100 text-purple-900 dark:bg-purple-900/50 dark:text-purple-200'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              )}
+            >
+              <FolderArchive className="w-3.5 h-3.5" />
+              <span>Categorized Archived Mail</span>
+            </button>
+          </div>
+        )}
+      </div>
           <span className="hidden sm:inline">{isPunjabi ? 'ਤਾਜ਼ਾ ਕਰੋ' : 'Refresh'}</span>
         </Button>
       </div>
@@ -1169,9 +1228,52 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
       {/* TAB 3: IN-APP EMAIL ATTACHMENT MANAGER & DIRECT DRIVE ARCHIVAL */}
       {activeTab === 'email_attachments' && (
-        <EmailAttachmentDesk
-          onComposeClick={() => setComposeEmailModalOpen(true)}
-        />
+        <div className="space-y-4">
+          {/* ZERO-COST GOOGLE DRIVE STORAGE PROTOCOL CARD */}
+          <Card className="rounded-3xl border-indigo-200 dark:border-indigo-900 bg-gradient-to-r from-sky-50 via-indigo-50/40 to-white dark:from-slate-900 dark:to-slate-800 p-5 shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-indigo-600 text-white rounded-2xl shadow-md shrink-0">
+                  <HardDrive className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black uppercase text-slate-900 dark:text-white tracking-tight">
+                      Zero-Cost Google Drive Storage Setup
+                    </h3>
+                    <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase">
+                      Saves Server Database Costs
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl mt-0.5 leading-relaxed">
+                    Branches, staff members, and students can use their own Google Drive / Gmail accounts. Heavy file attachments, circulars, fee proofs, and academic documents save directly to your own Google Drive — saving rupees in cloud database server storage while keeping files permanently accessible.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  onClick={() => router.push('/dashboard/google-drive')}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm gap-1.5"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open Drive Storage
+                </Button>
+                <Button
+                  onClick={() => setAuthorizeGmailOpen(true)}
+                  variant="outline"
+                  className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 font-bold text-xs h-9 px-3.5 rounded-xl gap-1.5"
+                >
+                  <CloudUpload className="h-3.5 w-3.5" />
+                  Connect Google ID
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <EmailAttachmentDesk
+            onComposeClick={() => setComposeEmailModalOpen(true)}
+          />
+        </div>
       )}
 
       {/* Gmail settings, mail, banking and Dak share one slide. */}
@@ -1231,6 +1333,12 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           dispatch={selectedPrintDispatch}
         />
       )}
+
+      {/* 4. Google Drive & Gmail Authorization Dialog */}
+      <AuthorizeGmailDialog
+        open={authorizeGmailOpen}
+        onOpenChange={setAuthorizeGmailOpen}
+      />
     </div>
   );
 }

@@ -83,12 +83,44 @@ export type FeeAnalyticsInput = {
 
 const UNASSIGNED_ID = '__unassigned__';
 
-/** Numeric part of a class name ("10th" → 10) so Class 2 sorts before Class 10. */
-function classNumericValue(name: string): number {
-  const match = String(name || '').match(/\d+/);
-  if (!match) return Number.POSITIVE_INFINITY;
-  const value = Number(match[0]);
-  return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
+/**
+ * Canonical educational rank for school classes:
+ * Pre-Nursery (-4) -> Nursery (-3) -> LKG / Prep 1 (-2) -> UKG / Prep 2 (-1)
+ * -> 1st (1) -> 2nd (2) -> 3rd (3) ... -> 10th (10) -> 11th (11) -> 12th (12)
+ */
+export function getCanonicalClassRank(name: string): number {
+  const clean = String(name || '').toLowerCase().trim();
+  if (!clean || clean === 'unassigned') return 999;
+
+  // Pre-school progression
+  if (/pre[\s-]?nursery|play[\s-]?group|toddler/i.test(clean)) return -4;
+  if (/nursery/i.test(clean)) return -3;
+  if (/lkg|lower[\s-]?kg|prep[\s-]?1|kindergarten[\s-]?1|kg[\s-]?1/i.test(clean)) return -2;
+  if (/ukg|upper[\s-]?kg|prep[\s-]?2|kindergarten[\s-]?2|kg[\s-]?2|\bkg\b/i.test(clean)) return -1;
+  if (/prep/i.test(clean)) return -2;
+
+  // Standard numeric classes: "1st", "Class 2", "3rd - A", "10th"
+  const numMatch = clean.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/) || clean.match(/(\d{1,2})/);
+  if (numMatch) {
+    const val = Number(numMatch[1]);
+    if (val >= 1 && val <= 12) return val;
+  }
+
+  // Roman numerals
+  if (/\b(xii)\b/i.test(clean)) return 12;
+  if (/\b(xi)\b/i.test(clean)) return 11;
+  if (/\b(x)\b/i.test(clean)) return 10;
+  if (/\b(ix)\b/i.test(clean)) return 9;
+  if (/\b(viii)\b/i.test(clean)) return 8;
+  if (/\b(vii)\b/i.test(clean)) return 7;
+  if (/\b(vi)\b/i.test(clean)) return 6;
+  if (/\b(v)\b/i.test(clean)) return 5;
+  if (/\b(iv)\b/i.test(clean)) return 4;
+  if (/\b(iii)\b/i.test(clean)) return 3;
+  if (/\b(ii)\b/i.test(clean)) return 2;
+  if (/\b(i)\b/i.test(clean)) return 1;
+
+  return 100;
 }
 
 function configuredOrder(value: number | string | null | undefined): number | null {
@@ -98,30 +130,30 @@ function configuredOrder(value: number | string | null | undefined): number | nu
 }
 
 /**
- * Comparator matching Class Management ordering: the configured SR first,
- * then natural class-name order, then section.
+ * Comparator matching standard academic progression:
+ * Nursery -> Prep 1 / LKG -> Prep 2 / UKG -> 1st -> 2nd ... -> 12th,
+ * followed by Section (A -> B -> C).
  */
 export function compareClassOrder(a: ClassOrderInput, b: ClassOrderInput): number {
-  const aSr = configuredOrder(a.srNo);
-  const bSr = configuredOrder(b.srNo);
-  const aHasOrder = aSr !== null;
-  const bHasOrder = bSr !== null;
-
-  if (aSr !== null && bSr !== null && aSr !== bSr) return aSr - bSr;
-  if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
-
   const aName = a.className || a.name || '';
   const bName = b.className || b.name || '';
-  const aNumeric = classNumericValue(aName);
-  const bNumeric = classNumericValue(bName);
-  if (aNumeric !== bNumeric) {
-    if (Number.isFinite(aNumeric) && Number.isFinite(bNumeric)) return aNumeric - bNumeric;
-    return Number.isFinite(aNumeric) ? -1 : Number.isFinite(bNumeric) ? 1 : 0;
-  }
+  const aRank = getCanonicalClassRank(aName);
+  const bRank = getCanonicalClassRank(bName);
 
-  const byName = String(aName).localeCompare(String(bName), undefined, { numeric: true });
-  if (byName !== 0) return byName;
-  return String(a.section || '').localeCompare(String(b.section || ''));
+  if (aRank !== bRank) return aRank - bRank;
+
+  // Same class grade: compare section (A before B before C)
+  const aSec = String(a.section || '').trim().toUpperCase();
+  const bSec = String(b.section || '').trim().toUpperCase();
+  const secComp = aSec.localeCompare(bSec);
+  if (secComp !== 0) return secComp;
+
+  // If still equal, check configured srNo as tiebreaker
+  const aSr = configuredOrder(a.srNo);
+  const bSr = configuredOrder(b.srNo);
+  if (aSr !== null && bSr !== null && aSr !== bSr) return aSr - bSr;
+
+  return String(aName).localeCompare(String(bName));
 }
 
 /** Returns class sections in the school's configured order. */
