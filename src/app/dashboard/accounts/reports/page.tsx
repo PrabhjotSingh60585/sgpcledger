@@ -31,6 +31,7 @@ import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { TallyErpEntryReconciliationTab } from '@/components/accounts/tally-erp-entry-reconciliation-tab';
+import { TallyReadinessGuard } from '@/components/accounts/tally-readiness-guard';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 import { buildTallyBalanceSheet, buildTallyTrialBalance } from '@/lib/accounting/tally-statements';
 import * as XLSX from 'xlsx';
@@ -1535,11 +1536,13 @@ export default function AccountsReportsPage() {
 
         {/* TAB 6: TALLY ⇄ ERP ENTRY RECONCILIATION */}
         <TabsContent value="entry-reconciliation" className="space-y-4">
-          <TallyErpEntryReconciliationTab
-            journalVouchers={jvs}
-            dayBookEntries={dayBook}
-            serverJournals={serverJournalEntries}
-          />
+          <TallyReadinessGuard featureName="Tally ⇄ ERP Entry Matching & Reconciliation">
+            <TallyErpEntryReconciliationTab
+              journalVouchers={jvs}
+              dayBookEntries={dayBook}
+              serverJournals={serverJournalEntries}
+            />
+          </TallyReadinessGuard>
         </TabsContent>
 
       </Tabs>

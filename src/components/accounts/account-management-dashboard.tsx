@@ -121,8 +121,9 @@ export function AccountManagementDashboard({
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
 
-  // Ledger Source Filter: 'ALL' (Tally + ERP Reconciled), 'TALLY_ONLY', or 'ERP_ONLY'
-  const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>('ALL');
+  // Ledger Source Filter: Default is 'ERP_ONLY'. 'TALLY_ONLY' requires explicit fetch. 'ALL' for Reconciled comparison.
+  const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>('ERP_ONLY');
+  const [isTallyFetchedExplicitly, setIsTallyFetchedExplicitly] = useState(false);
 
   const matchesFinancialYear = (record: any) => {
     const date = record?.accountingDate || record?.transactionDate || record?.voucherDate || record?.date || record?.paymentDate || record?.createdAt || record?.updatedAt;
@@ -678,41 +679,8 @@ export function AccountManagementDashboard({
             </Select>
           </div>
 
-          {/* Data Source Filter: Tally / ERP / Tally + ERP (Reconciled) */}
+          {/* Data Source Filter: ERP Default / Fetch Tally on Demand / Reconciled Comparison */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setDataSourceFilter('ALL')}
-              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
-                dataSourceFilter === 'ALL'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-              title="Consolidated Tally & ERP with deduplicated reconciliation sync"
-            >
-              <span>Tally + ERP</span>
-              <Badge variant="outline" className={`ml-1 px-1 py-0 text-[9px] border-none ${dataSourceFilter === 'ALL' ? 'bg-blue-500/40 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                Reconciled
-              </Badge>
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setDataSourceFilter('TALLY_ONLY')}
-              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
-                dataSourceFilter === 'TALLY_ONLY'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-              title="Show only imported Tally vouchers and Day Book records"
-            >
-              <span>Only Tally</span>
-            </Button>
-
             <Button
               type="button"
               variant="ghost"
@@ -723,9 +691,60 @@ export function AccountManagementDashboard({
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
               }`}
-              title="Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
+              title="Default: Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
             >
-              <span>Only ERP</span>
+              <span>ERP Only</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDataSourceFilter('TALLY_ONLY');
+                setIsTallyFetchedExplicitly(true);
+                toast({
+                  title: 'Tally Data Fetched On Demand',
+                  description: 'Loaded imported Tally transactions for display. ERP database records remain untouched.',
+                });
+              }}
+              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+                dataSourceFilter === 'TALLY_ONLY'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-amber-800 hover:text-amber-900 hover:bg-amber-100/60'
+              }`}
+              title="Explicit Action: Fetch and display imported Tally vouchers and Day Book records on demand"
+            >
+              <span>Fetch Tally Data</span>
+              {dataSourceFilter === 'TALLY_ONLY' && (
+                <Badge variant="outline" className="ml-1 px-1 py-0 text-[9px] border-none bg-amber-500 text-white font-mono">
+                  Active
+                </Badge>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDataSourceFilter('ALL');
+                toast({
+                  title: 'ERP vs Tally Reconciled Ledger',
+                  description: 'Displaying combined deduplicated reconciliation view.',
+                });
+              }}
+              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+                dataSourceFilter === 'ALL'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Consolidated Tally & ERP with deduplicated reconciliation sync"
+            >
+              <span>ERP vs Tally</span>
+              <Badge variant="outline" className={`ml-1 px-1 py-0 text-[9px] border-none ${dataSourceFilter === 'ALL' ? 'bg-blue-500/40 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                Reconciled
+              </Badge>
             </Button>
           </div>
 
