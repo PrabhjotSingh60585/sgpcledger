@@ -2749,6 +2749,16 @@ export type JournalVoucherEntry = {
   debit: number;
   credit: number;
   particulars?: string;
+  // Tally–ERP Three-Identity Model
+  tallyLedgerName?: string;           // original Tally ledger name for audit
+  erpMappingId?: string;              // FK to tallyAccountMappings collection
+  erpAccountId?: string;              // resolved ERP account ID
+  erpBudgetHeadName?: string;         // ERP institutional name for reports
+  tallyVoucherNumber?: string;        // original Tally voucher number
+  tallyGuid?: string;                 // Tally GUID for deduplication
+  reconciliationStatus?: 'tally_only' | 'erp_only' | 'matched' | 'superseded';
+  supersededErpEntryId?: string;      // ID of ERP entry this Tally tx replaced
+  accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
 };
 
 export type JournalVoucher = {
@@ -2788,6 +2798,16 @@ export type DayBookEntry = {
   sourceType: 'voucher' | 'advance' | 'expense' | 'fee' | 'manual' | 'bank_statement';
   sourceId?: string;
   branchId?: string;
+  // Tally–ERP Three-Identity Model
+  tallyLedgerName?: string;           // original Tally ledger name for audit
+  erpMappingId?: string;              // FK to tallyAccountMappings collection
+  erpAccountId?: string;              // resolved ERP account ID
+  erpBudgetHeadName?: string;         // ERP institutional name for reports
+  tallyVoucherNumber?: string;        // original Tally voucher number
+  tallyGuid?: string;                 // Tally GUID for deduplication
+  reconciliationStatus?: 'tally_only' | 'erp_only' | 'matched' | 'superseded';
+  supersededErpEntryId?: string;      // ID of ERP entry this Tally tx replaced
+  accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
 };
 
 export type ArchivedDayBookEntry = {

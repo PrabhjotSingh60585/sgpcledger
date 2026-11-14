@@ -61,6 +61,7 @@ import {
   Calendar,
   Sparkles
 } from 'lucide-react';
+import { TallyAccountIdentityCentre } from '@/components/accounting/tally-account-identity-centre';
 import { 
   detectAndAnalyzeTallyFile, 
   parseTallyXml, 
@@ -112,7 +113,10 @@ export default function TallyIntegrationPage() {
   const { currentUser, currentUserProfile, currentBranchId, parties, employees, bankDetails } = useData();
 
   // Root Navigation Tab
-  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
+  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export' | 'account_identity'>('import');
+
+  // Imported Tally Ledgers for Account Identity Centre
+  const [importedLedgers, setImportedLedgers] = useState<Array<{name: string; group?: string}>>([]);
 
   // =========================================================================
   // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
@@ -1103,6 +1107,13 @@ ${bodyData}
           >
             <FileCode className="h-4 w-4 mr-2" />
             Export SGPC to Tally XML
+          </TabsTrigger>
+          <TabsTrigger
+            value="account_identity"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <Layers className="h-4 w-4 mr-2" />
+            Account Identity
           </TabsTrigger>
         </TabsList>
 
@@ -3350,6 +3361,13 @@ ${bodyData}
               </Card>
             </div>
           </div>
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB 7: ACCOUNT IDENTITY CENTRE
+           ========================================================================= */}
+        <TabsContent value="account_identity" className="space-y-6 m-0">
+          <TallyAccountIdentityCentre importedLedgers={importedLedgers} />
         </TabsContent>
       </Tabs>
       {/* Reset Pre-existing Chart of Accounts Dialog */}

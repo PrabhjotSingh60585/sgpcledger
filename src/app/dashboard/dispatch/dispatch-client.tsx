@@ -1395,17 +1395,6 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                                                         <Download className="h-4 w-4" />
                                                     </Button>
 
-                                                    {/* Send via Email */}
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 rounded-xl hover:bg-slate-100 text-slate-600"
-                                                        onClick={() => handleOpenMailDialog(letter)}
-                                                        title="Send via Email"
-                                                    >
-                                                        <Mail className="h-4 w-4" />
-                                                    </Button>
-
                                                     {/* Delete permanently (Admin only) */}
                                                     {isAdmin && (
                                                         <AlertDialog>
