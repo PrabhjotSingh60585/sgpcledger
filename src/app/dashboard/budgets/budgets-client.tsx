@@ -897,13 +897,6 @@ export function BudgetsClient() {
               <FileSpreadsheet className="w-4 h-4 text-teal-600" />
               <span>{isPunjabi ? '੦੫. ਅਧਿਕਾਰਤ ਪ੍ਰੋਫਾਰਮਾ' : '05. Official Budget Proforma'}</span>
             </TabsTrigger>
-
-            {/* Slide 06: Dedicated Tally Control */}
-            <TabsTrigger value="07_tally_control" className="flex-1 min-w-[160px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <FolderSync className="w-4 h-4 text-emerald-600" />
-              <span>{isPunjabi ? '੦੬. ਟੈਲੀ ਕੰਟਰੋਲ' : '06. Tally Control'}</span>
-            </TabsTrigger>
-
           </TabsList>
         </div>
 
@@ -954,31 +947,6 @@ export function BudgetsClient() {
 
         {/* SLIDE 02: BUDGET VS ACTUAL */}
         <TabsContent value="02_budget_vs_actual" className="space-y-4">
-          <Card className="border-blue-200 bg-blue-50/70 dark:bg-blue-950/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-blue-600" />
-                {isPunjabi ? 'ਅਸਲ ਬਨਾਮ ਬਜਟ ਵਰਤੋਂ' : 'Actual vs Budget Utilisation'}
-              </CardTitle>
-              <CardDescription>
-                {isPunjabi
-                  ? 'ਅਧਿਕਾਰਤ ਅਸਲ ਵਰਤੋਂ ਸਿਰਫ਼ ਟੈਲੀ ਵਾਊਚਰਾਂ ਦੀ ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਬਜਟ ਮੱਦ ਨਾਲ ਮੈਪਿੰਗ ਤੋਂ ਬਾਅਦ ਦਿਖਾਈ ਜਾਂਦੀ ਹੈ।'
-                  : 'Official actual utilisation is shown only after Tally vouchers are mapped to approved budget heads. Unmapped vouchers, requests, approvals and advances are excluded.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                {isPunjabi
-                  ? 'ਟੈਲੀ ਕੰਟਰੋਲ ਵਿੱਚ ਮੈਪਿੰਗ ਪੂਰੀ ਕਰੋ; ਬਜਟ ਮੈਟ੍ਰਿਕਸ ਉੱਥੇ ਅਪਡੇਟ ਹੋਵੇਗਾ।'
-                  : 'Complete ledger-to-budget-head mapping in Tally Control. The live budget matrix and utilisation figures are available there.'}
-              </p>
-              <Button size="sm" onClick={() => setActiveTab('07_tally_control')} className="gap-2">
-                <FolderSync className="h-4 w-4" />
-                {isPunjabi ? 'ਟੈਲੀ ਕੰਟਰੋਲ ਖੋਲ੍ਹੋ' : 'Open Tally Control'}
-              </Button>
-            </CardContent>
-          </Card>
-
           {/* Executive Budget vs Actual Overview & Ledger with Percentage Bar and Slide-to-Open Details */}
           <Card className="border-slate-200 dark:border-slate-800">
             <CardHeader className="border-b bg-slate-50/50 dark:bg-slate-900/50 pb-4">
@@ -1223,14 +1191,6 @@ export function BudgetsClient() {
             onUpdateBudget={handleUpdateActiveBudget}
             onSave={handleSaveBudget}
             isSaving={isSaving}
-          />
-        </TabsContent>
-
-        {/* SLIDE 07: TALLY CONTROL — IMPORT, MAP, RECONCILE AND VERIFY ACTUALS */}
-        <TabsContent value="07_tally_control" className="space-y-4">
-          <InstitutionalBudgetControlCentre
-            budget={activeBudget}
-            branchId={currentBranchId || undefined}
           />
         </TabsContent>
 
