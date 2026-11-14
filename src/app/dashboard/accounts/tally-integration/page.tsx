@@ -31,6 +31,7 @@ import {
   ArrowLeft, 
   RefreshCw, 
   Layers, 
+  GitMerge,
   Download, 
   Trash2, 
   History, 
@@ -1112,8 +1113,8 @@ ${bodyData}
             value="account_identity"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
           >
-            <Layers className="h-4 w-4 mr-2" />
-            Account Identity
+            <GitMerge className="h-4 w-4 mr-2" />
+            Basic Ledger Mapping
           </TabsTrigger>
         </TabsList>
 

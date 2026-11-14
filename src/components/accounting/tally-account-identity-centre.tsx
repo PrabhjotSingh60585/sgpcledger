@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import * as XLSX from 'xlsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useData } from '@/context/data-context';
@@ -19,6 +21,12 @@ import {
   Sparkles,
   RefreshCw,
   Shield,
+  Download,
+  Upload,
+  Trash2,
+  Search,
+  FileSpreadsheet,
+  Check,
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -59,11 +67,11 @@ function ConfidencePill({ value }: { value: number }) {
 
 function StatusBadge({ status }: { status: TallyAccountMapping['status'] | 'proposed_new' }) {
   const map: Record<string, { label: string; cls: string }> = {
-    auto_approved: { label: 'Auto-Approved', cls: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' },
-    approved:      { label: 'Approved',      cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
-    pending_review:{ label: 'Pending',       cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-    rejected:      { label: 'Rejected',      cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
-    proposed_new:  { label: 'New Account',   cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' },
+    auto_approved: { label: 'Active (1:1 Mapped)', cls: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' },
+    approved:      { label: 'Active (Mapped)',     cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+    pending_review:{ label: 'Pending Review',      cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+    rejected:      { label: 'Rejected',            cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
+    proposed_new:  { label: 'New Account',         cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' },
   };
   const cfg = map[status] ?? { label: status, cls: 'bg-slate-100 text-slate-700' };
   return (
@@ -73,7 +81,7 @@ function StatusBadge({ status }: { status: TallyAccountMapping['status'] | 'prop
   );
 }
 
-type TabKey = 'mappings' | 'pending' | 'reconciliation';
+type TabKey = 'basic_mapping' | 'approval_matrix' | 'reconciliation';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Component
@@ -86,242 +94,418 @@ export function TallyAccountIdentityCentre({
   const { selectedFinancialYear } = useFinancialYear();
   const { branches = [] } = useData();
 
-  const [activeTab, setActiveTab] = useState<TabKey>('mappings');
+  const [activeTab, setActiveTab] = useState<TabKey>('basic_mapping');
   const [mappings, setMappings] = useState<TallyAccountMapping[]>([]);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [fyFilter, setFyFilter] = useState<string>('all');
   const [isAutoMapping, setIsAutoMapping] = useState(false);
+  const [isImportingFile, setIsImportingFile] = useState(false);
   const [reconcFilter, setReconcFilter] = useState<'all' | 'matched' | 'unmatched'>('all');
-  // For "Change Mapping" dropdown per row
-  const [remapTarget, setRemapTarget] = useState<Record<string, string>>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const erpAccounts = useMemo(() => getStoredAccounts(), []);
 
-  // Load stored mappings on mount + when importedLedgers change
+  // Load stored mappings on mount
   useEffect(() => {
     const stored = getStoredTallyAccountMappings();
     setMappings(stored);
   }, []);
 
-  // ── Derived lists ──────────────────────────────────────────────────────────
+  // ── Search & Filter ────────────────────────────────────────────────────────
   const filteredMappings = useMemo(() => {
     return mappings.filter((m) => {
-      const statusOk = statusFilter === 'all' || m.status === statusFilter || m.matchType === statusFilter;
-      const fyOk = fyFilter === 'all' || m.financialYear === fyFilter;
-      return statusOk && fyOk;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch = !q || 
+        m.tallyLedgerName.toLowerCase().includes(q) ||
+        (m.tallyGroup && m.tallyGroup.toLowerCase().includes(q)) ||
+        (m.erpAccountName && m.erpAccountName.toLowerCase().includes(q)) ||
+        (m.erpBudgetHeadName && m.erpBudgetHeadName.toLowerCase().includes(q));
+
+      const statusOk = statusFilter === 'all' || m.status === statusFilter;
+      return matchesSearch && statusOk;
     });
-  }, [mappings, statusFilter, fyFilter]);
+  }, [mappings, searchQuery, statusFilter]);
 
   const pendingMappings = useMemo(
     () => mappings.filter((m) => m.status === 'pending_review' || m.matchType === 'proposed_new'),
     [mappings]
   );
 
-  // Unique FYs from stored mappings
-  const availableFYs = useMemo(() => {
-    const years = [...new Set(mappings.map((m) => m.financialYear))].filter(Boolean);
-    return years;
-  }, [mappings]);
+  // ── Import Basic Mapping File (Excel / CSV / XML) ──────────────────────────
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  // ── Reconciliation mock data ───────────────────────────────────────────────
-  const reconcRows = useMemo(() => {
-    const matched = mappings.filter((m) => m.status === 'approved' || m.status === 'auto_approved');
-    const tallyOnly = mappings.filter((m) => m.status === 'pending_review' || m.matchType === 'proposed_new');
-    const erpOnly: TallyAccountMapping[] = [];
-    return { matched, tallyOnly, erpOnly };
-  }, [mappings]);
-
-  // ── Actions ───────────────────────────────────────────────────────────────
-  const handleApprove = useCallback(
-    (id: string) => {
-      approveTallyAccountMapping(id, 'admin');
-      setMappings(getStoredTallyAccountMappings());
-      toast({ title: 'Mapping Approved', description: 'Ledger mapping has been approved.' });
-    },
-    [toast]
-  );
-
-  const handleReject = useCallback(
-    (id: string) => {
-      rejectTallyAccountMapping(id);
-      setMappings(getStoredTallyAccountMappings());
-      toast({ title: 'Mapping Rejected', description: 'Ledger mapping has been rejected.' });
-    },
-    [toast]
-  );
-
-  const handleRemap = useCallback(
-    (mapping: TallyAccountMapping, newErpAccountId: string) => {
-      const account = erpAccounts.find((a) => a.id === newErpAccountId);
-      if (!account) return;
-      const updated: TallyAccountMapping[] = mappings.map((m) =>
-        m.id === mapping.id
-          ? {
-              ...m,
-              erpAccountId: account.id,
-              erpAccountName: account.name,
-              erpAccountCode: account.code || '',
-              status: 'pending_review',
-              matchType: 'manual',
-              updatedAt: new Date().toISOString(),
-            }
-          : m
-      );
-      saveTallyAccountMappings(updated);
-      setMappings(updated);
-      toast({ title: 'Remapped', description: `Ledger now mapped to ${account.name}.` });
-    },
-    [mappings, erpAccounts, toast]
-  );
-
-  const handleAutoMapAll = useCallback(async () => {
-    setIsAutoMapping(true);
+    setIsImportingFile(true);
     try {
+      const fileName = file.name.toLowerCase();
+      const imported: Array<{ tallyLedger: string; erpHead?: string; group?: string }> = [];
+
+      if (fileName.endsWith('.xml')) {
+        const text = await file.text();
+        const ledgerBlocks = text.match(/<LEDGER[\s\S]*?<\/LEDGER>/gi) || [];
+
+        if (ledgerBlocks.length > 0) {
+          for (const block of ledgerBlocks) {
+            const nameMatch = block.match(/NAME="([^"]+)"/i) || block.match(/<NAME>([^<]+)<\/NAME>/i);
+            const parentMatch = block.match(/<PARENT>([^<]+)<\/PARENT>/i);
+            if (nameMatch && nameMatch[1]) {
+              const name = nameMatch[1].trim();
+              if (name) {
+                imported.push({
+                  tallyLedger: name,
+                  erpHead: name,
+                  group: parentMatch ? parentMatch[1].trim() : 'General Ledger',
+                });
+              }
+            }
+          }
+        } else {
+          // Fallback: match any <NAME> tags
+          const names = Array.from(text.matchAll(/<NAME>([^<]+)<\/NAME>/gi)).map(m => m[1].trim());
+          const uniqueNames = [...new Set(names)].filter(Boolean);
+          for (const name of uniqueNames) {
+            imported.push({ tallyLedger: name, erpHead: name, group: 'General Ledger' });
+          }
+        }
+      } else {
+        // Excel (.xlsx, .xls) or CSV
+        const arrayBuffer = await file.arrayBuffer();
+        const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet);
+
+        for (const row of rows) {
+          const keys = Object.keys(row);
+          if (keys.length === 0) continue;
+
+          const tallyKey = keys.find(k => /tally.*ledger|ledger.*name|^ledger$|^account$/i.test(k)) || keys[0];
+          const erpKey = keys.find(k => /erp.*account|budget.*head|mapped.*head|^head$|^sgpc|mapped/i.test(k)) || (keys.length > 1 ? keys[1] : undefined);
+          const groupKey = keys.find(k => /group|parent|category|nature/i.test(k));
+
+          const rawLedger = String(row[tallyKey] || '').trim();
+          if (!rawLedger) continue;
+
+          const rawErpHead = erpKey ? String(row[erpKey] || '').trim() : rawLedger;
+          const rawGroup = groupKey ? String(row[groupKey] || '').trim() : 'General Ledger';
+
+          imported.push({
+            tallyLedger: rawLedger,
+            erpHead: rawErpHead || rawLedger,
+            group: rawGroup,
+          });
+        }
+      }
+
+      if (imported.length === 0) {
+        throw new Error('No valid ledger records found in the selected file.');
+      }
+
       const existing = getStoredTallyAccountMappings();
-      const unmapped =
-        importedLedgers.length > 0
-          ? importedLedgers
-          : [
-              { name: 'Electricity Expenses', group: 'Indirect Expenses' },
-              { name: 'Staff Salaries', group: 'Indirect Expenses' },
-              { name: 'Cash', group: 'Cash-in-Hand' },
-            ];
+      const existingMap = new Map(existing.map(m => [m.tallyLedgerName.toLowerCase(), m]));
 
-      const newMappings: TallyAccountMapping[] = unmapped
-        .filter((l) => !existing.some((e) => e.tallyLedgerName === l.name))
-        .map((l) => {
-          const partial = matchTallyLedgerToErpAccount(l.name, l.group, erpAccounts, existing);
-          const now = new Date().toISOString();
-          return {
-            ...partial,
-            id: `tally-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-            branchId: branches[0]?.id ?? 'main',
-            financialYear: selectedFinancialYear,
-            createdAt: now,
-            updatedAt: now,
-          };
-        });
+      const now = new Date().toISOString();
 
-      const merged = [...existing, ...newMappings];
-      saveTallyAccountMappings(merged);
-      setMappings(merged);
-      onMappingComplete?.(merged);
+      for (const item of imported) {
+        const key = item.tallyLedger.toLowerCase();
+        const existingEntry = existingMap.get(key);
+        const mappedHeadName = item.erpHead || item.tallyLedger;
+        const matchedAccount = erpAccounts.find(a => a.name.toLowerCase() === mappedHeadName.toLowerCase());
+
+        const newMapping: TallyAccountMapping = {
+          id: existingEntry?.id || `tally-map-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tallyLedgerName: item.tallyLedger,
+          tallyGroup: item.group || existingEntry?.tallyGroup || 'General Ledger',
+          erpAccountId: matchedAccount?.id || existingEntry?.erpAccountId || `acc-${item.tallyLedger.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+          erpAccountName: mappedHeadName,
+          erpAccountCode: matchedAccount?.code || existingEntry?.erpAccountCode || '',
+          erpBudgetHeadName: mappedHeadName,
+          confidence: 1.0,
+          matchType: 'manual',
+          status: 'approved',
+          branchId: branches[0]?.id ?? 'main',
+          financialYear: selectedFinancialYear || 'ALL',
+          createdAt: existingEntry?.createdAt || now,
+          updatedAt: now,
+        };
+
+        existingMap.set(key, newMapping);
+      }
+
+      const updatedMappings = Array.from(existingMap.values());
+      saveTallyAccountMappings(updatedMappings);
+      setMappings(updatedMappings);
+      onMappingComplete?.(updatedMappings);
+
       toast({
-        title: 'Auto-Map Complete',
-        description: `${newMappings.length} ledger(s) mapped. ${newMappings.filter((m) => m.status === 'pending_review').length} need review.`,
+        title: '✨ Basic Mapping Imported Successfully',
+        description: `Imported ${imported.length} ledger mapping(s) from ${file.name}. All ledgers are actively mapped 1:1.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Auto-Map Error', description: e.message });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Import Failed',
+        description: err.message || 'Could not parse basic mapping file.',
+      });
     } finally {
-      setIsAutoMapping(false);
+      setIsImportingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }, [importedLedgers, erpAccounts, branches, selectedFinancialYear, toast, onMappingComplete]);
+  };
 
+  // ── Download Basic Mapping Template ───────────────────────────────────────
+  const handleDownloadTemplate = () => {
+    const templateData = [
+      {
+        'Tally Ledger Name': 'Electricity Expenses',
+        'Mapped SGPC Budget Head': 'Electricity Charges',
+        'Tally Group': 'Indirect Expenses',
+      },
+      {
+        'Tally Ledger Name': 'Staff Salaries',
+        'Mapped SGPC Budget Head': 'Staff Salaries',
+        'Tally Group': 'Indirect Expenses',
+      },
+      {
+        'Tally Ledger Name': 'Punjab National Bank A/c 1092',
+        'Mapped SGPC Budget Head': 'PNB Bank Account',
+        'Tally Group': 'Bank Accounts',
+      },
+      {
+        'Tally Ledger Name': 'Cash',
+        'Mapped SGPC Budget Head': 'Cash in Hand',
+        'Tally Group': 'Cash-in-Hand',
+      },
+      {
+        'Tally Ledger Name': 'Student Fee Collection',
+        'Mapped SGPC Budget Head': 'Tuition Fee Income',
+        'Tally Group': 'Direct Income',
+      },
+      {
+        'Tally Ledger Name': 'Building Maintenance',
+        'Mapped SGPC Budget Head': 'Campus Repairs & Maintenance',
+        'Tally Group': 'Indirect Expenses',
+      },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(templateData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Basic Ledger Mapping');
+    XLSX.writeFile(wb, 'SGPC_Tally_Basic_Mapping_Template.xlsx');
+
+    toast({
+      title: 'Template Downloaded',
+      description: 'SGPC_Tally_Basic_Mapping_Template.xlsx is ready for editing.',
+    });
+  };
+
+  // ── Apply Basic 1:1 Auto-Map ──────────────────────────────────────────────
+  const handleApplyBasic1to1 = useCallback(() => {
+    const sourceLedgers = importedLedgers.length > 0 
+      ? importedLedgers 
+      : mappings.map(m => ({ name: m.tallyLedgerName, group: m.tallyGroup }));
+
+    if (sourceLedgers.length === 0) {
+      toast({
+        title: 'No Ledgers Available to Map',
+        description: 'Upload your Tally file or click "Import Basic Mapping" to add ledgers.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const updated: TallyAccountMapping[] = sourceLedgers.map(l => {
+      const matchedAccount = erpAccounts.find(a => a.name.toLowerCase() === l.name.toLowerCase());
+      return {
+        id: `tally-map-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        tallyLedgerName: l.name,
+        tallyGroup: l.group || 'General Ledger',
+        erpAccountId: matchedAccount?.id || `acc-${l.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+        erpAccountName: l.name,
+        erpAccountCode: matchedAccount?.code || '',
+        erpBudgetHeadName: l.name,
+        confidence: 1.0,
+        matchType: 'exact',
+        status: 'approved',
+        branchId: branches[0]?.id ?? 'main',
+        financialYear: selectedFinancialYear || 'ALL',
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    saveTallyAccountMappings(updated);
+    setMappings(updated);
+    onMappingComplete?.(updated);
+    toast({
+      title: 'Basic 1:1 Mapping Applied',
+      description: `Mapped ${updated.length} Tally ledger(s) directly 1:1 to SGPC Chart of Accounts. All accounts confirmed.`,
+    });
+  }, [importedLedgers, mappings, erpAccounts, branches, selectedFinancialYear, toast, onMappingComplete]);
+
+  // ── Clear All Stored / Mock Mappings ───────────────────────────────────────
+  const handleClearAllMappings = () => {
+    saveTallyAccountMappings([]);
+    setMappings([]);
+    toast({
+      title: 'Mappings Cleared',
+      description: 'All sample and stored ledger mappings have been removed. You have a fresh slate.',
+    });
+  };
+
+  // ── Delete Single Row ─────────────────────────────────────────────────────
+  const handleDeleteRow = (id: string) => {
+    const updated = mappings.filter(m => m.id !== id);
+    saveTallyAccountMappings(updated);
+    setMappings(updated);
+    toast({
+      title: 'Mapping Removed',
+      description: 'The selected ledger mapping has been deleted.',
+    });
+  };
+
+  // ── Update Mapping for a row ──────────────────────────────────────────────
+  const handleUpdateMapping = (id: string, newHeadName: string) => {
+    const account = erpAccounts.find(a => a.id === newHeadName || a.name === newHeadName);
+    const updated = mappings.map(m => {
+      if (m.id !== id) return m;
+      return {
+        ...m,
+        erpAccountId: account?.id || `acc-${newHeadName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+        erpAccountName: account?.name || newHeadName,
+        erpAccountCode: account?.code || '',
+        erpBudgetHeadName: account?.name || newHeadName,
+        status: 'approved' as const,
+        matchType: 'manual' as const,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    saveTallyAccountMappings(updated);
+    setMappings(updated);
+    toast({ title: 'Mapping Updated', description: `Mapped to ${account?.name || newHeadName}.` });
+  };
+
+  // ── Approve All Exact (for approval matrix) ────────────────────────────────
   const handleApproveAllExact = useCallback(() => {
     const updated = mappings.map((m) =>
-      m.matchType === 'exact' && m.status === 'pending_review'
+      m.status === 'pending_review'
         ? { ...m, status: 'approved' as const, approvedBy: 'admin', approvedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
         : m
     );
     saveTallyAccountMappings(updated);
     setMappings(updated);
-    toast({ title: 'Batch Approved', description: 'All exact matches approved.' });
+    toast({ title: 'Batch Approved', description: 'All pending ledger mappings approved.' });
   }, [mappings, toast]);
 
-  const handleApproveAndCreate = useCallback(
-    (mapping: TallyAccountMapping) => {
-      if (!mapping.proposedNewAccount) return;
-      // Approve the mapping
-      approveTallyAccountMapping(mapping.id, 'admin');
-      setMappings(getStoredTallyAccountMappings());
-      toast({
-        title: 'Account Created & Mapping Approved',
-        description: `New account "${mapping.proposedNewAccount.name}" will be created.`,
-      });
-    },
-    [toast]
-  );
-
-  // ── Summary stats ─────────────────────────────────────────────────────────
-  const stats = useMemo(() => {
-    const approved = mappings.filter((m) => m.status === 'approved' || m.status === 'auto_approved').length;
-    const pending = mappings.filter((m) => m.status === 'pending_review').length;
-    const rejected = mappings.filter((m) => m.status === 'rejected').length;
-    const proposed = mappings.filter((m) => m.matchType === 'proposed_new').length;
-    return { approved, pending, rejected, proposed, total: mappings.length };
-  }, [mappings]);
-
-  // ── Tab config ────────────────────────────────────────────────────────────
+  // ── Tab items ─────────────────────────────────────────────────────────────
   const tabs: { key: TabKey; label: string; icon: React.ReactNode; count?: number }[] = [
-    { key: 'mappings', label: 'Ledger Mappings', icon: <GitMerge className="h-3.5 w-3.5" />, count: mappings.length },
-    { key: 'pending', label: 'Pending Approvals', icon: <AlertTriangle className="h-3.5 w-3.5" />, count: pendingMappings.length },
+    { key: 'basic_mapping', label: 'Basic Ledger Mapping', icon: <GitMerge className="h-3.5 w-3.5" />, count: mappings.length },
+    { key: 'approval_matrix', label: 'Approval Matrix (Advanced)', icon: <AlertTriangle className="h-3.5 w-3.5" />, count: pendingMappings.length },
     { key: 'reconciliation', label: 'Reconciliation Status', icon: <Shield className="h-3.5 w-3.5" /> },
   ];
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // RENDER
-  // ─────────────────────────────────────────────────────────────────────────
   return (
-    <Card className="rounded-[2.5rem] border shadow-2xl overflow-hidden bg-muted/30 dark:bg-slate-900/60">
+    <Card className="rounded-[2.5rem] border shadow-2xl overflow-hidden bg-white dark:bg-slate-900">
+      {/* Hidden File Input for Basic Mapping Import */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleImportFile}
+        accept=".xlsx,.xls,.csv,.xml"
+        className="hidden"
+      />
+
       {/* ── Header ── */}
-      <CardHeader className="bg-slate-50 dark:bg-slate-950/50 border-b p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <CardHeader className="bg-slate-50 dark:bg-slate-950/50 border-b p-6 sm:p-7">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <Layers className="h-5 w-5" />
+              <div className="p-2.5 rounded-2xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+                <GitMerge className="h-6 w-6" />
               </div>
-              <CardTitle className="text-lg font-black text-slate-900 dark:text-slate-100">
-                Tally Account Identity Centre
-              </CardTitle>
+              <div>
+                <CardTitle className="text-xl font-black text-slate-900 dark:text-slate-100">
+                  Basic Ledger Mapping &amp; Chart of Accounts Linker
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-600 dark:text-slate-400">
+                  Direct 1:1 Tally Ledger mapping to SGPC Budget Heads. Import your mapping directly from Excel, CSV, or Tally XML without approval bottlenecks.
+                </CardDescription>
+              </div>
             </div>
-            <CardDescription className="text-xs">
-              Intelligent 6-step Tally→ERP ledger mapping, approval workflow and reconciliation for SGPC Ledger.
-            </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Top Action Bar */}
+          <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
-              disabled={isAutoMapping}
-              onClick={handleAutoMapAll}
-              className="rounded-xl font-bold text-xs bg-primary hover:bg-primary/90 text-white gap-1.5"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isImportingFile}
+              className="rounded-xl font-black text-xs bg-orange-600 hover:bg-orange-700 text-white gap-1.5 shadow-sm h-9 px-3.5"
             >
-              {isAutoMapping ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-              Auto-Map All
+              <Upload className="h-3.5 w-3.5" />
+              Import Basic Mapping (Excel/CSV/XML)
             </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleApplyBasic1to1}
+              className="rounded-xl font-bold text-xs border-slate-300 hover:bg-slate-100 text-slate-800 dark:text-slate-200 gap-1.5 h-9 px-3.5"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              Auto-Map 1:1 All
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleDownloadTemplate}
+              className="rounded-xl font-bold text-xs border-slate-300 hover:bg-slate-100 text-slate-700 dark:text-slate-300 gap-1.5 h-9 px-3"
+            >
+              <Download className="h-3.5 w-3.5 text-emerald-600" />
+              Download Template
+            </Button>
+
+            {mappings.length > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleClearAllMappings}
+                className="rounded-xl font-bold text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 gap-1 h-9 px-2.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear All
+              </Button>
+            )}
           </div>
         </div>
 
-        {/* Summary Stat Chips */}
-        <div className="mt-4 flex flex-wrap gap-2 text-xs">
-          <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950 dark:text-emerald-300 font-bold">
-            <CheckCircle2 className="mr-1 h-3 w-3" /> {stats.approved} Approved
+        {/* Summary Stat Badges */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+          <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950 font-bold px-3 py-1">
+            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {mappings.length} Total Ledgers Mapped
           </Badge>
-          <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950 dark:text-amber-300 font-bold">
-            <AlertTriangle className="mr-1 h-3 w-3" /> {stats.pending} Pending
+          <Badge variant="outline" className="border-indigo-300 text-indigo-700 bg-indigo-50 dark:bg-indigo-950 font-bold px-3 py-1">
+            <Check className="mr-1.5 h-3.5 w-3.5" /> Direct 1:1 Mapping Mode
           </Badge>
-          <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950 dark:text-blue-300 font-bold">
-            <Sparkles className="mr-1 h-3 w-3" /> {stats.proposed} Proposed New
-          </Badge>
-          <Badge variant="outline" className="border-rose-300 text-rose-700 bg-rose-50 dark:bg-rose-950 dark:text-rose-300 font-bold">
-            <XCircle className="mr-1 h-3 w-3" /> {stats.rejected} Rejected
-          </Badge>
+          {pendingMappings.length > 0 && (
+            <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950 font-bold px-3 py-1">
+              <AlertTriangle className="mr-1.5 h-3.5 w-3.5" /> {pendingMappings.length} Pending Review
+            </Badge>
+          )}
         </div>
 
-        {/* Tab Bar */}
+        {/* Tab Switcher */}
         <div className="mt-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">
           {tabs.map((t) => (
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-t-xl transition-colors border-b-2 ${
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-colors border-b-2 ${
                 activeTab === t.key
-                  ? 'border-primary text-primary bg-primary/5'
+                  ? 'border-orange-600 text-orange-600 bg-orange-50/50 dark:bg-orange-950/20'
                   : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
@@ -339,133 +523,126 @@ export function TallyAccountIdentityCentre({
 
       <CardContent className="p-0">
         {/* ══════════════════════════════════════════════════════════════════
-            TAB 1: LEDGER MAPPINGS
+            TAB 1: BASIC LEDGER MAPPING (Standard & Simple)
         ══════════════════════════════════════════════════════════════════ */}
-        {activeTab === 'mappings' && (
-          <>
-            {/* Filter Bar */}
-            <div className="flex flex-wrap items-center gap-3 px-6 py-3 border-b bg-slate-50/50 dark:bg-slate-900/30">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-8 w-44 text-xs rounded-xl">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="auto_approved">Auto-Approved</SelectItem>
-                  <SelectItem value="approved">Approved</SelectItem>
-                  <SelectItem value="pending_review">Pending Review</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                  <SelectItem value="proposed_new">Proposed New</SelectItem>
-                </SelectContent>
-              </Select>
+        {activeTab === 'basic_mapping' && (
+          <div className="space-y-0">
+            {/* Search & Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-b bg-slate-50/60 dark:bg-slate-900/40">
+              <div className="relative flex-1 min-w-[240px] max-w-md">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Tally Ledger or Mapped Head..."
+                  className="pl-9 h-9 text-xs rounded-xl border-slate-200 bg-white dark:bg-slate-900"
+                />
+              </div>
 
-              {availableFYs.length > 0 && (
-                <Select value={fyFilter} onValueChange={setFyFilter}>
-                  <SelectTrigger className="h-8 w-44 text-xs rounded-xl">
-                    <SelectValue placeholder="Financial Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Years</SelectItem>
-                    {availableFYs.map((fy) => (
-                      <SelectItem key={fy} value={fy}>{fy}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-
-              <span className="ml-auto text-[10px] text-muted-foreground font-medium">
-                {filteredMappings.length} of {mappings.length} ledgers
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-500">
+                  Showing {filteredMappings.length} of {mappings.length} Ledgers
+                </span>
+              </div>
             </div>
 
             {filteredMappings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-                <GitMerge className="h-10 w-10 opacity-20" />
-                <p className="text-sm font-medium">No ledger mappings found.</p>
-                <p className="text-xs opacity-70">Click "Auto-Map All" to start mapping imported Tally ledgers.</p>
+              <div className="flex flex-col items-center justify-center py-20 px-6 gap-3 text-center">
+                <div className="h-16 w-16 rounded-3xl bg-orange-50 dark:bg-orange-950/50 flex items-center justify-center text-orange-600 mb-2 shadow-inner">
+                  <FileSpreadsheet className="h-8 w-8" />
+                </div>
+                <h4 className="text-base font-black text-slate-900 dark:text-slate-100">
+                  {mappings.length === 0 ? 'No Ledger Mappings Configured Yet' : 'No Mappings Matched Search'}
+                </h4>
+                <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+                  {mappings.length === 0 
+                    ? 'Import your Tally ledger mapping directly using an Excel (.xlsx, .csv) or Tally XML export file, or download our template.'
+                    : 'Try clearing your search query to see all configured ledger mappings.'}
+                </p>
+                {mappings.length === 0 && (
+                  <div className="flex items-center gap-2 mt-3">
+                    <Button
+                      onClick={() => fileInputRef.current?.click()}
+                      className="rounded-xl font-black text-xs bg-orange-600 hover:bg-orange-700 text-white gap-1.5 h-9 px-4"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Import Basic Mapping File
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleDownloadTemplate}
+                      className="rounded-xl font-bold text-xs gap-1.5 h-9 px-4"
+                    >
+                      <Download className="h-3.5 w-3.5 text-emerald-600" />
+                      Download Excel Template
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-slate-400">
-                      <th className="p-3.5 pl-6">Tally Ledger</th>
-                      <th className="p-3.5 text-center w-6"></th>
-                      <th className="p-3.5">ERP Budget Head</th>
-                      <th className="p-3.5">Confidence</th>
+                      <th className="p-3.5 pl-6 w-12">#</th>
+                      <th className="p-3.5">Tally Ledger Name</th>
+                      <th className="p-3.5">Tally Group</th>
+                      <th className="p-3.5 text-center w-8"></th>
+                      <th className="p-3.5">Mapped SGPC Budget Head / Account</th>
                       <th className="p-3.5">Status</th>
-                      <th className="p-3.5 pr-6 text-right">Actions</th>
+                      <th className="p-3.5 pr-6 text-right w-28">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredMappings.map((m) => (
-                      <tr key={m.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                        <td className="p-3.5 pl-6">
-                          <p className="font-bold text-slate-900 dark:text-slate-100">{m.tallyLedgerName}</p>
-                          {m.tallyGroup && (
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{m.tallyGroup}</p>
-                          )}
-                        </td>
-                        <td className="p-3.5 text-center text-muted-foreground">
-                          <ArrowRight className="h-3.5 w-3.5 inline" />
+                    {filteredMappings.map((m, idx) => (
+                      <tr key={m.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="p-3.5 pl-6 font-mono text-slate-400 font-bold">{idx + 1}</td>
+                        <td className="p-3.5 font-bold text-slate-900 dark:text-slate-100">
+                          {m.tallyLedgerName}
                         </td>
                         <td className="p-3.5">
-                          <p className="font-bold text-slate-900 dark:text-slate-100">
-                            {getDisplayName(m.tallyLedgerName, m.erpBudgetHeadName, m.erpAccountName)}
-                          </p>
-                          {m.erpAccountCode && (
-                            <p className="text-[10px] font-mono text-muted-foreground mt-0.5">{m.erpAccountCode}</p>
-                          )}
+                          <Badge variant="outline" className="text-[10px] font-medium border-slate-200 text-slate-600 bg-slate-50">
+                            {m.tallyGroup || 'General Ledger'}
+                          </Badge>
+                        </td>
+                        <td className="p-3.5 text-center text-slate-400">
+                          <ArrowRight className="h-3.5 w-3.5 inline text-orange-500" />
                         </td>
                         <td className="p-3.5">
-                          <ConfidencePill value={m.confidence} />
+                          <Select
+                            value={m.erpAccountId || m.erpAccountName}
+                            onValueChange={(val) => handleUpdateMapping(m.id, val)}
+                          >
+                            <SelectTrigger className="h-8 max-w-xs text-xs font-bold rounded-xl border-slate-200 bg-white dark:bg-slate-900">
+                              <SelectValue placeholder="Select SGPC Head" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                              <SelectItem value={m.tallyLedgerName} className="text-xs font-bold text-orange-600">
+                                Exact 1:1: {m.tallyLedgerName}
+                              </SelectItem>
+                              {erpAccounts.map((acc) => (
+                                <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                                  {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </td>
                         <td className="p-3.5">
-                          <StatusBadge status={m.matchType === 'proposed_new' ? 'proposed_new' : m.status} />
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
+                            <CheckCircle2 className="h-3 w-3" /> Active (Mapped)
+                          </span>
                         </td>
-                        <td className="p-3.5 pr-6">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            {(m.status === 'pending_review') && (
-                              <Button
-                                size="sm"
-                                className="h-6 px-2 text-[10px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                onClick={() => handleApprove(m.id)}
-                              >
-                                Approve
-                              </Button>
-                            )}
-
-                            {/* Change Mapping dropdown */}
-                            <Select
-                              value={remapTarget[m.id] ?? ''}
-                              onValueChange={(val) => {
-                                setRemapTarget((prev) => ({ ...prev, [m.id]: val }));
-                                handleRemap(m, val);
-                              }}
-                            >
-                              <SelectTrigger className="h-6 w-32 text-[10px] rounded-lg">
-                                <SelectValue placeholder="Change Map" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {erpAccounts.map((acc) => (
-                                  <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                                    {acc.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-
-                            {m.status !== 'rejected' && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 px-2 text-[10px] rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-bold"
-                                onClick={() => handleReject(m.id)}
-                              >
-                                Reject
-                              </Button>
-                            )}
-                          </div>
+                        <td className="p-3.5 pr-6 text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDeleteRow(m.id)}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                            title="Remove mapping"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -473,147 +650,86 @@ export function TallyAccountIdentityCentre({
                 </table>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {/* ══════════════════════════════════════════════════════════════════
-            TAB 2: PENDING APPROVALS
+            TAB 2: APPROVAL MATRIX (Advanced Mode)
         ══════════════════════════════════════════════════════════════════ */}
-        {activeTab === 'pending' && (
+        {activeTab === 'approval_matrix' && (
           <div className="p-6 space-y-4">
-            {/* Batch button */}
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                {pendingMappings.length} ledger(s) need your review
-              </p>
-              <Button
-                size="sm"
-                className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-                onClick={handleApproveAllExact}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Approve All Exact Matches
-              </Button>
+            <div className="flex items-center justify-between pb-2 border-b">
+              <div>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {pendingMappings.length} Ledger(s) in Pending Review
+                </p>
+                <p className="text-xs text-slate-500">
+                  Optionally review confidence scores and match classifications.
+                </p>
+              </div>
+              {pendingMappings.length > 0 && (
+                <Button
+                  size="sm"
+                  className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  onClick={handleApproveAllExact}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Approve All Pending
+                </Button>
+              )}
             </div>
 
             {pendingMappings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-                <CheckCircle2 className="h-10 w-10 opacity-20" />
-                <p className="text-sm font-medium">No pending approvals. You're all caught up!</p>
+              <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
+                <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">All Ledgers Confirmed &amp; Approved</p>
+                <p className="text-xs text-slate-500">No ledgers require approval. All mappings are active in basic 1:1 mode.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {pendingMappings.map((m) => {
-                  const isProposed = m.matchType === 'proposed_new';
-                  return (
-                    <Card
-                      key={m.id}
-                      className={`rounded-2xl border shadow-sm ${isProposed ? 'border-blue-200 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20' : 'border-amber-200 bg-amber-50/40 dark:border-amber-800 dark:bg-amber-950/20'}`}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-                          {/* Info */}
-                          <div className="flex-1 space-y-1.5">
-                            <div className="flex items-center gap-2">
-                              <StatusBadge status={isProposed ? 'proposed_new' : m.status} />
-                              <ConfidencePill value={m.confidence} />
-                              <span className="text-[9px] uppercase font-bold text-muted-foreground">{m.matchType}</span>
-                            </div>
-                            <p className="font-black text-slate-900 dark:text-slate-100 text-sm">
-                              {m.tallyLedgerName}
-                              <ArrowRight className="inline h-3.5 w-3.5 mx-1.5 text-muted-foreground" />
-                              <span className="text-primary">
-                                {getDisplayName(m.tallyLedgerName, m.erpBudgetHeadName, m.erpAccountName)}
-                              </span>
-                            </p>
-                            {m.tallyGroup && (
-                              <p className="text-[10px] text-muted-foreground">Tally Group: {m.tallyGroup}</p>
-                            )}
-
-                            {/* Proposed New Account Detail */}
-                            {isProposed && m.proposedNewAccount && (
-                              <div className="mt-2 p-3 rounded-xl bg-blue-100/60 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 space-y-1">
-                                <p className="text-[10px] uppercase font-black text-blue-700 dark:text-blue-300">
-                                  Proposed New Account
-                                </p>
-                                <p className="font-bold text-blue-900 dark:text-blue-100 text-xs">
-                                  {m.proposedNewAccount.name}
-                                </p>
-                                <div className="flex gap-2 text-[10px] text-blue-700 dark:text-blue-300">
-                                  <span>Category: <strong>{m.proposedNewAccount.category}</strong></span>
-                                  <span>·</span>
-                                  <span>Code: <strong className="font-mono">{m.proposedNewAccount.suggestedCode}</strong></span>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Actions */}
-                          <div className="flex flex-col gap-2 min-w-[180px]">
-                            {isProposed ? (
-                              <>
-                                <Button
-                                  size="sm"
-                                  className="rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white w-full"
-                                  onClick={() => handleApproveAndCreate(m)}
-                                >
-                                  <Sparkles className="h-3.5 w-3.5 mr-1" />
-                                  Approve &amp; Create Account
-                                </Button>
-                                <Select
-                                  onValueChange={(val) => handleRemap(m, val)}
-                                >
-                                  <SelectTrigger className="h-8 text-xs rounded-xl w-full">
-                                    <SelectValue placeholder="Map to Existing Instead" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {erpAccounts.map((acc) => (
-                                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                                        {acc.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </>
-                            ) : (
-                              <>
-                                <Button
-                                  size="sm"
-                                  className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white w-full"
-                                  onClick={() => handleApprove(m.id)}
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                                  Approve
-                                </Button>
-                                <Select onValueChange={(val) => handleRemap(m, val)}>
-                                  <SelectTrigger className="h-8 text-xs rounded-xl w-full">
-                                    <SelectValue placeholder="Remap →" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {erpAccounts.map((acc) => (
-                                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                                        {acc.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="rounded-xl font-bold text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 w-full"
-                              onClick={() => handleReject(m.id)}
-                            >
-                              <XCircle className="h-3.5 w-3.5 mr-1" />
-                              Reject
-                            </Button>
-                          </div>
+                {pendingMappings.map((m) => (
+                  <Card key={m.id} className="rounded-2xl border border-amber-200 bg-amber-50/30 p-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <StatusBadge status={m.status} />
+                          <ConfidencePill value={m.confidence} />
                         </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                        <p className="text-sm font-black text-slate-900">
+                          {m.tallyLedgerName} <ArrowRight className="inline h-3.5 w-3.5 text-slate-400 mx-1" />
+                          <span className="text-orange-600">{m.erpAccountName || m.tallyLedgerName}</span>
+                        </p>
+                        {m.tallyGroup && (
+                          <p className="text-[10px] text-slate-500 mt-0.5">Tally Group: {m.tallyGroup}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            approveTallyAccountMapping(m.id, 'admin');
+                            setMappings(getStoredTallyAccountMappings());
+                            toast({ title: 'Approved', description: `${m.tallyLedgerName} approved.` });
+                          }}
+                          className="h-8 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            rejectTallyAccountMapping(m.id);
+                            setMappings(getStoredTallyAccountMappings());
+                          }}
+                          className="h-8 rounded-xl font-bold text-xs text-rose-600 hover:bg-rose-50"
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
               </div>
             )}
           </div>
@@ -624,122 +740,31 @@ export function TallyAccountIdentityCentre({
         ══════════════════════════════════════════════════════════════════ */}
         {activeTab === 'reconciliation' && (
           <div className="p-6 space-y-6">
-            {/* Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {[
-                { label: 'Matched', value: reconcRows.matched.length, color: 'emerald', icon: <CheckCircle2 className="h-4 w-4" /> },
-                { label: 'Tally-Only', value: reconcRows.tallyOnly.length, color: 'amber', icon: <AlertTriangle className="h-4 w-4" /> },
-                { label: 'ERP-Only', value: reconcRows.erpOnly.length, color: 'blue', icon: <Shield className="h-4 w-4" /> },
-                { label: 'Total Imported', value: mappings.length, color: 'slate', icon: <Layers className="h-4 w-4" /> },
-              ].map((s) => (
-                <Card key={s.label} className="rounded-2xl border shadow-sm bg-white dark:bg-slate-900">
-                  <CardContent className="p-4">
-                    <div className={`flex items-center gap-2 text-${s.color}-600 dark:text-${s.color}-400 mb-1`}>
-                      {s.icon}
-                      <span className="text-[10px] uppercase font-black">{s.label}</span>
-                    </div>
-                    <p className="text-2xl font-black text-slate-900 dark:text-slate-100">{s.value}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            {/* Filter Buttons */}
-            <div className="flex gap-2">
-              {(['all', 'matched', 'unmatched'] as const).map((f) => (
-                <Button
-                  key={f}
-                  size="sm"
-                  variant={reconcFilter === f ? 'default' : 'outline'}
-                  className="rounded-xl text-xs font-bold capitalize"
-                  onClick={() => setReconcFilter(f)}
-                >
-                  {f === 'all' ? 'Show All' : f === 'matched' ? 'Matched' : 'Unmatched'}
-                </Button>
-              ))}
-            </div>
-
-            {/* Reconciliation Table */}
-            <div className="overflow-x-auto rounded-2xl border">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-slate-400">
-                    <th className="p-3.5 pl-6">Date</th>
-                    <th className="p-3.5">Tally Ledger</th>
-                    <th className="p-3.5 text-right">Amount</th>
-                    <th className="p-3.5">Status</th>
-                    <th className="p-3.5">ERP Account</th>
-                    <th className="p-3.5 pr-6 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {mappings
-                    .filter((m) => {
-                      if (reconcFilter === 'matched') return m.status === 'approved' || m.status === 'auto_approved';
-                      if (reconcFilter === 'unmatched') return m.status === 'pending_review' || m.matchType === 'proposed_new';
-                      return true;
-                    })
-                    .map((m) => {
-                      const isMatched = m.status === 'approved' || m.status === 'auto_approved';
-                      return (
-                        <tr key={m.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                          <td className="p-3.5 pl-6 font-mono text-muted-foreground">
-                            {m.updatedAt ? new Date(m.updatedAt).toLocaleDateString('en-IN') : '—'}
-                          </td>
-                          <td className="p-3.5 font-bold text-slate-900 dark:text-slate-100">
-                            {m.tallyLedgerName}
-                          </td>
-                          <td className="p-3.5 text-right font-mono text-slate-700 dark:text-slate-300">—</td>
-                          <td className="p-3.5">
-                            {isMatched ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
-                                <CheckCircle2 className="h-3 w-3" /> Matched
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 uppercase">
-                                <AlertTriangle className="h-3 w-3" /> Pending
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5 text-slate-700 dark:text-slate-300">
-                            {getDisplayName(m.tallyLedgerName, m.erpBudgetHeadName, m.erpAccountName)}
-                          </td>
-                          <td className="p-3.5 pr-6 text-right">
-                            {!isMatched && (
-                              <Button
-                                size="sm"
-                                className="h-6 px-2 text-[10px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                onClick={() => handleApprove(m.id)}
-                              >
-                                Approve
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-
-              {mappings.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-                  <RefreshCw className="h-10 w-10 opacity-20" />
-                  <p className="text-sm font-medium">No reconciliation data yet.</p>
-                  <p className="text-xs opacity-70">Run Auto-Map to generate ledger entries.</p>
-                </div>
-              )}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <Card className="rounded-2xl border shadow-sm p-4 bg-emerald-50/50 border-emerald-200">
+                <span className="text-[10px] font-black uppercase text-emerald-800">Total Active Mappings</span>
+                <p className="text-2xl font-black text-emerald-950 mt-1">{mappings.length}</p>
+              </Card>
+              <Card className="rounded-2xl border shadow-sm p-4 bg-orange-50/50 border-orange-200">
+                <span className="text-[10px] font-black uppercase text-orange-800">Financial Year</span>
+                <p className="text-xl font-black text-orange-950 mt-1">{selectedFinancialYear || 'ALL'}</p>
+              </Card>
+              <Card className="rounded-2xl border shadow-sm p-4 bg-slate-50/80 border-slate-200">
+                <span className="text-[10px] font-black uppercase text-slate-600">Mapping Architecture</span>
+                <p className="text-sm font-black text-slate-800 mt-1">Direct 1:1 SGPC Sync</p>
+              </Card>
             </div>
           </div>
         )}
       </CardContent>
 
       {/* ── Footer ── */}
-      <CardFooter className="bg-slate-50 dark:bg-slate-950/50 border-t px-6 py-3 flex items-center justify-between">
-        <p className="text-[10px] text-muted-foreground">
-          Financial Year: <strong>{selectedFinancialYear}</strong>
+      <CardFooter className="bg-slate-50 dark:bg-slate-950/50 border-t px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <p className="text-[11px] text-slate-500 font-medium">
+          Financial Year: <strong className="text-slate-800 dark:text-slate-200">{selectedFinancialYear || 'ALL'}</strong>
         </p>
-        <p className="text-[10px] text-muted-foreground">
-          {stats.total} total ledger mappings · {stats.approved} auto-confirmed
+        <p className="text-[11px] text-slate-500 font-medium">
+          {mappings.length} basic ledger mapping(s) configured · Direct 1:1 Import Active
         </p>
       </CardFooter>
     </Card>
