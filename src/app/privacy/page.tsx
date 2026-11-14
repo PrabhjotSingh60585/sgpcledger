@@ -114,6 +114,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="p-4 bg-slate-100 dark:bg-slate-800/60 rounded-2xl text-xs space-y-1">
               <div><strong>Institution:</strong> Shiromani Gurdwara Parbandhak Committee (SGPC)</div>
+              <div><strong>Official Domain:</strong> <a href="https://sgpcledger.org" className="text-primary hover:underline font-semibold">https://sgpcledger.org</a></div>
               <div><strong>Headquarters:</strong> Teja Singh Samundri Hall, Sri Amritsar, Punjab, India</div>
               <div><strong>Technical Contact:</strong> prabhjotsinghmusic@gmail.com</div>
             </div>
