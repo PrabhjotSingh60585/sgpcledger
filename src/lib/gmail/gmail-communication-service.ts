@@ -270,21 +270,38 @@ export async function getGmailMessageDetails(
     const headers = msgRes.data.payload?.headers || [];
     const getHeader = (name: string) => headers.find(h => h.name?.toLowerCase() === name.toLowerCase())?.value || '';
 
-    // Extract body from parts
+    // Extract body and attachments from parts
     let bodyHtml = '';
-    const extractBody = (part: any) => {
+    const attachments: Array<{
+      filename: string;
+      mimeType: string;
+      size: number;
+      attachmentId?: string;
+    }> = [];
+
+    const extractBodyAndAttachments = (part: any) => {
       if (part.mimeType === 'text/html' && part.body?.data) {
         bodyHtml = Buffer.from(part.body.data, 'base64').toString('utf-8');
       } else if (part.mimeType === 'text/plain' && part.body?.data && !bodyHtml) {
         bodyHtml = `<pre style="white-space: pre-wrap; font-family: inherit;">${Buffer.from(part.body.data, 'base64').toString('utf-8')}</pre>`;
       }
+
+      if (part.filename && part.filename.trim()) {
+        attachments.push({
+          filename: part.filename,
+          mimeType: part.mimeType || 'application/octet-stream',
+          size: part.body?.size || 0,
+          attachmentId: part.body?.attachmentId,
+        });
+      }
+
       if (part.parts) {
-        for (const sub of part.parts) extractBody(sub);
+        for (const sub of part.parts) extractBodyAndAttachments(sub);
       }
     };
 
     if (msgRes.data.payload) {
-      extractBody(msgRes.data.payload);
+      extractBodyAndAttachments(msgRes.data.payload);
     }
 
     const item: GmailMessageItem = {
@@ -298,7 +315,8 @@ export async function getGmailMessageDetails(
       labels: msgRes.data.labelIds || [],
       labelIds: msgRes.data.labelIds || [],
       isRead: !(msgRes.data.labelIds || []).includes('UNREAD'),
-      hasAttachments: (msgRes.data.payload?.parts || []).some(p => Boolean(p.filename)),
+      hasAttachments: attachments.length > 0,
+      attachments,
     };
 
     return {

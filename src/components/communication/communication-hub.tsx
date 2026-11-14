@@ -65,6 +65,7 @@ import { ComposeEmailDialog } from '@/components/communication/compose-email-dia
 import { UnifiedCommunicationTimeline, UnifiedTimelineItem } from '@/components/communication/unified-communication-timeline';
 import { CommunicationReportsHub } from '@/components/communication/communication-reports-hub';
 import { ArchivedEmailsHub } from '@/components/communication/archived-emails-hub';
+import { EmailAttachmentDesk } from '@/components/communication/email-attachment-desk';
 
 export type CommunicationTab =
   | 'overview'
@@ -72,19 +73,20 @@ export type CommunicationTab =
   | 'feedback'
   | 'surveys'
   | 'permissions_duties'
-  | 'dispatch'
-  | 'gmail_inbox'
-  | 'gmail_settings'
+  | 'email_attachments'
   | 'email_integration'
   | 'reports'
-  | 'archived_emails';
+  | 'archived_emails'
+  | 'dispatch'
+  | 'gmail_inbox'
+  | 'gmail_settings';
 
 const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration', 'reports', 'archived_emails',
+  'overview', 'messages', 'feedback', 'surveys', 'permissions_duties', 'email_attachments', 'email_integration', 'reports', 'archived_emails',
 ];
 
 function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
-  if (tab === 'gmail_inbox' || tab === 'gmail_settings') return 'email_integration';
+  if (tab === 'gmail_inbox' || tab === 'gmail_settings' || tab === 'dispatch') return 'email_attachments';
   return tab && COMMUNICATION_TABS.includes(tab) ? tab : null;
 }
 
@@ -360,21 +362,22 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               {isPunjabi ? 'ਈਮੇਲ ਲਿਖੋ' : 'Compose Email'}
             </Button>
             <Button
-              onClick={() => setCreateDispatchOpen(true)}
-              size="sm"
-              className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ / ਡਿਸਪੈਚ' : 'New Dispatch'}
-            </Button>
-            <Button
-              onClick={() => handleTabChange('dispatch')}
+              onClick={() => handleTabChange('email_attachments')}
               variant="outline"
               size="sm"
               className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
             >
-              <Inbox className="w-3.5 h-3.5 text-amber-400" />
-              {isPunjabi ? 'ਦਰਜ ਡਾਕ' : 'Received DAK'}
+              <Paperclip className="w-3.5 h-3.5 text-sky-400" />
+              {isPunjabi ? 'ਈਮੇਲ ਤੇ ਫਾਈਲਾਂ' : 'Email Attachments Desk'}
+            </Button>
+            <Button
+              onClick={() => handleTabChange('archived_emails')}
+              variant="outline"
+              size="sm"
+              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
+            >
+              <FolderArchive className="w-3.5 h-3.5 text-amber-400" />
+              {isPunjabi ? 'ਸ਼੍ਰੇਣੀਬੱਧ ਆਰਕਾਈਵ' : 'Archived Folders'}
             </Button>
             <Button
               onClick={() => handleTabChange('messages')}
@@ -392,7 +395,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
             >
               <BarChart3 className="w-3.5 h-3.5 text-purple-400" />
-              {isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports & Registers'}
+              {isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports'}
             </Button>
           </div>
         </div>
@@ -573,18 +576,18 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             <span>{isPunjabi ? 'ਸੁਨੇਹੇ ਅਤੇ ਪ੍ਰਸਾਰਣ' : 'SMS & WhatsApp'}</span>
           </button>
 
-          {/* Tab 3: DAK & Dispatch */}
+          {/* Tab 3: Email & Attachments Desk (Replaces external Gmail & Dispatch button) */}
           <button
-            onClick={() => handleTabChange('dispatch')}
+            onClick={() => handleTabChange('email_attachments')}
             className={cn(
               'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
-              activeTab === 'dispatch'
-                ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 shadow-md'
+              activeTab === 'email_attachments'
+                ? 'bg-sky-700 text-white shadow-md shadow-sky-700/20'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
             )}
           >
-            <Inbox className="w-4 h-4" />
-            <span>{isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch'}</span>
+            <Paperclip className="w-4 h-4 text-sky-400" />
+            <span>{isPunjabi ? 'ਈਮੇਲ ਤੇ ਫਾਈਲ ਅਟੈਚਮੈਂਟ' : 'Email & Attachments Desk'}</span>
           </button>
 
 
@@ -832,13 +835,10 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               if (item.type === 'duty') {
                 setSelectedDutyDispatch(item.raw);
                 setHoDutyDialogOpen(true);
-              } else if (item.type === 'dispatch') {
-                setSelectedPrintDispatch(item.raw);
-                setPrintSlipOpen(true);
-              } else if (item.type === 'dak') {
-                handleTabChange('dispatch');
+              } else if (item.type === 'dispatch' || item.type === 'dak') {
+                handleTabChange('email_attachments');
               } else if (item.type === 'email') {
-                handleTabChange('email_integration');
+                handleTabChange('email_attachments');
               } else if (item.type === 'grievance') {
                 handleTabChange('feedback');
               }
@@ -1167,13 +1167,11 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         </div>
       )}
 
-      {/* TAB 6: DAK & DISPATCH REGISTER */}
-      {activeTab === 'dispatch' && (
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardContent className="p-4 sm:p-6">
-            <DispatchClient defaultInitialTab="inbox" />
-          </CardContent>
-        </Card>
+      {/* TAB 3: IN-APP EMAIL ATTACHMENT MANAGER & DIRECT DRIVE ARCHIVAL */}
+      {activeTab === 'email_attachments' && (
+        <EmailAttachmentDesk
+          onComposeClick={() => setComposeEmailModalOpen(true)}
+        />
       )}
 
       {/* Gmail settings, mail, banking and Dak share one slide. */}
