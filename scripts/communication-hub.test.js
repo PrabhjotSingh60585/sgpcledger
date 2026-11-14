@@ -20,7 +20,7 @@ test('Unified Communication Hub & Separate Tabs Verification', async (t) => {
   const surveysPageCode = fs.readFileSync(surveysPagePath, 'utf8');
   const sidebarCode = fs.readFileSync(sidebarPath, 'utf8');
 
-  await t.test('1. CommunicationHub component has solid foundation structure with 6 separate tabs', () => {
+  await t.test('1. CommunicationHub component has unified navigation with 7 separate tabs', () => {
     assert.ok(commHubCode.includes("CommunicationTab ="), 'Must define CommunicationTab type');
     assert.ok(commHubCode.includes("'overview'"), 'Must include overview tab');
     assert.ok(commHubCode.includes("'messages'"), 'Must include messages tab');
@@ -60,5 +60,21 @@ test('Unified Communication Hub & Separate Tabs Verification', async (t) => {
     assert.ok(sidebarCode.includes("tab=permissions_duties"), 'Sidebar must have permissions & duties subitem');
     assert.ok(sidebarCode.includes("tab=dispatch"), 'Sidebar must have dispatch subitem');
   });
+  
+  await t.test('6. Communication dashboard exposes a direct compose-email shortcut', () => {
+    assert.ok(commHubCode.includes('Compose Email'), 'Must provide a top-level Compose Email action');
+    assert.ok(commHubCode.includes('openComposeOnMount'), 'Must open the compose dialog directly');
+    assert.ok(commHubCode.includes('setOpenComposeOnMount(true)'), 'Quick action must request composer opening');
+  });
+
+  await t.test('7. Gmail compose form supports CC, BCC and attachments', () => {
+    const gmailHubPath = path.resolve(__dirname, '../src/components/gmail/gmail-communication-hub.tsx');
+    const gmailHubCode = fs.readFileSync(gmailHubPath, 'utf8');
+    assert.ok(gmailHubCode.includes('composeCc'), 'Must support CC recipients');
+    assert.ok(gmailHubCode.includes('composeBcc'), 'Must support BCC recipients');
+    assert.ok(gmailHubCode.includes('composeAttachments'), 'Must support file attachments');
+    assert.ok(gmailHubCode.includes('attachments: composeAttachments'), 'Must send attachments through Gmail API');
+  });
+
 });
 
