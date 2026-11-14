@@ -57,9 +57,11 @@ import { CreateOutwardDispatchDialog } from '@/components/communication/create-o
 import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
 import { EmailIntegrationSlide } from '@/components/gmail/email-integration-slide';
+import { MessagingHub } from '@/components/messaging/messaging-hub';
 
 export type CommunicationTab =
   | 'overview'
+  | 'messages'
   | 'feedback'
   | 'surveys'
   | 'permissions_duties'
@@ -69,7 +71,7 @@ export type CommunicationTab =
   | 'email_integration';
 
 const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration',
+  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration',
 ];
 
 function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
@@ -140,6 +142,9 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
   // Dialog states
   const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
+  const [emailInitialSection, setEmailInitialSection] = React.useState<'connections' | 'inbox' | 'banking' | 'dak'>('connections');
+  const [openComposeOnMount, setOpenComposeOnMount] = React.useState(false);
+  const clearComposeRequest = React.useCallback(() => setOpenComposeOnMount(false), []);
   const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
   const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
   const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
@@ -254,6 +259,14 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             >
               <PlusCircle className="w-3.5 h-3.5" />
               {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ / ਡਾਕ' : 'Issue Order / Dispatch'}
+            </Button>
+            <Button
+              onClick={() => { setEmailInitialSection('inbox'); setOpenComposeOnMount(true); handleTabChange('email_integration'); }}
+              size="sm"
+              className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {isPunjabi ? 'ਈਮੇਲ ਲਿਖੋ' : 'Compose Email'}
             </Button>
             <Button
               onClick={() => handleTabChange('feedback')}
@@ -438,7 +451,21 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             <span>{isPunjabi ? 'ਸੰਖੇਪ ਜਾਇਜ਼ਾ' : 'Overview'}</span>
           </button>
 
-          {/* Tab 2: DAK & Dispatch */}
+          {/* Tab 2: Broadcast Messaging */}
+          <button
+            onClick={() => handleTabChange('messages')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
+              activeTab === 'messages'
+                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/20'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
+            )}
+          >
+            <Send className="w-4 h-4" />
+            <span>{isPunjabi ? 'ਸੁਨੇਹੇ ਅਤੇ ਪ੍ਰਸਾਰਣ' : 'SMS & WhatsApp'}</span>
+          </button>
+
+          {/* Tab 3: DAK & Dispatch */}
           <button
             onClick={() => handleTabChange('dispatch')}
             className={cn(
@@ -964,6 +991,20 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         </div>
       )}
 
+      {/* TAB: BROADCAST MESSAGING */}
+      {activeTab === 'messages' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+            <div>
+              <h2 className="text-sm font-black">SMS, Email & WhatsApp Broadcasts</h2>
+              <p className="text-xs text-muted-foreground">Compose institutional messages, manage templates and monitor the delivery queue.</p>
+            </div>
+            <Badge variant="outline">Branch communication</Badge>
+          </div>
+          <MessagingHub />
+        </div>
+      )}
+
       {/* TAB 6: DAK & DISPATCH REGISTER */}
       {activeTab === 'dispatch' && (
         <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
@@ -975,7 +1016,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
       {/* Gmail settings, mail, banking and Dak share one slide. */}
       {activeTab === 'email_integration' && (
-        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : 'connections'} />
+        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} onComposeRequestHandled={clearComposeRequest} />
       )}
 
       {/* 5. MODALS & DIALOGS */}

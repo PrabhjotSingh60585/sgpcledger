@@ -13,7 +13,7 @@ import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-i
 type IntegrationSection = 'connections' | 'inbox' | 'banking' | 'dak';
 const integrationSections: IntegrationSection[] = ['connections', 'inbox', 'banking', 'dak'];
 
-export function EmailIntegrationSlide({ initialSection = 'connections' }: { initialSection?: IntegrationSection }) {
+export function EmailIntegrationSlide({ initialSection = 'connections', openComposeOnMount = false, onComposeRequestHandled }: { initialSection?: IntegrationSection; openComposeOnMount?: boolean; onComposeRequestHandled?: () => void }) {
   const [activeSection, setActiveSection] = React.useState<IntegrationSection>(initialSection);
   React.useEffect(() => setActiveSection(initialSection), [initialSection]);
   return (
@@ -59,7 +59,7 @@ export function EmailIntegrationSlide({ initialSection = 'connections' }: { init
           <TabsTrigger value="dak" className="gap-2 py-2.5"><FileText className="h-4 w-4"/> Dak Intelligence</TabsTrigger>
         </TabsList>
         <TabsContent value="connections" className="mt-0"><GmailConnectionCentre /></TabsContent>
-        <TabsContent value="inbox" className="mt-0"><GmailCommunicationHub /></TabsContent>
+        <TabsContent value="inbox" className="mt-0"><GmailCommunicationHub autoCompose={openComposeOnMount} onAutoComposeHandled={onComposeRequestHandled} /></TabsContent>
         <TabsContent value="banking" className="mt-0"><BankEmailReconciliationDesk /></TabsContent>
         <TabsContent value="dak" className="mt-0"><GmailDakIntelligenceDesk /></TabsContent>
       </Tabs>
