@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import type { GmailMessageItem, GmailConnectionRecord } from '@/lib/gmail/gmail-types';
 
-export function GmailCommunicationHub({ autoCompose = false }: { autoCompose?: boolean }) {
+export function GmailCommunicationHub({ autoCompose = false, onAutoComposeHandled }: { autoCompose?: boolean; onAutoComposeHandled?: () => void }) {
   const { currentBranchId, currentUserProfile, currentUser } = useData();
   const { toast } = useToast();
 
@@ -49,7 +49,7 @@ export function GmailCommunicationHub({ autoCompose = false }: { autoCompose?: b
 
   // Compose state
   const [isComposeOpen, setIsComposeOpen] = React.useState(false);
-  React.useEffect(() => { if (autoCompose) setIsComposeOpen(true); }, [autoCompose]);
+  React.useEffect(() => { if (autoCompose) { setIsComposeOpen(true); onAutoComposeHandled?.(); } }, [autoCompose, onAutoComposeHandled]);
   const [composeTo, setComposeTo] = React.useState('');
   const [composeCc, setComposeCc] = React.useState('');
   const [composeBcc, setComposeBcc] = React.useState('');
