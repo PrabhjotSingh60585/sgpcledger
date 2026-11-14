@@ -6,7 +6,7 @@ import { useData } from '@/context/data-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
-import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound } from 'lucide-react';
+import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound, Lock, Unlock } from 'lucide-react';
 import { 
   AlertDialog, 
   AlertDialogAction, 
@@ -133,6 +133,8 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
         deletePurchaseOrder(po.id, po.branchId);
     }
 
+    const isLockedByAdmin = po.status === 'Approved' || po.status === 'Paid' || Boolean((po as any).adminApproved) || Boolean((po as any).isLocked);
+
     if (isAdmin) {
         return (
             <div className="text-right flex items-center justify-end gap-2">
@@ -158,6 +160,31 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                             <AlertDialogFooter>
                                 <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
                                 <AlertDialogAction onClick={() => handleReject('Rejected by Admin', 'Rejected during Auditor / Admin review. Please contact the approving authority for details.')} className="rounded-2xl font-black bg-red-600 text-white shadow-lg">Execute Rejection</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+                {isLockedByAdmin ? (
+                    <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-[9px] font-black uppercase text-amber-800 px-3 h-6">
+                        <Lock className="h-3 w-3" /> Locked (Approved)
+                    </Badge>
+                ) : (
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" title="Purge Requisition" className='h-8 w-8 rounded-full text-destructive hover:bg-destructive/10'>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                            <AlertDialogHeader>
+                                <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Purge Requisition?</AlertDialogTitle>
+                                <AlertDialogDescription className="font-medium text-sm text-slate-600 leading-relaxed">
+                                    Permanently erase purchase order "{po.purpose}" ({poNumber}). This record has not been approved and can be cleared from system records.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleDelete} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Confirm Purge</AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
@@ -239,24 +266,38 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
             </div>
         )}
         
-        {(isBranch) && po.status === 'Draft' && (
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className='h-8 w-8 rounded-full text-destructive hover:bg-destructive/10'><Trash2 className="h-4 w-4" /></Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Purge Audit Record?</AlertDialogTitle>
-                        <AlertDialogDescription className="font-medium text-sm text-slate-600 leading-relaxed">
-                            Permanently erase this procurement history. This action is **monitored** and cannot be reversed.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Confirm Purge</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+        {/* Branch Delete Right: Can delete ANY PO till approved by admin. Admin approval locks data. */}
+        {isLockedByAdmin ? (
+            <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-[9px] font-black uppercase text-amber-800 px-2.5 py-1">
+                <Lock className="h-3 w-3" /> Locked
+            </Badge>
+        ) : (
+            (isBranch || canCreatePO || canApprovePO) && (
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            title="Delete Purchase Order" 
+                            className='h-8 w-8 rounded-full text-destructive hover:bg-destructive/10 transition-colors'
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Purge Audit Record?</AlertDialogTitle>
+                            <AlertDialogDescription className="font-medium text-sm text-slate-600 leading-relaxed">
+                                Permanently erase purchase order "{po.purpose}" ({poNumber}). This requisition is not yet approved by admin and can be safely deleted.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDelete} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Confirm Purge</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            )
         )}
       </div>
     );

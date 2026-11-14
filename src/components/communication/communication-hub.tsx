@@ -749,9 +749,6 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           </div>
         )}
       </div>
-          <span className="hidden sm:inline">{isPunjabi ? 'ਤਾਜ਼ਾ ਕਰੋ' : 'Refresh'}</span>
-        </Button>
-      </div>
 
       {/* ─── 4. TAB CONTENTS ────────────────────────────────────────────────────── */}
 

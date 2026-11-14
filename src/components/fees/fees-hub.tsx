@@ -425,8 +425,8 @@ export function FeesHub() {
                 description: hasMappedStudents ? 'Students enrolled and linked to fee structures.' : 'Assign students to class fee structures in bulk.',
                 done: hasMappedStudents,
                 actionLabel: 'Fee Allocation Hub',
-                targetTab: 'allocation',
-                targetSubtab: null
+                targetTab: 'setup',
+                targetSubtab: 'allocation'
             },
             {
                 id: 'gateway',
@@ -451,14 +451,21 @@ export function FeesHub() {
 
     const completedSetupCount = setupChecklistItems.filter(item => item.done).length;
 
+    // Backward compatibility: redirect any legacy or programmatic calls to 'allocation' into setup sub-tab
+    React.useEffect(() => {
+        if (activeTab === 'allocation') {
+            setActiveTab('setup');
+            setConfigTab('allocation');
+        }
+    }, [activeTab]);
+
     const feeTopTabs = [
         { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
         { id: 'setup', label: 'Setup', icon: Settings2, count: null },
         { id: 'collect', label: 'Collect Fee', icon: IndianRupee, count: null },
         { id: 'verification', label: 'Payment Verification', icon: CheckCircle2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
-        { id: 'defaulters', label: 'Defaulters & Demand Notices', icon: AlertTriangle, count: null },
         { id: 'settlement', label: 'Counter Settlement', icon: Coins, count: null },
-        { id: 'allocation', label: 'Fee Allocation', icon: Layers, count: null },
+        { id: 'defaulters', label: 'Defaulters & Demand Notices', icon: AlertTriangle, count: null },
         { id: 'reports', label: 'Reports', icon: ShieldCheck, count: null },
     ];
 
@@ -941,23 +948,26 @@ export function FeesHub() {
                                 <TabsTrigger value="fee_structures" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
                                     1. Fee Structures & Heads
                                 </TabsTrigger>
+                                <TabsTrigger value="allocation" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    2. Fee Allocation & Ingestion
+                                </TabsTrigger>
                                 <TabsTrigger value="online_gateway" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-                                    2. Online Payment Gateway
+                                    3. Online Payment Gateway
                                     {pendingOnlineCount > 0 && <span className="ml-2 bg-white text-orange-600 px-1.5 py-0.5 rounded-md">{pendingOnlineCount}</span>}
                                 </TabsTrigger>
                                 <TabsTrigger value="receipt_designer" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-                                    3. Receipt Designer
+                                    4. Receipt Designer
                                 </TabsTrigger>
                                 <TabsTrigger value="fine_configuration" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-                                    4. Fine Configuration
+                                    5. Fine Configuration
                                 </TabsTrigger>
                                 <TabsTrigger value="adjustments" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-                                    5. Waivers & Adjustments
+                                    6. Waivers & Adjustments
                                 </TabsTrigger>
                             </TabsList>
                         </div>
 
-                        {/* 2. Fee Structures */}
+                        {/* 1. Fee Structures */}
                         <TabsContent value="fee_structures" className="m-0 focus-visible:ring-0">
                             <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
                                 <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
@@ -1017,6 +1027,71 @@ export function FeesHub() {
                             </Card>
                         </TabsContent>
 
+                        {/* 2. Fee Allocation & Bulk Ingestion */}
+                        <TabsContent value="allocation" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-300">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
+                                <div>
+                                    <div className="flex items-center gap-2 text-violet-600 font-black uppercase tracking-wider text-[11px] mb-1">
+                                        <Layers className="h-4 w-4" /> Setup Sub-Module: Fee Assignment & Bulk Allocation
+                                    </div>
+                                    <h2 className="text-xl font-black tracking-tight text-slate-900">Fee Assignment & Ingestion Hub</h2>
+                                    <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+                                        Assign standardized fee structures to students, import past collections, and prepare student ledgers prior to daily counter collection.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {/* Bulk Fee & Concession Allocation Card */}
+                                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8 flex flex-col justify-between">
+                                    <div>
+                                        <div className="flex items-start gap-4">
+                                            <div className="h-14 w-14 rounded-2xl bg-violet-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-violet-200">
+                                                <Layers className="h-7 w-7" />
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 bg-violet-50 px-2.5 py-1 rounded-md">Automated Bulk Allocation</span>
+                                                <h3 className="text-xl font-black tracking-tight text-slate-900 mt-2">Bulk Fee & Concession Allocation Hub</h3>
+                                                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                                                    Assign standardized fee structures, apply automatic scholarships/concessions, and configure transport fee schedules across entire classes or grades in one click.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <Button
+                                        onClick={() => setOpenAction('allocation')}
+                                        className="mt-6 h-12 rounded-2xl bg-violet-600 hover:bg-violet-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-violet-200 w-full sm:w-auto self-start"
+                                    >
+                                        Launch Allocation Wizard <ArrowRight className="h-4 w-4 ml-2" />
+                                    </Button>
+                                </Card>
+
+                                {/* Upload Fee Collections Excel Card */}
+                                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8 flex flex-col justify-between">
+                                    <div>
+                                        <div className="flex items-start gap-4">
+                                            <div className="h-14 w-14 rounded-2xl bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-emerald-200">
+                                                <FileSpreadsheet className="h-7 w-7" />
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Excel / CSV Batch Ingestion</span>
+                                                <h3 className="text-xl font-black tracking-tight text-slate-900 mt-2">Upload Fee Collections from Spreadsheet</h3>
+                                                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                                                    Bulk ingest offline fee transactions, previous bank statements, or opening balances directly into student ledgers without manual receipt entry.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <Button
+                                        onClick={() => setOpenAction('collection-import')}
+                                        className="mt-6 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-emerald-200 w-full sm:w-auto self-start"
+                                    >
+                                        Upload Collection File <ArrowRight className="h-4 w-4 ml-2" />
+                                    </Button>
+                                </Card>
+                            </div>
+                        </TabsContent>
+
                         {/* 3. Online Gateway Configuration */}
                         <TabsContent value="online_gateway" className="m-0 focus-visible:ring-0">
                             <OnlinePaymentPortal view="setup" onNavigateToVerification={() => setActiveTab('verification')} />
@@ -1027,81 +1102,16 @@ export function FeesHub() {
                             <ReceiptDesigner />
                         </TabsContent>
 
-                        {/* Fine policy configuration */}
+                        {/* 5. Fine policy configuration */}
                         <TabsContent value="fine_configuration" className="m-0 focus-visible:ring-0">
                             <FineConfigurationTab />
                         </TabsContent>
 
-                        {/* 5. Waivers & Adjustments */}
+                        {/* 6. Waivers & Adjustments */}
                         <TabsContent value="adjustments" className="m-0 focus-visible:ring-0 space-y-4">
                             <ManageDiscountsTab />
                         </TabsContent>
                     </Tabs>
-                </TabsContent>
-
-                {/* STAGE 2: FEE ASSIGNMENT & OPENING BALANCES */}
-                <TabsContent value="allocation" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
-                        <div>
-                            <div className="flex items-center gap-2 text-violet-600 font-black uppercase tracking-wider text-[11px] mb-1">
-                                <Layers className="h-4 w-4" /> Stage 2: Fee Assignment & Bulk Allocation
-                            </div>
-                            <h2 className="text-2xl font-black tracking-tight text-slate-900">Fee Assignment & Ingestion Hub</h2>
-                            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                                Assign standardized fee structures to students, import past collections, and prepare student ledgers prior to daily counter collection.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Bulk Fee & Concession Allocation Card */}
-                        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8 flex flex-col justify-between">
-                            <div>
-                                <div className="flex items-start gap-4">
-                                    <div className="h-14 w-14 rounded-2xl bg-violet-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-violet-200">
-                                        <Layers className="h-7 w-7" />
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 bg-violet-50 px-2.5 py-1 rounded-md">Automated Bulk Allocation</span>
-                                        <h3 className="text-xl font-black tracking-tight text-slate-900 mt-2">Bulk Fee & Concession Allocation Hub</h3>
-                                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                                            Assign standardized fee structures, apply automatic scholarships/concessions, and configure transport fee schedules across entire classes or grades in one click.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                            <Button
-                                onClick={() => setOpenAction('allocation')}
-                                className="mt-6 h-12 rounded-2xl bg-violet-600 hover:bg-violet-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-violet-200 w-full sm:w-auto self-start"
-                            >
-                                Launch Allocation Wizard <ArrowRight className="h-4 w-4 ml-2" />
-                            </Button>
-                        </Card>
-
-                        {/* Upload Fee Collections Excel Card */}
-                        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8 flex flex-col justify-between">
-                            <div>
-                                <div className="flex items-start gap-4">
-                                    <div className="h-14 w-14 rounded-2xl bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-emerald-200">
-                                        <FileSpreadsheet className="h-7 w-7" />
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Excel / CSV Batch Ingestion</span>
-                                        <h3 className="text-xl font-black tracking-tight text-slate-900 mt-2">Upload Fee Collections from Spreadsheet</h3>
-                                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                                            Bulk ingest offline fee transactions, previous bank statements, or opening balances directly into student ledgers without manual receipt entry.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                            <Button
-                                onClick={() => setOpenAction('collection-import')}
-                                className="mt-6 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-emerald-200 w-full sm:w-auto self-start"
-                            >
-                                Upload Collection File <ArrowRight className="h-4 w-4 ml-2" />
-                            </Button>
-                        </Card>
-                    </div>
                 </TabsContent>
 
                 {/* STAGE 3: DAILY FEE COLLECTION */}

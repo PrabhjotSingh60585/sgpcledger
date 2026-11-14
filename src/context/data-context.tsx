@@ -2837,7 +2837,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteStore = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stores', id)); }, [db, branchRootId]);
   const addStoreItem = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'store_items', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
   const updateStoreItem = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'store_items', id), u); }, [db, branchRootId]);
-  const deleteStoreItem = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'store_items', id)); }, [db, branchRootId]);
+  const deleteStoreItem = React.useCallback(async (id: string) => { 
+    if (db && branchRootId) {
+      const item = storeItems?.find(i => i.id === id);
+      if (item && ((item as any).adminApproved || (item as any).isLocked || (item as any).approvalStatus === 'Approved')) {
+        throw new Error('This store item has been approved by admin and is locked. Approved store data cannot be deleted.');
+      }
+      await deleteDoc(doc(db, 'users', branchRootId, 'store_items', id)); 
+    }
+  }, [db, branchRootId, storeItems]);
   const addStoreLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const bal = ty === 'in' ? item.quantity + q : item.quantity - q; const batch = writeBatch(db); batch.set(doc(db, 'users', branchRootId, 'store_ledger', id), { id, srNo: 1, itemId: item.id, date: new Date().toISOString(), type: ty, quantity: q, balance: bal, remarks: rem, userId: user.uid, branchId: branchRootId, proofs: ps || [] }); batch.update(doc(db, 'users', branchRootId, 'store_items', item.id), { quantity: bal }); await batch.commit(); }, [user, db, branchRootId]);
   const addPurchaseStoreLedgerEntries = React.useCallback(async (
     purchaseOrderId: string,
@@ -2958,9 +2966,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [user, db, branchRootId, purchaseOrders]);
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
   const deletePurchaseOrder = React.useCallback(async (id: string) => { 
-    if (db) await deleteDoc(doc(db, 'purchase_orders', id)); 
+    if (db) {
+      const existing = purchaseOrders?.find(p => p.id === id);
+      if (existing && (existing.status === 'Approved' || existing.status === 'Paid' || (existing as any).adminApproved || (existing as any).isLocked)) {
+        throw new Error('This purchase order is locked following admin approval and cannot be deleted.');
+      }
+      await deleteDoc(doc(db, 'purchase_orders', id)); 
+    }
     try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
-  }, [db]);
+  }, [db, purchaseOrders]);
 
   const addPurchasePermission = React.useCallback(async (d: any) => {
     if (user && db && branchRootId) {
