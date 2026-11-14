@@ -99,10 +99,11 @@ try {
   }
 } catch (_) {}
 
-const currentOldSpace = (process.env.NODE_OPTIONS || '').includes('--max-old-space-size');
-const nodeOptions = currentOldSpace
-  ? process.env.NODE_OPTIONS
-  : `${process.env.NODE_OPTIONS || ''} --max-old-space-size=4096`.trim();
+// Ensure NODE_OPTIONS leaves headroom for container OS (8GB limit) without triggering cgroup OOM SIGKILL
+let rawNodeOptions = (process.env.NODE_OPTIONS || '')
+  .replace(/--max[-_]old[-_]space[-_]size=\d+/g, '')
+  .trim();
+const nodeOptions = `${rawNodeOptions} --max-old-space-size=6144`.trim();
 
 const env = {
   ...saFallback,
