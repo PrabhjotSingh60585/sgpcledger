@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AuditorControlCentreView } from '@/app/dashboard/auditor/page';
+import { AuditorControlCentreView } from '@/components/dashboard/auditor-control-centre-view';
 import {
   Activity, ArrowUpRight, Building2, ChartNoAxesCombined, ClipboardCheck,
   FileBarChart, GraduationCap, Landmark, LockKeyhole, MessageSquare,

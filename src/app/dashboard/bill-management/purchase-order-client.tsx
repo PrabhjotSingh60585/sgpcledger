@@ -78,6 +78,7 @@ const steps: WorkflowStep[] = [
 export function PurchaseOrderClient() {
     const { purchaseOrders, isLoading, advances, currentUser, currentUserProfile, teamMembers, allUsers, currentUserRole, getUserName, getEntityName, parties } = useData();
     const [selectedPOId, setSelectedPOId] = React.useState<string | null>(null);
+    const [selectedCommitteeMemberId, setSelectedCommitteeMemberId] = React.useState<string | null>(null);
     const [activeWorkflowTab, setActiveWorkflowTab] = React.useState('purchase-order');
     const [searchQuery, setSearchQuery] = React.useState('');
     const { toast } = useToast();
@@ -125,6 +126,20 @@ export function PurchaseOrderClient() {
             return po.assignedToUserIds?.includes(currentUser?.uid || '');
         });
     }, [filteredPOs, currentUserRole, currentUser]);
+
+    const displayedCommitteePOs = React.useMemo(() => {
+        if (!selectedCommitteeMemberId) return withPurchaseCommitteePOs;
+        return withPurchaseCommitteePOs.filter(po => 
+            po.assignedToUserIds?.includes(selectedCommitteeMemberId) || 
+            (po.committeeDetails?.members || []).some(m => m.userId === selectedCommitteeMemberId)
+        );
+    }, [withPurchaseCommitteePOs, selectedCommitteeMemberId]);
+
+    const committeeOrdersWithBillsCount = React.useMemo(() => {
+        return withPurchaseCommitteePOs.filter(po => 
+            (po.documents || []).some(d => d.type === 'Invoice' || d.type === 'Bill' || d.type === 'Cash Memo')
+        ).length;
+    }, [withPurchaseCommitteePOs]);
 
     const withStorePOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'With Store'), [filteredPOs]);
     const pendingBillReviewPOs = React.useMemo(() => filteredPOs.filter(po => po.status === 'Pending Bill Review' || po.status === 'Pending Final Branch Verification' || po.status === 'Pending Branch Tax Entry'), [filteredPOs]);
@@ -408,28 +423,67 @@ export function PurchaseOrderClient() {
                                 <CardHeader className="pb-4 border-b border-white/10">
                                     <div className="flex items-center justify-between">
                                         <CardTitle className="text-sm font-black uppercase tracking-[0.2em] text-white/80">Authorized Committee</CardTitle>
-                                        <Badge className="bg-white/20 text-white font-mono text-[10px]">3 Members</Badge>
+                                        <Badge className="bg-white/20 text-white font-mono text-[10px]">{committeeMembers.length} Members</Badge>
                                     </div>
                                     <p className="text-[10px] text-white/60 font-medium pt-1">
-                                        Appointed strictly under written Principal Sanction Order.
+                                        Appointed strictly under written Principal Sanction Order. Click any member to filter their orders &amp; bills.
                                     </p>
+                                    {selectedCommitteeMemberId && (
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() => setSelectedCommitteeMemberId(null)}
+                                            className="mt-2 h-7 rounded-xl text-[10px] font-black bg-white text-indigo-700 hover:bg-white/90 w-full"
+                                        >
+                                            Show All Committee Orders
+                                        </Button>
+                                    )}
                                 </CardHeader>
-                                <CardContent className="pt-6">
-                                    <div className="flex flex-col gap-3">
+                                <CardContent className="pt-4">
+                                    <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1">
                                         {committeeMembers.length > 0 ? (
-                                            committeeMembers.slice(0, 3).map((m, idx) => (
-                                                <div key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-white/10 border border-white/15 shadow-inner">
-                                                    <div className="h-8 w-8 rounded-xl bg-white flex items-center justify-center text-indigo-600 font-black text-xs">
-                                                        {idx + 1}
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="text-[11px] font-black uppercase tracking-tight truncate">{m.name}</p>
-                                                        <p className="text-[9px] text-white/60 font-medium">
-                                                            {idx === 0 ? 'Convener' : idx === 1 ? 'Inspector' : 'Accounts Member'}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            ))
+                                            committeeMembers.map((m, idx) => {
+                                                const isSelected = selectedCommitteeMemberId === m.id;
+                                                const assignedOrdersCount = withPurchaseCommitteePOs.filter(po => 
+                                                    po.assignedToUserIds?.includes(m.id) || 
+                                                    (po.committeeDetails?.members || []).some(mem => mem.userId === m.id)
+                                                ).length;
+
+                                                return (
+                                                    <button
+                                                        key={m.id}
+                                                        type="button"
+                                                        onClick={() => setSelectedCommitteeMemberId(isSelected ? null : m.id)}
+                                                        className={cn(
+                                                            "w-full text-left flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all cursor-pointer",
+                                                            isSelected 
+                                                                ? "bg-white text-indigo-950 border-white shadow-lg scale-[1.02]" 
+                                                                : "bg-white/10 border-white/15 text-white hover:bg-white/15 shadow-inner"
+                                                        )}
+                                                    >
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <div className={cn(
+                                                                "h-8 w-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0",
+                                                                isSelected ? "bg-indigo-600 text-white" : "bg-white text-indigo-600"
+                                                            )}>
+                                                                {idx + 1}
+                                                            </div>
+                                                            <div className="min-w-0">
+                                                                <p className="text-[11px] font-black uppercase tracking-tight truncate">{m.name}</p>
+                                                                <p className={cn("text-[9px] font-medium", isSelected ? "text-indigo-700" : "text-white/60")}>
+                                                                    {idx === 0 ? 'Convener' : idx === 1 ? 'Inspector' : idx === 2 ? 'Accounts Member' : 'Associate Staff'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <Badge variant="outline" className={cn(
+                                                            "text-[9px] font-black font-mono shrink-0",
+                                                            isSelected ? "border-indigo-300 text-indigo-800" : "border-white/30 text-white"
+                                                        )}>
+                                                            {assignedOrdersCount} POs
+                                                        </Badge>
+                                                    </button>
+                                                );
+                                            })
                                         ) : (
                                             <span className="text-[10px] font-black uppercase text-white/40 italic">No members assigned to this hub.</span>
                                         )}
@@ -438,18 +492,40 @@ export function PurchaseOrderClient() {
                             </Card>
                             <Card className="lg:col-span-3 rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="border-b py-8 px-10 bg-muted/30 text-slate-900">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                         <div>
                                             <CardTitle className="text-xl font-black">Committee Verification Bench</CardTitle>
-                                            <CardDescription className="font-medium">Record and verify actual vendor bills against authorized requisitions.</CardDescription>
+                                            <CardDescription className="font-medium">
+                                                Record and verify actual vendor bills against authorized requisitions.
+                                                {selectedCommitteeMemberId && (
+                                                    <span className="text-indigo-700 font-bold ml-1">
+                                                        Filtered for: {committeeMembers.find(m => m.id === selectedCommitteeMemberId)?.name || 'Selected Member'}
+                                                    </span>
+                                                )}
+                                            </CardDescription>
                                         </div>
-                                        <Badge variant="outline" className="text-xs font-bold font-mono">
-                                            {withPurchaseCommitteePOs.length} Active Orders
-                                        </Badge>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            {selectedCommitteeMemberId && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => setSelectedCommitteeMemberId(null)}
+                                                    className="h-8 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700"
+                                                >
+                                                    Clear Filter
+                                                </Button>
+                                            )}
+                                            <Badge variant="outline" className="text-xs font-bold font-mono bg-indigo-50 text-indigo-900 border-indigo-200">
+                                                {displayedCommitteePOs.length} Active Orders
+                                            </Badge>
+                                            <Badge variant="outline" className="text-xs font-bold font-mono bg-emerald-50 text-emerald-800 border-emerald-200">
+                                                {committeeOrdersWithBillsCount} Bills Attached
+                                            </Badge>
+                                        </div>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
-                                    <PartiesTable columns={poColumns} data={withPurchaseCommitteePOs} isLoading={isLoading} noResultsMessage="Queue empty: No orders awaiting verification." onRowClick={handleRowClick} selectedRowId={selectedPOId || undefined} hideSearch={true} />
+                                    <PartiesTable columns={poColumns} data={displayedCommitteePOs} isLoading={isLoading} noResultsMessage="Queue empty: No orders awaiting verification." onRowClick={handleRowClick} selectedRowId={selectedPOId || undefined} hideSearch={true} />
                                 </CardContent>
                             </Card>
                         </div>

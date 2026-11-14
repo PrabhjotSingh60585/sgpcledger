@@ -40,9 +40,15 @@ const assignCommitteeSchema = z.object({
   member1: z.string().min(1, 'Member 1 (Convener) is mandatory.'),
   member2: z.string().min(1, 'Member 2 (Inspector) is mandatory.'),
   member3: z.string().min(1, 'Member 3 (Accounts/Office) is mandatory.'),
+  member4: z.string().optional(),
+  member5: z.string().optional(),
   sanctionRemarks: z.string().optional(),
-}).refine(data => data.member1 !== data.member2 && data.member1 !== data.member3 && data.member2 !== data.member3, {
-  message: 'Exactly 3 distinct branch personnel must be selected for the committee.',
+}).refine(data => {
+  const chosen = [data.member1, data.member2, data.member3, data.member4, data.member5].filter(Boolean);
+  const unique = new Set(chosen);
+  return unique.size === chosen.length;
+}, {
+  message: 'All selected committee members must be distinct branch personnel.',
   path: ['member3'],
 });
 
@@ -73,6 +79,8 @@ export function AssignCommitteeDialog({
   const defaultMember1 = po.committeeDetails?.members?.[0]?.userId || po.assignedToUserIds?.[0] || availableMembers[0]?.id || '';
   const defaultMember2 = po.committeeDetails?.members?.[1]?.userId || po.assignedToUserIds?.[1] || availableMembers[1]?.id || '';
   const defaultMember3 = po.committeeDetails?.members?.[2]?.userId || po.assignedToUserIds?.[2] || availableMembers[2]?.id || '';
+  const defaultMember4 = po.committeeDetails?.members?.[3]?.userId || po.assignedToUserIds?.[3] || '';
+  const defaultMember5 = po.committeeDetails?.members?.[4]?.userId || po.assignedToUserIds?.[4] || '';
 
   const form = useForm<FormValues>({
     resolver: zodResolver(assignCommitteeSchema),
@@ -82,6 +90,8 @@ export function AssignCommitteeDialog({
       member1: defaultMember1,
       member2: defaultMember2,
       member3: defaultMember3,
+      member4: defaultMember4,
+      member5: defaultMember5,
       sanctionRemarks: po.committeeDetails?.sanctionRemarks || '',
     },
   });
@@ -94,7 +104,9 @@ export function AssignCommitteeDialog({
         member1: po.committeeDetails?.members?.[0]?.userId || po.assignedToUserIds?.[0] || availableMembers[0]?.id || '',
         member2: po.committeeDetails?.members?.[1]?.userId || po.assignedToUserIds?.[1] || availableMembers[1]?.id || '',
         member3: po.committeeDetails?.members?.[2]?.userId || po.assignedToUserIds?.[2] || availableMembers[2]?.id || '',
-        sanctionRemarks: po.committeeDetails?.sanctionRemarks || `Sanctioned per Principal's written order. Purchase committee of 3 members appointed to procure items with Security Key [${po.physicalVerificationKey || ''}].`,
+        member4: po.committeeDetails?.members?.[3]?.userId || po.assignedToUserIds?.[3] || '',
+        member5: po.committeeDetails?.members?.[4]?.userId || po.assignedToUserIds?.[4] || '',
+        sanctionRemarks: po.committeeDetails?.sanctionRemarks || `Sanctioned per Principal's written order. Purchase committee appointed to procure items with Security Key [${po.physicalVerificationKey || ''}].`,
       });
     }
   }, [open, po, form, availableMembers, budgetHeads]);
@@ -120,27 +132,30 @@ export function AssignCommitteeDialog({
   async function onSubmit(data: FormValues) {
     setIsSubmitting(true);
     try {
-      const m1Name = availableMembers.find(m => m.id === data.member1)?.name || getUserName(data.member1);
-      const m2Name = availableMembers.find(m => m.id === data.member2)?.name || getUserName(data.member2);
-      const m3Name = availableMembers.find(m => m.id === data.member3)?.name || getUserName(data.member3);
-
-      const committeeMembers = [
-        { userId: data.member1, name: m1Name, role: 'Convener / Senior Staff', designation: 'Senior Faculty / Convener' },
-        { userId: data.member2, name: m2Name, role: 'Inspection Member', designation: 'Faculty / Staff Member' },
-        { userId: data.member3, name: m3Name, role: 'Accounts & Tax Member', designation: 'Accounts / Office Member' },
-      ];
-      const recipients = committeeMembers.map(member => {
-        const profile = allUsers.find(user => user.uid === member.userId || user.id === member.userId);
-        const teamMember = availableMembers.find(candidate => candidate.id === member.userId);
-        return profile?.email || teamMember?.email || '';
+      const assignedIds = [data.member1, data.member2, data.member3, data.member4, data.member5].filter(Boolean) as string[];
+      
+      const committeeMembers = assignedIds.map((userId, idx) => {
+        const name = availableMembers.find(m => m.id === userId)?.name || getUserName(userId);
+        let role = 'Committee Member';
+        let designation = 'Faculty / Staff Member';
+        if (idx === 0) { role = 'Convener / Senior Staff'; designation = 'Senior Faculty / Convener'; }
+        else if (idx === 1) { role = 'Inspection Member'; designation = 'Faculty / Staff Member'; }
+        else if (idx === 2) { role = 'Accounts & Tax Member'; designation = 'Accounts / Office Member'; }
+        else { role = `Associate Member (${idx + 1})`; designation = 'Technical / Subject Specialist'; }
+        return { userId, name, role, designation };
       });
-      if (recipients.some(email => !email.includes('@') || !email.includes('.'))) {
-        throw new Error('Each selected committee member must have a valid email address in their staff profile before assignment.');
-      }
+
+      const recipients = committeeMembers
+        .map(member => {
+          const profile = allUsers.find(user => user.uid === member.userId || user.id === member.userId);
+          const teamMember = availableMembers.find(candidate => candidate.id === member.userId);
+          return profile?.email || teamMember?.email || '';
+        })
+        .filter(email => email.includes('@') && email.includes('.'));
 
       await updatePurchaseOrder(po.id, po.branchId, {
         budgetHeadId: data.budgetHeadId,
-        assignedToUserIds: [data.member1, data.member2, data.member3],
+        assignedToUserIds: assignedIds,
         status: 'With Purchase Committee',
         committeeDetails: {
           assignedAt: new Date().toISOString(),
@@ -405,6 +420,82 @@ export function AssignCommitteeDialog({
                   </FormItem>
                 )}
               />
+
+              {/* Optional Additional Members */}
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Additional Committee Members (Optional)
+                  </span>
+                  <Badge variant="outline" className="text-[9px] font-semibold text-slate-500">
+                    Up to 5 Members Allowed
+                  </Badge>
+                </div>
+
+                {/* Member 4 */}
+                <FormField
+                  control={form.control}
+                  name="member4"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
+                        <UserCheck className="h-3.5 w-3.5 text-indigo-400" />
+                        4. Associate Member / Subject Specialist (Optional)
+                      </FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || 'none'}>
+                        <FormControl>
+                          <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs font-medium">
+                            <SelectValue placeholder="Select 4th Member (Optional)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none" className="text-xs text-muted-foreground italic">
+                            None (3 Members Only)
+                          </SelectItem>
+                          {availableMembers.map(m => (
+                            <SelectItem key={m.id} value={m.id} className="text-xs">
+                              {m.name || m.email} {m.employeeId ? `(${m.employeeId})` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Member 5 */}
+                <FormField
+                  control={form.control}
+                  name="member5"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
+                        <UserCheck className="h-3.5 w-3.5 text-indigo-400" />
+                        5. Associate Member / Independent Observer (Optional)
+                      </FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || 'none'}>
+                        <FormControl>
+                          <SelectTrigger className="h-10 rounded-xl border-slate-200 text-xs font-medium">
+                            <SelectValue placeholder="Select 5th Member (Optional)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none" className="text-xs text-muted-foreground italic">
+                            None
+                          </SelectItem>
+                          {availableMembers.map(m => (
+                            <SelectItem key={m.id} value={m.id} className="text-xs">
+                              {m.name || m.email} {m.employeeId ? `(${m.employeeId})` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             </div>
 
             {/* Sanction Remarks */}

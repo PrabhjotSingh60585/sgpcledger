@@ -295,6 +295,25 @@ export function ComposeEmailDialog({
     setIsSending(true);
     try {
       const token = currentUser ? await currentUser.getIdToken() : '';
+      const targetBranch = currentBranchId || currentUserProfile?.branchId || 'central';
+
+      // Pre-fetch active Gmail connection if available
+      let resolvedConnectionId: string | undefined = undefined;
+      try {
+        const accRes = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(targetBranch)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (accRes.ok) {
+          const accData = await accRes.json();
+          const activeConn = (accData.accounts || []).find((a: any) => a.status === 'Active' || a.status === 'Connected') || accData.accounts?.[0];
+          if (activeConn?.id) {
+            resolvedConnectionId = activeConn.id;
+          }
+        }
+      } catch {
+        // Server will auto-resolve or fallback to institutional SMTP
+      }
+
       const response = await fetch('/api/gmail/send', {
         method: 'POST',
         headers: {
@@ -302,7 +321,8 @@ export function ComposeEmailDialog({
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          branchId: currentBranchId || 'central',
+          connectionId: resolvedConnectionId,
+          branchId: targetBranch,
           to: recipients,
           cc: parseEmailList(cc),
           bcc: parseEmailList(bcc),
