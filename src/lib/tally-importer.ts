@@ -1571,20 +1571,23 @@ export async function commitTallyImportBatch({
   if (!getTallyAccountingImportEnabled()) {
     return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'ERP/Tally imports are paused in Account Management. Turn on ERP imports to post this batch.', targetModulesSummary: '' };
   }
-  const validYearMatch = /^(\d{4})-(\d{2}|\d{4})$/.exec(financialYear || '');
-  const matchedEndYear = validYearMatch ? Number(validYearMatch[2].length === 2 ? `${validYearMatch[1].slice(0, 2)}${validYearMatch[2]}` : validYearMatch[2]) : NaN;
-  if (!validYearMatch || matchedEndYear !== Number(validYearMatch[1]) + 1) {
-    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'Select one valid financial year before importing Tally data.', targetModulesSummary: '' };
-  }
-  const startYear = Number(validYearMatch[1]);
-  const selectedStart = `${startYear}-04-01`;
-  const selectedEnd = `${startYear + 1}-03-31`;
-  const outOfYearVoucher = vouchers.find(v => {
-    const date = normalizeTallyDate(v.date);
-    return date < selectedStart || date > selectedEnd;
-  });
-  if (outOfYearVoucher && importMode !== 'OPENING_BALANCES_ONLY') {
-    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: `Import stopped: voucher ${outOfYearVoucher.voucherNumber} dated ${normalizeTallyDate(outOfYearVoucher.date)} is outside FY ${financialYear}.`, targetModulesSummary: '' };
+  const isAllYears = !financialYear || financialYear === 'ALL' || financialYear === 'ALL_YEARS';
+  if (!isAllYears) {
+    const validYearMatch = /^(\d{4})-(\d{2}|\d{4})$/.exec(financialYear || '');
+    const matchedEndYear = validYearMatch ? Number(validYearMatch[2].length === 2 ? `${validYearMatch[1].slice(0, 2)}${validYearMatch[2]}` : validYearMatch[2]) : NaN;
+    if (!validYearMatch || matchedEndYear !== Number(validYearMatch[1]) + 1) {
+      return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'Select one valid financial year before importing Tally data.', targetModulesSummary: '' };
+    }
+    const startYear = Number(validYearMatch[1]);
+    const selectedStart = `${startYear}-04-01`;
+    const selectedEnd = `${startYear + 1}-03-31`;
+    const outOfYearVoucher = vouchers.find(v => {
+      const date = normalizeTallyDate(v.date);
+      return date < selectedStart || date > selectedEnd;
+    });
+    if (outOfYearVoucher && importMode !== 'OPENING_BALANCES_ONLY') {
+      return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: `Import stopped: voucher ${outOfYearVoucher.voucherNumber} dated ${normalizeTallyDate(outOfYearVoucher.date)} is outside FY ${financialYear}.`, targetModulesSummary: '' };
+    }
   }
   const batchId = 'TBATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
   const currentAccounts = getStoredAccounts();

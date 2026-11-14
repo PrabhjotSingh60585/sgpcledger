@@ -505,10 +505,17 @@ export default function TallyIntegrationPage() {
       lMap.set(clean.replace(/[^a-z0-9]/g, ''), l);
     });
 
+    // Detect if raw vouchers span multiple financial years
+    const detectedFys = Array.from(new Set(rawVouchers.map(v => v.financialYear || getFinancialYear(v.date)).filter(Boolean)));
+    const targetFy = detectedFys.length > 1 ? 'ALL' : selectedFinancialYear;
+    if (detectedFys.length > 1 && selectedFinancialYear !== 'ALL') {
+      setSelectedFinancialYear('ALL');
+    }
+
     const valResult = validateTallyVouchers(
       rawVouchers,
       lMap,
-      selectedFinancialYear,
+      targetFy,
       existingDayBook,
       existingJVs
     );
@@ -562,7 +569,7 @@ export default function TallyIntegrationPage() {
         ledgers: mappedLedgers,
         companyName,
         sourceFileName: currentFile?.name || 'Live Tally Sync',
-        financialYear: selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear,
+        financialYear: selectedFinancialYear,
         formatType: analysisResult?.format || 'TALLY_XML',
         currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
         currentUserName: currentUserProfile?.name || 'Administrator',
@@ -624,7 +631,7 @@ export default function TallyIntegrationPage() {
     }
     setIsStagingBatch(true);
     try {
-      const token = await currentUser.getIdToken();
+      const token = await currentUser.getIdToken(true);
       const importId = `tally-${crypto.randomUUID()}`;
       const vouchers = stageable.map(v => {
         const type = String(v.voucherType || '').toLowerCase();
@@ -754,7 +761,7 @@ export default function TallyIntegrationPage() {
     if (!branchId) {
       throw new Error('No branch selected. Select a branch before using the Tally gateway.');
     }
-    const token = await currentUser.getIdToken();
+    const token = await currentUser.getIdToken(true);
     const res = await fetch('/api/tally', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -2270,6 +2277,50 @@ ${bodyData}
                       <p className="text-[10px] text-slate-500 font-semibold mt-1">Total Dr: ₹{validationStats.totalDebitSum.toLocaleString()} | Cr: ₹{validationStats.totalCreditSum.toLocaleString()}</p>
                     </Card>
                   </div>
+
+                  {/* MULTI-YEAR RECONCILIATION ACTION BANNER */}
+                  {validatedVouchers.some(v => v.validationStatus === 'Period Warning') && (
+                    <Card className="rounded-3xl border-amber-300 bg-amber-50/90 shadow-sm p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0 font-black">
+                          <Calendar className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-black uppercase text-amber-950 tracking-tight">
+                            Multi-Year Vouchers Detected ({detectedYears.join(', ')})
+                          </h4>
+                          <p className="text-xs text-amber-800 font-medium">
+                            Some transactions fall outside single FY {selectedFinancialYear}. Click to switch to "All Financial Years" and unlock all {validatedVouchers.length} vouchers for authorization.
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() => {
+                          setSelectedFinancialYear('ALL');
+                          const lMap = new Map<string, ParsedTallyLedger>();
+                          mappedLedgers.forEach(l => {
+                            const clean = l.tallyName.trim().toLowerCase();
+                            lMap.set(clean, l);
+                            lMap.set(clean.replace(/[^a-z0-9]/g, ''), l);
+                          });
+                          const res = validateTallyVouchers(rawVouchers, lMap, 'ALL', existingDayBook, existingJVs);
+                          setValidatedVouchers(res.validatedVouchers);
+                          setValidationStats({
+                            validCount: res.validCount,
+                            unbalancedCount: res.unbalancedCount,
+                            duplicateCount: res.duplicateCount,
+                            unmappedCount: res.unmappedCount,
+                            totalDebitSum: res.totalDebitSum,
+                            totalCreditSum: res.totalCreditSum,
+                          });
+                          toast({ title: 'All Financial Years Selected', description: `${res.validCount} vouchers verified and ready for commit.` });
+                        }}
+                        className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs uppercase tracking-wider rounded-2xl h-11 px-5 shrink-0 shadow-md"
+                      >
+                        Accept All {validatedVouchers.length} Vouchers
+                      </Button>
+                    </Card>
+                  )}
 
                   {/* MULTI-YEAR AUDIT & VERIFICATION BREAKDOWN CARD */}
                   {Object.keys(yearBreakdown).length > 0 && (
