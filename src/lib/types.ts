@@ -1368,6 +1368,20 @@ export type PurchaseOrder = {
   };
   reviewDetails?: { reviewedBy: string; reviewedAt: string; notes: string };
   approvalDetails?: { approvedBy: string; approvedAt: string; remarks: string };
+  // Student-Strength Capped Purchase Delegation (SGPC Resolution)
+  studentCappedDetails?: {
+    verifiedStudentCount: number;
+    categoryTier: 'Category A' | 'Category B' | 'Category C' | 'Category D';
+    tierMaxLimit: number;
+    requiresHeadOfficeSanction: boolean;
+    excessAmount?: number;
+    permissionLetterSource?: 'archived_letter' | 'received_dak' | 'dispatch_sanction' | 'none';
+    permissionLetterRefNo?: string;
+    permissionLetterSubject?: string;
+    permissionLetterDate?: string;
+    permissionLetterUrl?: string;
+    linkedDocumentId?: string;
+  };
   paymentDetails?: { paidBy: string; paidAt: string; mode: 'Cash' | 'Bank'; transactionRef: string; bankAccountId?: string };
   grantId?: string;
   grantName?: string;

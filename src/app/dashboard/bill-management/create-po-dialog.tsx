@@ -24,7 +24,10 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { sendPOIndentCreatedNotificationAction } from '@/app/actions';
 import { Checkbox } from '@/components/ui/checkbox';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
-import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Edit3, CheckCircle2, Copy, KeyRound, Loader2 } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Edit3, CheckCircle2, Copy, KeyRound, Loader2, ShieldAlert, ShieldCheck, Mail, FileText, ExternalLink } from 'lucide-react';
+import { getVerifiedStudentCount, getBranchPurchaseLimit, validatePurchaseAmount } from '@/lib/purchase-limit-service';
+import { VerifiedPermissionSelectorDialog, VerifiedPermissionLetter } from '@/components/bill-management/verified-permission-selector-dialog';
+import { ComposeEmailDialog } from '@/components/communication/compose-email-dialog';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -80,12 +83,26 @@ export function CreatePurchaseOrderDialog({
   preselectedBudgetHeadId?: string;
   preselectedBudgetName?: string;
 }) {
-  const { addPurchaseOrder, currentUser, currentBranchId, parties, fiscalBudgets } = useData();
+  const { addPurchaseOrder, currentUser, currentBranchId, parties, fiscalBudgets, students = [] } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [popoverOpen, setPopoverOpen] = React.useState(false);
   const [isManualBudget, setIsManualBudget] = React.useState(false);
+
+  // Student-Strength Capped Purchase Limit State
+  const [permissionSelectorOpen, setPermissionSelectorOpen] = React.useState(false);
+  const [draftRequestModalOpen, setDraftRequestModalOpen] = React.useState(false);
+  const [linkedPermissionLetter, setLinkedPermissionLetter] = React.useState<VerifiedPermissionLetter | null>(null);
+
+  // Calculate verified students and tier limit
+  const verifiedStudentsCount = React.useMemo(() => {
+    return getVerifiedStudentCount(students, currentBranchId || undefined);
+  }, [students, currentBranchId]);
+
+  const purchaseLimitStatus = React.useMemo(() => {
+    return getBranchPurchaseLimit(verifiedStudentsCount);
+  }, [verifiedStudentsCount]);
 
   
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -191,8 +208,23 @@ export function CreatePurchaseOrderDialog({
   };
 
   const handleSave = async (status: 'Draft' | 'Submitted') => {
-    if (!form.getValues('documents')?.length) {
-      toast({ variant: 'destructive', title: 'Order Form Required', description: 'Upload the completed purchase order form before saving.' });
+    const data = form.getValues();
+    const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
+    const amountValidation = validatePurchaseAmount(totalEst, verifiedStudentsCount);
+
+    // Strict Anti-Fraud Guard: If exceeds student limit, verified permission letter is mandatory
+    if (!amountValidation.allowedDirectly && !linkedPermissionLetter) {
+      toast({
+        variant: 'destructive',
+        title: 'Head Office Permission Required',
+        description: `This purchase order total (₹${totalEst.toLocaleString('en-IN')}) exceeds your branch slab limit (₹${purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}) by ₹${amountValidation.excessAmount.toLocaleString('en-IN')}. Please fetch a verified permission letter from Head Office.`,
+      });
+      setPermissionSelectorOpen(true);
+      return;
+    }
+
+    if (!data.documents?.length && !linkedPermissionLetter) {
+      toast({ variant: 'destructive', title: 'Order Form Required', description: 'Upload the completed purchase order form or link a verified permission letter before saving.' });
       return;
     }
 
@@ -202,12 +234,37 @@ export function CreatePurchaseOrderDialog({
       return;
     }
     
-    const data = form.getValues();
     try {
+      const allDocs = [...(data.documents || [])];
+      if (linkedPermissionLetter) {
+        allDocs.push({
+          id: `perm_${linkedPermissionLetter.id}`,
+          url: linkedPermissionLetter.url || '',
+          fileName: linkedPermissionLetter.fileName || `Permission-${linkedPermissionLetter.referenceNo}`,
+          type: 'Requisition Order',
+          stage: 'po',
+          uploadedAt: new Date().toISOString(),
+          uploadedBy: currentUser?.uid || '',
+          fileType: 'application/pdf',
+        });
+      }
+
       const res = await addPurchaseOrder({
         purpose: data.purpose,
         items: data.items,
-        documents: data.documents || [],
+        documents: allDocs,
+        studentCappedDetails: {
+          verifiedStudentCount: verifiedStudentsCount,
+          categoryTier: purchaseLimitStatus.tier,
+          tierMaxLimit: purchaseLimitStatus.maxDirectLimit,
+          requiresHeadOfficeSanction: !amountValidation.allowedDirectly,
+          excessAmount: amountValidation.excessAmount,
+          permissionLetterSource: linkedPermissionLetter?.source || 'none',
+          permissionLetterRefNo: linkedPermissionLetter?.referenceNo,
+          permissionLetterSubject: linkedPermissionLetter?.subject,
+          permissionLetterDate: linkedPermissionLetter?.date,
+          permissionLetterUrl: linkedPermissionLetter?.url,
+        },
       }, status === 'Submitted' ? 'With Branch Manager' : 'Draft', data.budgetHeadId);
       const generatedKey = res?.physicalVerificationKey;
       if (status !== 'Draft') {
@@ -343,11 +400,39 @@ export function CreatePurchaseOrderDialog({
         ) : (
           <>
             <DialogHeader className="p-8 bg-primary/5 rounded-t-2xl text-slate-900">
-          <DialogTitle className="text-2xl font-black">Requisition Order Creator</DialogTitle>
-          <DialogDescription className="font-medium text-slate-600">Prepare written requests and verify them for institutional submission.</DialogDescription>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <DialogTitle className="text-2xl font-black">Requisition Order Creator</DialogTitle>
+              <DialogDescription className="font-medium text-slate-600">Prepare written requests and verify them for institutional submission.</DialogDescription>
+            </div>
+            {/* Student Strength Delegation Badge */}
+            <div className="text-right">
+              <Badge className="bg-slate-900 text-white font-black text-xs px-3 py-1">
+                {purchaseLimitStatus.tier} · Max ₹{purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}
+              </Badge>
+              <p className="text-[10px] text-slate-500 font-semibold mt-1">
+                {verifiedStudentsCount} Enrolled Students (Verified)
+              </p>
+            </div>
+          </div>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={(e) => e.preventDefault()} className="p-8 space-y-6 pt-4 text-slate-900">
+            {/* Institutional Resolution Compliance Notice */}
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-amber-600" />
+                  SGPC Resolution Purchasing Delegation
+                </span>
+                <span className="text-[10px] font-bold text-amber-800">
+                  {purchaseLimitStatus.tierPunjabi}
+                </span>
+              </div>
+              <p className="text-xs text-amber-800 leading-relaxed">
+                {purchaseLimitStatus.description} Single bills exceeding ₹1,000/- must be checked by the SGPC Internal Auditor (Education). Single composite bill applies.
+              </p>
+            </div>
             <div className="space-y-2">
                 <div className="flex items-center justify-between">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fund Allocation / Budget Head*</Label>
@@ -564,6 +649,113 @@ export function CreatePurchaseOrderDialog({
               </Button>
             </div>
 
+            {/* Student Strength & Head Office Sanction Verification Section */}
+            {(() => {
+              const currentItems = form.watch('items') || [];
+              const totalEst = currentItems.reduce((sum, it) => sum + (Number(it.estimatedAmount) || 0), 0);
+              const validation = validatePurchaseAmount(totalEst, verifiedStudentsCount);
+              const isExceeded = !validation.allowedDirectly;
+
+              return (
+                <div className={cn(
+                  "space-y-4 border-2 rounded-3xl p-6 transition-all",
+                  isExceeded 
+                    ? "border-rose-300 bg-rose-50/50 dark:bg-rose-950/20" 
+                    : "border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20"
+                )}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        {isExceeded ? (
+                          <ShieldAlert className="w-5 h-5 text-rose-600" />
+                        ) : (
+                          <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                        )}
+                        <h4 className="text-sm font-black text-slate-900 dark:text-slate-100">
+                          {isExceeded ? 'Head Office Sanction Letter Required' : 'Purchase Within Permitted Slab'}
+                        </h4>
+                      </div>
+                      <p className="text-xs text-slate-500 font-medium">
+                        Total Estimated: <strong className="text-slate-900">₹{totalEst.toLocaleString('en-IN')}</strong> · Branch Ceiling ({purchaseLimitStatus.tier}): <strong>₹{purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}</strong>
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isExceeded && !linkedPermissionLetter ? (
+                        <>
+                          <Button
+                            type="button"
+                            onClick={() => setPermissionSelectorOpen(true)}
+                            className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs h-9 px-4 rounded-xl gap-2 shadow-sm"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            Fetch Verified Sanction
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDraftRequestModalOpen(true)}
+                            className="text-xs font-bold h-9 px-3.5 rounded-xl border-rose-300 text-rose-700 hover:bg-rose-100"
+                          >
+                            <Mail className="w-3.5 h-3.5 mr-1" />
+                            Draft Request Letter
+                          </Button>
+                        </>
+                      ) : linkedPermissionLetter ? (
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-emerald-600 text-white text-xs font-bold gap-1 py-1 px-3">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Sanction Linked: {linkedPermissionLetter.referenceNo}
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setLinkedPermissionLetter(null)}
+                            className="h-7 text-[10px] text-destructive hover:bg-destructive/10"
+                          >
+                            Unlink
+                          </Button>
+                        </div>
+                      ) : (
+                        <Badge className="bg-emerald-500 text-white text-xs font-black px-3 py-1">
+                          Direct Principal Sanction Allowed
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Linked Letter Details preview */}
+                  {linkedPermissionLetter && (
+                    <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-emerald-300 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {linkedPermissionLetter.subject}
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {linkedPermissionLetter.date}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Sanction Source: <strong>{linkedPermissionLetter.source.replace('_', ' ').toUpperCase()}</strong> · Issued by: {linkedPermissionLetter.sender} ({linkedPermissionLetter.department})
+                      </p>
+                    </div>
+                  )}
+
+                  {isExceeded && !linkedPermissionLetter && (
+                    <div className="text-[11px] text-rose-700 bg-rose-100/60 p-3 rounded-xl space-y-1">
+                      <p className="font-bold">
+                        Institutional Rule: You cannot upload arbitrary or unverified documents for orders exceeding ₹{purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}.
+                      </p>
+                      <p>
+                        You must link a verified sanction letter fetched from the institutional DAK register, archived correspondence, or send a draft permission request letter to the Secretary / Directorate.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="space-y-3 border rounded-3xl p-6 bg-muted/20">
                 <div>
                   <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Supporting Purchase Order Form</Label>
@@ -629,6 +821,50 @@ export function CreatePurchaseOrderDialog({
           </>
         )}
       </DialogContent>
+
+      {/* Verified Permission Letter Selector Dialog */}
+      <VerifiedPermissionSelectorDialog
+        open={permissionSelectorOpen}
+        onOpenChange={setPermissionSelectorOpen}
+        onSelectLetter={(letter) => {
+          setLinkedPermissionLetter(letter);
+          toast({
+            title: 'Permission Letter Linked',
+            description: `Sanction ${letter.referenceNo} linked from ${letter.source.replace('_', ' ')}.`,
+          });
+        }}
+        onDraftNewLetterRequest={() => {
+          setDraftRequestModalOpen(true);
+        }}
+      />
+
+      {/* Compose Official Permission Request Letter Dialog */}
+      <ComposeEmailDialog
+        open={draftRequestModalOpen}
+        onOpenChange={setDraftRequestModalOpen}
+        defaultTo="secretary@sgpc.org, accounts@sgpc.org"
+        defaultSubject={`Permission Sanction Request for Purchase Order exceeding ${purchaseLimitStatus.tier} Limit`}
+        defaultBody={`Respected Secretary / Director (Education),
+
+Subject: Requisition for Prior Financial Sanction / Approval for Institutional Purchases
+
+With due respect, it is submitted that our branch currently has ${verifiedStudentsCount} enrolled verified students, classifying our institution under ${purchaseLimitStatus.tier} (${purchaseLimitStatus.tierPunjabi}) with an authorized direct purchase ceiling of ₹${purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}/-.
+
+For the current operational requirement, the following items require procurement:
+Purpose: ${form.getValues('purpose') || 'Essential Institutional Material / Services'}
+
+Please grant official administrative sanction/permission so that this purchase order can be formally executed.
+
+Thanking you,
+Principal / Office In-Charge
+SGPC Institutional Branch`}
+        onSent={() => {
+          toast({
+            title: 'Permission Request Dispatched',
+            description: 'Letter sent to the Central Secretariat via verified Gmail. Once received in DAK, you can link it directly.',
+          });
+        }}
+      />
     </Dialog>
   );
 }
