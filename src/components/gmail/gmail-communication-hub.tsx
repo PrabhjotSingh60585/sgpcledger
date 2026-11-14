@@ -170,9 +170,9 @@ export function GmailCommunicationHub({ autoCompose = false }: { autoCompose?: b
         headers: await getAuthHeaders(),
         body: JSON.stringify({
           connectionId: activeConnectionId,
-          to: composeTo.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
-          cc: composeCc.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
-          bcc: composeBcc.split(/[,;\\s]+/).map(s => s.trim()).filter(Boolean),
+          to: composeTo.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean),
+          cc: composeCc.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean),
+          bcc: composeBcc.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean),
           subject: composeSubject,
           body: composeBody,
           attachments: composeAttachments.map(({ filename, mimeType, base64Content }) => ({ filename, mimeType, base64Content })),
