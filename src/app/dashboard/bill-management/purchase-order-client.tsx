@@ -406,15 +406,28 @@ export function PurchaseOrderClient() {
                             <Card className="lg:col-span-1 rounded-[2.5rem] bg-indigo-600 text-white border-none shadow-xl relative overflow-hidden group">
                                 <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Users2 className="h-20 w-20" /></div>
                                 <CardHeader className="pb-4 border-b border-white/10">
-                                    <CardTitle className="text-sm font-black uppercase tracking-[0.2em] text-white/60">Authorized Committee</CardTitle>
+                                    <div className="flex items-center justify-between">
+                                        <CardTitle className="text-sm font-black uppercase tracking-[0.2em] text-white/80">Authorized Committee</CardTitle>
+                                        <Badge className="bg-white/20 text-white font-mono text-[10px]">3 Members</Badge>
+                                    </div>
+                                    <p className="text-[10px] text-white/60 font-medium pt-1">
+                                        Appointed strictly under written Principal Sanction Order.
+                                    </p>
                                 </CardHeader>
                                 <CardContent className="pt-6">
                                     <div className="flex flex-col gap-3">
                                         {committeeMembers.length > 0 ? (
-                                            committeeMembers.map(m => (
-                                                <div key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 shadow-inner">
-                                                    <div className="h-8 w-8 rounded-xl bg-white flex items-center justify-center text-indigo-600 font-black text-xs">{String(m?.name ?? '').trim().charAt(0) || 'U'}</div>
-                                                    <p className="text-[11px] font-black uppercase tracking-tight truncate">{m.name}</p>
+                                            committeeMembers.slice(0, 3).map((m, idx) => (
+                                                <div key={m.id} className="flex items-center gap-3 p-3 rounded-2xl bg-white/10 border border-white/15 shadow-inner">
+                                                    <div className="h-8 w-8 rounded-xl bg-white flex items-center justify-center text-indigo-600 font-black text-xs">
+                                                        {idx + 1}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="text-[11px] font-black uppercase tracking-tight truncate">{m.name}</p>
+                                                        <p className="text-[9px] text-white/60 font-medium">
+                                                            {idx === 0 ? 'Convener' : idx === 1 ? 'Inspector' : 'Accounts Member'}
+                                                        </p>
+                                                    </div>
                                                 </div>
                                             ))
                                         ) : (
@@ -425,8 +438,15 @@ export function PurchaseOrderClient() {
                             </Card>
                             <Card className="lg:col-span-3 rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="border-b py-8 px-10 bg-muted/30 text-slate-900">
-                                    <CardTitle className="text-xl font-black">Committee Verification Bench</CardTitle>
-                                    <CardDescription className="font-medium">Record and verify actual vendor bills against authorized requisitions.</CardDescription>
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <CardTitle className="text-xl font-black">Committee Verification Bench</CardTitle>
+                                            <CardDescription className="font-medium">Record and verify actual vendor bills against authorized requisitions.</CardDescription>
+                                        </div>
+                                        <Badge variant="outline" className="text-xs font-bold font-mono">
+                                            {withPurchaseCommitteePOs.length} Active Orders
+                                        </Badge>
+                                    </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <PartiesTable columns={poColumns} data={withPurchaseCommitteePOs} isLoading={isLoading} noResultsMessage="Queue empty: No orders awaiting verification." onRowClick={handleRowClick} selectedRowId={selectedPOId || undefined} hideSearch={true} />

@@ -27,20 +27,22 @@ import {
 } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Users2, CheckCircle2, ShieldCheck, UserCheck, Sparkles, AlertCircle } from 'lucide-react';
+import { Users2, CheckCircle2, ShieldCheck, UserCheck, Sparkles, AlertCircle, FileCheck2, FileText } from 'lucide-react';
 import type { PurchaseOrder } from '@/lib/types';
 import { formatSecurityKey } from '@/lib/purchase-security-key';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { sendPurchaseOrderStatusNotificationAction } from '@/app/actions';
 
 const assignCommitteeSchema = z.object({
   budgetHeadId: z.string().min(1, 'Please select or confirm budget head.'),
+  principalOrderRef: z.string().min(3, 'Written Principal Sanction / Order Reference is mandatory.'),
   member1: z.string().min(1, 'Member 1 (Convener) is mandatory.'),
   member2: z.string().min(1, 'Member 2 (Inspector) is mandatory.'),
   member3: z.string().min(1, 'Member 3 (Accounts/Office) is mandatory.'),
   sanctionRemarks: z.string().optional(),
 }).refine(data => data.member1 !== data.member2 && data.member1 !== data.member3 && data.member2 !== data.member3, {
-  message: 'All 3 committee members must be distinct branch personnel.',
+  message: 'Exactly 3 distinct branch personnel must be selected for the committee.',
   path: ['member3'],
 });
 
@@ -76,6 +78,7 @@ export function AssignCommitteeDialog({
     resolver: zodResolver(assignCommitteeSchema),
     defaultValues: {
       budgetHeadId: po.budgetHeadId || (budgetHeads[0]?.id || ''),
+      principalOrderRef: (po.committeeDetails as any)?.principalOrderRef || '',
       member1: defaultMember1,
       member2: defaultMember2,
       member3: defaultMember3,
@@ -87,10 +90,11 @@ export function AssignCommitteeDialog({
     if (open) {
       form.reset({
         budgetHeadId: po.budgetHeadId || (budgetHeads[0]?.id || ''),
+        principalOrderRef: (po.committeeDetails as any)?.principalOrderRef || '',
         member1: po.committeeDetails?.members?.[0]?.userId || po.assignedToUserIds?.[0] || availableMembers[0]?.id || '',
         member2: po.committeeDetails?.members?.[1]?.userId || po.assignedToUserIds?.[1] || availableMembers[1]?.id || '',
         member3: po.committeeDetails?.members?.[2]?.userId || po.assignedToUserIds?.[2] || availableMembers[2]?.id || '',
-        sanctionRemarks: po.committeeDetails?.sanctionRemarks || `Sanctioned by Branch. Purchase committee of 3 members appointed to procure items with Security Key [${po.physicalVerificationKey || ''}].`,
+        sanctionRemarks: po.committeeDetails?.sanctionRemarks || `Sanctioned per Principal's written order. Purchase committee of 3 members appointed to procure items with Security Key [${po.physicalVerificationKey || ''}].`,
       });
     }
   }, [open, po, form, availableMembers, budgetHeads]);
@@ -142,9 +146,10 @@ export function AssignCommitteeDialog({
           assignedAt: new Date().toISOString(),
           assignedBy: currentUser?.uid || '',
           assignedByName: currentUserProfile?.name || currentUser?.email || 'Branch Principal',
+          principalOrderRef: data.principalOrderRef,
           members: committeeMembers,
           sanctionRemarks: data.sanctionRemarks || '',
-        },
+        } as any,
       });
 
       const branchName = branches.find(branch => branch.id === po.branchId)?.name || po.branchId;
@@ -248,6 +253,34 @@ export function AssignCommitteeDialog({
                 Auto-Select 3 Members
               </Button>
             </div>
+
+            {/* Written Principal Order Reference */}
+            <FormField
+              control={form.control}
+              name="principalOrderRef"
+              render={({ field }) => (
+                <FormItem className="bg-amber-50/60 dark:bg-amber-950/20 p-4 rounded-2xl border border-amber-200">
+                  <div className="flex items-center justify-between pb-1">
+                    <FormLabel className="text-xs font-black uppercase text-amber-950 dark:text-amber-300 flex items-center gap-1.5">
+                      <FileCheck2 className="h-4 w-4 text-amber-700" />
+                      Written Principal Sanction Order No. / Reference*
+                    </FormLabel>
+                    <Badge variant="outline" className="border-amber-300 text-amber-800 text-[9px] font-bold">Mandatory Written Authority</Badge>
+                  </div>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder="e.g. PRI/SANC/2026/84 or Office Order No. 129/SGPC"
+                      className="h-10 rounded-xl bg-white border-amber-200 font-mono font-bold text-xs"
+                    />
+                  </FormControl>
+                  <FormDescription className="text-[10px] text-amber-800 font-medium">
+                    Institutional Rule: A purchase committee can only be constituted with the formal written order/sanction of the Branch Principal.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {/* Budget Head confirmation */}
             <FormField
