@@ -174,9 +174,9 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
   const [isCreatingVendor, setIsCreatingVendor] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  // Existing registered vendors (strictly type Supplier/Vendor, distinct from Budget Heads)
+  // Existing registered vendors (strictly type Vendor, distinct from Budget Heads)
   const vendorParty = React.useMemo(() => {
-    return (parties || []).find(p => p.id === po.purchaseDetails?.vendorId && (p.type === 'Supplier' || p.type === 'Vendor' || !p.type));
+    return (parties || []).find(p => p.id === po.purchaseDetails?.vendorId && (p.type === 'Vendor' || !p.type));
   }, [parties, po.purchaseDetails?.vendorId]);
 
   // Approved Budget Heads strictly distinguished from Vendors
@@ -416,7 +416,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
       let finalVendorId = po.purchaseDetails?.vendorId;
       if (data.vendorName && (!finalVendorId || finalVendorId === 'direct_vendor' || finalVendorId === '')) {
         const existingParty = (parties || []).find(
-          p => p.name.trim().toLowerCase() === data.vendorName.trim().toLowerCase() && (p.type === 'Supplier' || p.type === 'Vendor' || !p.type)
+          p => p.name.trim().toLowerCase() === data.vendorName.trim().toLowerCase() && (p.type === 'Vendor' || !p.type)
         );
         if (existingParty) {
           finalVendorId = existingParty.id;
@@ -425,7 +425,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
           setIsCreatingVendor(true);
           finalVendorId = await addParty({
             name: data.vendorName.trim(),
-            type: 'Supplier',
+            type: 'Vendor',
             gstin: data.gstin?.trim() || undefined,
             openingBalance: 0,
             status: 'Active',
