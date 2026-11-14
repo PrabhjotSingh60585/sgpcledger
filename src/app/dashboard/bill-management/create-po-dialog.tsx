@@ -28,6 +28,7 @@ import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Edit3, CheckCircl
 import { getVerifiedStudentCount, getBranchPurchaseLimit, validatePurchaseAmount } from '@/lib/purchase-limit-service';
 import { VerifiedPermissionSelectorDialog, VerifiedPermissionLetter } from '@/components/bill-management/verified-permission-selector-dialog';
 import { ComposeEmailDialog } from '@/components/communication/compose-email-dialog';
+import { SGPC_BUDGET_HEADS } from '@/lib/sgpc-budget-heads';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -140,6 +141,15 @@ export function CreatePurchaseOrderDialog({
         }
       });
     }
+
+    // Always include institutional standard SGPC Budget Heads as reliable default options
+    SGPC_BUDGET_HEADS.forEach(head => {
+      const key = head.name.toLowerCase().trim();
+      if (!seenNames.has(key)) {
+        seenNames.add(key);
+        list.push({ id: head.name, name: head.name, category: `SGPC (${head.code})` });
+      }
+    });
 
     return list;
   }, [parties, fiscalBudgets]);
@@ -580,7 +590,7 @@ export function CreatePurchaseOrderDialog({
                                                 value={search}
                                                 onValueChange={setSearch} 
                                             />
-                                            <CommandList>
+                                            <CommandList className="max-h-60 overflow-y-auto">
                                                 {search.trim().length > 0 && (
                                                     <div className="p-2 border-b border-slate-100 dark:border-slate-800">
                                                         <button
