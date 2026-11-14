@@ -32,7 +32,22 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Check branch-level Gmail connections (gmail_connections)
-    const connections = await getBranchGmailConnections(branchId);
+    let connections = await getBranchGmailConnections(branchId);
+    if (connections.length === 0 && branchId !== 'all-branches') {
+      // Fallback to all branches or central connections if the specific branch has none
+      connections = await getBranchGmailConnections('all-branches');
+      if (connections.length === 0) {
+        connections = await getBranchGmailConnections('central');
+      }
+      if (connections.length === 0 && adminDb) {
+        // Fallback: any active connection in the database
+        const snap = await adminDb.collection('gmail_connections').where('status', '==', 'Connected').limit(5).get();
+        if (!snap.empty) {
+          connections = snap.docs.map(doc => ({ ...(doc.data() as any), id: String(doc.data()?.id || doc.id) }));
+        }
+      }
+    }
+
     if (connections.length > 0) {
       for (const conn of connections) {
         const tokenRes = await getValidAccessToken(conn.id);
