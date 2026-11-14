@@ -144,6 +144,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
   const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
   const [emailInitialSection, setEmailInitialSection] = React.useState<'connections' | 'inbox' | 'banking' | 'dak'>('connections');
   const [openComposeOnMount, setOpenComposeOnMount] = React.useState(false);
+  const clearComposeRequest = React.useCallback(() => setOpenComposeOnMount(false), []);
   const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
   const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
   const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
@@ -1015,7 +1016,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
       {/* Gmail settings, mail, banking and Dak share one slide. */}
       {activeTab === 'email_integration' && (
-        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} />
+        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} onComposeRequestHandled={clearComposeRequest} />
       )}
 
       {/* 5. MODALS & DIALOGS */}
