@@ -684,22 +684,28 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
     if (!candidate) return null;
 
-    // Guard against email strings as branch IDs: resolve genuine UID
+    // Guard against email strings or aliases as branch IDs: resolve genuine branch UID
     if (candidate.includes('@')) {
-      // 1. Try currentUserProfile.uid if genuine
-      if (isGenuineUid(currentUserProfile?.uid)) return currentUserProfile!.uid;
+      const lower = candidate.toLowerCase().trim();
+      // Primary designated Baba Ajapal Singh branch account
+      if (lower === 'babaajapalsingh@gmail.com') return 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
 
-      // 2. Try local cache
+      // 1. Try local cache of offline accounts
       if (typeof window !== 'undefined') {
         try {
           const credsStr = localStorage.getItem('sgpc_offline_credentials');
           if (credsStr) {
             const usersMap = JSON.parse(credsStr);
-            const rec = usersMap[candidate.toLowerCase()];
+            const rec = usersMap[lower];
             if (isGenuineUid(rec?.profile?.branchId)) return rec.profile.branchId;
             if (isGenuineUid(rec?.profile?.uid)) return rec.profile.uid;
           }
         } catch (_) { }
+      }
+
+      // 2. ONLY return currentUserProfile.uid IF the currently signed-in user IS actually this branch
+      if (cleanProfileEmail === lower || cleanUserEmail === lower) {
+        if (isGenuineUid(currentUserProfile?.uid)) return currentUserProfile!.uid;
       }
     }
 

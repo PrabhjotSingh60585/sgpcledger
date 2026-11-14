@@ -96,19 +96,29 @@ export function Header() {
         String(currentUserRole || '').toLowerCase().includes('admin');
 
     // Hub filter options: every branch record, then any branch account that is not
-    // already represented. Keyed by the same id the scope resolver uses so the
-    // selection actually filters data for every oversight role.
+    // already represented. Keyed by the genuine UID/branchId so the
+    // selection actually scopes and filters all subcollections for oversight roles.
     const branchFilterOptions = React.useMemo(() => {
+        const emailToUid = new Map<string, string>();
+        (safeNonAdminUsers || []).forEach(account => {
+            const uid = String(account.uid || account.id || '').trim();
+            const email = String(account.email || '').toLowerCase().trim();
+            if (uid && email) emailToUid.set(email, uid);
+        });
+        emailToUid.set('babaajapalsingh@gmail.com', 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+
         const merged = new Map<string, string>();
+        (safeNonAdminUsers || []).forEach(account => {
+            const id = String(account.uid || account.id || account.branchId || '').trim();
+            if (!id) return;
+            merged.set(id, account.displayName || account.name || account.email || id);
+        });
         (branches || []).forEach((branch: any) => {
-            const id = String(branch?.branchId || branch?.id || branch?.contactEmail || '').trim();
+            const email = String(branch?.contactEmail || '').toLowerCase().trim();
+            const resolvedUid = emailToUid.get(email) || String(branch?.branchId || branch?.id || '').trim();
+            const id = resolvedUid || email;
             if (!id) return;
             merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
-        });
-        (safeNonAdminUsers || []).forEach(account => {
-            const id = String(account.uid || account.id || account.branchId || account.email || '').trim();
-            if (!id) return;
-            merged.set(id, merged.get(id) || account.displayName || account.name || account.email || id);
         });
         return Array.from(merged.entries())
             .map(([uid, label]) => ({ uid, label }))

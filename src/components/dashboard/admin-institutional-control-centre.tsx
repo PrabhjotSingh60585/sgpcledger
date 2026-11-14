@@ -10,24 +10,26 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AuditorControlCentreView } from '@/app/dashboard/auditor/page';
 import {
   Activity, ArrowUpRight, Building2, ChartNoAxesCombined, ClipboardCheck,
   FileBarChart, GraduationCap, Landmark, LockKeyhole, MessageSquare,
-  Package, ShieldCheck, Users, Wallet, Banknote, CalendarDays, BookOpen,
+  Package, ShieldCheck, Users, Wallet, Banknote, CalendarDays, BookOpen, AlertTriangle,
 } from 'lucide-react';
 
 type ModuleLink = { title: string; description: string; href: string; icon: React.ElementType; tag?: string };
-type AdminTab = 'overview' | 'institution' | 'finance' | 'people' | 'operations' | 'governance' | 'approvals' | 'records';
+type AdminTab = 'overview' | 'approvals' | 'auditor' | 'records' | 'finance' | 'institution' | 'people' | 'operations' | 'governance';
 
 const ADMIN_TABS = new Set<string>([
   'overview',
-  'institution',
+  'approvals',
+  'auditor',
+  'records',
   'finance',
+  'institution',
   'people',
   'operations',
   'governance',
-  'approvals',
-  'records',
 ]);
 
 function isAdminTab(value: string | null): value is AdminTab {
@@ -155,13 +157,14 @@ export function AdminInstitutionalControlCentre() {
         <div className="overflow-x-auto pb-1">
           <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1 md:min-w-0">
             <TabsTrigger value="overview" className="rounded-xl px-4 py-2.5">Overview</TabsTrigger>
-            <TabsTrigger value="institution" className="rounded-xl px-4 py-2.5">Institution & Branches</TabsTrigger>
+            <TabsTrigger value="approvals" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Multi-Branch Approvals</TabsTrigger>
+            <TabsTrigger value="auditor" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-amber-500" /> Auditor Control Centre</TabsTrigger>
+            <TabsTrigger value="records" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><Activity className="h-4 w-4 text-sky-500" /> Branch Records</TabsTrigger>
             <TabsTrigger value="finance" className="rounded-xl px-4 py-2.5">Finance</TabsTrigger>
+            <TabsTrigger value="institution" className="rounded-xl px-4 py-2.5">Institution & Branches</TabsTrigger>
             <TabsTrigger value="people" className="rounded-xl px-4 py-2.5">People & Academics</TabsTrigger>
             <TabsTrigger value="operations" className="rounded-xl px-4 py-2.5">Operations</TabsTrigger>
             <TabsTrigger value="governance" className="rounded-xl px-4 py-2.5">Audit & Governance</TabsTrigger>
-            <TabsTrigger value="approvals" className="rounded-xl px-4 py-2.5">Approval Centre</TabsTrigger>
-            <TabsTrigger value="records" className="rounded-xl px-4 py-2.5">Branch Records</TabsTrigger>
           </TabsList>
         </div>
 
@@ -181,6 +184,7 @@ export function AdminInstitutionalControlCentre() {
 
         {groups.map(group => <TabsContent key={group.id} value={group.id} className="mt-0 space-y-4"><div><h2 className="text-xl font-black">{group.title}</h2><p className="text-sm text-muted-foreground">{group.description}</p></div><ModuleGrid items={group.items} /></TabsContent>)}
         <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>
+        <TabsContent value="auditor" className="mt-0"><AuditorControlCentreView /></TabsContent>
         <TabsContent value="records" className="mt-0"><AdminInstitutionalReadDesk /></TabsContent>
       </Tabs>
     </div>

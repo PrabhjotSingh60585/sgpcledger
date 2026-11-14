@@ -79,7 +79,7 @@ export async function scanDocument<T>(image: Blob, options: ScanDocumentOptions 
   const Tesseract = (await import('tesseract.js')).default;
 
   const { data } = await Tesseract.recognize(image, 'eng+pan', {
-    logger: message => {
+    logger: (message: any) => {
       if (message.status === 'recognizing text') {
         onProgress?.({ status: `Reading ${DOCUMENT_LABELS[type]} text…`, progress: Math.round(message.progress * 100) });
       }

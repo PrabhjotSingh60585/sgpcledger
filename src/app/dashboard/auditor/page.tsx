@@ -35,6 +35,10 @@ import {
  * Read-first institutional audit landing page & Accounting Inspector.
  * The authenticated portal role remains "admin"; Auditor is the portal label.
  */
+export function AuditorControlCentreView() {
+  return <AuditorControlCentrePage />;
+}
+
 export default function AuditorControlCentrePage() {
   const { toast } = useToast();
   const db = useFirestore();

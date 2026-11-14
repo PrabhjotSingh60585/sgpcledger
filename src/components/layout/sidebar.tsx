@@ -334,7 +334,6 @@ export function AppSidebar() {
           { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ ਨੀਤੀਆਂ' : 'Approval Policies', icon: ShieldCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800' },
           { tab: 'multi_branch_approvals', href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ (੫ ਡਾਟਾ ਕਿਸਮਾਂ)' : 'Approvals Desk (5 Data Types)', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
           { tab: 'bills_approval', href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval Desk', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700' },
-          { tab: 'workflows', href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਇੰਜਣ' : 'Workflows Engine', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800' },
           { tab: 'root_engine', href: '/dashboard/super-admin?tab=root_engine', label: isPunjabi ? 'ਰੂਟ ਇੰਜਣ' : 'Root Engine', icon: Cpu, color: 'bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-700' },
           { tab: 'branches', href: '/dashboard/super-admin?tab=branches', label: isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ' : 'Branches', icon: Building2, color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-green-800' },
           { tab: 'role_matrix', href: '/dashboard/super-admin?tab=role_matrix', label: isPunjabi ? 'ਅਧਿਕਾਰ' : 'Permissions', icon: Users, color: 'bg-gradient-to-br from-orange-400 via-rose-500 to-red-700' },
@@ -871,8 +870,6 @@ export function AppSidebar() {
           ]
         },
         {
-          href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (canAccessApprovals ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'workflows' },
-        {
           href: '/dashboard/google-drive',
           label: isPunjabi ? 'ਗੂਗਲ ਡਰਾਈਵ ਸਟੋਰੇਜ' : 'Google Drive Storage',
           icon: HardDrive,
@@ -892,7 +889,7 @@ export function AppSidebar() {
   const organizedNavGroups = [
     ...(canAccessApprovals ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS',
-      items: itemsFor(['/dashboard/auditor', '/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard/workflows', '/dashboard?tab=data-access']),
+      items: itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard?tab=data-access']),
     }] : []),
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
@@ -929,16 +926,6 @@ export function AppSidebar() {
         '/dashboard/timetable',
         '/dashboard/academic-planner',
       ]),
-    },
-    ...(!isBranchScoped && (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) ? [{
-      label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'CENTRAL DIRECTORY & PORTALS',
-      items: [
-        { href: '/dashboard/schools-directory', label: isPunjabi ? 'ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ ਤੇ ਪੋਰਟਲ' : 'Schools Directory & Portals', icon: Building2, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700', roles: ['admin', 'superadmin', 'super-admin', 'developer', 'executive'] },
-      ],
-    }] : []),
-    {
-      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
-      items: itemsFor(['/dashboard/workflows', '/dashboard/bills-approval', '/dashboard?tab=approvals']),
     },
     {
       label: isPunjabi ? 'ਕਲਾਉਡ ਸਟੋਰੇਜ ਅਤੇ ਪੁਰਾਲੇਖ' : 'CLOUD STORAGE & ARCHIVE',

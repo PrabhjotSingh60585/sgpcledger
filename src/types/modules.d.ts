@@ -1,4 +1,6 @@
 declare module 'lucide-react';
+declare module 'openai';
+declare module 'tesseract.js';
 
 declare module 'date-fns' {
   export const format: (date: any, formatStr?: any, options?: any) => string;

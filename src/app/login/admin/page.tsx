@@ -63,7 +63,7 @@ export default function AdminLoginPage() {
               setIsTwoFactorOpen(true);
               return;
             }
-            router.push('/dashboard/auditor');
+            router.push('/dashboard');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not an Admin account. Please use the correct login portal.' });
@@ -120,7 +120,7 @@ export default function AdminLoginPage() {
         }
         clearLoginLockout(cleanEmail);
         toast({ title: '⚡ Offline Auditor Portal', description: 'Auditor access granted via cached credentials.' });
-        router.push('/dashboard/auditor');
+        router.push('/dashboard');
         setIsSubmitting(false);
         return;
       }
@@ -161,7 +161,7 @@ export default function AdminLoginPage() {
         trustDevice,
       });
       toast({ title: 'Auditor Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Auditor clearance granted.` });
-      router.push('/dashboard/auditor');
+      router.push('/dashboard');
     } catch (err: any) {
       console.warn('Admin login notice:', err);
       const authInfo = getAuthErrorMessage(err, lockoutStatus.remainingAttempts, lockoutStatus.isLocked);
@@ -392,7 +392,7 @@ export default function AdminLoginPage() {
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />
       {twoFactorConfig && (
         <TwoFactorLoginDialog open={isTwoFactorOpen} onOpenChange={setIsTwoFactorOpen} config={twoFactorConfig}
-          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setSession2FaVerified(user?.uid, twoFactorConfig?.email); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard/auditor'); }}
+          onSuccess={() => { if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${twoFactorConfig.email}`, 'true'); setSession2FaVerified(user?.uid, twoFactorConfig?.email); setIsTwoFactorOpen(false); clearLoginLockout(twoFactorConfig.email); router.push('/dashboard'); }}
           onCancel={() => { setIsTwoFactorPending(false); setIsTwoFactorOpen(false); auth?.signOut(); }}
         />
       )}
