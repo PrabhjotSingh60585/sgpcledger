@@ -402,6 +402,8 @@ export type Expense = {
   id: string;
   poId?: string;
   partyId: string;
+  budgetHeadId?: string;
+  budgetHeadName?: string;
   date: string;
   description: string;
   amount: number;

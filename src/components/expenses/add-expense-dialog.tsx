@@ -46,6 +46,7 @@ import { Label } from '@/components/ui/label';
 import { X } from 'lucide-react';
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { scanBillImage, nearestTaxSlab } from '@/lib/ai/document-scan';
+import { SGPC_BUDGET_HEADS } from '@/lib/sgpc-budget-heads';
 
 const TAX_OPTIONS = [
   { id: 'NONE', label: 'No Tax (0%)', rate: 0, isTds: false },
@@ -61,7 +62,9 @@ const TAX_OPTIONS = [
 
 const expenseItemSchema = z.object({
   date: z.string().min(1, 'An expense date is required.'),
-  partyId: z.string().min(1, 'Please select a party or budget head.'),
+  partyId: z.string().min(1, 'Please select a beneficiary vendor / party.'),
+  budgetHeadId: z.string().optional(),
+  budgetHeadName: z.string().optional(),
   baseAmount: z.coerce.number().min(0, 'Base amount must be positive.').default(0),
   taxType: z.string().default('NONE'),
   taxRate: z.coerce.number().default(0),
@@ -125,6 +128,8 @@ export function AddExpenseDialog() {
       items: [{
         date: new Date().toISOString().split('T')[0],
         partyId: '',
+        budgetHeadId: '',
+        budgetHeadName: '',
         baseAmount: 0,
         taxType: 'NONE',
         taxRate: 0,
@@ -265,11 +270,38 @@ export function AddExpenseDialog() {
   }, [bankDetails, chartAccounts, paymentMode, advances, allUsers]);
   
   const relevantParties = React.useMemo(() => {
-    return parties.filter(p => p.type !== 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
+    return parties.filter(p => p.type !== 'Budget Head' && p.type !== 'Grant' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
   }, [parties, currentUserRole, currentUser]);
   
   const budgetHeads = React.useMemo(() => {
-    return parties.filter(p => p.type === 'Budget Head' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
+    const list: { id: string; name: string; type: string; code?: string }[] = [];
+    const seen = new Set<string>();
+
+    // 1. Existing registered Budget Head parties / Grants
+    parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant') && (currentUserRole === 'admin' || p.userId === currentUser?.uid)).forEach(p => {
+      seen.add(p.name.toLowerCase().trim());
+      list.push({
+        id: p.id,
+        name: p.name,
+        type: p.type || 'Budget Head',
+        code: (p as any).code,
+      });
+    });
+
+    // 2. Official SGPC Standard Budget Heads (C.1 - C.41)
+    SGPC_BUDGET_HEADS.forEach(head => {
+      if (!seen.has(head.name.toLowerCase().trim())) {
+        seen.add(head.name.toLowerCase().trim());
+        list.push({
+          id: `sgpc_head_${head.code.replace('.', '_')}`,
+          name: `${head.code} - ${head.name}`,
+          type: 'SGPC Budget Head',
+          code: head.code,
+        });
+      }
+    });
+
+    return list;
   }, [parties, currentUserRole, currentUser]);
    
   const stopCamera = React.useCallback(() => {
@@ -320,13 +352,27 @@ export function AddExpenseDialog() {
       detectedTaxRate = 10;
     }
 
-    // 4. Beneficiary detection by matching party names
+    // 4. Beneficiary detection strictly from Vendors / Suppliers / Staff
     if (!detectedPartyId) {
-      const matchedParty = [...relevantParties, ...budgetHeads].find(p =>
+      const matchedVendor = relevantParties.find(p =>
         filename.toLowerCase().includes(p.name.toLowerCase().slice(0, 5))
       );
-      if (matchedParty) {
-        detectedPartyId = matchedParty.id;
+      if (matchedVendor) {
+        detectedPartyId = matchedVendor.id;
+      }
+    }
+
+    // 5. Budget Head auto-detection
+    let detectedBudgetHeadId = current.budgetHeadId;
+    let detectedBudgetHeadName = current.budgetHeadName;
+    if (!detectedBudgetHeadId) {
+      const matchedHead = budgetHeads.find(h =>
+        filename.toLowerCase().includes(h.name.toLowerCase().slice(0, 5)) ||
+        (h.code && filename.toLowerCase().includes(h.code.toLowerCase()))
+      );
+      if (matchedHead) {
+        detectedBudgetHeadId = matchedHead.id;
+        detectedBudgetHeadName = matchedHead.name;
       }
     }
 
@@ -350,6 +396,8 @@ export function AddExpenseDialog() {
       taxAmount: taxAmt,
       date: detectedDate,
       partyId: detectedPartyId,
+      budgetHeadId: detectedBudgetHeadId,
+      budgetHeadName: detectedBudgetHeadName,
       description: detectedDesc,
     });
 
@@ -369,8 +417,8 @@ export function AddExpenseDialog() {
         value.toLowerCase().replace(/[^a-z0-9\u0a00-\u0a7f]+/g, ' ').trim();
 
       const vendorMatch = bill.vendorName
-        ? allParties.find(party => normalise(party.name) === normalise(bill.vendorName))
-          || allParties.find(party => normalise(party.name).includes(normalise(bill.vendorName).slice(0, 6)))
+        ? relevantParties.find(party => normalise(party.name) === normalise(bill.vendorName))
+          || relevantParties.find(party => normalise(party.name).includes(normalise(bill.vendorName).slice(0, 6)))
         : undefined;
       const headMatch = bill.budgetHeadName
         ? budgetHeads.find(party => normalise(party.name).includes(normalise(bill.budgetHeadName).slice(0, 6)))
@@ -393,7 +441,9 @@ export function AddExpenseDialog() {
         taxAmount,
         taxType: !current.taxType || current.taxType === 'NONE' ? (taxOption?.id || current.taxType) : current.taxType,
         date: bill.invoiceDate || current.date,
-        partyId: vendorMatch?.id || headMatch?.id || current.partyId,
+        partyId: vendorMatch?.id || current.partyId,
+        budgetHeadId: headMatch?.id || current.budgetHeadId,
+        budgetHeadName: headMatch?.name || current.budgetHeadName,
         description: bill.narration
           || (bill.vendorName
             ? `${bill.vendorName}${bill.invoiceNumber ? ` — Invoice ${bill.invoiceNumber}` : ''}`
@@ -547,13 +597,15 @@ export function AddExpenseDialog() {
     
     let totalAmount = 0;
     let totalTaxAmount = 0;
-    const allParties = [...relevantParties, ...budgetHeads];
     
     for (const item of data.items) {
-      const party = allParties.find(p => p.id === item.partyId);
+      const party = relevantParties.find(p => p.id === item.partyId) || parties.find(p => p.id === item.partyId);
+      const budgetHeadObj = budgetHeads.find(b => b.id === item.budgetHeadId);
       const dateWithTime = `${item.date}T00:00:00`;
       await addExpense({
         partyId: item.partyId,
+        budgetHeadId: item.budgetHeadId || undefined,
+        budgetHeadName: budgetHeadObj?.name || item.budgetHeadName || undefined,
         date: new Date(dateWithTime).toISOString(),
         amount: item.amount,
         baseAmount: item.baseAmount || item.amount,
@@ -767,7 +819,7 @@ export function AddExpenseDialog() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                     <FormField control={form.control} name={`items.${index}.date`} render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Expense Date</FormLabel>
@@ -778,26 +830,67 @@ export function AddExpenseDialog() {
                       </FormItem>
                     )} />
 
+                    {/* Beneficiary / Vendor Selector (Strictly Vendor/Supplier/Staff - Separated from Budget Head) */}
                     <FormField control={form.control} name={`items.${index}.partyId`} render={({ field }) => (
                       <FormItem className="lg:col-span-2">
-                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Beneficiary / Party Head</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center justify-between">
+                          <span>Beneficiary / Vendor (Party)</span>
+                          <span className="text-[9px] text-primary lowercase font-medium">payee</span>
+                        </FormLabel>
                         <Select onValueChange={field.onChange} value={field.value || ''}>
                           <FormControl>
                             <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none shadow-sm font-bold">
-                              <SelectValue placeholder="Select target vendor or budget head..." />
+                              <SelectValue placeholder="Select vendor, firm or payee..." />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent className="rounded-2xl shadow-2xl max-h-64">
                             <SelectGroup>
-                              <SelectLabel className="text-[9px] font-black uppercase opacity-50">Parties / Vendors</SelectLabel>
-                              {relevantParties.map((p) => (
-                                <SelectItem key={p.id} value={p.id} className="font-bold">{p.name}</SelectItem>
-                              ))}
+                              <SelectLabel className="text-[9px] font-black uppercase opacity-50">Authorized Vendors & Payees</SelectLabel>
+                              {relevantParties.length === 0 ? (
+                                <SelectItem value="none" disabled className="text-xs text-muted-foreground">No vendors registered</SelectItem>
+                              ) : (
+                                relevantParties.map((p) => (
+                                  <SelectItem key={p.id} value={p.id} className="font-bold">
+                                    {p.name} {p.type ? `(${p.type})` : ''}
+                                  </SelectItem>
+                                ))
+                              )}
                             </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                    {/* Budget Head / Allocation (Strictly Expense Head / Allotment Account) */}
+                    <FormField control={form.control} name={`items.${index}.budgetHeadId`} render={({ field }) => (
+                      <FormItem className="lg:col-span-1">
+                        <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center justify-between">
+                          <span>Budget Head</span>
+                          <span className="text-[9px] text-amber-600 dark:text-amber-400 lowercase font-medium">allotment</span>
+                        </FormLabel>
+                        <Select
+                          onValueChange={(val) => {
+                            field.onChange(val);
+                            const selected = budgetHeads.find(b => b.id === val);
+                            if (selected) {
+                              form.setValue(`items.${index}.budgetHeadName`, selected.name);
+                            }
+                          }}
+                          value={field.value || ''}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none shadow-sm font-bold text-xs">
+                              <SelectValue placeholder="Budget head..." />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="rounded-2xl shadow-2xl max-h-64">
                             <SelectGroup>
-                              <SelectLabel className="text-[9px] font-black uppercase opacity-50">Budget Allotments</SelectLabel>
-                              {budgetHeads.map((p) => (
-                                <SelectItem key={p.id} value={p.id} className="font-bold">{p.name}</SelectItem>
+                              <SelectLabel className="text-[9px] font-black uppercase text-amber-700 opacity-70">Grants & SGPC Budget Heads</SelectLabel>
+                              {budgetHeads.map((b) => (
+                                <SelectItem key={b.id} value={b.id} className="font-bold text-xs">
+                                  {b.name}
+                                </SelectItem>
                               ))}
                             </SelectGroup>
                           </SelectContent>
