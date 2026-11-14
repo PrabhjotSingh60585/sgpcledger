@@ -484,8 +484,8 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         await updatePurchaseOrder(po.id, po.branchId, {
             status: newStatus,
             purchaseDetails: {
-                vendorId: resolvedVendorId,
-                vendorName: data.newVendorName?.trim() || undefined,
+                vendorId: resolvedVendorId || '',
+                vendorName: data.newVendorName?.trim() || '',
                 billNumber: data.billNumber,
                 purchaseDate: new Date(data.purchaseDate).toISOString(),
                 items: data.items,
@@ -590,7 +590,7 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                     <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Budget Head</FormLabel>
                         <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value || ''} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                                 <SelectTrigger><SelectValue placeholder="Select budget head" /></SelectTrigger>
                                 <SelectContent className="rounded-2xl">
                                     <SelectItem value="" className="font-bold text-slate-400">None / Unallocated</SelectItem>

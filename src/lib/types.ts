@@ -1226,6 +1226,8 @@ export type PurchaseOrder = {
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string; fileType?: string; securityKeyVerified?: boolean; securityKeyVerifiedAt?: string; securityKeyExtracted?: string }[];
   purchaseDetails?: {
     vendorId: string;
+    vendorName?: string;
+    budgetHeadId?: string;
     billNumber: string;
     purchaseDate: string;
     items: { poItemId: string; name: string; quantity: number; rate: number }[];

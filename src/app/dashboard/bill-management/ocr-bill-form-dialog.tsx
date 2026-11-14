@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Upload,
   ScanLine,
@@ -44,8 +45,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import type { PurchaseOrder } from '@/lib/types';
-import { formatSecurityKey } from '@/lib/purchase-security-key';
-import { currencyFormatter } from './bill-management-client';
+import { formatSecurityKey, validateSecurityKeyMatch } from '@/lib/purchase-security-key';
 
 export interface OcrBillFormExtract {
   vendorName: string | null;
@@ -145,8 +145,6 @@ const ocrFormSchema = z.object({
   enteredSecurityKey: z.string().min(8, '8-digit security key is required.'),
 });
 
-type FormValues = z.infer<typeof ocrFormSchema>;
-
 interface OcrBillFormDialogProps {
   po: PurchaseOrder;
   trigger?: React.ReactNode;
@@ -187,8 +185,8 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
     ? po.purchaseDetails.purchaseDate.split('T')[0]
     : new Date().toISOString().split('T')[0];
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(ocrFormSchema),
+  const form = useForm<OcrFormValues>({
+    resolver: zodResolver(ocrFormSchema) as unknown as Resolver<OcrFormValues>,
     defaultValues: {
       vendorName: vendorParty?.name || po.purchaseDetails?.vendorId || '',
       gstin: po.purchaseDetails?.gstin || vendorParty?.gstin || '',
@@ -380,7 +378,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
     }
   }, [tdsApplicable, tdsRate, taxableValue, form]);
 
-  async function onSubmit(data: FormValues) {
+  async function onSubmit(data: OcrFormValues) {
     const keyValidation = validateSecurityKeyMatch(data.enteredSecurityKey, po.physicalVerificationKey);
     if (!keyValidation.valid) {
       toast({ variant: 'destructive', title: 'Security Key Verification Failed', description: keyValidation.error });
@@ -597,7 +595,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                     <Building2 className="h-3 w-3 text-slate-500" /> Vendor / Firm Name*
                   </FormLabel>
                   <FormControl>
-                    <Input {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.vendorName} />
+                    <Input {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.vendorName != null} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -607,7 +605,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                 <FormItem>
                   <FormLabel className="text-xs font-black uppercase text-slate-700">Vendor GSTIN</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. 03AAAAA0000A1Z5" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.gstin} />
+                    <Input placeholder="e.g. 03AAAAA0000A1Z5" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.gstin != null} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -621,7 +619,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                     <Receipt className="h-3 w-3 text-slate-500" /> Invoice / Bill No.*
                   </FormLabel>
                   <FormControl>
-                    <Input {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.billNumber} />
+                    <Input {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.billNumber != null} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -633,7 +631,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                     <Calendar className="h-3 w-3 text-slate-500" /> Invoice Date*
                   </FormLabel>
                   <FormControl>
-                    <Input type="date" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.billDate} />
+                    <Input type="date" {...field} className="h-10 rounded-xl border-slate-200 font-bold text-xs" readOnly={extract.status === 'done' && extract.result?.billDate != null} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -702,10 +700,10 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { name: 'gstPercent', label: 'GST %', step: '1', readOnly: extract.status === 'done' && extract.result?.gstPercent != null },
-                  { name: 'cgstAmount', label: 'CGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.cgstAmount != null },
-                  { name: 'sgstAmount', label: 'SGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.sgstAmount != null },
-                  { name: 'igstAmount', label: 'IGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.igstAmount != null },
+                  { name: 'gstPercent' as const, label: 'GST %', step: '1', readOnly: extract.status === 'done' && extract.result?.gstPercent != null },
+                  { name: 'cgstAmount' as const, label: 'CGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.cgstAmount != null },
+                  { name: 'sgstAmount' as const, label: 'SGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.sgstAmount != null },
+                  { name: 'igstAmount' as const, label: 'IGST Amount', step: '0.01', readOnly: extract.status === 'done' && extract.result?.igstAmount != null },
                 ].map(({ name, label, step, readOnly }) => (
                   <FormField key={name} control={form.control} name={name} render={({ field }) => (
                     <FormItem>
@@ -817,7 +815,7 @@ export function OcrBillFormDialog({ po, trigger }: OcrBillFormDialogProps) {
                     <FormItem>
                       <FormLabel className="text-[10px] font-black uppercase text-blue-900">TDS Rate (%)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.1" {...field} className="h-9 rounded-xl border-blue-200 font-mono text-xs font-bold bg-white" readOnly={extract.status === 'done' && extract.result?.tdsRate} />
+                        <Input type="number" step="0.1" {...field} className="h-9 rounded-xl border-blue-200 font-mono text-xs font-bold bg-white" readOnly={extract.status === 'done' && extract.result?.tdsRate != null} />
                       </FormControl>
                     </FormItem>
                   )} />

@@ -187,7 +187,7 @@ interface DataContextType {
   isEmployeesLoading: boolean;
   cleanupOrphanedAuthUsers: () => Promise<{ success: boolean; deletedCount?: number; message?: string; error?: string; deletedUsers?: any[] }>;
   bulkUpdate2FA: (enabled: boolean, userIds: string[]) => Promise<{ success: boolean; count: number; error?: string }>;
-  addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => Promise<string>;
+  addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => Promise<string | undefined>;
   updateParty: (partyId: string, userId: string, updates: Partial<Party>) => Promise<void>;
   deleteParty: (partyId: string, userId: string) => void;
   updateEmployee: (employeeId: string, updates: Partial<Employee>) => Promise<void>;

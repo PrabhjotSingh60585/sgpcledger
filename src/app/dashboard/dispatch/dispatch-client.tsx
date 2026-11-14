@@ -1042,8 +1042,6 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-
                 {/* Filter and Quick Views Navigation Toolbar */}
                 <div className="bg-slate-50/40 dark:bg-slate-800/30 px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1452,7 +1450,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                                         </Button>
                                     </TableCell>
                                 </TableRow>
-                            }
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
