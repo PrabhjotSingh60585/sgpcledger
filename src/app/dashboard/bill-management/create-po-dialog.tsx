@@ -582,7 +582,10 @@ export function CreatePurchaseOrderDialog({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Requisition Purpose / Description*</Label>
+                <Label className="text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 ml-1">
+                  Requisition Purpose / Description*
+                </Label>
+                <span className="text-[10px] text-slate-400 font-medium">Specify procurement justification</span>
               </div>
 
               <FormField
@@ -594,7 +597,7 @@ export function CreatePurchaseOrderDialog({
                       <Textarea 
                         placeholder="e.g., Replacement of classroom furniture for Senior Wing; or Langar grocery supply: wheat flour, ghee, sugar..." 
                         {...field} 
-                        className="rounded-2xl bg-muted/50 border-none shadow-inner p-4 font-bold" 
+                        className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs focus:border-primary focus:ring-1 focus:ring-primary p-4 font-medium text-xs leading-relaxed" 
                       />
                     </FormControl>
                     <FormMessage />
@@ -603,49 +606,93 @@ export function CreatePurchaseOrderDialog({
               />
             </div>
 
-            <div className="space-y-4">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Items & Specifications</Label>
-              {fields.map((field, index) => (
-                <div key={field.id} className="space-y-4 p-4 border-2 border-dashed rounded-2xl bg-muted/5 group">
-                  <div className="flex items-end gap-2">
-                    <FormField control={form.control} name={`items.${index}.name`} render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormLabel className="text-[9px] font-black uppercase opacity-50">Item Name</FormLabel>
-                        <FormControl><Input placeholder="e.g. Iron Rods" {...field} className="h-10 rounded-xl bg-white border-none shadow-sm font-bold text-xs" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <Button type="button" variant="ghost" size="icon" className="rounded-full text-destructive hover:bg-destructive/10" onClick={() => remove(index)} disabled={fields.length <= 1}><Trash2 className="h-4 w-4" /></Button>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between ml-1">
+                <Label className="text-[10px] font-black uppercase text-slate-700 dark:text-slate-300">
+                  Items &amp; Specifications ({fields.length} {fields.length === 1 ? 'item' : 'items'})
+                </Label>
+                <span className="text-[10px] text-slate-400 font-medium">Quantities, measurements &amp; estimated cost</span>
+              </div>
+
+              <div className="space-y-3">
+                {fields.map((field, index) => (
+                  <div key={field.id} className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-3 transition-all hover:border-slate-300">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                      <div className="flex items-center gap-2 flex-1">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-black text-slate-600 dark:text-slate-300">
+                          {index + 1}
+                        </span>
+                        <FormField control={form.control} name={`items.${index}.name`} render={({ field }) => (
+                          <FormItem className="flex-1 space-y-0">
+                            <FormControl>
+                              <Input 
+                                placeholder="Item Name (e.g. Iron Rods, Student Desks, Stationery)..." 
+                                {...field} 
+                                className="h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-xs" 
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )} />
+                      </div>
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" 
+                        onClick={() => remove(index)} 
+                        disabled={fields.length <= 1}
+                        title="Remove item"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <FormLabel className="text-[9px] font-black uppercase text-slate-500">Qty / Units</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} className="h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-center text-xs" />
+                          </FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name={`items.${index}.weight`} render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <FormLabel className="text-[9px] font-black uppercase text-slate-500">Weight (opt)</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 50kg" {...field} className="h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-medium text-xs" />
+                          </FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name={`items.${index}.length`} render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <FormLabel className="text-[9px] font-black uppercase text-slate-500">Length/Dim (opt)</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 10m" {...field} className="h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-medium text-xs" />
+                          </FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name={`items.${index}.estimatedAmount`} render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <FormLabel className="text-[9px] font-black uppercase text-slate-500">Est. Amount (₹)</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} className="h-8 rounded-lg bg-primary/5 border border-primary/20 font-mono font-bold text-right text-xs text-primary" />
+                          </FormControl>
+                        </FormItem>
+                      )} />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-[9px] font-black uppercase opacity-50">Qty</FormLabel>
-                        <FormControl><Input type="number" {...field} className="h-10 rounded-xl bg-white border-none shadow-sm font-black text-center text-xs" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name={`items.${index}.weight`} render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-[9px] font-black uppercase opacity-50">Weight</FormLabel>
-                        <FormControl><Input placeholder="e.g. 50kg" {...field} className="h-10 rounded-xl bg-white border-none shadow-sm font-bold text-xs" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name={`items.${index}.length`} render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-[9px] font-black uppercase opacity-50">Length</FormLabel>
-                        <FormControl><Input placeholder="e.g. 10m" {...field} className="h-10 rounded-xl bg-white border-none shadow-sm font-bold text-xs" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name={`items.${index}.estimatedAmount`} render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-[9px] font-black uppercase opacity-50">Est. Amount</FormLabel>
-                        <FormControl><Input type="number" {...field} className="h-10 rounded-xl bg-primary/5 border-none shadow-sm font-black text-right text-xs text-primary" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-                </div>
-              ))}
-              <Button type="button" variant="outline" size="sm" className="w-full h-10 rounded-xl border-2 border-dashed font-black text-[10px] uppercase tracking-widest text-muted-foreground hover:bg-primary/5 hover:text-primary transition-all" onClick={() => append({ id: uuidv4(), name: '', quantity: 1, weight: '', length: '', estimatedAmount: 0 })}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Line Item
+                ))}
+              </div>
+
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                className="w-full h-9 rounded-xl border-dashed border-slate-300 font-bold text-xs text-slate-600 hover:text-primary hover:border-primary hover:bg-primary/5 transition-all gap-1.5" 
+                onClick={() => append({ id: uuidv4(), name: '', quantity: 1, weight: '', length: '', estimatedAmount: 0 })}
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Add Another Item
               </Button>
             </div>
 
@@ -658,25 +705,29 @@ export function CreatePurchaseOrderDialog({
 
               return (
                 <div className={cn(
-                  "space-y-4 border-2 rounded-3xl p-6 transition-all",
+                  "space-y-4 border rounded-3xl p-5 sm:p-6 transition-all shadow-xs",
                   isExceeded 
-                    ? "border-rose-300 bg-rose-50/50 dark:bg-rose-950/20" 
-                    : "border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20"
+                    ? "border-rose-200 bg-rose-50/60 dark:bg-rose-950/20" 
+                    : "border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20"
                 )}>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-                    <div className="space-y-0.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-800 pb-3">
+                    <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         {isExceeded ? (
-                          <ShieldAlert className="w-5 h-5 text-rose-600" />
+                          <div className="p-1.5 bg-rose-100 rounded-lg text-rose-700">
+                            <ShieldAlert className="w-4 h-4" />
+                          </div>
                         ) : (
-                          <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                          <div className="p-1.5 bg-emerald-100 rounded-lg text-emerald-700">
+                            <ShieldCheck className="w-4 h-4" />
+                          </div>
                         )}
                         <h4 className="text-sm font-black text-slate-900 dark:text-slate-100">
                           {isExceeded ? 'Head Office Sanction Letter Required' : 'Purchase Within Permitted Slab'}
                         </h4>
                       </div>
-                      <p className="text-xs text-slate-500 font-medium">
-                        Total Estimated: <strong className="text-slate-900">₹{totalEst.toLocaleString('en-IN')}</strong> · Branch Ceiling ({purchaseLimitStatus.tier}): <strong>₹{purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}</strong>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                        Total Estimated: <strong className="text-slate-900 dark:text-slate-100 font-mono">₹{totalEst.toLocaleString('en-IN')}</strong> · Branch Ceiling ({purchaseLimitStatus.tier}): <strong className="font-mono">₹{purchaseLimitStatus.maxDirectLimit.toLocaleString('en-IN')}</strong>
                       </p>
                     </div>
 
@@ -686,7 +737,7 @@ export function CreatePurchaseOrderDialog({
                           <Button
                             type="button"
                             onClick={() => setPermissionSelectorOpen(true)}
-                            className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs h-9 px-4 rounded-xl gap-2 shadow-sm"
+                            className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs h-9 px-4 rounded-xl gap-2 shadow-xs"
                           >
                             <FileText className="w-3.5 h-3.5" />
                             Fetch Verified Sanction
@@ -695,7 +746,7 @@ export function CreatePurchaseOrderDialog({
                             type="button"
                             variant="outline"
                             onClick={() => setDraftRequestModalOpen(true)}
-                            className="text-xs font-bold h-9 px-3.5 rounded-xl border-rose-300 text-rose-700 hover:bg-rose-100"
+                            className="text-xs font-bold h-9 px-3.5 rounded-xl border-rose-300 text-rose-700 hover:bg-rose-100 shadow-xs"
                           >
                             <Mail className="w-3.5 h-3.5 mr-1" />
                             Draft Request Letter
@@ -703,7 +754,7 @@ export function CreatePurchaseOrderDialog({
                         </>
                       ) : linkedPermissionLetter ? (
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-emerald-600 text-white text-xs font-bold gap-1 py-1 px-3">
+                          <Badge className="bg-emerald-600 text-white text-xs font-bold gap-1 py-1 px-3 shadow-xs">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Sanction Linked: {linkedPermissionLetter.referenceNo}
                           </Badge>
@@ -718,7 +769,7 @@ export function CreatePurchaseOrderDialog({
                           </Button>
                         </div>
                       ) : (
-                        <Badge className="bg-emerald-500 text-white text-xs font-black px-3 py-1">
+                        <Badge className="bg-emerald-600 text-white text-xs font-black px-3.5 py-1.5 shadow-xs rounded-xl">
                           Direct Principal Sanction Allowed
                         </Badge>
                       )}
