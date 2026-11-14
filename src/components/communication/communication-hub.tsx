@@ -58,6 +58,9 @@ import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-di
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
 import { EmailIntegrationSlide } from '@/components/gmail/email-integration-slide';
 import { MessagingHub } from '@/components/messaging/messaging-hub';
+import { ComposeEmailDialog } from '@/components/communication/compose-email-dialog';
+import { UnifiedCommunicationTimeline, UnifiedTimelineItem } from '@/components/communication/unified-communication-timeline';
+import { CommunicationReportsHub } from '@/components/communication/communication-reports-hub';
 
 export type CommunicationTab =
   | 'overview'
@@ -68,10 +71,11 @@ export type CommunicationTab =
   | 'dispatch'
   | 'gmail_inbox'
   | 'gmail_settings'
-  | 'email_integration';
+  | 'email_integration'
+  | 'reports';
 
 const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration',
+  'overview', 'messages', 'dispatch', 'feedback', 'surveys', 'permissions_duties', 'email_integration', 'reports',
 ];
 
 function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
@@ -142,6 +146,9 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
   // Dialog states
   const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
+  const [composeEmailModalOpen, setComposeEmailModalOpen] = React.useState(false);
+  const [timelineSearch, setTimelineSearch] = React.useState('');
+  const [timelineFilterType, setTimelineFilterType] = React.useState('ALL');
   const [emailInitialSection, setEmailInitialSection] = React.useState<'connections' | 'inbox' | 'banking' | 'dak'>('connections');
   const [openComposeOnMount, setOpenComposeOnMount] = React.useState(false);
   const clearComposeRequest = React.useCallback(() => setOpenComposeOnMount(false), []);
@@ -218,6 +225,93 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
     });
   }, [activeDuties, dutySearch, dutyStatusFilter, dutyCategoryFilter, dutyScopeFilter, currentUserProfile]);
 
+  // Unified Timeline aggregation
+  const unifiedTimelineItems = React.useMemo<UnifiedTimelineItem[]>(() => {
+    const list: UnifiedTimelineItem[] = [];
+
+    // 1. Received DAK
+    (receiptLetters || []).forEach((r) => {
+      const anyR = r as any;
+      list.push({
+        id: r.id,
+        type: 'dak',
+        referenceNo: r.receiptNo || 'DAK-IN',
+        title: r.subject || 'Incoming Correspondence',
+        senderOrRecipient: r.sender || 'External Party',
+        department: anyR.assignedDepartment || anyR.department || 'General Administration',
+        date: r.date || '',
+        status: anyR.status || 'Pending',
+        priority: 'Normal',
+        raw: r,
+      });
+    });
+
+    // 2. Outward Dispatch
+    (dispatchLetters || []).forEach((d) => {
+      list.push({
+        id: d.id,
+        type: 'dispatch',
+        referenceNo: d.dispatchNo || 'DISP-OUT',
+        title: d.subject || 'Outward Dispatch Letter',
+        senderOrRecipient: d.recipient || 'Recipient / Office',
+        department: d.category || 'Administration',
+        date: d.date || '',
+        status: d.status === 'Cancelled' ? 'Failed' : 'Sent',
+        priority: (d.priority as any) || 'Normal',
+        raw: d,
+      });
+
+      // 3. Duties
+      if (d.dutyStatus && d.dutyStatus !== 'No Action Required') {
+        list.push({
+          id: `duty-${d.id}`,
+          type: 'duty',
+          referenceNo: d.dispatchNo || 'DUTY-ORD',
+          title: `Duty: ${d.subject}`,
+          senderOrRecipient: d.assignedOfficerName || (d.dutyAssignedStaff || []).join(', ') || 'Assigned Officer',
+          department: d.dutyDepartment || d.category || 'Administration',
+          date: d.date || '',
+          status: (d.dutyStatus as any) || 'Pending',
+          priority: (d.priority as any) || 'Normal',
+          raw: d,
+        });
+      }
+    });
+
+    // 4. Workflow requests
+    (workflowRequests || []).forEach((w) => {
+      list.push({
+        id: `wf-${w.id}`,
+        type: 'grievance',
+        referenceNo: w.id ? `REQ-${w.id.slice(0, 6)}` : 'REQ-OFFICIAL',
+        title: `${w.type || 'Request'}: ${w.employeeName || 'Staff Member'}`,
+        senderOrRecipient: w.employeeName || 'Staff Member',
+        department: w.department || 'Administration',
+        date: w.createdAt ? format(new Date(w.createdAt), 'yyyy-MM-dd') : '',
+        status: (w.status as any) || 'Pending',
+        priority: 'Important',
+        raw: w,
+      });
+    });
+
+    // Sort descending by date
+    list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    // Filter by search & type
+    return list.filter((item) => {
+      if (timelineFilterType !== 'ALL' && item.type !== timelineFilterType) return false;
+      if (timelineSearch.trim()) {
+        const q = timelineSearch.toLowerCase().trim();
+        const matchTitle = item.title.toLowerCase().includes(q);
+        const matchRef = item.referenceNo.toLowerCase().includes(q);
+        const matchParty = item.senderOrRecipient.toLowerCase().includes(q);
+        const matchDept = item.department.toLowerCase().includes(q);
+        return matchTitle || matchRef || matchParty || matchDept;
+      }
+      return true;
+    });
+  }, [receiptLetters, dispatchLetters, workflowRequests, timelineSearch, timelineFilterType]);
+
   return (
     <div className="space-y-6 pb-12">
       {/* ─── 1. EXECUTIVE COMMAND BANNER ────────────────────────────────────────── */}
@@ -253,15 +347,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           {/* Quick Command Action Strip */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Button
-              onClick={() => setCreateDispatchOpen(true)}
-              size="sm"
-              className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ / ਡਾਕ' : 'Issue Order / Dispatch'}
-            </Button>
-            <Button
-              onClick={() => { setEmailInitialSection('inbox'); setOpenComposeOnMount(true); handleTabChange('email_integration'); }}
+              onClick={() => setComposeEmailModalOpen(true)}
               size="sm"
               className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
             >
@@ -269,22 +355,39 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               {isPunjabi ? 'ਈਮੇਲ ਲਿਖੋ' : 'Compose Email'}
             </Button>
             <Button
-              onClick={() => handleTabChange('feedback')}
-              variant="outline"
+              onClick={() => setCreateDispatchOpen(true)}
               size="sm"
-              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
+              className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-sky-400" />
-              {isPunjabi ? 'ਫੀਡਬੈਕ ਦਰਜ ਕਰੋ' : 'Submit Feedback'}
+              <PlusCircle className="w-3.5 h-3.5" />
+              {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ / ਡਿਸਪੈਚ' : 'New Dispatch'}
             </Button>
             <Button
-              onClick={() => handleTabChange('surveys')}
+              onClick={() => handleTabChange('dispatch')}
               variant="outline"
               size="sm"
               className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
             >
-              <ClipboardList className="w-3.5 h-3.5 text-purple-400" />
-              {isPunjabi ? 'ਸਰਵੇਖਣ' : 'Surveys'}
+              <Inbox className="w-3.5 h-3.5 text-amber-400" />
+              {isPunjabi ? 'ਦਰਜ ਡਾਕ' : 'Received DAK'}
+            </Button>
+            <Button
+              onClick={() => handleTabChange('messages')}
+              variant="outline"
+              size="sm"
+              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
+            >
+              <Send className="w-3.5 h-3.5 text-emerald-400" />
+              {isPunjabi ? 'ਸੁਨੇਹੇ / WhatsApp' : 'SMS / WhatsApp'}
+            </Button>
+            <Button
+              onClick={() => handleTabChange('reports')}
+              variant="outline"
+              size="sm"
+              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-purple-400" />
+              {isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports & Registers'}
             </Button>
           </div>
         </div>
@@ -541,6 +644,20 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
             <Mail className="w-4 h-4 text-sky-400" />
             <span>Gmail Integration</span>
           </button>
+
+          {/* Tab 8: Institutional Reports & Registers */}
+          <button
+            onClick={() => handleTabChange('reports')}
+            className={cn(
+              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all',
+              activeTab === 'reports'
+                ? 'bg-purple-700 text-white shadow-md shadow-purple-700/20'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
+            )}
+          >
+            <BarChart3 className="w-4 h-4 text-purple-300" />
+            <span>{isPunjabi ? 'ਰਜਿਸਟਰ ਤੇ ਰਿਪੋਰਟਾਂ' : 'Registers & Reports'}</span>
+          </button>
         </div>
 
         <Button
@@ -682,6 +799,32 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
               )}
             </CardContent>
           </Card>
+
+          {/* Institutional Unified Communication Timeline */}
+          <UnifiedCommunicationTimeline
+            items={unifiedTimelineItems}
+            searchQuery={timelineSearch}
+            onSearchChange={setTimelineSearch}
+            filterType={timelineFilterType}
+            onFilterTypeChange={setTimelineFilterType}
+            onComposeClick={() => setComposeEmailModalOpen(true)}
+            onDispatchClick={() => setCreateDispatchOpen(true)}
+            onOpenItem={(item) => {
+              if (item.type === 'duty') {
+                setSelectedDutyDispatch(item.raw);
+                setHoDutyDialogOpen(true);
+              } else if (item.type === 'dispatch') {
+                setSelectedPrintDispatch(item.raw);
+                setPrintSlipOpen(true);
+              } else if (item.type === 'dak') {
+                handleTabChange('dispatch');
+              } else if (item.type === 'email') {
+                handleTabChange('email_integration');
+              } else if (item.type === 'grievance') {
+                handleTabChange('feedback');
+              }
+            }}
+          />
 
           {/* Core Channels Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1019,11 +1162,26 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} onComposeRequestHandled={clearComposeRequest} />
       )}
 
+      {/* TAB 8: COMMUNICATION & DISPATCH REPORTS */}
+      {activeTab === 'reports' && (
+        <CommunicationReportsHub
+          dispatchLetters={dispatchLetters || []}
+          receiptLetters={receiptLetters || []}
+          duties={activeDuties}
+        />
+      )}
+
       {/* 5. MODALS & DIALOGS */}
       {/* 1. Outward Dispatch Dialog */}
       <CreateOutwardDispatchDialog
         open={createDispatchOpen}
         onOpenChange={setCreateDispatchOpen}
+      />
+
+      {/* 2. Standardized Institutional Compose Email Dialog */}
+      <ComposeEmailDialog
+        open={composeEmailModalOpen}
+        onOpenChange={setComposeEmailModalOpen}
       />
 
       {/* 2. Head Office Duty Action Dialog */}
