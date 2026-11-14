@@ -48,13 +48,49 @@ function fileIcon(mimeType: string) {
 }
 
 export function GoogleDriveHub() {
-  const { currentUserProfile, disconnectGmail } = useData();
+  const { currentUserProfile, currentUser, currentBranchId, disconnectGmail } = useData();
   const { toast } = useToast();
 
   const [authOpen, setAuthOpen] = React.useState(false);
-  const accessToken = currentUserProfile?.gmailAccessToken || '';
-  const connectedEmail = currentUserProfile?.gmailEmail || '';
-  const isConnected = Boolean(accessToken && currentUserProfile?.gmailAuthorized);
+  const [resolvedToken, setResolvedToken] = React.useState<string>(currentUserProfile?.gmailAccessToken || '');
+  const [resolvedEmail, setResolvedEmail] = React.useState<string>(currentUserProfile?.gmailEmail || '');
+  const [tokenResolving, setTokenResolving] = React.useState(false);
+
+  // Auto-resolve Google Drive access token from Profile, Branch Gmail Connection or System OAuth
+  React.useEffect(() => {
+    let isCancelled = false;
+    async function loadToken() {
+      // If already present in profile, use it
+      if (currentUserProfile?.gmailAccessToken) {
+        setResolvedToken(currentUserProfile.gmailAccessToken);
+        setResolvedEmail(currentUserProfile.gmailEmail || 'Connected Google Account');
+        return;
+      }
+      // Otherwise fetch from the centralized /api/google-drive/token endpoint
+      try {
+        setTokenResolving(true);
+        const token = currentUser ? await currentUser.getIdToken() : '';
+        const res = await fetch('/api/google-drive/token', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const data = await res.json();
+        if (!isCancelled && data.success && data.accessToken) {
+          setResolvedToken(data.accessToken);
+          setResolvedEmail(data.email || 'Connected Google Account');
+        }
+      } catch (err) {
+        console.warn('Could not auto-resolve Google Drive token from Gmail integration:', err);
+      } finally {
+        if (!isCancelled) setTokenResolving(false);
+      }
+    }
+    loadToken();
+    return () => { isCancelled = true; };
+  }, [currentUserProfile?.gmailAccessToken, currentUserProfile?.gmailEmail, currentUser]);
+
+  const accessToken = resolvedToken;
+  const connectedEmail = resolvedEmail;
+  const isConnected = Boolean(accessToken);
 
   const [folder, setFolder] = React.useState<{ id: string; name: string; webViewLink?: string } | null>(null);
   const [files, setFiles] = React.useState<DriveFile[]>([]);
