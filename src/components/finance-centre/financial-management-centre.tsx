@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Building2,
   PieChart,
@@ -343,6 +344,7 @@ export const FINANCIAL_SLIDES: FinancialSlideDefinition[] = [
 ];
 
 export function FinancialManagementCentre() {
+  const router = useRouter();
   const { toast } = useToast();
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const {
@@ -952,7 +954,7 @@ export function FinancialManagementCentre() {
       name: 'ERP & TallyPrime Connector Hub',
       keywords: ['tally', 'erp', 'xml', 'staging', 'connector', 'prime', 'sync'],
       category: 'External Integration',
-      action: () => setCentreViewMode('erp_connector'),
+      action: () => router.push('/dashboard/accounts/tally-integration'),
     },
     {
       id: 'quarantine_desk',
@@ -1536,7 +1538,7 @@ export function FinancialManagementCentre() {
                 label: 'Tally Import & Live Gateway',
                 badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
                 icon: Server,
-                action: () => setCentreViewMode('erp_connector'),
+                action: () => router.push('/dashboard/accounts/tally-integration'),
                 isActive: centreViewMode === 'erp_connector' || centreViewMode === 'mapping',
                 highlight: true,
               },

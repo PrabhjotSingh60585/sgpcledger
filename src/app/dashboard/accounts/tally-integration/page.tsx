@@ -1074,6 +1074,7 @@ ${bodyData}
       {/* TOP-LEVEL NAVIGATION TABS */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
         <TabsList className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 flex flex-wrap gap-1">
+          {/* 1. Tally Import Centre */}
           <TabsTrigger
             value="import"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
@@ -1081,20 +1082,7 @@ ${bodyData}
             <UploadCloud className="h-4 w-4 mr-2" />
             Tally Import Centre
           </TabsTrigger>
-          <TabsTrigger
-            value="guide"
-            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
-          >
-            <BookOpen className="h-4 w-4 mr-2" />
-            Step-by-Step Migration Guide
-          </TabsTrigger>
-          <TabsTrigger
-            value="history"
-            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
-          >
-            <History className="h-4 w-4 mr-2" />
-            Import History & Rollback ({importBatches.length})
-          </TabsTrigger>
+          {/* 2. Live Tally Gateway (ODBC/XML) */}
           <TabsTrigger
             value="live"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
@@ -1102,13 +1090,23 @@ ${bodyData}
             <Radio className="h-4 w-4 mr-2" />
             Live Tally Gateway (ODBC/XML)
           </TabsTrigger>
+          {/* 3. Basic Ledger Mapping */}
           <TabsTrigger
-            value="templates"
+            value="account_identity"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
           >
-            <HelpCircle className="h-4 w-4 mr-2" />
-            Templates & Tally Export Guide
+            <GitMerge className="h-4 w-4 mr-2" />
+            Basic Ledger Mapping
           </TabsTrigger>
+          {/* 4. Import History & Rollback */}
+          <TabsTrigger
+            value="history"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <History className="h-4 w-4 mr-2" />
+            Import History & Rollback ({importBatches.length})
+          </TabsTrigger>
+          {/* 5. Export SGPC to Tally XML */}
           <TabsTrigger
             value="export"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
@@ -1116,12 +1114,21 @@ ${bodyData}
             <FileCode className="h-4 w-4 mr-2" />
             Export SGPC to Tally XML
           </TabsTrigger>
+          {/* 6. Step-by-Step Migration Guide */}
           <TabsTrigger
-            value="account_identity"
+            value="guide"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
           >
-            <GitMerge className="h-4 w-4 mr-2" />
-            Basic Ledger Mapping
+            <BookOpen className="h-4 w-4 mr-2" />
+            Step-by-Step Migration Guide
+          </TabsTrigger>
+          {/* 7. Templates & Tally Export Guide */}
+          <TabsTrigger
+            value="templates"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <HelpCircle className="h-4 w-4 mr-2" />
+            Templates & Tally Export Guide
           </TabsTrigger>
         </TabsList>
 
