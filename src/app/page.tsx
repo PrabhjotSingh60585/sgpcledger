@@ -217,7 +217,7 @@ export default function HomePage() {
             
             <a href="#schools-directory" className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap text-amber-800 dark:text-amber-400 font-black px-1.5 py-1">
               <Building2 className="w-3.5 h-3.5 text-amber-600" />
-              <span>Schools &amp; Colleges</span>
+              <span>Schools</span>
             </a>
 
             <a href="#portals" className="hover:text-amber-700 dark:hover:text-amber-400 transition-colors whitespace-nowrap px-1.5 py-1">Portals</a>
@@ -310,7 +310,7 @@ export default function HomePage() {
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Overview (ਮੌਡਿਊਲ)</a>
               <a href="#academic" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Academic Suite (ਵਿਦਿਅਕ ਪ੍ਰਬੰਧ)</a>
               <a href="#schools-directory" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-300 py-1 text-amber-300 flex items-center justify-between">
-                <span>Schools &amp; Colleges Directory</span>
+                <span>Schools Directory</span>
                 <Badge className="bg-amber-500/20 text-amber-300 text-[10px]">53</Badge>
               </a>
               <Link href="/pay" onClick={() => setMobileMenuOpen(false)} className="hover:text-sky-300 py-1 text-sky-400 flex items-center gap-1.5">
@@ -429,14 +429,9 @@ export default function HomePage() {
         </div>
 
         {/* Core Pillars Metrics Strip with Gurmukhi Subtitles */}
-        <div className="mt-14 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
+        <div className="mt-14 w-full grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl">
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
-            <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tracking-tight">46+ ਮਦਾਂ</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">SGPC Standard Norms</div>
-            <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਕਾਲਜ, ਸਕੂਲ ਤੇ ਇਤਿਹਾਸਕ ਅਦਾਰੇ</div>
-          </div>
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-white/10 shadow-xl text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸੰਸਥਾਵਾਂ</div>
+            <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸਕੂਲ</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mt-1">Institutional Network</div>
             <div className="text-[11px] text-slate-700 dark:text-slate-400 font-bold mt-0.5">ਸਾਂਝਾ ਲੇਖਾ ਤੇ ਬਜਟ ਪ੍ਰਬੰਧ</div>
           </div>
@@ -1552,7 +1547,7 @@ export default function HomePage() {
               <h3 className="text-xl font-black text-slate-950 dark:text-white">Institution Portal</h3>
               <p className="text-xs text-amber-800 dark:text-amber-300 font-bold">ਸੰਸਥਾ / ਬ੍ਰਾਂਚ ਪੋਰਟਲ</p>
               <p className="text-xs text-slate-800 dark:text-slate-300 font-bold leading-relaxed">
-                Colleges & schools: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
+                Schools: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
               </p>
             </div>
             <Link href="/login/branch" className="mt-6">
@@ -1665,7 +1660,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-700 dark:text-slate-300 font-bold text-xs leading-relaxed max-w-md mt-4">
-                SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of Gurdwaras, schools, colleges and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
+                SGPC Ledger brings institutional finance, administration and education together across a multi-branch network of schools and central directorates. Its connected workflows cover double-entry accounting, central control engine, budgets, approvals, payroll, student fees, academic planning, digital learning, assessments, communications and document verification.
               </p>
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-300 text-xs font-bold shadow-sm">
                 <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />

@@ -33,7 +33,6 @@ import {
   fetchLiveSchoolsDirectory,
 } from '@/lib/sgpc-schools-directory';
 import { useData } from '@/context/data-context';
-import { CollegesDirectorySection } from '@/components/home/colleges-directory-section';
 
 export function SchoolsDirectorySection() {
   const { currentUserProfile, isSuperAdmin } = useData();
@@ -48,7 +47,6 @@ export function SchoolsDirectorySection() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
   const [displayLimit, setDisplayLimit] = useState<number>(12);
-  const [activeInstitutionTab, setActiveInstitutionTab] = useState<'schools' | 'colleges'>('schools');
 
   // Load live dynamic schools directory from Firestore / server API
   useEffect(() => {
@@ -112,18 +110,13 @@ export function SchoolsDirectorySection() {
   return (
     <section id="schools-directory" className="relative z-10 py-24 bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-[#00141c] dark:via-[#00171f] dark:to-[#00141c] text-slate-900 dark:text-slate-100 border-y border-slate-200/90 dark:border-white/10 shadow-sm">
       <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
-        <div className="mx-auto mb-10 flex w-fit items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/10 dark:bg-slate-900" role="tablist" aria-label="Institution directory type">
-          <button type="button" role="tab" aria-selected={activeInstitutionTab === 'schools'} onClick={() => setActiveInstitutionTab('schools')} className={`rounded-xl px-6 py-3 text-sm font-black transition ${activeInstitutionTab === 'schools' ? 'bg-amber-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}><Building2 className="mr-2 inline h-4 w-4" />Schools</button>
-          <button type="button" role="tab" aria-selected={activeInstitutionTab === 'colleges'} onClick={() => setActiveInstitutionTab('colleges')} className={`rounded-xl px-6 py-3 text-sm font-black transition ${activeInstitutionTab === 'colleges' ? 'bg-sky-700 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}><GraduationCap className="mr-2 inline h-4 w-4" />Colleges</button>
-        </div>
-        {activeInstitutionTab === 'colleges' ? <CollegesDirectorySection /> : <>
         {/* Section Header (Light Institutional Theme) */}
         <div className="text-center space-y-4 max-w-4xl mx-auto mb-14">
           <Badge className="bg-amber-100 border border-amber-300 text-amber-900 uppercase tracking-widest text-[11px] py-1 px-3.5 font-bold shadow-sm">
-            SGPC Institutional Network • {schoolsList.length} Schools &amp; Colleges • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
+            SGPC Institutional Network • {schoolsList.length} Schools • ਸਕੂਲ ਡਾਇਰੈਕਟਰੀ
           </Badge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-slate-950 dark:text-white tracking-tight">
-            Our Educational <span className="text-amber-700">Institutions Directory</span>
+            Our Schools <span className="text-amber-700">Directory</span>
           </h2>
           <p className="text-slate-800 dark:text-slate-300 text-sm sm:text-base font-bold leading-relaxed">
             Explore the comprehensive directory of 53 Senior Secondary, High, and Public Schools managed under the Directorate of Education, Shiromani Gurdwara Parbandhak Committee. Each school operates its unique portal setup from its designated branch. Online fee portal services become accessible once the branch ID is registered in the institutional system.
@@ -442,14 +435,10 @@ export function SchoolsDirectorySection() {
               onClick={() => setDisplayLimit((prev) => prev + 16)}
               className="bg-white border-2 border-amber-500 text-amber-800 hover:bg-amber-600 hover:text-white font-bold px-8 h-12 rounded-2xl shadow-xl transition-all"
             >
-              Load More Institutions ({filteredSchools.length - displayLimit} remaining)
+              Load More Schools ({filteredSchools.length - displayLimit} remaining)
             </Button>
           </div>
         )}
-
-
-
-        </>}
       </div>
     </section>
   );
