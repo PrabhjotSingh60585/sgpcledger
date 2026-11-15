@@ -107,10 +107,14 @@ export function BankEmailReconciliationDesk() {
         });
         await fetchTransactions();
       } else {
+        const rawMsg = data.message || data.error || 'Could not scan Gmail.';
+        const is2FaAuthError = /2fa|two_factor|two-step|invalid_grant|unauthorized|app password/i.test(rawMsg);
         toast({
           variant: 'destructive',
-          title: 'Sync Warning',
-          description: data.message || data.error || 'Could not scan Gmail.',
+          title: is2FaAuthError ? 'Gmail 2FA / Authentication Alert' : 'Sync Warning',
+          description: is2FaAuthError
+            ? `${rawMsg} • Notice: Google 2-Step Verification (2FA) accounts require reconnecting via Gmail OAuth or using a dedicated 16-character Google App Password (myaccount.google.com/apppasswords).`
+            : rawMsg,
         });
       }
     } catch (err: any) {

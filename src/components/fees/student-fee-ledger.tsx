@@ -994,11 +994,26 @@ export function StudentFeeLedger({
   };
 
   const handleDeleteReceipt = async (receipt: StudentReceipt) => {
-    if (receipt.isLocked) {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const receiptDate = (receipt.transactionDate || receipt.receivedOn || '').slice(0, 10);
+    const isPastDay = receiptDate && receiptDate < todayStr;
+    const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
+
+    // Rule: If counter is closed or receipt is locked from a previous day, cannot delete without admin permission
+    if (receipt.isLocked && isPastDay && !isAdmin) {
       toast({
         variant: 'destructive',
-        title: 'Receipt Is Locked',
-        description: 'Unlock this receipt before deleting it.',
+        title: 'Admin Permission Required 🔒',
+        description: `Receipt ${receipt.receiptNo} belongs to a settled past period (${receiptDate}). It cannot be deleted on the next day without administrative authority.`,
+      });
+      return;
+    }
+
+    if (receipt.isLocked && !isAdmin) {
+      toast({
+        variant: 'destructive',
+        title: 'Counter Closed & Receipt Locked',
+        description: 'This receipt is locked by today\'s counter settlement. Reopen the counter on that day in Counter Settlement to adjust or delete this receipt.',
       });
       return;
     }

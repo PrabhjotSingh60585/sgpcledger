@@ -42,7 +42,7 @@ const inr = (val: number) =>
   }).format(val);
 
 export function DailyCounterSettlementTab() {
-  const { studentReceipts, currentUserProfile, currentBranchId, employees } = useData();
+  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees } = useData();
   const { toast } = useToast();
 
   const settlementDate = format(new Date(), 'yyyy-MM-dd');
@@ -444,6 +444,21 @@ export function DailyCounterSettlementTab() {
       }));
       setCounterClosedState(true);
 
+      // Lock all receipts collected on this settlement date automatically
+      try {
+        dayReceipts.forEach((r) => {
+          if (!r.isLocked) {
+            updateStudentReceipt(r.id, {
+              isLocked: true,
+              lockedAt: new Date().toISOString(),
+              lockedBy: cashierName || currentUserProfile?.displayName || 'Counter Settlement Closure',
+            }).catch(() => {});
+          }
+        });
+      } catch (lockErr) {
+        console.warn('Auto-locking counter receipts notice:', lockErr);
+      }
+
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
@@ -469,13 +484,28 @@ export function DailyCounterSettlementTab() {
     localStorage.removeItem(counterStorageKey);
     setCounterClosedState(false);
 
+    // Unlock today's receipts when reopening counter on the same day
+    try {
+      dayReceipts.forEach((r) => {
+        if (r.isLocked) {
+          updateStudentReceipt(r.id, {
+            isLocked: false,
+            lockedAt: '',
+            lockedBy: '',
+          }).catch(() => {});
+        }
+      });
+    } catch (unlockErr) {
+      console.warn('Auto-unlocking counter receipts notice:', unlockErr);
+    }
+
     window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
       detail: { date: settlementDate, closed: false, branchId: settlementBranchId }
     }));
 
     toast({
       title: 'Counter Reopened',
-      description: `Fee counter for ${settlementDate} has been reopened for modifications.`,
+      description: `Fee counter for ${settlementDate} has been reopened and today's receipts unlocked for adjustments.`,
     });
   };
 

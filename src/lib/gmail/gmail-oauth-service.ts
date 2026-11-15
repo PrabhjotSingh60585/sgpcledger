@@ -293,10 +293,14 @@ export async function getValidAccessToken(connectionId: string): Promise<{
     return { accessToken: token };
   } catch (err: any) {
     const conn = memoryConnections.get(connectionId);
-    if (conn) { conn.status = 'Needs Reconnect'; conn.error = err.message; }
+    let errMsg = `Token refresh failed: ${err.message}`;
+    if (/invalid_grant|unauthorized_client|interaction_required|two_step|2fa/i.test(err.message)) {
+      errMsg = `Google 2-Step Verification (2FA) / OAuth Session Expired: Please reconnect this Gmail account in Gmail Connection Centre. If using direct SMTP for bank alerts, generate a 16-character Google App Password (myaccount.google.com/apppasswords). Original: ${err.message}`;
+    }
+    if (conn) { conn.status = 'Needs Reconnect'; conn.error = errMsg; }
     const adminDb = getAdminDb();
-    if (adminDb) await adminDb.collection('gmail_connections').doc(connectionId).set({ status: 'Needs Reconnect', error: err.message, updatedAt: new Date().toISOString() }, { merge: true });
-    return { error: `Token refresh failed: ${err.message}` };
+    if (adminDb) await adminDb.collection('gmail_connections').doc(connectionId).set({ status: 'Needs Reconnect', error: errMsg, updatedAt: new Date().toISOString() }, { merge: true });
+    return { error: errMsg };
   }
 }
 

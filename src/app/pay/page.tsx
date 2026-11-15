@@ -1,8 +1,9 @@
 'use client';
 
-import React, { Suspense, useState, useMemo, useEffect } from 'react';
+import React, { Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import jsQR from 'jsqr';
 import { 
   Building2, 
   Search, 
@@ -12,6 +13,8 @@ import {
   ShieldCheck, 
   CheckCircle2, 
   QrCode, 
+  Camera,
+  CameraOff,
   User, 
   Loader2,
   AlertTriangle,
@@ -19,7 +22,8 @@ import {
   KeyRound,
   Sparkles,
   School,
-  Check
+  Check,
+  X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,6 +66,123 @@ function FeePortalLookupContent() {
     admissionNo: string;
     branchId: string;
   } | null>(null);
+
+  // Live Camera QR / Access Code Scanner State
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+  const [cameraScannerError, setCameraScannerError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+
+  const startCameraScanner = async () => {
+    setCameraScannerError(null);
+    setIsCameraScannerOpen(true);
+    try {
+      const constraints: MediaStreamConstraints = {
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.setAttribute('playsinline', 'true');
+        await videoRef.current.play();
+        requestScanFrame();
+      }
+    } catch (err: any) {
+      console.error('Camera scanner access error:', err);
+      setCameraScannerError(
+        err?.name === 'NotAllowedError'
+          ? 'Camera permission was denied. Please allow camera permissions to scan fee QR codes.'
+          : 'Unable to access device camera. Please type the 8-character access code manually.'
+      );
+    }
+  };
+
+  const stopCameraScanner = () => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setIsCameraScannerOpen(false);
+  };
+
+  const requestScanFrame = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || video.readyState !== video.HAVE_ENOUGH_DATA) {
+      animationFrameRef.current = requestAnimationFrame(requestScanFrame);
+      return;
+    }
+
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+      if (code && code.data) {
+        let detected = code.data.trim();
+        // If it's a full URL like https://sgpcledger.org/pay/ABCDEF12
+        if (detected.includes('/pay/')) {
+          detected = detected.split('/pay/').pop()?.split('?')[0] || detected;
+        }
+        // Extract 8-char alphanumeric code if embedded
+        const match = detected.match(/[A-HJ-NP-Z2-9]{8}/i) || detected.match(/[A-Z0-9]{8}/i);
+        const codeToUse = match ? match[0].toUpperCase() : detected.toUpperCase();
+
+        if (codeToUse.length === 8) {
+          setAccessCodeInput(codeToUse);
+          stopCameraScanner();
+          // Trigger immediate lookup
+          setTimeout(() => {
+            handleDirectCodeLookup(codeToUse);
+          }, 100);
+          return;
+        }
+      }
+    }
+    animationFrameRef.current = requestAnimationFrame(requestScanFrame);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCameraScanner();
+    };
+  }, []);
+
+  const handleDirectCodeLookup = async (code: string) => {
+    const cleanCode = code.trim().toUpperCase();
+    if (!cleanCode) return;
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'lookup-code', code: cleanCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Student access code was not found. Please verify the code or search by Admission Number.');
+      }
+      const stId = data.studentId || data.student?.id;
+      if (stId) {
+        router.push(`/pay/${encodeURIComponent(stId)}`);
+      } else {
+        router.push(`/pay/${encodeURIComponent(cleanCode)}`);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Unable to find student with this access code.');
+      setLoading(false);
+    }
+  };
 
   const selectedSchool = useMemo(() => {
     if (selectedBranchId) {
@@ -306,10 +427,84 @@ function FeePortalLookupContent() {
                       <KeyRound className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" /> 
                       Student Access Code (ਵਿਦਿਆਰਥੀ ਐਕਸੈਸ ਕੋਡ) *
                     </Label>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono font-bold">
-                      Format: 8 ALPHANUMERIC CHARS
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={isCameraScannerOpen ? stopCameraScanner : startCameraScanner}
+                        className="h-7 px-2.5 text-xs font-black rounded-lg border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100/50 dark:hover:bg-amber-950/40 flex items-center gap-1.5"
+                      >
+                        {isCameraScannerOpen ? (
+                          <>
+                            <CameraOff className="h-3.5 w-3.5 text-rose-500" />
+                            <span>Close Camera</span>
+                          </>
+                        ) : (
+                          <>
+                            <Camera className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                            <span>Scan Access Code QR / Barcode</span>
+                          </>
+                        )}
+                      </Button>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono font-bold hidden sm:inline">
+                        8 CHARS
+                      </span>
+                    </div>
                   </div>
+
+                  {/* Camera Scanner Viewfinder */}
+                  {isCameraScannerOpen && (
+                    <div className="relative rounded-2xl border-2 border-amber-500/60 bg-slate-950 p-3 overflow-hidden shadow-inner flex flex-col items-center">
+                      <div className="w-full flex items-center justify-between pb-2 text-xs font-bold text-amber-300">
+                        <span className="flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+                          Live Camera Scanner Active
+                        </span>
+                        <button
+                          type="button"
+                          onClick={stopCameraScanner}
+                          className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="relative w-full max-w-sm aspect-video rounded-xl overflow-hidden bg-black flex items-center justify-center border border-amber-500/20">
+                        <video
+                          ref={videoRef}
+                          className="w-full h-full object-cover"
+                          autoPlay
+                          playsInline
+                          muted
+                        />
+                        <canvas ref={canvasRef} className="hidden" />
+
+                        {/* Scanner Target Guide Overlay */}
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                          <div className="w-44 h-44 rounded-xl border-2 border-dashed border-amber-400 bg-amber-500/10 shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] flex flex-col items-center justify-between p-2">
+                            <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider bg-black/60 px-1.5 py-0.5 rounded">
+                              Align QR Code
+                            </span>
+                            <div className="w-full h-0.5 bg-amber-400 animate-pulse" />
+                            <span className="text-[9px] font-mono font-bold text-amber-200 bg-black/60 px-1 py-0.5 rounded">
+                              Auto-detects Code
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {cameraScannerError ? (
+                        <div className="w-full mt-2 p-2 bg-rose-950/80 border border-rose-600 rounded-xl text-rose-200 text-xs font-bold text-center">
+                          {cameraScannerError}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-amber-200/80 text-center font-medium">
+                          Point your camera at the QR code on the Student ID / Fee Card to auto-fill.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="relative">
                     <Input
