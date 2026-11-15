@@ -15,8 +15,9 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
-import { Calculator, Loader2, Minimize } from 'lucide-react';
+import { Calculator, Compass, Loader2, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
+import { AppFloatingHelper } from '@/components/system/app-floating-helper';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
@@ -47,6 +48,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
+  const [isHelperOpen, setIsHelperOpen] = useState(false);
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
 
@@ -397,6 +399,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     setIsCalculatorOpen(prev => !prev);
   }
 
+  const handleHelperClick = () => {
+    if (hasMoved.current) return;
+    setIsHelperOpen(prev => !prev);
+  }
+
   useEffect(() => {
     const classList = document.body.classList;
     const textSize = currentUserProfile?.selectedFontSize || 'standard';
@@ -526,16 +533,25 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 </Button>
               )}
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
+              <AppFloatingHelper isOpen={isHelperOpen} onClose={() => setIsHelperOpen(false)} position={position} />
               <div 
-                className={cn("no-print fixed z-40 hidden md:flex flex-col gap-4 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
+                className={cn("no-print fixed z-40 hidden md:flex flex-col gap-3 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
                 style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
               >
                   {!isSuperAdmin && (
-                    <Button 
-                        variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
-                        onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
-                        title="Calculator"
-                    ><Calculator className="h-6 w-6" /></Button>
+                    <>
+                      <Button 
+                          variant="default" size="icon" className="h-14 w-14 rounded-full shadow-xl pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-gradient-to-br from-indigo-700 to-indigo-900 text-amber-300 hover:text-white animate-in zoom-in duration-300"
+                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleHelperClick}
+                          title="Offline App Knowledge Navigator (Zero AI)"
+                      ><Compass className="h-6 w-6" /></Button>
+
+                      <Button 
+                          variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
+                          onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
+                          title="Calculator"
+                      ><Calculator className="h-6 w-6" /></Button>
+                    </>
                   )}
               </div>
             </ClientOnly>

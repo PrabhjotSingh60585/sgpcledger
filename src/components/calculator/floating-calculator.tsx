@@ -11,8 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calculator, X, Sparkles, Compass, HelpCircle, Shield, Lock, Unlock, PhoneCall, ExternalLink, Search, Mail, MessageSquare } from 'lucide-react';
-import Link from 'next/link';
+import { Calculator, X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -479,6 +478,81 @@ function EpfEsiCalculator() {
   )
 }
 
+export function FloatingCalculator({ isOpen, onClose, position }: { isOpen: boolean; onClose: () => void; position: { x: number; y: number }; }) {
+  const calculatorRef = React.useRef<HTMLDivElement>(null);
+  const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
+  const BUTTON_SIZE = 56;
+  const SPACING = 8;
+
+  React.useEffect(() => {
+    if (!isOpen) { setStyle({ opacity: 0 }); return; };
+    const timer = setTimeout(() => {
+        if (!calculatorRef.current || typeof window === 'undefined') return;
+        const windowWidth = window.innerWidth, windowHeight = window.innerHeight;
+        const buttonRight = position.x, buttonBottom = position.y;
+        const buttonLeft = windowWidth - buttonRight - BUTTON_SIZE, buttonTop = windowHeight - buttonBottom - BUTTON_SIZE;
+        const buttonCenterX = buttonLeft + BUTTON_SIZE / 2, buttonCenterY = buttonTop + BUTTON_SIZE / 2;
+        const newStyle: React.CSSProperties = { 
+            opacity: 1,
+            resize: 'both',
+            overflow: 'hidden'
+        };
+        if (buttonCenterY > windowHeight / 2) newStyle.bottom = `${buttonBottom + BUTTON_SIZE + SPACING}px`;
+        else newStyle.top = `${buttonTop + BUTTON_SIZE + SPACING}px`;
+        if (buttonCenterX > windowWidth / 2) newStyle.right = `${buttonRight + SPACING}px`;
+        else newStyle.left = `${buttonLeft + SPACING}px`;
+        setStyle(newStyle);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isOpen, position.x, position.y]);
+
+  if (!isOpen) return null;
+
+  return (
+    <Card ref={calculatorRef} className={cn("fixed z-50 w-full max-w-[420px] shadow-2xl rounded-[2.5rem] border-none overflow-hidden", style.opacity === 0 ? "opacity-0" : "opacity-100 transition-opacity duration-150 ease-out")} style={style}>
+      <CardHeader className="flex flex-row items-center justify-between bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-3 px-5 shrink-0">
+        <div className="space-y-0.5">
+          <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
+            <Calculator className='h-4 w-4 text-amber-400'/>
+            <span>Financial Desk Calculator</span>
+          </CardTitle>
+        </div>
+        <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7 hover:bg-white/10 text-white"><X className="h-4 w-4" /></Button>
+      </CardHeader>
+      <CardContent className="p-4">
+        <Tabs defaultValue="basic">
+            <div className='overflow-x-auto no-scrollbar pb-2'>
+                <TabsList className="bg-muted/50 p-1 rounded-xl h-9 flex-nowrap gap-1 w-full justify-start border-none">
+                    <TabsTrigger value="basic" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Calc</TabsTrigger>
+                    <TabsTrigger value="gst" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">GST</TabsTrigger>
+                    <TabsTrigger value="tds" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">TDS</TabsTrigger>
+                    <TabsTrigger value="fine" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Fine</TabsTrigger>
+                    <TabsTrigger value="discount" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Disc</TabsTrigger>
+                    <TabsTrigger value="interest" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Int.</TabsTrigger>
+                    <TabsTrigger value="hra-da" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">HRA</TabsTrigger>
+                    <TabsTrigger value="epf-esi" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Fund</TabsTrigger>
+                </TabsList>
+            </div>
+          <TabsContent value="basic" className='m-0 focus-visible:ring-0'><BasicCalculator isOpen={isOpen}/></TabsContent>
+          <TabsContent value="gst" className='m-0 focus-visible:ring-0'><GstCalculator /></TabsContent>
+          <TabsContent value="tds" className='m-0 focus-visible:ring-0'><TdsCalculator /></TabsContent>
+           <TabsContent value="fine" className='m-0 focus-visible:ring-0'><FineCalculator /></TabsContent>
+          <TabsContent value="discount" className='m-0 focus-visible:ring-0'><DiscountCalculator /></TabsContent>
+          <TabsContent value="interest" className='m-0 focus-visible:ring-0'>
+            <Tabs defaultValue="simple" className="w-full">
+                <TabsList className="grid w-full grid-cols-2 bg-muted/30 h-7 p-0.5"><TabsTrigger value="simple" className="text-[8px] font-black uppercase rounded-md h-full">Simple</TabsTrigger><TabsTrigger value="compound" className="text-[8px] font-black uppercase rounded-md h-full">Comp.</TabsTrigger></TabsList>
+                <TabsContent value="simple" className='mt-3'><SimpleInterestCalculator /></TabsContent>
+                <TabsContent value="compound" className='mt-3'><CompoundInterestCalculator /></TabsContent>
+            </Tabs>
+          </TabsContent>
+          <TabsContent value="hra-da" className='m-0 focus-visible:ring-0'><HraDaCalculator /></TabsContent>
+          <TabsContent value="epf-esi" className='m-0 focus-visible:ring-0'><EpfEsiCalculator /></TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
+
 function SimpleInterestCalculator() {
     const [principal, setPrincipal] = React.useState(10000);
     const [rate, setRate] = React.useState(5);
@@ -563,282 +637,5 @@ function HraDaCalculator() {
         <div className="flex justify-between font-black text-sm pt-1 border-t"><span>Gross Slip</span><span className='text-primary'>{currencyFormatter.format(result.grossSalary)}</span></div>
       </div>
     </div>
-  );
-}
-
-function AppNavigatorHelper({ onClose }: { onClose: () => void }) {
-  const [search, setSearch] = React.useState('');
-
-  const guides = [
-    {
-      action: 'Enter / Record Transactions',
-      how: 'Open Slide 03/04 (Income/Day Book) or Click "+ Record Entry" on the Accounting Centre header. Fill Date, Debit Account, Credit Account, Amount & Narration, then Save.',
-      link: '/dashboard/accounts',
-      category: 'Data Entry',
-    },
-    {
-      action: 'Save & Commit Records',
-      how: 'Click "Save Entry" or "Commit Voucher" inside forms. Entries are immediately recorded in the server-authoritative double-entry engine and assigned an immutable TXN ID.',
-      link: '/dashboard/accounts/journal-vouchers',
-      category: 'Save',
-    },
-    {
-      action: 'Edit Posted Records',
-      how: 'Operational draft vouchers can be edited directly. Posted vouchers are CA-governed: use "Reversal Voucher" to offset erroneous amounts with full audit trails.',
-      link: '/dashboard/accounts?tab=vouchers',
-      category: 'Edit',
-    },
-    {
-      action: 'Delete / Void Records',
-      how: 'Draft records can be deleted using the Trash icon. Posted double-entry vouchers cannot be erased without trace: click "Reverse Entry" in Slide 12 to post an explicit reversing JV.',
-      link: '/dashboard/accounts?tab=general_ledger',
-      category: 'Delete',
-    },
-    {
-      action: 'Lock Financial Period',
-      how: 'Navigate to Slide 15 (Audit & Compliance) or Auditor Desk > Period Controls. Select the month/quarter and click "Lock Period". Locked periods block all unauthorized alterations.',
-      link: '/dashboard/auditor',
-      category: 'Lock',
-    },
-    {
-      action: 'Bank Reconciliation (BRS)',
-      how: 'Open Slide 11 or /dashboard/brs. Match bank statement transactions against DayBook records. Unmatched items show under Unpresented Cheques or Uncredited Deposits.',
-      link: '/dashboard/brs',
-      category: 'BRS',
-    },
-    {
-      action: 'Tally vs ERP Data Switch',
-      how: 'Use the top-right toggle switch on the Accounting Centre: "ERP Data" (live ERP), "Tally Data" (Tally import), or "Both (Reconciled)".',
-      link: '/dashboard/accounts',
-      category: 'Tally',
-    },
-    {
-      action: 'Inward / Outward DAK & Emails',
-      how: 'Open /dashboard/dispatch to view Inward DAK (ਆਮਦ) and Outward DAK (ਜਾਵਕ), or /dashboard/communication to view connected Gmail inbox and bank alerts.',
-      link: '/dashboard/dispatch',
-      category: 'Communication',
-    },
-  ];
-
-  const filtered = guides.filter(
-    (g) =>
-      g.action.toLowerCase().includes(search.toLowerCase()) ||
-      g.how.toLowerCase().includes(search.toLowerCase()) ||
-      g.category.toLowerCase().includes(search.toLowerCase())
-  );
-
-  return (
-    <div className="space-y-3 pt-2">
-      <div className="relative">
-        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-        <Input
-          placeholder="How do I save, edit, delete, lock, or BRS..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-8 pl-8 text-xs rounded-xl bg-muted/40"
-        />
-      </div>
-
-      <ScrollArea className="h-64 pr-2">
-        <div className="space-y-2">
-          {filtered.map((item, idx) => (
-            <div key={idx} className="p-2.5 rounded-xl border border-slate-200/70 bg-slate-50/50 hover:bg-slate-100/60 transition-all text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-slate-900">{item.action}</span>
-                <Badge variant="outline" className="text-[8px] font-mono">{item.category}</Badge>
-              </div>
-              <p className="text-[11px] text-slate-600 leading-snug">{item.how}</p>
-              <div className="pt-1 flex justify-end">
-                <Link
-                  href={item.link}
-                  onClick={onClose}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800"
-                >
-                  Open Workspace <ExternalLink className="h-2.5 w-2.5" />
-                </Link>
-              </div>
-            </div>
-          ))}
-          {filtered.length === 0 && (
-            <p className="text-xs text-center text-muted-foreground py-4">No specific guide found. Use the &quot;Dev Support&quot; tab to request assistance.</p>
-          )}
-        </div>
-      </ScrollArea>
-    </div>
-  );
-}
-
-function DeveloperContactHelpDesk({ onClose }: { onClose: () => void }) {
-  const { toast } = useToast();
-  const [topic, setTopic] = React.useState('missing_feature');
-  const [message, setMessage] = React.useState('');
-  const [contactEmail, setContactEmail] = React.useState('');
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!message.trim()) {
-      toast({ variant: 'destructive', title: 'Message Required', description: 'Please provide details of your issue or request.' });
-      return;
-    }
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      toast({
-        title: 'Developer Request Dispatched 🚀',
-        description: 'Your request has been logged in the developer queue. Our technical lead will inspect and resolve it.',
-      });
-      setMessage('');
-      onClose();
-    }, 600);
-  };
-
-  return (
-    <div className="space-y-3 pt-2">
-      <div className="rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 p-2.5 border border-indigo-100 text-xs text-indigo-900 space-y-0.5">
-        <p className="font-bold flex items-center gap-1.5">
-          <PhoneCall className="h-3.5 w-3.5 text-indigo-600" /> Dedicated Technical Lead Support
-        </p>
-        <p className="text-[11px] text-indigo-700/90 leading-tight">
-          Report bugs, request missing features, or get help resolving data imbalances with the development team.
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-2.5">
-        <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase text-muted-foreground">Request Category</Label>
-          <Select value={topic} onValueChange={setTopic}>
-            <SelectTrigger className="h-8 rounded-xl text-xs bg-muted/40 border-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl text-xs">
-              <SelectItem value="missing_feature">✨ Request Missing Feature / Option</SelectItem>
-              <SelectItem value="data_fix">🛠️ Reconcile / Resolve Data or BRS Problem</SelectItem>
-              <SelectItem value="tally_sync">🔄 Tally XML / Gateway Sync Issue</SelectItem>
-              <SelectItem value="lock_unlock">🔒 Period Lock / Unlock Assistance</SelectItem>
-              <SelectItem value="other">💬 General Developer Inquiry</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase text-muted-foreground">Your Email or Contact (Optional)</Label>
-          <Input
-            placeholder="e.g. principal@sgpc.org or phone"
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-            className="h-8 text-xs rounded-xl bg-muted/40 border-none"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <Label className="text-[10px] font-black uppercase text-muted-foreground">Describe Issue / Missing Feature</Label>
-          <textarea
-            placeholder="Detail what is missing or what needs to be fixed..."
-            rows={3}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="w-full text-xs p-2 rounded-xl bg-muted/40 border-none resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-
-        <div className="pt-1 flex items-center gap-2 justify-end">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} className="h-7 text-xs">Cancel</Button>
-          <Button type="submit" size="sm" disabled={isSubmitting} className="h-7 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
-            {isSubmitting ? 'Sending...' : 'Dispatch to Developer'}
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-export function FloatingCalculator({ isOpen, onClose, position }: { isOpen: boolean; onClose: () => void; position: { x: number; y: number }; }) {
-  const calculatorRef = React.useRef<HTMLDivElement>(null);
-  const [style, setStyle] = React.useState<React.CSSProperties>({ opacity: 0 });
-  const BUTTON_SIZE = 56;
-  const SPACING = 8;
-
-  React.useEffect(() => {
-    if (!isOpen) { setStyle({ opacity: 0 }); return; };
-    const timer = setTimeout(() => {
-        if (!calculatorRef.current || typeof window === 'undefined') return;
-        const windowWidth = window.innerWidth, windowHeight = window.innerHeight;
-        const buttonRight = position.x, buttonBottom = position.y;
-        const buttonLeft = windowWidth - buttonRight - BUTTON_SIZE, buttonTop = windowHeight - buttonBottom - BUTTON_SIZE;
-        const buttonCenterX = buttonLeft + BUTTON_SIZE / 2, buttonCenterY = buttonTop + BUTTON_SIZE / 2;
-        const newStyle: React.CSSProperties = { 
-            opacity: 1,
-            resize: 'both',
-            overflow: 'hidden'
-        };
-        if (buttonCenterY > windowHeight / 2) newStyle.bottom = `${buttonBottom + BUTTON_SIZE + SPACING}px`;
-        else newStyle.top = `${buttonTop + BUTTON_SIZE + SPACING}px`;
-        if (buttonCenterX > windowWidth / 2) newStyle.right = `${buttonRight + SPACING}px`;
-        else newStyle.left = `${buttonLeft + SPACING}px`;
-        setStyle(newStyle);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [isOpen, position.x, position.y]);
-
-  if (!isOpen) return null;
-
-  return (
-    <Card ref={calculatorRef} className={cn("fixed z-50 w-full max-w-[420px] shadow-2xl rounded-[2.5rem] border-none overflow-hidden", style.opacity === 0 ? "opacity-0" : "opacity-100 transition-opacity duration-150 ease-out")} style={style}>
-      <CardHeader className="flex flex-row items-center justify-between bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white py-3 px-5 shrink-0">
-        <div className="space-y-0.5">
-          <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
-            <Calculator className='h-4 w-4 text-amber-400'/>
-            <span>Financial Desk &amp; Helper</span>
-            <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0 border-none">
-              Live Assistant
-            </Badge>
-          </CardTitle>
-        </div>
-        <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7 hover:bg-white/10 text-white"><X className="h-4 w-4" /></Button>
-      </CardHeader>
-      <CardContent className="p-4">
-        <Tabs defaultValue="basic">
-            <div className='overflow-x-auto no-scrollbar pb-2'>
-                <TabsList className="bg-muted/50 p-1 rounded-xl h-9 flex-nowrap gap-1 w-full justify-start border-none">
-                    <TabsTrigger value="basic" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Calc</TabsTrigger>
-                    <TabsTrigger value="helper" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-amber-500 data-[state=active]:text-white shadow-xs flex items-center gap-1">
-                      <Compass className="h-3 w-3" /> Navigator
-                    </TabsTrigger>
-                    <TabsTrigger value="developer" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-indigo-600 data-[state=active]:text-white shadow-xs flex items-center gap-1">
-                      <PhoneCall className="h-3 w-3" /> Dev Support
-                    </TabsTrigger>
-                    <TabsTrigger value="gst" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">GST</TabsTrigger>
-                    <TabsTrigger value="tds" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">TDS</TabsTrigger>
-                    <TabsTrigger value="fine" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Fine</TabsTrigger>
-                    <TabsTrigger value="discount" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Disc</TabsTrigger>
-                    <TabsTrigger value="interest" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Int.</TabsTrigger>
-                    <TabsTrigger value="hra-da" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">HRA</TabsTrigger>
-                    <TabsTrigger value="epf-esi" className="rounded-lg px-2.5 py-1 font-black text-[9px] uppercase data-[state=active]:bg-background data-[state=active]:shadow-sm">Fund</TabsTrigger>
-                </TabsList>
-            </div>
-          <TabsContent value="basic" className='m-0 focus-visible:ring-0'><BasicCalculator isOpen={isOpen}/></TabsContent>
-          <TabsContent value="helper" className='m-0 focus-visible:ring-0'>
-            <AppNavigatorHelper onClose={onClose} />
-          </TabsContent>
-          <TabsContent value="developer" className='m-0 focus-visible:ring-0'>
-            <DeveloperContactHelpDesk onClose={onClose} />
-          </TabsContent>
-          <TabsContent value="gst" className='m-0 focus-visible:ring-0'><GstCalculator /></TabsContent>
-          <TabsContent value="tds" className='m-0 focus-visible:ring-0'><TdsCalculator /></TabsContent>
-           <TabsContent value="fine" className='m-0 focus-visible:ring-0'><FineCalculator /></TabsContent>
-          <TabsContent value="discount" className='m-0 focus-visible:ring-0'><DiscountCalculator /></TabsContent>
-          <TabsContent value="interest" className='m-0 focus-visible:ring-0'>
-            <Tabs defaultValue="simple" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 bg-muted/30 h-7 p-0.5"><TabsTrigger value="simple" className="text-[8px] font-black uppercase rounded-md h-full">Simple</TabsTrigger><TabsTrigger value="compound" className="text-[8px] font-black uppercase rounded-md h-full">Comp.</TabsTrigger></TabsList>
-                <TabsContent value="simple" className='mt-3'><SimpleInterestCalculator /></TabsContent>
-                <TabsContent value="compound" className='mt-3'><CompoundInterestCalculator /></TabsContent>
-            </Tabs>
-          </TabsContent>
-          <TabsContent value="hra-da" className='m-0 focus-visible:ring-0'><HraDaCalculator /></TabsContent>
-          <TabsContent value="epf-esi" className='m-0 focus-visible:ring-0'><EpfEsiCalculator /></TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
   );
 }

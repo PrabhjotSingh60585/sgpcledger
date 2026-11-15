@@ -31,6 +31,7 @@ import {
   Loader2,
   UsersRound,
   Link2,
+  Unlink,
   UserX,
   UserCheck,
   AlertTriangle,
@@ -98,7 +99,7 @@ export function StudentManagementHub() {
   const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch, updateStudent } = useData();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'access-codes' | 'houses'>('matrix');
+  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'siblings' | 'access-codes' | 'houses'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [student360Target, setStudent360Target] = React.useState<Student | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -116,9 +117,12 @@ export function StudentManagementHub() {
   const [accessCodeClassFilter, setAccessCodeClassFilter] = React.useState('all');
   const [accessCodeGroupFilter, setAccessCodeGroupFilter] = React.useState('all');
   const [accessCodeSearch, setAccessCodeSearch] = React.useState('');
+  const [siblingClassA, setSiblingClassA] = React.useState('all');
+  const [siblingClassB, setSiblingClassB] = React.useState('all');
   const [siblingStudentA, setSiblingStudentA] = React.useState('');
   const [siblingStudentB, setSiblingStudentB] = React.useState('');
   const [siblingSaveState, setSiblingSaveState] = React.useState('');
+  const [siblingSearch, setSiblingSearch] = React.useState('');
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
   const isBranch = currentUserRole === 'branch' || (currentUserRole as string) === 'branch_manager';
@@ -219,6 +223,70 @@ export function StudentManagementHub() {
   const selectedStudent = React.useMemo(() => 
     students?.find(s => s.id === selectedStudentId) || null, 
   [students, selectedStudentId]);
+
+  // Sibling options filtered by their respective class selections
+  const siblingCandidatesA = React.useMemo(() => {
+    return (students || []).filter((s) => {
+      if (s.status === 'Inactive') return false;
+      if (siblingClassA === 'all') return true;
+      return s.classId === siblingClassA;
+    });
+  }, [students, siblingClassA]);
+
+  const siblingCandidatesB = React.useMemo(() => {
+    return (students || []).filter((s) => {
+      if (s.status === 'Inactive') return false;
+      if (s.id === siblingStudentA) return false;
+      if (siblingClassB === 'all') return true;
+      return s.classId === siblingClassB;
+    });
+  }, [students, siblingStudentA, siblingClassB]);
+
+  // Group verified siblings into clusters
+  const verifiedSiblingGroups = React.useMemo(() => {
+    const groups: { [key: string]: Student[] } = {};
+    (students || []).forEach((st) => {
+      if (st.siblingGroupId && st.status !== 'Inactive') {
+        if (!groups[st.siblingGroupId]) groups[st.siblingGroupId] = [];
+        groups[st.siblingGroupId].push(st);
+      }
+    });
+    return Object.entries(groups)
+      .filter(([_, members]) => members.length > 0)
+      .map(([groupId, members]) => ({
+        groupId,
+        members,
+        verified: members.some((m) => m.siblingGroupVerified),
+      }));
+  }, [students]);
+
+  const handleUnlinkSibling = async (studentToUnlink: Student) => {
+    if (!studentToUnlink) return;
+    try {
+      await updateStudent(studentToUnlink.id, {
+        siblingGroupId: '',
+        siblingGroupVerified: false,
+      });
+      // Also update linked user profile if exists
+      const targetUid = studentToUnlink.portalUserId || studentToUnlink.userId;
+      if (firestore && targetUid) {
+        await updateDoc(doc(firestore, 'users', targetUid), {
+          siblingGroupId: '',
+          siblingGroupVerified: false,
+        });
+      }
+      toast({
+        title: 'Sibling Unlinked',
+        description: `${studentToUnlink.name} has been removed from the sibling group.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Unlink Failed',
+        description: err?.message || 'Could not unlink student.',
+      });
+    }
+  };
 
   const handleConfirmDeactivation = async () => {
     if (!deactivatingStudent) return;
@@ -536,82 +604,10 @@ export function StudentManagementHub() {
         </Card>
       </div>
 
-      {/* Branch-managed verified sibling linking */}
-      {(isAdmin || isBranch) && (
-        <Card className="rounded-3xl border-indigo-200 bg-indigo-50/70 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-black text-indigo-950">
-              <UsersRound className="h-5 w-5" /> Verified Sibling / Family Linking
-            </CardTitle>
-            <CardDescription className="text-indigo-900/70">
-              Select two students from this branch and link them to one parent portal. Only branch/admin staff can create this link.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-            <Select value={siblingStudentA} onValueChange={setSiblingStudentA}>
-              <SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue placeholder="Select first student" /></SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {filteredStudents.map((student) => (
-                  <SelectItem key={student.id} value={student.id}>{student.name} · {student.admissionNo}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={siblingStudentB} onValueChange={setSiblingStudentB}>
-              <SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue placeholder="Select sibling student" /></SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {filteredStudents.filter((student) => student.id !== siblingStudentA).map((student) => (
-                  <SelectItem key={student.id} value={student.id}>{student.name} · {student.admissionNo}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              className="h-11 rounded-xl font-bold"
-              disabled={!siblingStudentA || !siblingStudentB || siblingStudentA === siblingStudentB}
-              onClick={async () => {
-                const first = (students || []).find((student) => student.id === siblingStudentA);
-                const second = (students || []).find((student) => student.id === siblingStudentB);
-                if (!first || !second || first.branchId !== second.branchId) {
-                  setSiblingSaveState('Choose two students belonging to the same branch.');
-                  return;
-                }
-                try {
-                  setSiblingSaveState('Saving verified sibling link…');
-                  const groupId = first.siblingGroupId || second.siblingGroupId || `family-${first.branchId}-${[first.id, second.id].sort().join('-')}`;
-                  await updateStudentsBatch([
-                    { id: first.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
-                    { id: second.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
-                  ]);
-                  const linkedStudents = [first, second];
-                  const linkedPortalIds = new Set<string>();
-                  for (const student of linkedStudents) {
-                    if (student.portalUserId) linkedPortalIds.add(student.portalUserId);
-                    if (student.userId) linkedPortalIds.add(student.userId);
-                    (allUsers || []).filter((profile: any) => profile.studentId === student.id).forEach((profile: any) => {
-                      if (profile.uid) linkedPortalIds.add(profile.uid);
-                    });
-                  }
-                  if (firestore && linkedPortalIds.size) {
-                    await Promise.all(Array.from(linkedPortalIds).map((uid) =>
-                      updateDoc(doc(firestore, 'users', uid), { siblingGroupId: groupId, siblingGroupVerified: true })
-                    ));
-                  }
-                  setSiblingSaveState(`Verified sibling link saved for ${first.name} and ${second.name}.`);
-                } catch (error: any) {
-                  setSiblingSaveState(error?.message || 'Could not save sibling link.');
-                }
-              }}
-            >
-              <Link2 className="h-4 w-4 mr-2" /> Mark as Siblings
-            </Button>
-            {siblingSaveState && <p className="text-xs font-semibold text-indigo-900 md:col-span-3" role="status">{siblingSaveState}</p>}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Tabs Layout */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
-        <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex">
-          <TabsList className="bg-transparent h-auto p-0 flex gap-2">
+        <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex flex-wrap gap-2">
+          <TabsList className="bg-transparent h-auto p-0 flex flex-wrap gap-2">
             <TabsTrigger value="matrix" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
               Student Matrix Roster
             </TabsTrigger>
@@ -621,6 +617,17 @@ export function StudentManagementHub() {
             <TabsTrigger value="bulk-admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
               Bulk Upload (Excel)
             </TabsTrigger>
+            {(isAdmin || isBranch) && (
+              <TabsTrigger value="siblings" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white flex items-center gap-2">
+                <UsersRound className="h-3.5 w-3.5" />
+                <span>Siblings &amp; Family Linking</span>
+                {verifiedSiblingGroups.length > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-indigo-200 text-indigo-950">
+                    {verifiedSiblingGroups.length}
+                  </span>
+                )}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="houses" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-rose-600 data-[state=active]:text-white">
               Houses &amp; Points Leaderboard
             </TabsTrigger>
@@ -993,6 +1000,273 @@ export function StudentManagementHub() {
             </div>
           </Card>
         </TabsContent>
+
+        {/* Tab: Dedicated Siblings & Family Linking */}
+        {(isAdmin || isBranch) && (
+          <TabsContent value="siblings" className="m-0 focus-visible:ring-0 space-y-6">
+            {/* Interactive Sibling Linker Card */}
+            <Card className="rounded-3xl border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-blue-50/50 shadow-sm p-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-indigo-100/80">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                      <UsersRound className="h-4 w-4" />
+                    </div>
+                    <h3 className="text-lg font-black text-indigo-950">
+                      Link Sibling Scholars (Cross-Class Filtering)
+                    </h3>
+                  </div>
+                  <p className="text-xs text-indigo-900/70 max-w-2xl">
+                    Filter by class for both scholars independently to quickly find and connect siblings in different grades (e.g. Nursery + 5th Grade). Linking unifies parent fee dashboards and family receipts.
+                  </p>
+                </div>
+                <Badge variant="outline" className="border-indigo-200 text-indigo-800 bg-white font-mono text-xs">
+                  {verifiedSiblingGroups.length} Active Family Groups
+                </Badge>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2 pt-5">
+                {/* Scholar A Selector */}
+                <div className="p-4 rounded-2xl bg-white border border-indigo-100 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-indigo-700">
+                      First Student (Scholar A)
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400">
+                      {siblingCandidatesA.length} available
+                    </span>
+                  </div>
+
+                  {/* Class Filter A */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-slate-500">Filter By Class</label>
+                    <Select value={siblingClassA} onValueChange={(val) => { setSiblingClassA(val); setSiblingStudentA(''); }}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs">
+                        <SelectValue placeholder="All Classes" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="all">All Classes &amp; Grades</SelectItem>
+                        {sortedClasses.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Student Select A */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-slate-500">Select Student *</label>
+                    <Select value={siblingStudentA} onValueChange={setSiblingStudentA}>
+                      <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold">
+                        <SelectValue placeholder="Choose First Student..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl max-h-60">
+                        {siblingCandidatesA.map((st) => (
+                          <SelectItem key={st.id} value={st.id}>
+                            {st.name} · {st.admissionNo} ({st.className || 'Class N/A'})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* Scholar B Selector */}
+                <div className="p-4 rounded-2xl bg-white border border-indigo-100 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-indigo-700">
+                      Second Student (Sibling / Scholar B)
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-400">
+                      {siblingCandidatesB.length} available
+                    </span>
+                  </div>
+
+                  {/* Class Filter B */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-slate-500">Filter By Class</label>
+                    <Select value={siblingClassB} onValueChange={(val) => { setSiblingClassB(val); setSiblingStudentB(''); }}>
+                      <SelectTrigger className="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs">
+                        <SelectValue placeholder="All Classes" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="all">All Classes &amp; Grades</SelectItem>
+                        {sortedClasses.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Student Select B */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-slate-500">Select Sibling *</label>
+                    <Select value={siblingStudentB} onValueChange={setSiblingStudentB}>
+                      <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold">
+                        <SelectValue placeholder="Choose Sibling Student..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl max-h-60">
+                        {siblingCandidatesB.map((st) => (
+                          <SelectItem key={st.id} value={st.id}>
+                            {st.name} · {st.admissionNo} ({st.className || 'Class N/A'})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Bar */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-indigo-100/80 mt-4">
+                <div>
+                  {siblingSaveState ? (
+                    <p className="text-xs font-bold text-indigo-950 flex items-center gap-1.5" role="status">
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> {siblingSaveState}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Both scholars will be designated with verified sibling status across the ERP.
+                    </p>
+                  )}
+                </div>
+                <Button
+                  className="h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white px-6 shadow-md shadow-indigo-200"
+                  disabled={!siblingStudentA || !siblingStudentB || siblingStudentA === siblingStudentB}
+                  onClick={async () => {
+                    const first = (students || []).find((student) => student.id === siblingStudentA);
+                    const second = (students || []).find((student) => student.id === siblingStudentB);
+                    if (!first || !second || first.branchId !== second.branchId) {
+                      setSiblingSaveState('Choose two students belonging to the same branch.');
+                      return;
+                    }
+                    try {
+                      setSiblingSaveState('Saving verified sibling link…');
+                      const groupId = first.siblingGroupId || second.siblingGroupId || `family-${first.branchId}-${[first.id, second.id].sort().join('-')}`;
+                      await updateStudentsBatch([
+                        { id: first.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
+                        { id: second.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
+                      ]);
+                      const linkedStudents = [first, second];
+                      const linkedPortalIds = new Set<string>();
+                      for (const student of linkedStudents) {
+                        if (student.portalUserId) linkedPortalIds.add(student.portalUserId);
+                        if (student.userId) linkedPortalIds.add(student.userId);
+                        (allUsers || []).filter((profile: any) => profile.studentId === student.id).forEach((profile: any) => {
+                          if (profile.uid) linkedPortalIds.add(profile.uid);
+                        });
+                      }
+                      if (firestore && linkedPortalIds.size) {
+                        await Promise.all(Array.from(linkedPortalIds).map((uid) =>
+                          updateDoc(doc(firestore, 'users', uid), { siblingGroupId: groupId, siblingGroupVerified: true })
+                        ));
+                      }
+                      setSiblingSaveState(`Verified sibling link saved for ${first.name} and ${second.name}.`);
+                      setSiblingStudentA('');
+                      setSiblingStudentB('');
+                    } catch (error: any) {
+                      setSiblingSaveState(error?.message || 'Could not save sibling link.');
+                    }
+                  }}
+                >
+                  <Link2 className="h-4 w-4 mr-2" /> Mark as Siblings
+                </Button>
+              </div>
+            </Card>
+
+            {/* List of Existing Verified Sibling Groups */}
+            <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h4 className="text-base font-black text-slate-900">
+                    Existing Linked Sibling Groups ({verifiedSiblingGroups.length})
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Manage established sibling pairs and families. You can remove individual scholars from a group if needed.
+                  </p>
+                </div>
+                <div className="w-full sm:w-72">
+                  <Input
+                    placeholder="Search by student name or admission..."
+                    value={siblingSearch}
+                    onChange={(e) => setSiblingSearch(e.target.value)}
+                    className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {verifiedSiblingGroups
+                  .filter((group) => {
+                    if (!siblingSearch.trim()) return true;
+                    const q = siblingSearch.toLowerCase();
+                    return group.members.some(
+                      (m) =>
+                        m.name.toLowerCase().includes(q) ||
+                        m.admissionNo.toLowerCase().includes(q) ||
+                        (m.fatherName && m.fatherName.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((group) => (
+                    <div
+                      key={group.groupId}
+                      className="p-4 rounded-2xl border border-indigo-100 bg-indigo-50/30 hover:bg-indigo-50/60 transition-all space-y-3"
+                    >
+                      <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
+                        <div className="flex items-center gap-2">
+                          <UsersRound className="h-4 w-4 text-indigo-700" />
+                          <span className="text-xs font-black text-indigo-950">
+                            Family Group: {group.members[0]?.fatherName ? `Ward of ${group.members[0].fatherName}` : group.groupId.slice(-8)}
+                          </span>
+                        </div>
+                        <Badge className="bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5">
+                          Verified Sibling
+                        </Badge>
+                      </div>
+
+                      <div className="space-y-2">
+                        {group.members.map((member) => (
+                          <div
+                            key={member.id}
+                            className="flex items-center justify-between p-2 rounded-xl bg-white border border-indigo-100/70 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="font-bold text-slate-900">
+                                {member.name}
+                                <span className="ml-2 font-mono text-[10px] text-slate-500">
+                                  ({member.admissionNo})
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-slate-500 font-medium">
+                                Class: <strong className="text-slate-800">{member.className || 'N/A'}</strong>
+                                {member.section && ` · Sec ${member.section}`}
+                                {member.fatherName && ` · F: ${member.fatherName}`}
+                              </p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleUnlinkSibling(member)}
+                              className="h-8 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-bold rounded-lg"
+                              title="Unlink this scholar from the family group"
+                            >
+                              <Unlink className="h-3.5 w-3.5 mr-1" /> Unlink
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                {verifiedSiblingGroups.length === 0 && (
+                  <div className="col-span-2 py-10 text-center text-xs text-slate-400">
+                    No sibling groups linked yet. Select scholars above to link them.
+                  </div>
+                )}
+              </div>
+            </Card>
+          </TabsContent>
+        )}
 
         {/* Tab 4: Student Houses & Leaderboard */}
         <TabsContent value="houses" className="m-0 focus-visible:ring-0 space-y-6">
