@@ -359,7 +359,9 @@ export function FinancialManagementCentre() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Top-Level Centre View Mode & Navigation
-  const [centreViewMode, setCentreViewMode] = useState<'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log'>('workspaces');
+  const [centreViewMode, setCentreViewMode] = useState<
+    'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log'
+  >('workspaces');
 
   // Active Slide Workbench Sub-Tabs
   const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions'>('reconcile');
@@ -1325,140 +1327,82 @@ export function FinancialManagementCentre() {
 
   return (
     <div className="space-y-6">
-      {/* ── TOP COMMAND HEADER & VIEW MODE SELECTOR ───────────────────────────── */}
-      <section className="rounded-3xl border border-slate-200/90 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] tracking-wider px-2.5 py-0.5">
-                ENTERPRISE CONTROL
-              </Badge>
-              <Badge variant="outline" className="border-indigo-400/50 bg-indigo-500/15 text-indigo-200 font-mono text-[10px]">
-                15 Workspaces • Live Accounting Engine
-              </Badge>
-              <Badge variant="outline" className="border-emerald-400/50 bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
-                CA-Grade Double Entry
-              </Badge>
-            </div>
-
-            <div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
-                <Layers className="h-7 w-7 text-amber-400" />
-                <span>Accounting Integration &amp; Control Centre</span>
+      {/* ── TOP UNIFIED COMMAND HEADER & REORDERED LOGICAL TABS ─────────── */}
+      <section className="rounded-3xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
+        {/* Sleek Gradient Header with Title, Actions and Search in one row */}
+        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 p-5 md:p-6 text-white relative">
+          <div className="absolute top-0 right-0 w-80 h-40 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+          
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] tracking-wider px-2.5 py-0.5">
+                  ACCOUNTING INTEGRATION
+                </Badge>
+                <Badge variant="outline" className="border-indigo-400/40 bg-indigo-500/15 text-indigo-200 font-mono text-[10px]">
+                  15 Master Workspaces • Live ERP Sync
+                </Badge>
+                <Badge variant="outline" className="border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                  CA-Grade Double-Entry Engine
+                </Badge>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                <Layers className="h-6 w-6 text-amber-400 shrink-0" />
+                <span>Financial Management &amp; Accounting Integration Centre</span>
               </h1>
-              <p className="text-xs sm:text-sm text-indigo-200/90 mt-1 leading-relaxed">
-                ਲਾਈਵ ਲੇਖਾ ਏਕੀਕਰਣ ਕੇਂਦਰ • Central Financial Authority connecting all 15 operational financial modules with the internal Double-Entry Engine, external ERP/TallyPrime, and Statutory Audit.
+              <p className="text-xs text-slate-300 font-medium max-w-3xl">
+                ਲਾਈਵ ਲੇਖਾ ਏਕੀਕਰਣ ਕੇਂਦਰ • Unified financial command desk connecting Master Ledgers, Day Book, Transactions, Tally Gateway, BRS, and Statutory Audit.
               </p>
             </div>
-          </div>
 
-          {/* Quick Context & Record Action */}
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            <Button
-              onClick={() => {
-                setNewTxModule(
-                  activeSlide.id === '04'
-                    ? 'fee_collection'
-                    : activeSlide.id === '07'
-                      ? 'advance_disbursement'
-                      : activeSlide.id === '09'
-                        ? 'payroll_disbursement'
-                        : 'bill_payment'
-                );
-                setIsRecordModalOpen(true);
-              }}
-              className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" /> Record New Entry
-            </Button>
+            {/* Quick Actions & Instant Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <Input
+                  placeholder="Jump to any tool or ledger..."
+                  value={featureSearchQuery}
+                  onChange={(e) => setFeatureSearchQuery(e.target.value)}
+                  className="pl-8 text-xs h-9 rounded-xl border-white/20 bg-white/10 text-white placeholder:text-slate-400 focus:bg-slate-900 focus:border-amber-400"
+                />
+              </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={refreshAllRecords}
-              className="h-10 px-3.5 rounded-xl text-xs font-bold border-white/20 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md"
-            >
-              <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-amber-300" /> Refresh All
-            </Button>
-          </div>
-        </div>
-
-        {/* Section Navigation — one visible row of cards, no horizontal scrolling */}
-        <div className="mt-5 pt-4 border-t border-white/10">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-300 mb-2">
-            Choose a section
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-1.5">
-            {[
-              { id: 'workspaces', label: 'Workspaces', hint: 'All 15 modules', icon: Layers },
-              { id: 'erp_connector', label: 'Tally Import Gateway', hint: 'Import & XML sync', icon: Server },
-              { id: 'toolkit', label: 'Operations Toolkit', hint: '5 control bridges', icon: Zap },
-              { id: 'exceptions', label: 'Exceptions', hint: 'Quarantine triage', icon: AlertOctagon },
-              { id: 'mapping', label: 'COA Mapping', hint: 'SGPC to Tally', icon: GitMerge },
-              { id: 'transactions', label: 'Transactions', hint: 'All postings', icon: FileText },
-              { id: 'event_log', label: 'Event Log', hint: 'Audit stream', icon: Cpu },
-            ].map((mode) => {
-              const Icon = mode.icon;
-              const isActive = centreViewMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  onClick={() => setCentreViewMode(mode.id as any)}
-                  className={cn(
-                    'flex flex-col items-start gap-1 p-2.5 rounded-xl border text-left transition-all',
-                    isActive
-                      ? 'bg-white text-slate-900 border-white shadow-md ring-2 ring-amber-400/50'
-                      : 'bg-white/10 text-indigo-200 border-white/10 hover:bg-white/20 hover:text-white'
-                  )}
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => {
+                    setNewTxModule(
+                      activeSlide.id === '04'
+                        ? 'fee_collection'
+                        : activeSlide.id === '07'
+                          ? 'advance_disbursement'
+                          : activeSlide.id === '09'
+                            ? 'payroll_disbursement'
+                            : 'bill_payment'
+                    );
+                    setIsRecordModalOpen(true);
+                  }}
+                  className="h-9 px-3.5 rounded-xl font-black text-xs uppercase bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm flex items-center gap-1.5 shrink-0"
                 >
-                  <Icon className={cn('h-4 w-4', isActive ? 'text-orange-600' : 'text-amber-400')} />
-                  <span className="font-black text-[11px] uppercase tracking-wide leading-tight">
-                    {mode.label}
-                  </span>
-                  <span className={cn('text-[9px] font-medium leading-tight', isActive ? 'text-slate-500' : 'text-indigo-300/80')}>
-                    {mode.hint}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+                  <Plus className="h-3.5 w-3.5" /> Record Entry
+                </Button>
 
-      {/* ── ACCOUNTING FEATURE FINDER & QUICK-JUMP BAR ───────────────────────── */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-              <Search className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
-                Instant Feature Finder
-              </h3>
-              <p className="text-[11px] text-muted-foreground">
-                No hidden options: search to jump straight to any accounting tool, bridge, or workspace.
-              </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={refreshAllRecords}
+                  className="h-9 px-3 rounded-xl text-xs font-bold border-white/20 text-white bg-white/10 hover:bg-white/20 shrink-0"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 text-amber-300 mr-1" /> Refresh
+                </Button>
+              </div>
             </div>
-          </div>
-
-          <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              placeholder="Search any bridge, tool, ledger, rule, or slide #..."
-              value={featureSearchQuery}
-              onChange={(e) => setFeatureSearchQuery(e.target.value)}
-              className="pl-8 text-xs h-9 rounded-xl border-slate-200 bg-slate-50/60 focus:bg-white"
-            />
           </div>
         </div>
 
         {/* Feature Search Dropdown Results if Query Present */}
         {featureSearchQuery.trim() && (
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between text-xs">
+          <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-2 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between text-xs px-1">
               <span className="font-black text-slate-700 uppercase text-[10px]">
                 Search Matches ({featureSearchResults.length})
               </span>
@@ -1471,11 +1415,11 @@ export function FinancialManagementCentre() {
             </div>
 
             {featureSearchResults.length === 0 ? (
-              <p className="text-xs text-slate-400 italic py-2">
+              <p className="text-xs text-slate-400 italic py-2 px-1">
                 No tools or bridges match &quot;{featureSearchQuery}&quot;. Try &quot;budget&quot;, &quot;advance&quot;, &quot;salary&quot;, &quot;tally&quot;, or &quot;approval&quot;.
               </p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                 {featureSearchResults.map((feat) => (
                   <button
                     key={feat.id}
@@ -1483,6 +1427,7 @@ export function FinancialManagementCentre() {
                       feat.action();
                       if (feat.slideJump) {
                         setSelectedSlideId(feat.slideJump);
+                        setCentreViewMode('workspaces');
                         setWorkbenchSubTab('operations');
                       }
                       setFeatureSearchQuery('');
@@ -1491,7 +1436,7 @@ export function FinancialManagementCentre() {
                         description: `Navigated to ${feat.category}.`,
                       });
                     }}
-                    className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/50 transition-all text-left text-xs group"
+                    className="flex items-center justify-between p-2 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/50 transition-all text-left text-xs group"
                   >
                     <div>
                       <p className="font-bold text-slate-900 group-hover:text-indigo-900">{feat.name}</p>
@@ -1506,6 +1451,164 @@ export function FinancialManagementCentre() {
             )}
           </div>
         )}
+
+        {/* ── REORDERED LOGICAL TOP NAVIGATION BAR (Clean Fee-Hub Inspired Strip) ── */}
+        {/* Sequence: Overview -> Chart of Accounts & Groups -> Day Book & Cash -> Transactions & Bridges -> Tally & ERP Gateway -> BRS & Reconciliation -> Journal & Ledger -> Financial Reports & Audit */}
+        <div className="p-2.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between gap-2 overflow-x-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
+            {[
+              {
+                id: 'overview',
+                label: 'Overview',
+                badge: 'Slide 01',
+                icon: Layers,
+                action: () => {
+                  setSelectedSlideId('01');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('reconcile');
+                },
+                isActive: centreViewMode === 'overview' || (centreViewMode === 'workspaces' && selectedSlideId === '01'),
+              },
+              {
+                id: 'chart_of_accounts',
+                label: 'Chart of Accounts & Groups',
+                badge: `${masterAccounts.length > 0 ? masterAccounts.length : 'Slide 02'}`,
+                icon: BookOpen,
+                action: () => {
+                  setSelectedSlideId('02');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('accounts');
+                },
+                isActive: centreViewMode === 'chart_of_accounts' || (centreViewMode === 'workspaces' && selectedSlideId === '02'),
+              },
+              {
+                id: 'day_book_cash',
+                label: 'Day Book & Cash Book',
+                badge: 'Slide 04/10',
+                icon: Calendar,
+                action: () => {
+                  setSelectedSlideId('04');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('operations');
+                },
+                isActive: centreViewMode === 'day_book_cash' || (centreViewMode === 'workspaces' && (selectedSlideId === '04' || selectedSlideId === '10')),
+              },
+              {
+                id: 'operations',
+                label: 'Transactions & Bridges',
+                badge: 'Slides 03-09',
+                icon: Zap,
+                action: () => setCentreViewMode('transactions'),
+                isActive: centreViewMode === 'transactions' || centreViewMode === 'toolkit',
+              },
+              {
+                id: 'tally_gateway',
+                label: 'Tally Import & Live Gateway',
+                badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
+                icon: Server,
+                action: () => setCentreViewMode('erp_connector'),
+                isActive: centreViewMode === 'erp_connector' || centreViewMode === 'mapping',
+              },
+              {
+                id: 'reconciliation_brs',
+                label: 'BRS & Cheques',
+                badge: 'Slide 11',
+                icon: Scale,
+                action: () => {
+                  setSelectedSlideId('11');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('operations');
+                },
+                isActive: centreViewMode === 'reconciliation_brs' || (centreViewMode === 'workspaces' && selectedSlideId === '11'),
+              },
+              {
+                id: 'journal_ledger',
+                label: 'Journal & Ledger',
+                badge: 'Slide 12/13',
+                icon: FileCheck2,
+                action: () => {
+                  setSelectedSlideId('12');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('reconcile');
+                },
+                isActive: centreViewMode === 'journal_ledger' || (centreViewMode === 'workspaces' && (selectedSlideId === '12' || selectedSlideId === '13')),
+              },
+              {
+                id: 'reports_audit',
+                label: 'Reports & Audit',
+                badge: 'Slide 14/15',
+                icon: BarChart3,
+                action: () => {
+                  setSelectedSlideId('14');
+                  setCentreViewMode('workspaces');
+                  setWorkbenchSubTab('reconcile');
+                },
+                isActive: centreViewMode === 'reports_audit' || centreViewMode === 'exceptions' || centreViewMode === 'event_log' || (centreViewMode === 'workspaces' && (selectedSlideId === '14' || selectedSlideId === '15')),
+              },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={tab.action}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0',
+                    tab.isActive
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                  )}
+                >
+                  <Icon className={cn('h-3.5 w-3.5', tab.isActive ? 'text-amber-400' : 'text-slate-500')} />
+                  <span>{tab.label}</span>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-[9px] px-1.5 py-0 h-4 border-none font-mono font-bold',
+                      tab.isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+                    )}
+                  >
+                    {tab.badge}
+                  </Badge>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Sub-Views Shortcuts: Toolkit, Exceptions, Event Log */}
+          <div className="flex items-center gap-1 shrink-0 border-l border-slate-200 pl-2">
+            <button
+              onClick={() => setCentreViewMode('toolkit')}
+              title="Cross-Slide Operations Toolkit"
+              className={cn(
+                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
+                centreViewMode === 'toolkit' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+              )}
+            >
+              <Zap className="h-3 w-3 text-indigo-500" /> Toolkit
+            </button>
+            <button
+              onClick={() => setCentreViewMode('exceptions')}
+              title="Exception & Quarantine Desk"
+              className={cn(
+                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
+                centreViewMode === 'exceptions' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+              )}
+            >
+              <AlertOctagon className="h-3 w-3 text-rose-500" /> Exceptions
+            </button>
+            <button
+              onClick={() => setCentreViewMode('event_log')}
+              title="Audit Event Log"
+              className={cn(
+                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
+                centreViewMode === 'event_log' ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+              )}
+            >
+              <Cpu className="h-3 w-3 text-purple-500" /> Event Log
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* ── VIEW 1: ALL OPERATIONS & BRIDGES TOOLKIT ──────────────────────────── */}
