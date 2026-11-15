@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
+import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
@@ -77,18 +78,33 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export function ReportsHub() {
     const { toast } = useToast();
     const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId } = useData();
+    const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
     // Active Selection State
     const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
     const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
     
-    // Branch & Session Details
+    // Branch & Session Details (Sync automatically with global selectedFinancialYear)
     const defaultBranch = currentUserProfile?.branchName || '';
     const [branchName, setBranchName] = React.useState<string>(defaultBranch);
     React.useEffect(() => {
         if (currentUserProfile?.branchName && !branchName) setBranchName(currentUserProfile.branchName);
     }, [currentUserProfile?.branchName, branchName]);
-    const [selectedSession, setSelectedSession] = React.useState<string>('2026-2027');
+
+    // Format selectedFinancialYear (e.g., '2026-2027') for fee reporting
+    const effectiveSession = React.useMemo(() => {
+        if (!selectedFinancialYear || selectedFinancialYear === 'ALL') return 'ALL';
+        const match = /^(\d{4})-(\d{4})$/.exec(selectedFinancialYear);
+        if (match) return `${match[1]}-${match[2]}`;
+        const shortMatch = /^(\d{4})-(\d{2})$/.exec(selectedFinancialYear);
+        if (shortMatch) return `${shortMatch[1]}-20${shortMatch[2]}`;
+        return selectedFinancialYear;
+    }, [selectedFinancialYear]);
+
+    const [selectedSession, setSelectedSession] = React.useState<string>(effectiveSession);
+    React.useEffect(() => {
+        if (effectiveSession) setSelectedSession(effectiveSession);
+    }, [effectiveSession]);
     
     // QR Code State
     const [qrCodeDataUrl, setQrCodeDataUrl] = React.useState<string>('');
@@ -863,6 +879,31 @@ export function ReportsHub() {
                                     <SelectItem value="all" className="font-bold">All Months</SelectItem>
                                     {['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'].map(m => (
                                         <SelectItem key={m} value={m}>{m}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            {/* Global Financial Year / Session Sync Selector */}
+                            <Select
+                                value={selectedSession}
+                                onValueChange={(val) => {
+                                    setSelectedSession(val);
+                                    if (val === 'ALL') {
+                                        setSelectedFinancialYear('ALL');
+                                    } else {
+                                        setSelectedFinancialYear(val);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger className="w-36 h-9 rounded-xl text-xs font-black bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-900 dark:text-amber-200 shadow-2xs">
+                                    <SelectValue placeholder="Financial Year" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl">
+                                    <SelectItem value="ALL" className="font-bold">✨ All Financial Years</SelectItem>
+                                    {getSupportedFinancialYears({ includeAll: false, pastYears: 8, futureYears: 2 }).map((fy) => (
+                                        <SelectItem key={fy} value={fy} className="font-bold">
+                                            FY {fy}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>

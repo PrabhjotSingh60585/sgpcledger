@@ -75,6 +75,8 @@ const profileFormSchema = z.object({
   photo: z.any().optional(),
   reportLanguage: z.enum(['English', 'Punjabi']),
   autoApplySignatures: z.boolean(),
+  defaultFinancialYear: z.string().optional(),
+  boardAffiliation: z.string().optional(),
   principalName: z.string().optional(),
   principalEmail: z.string().optional(),
   principalPhone: z.string().optional(),
@@ -788,11 +790,15 @@ export default function SettingsPage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: { name: '', subheader: '', email: '', currentPassword: '', reportLanguage: 'English', autoApplySignatures: true, principalName: '', principalEmail: '', principalPhone: '', principalEmployeeId: '', coordinatorName: '', coordinatorEmail: '', coordinatorPhone: '', coordinatorEmployeeId: '' },
+    defaultValues: { name: '', subheader: '', email: '', currentPassword: '', reportLanguage: 'English', autoApplySignatures: true, defaultFinancialYear: '2026-2027', boardAffiliation: 'PSEB', principalName: '', principalEmail: '', principalPhone: '', principalEmployeeId: '', coordinatorName: '', coordinatorEmail: '', coordinatorPhone: '', coordinatorEmployeeId: '' },
   });
 
   React.useEffect(() => {
     if (user && currentUserProfile) {
+      let savedFy = '2026-2027';
+      try {
+        savedFy = window.localStorage.getItem('sgpc_selected_financial_year_v1') || '2026-2027';
+      } catch {}
       profileForm.reset({
         name: user.displayName || '',
         subheader: currentUserProfile.subheader || 'Institutional Branch Terminal',
@@ -800,6 +806,8 @@ export default function SettingsPage() {
         currentPassword: '',
         reportLanguage: currentUserProfile.reportLanguage || 'English',
         autoApplySignatures: currentUserProfile.autoApplySignatures ?? true,
+        defaultFinancialYear: (currentUserProfile as any).defaultFinancialYear || savedFy,
+        boardAffiliation: (currentUserProfile as any).boardAffiliation || (currentUserProfile as any).affiliation || 'PSEB',
         principalName: currentUserProfile.principalName || '',
         principalEmail: currentUserProfile.principalEmail || '',
         principalPhone: currentUserProfile.principalPhone || '',
@@ -860,7 +868,15 @@ export default function SettingsPage() {
       const profileUpdates: Record<string, any> = {
         displayName: data.name, photoURL: photoURL || undefined, subheader: data.subheader,
         reportLanguage: data.reportLanguage, autoApplySignatures: data.autoApplySignatures,
+        defaultFinancialYear: data.defaultFinancialYear,
+        boardAffiliation: data.boardAffiliation,
       };
+      if (data.defaultFinancialYear) {
+        try {
+          window.localStorage.setItem('sgpc_selected_financial_year_v1', data.defaultFinancialYear);
+          window.dispatchEvent(new CustomEvent('sgpc:financial-year-changed', { detail: { year: data.defaultFinancialYear } }));
+        } catch {}
+      }
       if (isBranchProfile) {
         Object.assign(profileUpdates, branchLeadership, {
           branchProfileCompletedAt: new Date().toISOString(),
@@ -943,6 +959,55 @@ export default function SettingsPage() {
                   <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel>Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                   <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel>Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-xl font-mono" /></FormControl><FormMessage /></FormItem>)} />
+                  
+                  {/* Default Financial Year & Board Affiliation Selectors */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <FormField
+                      control={profileForm.control}
+                      name="defaultFinancialYear"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-bold text-slate-700 dark:text-slate-300">Default Financial Year (App-Wide)</FormLabel>
+                          <FormControl>
+                            <select
+                              {...field}
+                              className="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
+                            >
+                              <option value="2027-2028">FY 2027-2028 (Next Session)</option>
+                              <option value="2026-2027">FY 2026-2027 (Active Session)</option>
+                              <option value="2025-2026">FY 2025-2026 (Previous Session)</option>
+                              <option value="2024-2025">FY 2024-2025 (Historical)</option>
+                              <option value="ALL">✨ All Financial Years (Multi-Year Audit)</option>
+                            </select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={profileForm.control}
+                      name="boardAffiliation"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-bold text-slate-700 dark:text-slate-300">School Education Board</FormLabel>
+                          <FormControl>
+                            <select
+                              {...field}
+                              className="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary"
+                            >
+                              <option value="PSEB">Punjab School Education Board (PSEB)</option>
+                              <option value="CBSE">Central Board of Secondary Education (CBSE)</option>
+                              <option value="ICSE">Indian Certificate of Secondary Education (ICSE)</option>
+                              <option value="Cambridge / IB">Cambridge International / IB</option>
+                              <option value="General">State / General Departmental</option>
+                            </select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                   {isBranchSettingsUser && (
                     <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
                       <div>
