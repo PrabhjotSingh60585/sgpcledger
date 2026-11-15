@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   Sliders,
   Calendar,
+  CalendarRange,
   Sparkles,
   Loader2,
   Building2,
@@ -98,6 +99,7 @@ import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { useLanguage } from '@/context/language-context';
+import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 
 export type { SgpcBudgetHeadTemplate };
 export { SGPC_PREDEFINED_BUDGET_HEADS };
@@ -105,6 +107,8 @@ export const defaultHeads = initialDefaultHeads;
 
 export function BudgetsClient() {
   const { isPunjabi, t } = useLanguage();
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
+  const supportedYears = React.useMemo(() => getSupportedFinancialYears({ includeAll: false, pastYears: 8, futureYears: 3 }), []);
   const {
     fiscalBudgets,
     parties,
@@ -184,6 +188,10 @@ export function BudgetsClient() {
   const [isImportOpen, setIsImportOpen] = React.useState<boolean>(false);
   const [importFile, setImportFile] = React.useState<File | null>(null);
   const [isImporting, setIsImporting] = React.useState<boolean>(false);
+  const [importTargetFY, setImportTargetFY] = React.useState<string>(selectedFinancialYear !== 'ALL' ? selectedFinancialYear : '2026-2027');
+  const [importAsApproved, setImportAsApproved] = React.useState<boolean>(true);
+  const [importApprovedBy, setImportApprovedBy] = React.useState<string>('Secretary Education / Finance Wing, SGPC');
+  const [importInstructionNo, setImportInstructionNo] = React.useState<string>('');
 
   // Dialog State: Approval & Registration
   const [isApproveOpen, setIsApproveOpen] = React.useState<boolean>(false);
@@ -642,27 +650,68 @@ export function BudgetsClient() {
 
     try {
       setIsImporting(true);
+      const targetFY = importTargetFY || selectedFinancialYear !== 'ALL' ? selectedFinancialYear : '2026-2027';
       const buffer = await importFile.arrayBuffer();
       const importedBudget = parseBudgetFromExcelFile(buffer, {
         institutionId: currentBranchId || 'inst_nabha_01',
         institutionName: newInstitutionName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        budgetName: newBudgetName || 'School Budget (Imported)',
+        budgetName: importAsApproved
+          ? `Approved Budget ${targetFY.replace('-', '–')}`
+          : (newBudgetName || `School Budget ${targetFY.replace('-', '–')} (Imported)`),
         budgetHead: newBudgetHead || 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        financialYear: newFinancialYear || '2026-2027',
+        financialYear: targetFY,
         budgetType: 'Annual Budget',
         preparedBy: currentUserProfile?.name || 'Accounts Wing'
       });
 
-      await saveBudgetDocument(importedBudget);
-      setBudgets(prev => [importedBudget, ...prev]);
-      setSelectedBudgetId(importedBudget.budgetId);
-      setIsImportOpen(false);
-      setImportFile(null);
+      if (importAsApproved) {
+        importedBudget.status = 'APPROVED';
+        importedBudget.approvedBy = importApprovedBy || 'Secretary Education, SGPC';
+        importedBudget.approvedAt = new Date().toISOString();
+        importedBudget.registeredAt = new Date().toISOString();
+        if (importInstructionNo.trim()) {
+          importedBudget.instructionId = importInstructionNo.trim();
+        }
 
-      toast({
-        title: 'Budget Imported Successfully',
-        description: `Imported ${importedBudget.heads.length} account heads and quarterly figures as a draft for review.`
-      });
+        // Ensure every head has approvedAmount populated
+        importedBudget.heads = importedBudget.heads.map(h => ({
+          ...h,
+          approvedAmount: h.approvedAmount || h.proposedAmount || ((Number(h.q1) || 0) + (Number(h.q2) || 0) + (Number(h.q3) || 0) + (Number(h.q4) || 0)) || 0
+        }));
+
+        await saveBudgetDocument(importedBudget);
+        await registerApprovedBudget(
+          importedBudget,
+          importApprovedBy || 'Secretary Education, SGPC',
+          importInstructionNo.trim() || undefined
+        );
+
+        // Sync global app-wide financial year to the newly uploaded approved budget's financial year
+        setSelectedFinancialYear(targetFY);
+
+        setBudgets(prev => [importedBudget, ...prev.filter(b => b.budgetId !== importedBudget.budgetId)]);
+        setSelectedBudgetId(importedBudget.budgetId);
+        setRegistryEntries(getLocalRegistry());
+        setInstructionEntries(getLocalInstructions());
+        setIsImportOpen(false);
+        setImportFile(null);
+
+        toast({
+          title: 'Approved Budget Uploaded & Activated ✨',
+          description: `Approved budget for FY ${targetFY} has been uploaded, registered, and is now active across the entire application.`
+        });
+      } else {
+        await saveBudgetDocument(importedBudget);
+        setBudgets(prev => [importedBudget, ...prev]);
+        setSelectedBudgetId(importedBudget.budgetId);
+        setIsImportOpen(false);
+        setImportFile(null);
+
+        toast({
+          title: 'Budget Imported Successfully',
+          description: `Imported ${importedBudget.heads.length} account heads for FY ${targetFY} as a draft for review.`
+        });
+      }
     } catch (err: any) {
       toast({ title: 'Import Failed', description: err.message, variant: 'destructive' });
     } finally {
@@ -693,12 +742,28 @@ export function BudgetsClient() {
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             size="sm"
-            onClick={() => setIsImportOpen(true)}
+            onClick={() => {
+              setImportAsApproved(true);
+              setIsImportOpen(true);
+            }}
+            variant="outline"
+            className="text-xs h-9 bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-bold gap-1.5 shadow-sm"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            {isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅੱਪਲੋਡ ਕਰੋ (FY)' : 'Upload Approved Budget'}
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              setImportAsApproved(false);
+              setIsImportOpen(true);
+            }}
             variant="outline"
             className="text-xs h-9 bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1.5"
           >
             <Upload className="w-3.5 h-3.5" />
-            {isPunjabi ? 'ਐਕਸਲ ਇੰਪੋਰਟ' : 'Import Excel'}
+            {isPunjabi ? 'ਐਕਸਲ ਇੰਪੋਰਟ (ਡਰਾਫਟ)' : 'Import Excel Draft'}
           </Button>
 
           <Button
@@ -1177,6 +1242,8 @@ export function BudgetsClient() {
             budget={activeBudget}
             onUpdateBudget={handleUpdateActiveBudget}
             onSave={handleSaveBudget}
+            onSendToAdmin={handleSaveAndSubmitToAdmin}
+            onFetchActuals={handleApplyFinanceActuals}
             isSaving={isSaving}
             canManageLocks={canManageBudgetLocks}
             lockAdminId={currentUser?.uid}
@@ -1391,19 +1458,82 @@ export function BudgetsClient() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Upload className="w-5 h-5 text-emerald-600" />
-              Import Budget File
+              {importAsApproved ? 'Upload Approved Budget by FY' : 'Import Budget Draft File'}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Attach an existing SGPC budget report in Excel or CSV format. Imported figures are saved as a draft for review; the source file is not approved automatically.
+              {importAsApproved
+                ? 'Upload the official sanctioned budget for any financial year. This approved budget will become active and be used across the app.'
+                : 'Attach an existing SGPC budget report in Excel or CSV format as a working draft.'}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-xs">
-            <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1">
-              <div className="font-semibold text-slate-800 dark:text-slate-200">Supported File Formats</div>
+            {/* Target Financial Year Selector */}
+            <div className="space-y-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3">
+              <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <CalendarRange className="w-4 h-4 text-brand-600" />
+                Select Financial Year (ਵਿੱਤੀ ਵਰ੍ਹਾ) *
+              </Label>
+              <Select value={importTargetFY} onValueChange={setImportTargetFY}>
+                <SelectTrigger className="h-8 text-xs bg-white dark:bg-slate-950">
+                  <SelectValue placeholder="Choose Financial Year..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {supportedYears.map(fy => (
+                    <SelectItem key={fy} value={fy} className="text-xs font-semibold">
+                      FY {fy.replace('-', '–')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <p className="text-[11px] text-muted-foreground">
-                Automatically detects Income, P/L Support, and 61 Expense heads along with historical years, Q1-Q4, approved totals, and proposed demands.
+                All uploaded account heads and allocations will map to this specific financial year.
               </p>
+            </div>
+
+            {/* Mode: Mark as Approved vs Draft */}
+            <div className="space-y-2 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/20 p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-xs text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Activate as Approved Budget Across App
+                  </div>
+                  <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400">
+                    Registers this budget as officially sanctioned for FY {importTargetFY.replace('-', '–')}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  id="importAsApprovedCheck"
+                  checked={importAsApproved}
+                  onChange={e => setImportAsApproved(e.target.checked)}
+                  className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300 cursor-pointer"
+                />
+              </div>
+
+              {importAsApproved && (
+                <div className="pt-2 space-y-2 border-t border-emerald-200/60 dark:border-emerald-800/40 mt-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">Sanctioning Authority</Label>
+                    <Input
+                      value={importApprovedBy}
+                      onChange={e => setImportApprovedBy(e.target.value)}
+                      placeholder="e.g. Secretary Education, SGPC"
+                      className="h-7 text-xs bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">Sanction / Instruction Order No. (Optional)</Label>
+                    <Input
+                      value={importInstructionNo}
+                      onChange={e => setImportInstructionNo(e.target.value)}
+                      placeholder="e.g. SGPC/FIN/SANCTION/2026/041"
+                      className="h-7 text-xs bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1429,9 +1559,9 @@ export function BudgetsClient() {
               size="sm"
               onClick={handleExecuteExcelImport}
               disabled={isImporting || !importFile}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold"
             >
-              {isImporting ? 'Parsing budget file...' : 'Import as Draft'}
+              {isImporting ? 'Processing File...' : importAsApproved ? 'Upload & Activate Approved Budget' : 'Import as Draft'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -5,7 +5,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -36,7 +45,9 @@ import {
   SlidersHorizontal,
   Languages,
   X,
-  EyeOff
+  EyeOff,
+  Send,
+  Database
 } from 'lucide-react';
 import { BudgetDocument, BudgetHeadRow, BudgetCategory } from '@/types/budget-builder';
 
@@ -64,6 +75,8 @@ interface BudgetBuilderGridProps {
   budget: BudgetDocument;
   onUpdateBudget: (updated: BudgetDocument) => void;
   onSave: () => void;
+  onSendToAdmin?: () => void;
+  onFetchActuals?: () => void;
   isSaving?: boolean;
   canManageLocks?: boolean;
   lockAdminId?: string;
@@ -73,6 +86,8 @@ export function BudgetBuilderGrid({
   budget,
   onUpdateBudget,
   onSave,
+  onSendToAdmin,
+  onFetchActuals,
   isSaving = false,
   canManageLocks = false,
   lockAdminId,
@@ -126,6 +141,96 @@ export function BudgetBuilderGrid({
 
   const pushUndoState = (actionDescription: string) => {
     setUndoStack(prev => [{ boxes: { ...visibleBoxes }, langMode: languageMode, actionDescription }, ...prev.slice(0, 19)]);
+  };
+
+  // Dialog State: Manual Add Budget Head
+  const [isAddHeadOpen, setIsAddHeadOpen] = React.useState(false);
+  const [newHeadCategory, setNewHeadCategory] = React.useState<BudgetCategory>('expense');
+  const [newHeadPunjabi, setNewHeadPunjabi] = React.useState('');
+  const [newHeadEnglish, setNewHeadEnglish] = React.useState('');
+  const [newHeadCode, setNewHeadCode] = React.useState('');
+  const [newHeadSubCategory, setNewHeadSubCategory] = React.useState('');
+  const [newHeadProposed, setNewHeadProposed] = React.useState<number | ''>('');
+  const [newHeadApproved, setNewHeadApproved] = React.useState<number | ''>('');
+  const [newHeadQ1, setNewHeadQ1] = React.useState<number | ''>('');
+  const [newHeadQ2, setNewHeadQ2] = React.useState<number | ''>('');
+  const [newHeadQ3, setNewHeadQ3] = React.useState<number | ''>('');
+  const [newHeadQ4, setNewHeadQ4] = React.useState<number | ''>('');
+  const [newHeadY1, setNewHeadY1] = React.useState<number | ''>('');
+  const [newHeadY2, setNewHeadY2] = React.useState<number | ''>('');
+  const [newHeadY3, setNewHeadY3] = React.useState<number | ''>('');
+  const [newHeadNotes, setNewHeadNotes] = React.useState('');
+
+  const handleOpenAddHeadModal = (category: BudgetCategory = 'expense') => {
+    setNewHeadCategory(category);
+    setNewHeadPunjabi('');
+    setNewHeadEnglish('');
+    setNewHeadCode('');
+    setNewHeadSubCategory('');
+    setNewHeadProposed('');
+    setNewHeadApproved('');
+    setNewHeadQ1('');
+    setNewHeadQ2('');
+    setNewHeadQ3('');
+    setNewHeadQ4('');
+    setNewHeadY1('');
+    setNewHeadY2('');
+    setNewHeadY3('');
+    setNewHeadNotes('');
+    setIsAddHeadOpen(true);
+  };
+
+  const handleSaveManualHead = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newHeadPunjabi.trim() && !newHeadEnglish.trim()) {
+      return;
+    }
+    const cleanId = `head_manual_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const q1Val = Number(newHeadQ1) || 0;
+    const q2Val = Number(newHeadQ2) || 0;
+    const q3Val = Number(newHeadQ3) || 0;
+    const q4Val = Number(newHeadQ4) || 0;
+    const sumQuarters = q1Val + q2Val + q3Val + q4Val;
+    const proposedVal = Number(newHeadProposed) || sumQuarters || 0;
+    const approvedVal = Number(newHeadApproved) || proposedVal;
+
+    const newRow: BudgetHeadRow = {
+      headId: cleanId,
+      headCode: newHeadCode.trim() || `MAN-${budget.heads.length + 1}`,
+      category: newHeadCategory,
+      subCategory: newHeadSubCategory.trim() || 'Manual Entry',
+      punjabiName: newHeadPunjabi.trim() || newHeadEnglish.trim(),
+      englishName: newHeadEnglish.trim() || newHeadPunjabi.trim(),
+      historicalYears: {
+        [historicalHeaders[0]]: Number(newHeadY1) || 0,
+        [historicalHeaders[1]]: Number(newHeadY2) || 0,
+        [historicalHeaders[2]]: Number(newHeadY3) || 0,
+      },
+      q1: q1Val || Math.round(proposedVal / 4),
+      q2: q2Val || Math.round(proposedVal / 4),
+      q3: q3Val || Math.round(proposedVal / 4),
+      q4: q4Val || (proposedVal - Math.round(proposedVal / 4) * 3),
+      openingAmount: 0,
+      proposedAmount: proposedVal,
+      approvedAmount: approvedVal,
+      demandNextYear: 0,
+      notes: newHeadNotes.trim() || 'Manually added in Budget Builder',
+      sortOrder: budget.heads.length + 1,
+    };
+
+    onUpdateBudget({
+      ...budget,
+      heads: [...budget.heads, newRow],
+    });
+    setIsAddHeadOpen(false);
+  };
+
+  const handleDeleteHead = (headId: string) => {
+    if (isReadOnly || isHeadLocked(headId)) return;
+    onUpdateBudget({
+      ...budget,
+      heads: budget.heads.filter(h => h.headId !== headId),
+    });
   };
 
   const handleSetLanguageMode = (mode: 'both' | 'punjabi' | 'english') => {
@@ -909,6 +1014,16 @@ export function BudgetBuilderGrid({
                           >
                             <Calculator className="w-3 h-3" />
                           </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            onClick={() => handleDeleteHead(h.headId)}
+                            disabled={rowLocked}
+                            title="Delete this budget head"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
                         </div>
                       </TableCell>
                     )}
@@ -1052,23 +1167,63 @@ export function BudgetBuilderGrid({
             </Button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
             <Input
               placeholder="Search account head..."
               value={searchFilter}
               onChange={e => setSearchFilter(e.target.value)}
-              className="h-8 text-xs w-48 sm:w-64"
+              className="h-8 text-xs w-36 sm:w-48"
             />
 
             {!isReadOnly && (
-              <Button
-                onClick={onSave}
-                disabled={isSaving}
-                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 font-semibold"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {isSaving ? 'Saving...' : 'Save Draft Changes'}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleOpenAddHeadModal(activeCategory === 'all' ? 'expense' : activeCategory)}
+                  className="gap-1 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs h-8 font-semibold shadow-sm hover:bg-slate-100"
+                >
+                  <Plus className="w-3.5 h-3.5 text-blue-600" />
+                  Add Head Manually
+                </Button>
+
+                {onFetchActuals && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onFetchActuals}
+                    className="gap-1 bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs h-8 font-semibold shadow-sm hover:bg-indigo-50"
+                    title="Fetch and populate actual figures from verified financial transactions"
+                  >
+                    <Database className="w-3.5 h-3.5 text-indigo-600" />
+                    Fetch Data
+                  </Button>
+                )}
+
+                <Button
+                  onClick={onSave}
+                  disabled={isSaving}
+                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 font-semibold"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {isSaving ? 'Saving...' : 'Save Draft'}
+                </Button>
+
+                {onSendToAdmin && (
+                  <Button
+                    type="button"
+                    onClick={onSendToAdmin}
+                    disabled={isSaving}
+                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 font-semibold shadow-sm"
+                    title="Save current allocations and submit to SGPC Directorate / Admin"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Save &amp; Send to Admin
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -1213,6 +1368,164 @@ export function BudgetBuilderGrid({
       {(activeCategory === 'all' || activeCategory === 'expense') &&
         renderSectionTable('Institutional Expenditures', 'ਖਰਚੇ ਸੈਕਸ਼ਨ', expenseHeads, 'expense', 'bg-rose-100 text-rose-800', expenseTotals)}
 
+      {/* MANUAL ADD BUDGET HEAD MODAL */}
+      <Dialog open={isAddHeadOpen} onOpenChange={setIsAddHeadOpen}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Plus className="w-5 h-5 text-blue-600" />
+              Add Budget Head Manually (ਨਵੀਂ ਮੱਦ ਦਰਜ ਕਰੋ)
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Directly add custom heads or special allocations to the institutional budget matrix.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveManualHead} className="space-y-4 py-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Category (ਸੈਕਸ਼ਨ) *</Label>
+                <select
+                  value={newHeadCategory}
+                  onChange={e => setNewHeadCategory(e.target.value as BudgetCategory)}
+                  className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-semibold"
+                >
+                  <option value="expense">3. Institutional Expense (ਖਰਚੇ)</option>
+                  <option value="income">1. Institutional Income (ਆਮਦਨ)</option>
+                  <option value="pl_support">2. Central Assistance / P&L (ਵਿੱਤੀ ਸਹਾਇਤਾ)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Head Code (ਮੱਦ ਕੋਡ)</Label>
+                <Input
+                  placeholder="e.g. EXP-62 or SCH-09"
+                  value={newHeadCode}
+                  onChange={e => setNewHeadCode(e.target.value)}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Punjabi Name (ਨਾਮ ਖਾਤਾ - ਪੰਜਾਬੀ) *</Label>
+              <Input
+                required
+                placeholder="ਮੱਦ ਦਾ ਪੰਜਾਬੀ ਨਾਮ (ਜਿਵੇਂ ਕਿ: ਵਿਸ਼ੇਸ਼ ਪ੍ਰਯੋਗਸ਼ਾਲਾ ਖਰਚ)"
+                value={newHeadPunjabi}
+                onChange={e => setNewHeadPunjabi(e.target.value)}
+                className="h-8 text-xs font-semibold"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">English Name (Account Head Title)</Label>
+              <Input
+                placeholder="e.g. Special Lab Equipment & Chemical Expense"
+                value={newHeadEnglish}
+                onChange={e => setNewHeadEnglish(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Subcategory / Group (ਉਪ-ਸ਼੍ਰੇਣੀ)</Label>
+              <Input
+                placeholder="e.g. Science Laboratory or Academic Consumables"
+                value={newHeadSubCategory}
+                onChange={e => setNewHeadSubCategory(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold">Q1 Amount (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={newHeadQ1}
+                  onChange={e => setNewHeadQ1(e.target.value ? Number(e.target.value) : '')}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold">Q2 Amount (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={newHeadQ2}
+                  onChange={e => setNewHeadQ2(e.target.value ? Number(e.target.value) : '')}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold">Q3 Amount (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={newHeadQ3}
+                  onChange={e => setNewHeadQ3(e.target.value ? Number(e.target.value) : '')}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold">Q4 Amount (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="0"
+                  value={newHeadQ4}
+                  onChange={e => setNewHeadQ4(e.target.value ? Number(e.target.value) : '')}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Proposed Target (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="Total Proposed Amount"
+                  value={newHeadProposed}
+                  onChange={e => setNewHeadProposed(e.target.value ? Number(e.target.value) : '')}
+                  className="h-8 text-xs font-mono text-right font-semibold"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Approved Sanction (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="Total Approved Amount"
+                  value={newHeadApproved}
+                  onChange={e => setNewHeadApproved(e.target.value ? Number(e.target.value) : '')}
+                  className="h-8 text-xs font-mono text-right font-bold text-emerald-700 dark:text-emerald-300"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Notes & Justification</Label>
+              <Input
+                placeholder="Institutional purpose, resolution reference, or remarks"
+                value={newHeadNotes}
+                onChange={e => setNewHeadNotes(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <DialogFooter className="pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsAddHeadOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" className="bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5">
+                <Plus className="w-3.5 h-3.5" />
+                Add Head to Budget
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

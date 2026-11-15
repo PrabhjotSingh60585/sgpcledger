@@ -25,7 +25,12 @@ import {
   FolderCheck,
   Radio,
   Zap,
+  Globe,
+  HardDrive,
+  Calendar,
+  Cloud,
 } from 'lucide-react';
+import { GmailConnectionCentre } from '@/components/gmail/gmail-connection-centre';
 
 // ============================================================================
 // Types
@@ -33,6 +38,7 @@ import {
 
 type TabKey =
   | 'dashboard'
+  | 'google_integrations'
   | 'inward_mail'
   | 'inward_register'
   | 'outward_mail'
@@ -398,6 +404,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
     const validTabs: TabKey[] = [
       'dashboard',
+      'google_integrations',
       'inward_mail',
       'inward_register',
       'outward_mail',
@@ -913,6 +920,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
           {(
             [
               { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+              { key: 'google_integrations', label: 'Google Integrations & Drive', icon: Globe },
               { key: 'inward_mail', label: 'Inward (Mail)', icon: Mail, count: inwardMailCount },
               {
                 key: 'inward_register',
@@ -1165,6 +1173,192 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
               </div>
             </div>
           </div>
+        )}
+
+        {/* Google Integrations Slide (Gmail, Google Drive, Calendar, Docs & Sheets) */}
+        {activeTab === 'google_integrations' && (
+          <section className="space-y-6">
+            {/* Google Integrations Header Banner */}
+            <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-6 text-white shadow-md">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-blue-200 backdrop-blur-sm">
+                    <Globe className="h-3.5 w-3.5 text-blue-300" />
+                    Google Cloud &amp; Workspace Services
+                  </div>
+                  <h2 className="mt-2 text-xl font-bold tracking-tight text-white">
+                    Google Integrations Suite (ਗੂਗਲ ਸੇਵਾਵਾਂ ਏਕੀਕਰਣ)
+                  </h2>
+                  <p className="mt-1 text-xs text-blue-100 max-w-2xl">
+                    Unified configuration for Gmail API, Google Drive archive folders, Google Calendar institutional sync, and Google Docs/Sheets automated export pipelines.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setActiveTab('inward_mail')}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-950 shadow-sm hover:bg-blue-50 transition"
+                  >
+                    <Mail className="h-4 w-4 text-blue-600" />
+                    Open Inward Gmail
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('sms_broadcast')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition"
+                  >
+                    <Radio className="h-4 w-4" />
+                    Broadcast Suite
+                  </button>
+                </div>
+              </div>
+
+              {/* Service Cards Overview */}
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-amber-300">
+                    <Mail className="h-4 w-4" />
+                    <span className="text-xs font-bold">Gmail API Integration</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-blue-100">
+                    Auto-fetches branch circulars, vendor bills &amp; 2FA bank transaction statements.
+                  </p>
+                  <span className="mt-2 inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-400/30">
+                    OAuth Active
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-emerald-300">
+                    <HardDrive className="h-4 w-4" />
+                    <span className="text-xs font-bold">Google Drive Storage</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-blue-100">
+                    Target folder archiving for inward DAK, outward vouchers, and audit circulars.
+                  </p>
+                  <span className="mt-2 inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-400/30">
+                    {driveSyncedCount} Files Archived
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-purple-300">
+                    <Calendar className="h-4 w-4" />
+                    <span className="text-xs font-bold">Google Calendar</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-blue-100">
+                    Automatic institutional holidays, PTM dates, examination rosters &amp; duty sync.
+                  </p>
+                  <span className="mt-2 inline-block rounded bg-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-300 border border-blue-400/30">
+                    Calendar Scopes Active
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-cyan-300">
+                    <Cloud className="h-4 w-4" />
+                    <span className="text-xs font-bold">Google Docs &amp; Sheets</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-blue-100">
+                    Auto-export sanctioned proformas, financial summaries &amp; student rosters to Drive.
+                  </p>
+                  <span className="mt-2 inline-block rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300 border border-amber-400/30">
+                    Cloud Storage Ready
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Google Drive Storage Folder Manager */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="rounded-xl bg-emerald-100 p-2 text-emerald-700">
+                    <HardDriveUpload className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Google Drive Cloud Storage Folders (ਗੂਗਲ ਡਰਾਈਵ ਸਟੋਰੇਜ)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Configure cloud directories where incoming circulars, PDF attachments, and outward registers get archived.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={driveTargetFolder}
+                    onChange={(e) => setDriveTargetFolder(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    {DRIVE_FOLDERS.map((f) => (
+                      <option key={f} value={f}>
+                        Active: {f}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => notify(`Created Google Drive folder: ${driveTargetFolder}`)}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition shadow-sm"
+                  >
+                    Add Folder
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {DRIVE_FOLDERS.map((folder, idx) => (
+                  <div
+                    key={folder}
+                    className={`rounded-xl border p-3.5 transition ${
+                      driveTargetFolder === folder
+                        ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20'
+                        : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <FolderCheck className={`h-4 w-4 ${driveTargetFolder === folder ? 'text-emerald-600' : 'text-slate-500'}`} />
+                      {driveTargetFolder === folder && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                          Active Target
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs font-bold text-slate-900 font-mono truncate">{folder}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {idx === 0
+                        ? 'Inbound DAK & circular attachments'
+                        : idx === 1
+                        ? 'Official dispatched correspondence'
+                        : idx === 2
+                        ? 'Auditor verification packs'
+                        : 'Vouchers & reconciliations'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDriveTargetFolder(folder);
+                        notify(`Selected ${folder} as active Google Drive folder`);
+                      }}
+                      className="mt-3 text-[11px] font-semibold text-blue-600 hover:underline"
+                    >
+                      {driveTargetFolder === folder ? 'Selected for Sync' : 'Set as Default →'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Live Gmail Connection Centre Component */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 px-1">
+                <Mail className="h-4 w-4 text-blue-600" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  Google Workspace Accounts &amp; Gmail Connection Centre
+                </h3>
+              </div>
+              <GmailConnectionCentre />
+            </div>
+          </section>
         )}
 
         {/* 4 Core Tabs */}
