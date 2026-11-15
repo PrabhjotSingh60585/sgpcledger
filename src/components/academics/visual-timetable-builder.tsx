@@ -7,10 +7,33 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Clock, Plus, Trash2, Edit2, GripVertical, AlertCircle, Building, User, BookOpen } from 'lucide-react';
-import type { TimetablePeriod, DayOfWeek, TeacherSubjectMapping, TeacherAvailability, AcademicSubject, Employee } from '@/lib/types';
-import { validateTimetableSlot, type ConflictCheckResult } from '@/lib/timetable-engine';
+import {
+  Clock,
+  Plus,
+  Trash2,
+  GripVertical,
+  AlertCircle,
+  Building,
+  User,
+  BookOpen,
+  Sparkles,
+  Link2,
+  CheckCircle2,
+  Layers,
+  ChevronRight,
+  Filter,
+} from 'lucide-react';
+import type {
+  TimetablePeriod,
+  DayOfWeek,
+  TeacherSubjectMapping,
+  TeacherAvailability,
+  AcademicSubject,
+  Employee,
+} from '@/lib/types';
+import { validateTimetableSlot } from '@/lib/timetable-engine';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PERIOD_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -46,7 +69,16 @@ export function VisualTimetableBuilder({
 
   // Drag and drop state
   const [draggedPeriod, setDraggedPeriod] = React.useState<TimetablePeriod | null>(null);
+  const [draggedTeacherSubject, setDraggedTeacherSubject] = React.useState<{
+    teacherId: string;
+    teacherName: string;
+    subject: string;
+  } | null>(null);
   const [dragOverTarget, setDragOverTarget] = React.useState<{ day: DayOfWeek; periodNumber: number } | null>(null);
+
+  // Filter state for upper teacher drawer
+  const [teacherSearch, setTeacherSearch] = React.useState('');
+  const [teacherSubjectFilter, setTeacherSubjectFilter] = React.useState('all');
 
   // Edit / Add modal state
   const [isSlotModalOpen, setIsSlotModalOpen] = React.useState(false);
@@ -69,6 +101,75 @@ export function VisualTimetableBuilder({
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }, [employees]);
 
+  // Combined Teacher-Subject Cards for upper drawer
+  const teacherCards = React.useMemo(() => {
+    const list: Array<{
+      teacherId: string;
+      teacherName: string;
+      designation: string;
+      subject: string;
+      isMapped: boolean;
+      periodsScheduled: number;
+    }> = [];
+
+    // First add from official mappings
+    mappings.forEach(m => {
+      const allSubjs = [...(m.primarySubjects || []), ...(m.secondarySubjects || [])];
+      allSubjs.forEach(subj => {
+        const count = periods.filter(
+          p => (p.teacherId === m.teacherId || p.teacherName === m.teacherName) && p.subject === subj
+        ).length;
+        list.push({
+          teacherId: m.teacherId,
+          teacherName: m.teacherName,
+          designation: 'Faculty',
+          subject: subj,
+          isMapped: true,
+          periodsScheduled: count,
+        });
+      });
+    });
+
+    // Also populate teaching staff who have default or common subjects
+    teachingStaff.forEach(t => {
+      const alreadyHas = list.some(item => item.teacherId === t.id);
+      if (!alreadyHas) {
+        const defaultSubj = t.designation?.includes('Math')
+          ? 'Mathematics'
+          : t.designation?.includes('Science')
+          ? 'Science (Physics)'
+          : t.designation?.includes('English')
+          ? 'English Literature'
+          : t.designation?.includes('Punjabi')
+          ? 'Punjabi Literature & Grammer'
+          : subjects[0]?.name || 'Mathematics';
+
+        const count = periods.filter(p => p.teacherId === t.id || p.teacherName === t.name).length;
+        list.push({
+          teacherId: t.id,
+          teacherName: t.name || 'Faculty Member',
+          designation: t.designation || 'Teacher',
+          subject: defaultSubj,
+          isMapped: false,
+          periodsScheduled: count,
+        });
+      }
+    });
+
+    return list.filter(item => {
+      if (teacherSearch.trim()) {
+        const q = teacherSearch.toLowerCase();
+        const matchesName = item.teacherName.toLowerCase().includes(q);
+        const matchesSubj = item.subject.toLowerCase().includes(q);
+        if (!matchesName && !matchesSubj) return false;
+      }
+      if (teacherSubjectFilter !== 'all' && item.subject !== teacherSubjectFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [mappings, teachingStaff, periods, subjects, teacherSearch, teacherSubjectFilter]);
+
   // Quick open slot for direct inline editing or empty creation
   const handleOpenSlot = (day: DayOfWeek, periodNumber: number, existing?: TimetablePeriod) => {
     if (isReadOnly) return;
@@ -86,7 +187,6 @@ export function VisualTimetableBuilder({
       setSlotRoom(existing.roomNumber || 'Room 101');
     } else {
       setEditingSlotId(null);
-      // Infer start/end times from other periods with same period number
       const peer = periods.find(p => p.periodNumber === periodNumber);
       setSlotStartTime(peer?.startTime || '08:30');
       setSlotEndTime(peer?.endTime || '09:15');
@@ -98,18 +198,31 @@ export function VisualTimetableBuilder({
     setIsSlotModalOpen(true);
   };
 
-  // Drag handlers
-  const handleDragStart = (e: React.DragEvent, period: TimetablePeriod) => {
+  // Drag handlers for existing periods
+  const handleDragStartPeriod = (e: React.DragEvent, period: TimetablePeriod) => {
     if (isReadOnly) return;
     setDraggedPeriod(period);
+    setDraggedTeacherSubject(null);
     e.dataTransfer.setData('text/plain', period.id);
     e.dataTransfer.effectAllowed = 'move';
+  };
+
+  // Drag handler from UPPER TEACHER DRAWER
+  const handleDragStartTeacher = (
+    e: React.DragEvent,
+    item: { teacherId: string; teacherName: string; subject: string }
+  ) => {
+    if (isReadOnly) return;
+    setDraggedTeacherSubject(item);
+    setDraggedPeriod(null);
+    e.dataTransfer.setData('application/json', JSON.stringify(item));
+    e.dataTransfer.effectAllowed = 'copyMove';
   };
 
   const handleDragOver = (e: React.DragEvent, day: DayOfWeek, periodNumber: number) => {
     e.preventDefault();
     if (isReadOnly) return;
-    e.dataTransfer.dropEffect = 'move';
+    e.dataTransfer.dropEffect = draggedTeacherSubject ? 'copy' : 'move';
     if (!dragOverTarget || dragOverTarget.day !== day || dragOverTarget.periodNumber !== periodNumber) {
       setDragOverTarget({ day, periodNumber });
     }
@@ -122,62 +235,132 @@ export function VisualTimetableBuilder({
   const handleDrop = async (e: React.DragEvent, targetDay: DayOfWeek, targetPeriodNum: number) => {
     e.preventDefault();
     setDragOverTarget(null);
-    if (!draggedPeriod || isReadOnly) return;
+    if (isReadOnly) return;
 
-    if (draggedPeriod.day === targetDay && draggedPeriod.periodNumber === targetPeriodNum) {
-      setDraggedPeriod(null);
+    // SCENARIO 1: Dropping Teacher + Subject Card from Upper Drawer
+    if (draggedTeacherSubject) {
+      const peer = periods.find(p => p.periodNumber === targetPeriodNum);
+      const existingInSlot = periods.find(
+        p =>
+          p.day === targetDay &&
+          p.periodNumber === targetPeriodNum &&
+          p.className.trim().toLowerCase() === selectedClass.trim().toLowerCase()
+      );
+
+      // Validate conflict
+      const validation = validateTimetableSlot({
+        candidate: {
+          day: targetDay,
+          periodNumber: targetPeriodNum,
+          className: selectedClass,
+          subject: draggedTeacherSubject.subject,
+          teacherName: draggedTeacherSubject.teacherName,
+          teacherId: draggedTeacherSubject.teacherId,
+          roomNumber: existingInSlot?.roomNumber || 'Room 101',
+          branchId: selectedBranchId !== 'ALL' ? selectedBranchId : 'main_branch',
+        },
+        existingPeriods: periods,
+        mappings,
+        availabilities,
+        excludePeriodId: existingInSlot?.id,
+        allowSubjectOverride: false,
+      });
+
+      if (validation.hasConflict) {
+        toast({
+          title: 'Scheduling Conflict',
+          description: validation.message,
+          variant: 'destructive',
+        });
+        setDraggedTeacherSubject(null);
+        return;
+      }
+
+      const slotPayload: TimetablePeriod = {
+        id: existingInSlot?.id || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        branchId: selectedBranchId !== 'ALL' ? selectedBranchId : 'main_branch',
+        periodNumber: targetPeriodNum,
+        periodName: `Period ${targetPeriodNum}`,
+        startTime: peer?.startTime || '08:30',
+        endTime: peer?.endTime || '09:15',
+        day: targetDay,
+        classId: `cls_${selectedClass.toLowerCase().replace(/\s+/g, '_')}`,
+        className: selectedClass,
+        subject: draggedTeacherSubject.subject,
+        teacherId: draggedTeacherSubject.teacherId,
+        teacherName: draggedTeacherSubject.teacherName,
+        roomNumber: existingInSlot?.roomNumber || 'Room 101',
+      };
+
+      try {
+        await onSaveSlot(slotPayload);
+        toast({
+          title: 'Teacher & Subject Allocated 🎯',
+          description: `${draggedTeacherSubject.teacherName} allocated for ${draggedTeacherSubject.subject} in ${selectedClass} (${targetDay}, P${targetPeriodNum}).`,
+        });
+      } catch (err: any) {
+        toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
+      } finally {
+        setDraggedTeacherSubject(null);
+      }
       return;
     }
 
-    // Validate conflict at target destination
-    const validation = validateTimetableSlot({
-      candidate: {
+    // SCENARIO 2: Rescheduling an existing slot within grid
+    if (draggedPeriod) {
+      if (draggedPeriod.day === targetDay && draggedPeriod.periodNumber === targetPeriodNum) {
+        setDraggedPeriod(null);
+        return;
+      }
+
+      const validation = validateTimetableSlot({
+        candidate: {
+          day: targetDay,
+          periodNumber: targetPeriodNum,
+          className: draggedPeriod.className,
+          subject: draggedPeriod.subject,
+          teacherName: draggedPeriod.teacherName,
+          teacherId: draggedPeriod.teacherId,
+          roomNumber: draggedPeriod.roomNumber,
+          branchId: draggedPeriod.branchId,
+        },
+        existingPeriods: periods,
+        mappings,
+        availabilities,
+        excludePeriodId: draggedPeriod.id,
+        allowSubjectOverride: false,
+      });
+
+      if (validation.hasConflict) {
+        toast({
+          title: 'Move Blocked by Conflict Rules',
+          description: validation.message,
+          variant: 'destructive',
+        });
+        setDraggedPeriod(null);
+        return;
+      }
+
+      const peer = periods.find(p => p.periodNumber === targetPeriodNum);
+      const updatedSlot: TimetablePeriod = {
+        ...draggedPeriod,
         day: targetDay,
         periodNumber: targetPeriodNum,
-        className: draggedPeriod.className,
-        subject: draggedPeriod.subject,
-        teacherName: draggedPeriod.teacherName,
-        teacherId: draggedPeriod.teacherId,
-        roomNumber: draggedPeriod.roomNumber,
-        branchId: draggedPeriod.branchId,
-      },
-      existingPeriods: periods,
-      mappings,
-      availabilities,
-      excludePeriodId: draggedPeriod.id,
-      allowSubjectOverride: false,
-    });
+        startTime: peer?.startTime || draggedPeriod.startTime,
+        endTime: peer?.endTime || draggedPeriod.endTime,
+      };
 
-    if (validation.hasConflict) {
-      toast({
-        title: 'Move Blocked by Conflict Rules',
-        description: validation.message,
-        variant: 'destructive',
-      });
-      setDraggedPeriod(null);
-      return;
-    }
-
-    // Infer time from target slot peer if available
-    const peer = periods.find(p => p.periodNumber === targetPeriodNum);
-    const updatedSlot: TimetablePeriod = {
-      ...draggedPeriod,
-      day: targetDay,
-      periodNumber: targetPeriodNum,
-      startTime: peer?.startTime || draggedPeriod.startTime,
-      endTime: peer?.endTime || draggedPeriod.endTime,
-    };
-
-    try {
-      await onSaveSlot(updatedSlot);
-      toast({
-        title: 'Period Moved Successfully',
-        description: `${draggedPeriod.subject} moved to ${targetDay}, Period ${targetPeriodNum}.`,
-      });
-    } catch (err: any) {
-      toast({ title: 'Move Failed', description: err.message, variant: 'destructive' });
-    } finally {
-      setDraggedPeriod(null);
+      try {
+        await onSaveSlot(updatedSlot);
+        toast({
+          title: 'Period Moved Successfully',
+          description: `${draggedPeriod.subject} moved to ${targetDay}, Period ${targetPeriodNum}.`,
+        });
+      } catch (err: any) {
+        toast({ title: 'Move Failed', description: err.message, variant: 'destructive' });
+      } finally {
+        setDraggedPeriod(null);
+      }
     }
   };
 
@@ -186,7 +369,6 @@ export function VisualTimetableBuilder({
     e.preventDefault();
     const teacher = teachingStaff.find(t => t.name === slotTeacherName);
 
-    // Conflict check
     const validation = validateTimetableSlot({
       candidate: {
         day: slotDay,
@@ -214,7 +396,7 @@ export function VisualTimetableBuilder({
     try {
       const payload: TimetablePeriod = {
         id: editingSlotId || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        branchId: selectedBranchId !== 'ALL' ? selectedBranchId : (teacher?.branchId || 'main_branch'),
+        branchId: selectedBranchId !== 'ALL' ? selectedBranchId : teacher?.branchId || 'main_branch',
         periodNumber: slotPeriodNum,
         periodName: `Period ${slotPeriodNum}`,
         startTime: slotStartTime,
@@ -254,6 +436,88 @@ export function VisualTimetableBuilder({
 
   return (
     <div className="space-y-4">
+      {/* UPPER SIDE TEACHER & SUBJECT DRAGGABLE DOCK */}
+      <div className="rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 p-5 text-white shadow-xl space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-indigo-800/80 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-amber-400 text-indigo-950 flex items-center justify-center font-black shadow-md shadow-amber-400/20">
+              <User className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="text-sm font-black uppercase tracking-tight text-white flex items-center gap-2">
+                  <span>Faculty &amp; Subject Palette</span>
+                  <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0 border-none">
+                    Drag to Slot
+                  </Badge>
+                </h4>
+              </div>
+              <p className="text-[11px] text-indigo-200/80 font-medium">
+                Drag any teacher badge directly into an empty or existing period slot below to instantly allocate and sync.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Search faculty or subject..."
+              value={teacherSearch}
+              onChange={e => setTeacherSearch(e.target.value)}
+              className="h-8 text-xs w-44 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-indigo-200/60"
+            />
+            <select
+              value={teacherSubjectFilter}
+              onChange={e => setTeacherSubjectFilter(e.target.value)}
+              className="h-8 text-xs rounded-xl bg-white/10 border border-white/20 px-2 text-white font-bold"
+            >
+              <option value="all" className="text-slate-900">All Subjects</option>
+              {subjects.map(s => (
+                <option key={s.id} value={s.name} className="text-slate-900">
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Horizontal Scrollable Teacher Badges */}
+        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1">
+          {teacherCards.map((item, idx) => (
+            <div
+              key={`${item.teacherId}-${item.subject}-${idx}`}
+              draggable={!isReadOnly}
+              onDragStart={e => handleDragStartTeacher(e, item)}
+              className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 cursor-grab active:cursor-grabbing transition-all hover:scale-[1.02] shadow-sm select-none"
+              title="Drag this faculty & subject into any timetable cell below"
+            >
+              <div className="h-7 w-7 rounded-xl bg-indigo-500/40 text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">
+                <GripVertical className="h-3.5 w-3.5 opacity-60" />
+              </div>
+              <div className="text-left leading-tight">
+                <div className="text-xs font-black text-white truncate max-w-[140px]">
+                  {item.teacherName}
+                </div>
+                <div className="text-[10px] font-semibold text-amber-300 flex items-center gap-1">
+                  <span className="truncate max-w-[130px]">{item.subject}</span>
+                  {item.isMapped && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" title="Officially Mapped" />
+                  )}
+                </div>
+              </div>
+              <Badge className="ml-1 bg-black/30 text-indigo-200 text-[9px] font-mono border-none px-1 py-0">
+                {item.periodsScheduled}P
+              </Badge>
+            </div>
+          ))}
+
+          {teacherCards.length === 0 && (
+            <div className="text-xs text-indigo-300/70 py-2">
+              No faculty found matching search filters.
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Interactive Drag & Drop Workspace Matrix */}
       <div className="rounded-3xl border bg-card p-5 shadow-xs overflow-x-auto">
         <div className="flex items-center justify-between pb-4 mb-4 border-b">
@@ -263,10 +527,13 @@ export function VisualTimetableBuilder({
               Weekly Interactive Master Schedule · Class: {selectedClass}
             </h4>
             <p className="text-xs text-muted-foreground font-medium mt-0.5">
-              Drag periods across days or time slots to reschedule. Click any slot to edit subjects, teachers, or venues directly.
+              Drag periods across days or drag teachers from the upper palette directly into slots.
             </p>
           </div>
-          <Badge variant="outline" className="text-xs font-black uppercase border-indigo-200 text-indigo-700 bg-indigo-50">
+          <Badge
+            variant="outline"
+            className="text-xs font-black uppercase border-indigo-200 text-indigo-700 bg-indigo-50"
+          >
             {periods.filter(p => p.className === selectedClass).length} Scheduled Slots
           </Badge>
         </div>
@@ -298,9 +565,10 @@ export function VisualTimetableBuilder({
 
                   {DAYS.map(day => {
                     const period = periods.find(
-                      p => p.day === day &&
-                           p.periodNumber === periodNum &&
-                           p.className.trim().toLowerCase() === selectedClass.trim().toLowerCase()
+                      p =>
+                        p.day === day &&
+                        p.periodNumber === periodNum &&
+                        p.className.trim().toLowerCase() === selectedClass.trim().toLowerCase()
                     );
 
                     const isOver = dragOverTarget?.day === day && dragOverTarget?.periodNumber === periodNum;
@@ -318,7 +586,7 @@ export function VisualTimetableBuilder({
                         {period ? (
                           <div
                             draggable={!isReadOnly}
-                            onDragStart={e => handleDragStart(e, period)}
+                            onDragStart={e => handleDragStartPeriod(e, period)}
                             onClick={() => handleOpenSlot(day, periodNum, period)}
                             className={`group relative p-2.5 rounded-2xl border text-xs cursor-pointer shadow-xs transition-all hover:shadow-md ${
                               period.isSubstitution
@@ -400,7 +668,7 @@ export function VisualTimetableBuilder({
                     className="h-4 w-4 rounded text-rose-600 font-bold"
                   />
                   <label htmlFor="overrideCheck" className="text-[11px] font-bold cursor-pointer">
-                    Authorise override & schedule anyway
+                    Authorise override &amp; schedule anyway
                   </label>
                 </div>
               </div>
@@ -478,13 +746,24 @@ export function VisualTimetableBuilder({
                 >
                   <Trash2 className="h-4 w-4 mr-1" /> Delete Slot
                 </Button>
-              ) : <div />}
+              ) : (
+                <div />
+              )}
 
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsSlotModalOpen(false)} className="rounded-xl font-bold">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsSlotModalOpen(false)}
+                  className="rounded-xl font-bold"
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSaving} className="rounded-xl font-black bg-indigo-600 hover:bg-indigo-700 text-white">
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="rounded-xl font-black bg-indigo-600 hover:bg-indigo-700 text-white"
+                >
                   {isSaving ? 'Saving...' : 'Save Slot'}
                 </Button>
               </div>
@@ -495,4 +774,3 @@ export function VisualTimetableBuilder({
     </div>
   );
 }
-

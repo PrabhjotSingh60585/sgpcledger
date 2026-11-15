@@ -3016,12 +3016,15 @@ export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Frida
 
 export type SubjectCategory = 'Core Academic' | 'Science & Lab' | 'Languages' | 'Divinity & Moral Science' | 'Vocational & Computer' | 'Sports & Co-Curricular' | 'Other';
 
+export type AcademicBoard = 'PSEB' | 'CBSE' | 'ICSE' | 'Cambridge / IB' | 'General';
+
 export type AcademicSubject = {
   id: string;
   name: string;
   code?: string;
   category: SubjectCategory;
   branchId?: string;
+  board?: AcademicBoard;
   isElective?: boolean;
 };
 

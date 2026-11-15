@@ -49,8 +49,10 @@ import { AutomaticSlotSuggestionsView } from './automatic-slot-suggestions-view'
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
+import { WholeSchoolMasterTimetableView } from './whole-school-master-timetable-view';
 import { getOrderedClassList } from '@/lib/class-order-helper';
-import { DEFAULT_ACADEMIC_SUBJECTS } from '@/lib/academic-subjects';
+import { DEFAULT_ACADEMIC_SUBJECTS, BOARD_CURRICULUM_SEEDS } from '@/lib/academic-subjects';
+import type { AcademicBoard } from '@/lib/types';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -124,6 +126,8 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [newSubjName, setNewSubjName] = React.useState('');
   const [newSubjCode, setNewSubjCode] = React.useState('');
   const [newSubjCategory, setNewSubjCategory] = React.useState<SubjectCategory>('Core Academic');
+  const [newSubjBoard, setNewSubjBoard] = React.useState<AcademicBoard>('PSEB');
+  const [selectedBoardFilter, setSelectedBoardFilter] = React.useState<string>('all');
 
   // Bulk Time Update State (update timing across entire school at once)
   const [bulkPeriodNum, setBulkPeriodNum] = React.useState<number>(1);
@@ -405,10 +409,54 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
   // Direct slot update from Visual Timetable Builder or Automatic Slot suggestions
   const handleSaveVisualSlot = async (slot: TimetablePeriod) => {
+    // 1. Persist the timetable slot
     await persistPeriods(
       periods.some(p => p.id === slot.id) ? periods.map(p => (p.id === slot.id ? slot : p)) : [...periods, slot],
       slot
     );
+
+    // 2. Automatically sync teacher-subject mapping if faculty is assigned
+    if (slot.teacherName && slot.subject) {
+      const matchedTeacher = (employees || []).find(
+        e => e.name === slot.teacherName || (slot.teacherId && e.id === slot.teacherId)
+      );
+      const targetTeacherId = slot.teacherId || matchedTeacher?.id || `emp_${slot.teacherName.toLowerCase().replace(/\s+/g, '_')}`;
+
+      const existingMapping = teacherMappings.find(
+        m => m.teacherId === targetTeacherId || m.teacherName === slot.teacherName
+      );
+
+      if (existingMapping) {
+        const primary = existingMapping.primarySubjects || [];
+        const secondary = existingMapping.secondarySubjects || [];
+        const classes = existingMapping.classes || [];
+        const needsSubject = !primary.includes(slot.subject) && !secondary.includes(slot.subject);
+        const needsClass = slot.className && !classes.includes(slot.className);
+
+        if (needsSubject || needsClass) {
+          const updatedMapping: TeacherSubjectMapping = {
+            ...existingMapping,
+            primarySubjects: needsSubject ? [...primary, slot.subject] : primary,
+            classes: needsClass ? [...classes, slot.className] : classes,
+          };
+          await handleSaveTeacherMapping(updatedMapping);
+        }
+      } else {
+        // Create new mapping automatically
+        const newMapping: TeacherSubjectMapping = {
+          id: `tsm_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          teacherId: targetTeacherId,
+          teacherName: slot.teacherName,
+          primarySubjects: [slot.subject],
+          secondarySubjects: [],
+          classes: slot.className ? [slot.className] : [],
+          maxPeriodsPerDay: 6,
+          maxPeriodsPerWeek: 30,
+          branchId: selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId,
+        };
+        await handleSaveTeacherMapping(newMapping);
+      }
+    }
   };
 
   const handleDeleteVisualSlot = async (slotId: string) => {
@@ -637,6 +685,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
       name: newSubjName.trim(),
       code: newSubjCode.trim() || undefined,
       category: newSubjCategory,
+      board: newSubjBoard,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId,
     };
     const updated = [...subjects, item];
@@ -648,7 +697,38 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     setIsSubjectModalOpen(false);
     toast({
       title: 'Curriculum Subject Registered',
-      description: `${item.name} added under ${item.category}.`,
+      description: `${item.name} added under ${item.category} (${newSubjBoard}).`,
+    });
+  };
+
+  const handleSeedBoardCurriculum = (board: AcademicBoard) => {
+    const seeds = BOARD_CURRICULUM_SEEDS[board] || [];
+    const currentNames = new Set(subjects.map(s => s.name.trim().toLowerCase()));
+    const newItems: AcademicSubject[] = [];
+
+    seeds.forEach(s => {
+      if (!currentNames.has(s.name.trim().toLowerCase())) {
+        newItems.push({
+          ...s,
+          id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          branchId: selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId,
+        });
+      }
+    });
+
+    if (newItems.length === 0) {
+      toast({
+        title: `${board} Subjects Already Populated`,
+        description: `All standardized subjects for ${board} already exist in your registry.`,
+      });
+      return;
+    }
+
+    const updated = [...subjects, ...newItems];
+    persistSubjects(updated);
+    toast({
+      title: `${board} Curriculum Ingested 📚`,
+      description: `Added ${newItems.length} official subjects for ${board} board curriculum.`,
     });
   };
 
@@ -987,6 +1067,16 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             <span>Class Timetable</span>
           </TabsTrigger>
           <TabsTrigger
+            value="whole-school"
+            className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+          >
+            <Building className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Whole School Timetable</span>
+            <Badge className="ml-1 bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-none text-[9px] font-black">
+              Master
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger
             value="teacher"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
@@ -1244,6 +1334,20 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           )}
         </TabsContent>
 
+        {/* WHOLE SCHOOL MASTER TIMETABLE TAB */}
+        <TabsContent value="whole-school" className="space-y-6">
+          <WholeSchoolMasterTimetableView
+            periods={branchScopedPeriods}
+            officialClasses={officialClasses}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+            onOpenClassSlot={(className) => {
+              setSelectedClass(className);
+              setActiveTab('class');
+            }}
+          />
+        </TabsContent>
+
         {/* 2. TEACHER TIME TABLE TAB */}
         <TabsContent value="teacher" className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border bg-card">
@@ -1389,24 +1493,70 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
         {/* 8. SUBJECTS & CATEGORIES REGISTRY TAB */}
         <TabsContent value="subjects" className="space-y-6">
+          {/* Quick Curriculum Seeding by Board */}
+          <Card className="rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/50 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-100/70 px-2.5 py-1 rounded-md">
+                  Standardized Board Curriculum Seeding
+                </span>
+                <h3 className="text-base font-black text-indigo-950 mt-1 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  Instant Subject Ingestion by Academic Board
+                </h3>
+                <p className="text-xs text-indigo-900/70 max-w-2xl mt-0.5">
+                  Populate standard syllabus subjects, codes, and official curriculum categories in 1-click for PSEB, CBSE, ICSE, or Cambridge/IB boards.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(['PSEB', 'CBSE', 'ICSE', 'Cambridge / IB', 'General'] as AcademicBoard[]).map(b => (
+                  <Button
+                    key={b}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleSeedBoardCurriculum(b)}
+                    className="h-9 px-3 rounded-xl font-black text-xs border-indigo-200 bg-white hover:bg-indigo-600 hover:text-white transition-all shadow-xs"
+                  >
+                    + Seed {b}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </Card>
+
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base font-black flex items-center gap-2">
-                    <BookOpen className="h-5 w-5 text-emerald-600" /> Academic Subjects & Curriculum Category Registry
+                    <BookOpen className="h-5 w-5 text-emerald-600" /> Academic Subjects &amp; Curriculum Category Registry
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Define standardized school subjects with categories (Core, Lab, Languages, Divinity, Sports, Vocational) for timetable allocation.
+                    Define standardized school subjects with categories (Core, Lab, Languages, Divinity, Sports, Vocational) and Board affiliations.
                   </CardDescription>
                 </div>
-                <Button
-                  size="sm"
-                  onClick={() => setIsSubjectModalOpen(true)}
-                  className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-                >
-                  <Plus className="h-4 w-4" /> Add New Subject
-                </Button>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedBoardFilter}
+                    onChange={(e) => setSelectedBoardFilter(e.target.value)}
+                    className="h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white font-bold"
+                  >
+                    <option value="all">All Boards</option>
+                    <option value="PSEB">PSEB</option>
+                    <option value="CBSE">CBSE</option>
+                    <option value="ICSE">ICSE</option>
+                    <option value="Cambridge / IB">Cambridge / IB</option>
+                    <option value="General">General</option>
+                  </select>
+                  <Button
+                    size="sm"
+                    onClick={() => setIsSubjectModalOpen(true)}
+                    className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" /> Add New Subject
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="p-6">
@@ -1416,13 +1566,16 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                     <TableRow>
                       <TableHead className="text-xs font-bold">Subject Name</TableHead>
                       <TableHead className="text-xs font-bold">Code</TableHead>
+                      <TableHead className="text-xs font-bold">Affiliated Board</TableHead>
                       <TableHead className="text-xs font-bold">Curriculum Category</TableHead>
                       <TableHead className="text-xs font-bold text-center">Periods In Schedule</TableHead>
                       <TableHead className="text-xs font-bold text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {subjects.map(s => {
+                    {subjects
+                      .filter(s => selectedBoardFilter === 'all' || s.board === selectedBoardFilter || (!s.board && selectedBoardFilter === 'General'))
+                      .map(s => {
                       const count = periods.filter(p => p.subject.toLowerCase() === s.name.toLowerCase()).length;
                       return (
                         <TableRow key={s.id} className="hover:bg-muted/30">
@@ -1431,6 +1584,11 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                           </TableCell>
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             {s.code || '—'}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <Badge variant="outline" className="text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50">
+                              {s.board || 'General'}
+                            </Badge>
                           </TableCell>
                           <TableCell className="text-xs">
                             <Badge className={cn(
@@ -1882,6 +2040,20 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                 onChange={(e) => setNewSubjCode(e.target.value)}
                 className="h-10 rounded-xl font-mono text-xs bg-muted/40"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Academic Board</Label>
+              <Select value={newSubjBoard} onValueChange={(val: any) => setNewSubjBoard(val)}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {(['PSEB', 'CBSE', 'ICSE', 'Cambridge / IB', 'General'] as AcademicBoard[]).map(b => (
+                    <SelectItem key={b} value={b} className="font-bold text-xs">{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
