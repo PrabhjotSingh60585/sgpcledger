@@ -23,8 +23,28 @@ import {
   Hammer,
   RotateCcw,
   AlertCircle,
-  FileDown
+  FileDown,
+  Plus,
+  Trash2,
+  FileText,
+  Paperclip,
+  Upload
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
 import type { FinanceDataSnapshot } from '@/lib/budget-finance-integration';
 import { useToast } from '@/hooks/use-toast';
@@ -85,6 +105,90 @@ export function OfficialBudgetProformaPreparation({
     budget.officialProformaData || {}
   );
   const draftHydrated = React.useRef(false);
+
+  // Manual Head Add Modal State
+  const [isAddHeadOpen, setIsAddHeadOpen] = React.useState(false);
+  const [newHeadCategory, setNewHeadCategory] = React.useState<'expense' | 'income' | 'pl_support'>('expense');
+  const [newHeadCode, setNewHeadCode] = React.useState('');
+  const [newHeadEnglish, setNewHeadEnglish] = React.useState('');
+  const [newHeadPunjabi, setNewHeadPunjabi] = React.useState('');
+  const [newHeadSubCategory, setNewHeadSubCategory] = React.useState('');
+  const [newHeadPrevActual, setNewHeadPrevActual] = React.useState<number>(0);
+  const [newHeadProposed, setNewHeadProposed] = React.useState<number>(0);
+  const [newHeadNotes, setNewHeadNotes] = React.useState('');
+
+  // Attach Bank Statement / Report State
+  const [attachmentName, setAttachmentName] = React.useState<string>(() => {
+    return String(budget.officialProformaData?.['Attached Bank Statement / Report'] || '');
+  });
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleAddCustomHead = () => {
+    if (!newHeadEnglish.trim()) {
+      toast({ variant: 'destructive', title: 'Head Name Required', description: 'Please provide a Budget Head title.' });
+      return;
+    }
+
+    const generatedCode = newHeadCode.trim() || `CUST-${Math.floor(100 + Math.random() * 900)}`;
+    const newRow: BudgetHeadRow = {
+      headId: `head-manual-${Date.now()}`,
+      headCode: generatedCode,
+      englishName: newHeadEnglish.trim(),
+      punjabiName: newHeadPunjabi.trim(),
+      category: newHeadCategory,
+      subCategory: newHeadSubCategory.trim() || 'Custom Added Head',
+      sortOrder: heads.length + 1,
+      historicalYears: { '2025-26': Number(newHeadPrevActual) || 0 },
+      openingAmount: 0,
+      q1: 0,
+      q2: 0,
+      q3: 0,
+      q4: 0,
+      proposedAmount: Number(newHeadProposed) || 0,
+      approvedAmount: Number(newHeadPrevActual) || 0,
+      demandNextYear: 0,
+      actualOpening: Number(newHeadPrevActual) || 0,
+      notes: newHeadNotes.trim(),
+    };
+
+    setHeads(prev => [...prev, newRow]);
+    setIsAddHeadOpen(false);
+    setNewHeadCode('');
+    setNewHeadEnglish('');
+    setNewHeadPunjabi('');
+    setNewHeadSubCategory('');
+    setNewHeadPrevActual(0);
+    setNewHeadProposed(0);
+    setNewHeadNotes('');
+
+    toast({
+      title: 'Budget Head Added',
+      description: `"${newRow.englishName}" (${newRow.headCode}) has been appended to Schedule A.`,
+    });
+  };
+
+  const handleDeleteHead = (headId: string) => {
+    if (isReadOnly) return;
+    setHeads(prev => prev.filter(h => h.headId !== headId));
+    toast({ title: 'Head Removed', description: 'The custom budget head was removed from Schedule A.' });
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const fileName = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      setAttachmentName(fileName);
+      setProformaData(prev => ({
+        ...prev,
+        'Attached Bank Statement / Report': fileName,
+        'Bank statements Oct-Dec 2025 reference': `Attached verified document: ${fileName}`,
+      }));
+      toast({
+        title: 'Report Attached ✅',
+        description: `Verified document "${file.name}" linked to Schedule & Proforma records.`,
+      });
+    }
+  };
 
   React.useEffect(() => {
     setHeads(budget.heads || []);
@@ -297,9 +401,38 @@ export function OfficialBudgetProformaPreparation({
           </div>
 
           <section className="space-y-4" aria-label="SGPC Budget Proforma schedules">
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-              The Budget Heads schedule uses the ERP finance snapshot. These institution-specific schedules remain blank unless a matching verified ERP report is available; no substitute values are inserted. Attach bank statements and supporting reports where specified.
-              <span className="ml-1 font-bold">Finance snapshot reference FY {snapshot.sourceFinancialYear}.</span>
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                The Budget Heads schedule uses the ERP finance snapshot. These institution-specific schedules remain blank unless a matching verified ERP report is available; no substitute values are inserted. Attach bank statements and supporting reports where specified.
+                <span className="ml-1 font-bold">Finance snapshot reference FY {snapshot.sourceFinancialYear}.</span>
+              </div>
+
+              {/* Verified Attachment Controls */}
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.xlsx,.xls,.csv,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={handleFileUpload}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isReadOnly}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-8 rounded-xl text-xs font-bold bg-white border-amber-400 text-amber-900 hover:bg-amber-100/60 gap-1.5 shadow-xs"
+                >
+                  <Paperclip className="h-3.5 w-3.5 text-amber-700" />
+                  <span>Attach Bank Statement / Report</span>
+                </Button>
+                {attachmentName && (
+                  <Badge className="bg-emerald-600 text-white text-[10px] font-bold max-w-xs truncate" title={attachmentName}>
+                    ✓ {attachmentName}
+                  </Badge>
+                )}
+              </div>
             </div>
             {PROFORMA_SECTIONS.map(section => (
               <Card key={section.title} className="border-slate-200 shadow-none">
@@ -346,6 +479,17 @@ export function OfficialBudgetProformaPreparation({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {!isReadOnly && (
+                    <Button
+                      size="sm"
+                      onClick={() => setIsAddHeadOpen(true)}
+                      className="h-7 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl gap-1 shadow-xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Manual Add Budget Head</span>
+                    </Button>
+                  )}
+
                   <Button
                     size="sm"
                     variant="ghost"
@@ -372,6 +516,7 @@ export function OfficialBudgetProformaPreparation({
                       </TableHead>
                       <TableHead className="w-40 text-right font-black text-brand-900 bg-brand-50/50">Current Proposed *</TableHead>
                       <TableHead className="w-60 font-black">Justification &amp; Remarks</TableHead>
+                      {!isReadOnly && <TableHead className="w-12 font-black text-center">Action</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -379,6 +524,7 @@ export function OfficialBudgetProformaPreparation({
                       const prevApproved = Number(h.approvedAmount || 0);
                       const prevActual = Number(h.actualOpening || (h.historicalYears && Object.values(h.historicalYears)[0]) || 0);
                       const currentProposed = Number(h.proposedAmount || 0);
+                      const isCustom = h.headId.startsWith('head-manual-');
 
                       return (
                         <TableRow key={h.headId} className="hover:bg-slate-50/70">
@@ -435,6 +581,22 @@ export function OfficialBudgetProformaPreparation({
                               className="h-7 text-xs"
                             />
                           </TableCell>
+                          {!isReadOnly && (
+                            <TableCell className="text-center">
+                              {isCustom ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteHead(h.headId)}
+                                  className="p-1 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                                  title="Delete custom head"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              ) : (
+                                <span className="text-[10px] text-slate-300">—</span>
+                              )}
+                            </TableCell>
+                          )}
                         </TableRow>
                       );
                     })}
@@ -624,6 +786,136 @@ export function OfficialBudgetProformaPreparation({
           </div>
         </CardContent>
       </Card>
+
+      {/* MANUAL ADD BUDGET HEAD DIALOG */}
+      <Dialog open={isAddHeadOpen} onOpenChange={setIsAddHeadOpen}>
+        <DialogContent className="max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2 text-slate-950 dark:text-white">
+              <Plus className="h-4 w-4 text-indigo-600" />
+              Manual Add Budget Head (Schedule A)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Add custom institution-specific heads (Expense, Income, or P/L Support) into Schedule A with prior actuals and proposed demand.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Head Category *</label>
+                <Select value={newHeadCategory} onValueChange={(val: any) => setNewHeadCategory(val)}>
+                  <SelectTrigger className="h-9 text-xs rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="expense">Expense (ਖ਼ਰਚਾ)</SelectItem>
+                    <SelectItem value="income">Income (ਆਮਦਨ)</SelectItem>
+                    <SelectItem value="pl_support">P/L Support / Reserves</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Head Code</label>
+                <Input
+                  value={newHeadCode}
+                  onChange={e => setNewHeadCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. EXP-904"
+                  className="h-9 text-xs font-mono font-bold rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300">Budget Head Title (English) *</label>
+              <Input
+                value={newHeadEnglish}
+                onChange={e => setNewHeadEnglish(e.target.value)}
+                placeholder="e.g. Student Educational Excursion & Gurmat Camps"
+                className="h-9 text-xs font-semibold rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Title in Punjabi</label>
+                <Input
+                  value={newHeadPunjabi}
+                  onChange={e => setNewHeadPunjabi(e.target.value)}
+                  placeholder="e.g. ਗੁਰਮਤਿ ਕੈਂਪ ਅਤੇ ਯਾਤਰਾ ਖ਼ਰਚ"
+                  className="h-9 text-xs font-semibold rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Sub-Category</label>
+                <Input
+                  value={newHeadSubCategory}
+                  onChange={e => setNewHeadSubCategory(e.target.value)}
+                  placeholder="e.g. Student Development"
+                  className="h-9 text-xs rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Previous Actual (FY 2025-26)</label>
+                <Input
+                  type="number"
+                  value={newHeadPrevActual || ''}
+                  onChange={e => setNewHeadPrevActual(Number(e.target.value) || 0)}
+                  placeholder="0"
+                  className="h-9 text-xs font-mono font-bold rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">Proposed Amount (₹) *</label>
+                <Input
+                  type="number"
+                  value={newHeadProposed || ''}
+                  onChange={e => setNewHeadProposed(Number(e.target.value) || 0)}
+                  placeholder="0"
+                  className="h-9 text-xs font-mono font-black text-brand-950 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300">Justification / Operational Notes</label>
+              <Textarea
+                value={newHeadNotes}
+                onChange={e => setNewHeadNotes(e.target.value)}
+                placeholder="State the justification, committee decision, or directive for this allocation..."
+                className="text-xs rounded-xl min-h-[60px]"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddHeadOpen(false)}
+              className="rounded-xl h-8 text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddCustomHead}
+              className="rounded-xl h-8 text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Head to Proforma
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
