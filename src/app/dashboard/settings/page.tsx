@@ -849,19 +849,12 @@ export default function SettingsPage() {
         coordinatorEmployeeId: data.coordinatorEmployeeId?.trim() || '',
       };
       if (isBranchProfile) {
-        const required = [
-          ['Principal name', branchLeadership.principalName],
-          ['Principal email', branchLeadership.principalEmail],
-          ['Principal phone', branchLeadership.principalPhone],
-          ['Branch coordinator name', branchLeadership.coordinatorName],
-          ['Branch coordinator email', branchLeadership.coordinatorEmail],
-          ['Branch coordinator phone', branchLeadership.coordinatorPhone],
-        ];
-        const missing = required.find(([, value]) => !value);
-        if (missing) throw new Error(`Please complete the mandatory ${missing[0]} field in Branch Leadership Details.`);
-        if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(branchLeadership.principalEmail) ||
-            !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(branchLeadership.coordinatorEmail)) {
-          throw new Error('Enter valid official email addresses for the Principal and Branch Coordinator.');
+        // Validate emails only if provided, or accept valid trimmed addresses
+        if (branchLeadership.principalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(branchLeadership.principalEmail)) {
+          throw new Error('Please enter a valid official email address for the Principal.');
+        }
+        if (branchLeadership.coordinatorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(branchLeadership.coordinatorEmail)) {
+          throw new Error('Please enter a valid official email address for the Branch Coordinator.');
         }
       }
       const profileUpdates: Record<string, any> = {

@@ -881,14 +881,15 @@ export function BudgetsClient() {
             </>
           )}
 
-          {activeBudget.status === 'UNDER REVIEW' && (
+          {/* Direct Approval Action for Admin, Super Admin, Executive or Oversight */}
+          {(currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'executive' || (currentUserProfile as any)?.role === 'admin') && activeBudget.status !== 'APPROVED' && activeBudget.status !== 'ACTIVE' && (
             <Button
               size="sm"
               onClick={() => setIsApproveOpen(true)}
-              className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+              className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold shadow-sm"
             >
               <ShieldCheck className="w-4 h-4" />
-              {isPunjabi ? 'ਪ੍ਰਵਾਨ ਕਰੋ ਤੇ ਰਜਿਸਟਰ ਕਰੋ' : 'Approve & Register'}
+              {isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨ ਕਰੋ (ਐਡਮਿਨ)' : 'Approve Budget'}
             </Button>
           )}
 

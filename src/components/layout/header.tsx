@@ -108,6 +108,9 @@ export function Header() {
         emailToUid.set('babaajapalsingh@gmail.com', 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
 
         const merged = new Map<string, string>();
+        // Always include canonical Baba Ajapal Singh Khalsa Public School
+        merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
+
         (safeNonAdminUsers || []).forEach(account => {
             const id = String(account.uid || account.id || account.branchId || '').trim();
             if (!id) return;

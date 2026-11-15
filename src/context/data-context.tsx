@@ -1333,7 +1333,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
-    return safeUsers.filter(u => {
+    const list = safeUsers.filter(u => {
       // Include branch-role accounts and the designated branch account, without
       // referencing an undeclared outer `email` variable.
       const normalizedEmail = String(u.email || '').toLowerCase().trim();
@@ -1348,6 +1348,29 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
+
+    // Guaranteed canonical entry for Baba Ajapal Singh Khalsa Public School in the branch selector
+    const hasBabaAjapal = list.some(u => {
+      const email = String(u.email || '').toLowerCase().trim();
+      return email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com' || u.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
+    });
+
+    if (!hasBabaAjapal) {
+      list.unshift({
+        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        email: 'babaajapalsingh@gmail.com',
+        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        name: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        role: 'branch',
+        designation: 'Branch Office',
+        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        status: 'active',
+      } as UserProfile);
+    }
+
+    return list;
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;
