@@ -99,7 +99,8 @@ export function getMasterAccountById(accountIdOrCode: string): AccountHead | und
 
 /**
  * Validate if an account is eligible to participate in a new transaction.
- * Blocks Inactive, Locked, or Disabled accounts.
+ * Blocks Inactive, Locked, or Disabled accounts, and enforces ledger-type restrictions
+ * per business module to prevent automatic entries posting to unauthorized ledgers.
  */
 export function validateAccountTransactionEligibility(
   accountIdOrCode: string,
@@ -107,6 +108,7 @@ export function validateAccountTransactionEligibility(
     action?: 'debit' | 'credit';
     userRole?: string;
     amount?: number;
+    sourceModule?: UnifiedFinancialTransaction['sourceModule'];
   }
 ): { allowed: boolean; reason?: string; account?: AccountHead } {
   const account = getMasterAccountById(accountIdOrCode);
@@ -128,6 +130,86 @@ export function validateAccountTransactionEligibility(
       reason: `Account '${account.name}' (${account.code}) is ${statusLabel}. New financial entries are strictly blocked.`,
       account,
     };
+  }
+
+  // Module-specific ledger posting restrictions (Control automatic entry posting)
+  if (options?.sourceModule) {
+    const mod = options.sourceModule;
+    const cat = account.category;
+    const subCat = (account.subCategory || '').toLowerCase();
+    const grp = (account.accountGroup || '').toLowerCase();
+    const accName = account.name.toLowerCase();
+
+    // 1. Fee collection: Can only debit Cash/Bank and credit Fee/Student Income
+    if (mod === 'fee_collection') {
+      if (options.action === 'debit') {
+        const isLiquid = cat === 'Asset' && (subCat.includes('bank') || subCat.includes('cash') || accName.includes('bank') || accName.includes('cash'));
+        if (!isLiquid) {
+          return {
+            allowed: false,
+            reason: `Fee collection can only debit liquid Asset ledgers (Cash/Bank). Account '${account.name}' is not authorized.`,
+            account,
+          };
+        }
+      } else if (options.action === 'credit') {
+        const isIncome = cat === 'Income';
+        if (!isIncome) {
+          return {
+            allowed: false,
+            reason: `Fee collection can only credit Income ledgers. Account '${account.name}' (${cat}) is not authorized.`,
+            account,
+          };
+        }
+      }
+    }
+
+    // 2. Payroll disbursement: Can only debit Salary Payable (Liability) and credit Bank
+    if (mod === 'payroll_disbursement') {
+      if (options.action === 'debit') {
+        const isSalaryLiability = cat === 'Liability' || subCat.includes('salary') || grp.includes('salary') || accName.includes('salary');
+        if (!isSalaryLiability) {
+          return {
+            allowed: false,
+            reason: `Payroll disbursement debit must be a Salary Liability ledger. Account '${account.name}' is not authorized.`,
+            account,
+          };
+        }
+      } else if (options.action === 'credit') {
+        const isBankOrCash = cat === 'Asset' && (subCat.includes('bank') || accName.includes('bank') || subCat.includes('cash'));
+        if (!isBankOrCash) {
+          return {
+            allowed: false,
+            reason: `Payroll disbursement credit must be an authorized Bank Account. Account '${account.name}' is not authorized.`,
+            account,
+          };
+        }
+      }
+    }
+
+    // 3. Bill payment: Cannot post to fee income or donation accounts
+    if (mod === 'bill_payment' || mod === 'purchase_payment') {
+      if (cat === 'Income') {
+        return {
+          allowed: false,
+          reason: `Bill or purchase payments cannot post to Income ledgers. Account '${account.name}' is blocked.`,
+          account,
+        };
+      }
+    }
+
+    // 4. Advance disbursement: Must debit Advance Control Asset and credit Bank
+    if (mod === 'advance_disbursement') {
+      if (options.action === 'debit') {
+        const isAdvanceControl = subCat.includes('advance') || grp.includes('advance') || accName.includes('advance') || accName.includes('imprest');
+        if (!isAdvanceControl) {
+          return {
+            allowed: false,
+            reason: `Advance disbursement must debit an authorized Advance Control ledger. Account '${account.name}' is not authorized.`,
+            account,
+          };
+        }
+      }
+    }
   }
 
   // Transaction permissions check
@@ -397,7 +479,7 @@ export async function recordUnifiedTransaction(
   }
 
   // 1. Validate Debit Account
-  const debitCheck = validateAccountTransactionEligibility(debitAccountId, { action: 'debit' });
+  const debitCheck = validateAccountTransactionEligibility(debitAccountId, { action: 'debit', sourceModule, amount });
   if (!debitCheck.allowed) {
     return {
       success: false,
@@ -408,7 +490,7 @@ export async function recordUnifiedTransaction(
   const debitAccount = debitCheck.account!;
 
   // 2. Validate Credit Account
-  const creditCheck = validateAccountTransactionEligibility(creditAccountId, { action: 'credit' });
+  const creditCheck = validateAccountTransactionEligibility(creditAccountId, { action: 'credit', sourceModule, amount });
   if (!creditCheck.allowed) {
     return {
       success: false,

@@ -56,6 +56,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
+import { getBranchDisplayName } from '@/lib/branch-display';
 import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
@@ -183,11 +184,13 @@ export default function AccountsHubPage() {
   const [noticeRemarks, setNoticeRemarks] = useState('');
   const [isDispatchingNotice, setIsDispatchingNotice] = useState(false);
 
-  // Helper to resolve branch name
+  // Helper to resolve branch name (never exposes raw UIDs)
   const getBranchName = (bId?: string) => {
-    if (!bId || bId === 'central') return 'Central Institution';
-    const found = (branches || []).find((b: any) => b.id === bId);
-    return (found as any)?.name || (found as any)?.schoolName || (found as any)?.branchName || bId || 'Branch Desk';
+    return getBranchDisplayName(bId, {
+      branches,
+      users: safeNonAdminUsers,
+      currentUserProfile,
+    });
   };
 
   // Branch-scoped Accounting Inaccuracies Detection

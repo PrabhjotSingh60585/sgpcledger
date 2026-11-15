@@ -69,6 +69,7 @@ import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
+import { getBranchDisplayName } from '@/lib/branch-display';
 
 interface AccountManagementDashboardProps {
   accounts: AccountHead[];
@@ -116,13 +117,43 @@ export function AccountManagementDashboard({
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
   // Scope filters: sync with selectedUserIdForAdmin or currentBranchId
-  const effectiveScopedBranchId = selectedUserIdForAdmin || currentBranchId || 'ALL';
+  // Branch Scoping Rule: A branch user can ONLY see their own branch data.
+  const isBranchScopedUser = currentUserRole === 'branch' || (!['superadmin', 'admin', 'principal', 'executive'].includes(currentUserRole || '') && Boolean(currentUserProfile?.branchId || currentBranchId));
+  const userEnforcedBranchId = currentUserProfile?.branchId || currentBranchId || selectedUserIdForAdmin || 'ALL';
+  const effectiveScopedBranchId = isBranchScopedUser ? (userEnforcedBranchId !== 'ALL' ? userEnforcedBranchId : (branches[0]?.id || 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2')) : (selectedUserIdForAdmin || currentBranchId || 'ALL');
+  
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
 
-  // Ledger Source Filter: Default is 'ERP_ONLY'. 'TALLY_ONLY' requires explicit fetch. 'ALL' for Reconciled comparison.
-  const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>('ERP_ONLY');
+  // Ledger Source Filter: Persistent across reloads (Default: ERP_ONLY)
+  const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('sgpc_ledger_data_source_mode');
+        if (saved === 'ALL' || saved === 'TALLY_ONLY' || saved === 'ERP_ONLY') return saved;
+      } catch {}
+    }
+    return 'ERP_ONLY';
+  });
+
+  const handleSetDataSourceFilter = (mode: 'ALL' | 'TALLY_ONLY' | 'ERP_ONLY') => {
+    setDataSourceFilter(mode);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('sgpc_ledger_data_source_mode', mode);
+      } catch {}
+    }
+  };
+
+  // Branch display name resolver helper
+  const resolveBranchLabel = (bId?: string | null) => {
+    return getBranchDisplayName(bId, {
+      branches,
+      users: safeNonAdminUsers,
+      currentUserProfile,
+    });
+  };
   const [isTallyFetchedExplicitly, setIsTallyFetchedExplicitly] = useState(false);
 
   const matchesFinancialYear = (record: any) => {
@@ -264,14 +295,33 @@ export function AccountManagementDashboard({
     const totalIncome = reportableTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + tx.amount, 0);
 
     // 5. Separate Management Advance / Imprest Funds received into Expense Account
-    const managementAdvanceFunds = (dayBook || []).filter(
+    // Filtered strictly by dataSourceFilter: ERP_ONLY -> ERP records, TALLY_ONLY -> Tally records, ALL -> Consolidated
+    const tallyAdvanceDayBook = (dayBook || []).filter(
       (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) &&
         (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
-        isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || ''))
-    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
-    (advances || []).filter(
+        isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || '')) &&
+        ((e as any).accountingSource === 'TALLY' || (e as any).source === 'tally_import' || Boolean((e as any).tallyVoucherReference))
+    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    const erpAdvanceDayBook = (dayBook || []).filter(
+      (e) => matchesBranch(e.branchId) && matchesFinancialYear(e) &&
+        (e.voucherType === 'Receipt' || e.type === 'Receipt') &&
+        isAdvanceOrTransfer((e.accountHead || '') + ' ' + (e.particulars || (e as any).narration || '')) &&
+        (e as any).accountingSource !== 'TALLY' && (e as any).source !== 'tally_import' && !Boolean((e as any).tallyVoucherReference)
+    ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    const erpAdvancesModule = (advances || []).filter(
       (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
     ).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+
+    let managementAdvanceFunds = 0;
+    if (dataSourceFilter === 'ERP_ONLY') {
+      managementAdvanceFunds = erpAdvanceDayBook + erpAdvancesModule;
+    } else if (dataSourceFilter === 'TALLY_ONLY') {
+      managementAdvanceFunds = tallyAdvanceDayBook;
+    } else {
+      managementAdvanceFunds = tallyAdvanceDayBook + erpAdvanceDayBook + erpAdvancesModule;
+    }
 
     const totalExpenditure = reportableTransactions.filter(tx => tx.type === 'expenditure').reduce((sum, tx) => sum + tx.amount, 0);
 
@@ -326,7 +376,7 @@ export function AccountManagementDashboard({
       pendingApprovalsCount,
       highPriorityApprovals,
     };
-  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear, reportableTransactions]);
+  }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear, reportableTransactions, dataSourceFilter]);
 
   // 2. MONTHLY INCOME VS EXPENDITURE (REAL LAST 6 MONTHS)
   const monthlyData = useMemo(() => {
@@ -630,35 +680,48 @@ export function AccountManagementDashboard({
 
         {/* Global Controls & Scope Selectors */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Branch / Institution Scope */}
+          {/* Branch / Institution Scope: Strictly locked for Branch Users */}
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 shadow-2xs">
             <Landmark className="h-4 w-4 text-primary" />
-            <Select 
-              value={selectedBranchId} 
-              onValueChange={(val) => {
-                setSelectedBranchId(val);
-                if (setSelectedUserIdForAdmin) {
-                  setSelectedUserIdForAdmin(val === 'ALL' ? null : val);
-                }
-              }}
-            >
-              <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[180px] md:w-[220px]">
-                <SelectValue placeholder="Select Institution" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl shadow-2xl">
-                <SelectItem value="ALL" className="font-black text-primary">All Institutions (Consolidated)</SelectItem>
-                {branches.map((b) => (
-                  <SelectItem key={b.id} value={b.id} className="font-bold">
-                    {b.branchName || b.name || b.id}
-                  </SelectItem>
-                ))}
-                {safeNonAdminUsers.filter(u => !branches.some(b => b.id === u.uid)).map((u) => (
-                  <SelectItem key={u.uid} value={u.uid} className="font-bold">
-                    {u.displayName || u.schoolName || u.name || u.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isBranchScopedUser ? (
+              <div className="flex items-center gap-2 px-1 py-0.5">
+                <span className="text-xs font-bold text-slate-800 max-w-[220px] truncate" title={resolveBranchLabel(selectedBranchId)}>
+                  {resolveBranchLabel(selectedBranchId)}
+                </span>
+                <Badge variant="secondary" className="text-[9px] px-1.5 py-0 bg-blue-100 text-blue-800 border-none font-bold">
+                  Branch Locked
+                </Badge>
+              </div>
+            ) : (
+              <Select 
+                value={selectedBranchId} 
+                onValueChange={(val) => {
+                  setSelectedBranchId(val);
+                  if (setSelectedUserIdForAdmin) {
+                    setSelectedUserIdForAdmin(val === 'ALL' ? null : val);
+                  }
+                }}
+              >
+                <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[180px] md:w-[240px]">
+                  <SelectValue placeholder="Select Institution">
+                    {resolveBranchLabel(selectedBranchId)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl shadow-2xl max-h-[350px]">
+                  <SelectItem value="ALL" className="font-black text-primary">All Institutions (Consolidated)</SelectItem>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={b.id} className="font-bold">
+                      {resolveBranchLabel(b.id)}
+                    </SelectItem>
+                  ))}
+                  {safeNonAdminUsers.filter(u => !branches.some(b => b.id === u.uid)).map((u) => (
+                    <SelectItem key={u.uid} value={u.uid} className="font-bold">
+                      {resolveBranchLabel(u.uid)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           {/* Financial Year Scope */}
@@ -679,73 +742,49 @@ export function AccountManagementDashboard({
             </Select>
           </div>
 
-          {/* Data Source Filter: ERP Default / Fetch Tally on Demand / Reconciled Comparison */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs">
-            <Button
+          {/* Persistent 3-Way Data Switcher: ERP Only | Tally Only | Both (Reconciled) */}
+          <div className="inline-flex items-center bg-slate-200/80 p-1 rounded-2xl border border-slate-300 shadow-inner">
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setDataSourceFilter('ERP_ONLY')}
-              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+              onClick={() => handleSetDataSourceFilter('ERP_ONLY')}
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
                 dataSourceFilter === 'ERP_ONLY'
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
               }`}
-              title="Default: Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
+              title="Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
             >
-              <span>ERP Only</span>
-            </Button>
+              <span>ERP Data</span>
+            </button>
 
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
               onClick={() => {
-                setDataSourceFilter('TALLY_ONLY');
+                handleSetDataSourceFilter('TALLY_ONLY');
                 setIsTallyFetchedExplicitly(true);
-                toast({
-                  title: 'Tally Data Fetched On Demand',
-                  description: 'Loaded imported Tally transactions for display. ERP database records remain untouched.',
-                });
               }}
-              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
                 dataSourceFilter === 'TALLY_ONLY'
                   ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-amber-800 hover:text-amber-900 hover:bg-amber-100/60'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
               }`}
-              title="Explicit Action: Fetch and display imported Tally vouchers and Day Book records on demand"
+              title="Show imported Tally vouchers and day book records"
             >
-              <span>Fetch Tally Data</span>
-              {dataSourceFilter === 'TALLY_ONLY' && (
-                <Badge variant="outline" className="ml-1 px-1 py-0 text-[9px] border-none bg-amber-500 text-white font-mono">
-                  Active
-                </Badge>
-              )}
-            </Button>
+              <span>Tally Data</span>
+            </button>
 
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDataSourceFilter('ALL');
-                toast({
-                  title: 'ERP vs Tally Reconciled Ledger',
-                  description: 'Displaying combined deduplicated reconciliation view.',
-                });
-              }}
-              className={`h-7 px-2.5 rounded-xl text-[11px] font-black transition-all ${
+              onClick={() => handleSetDataSourceFilter('ALL')}
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
                 dataSourceFilter === 'ALL'
                   ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
               }`}
               title="Consolidated Tally & ERP with deduplicated reconciliation sync"
             >
-              <span>ERP vs Tally</span>
-              <Badge variant="outline" className={`ml-1 px-1 py-0 text-[9px] border-none ${dataSourceFilter === 'ALL' ? 'bg-blue-500/40 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                Reconciled
-              </Badge>
-            </Button>
+              <span>Both (Reconciled)</span>
+            </button>
           </div>
 
           {/* Data Freshness Indicator & Refresh Button */}

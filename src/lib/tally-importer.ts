@@ -5,14 +5,14 @@ import JSZip from 'jszip';
 import type { DayBookEntry, JournalVoucher, JournalVoucherEntry, AccountHead } from '@/lib/types';
 import { getStoredAccounts, saveStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers, saveStoredJournalVouchers } from '@/lib/accounts-store';
 
-export type TallyDetectedFormat = 
-  | 'TALLY_PROPRIETARY_BACKUP' 
-  | 'TALLY_XML' 
-  | 'TALLY_EXCEL_CSV' 
-  | 'SUPPORTED_ZIP_CONTAINER' 
+export type TallyDetectedFormat =
+  | 'TALLY_PROPRIETARY_BACKUP'
+  | 'TALLY_XML'
+  | 'TALLY_EXCEL_CSV'
+  | 'SUPPORTED_ZIP_CONTAINER'
   | 'UNSUPPORTED_OR_CORRUPT';
 
-export type TallyTargetModule = 
+export type TallyTargetModule =
   | 'ALL_MODULES'
   | 'DAY_BOOK'
   | 'CASH_BOOK'
@@ -368,7 +368,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
 
       // Check if it's a Tally company folder (e.g. 010000) containing .1800, .tsf, TranMgr, Company files
       const has1800Files = fileNames.some(f => f.toLowerCase().endsWith('.1800') || f.toLowerCase().endsWith('.tsf') || f.toLowerCase().includes('tranmgr') || f.toLowerCase().includes('company.'));
-      
+
       if (has1800Files) {
         // Proprietary Tally binary backup folder!
         const filesList: { name: string; size: number }[] = [];
@@ -642,7 +642,7 @@ export function parseTallyXml(xmlContent: string): {
         const isDeemedPositive = firstTag(eNode, 'ISDEEMEDPOSITIVE')?.textContent?.trim().toLowerCase() === 'yes';
         const amtStr = firstTag(eNode, 'AMOUNT')?.textContent || '0';
         const rawAmt = parseFloat(amtStr.replace(/[^\d.-]/g, '')) || 0;
-        
+
         // In Tally XML, negative AMOUNT usually indicates Debit, positive indicates Credit (or governed by ISDEEMEDPOSITIVE)
         const isDebit = isDeemedPositive || rawAmt < 0;
         const amount = Math.abs(rawAmt);
@@ -1092,13 +1092,13 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     const rawLedger = String(find(['ledgername', 'accountname', 'accounthead', 'particulars', 'headofaccount', 'account', 'ledger']) || '').trim();
     const ledgerName = rawLedger || counterpartAcc;
     const sideRaw = String(find(['drcr', 'debitcredit', 'entrytype', 'side', 'isdeemedpositive', 'type']) || '').trim().toLowerCase();
-    
+
     const debitAmt = parseAmount(find(['debitamount', 'dramount', 'debitvalue', 'debit', 'dr', 'receipts', 'receiptamount', 'inflow', 'receiptinflow', 'cashinflow', 'bankinflow', 'deposit', 'deposits']));
     const creditAmt = parseAmount(find(['creditamount', 'cramount', 'creditvalue', 'credit', 'cr', 'payments', 'paymentamount', 'outflow', 'paymentoutflow', 'cashoutflow', 'bankoutflow', 'withdrawal', 'withdrawals']));
     const singleAmt = parseAmount(find(['amount', 'value', 'total', 'closingamount', 'transactionamount']));
     const narration = String(find(['narration', 'description', 'remarks', 'memo', 'details']) || '').trim();
     const reference = String(find(['reference', 'referenceno', 'refno', 'chequeno', 'instrumentno', 'chqno', 'utr', 'bankref', 'refchequeno']) || '').trim();
-    
+
     // Master Ledger parsing
     const masterName = String(find(['ledgername', 'accountname', 'ledger', 'mastername']) || '').trim();
     const masterParent = String(find(['tallyparentgroup', 'parentgroup', 'parent', 'group']) || '').trim();
@@ -1150,7 +1150,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
         addEntry(debitAcc, amt, true);
         addEntry(creditAcc, amt, false);
       }
-    } 
+    }
     // Case 2: Cash / Bank Book with Cash Account and Counterpart Account
     else if (cashOrBankAcc && (ledgerName || creditAcc || debitAcc)) {
       const counterpart = ledgerName || (vchType.toLowerCase().includes('payment') ? debitAcc : creditAcc) || creditAcc || debitAcc;
@@ -1197,10 +1197,10 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
   for (const voucher of vouchersMap.values()) {
     if (voucher.entries.length === 1 && (voucher.totalDebit > 0 || voucher.totalCredit > 0)) {
       const single = voucher.entries[0];
-      const defaultMoneyAcc = voucher.narration.toLowerCase().includes('bank') 
-        ? 'State Bank of India (Treasury A/c 30129)' 
+      const defaultMoneyAcc = voucher.narration.toLowerCase().includes('bank')
+        ? 'State Bank of India (Treasury A/c 30129)'
         : 'Cash in Hand (General Golak & Counter)';
-      
+
       if (single.isDebit) {
         // Debited ledgerName (Payment) -> add credit money
         addLedger(defaultMoneyAcc, 'Cr', 'Bank / Cash');
@@ -1602,10 +1602,10 @@ export async function commitTallyImportBatch({
   for (const voucher of vouchersToPost) {
     const key = voucher.voucherNumber.trim().toLowerCase() + '|' + voucher.date;
     if (incomingKeys.has(key)) {
-      return { 
-        success: false, 
-        batchId, 
-        postedCount: 0, 
+      return {
+        success: false,
+        batchId,
+        postedCount: 0,
         postedDayBookCount: 0,
         postedCashBookCount: 0,
         postedJournalCount: 0,
@@ -1618,10 +1618,10 @@ export async function commitTallyImportBatch({
     const existingJV = currentJVs.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
     const existingDayBook = currentDayBook.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
     if (existingJV || existingDayBook) {
-      return { 
-        success: false, 
-        batchId, 
-        postedCount: 0, 
+      return {
+        success: false,
+        batchId,
+        postedCount: 0,
         postedDayBookCount: 0,
         postedCashBookCount: 0,
         postedJournalCount: 0,
@@ -1631,10 +1631,10 @@ export async function commitTallyImportBatch({
       };
     }
     if (!voucher.isBalanced || Math.abs(voucher.totalDebit - voucher.totalCredit) >= 0.05 || voucher.entries.length < 2 || voucher.totalDebit <= 0) {
-      return { 
-        success: false, 
-        batchId, 
-        postedCount: 0, 
+      return {
+        success: false,
+        batchId,
+        postedCount: 0,
         postedDayBookCount: 0,
         postedCashBookCount: 0,
         postedJournalCount: 0,
@@ -1660,12 +1660,12 @@ export async function commitTallyImportBatch({
   const importedLedgerNames = new Set(ledgers.map(ledger => normalizeLedgerName(ledger.tallyName)));
   const updatedAccounts = useImportedChartAsMaster
     ? currentAccounts
-        .filter(account =>
-          historicallyReferencedAccountIds.has(account.id) ||
-          historicallyReferencedAccountNames.has(account.name.trim().toLowerCase()) ||
-          importedLedgerNames.has(normalizeLedgerName(account.name))
-        )
-        .map(account => ({ ...account }))
+      .filter(account =>
+        historicallyReferencedAccountIds.has(account.id) ||
+        historicallyReferencedAccountNames.has(account.name.trim().toLowerCase()) ||
+        importedLedgerNames.has(normalizeLedgerName(account.name))
+      )
+      .map(account => ({ ...account }))
     : (replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account })));
   const createdAccountIds: string[] = [];
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
@@ -1735,10 +1735,10 @@ export async function commitTallyImportBatch({
     for (const ledger of resolvedLedgers) {
       if (!ledger.mappedAccountId || !(ledger.openingBalance > 0)) continue;
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
-      if (!account) return { 
-        success: false, 
-        batchId, 
-        postedCount: 0, 
+      if (!account) return {
+        success: false,
+        batchId,
+        postedCount: 0,
         postedDayBookCount: 0,
         postedCashBookCount: 0,
         postedJournalCount: 0,
@@ -1754,7 +1754,7 @@ export async function commitTallyImportBatch({
           Math.abs(before.currentBalance - before.openingBalance) > 0.009 ||
           currentJVs.some(voucher => voucher.entries.some(entry => entry.accountId === before.id)) ||
           currentDayBook.some(entry => entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase() || entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase());
-        
+
         // When user explicitly selects replaceDefaultChartOfAccounts or re-imports masters, allow updating the baseline opening balance
         if (differs && !replaceDefaultChartOfAccounts && before.openingBalance !== 0 && hasActivity) {
           // Soft-log rather than failing entire multi-year batch
@@ -1789,10 +1789,10 @@ export async function commitTallyImportBatch({
       const ledger = ledgerByName.get(line.ledgerName.trim().toLowerCase());
       const account = ledger?.mappedAccountId ? updatedAccounts.find(item => item.id === ledger.mappedAccountId) : undefined;
       if (!account) {
-        return { 
-          success: false, 
-          batchId, 
-          postedCount: 0, 
+        return {
+          success: false,
+          batchId,
+          postedCount: 0,
           postedDayBookCount: 0,
           postedCashBookCount: 0,
           postedJournalCount: 0,
@@ -1819,10 +1819,10 @@ export async function commitTallyImportBatch({
     const debit = entries.reduce((sum, entry) => sum + entry.debit, 0);
     const credit = entries.reduce((sum, entry) => sum + entry.credit, 0);
     if (debit <= 0 || Math.abs(debit - credit) >= 0.05) {
-      return { 
-        success: false, 
-        batchId, 
-        postedCount: 0, 
+      return {
+        success: false,
+        batchId,
+        postedCount: 0,
         postedDayBookCount: 0,
         postedCashBookCount: 0,
         postedJournalCount: 0,
@@ -1929,7 +1929,7 @@ export async function commitTallyImportBatch({
         const vchMatch = !!(voucher.voucherNumber && existing.voucherNumber &&
           existing.voucherNumber.toLowerCase() === voucher.voucherNumber.toLowerCase());
         const partyMatch = drLines.some(dr => (existing.debitAccount || '').toLowerCase().includes(dr.name.toLowerCase()) || (existing.particulars || '').toLowerCase().includes(dr.name.toLowerCase())) ||
-                           crLines.some(cr => (existing.creditAccount || '').toLowerCase().includes(cr.name.toLowerCase()));
+          crLines.some(cr => (existing.creditAccount || '').toLowerCase().includes(cr.name.toLowerCase()));
 
         return vchMatch || partyMatch;
       });
@@ -2000,9 +2000,9 @@ export async function commitTallyImportBatch({
             sourceType: 'voucher',
             sourceId: batchId,
             branchId: currentBranchId,
-          tallyVoucherNumber: voucher.voucherNumber,
-          tallyGuid: voucher.guid,
-          accountingSource: 'TALLY',
+            tallyVoucherNumber: voucher.voucherNumber,
+            tallyGuid: voucher.guid,
+            accountingSource: 'TALLY',
           });
         });
       } else if (drLines.length > 1 && crLines.length === 1) {
@@ -2022,9 +2022,9 @@ export async function commitTallyImportBatch({
             sourceType: 'voucher',
             sourceId: batchId,
             branchId: currentBranchId,
-          tallyVoucherNumber: voucher.voucherNumber,
-          tallyGuid: voucher.guid,
-          accountingSource: 'TALLY',
+            tallyVoucherNumber: voucher.voucherNumber,
+            tallyGuid: voucher.guid,
+            accountingSource: 'TALLY',
           });
         });
       } else {
