@@ -1435,6 +1435,13 @@ export function FinancialManagementCentre() {
               </div>
 
               <div className="flex items-center gap-2">
+                <Link
+                  href="/dashboard/accounts/tally-integration"
+                  className="h-9 px-3.5 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-sm flex items-center gap-1.5 shrink-0"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-amber-200" /> Tally Import &amp; Sync Desk
+                </Link>
+
                 <Button
                   onClick={() => {
                     setNewTxModule(
@@ -1519,11 +1526,20 @@ export function FinancialManagementCentre() {
           </div>
         )}
 
-        {/* ── REORDERED LOGICAL TOP NAVIGATION BAR (Clean Fee-Hub Inspired Strip) ── */}
-        {/* Sequence: Overview -> Chart of Accounts & Groups -> Day Book & Cash -> Transactions & Bridges -> Tally & ERP Gateway -> BRS & Reconciliation -> Journal & Ledger -> Financial Reports & Audit */}
+        {/* ── REORDERED LOGICAL TOP NAVIGATION BAR (Tally Import First) ── */}
+        {/* Sequence: Tally Import & Gateway (FIRST) -> Overview -> Chart of Accounts & Groups -> Day Book & Cash -> Transactions & Bridges -> BRS & Cheques -> Journal & Ledger -> Reports & Audit */}
         <div className="p-2.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between gap-2 overflow-x-auto">
           <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
             {[
+              {
+                id: 'tally_gateway',
+                label: 'Tally Import & Live Gateway',
+                badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
+                icon: Server,
+                action: () => setCentreViewMode('erp_connector'),
+                isActive: centreViewMode === 'erp_connector' || centreViewMode === 'mapping',
+                highlight: true,
+              },
               {
                 id: 'overview',
                 label: 'Overview',
@@ -1567,14 +1583,6 @@ export function FinancialManagementCentre() {
                 icon: Zap,
                 action: () => setCentreViewMode('transactions'),
                 isActive: centreViewMode === 'transactions' || centreViewMode === 'toolkit',
-              },
-              {
-                id: 'tally_gateway',
-                label: 'Tally Import & Live Gateway',
-                badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
-                icon: Server,
-                action: () => setCentreViewMode('erp_connector'),
-                isActive: centreViewMode === 'erp_connector' || centreViewMode === 'mapping',
               },
               {
                 id: 'reconciliation_brs',
@@ -1623,16 +1631,18 @@ export function FinancialManagementCentre() {
                     'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0',
                     tab.isActive
                       ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                      : tab.highlight
+                        ? 'bg-amber-100 text-amber-950 border border-amber-300 hover:bg-amber-200/80 font-black'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
                   )}
                 >
-                  <Icon className={cn('h-3.5 w-3.5', tab.isActive ? 'text-amber-400' : 'text-slate-500')} />
+                  <Icon className={cn('h-3.5 w-3.5', tab.isActive ? 'text-amber-400' : tab.highlight ? 'text-amber-700' : 'text-slate-500')} />
                   <span>{tab.label}</span>
                   <Badge
                     variant="outline"
                     className={cn(
                       'text-[9px] px-1.5 py-0 h-4 border-none font-mono font-bold',
-                      tab.isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+                      tab.isActive ? 'bg-white/20 text-white' : tab.highlight ? 'bg-amber-200 text-amber-900' : 'bg-slate-200/80 text-slate-700'
                     )}
                   >
                     {tab.badge}
