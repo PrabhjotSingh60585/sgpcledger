@@ -76,6 +76,7 @@ import {
 import { LearningGroupsManager } from '@/components/academics/learning-groups-manager';
 import { AcademicExportDropdown } from '@/components/academics/academic-export-dialog';
 import { useAuth } from '@/firebase/provider';
+import { getEnrichedChapterBundle } from '@/lib/academic-curriculum-content';
 
 // Helper: Extract valid embeddable YouTube video ID or fallback
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
@@ -343,23 +344,30 @@ export function ELearningChapterHub() {
     setActiveSection('overview');
     try {
       const token = await auth?.currentUser?.getIdToken();
-      if (!token) return;
-      const res = await fetch(`/api/academics/records?module=chapter_bundles&chapterId=${chapter.id}`, { headers: { Authorization: `Bearer ${token}` } });
-      if (res.ok) {
-        const data = await res.json();
-        const existing = (data.records || []).find((r: any) => r.chapterId === chapter.id || r.id === chapter.id);
-        if (existing) {
-          setBundle(existing);
-          setSelectedVideo(existing.curatedVideos?.[0] || null);
-          return;
+      if (token) {
+        const res = await fetch(`/api/academics/records?module=chapter_bundles&chapterId=${chapter.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (res.ok) {
+          const data = await res.json();
+          const existing = (data.records || []).find((r: any) => r.chapterId === chapter.id || r.id === chapter.id);
+          if (existing) {
+            const enriched = getEnrichedChapterBundle(chapter.title, existing) as ChapterResourceBundle;
+            setBundle(enriched);
+            setSelectedVideo(enriched.curatedVideos?.[0] || null);
+            return;
+          }
         }
       }
     } catch (e) {
       console.warn('Could not load chapter bundle:', e);
     }
-    const cleanBundle = { ...EMPTY_RESOURCE_BUNDLE, id: chapter.id, chapterId: chapter.id, createdAt: new Date().toISOString() };
+    const cleanBundle = getEnrichedChapterBundle(chapter.title, {
+      ...EMPTY_RESOURCE_BUNDLE,
+      id: chapter.id,
+      chapterId: chapter.id,
+      createdAt: new Date().toISOString(),
+    }) as ChapterResourceBundle;
     setBundle(cleanBundle);
-    setSelectedVideo(null);
+    setSelectedVideo(cleanBundle.curatedVideos?.[0] || null);
   };
 
   const handleBackToChapters = () => {
@@ -845,6 +853,23 @@ export function ELearningChapterHub() {
                     <Sparkles className="h-4 w-4" />
                     <span>Create Worksheet</span>
                   </Button>
+
+                  <Button
+                    onClick={() => setIsVideoAddDialogOpen(true)}
+                    variant="outline"
+                    className="h-9 rounded-xl border-indigo-300 bg-indigo-50/50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 font-bold text-xs gap-1.5"
+                  >
+                    <Video className="h-4 w-4 text-indigo-600" />
+                    <span>Add Video Lecture</span>
+                  </Button>
+
+                  <Button
+                    onClick={() => setActiveSection('quiz')}
+                    className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-sm"
+                  >
+                    <TrendingUp className="h-4 w-4" />
+                    <span>Launch Class Quiz</span>
+                  </Button>
                 </>
               )}
 
@@ -930,15 +955,13 @@ export function ELearningChapterHub() {
               <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3 shadow-sm space-y-1">
                 {[
                   { id: 'overview', label: 'Overview & Objectives', icon: BookOpen, count: undefined },
-                  { id: 'remedial', label: 'Learning Groups & Remedial', icon: Users, count: undefined },
-                  { id: 'notes', label: 'Notes & Concepts', icon: Layers, count: undefined },
-                  { id: 'videos', label: 'Watch & Learn', icon: Video, count: bundle.curatedVideos.length },
-                  { id: 'textbook', label: 'Textbook Q&A', icon: FileQuestion, count: bundle.textbookQA.length },
+                  { id: 'notes', label: 'Notes & Classwork', icon: Layers, count: (bundle.notebookWork?.length || 0) + (bundle.uploadedMaterials?.length || 0) },
+                  { id: 'textbook', label: 'Textbook Exercises & Q&A', icon: FileQuestion, count: bundle.textbookQA.length },
+                  { id: 'videos', label: 'Video Lessons & Lectures', icon: Video, count: bundle.curatedVideos.length },
                   { id: 'worksheets', label: 'Worksheets & Practice', icon: Download, count: bundle.worksheets.length },
-                  { id: 'quiz', label: 'Adaptive Practice & Quizzes', icon: TrendingUp, count: bundle.adaptiveQuestions?.length || 3 },
-                  { id: 'mastery', label: 'Concept Mastery Map', icon: BrainCircuit, count: undefined },
-                  { id: 'revision', label: 'Personalized Revision', icon: Calendar, count: undefined },
-                  { id: 'alignment', label: 'Syllabus Alignment', icon: FileCheck2, count: undefined },
+                  { id: 'quiz', label: 'Interactive Quiz & MCQs', icon: TrendingUp, count: bundle.adaptiveQuestions?.length || 0 },
+                  { id: 'remedial', label: 'Learning Groups & Remedial', icon: Users, count: undefined },
+                  { id: 'mastery', label: 'Concept Mastery & Revision', icon: BrainCircuit, count: bundle.masteryMap?.length || undefined },
                 ].map((sec) => {
                   const isActive = activeSection === sec.id;
                   const Icon = sec.icon;
@@ -1776,6 +1799,44 @@ export function ELearningChapterHub() {
                         })
                       )}
                     </div>
+
+                    {/* Integrated Personalized Revision Subsection */}
+                    {(bundle.revisionSchedule || []).length > 0 && (
+                      <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-indigo-600" />
+                            Targeted Personalized Revision Drills
+                          </h4>
+                          <span className="text-xs text-slate-500">{bundle.revisionSchedule?.length} retention items</span>
+                        </div>
+                        <div className="space-y-2.5">
+                          {(bundle.revisionSchedule || []).map((rev) => (
+                            <div
+                              key={rev.id}
+                              className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-bold">
+                                    {rev.urgency} Priority
+                                  </Badge>
+                                  <h5 className="text-xs font-bold text-slate-900 dark:text-white">{rev.conceptName}</h5>
+                                </div>
+                                <p className="text-xs text-slate-500">{rev.reason}</p>
+                                <p className="text-xs text-indigo-600 font-semibold">Resource: {rev.suggestedResource}</p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-xs text-slate-500">Retest: {rev.recommendedRetestDate}</span>
+                                <Button size="sm" className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                                  Start Review
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </Card>
                 </div>
               )}

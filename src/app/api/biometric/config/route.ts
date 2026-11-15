@@ -234,6 +234,15 @@ export async function POST(req: Request) {
         updatedAt: new Date().toISOString(),
       };
       await db.collection('system_settings').doc(`biometric_config_${authorization.branchId}`).set(policy, { merge: true });
+
+      // Also persist to local biometric.config.json on desktop/local installations for offline runtime reliability
+      try {
+        const configPath = getBiometricConfigPath();
+        const base = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf-8')) : {};
+        const merged = { ...base, ...policy };
+        fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), 'utf-8');
+      } catch (_) {}
+
       return NextResponse.json({ success: true, message: 'Biometric API IP policy saved.', data: policy });
     }
 
