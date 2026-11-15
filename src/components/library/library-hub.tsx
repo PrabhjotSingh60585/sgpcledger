@@ -33,6 +33,9 @@ import {
   Archive,
   BookMarked,
   Users,
+  QrCode,
+  Printer,
+  Sparkles,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { LibraryBook, BookCategory, BookIssueRecord } from '@/lib/types';
@@ -45,7 +48,8 @@ export function LibraryHub() {
   const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'main_branch';
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
 
-  const [activeTab, setActiveTab] = React.useState<'books' | 'categories' | 'circulation' | 'my_issued'>('books');
+  const [activeTab, setActiveTab] = React.useState<'books' | 'categories' | 'circulation' | 'my_issued' | 'scanner'>('books');
+  const [quickScanAccession, setQuickScanAccession] = React.useState('');
 
   // Firestore collections
   const [books, setBooks] = React.useState<LibraryBook[]>([]);
@@ -377,6 +381,9 @@ export function LibraryHub() {
             <TabsTrigger value="my_issued" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-amber-600 data-[state=active]:text-white">
               <Coins className="w-4 h-4" /> Overdue &amp; Fines Log
             </TabsTrigger>
+            <TabsTrigger value="scanner" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-amber-600 data-[state=active]:text-white">
+              <QrCode className="w-4 h-4" /> Barcode &amp; Quick Desk
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -578,6 +585,123 @@ export function LibraryHub() {
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 5: BARCODE SCANNER & QUICK DESK */}
+        <TabsContent value="scanner" className="space-y-4 m-0">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100 py-5 px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 rounded-xl bg-amber-500 text-white shadow-sm"><QrCode className="h-4 w-4" /></span>
+                    <CardTitle className="text-base font-black text-slate-900">Barcode Scanner &amp; Quick Circulation Desk</CardTitle>
+                  </div>
+                  <CardDescription className="text-xs text-slate-600">Scan book accession barcode or USB barcode gun to view stock and instant return/issue.</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-6">
+              <div className="max-w-xl mx-auto p-5 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/40 space-y-4 text-center">
+                <QrCode className="mx-auto h-10 w-10 text-amber-600" />
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">Scan or Type Accession Barcode Number</h4>
+                  <p className="text-xs text-slate-500">Supports standard USB barcode readers, optical scanners, or manual entry.</p>
+                </div>
+                <div className="flex items-center gap-2 max-w-md mx-auto">
+                  <Input
+                    placeholder="Scan accession (e.g. SGPC-LIB-1001)..."
+                    value={quickScanAccession}
+                    onChange={(e) => setQuickScanAccession(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && quickScanAccession.trim()) {
+                        const found = books.find(b => b.accessionNumber.toUpperCase() === quickScanAccession.trim().toUpperCase());
+                        if (found) {
+                          toast({ title: 'Book Identified', description: `${found.title} by ${found.author} (Shelf: ${found.shelfLocation || 'A-1'})` });
+                        } else {
+                          toast({ variant: 'destructive', title: 'Not Found', description: `No catalogued book with Accession #${quickScanAccession}` });
+                        }
+                      }
+                    }}
+                    className="h-11 rounded-xl font-mono font-bold text-sm bg-white"
+                  />
+                  <Button
+                    onClick={() => {
+                      if (!quickScanAccession.trim()) return;
+                      const found = books.find(b => b.accessionNumber.toUpperCase() === quickScanAccession.trim().toUpperCase());
+                      if (found) {
+                        toast({ title: 'Book Identified', description: `${found.title} by ${found.author} (Available: ${found.availableCopies}/${found.totalCopies})` });
+                      } else {
+                        toast({ variant: 'destructive', title: 'Not Found', description: `No catalogued book with Accession #${quickScanAccession}` });
+                      }
+                    }}
+                    className="h-11 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs"
+                  >
+                    Lookup
+                  </Button>
+                </div>
+              </div>
+
+              {quickScanAccession && (() => {
+                const bookMatch = books.find(b => b.accessionNumber.toUpperCase() === quickScanAccession.trim().toUpperCase());
+                const activeLoan = issueRecords.find(r => r.accessionNumber.toUpperCase() === quickScanAccession.trim().toUpperCase() && r.status === 'Issued');
+                if (!bookMatch) return null;
+                return (
+                  <div className="p-5 rounded-2xl border border-amber-200 bg-white shadow-sm space-y-4 max-w-2xl mx-auto animate-in fade-in">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <Badge className="bg-amber-100 text-amber-900 font-mono text-xs">{bookMatch.accessionNumber}</Badge>
+                        <h3 className="text-base font-black text-slate-900 mt-1">{bookMatch.title}</h3>
+                        <p className="text-xs text-slate-600">Author: <b>{bookMatch.author}</b> · Category: <b>{bookMatch.categoryName}</b></p>
+                        <p className="text-xs text-slate-500">Shelf: <b>{bookMatch.shelfLocation || 'A-1'}</b> · Available Copies: <b className="text-emerald-700">{bookMatch.availableCopies}</b> of {bookMatch.totalCopies}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs font-bold text-slate-500 block">Status</span>
+                        {activeLoan ? (
+                          <Badge className="bg-rose-100 text-rose-800 border-rose-300">Currently Issued</Badge>
+                        ) : (
+                          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300">In Library (Available)</Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    {activeLoan ? (
+                      <div className="p-4 rounded-xl bg-rose-50/60 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs text-rose-950 space-y-0.5">
+                          <p><b>Borrowed by:</b> {activeLoan.borrowerName} ({activeLoan.borrowerType})</p>
+                          <p><b>Issue Date:</b> {activeLoan.issueDate} · <b>Due Date:</b> <span className="font-bold text-rose-700">{activeLoan.dueDate}</span></p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            await handleReturnBook(activeLoan);
+                            setQuickScanAccession('');
+                          }}
+                          className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0"
+                        >
+                          Confirm Quick Return
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <span className="text-xs text-emerald-950 font-medium">Ready for immediate checkout to scholar or faculty.</span>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setIssueBookId(bookMatch.id);
+                            setIsIssueBookOpen(true);
+                          }}
+                          className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0"
+                        >
+                          Issue This Book
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </CardContent>
           </Card>
         </TabsContent>

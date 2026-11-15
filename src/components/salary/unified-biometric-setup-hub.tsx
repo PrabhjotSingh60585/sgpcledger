@@ -1849,8 +1849,85 @@ if __name__ == "__main__":
             </CardHeader>
 
             <CardContent className="p-6 space-y-6">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-                <b>Easy setup without Python:</b> Run the SGPC Ledger server on the attendance computer (or a PC on the same LAN), enter the attendance MySQL details below, choose the table and columns, then select <b>Test SQL Connection</b>, <b>Save SQL Settings</b>, and <b>Universal Smart Pull</b>. Keep the attendance database read-only for this connection.
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                    <Database className="h-4 w-4 text-emerald-700" />
+                    Direct MySQL Attendance Connection (Realtime / ZKTeco / eSSL):
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold text-emerald-800">1-Click Presets:</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        setSqlHost('127.0.0.1');
+                        setSqlPort('3306');
+                        setSqlDatabase('realtime');
+                        setSqlTable('DeviceLogs_2026');
+                        setSqlUser('root');
+                        setColBiometricId('UserId');
+                        setColStaffName('UserName');
+                        setColLogDate('LogDate');
+                        setColLogTime('LogTime');
+                        setColDirection('Direction');
+                        setColDeviceNo('DeviceId');
+                        toast({ title: 'Realtime Biometrics Preset Loaded', description: 'Table & column mappings populated for Realtime software.' });
+                      }}
+                      className="h-7 px-2.5 rounded-lg border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold shadow-none"
+                    >
+                      Realtime Software
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        setSqlHost('127.0.0.1');
+                        setSqlPort('3306');
+                        setSqlDatabase('zkbio_db');
+                        setSqlTable('att_punches');
+                        setSqlUser('root');
+                        setColBiometricId('badgenumber');
+                        setColStaffName('name');
+                        setColLogDate('punch_date');
+                        setColLogTime('punch_time');
+                        setColDirection('punch_state');
+                        setColDeviceNo('terminal_sn');
+                        toast({ title: 'ZKTeco / eSSL Preset Loaded', description: 'Table & column mappings populated for ZK database.' });
+                      }}
+                      className="h-7 px-2.5 rounded-lg border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold shadow-none"
+                    >
+                      ZKTeco / eSSL
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        setSqlHost('127.0.0.1');
+                        setSqlPort('3306');
+                        setSqlDatabase('Attendance_DB');
+                        setSqlTable('AttendanceLogs');
+                        setSqlUser('root');
+                        setColBiometricId('EmployeeCode');
+                        setColStaffName('EmployeeName');
+                        setColLogDate('LogDate');
+                        setColLogTime('LogTime');
+                        setColDirection('Direction');
+                        setColDeviceNo('DeviceId');
+                        toast({ title: 'Universal Attendance Preset Loaded', description: 'Default AttendanceLogs table mapping loaded.' });
+                      }}
+                      className="h-7 px-2.5 rounded-lg border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold shadow-none"
+                    >
+                      Universal Standard
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-xs text-emerald-800">
+                  When SGPC Ledger is running locally on the school attendance PC or on the same LAN, it connects directly to MySQL (port 3306) and pulls live punches into the Ledger with zero cloud delays. Select your software preset above or enter custom database credentials below.
+                </p>
               </div>
               {/* Connection Parameters */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
