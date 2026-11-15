@@ -693,33 +693,6 @@ export function AppSidebar() {
       ],
     }] : []),
     {
-      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
-      items: [
-        { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
-        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
-        { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        {
-          href: '/dashboard/staff-documents',
-          label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management',
-          icon: GraduationCap,
-          color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800',
-          notificationCount: pendingDocumentsCount,
-          duty: 'canRequestStaffProfileUpdates',
-          featureId: 'staff_dossiers',
-          subItems: [
-            { href: '/dashboard/staff-documents?tab=overview', label: isPunjabi ? 'ਐਚ.ਆਰ. ਸੰਖੇਪ' : 'HR Overview', icon: BarChart3 },
-            { href: '/dashboard/staff-documents?tab=directory', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਇਰੈਕਟਰੀ' : 'Staff Directory', icon: Users },
-            { href: '/dashboard/staff-documents?tab=non-teaching-duties', label: isPunjabi ? 'ਗੈਰ-ਅਧਿਆਪਨ ਡਿਊਟੀਆਂ' : 'Non-Teaching Duties', icon: Briefcase },
-            { href: '/dashboard/staff-documents?tab=tasks', label: isPunjabi ? 'ਕੰਮ ਅਤੇ ਜ਼ਿੰਮੇਵਾਰੀਆਂ' : 'Duty & Task Allocation', icon: Target },
-            { href: '/dashboard/staff-documents?tab=service-book', label: isPunjabi ? 'ਸਰਵਿਸ ਬੁੱਕ' : 'Employee Service Book', icon: BookOpen },
-            { href: '/dashboard/staff-documents?tab=verification', label: isPunjabi ? 'ਦਸਤਾਵੇਜ਼ ਤਸਦੀਕ' : 'Verification Desk', icon: ShieldCheck },
-            { href: '/dashboard/staff-documents?tab=reports', label: isPunjabi ? 'ਵਰਕਫੋਰਸ ਰਿਪੋਰਟਾਂ' : 'Workforce Reports', icon: FileText },
-          ],
-        },
-      ]
-    },
-    {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         {
@@ -755,6 +728,33 @@ export function AppSidebar() {
         { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਟ੍ਰਾਂਸਪੋਰਟ ਪ੍ਰਬੰਧਨ' : 'Transport Management', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' }
 
+      ]
+    },
+    {
+      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
+      items: [
+        { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
+        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
+        { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        {
+          href: '/dashboard/staff-documents',
+          label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management',
+          icon: GraduationCap,
+          color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800',
+          notificationCount: pendingDocumentsCount,
+          duty: 'canRequestStaffProfileUpdates',
+          featureId: 'staff_dossiers',
+          subItems: [
+            { href: '/dashboard/staff-documents?tab=overview', label: isPunjabi ? 'ਐਚ.ਆਰ. ਸੰਖੇਪ' : 'HR Overview', icon: BarChart3 },
+            { href: '/dashboard/staff-documents?tab=directory', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਇਰੈਕਟਰੀ' : 'Staff Directory', icon: Users },
+            { href: '/dashboard/staff-documents?tab=non-teaching-duties', label: isPunjabi ? 'ਗੈਰ-ਅਧਿਆਪਨ ਡਿਊਟੀਆਂ' : 'Non-Teaching Duties', icon: Briefcase },
+            { href: '/dashboard/staff-documents?tab=tasks', label: isPunjabi ? 'ਕੰਮ ਅਤੇ ਜ਼ਿੰਮੇਵਾਰੀਆਂ' : 'Duty & Task Allocation', icon: Target },
+            { href: '/dashboard/staff-documents?tab=service-book', label: isPunjabi ? 'ਸਰਵਿਸ ਬੁੱਕ' : 'Employee Service Book', icon: BookOpen },
+            { href: '/dashboard/staff-documents?tab=verification', label: isPunjabi ? 'ਦਸਤਾਵੇਜ਼ ਤਸਦੀਕ' : 'Verification Desk', icon: ShieldCheck },
+            { href: '/dashboard/staff-documents?tab=reports', label: isPunjabi ? 'ਵਰਕਫੋਰਸ ਰਿਪੋਰਟਾਂ' : 'Workforce Reports', icon: FileText },
+          ],
+        },
       ]
     },
     {
@@ -908,13 +908,6 @@ export function AppSidebar() {
       items: itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard?tab=data-access']),
     }] : []),
     {
-      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
-      items: itemsFor([
-        '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
-        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication',
-      ]),
-    },
-    {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: itemsFor([
         '/dashboard/accounting-integration',
@@ -928,6 +921,13 @@ export function AppSidebar() {
         '/dashboard/bills-approval',
         '/dashboard/inventory',
         '/dashboard/fleet',
+      ]),
+    },
+    {
+      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
+      items: itemsFor([
+        '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
+        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication',
       ]),
     },
     {

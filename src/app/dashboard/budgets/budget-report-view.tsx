@@ -661,6 +661,67 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             </table>
           </div>
 
+          {/* Official SGPC Signature Certification Block - Clean Bottom Anchor */}
+          <div className="pt-16 mt-16 print:pt-20 print:mt-24 print:break-inside-avoid print:page-break-inside-avoid print-signature-footer border-t-2 border-slate-300">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center text-xs text-slate-600">
+              <div className="space-y-6">
+                <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
+                  {budget.preparedBy || 'Accounts Officer'}
+                </div>
+                <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
+                  {langMode === 'pa'
+                    ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
+                    : langMode === 'bilingual'
+                    ? 'ਤਿਆਰ ਕਰਤਾ / Prepared By'
+                    : 'Prepared By (Accountant)'}
+                </p>
+                <p className="text-[9px] text-slate-400 font-medium">Branch Accounts Department</p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
+                  Principal / Incharge / Manager
+                </div>
+                <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
+                  {langMode === 'pa'
+                    ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
+                    : langMode === 'bilingual'
+                    ? 'ਪੜਤਾਲ ਕਰਤਾ / Verified By'
+                    : 'Verified By (Principal / Manager)'}
+                </p>
+                <p className="text-[9px] text-slate-400 font-medium">Institutional Authority</p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
+                  SGPC Internal Audit Wing
+                </div>
+                <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
+                  {langMode === 'pa'
+                    ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
+                    : langMode === 'bilingual'
+                    ? 'ਆਡਿਟ ਸ਼ਾਖਾ / Internal Audit Wing'
+                    : 'Audited By (Internal Audit)'}
+                </p>
+                <p className="text-[9px] text-slate-400 font-medium">Head Office Inspection</p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="border-b-2 border-slate-400 pb-1 font-bold text-slate-800 tracking-wide min-h-[28px] flex items-end justify-center">
+                  {budget.approvedBy || 'Director / Secretary, SGPC'}
+                </div>
+                <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
+                  {langMode === 'pa'
+                    ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
+                    : langMode === 'bilingual'
+                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (SGPC)'
+                    : 'Approved By (Secretary / President)'}
+                </p>
+                <p className="text-[9px] text-slate-400 font-medium">Directorate of Education</p>
+              </div>
+            </div>
+          </div>
+
 
         </CardContent>
       </Card>
