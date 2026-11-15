@@ -12,53 +12,51 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Send,
-  MessageSquare,
+  LayoutDashboard,
+  Mail,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowRight,
+  BookOpenCheck,
   ClipboardList,
   ClipboardCheck,
-  Inbox,
-  Bell,
+  MessageSquareWarning,
+  MessageSquareText,
+  FileCheck2,
+  Search,
+  Plus,
+  Send,
+  Paperclip,
   CheckCircle2,
   Clock,
-  AlertTriangle,
-  Building2,
-  Users,
-  Search,
-  Filter,
+  Download,
+  BellRing,
+  X,
   RefreshCw,
-  PlusCircle,
-  FileText,
-  Printer,
-  ShieldCheck,
-  ShieldAlert,
-  ArrowRight,
-  ExternalLink,
-  Sparkles,
-  Paperclip,
-  Check,
-  Sliders,
-  Calendar,
-  Layers,
-  BarChart3,
-  Mail,
-  UserCheck,
-  AlertCircle,
-  TrendingUp,
-  FolderArchive,
-  Archive,
-  Tag,
+  HardDriveUpload,
+  FolderCheck,
+  Radio,
+  Zap,
   HardDrive,
+  ExternalLink,
+  ShieldCheck,
+  UserCheck,
+  Printer,
   CloudUpload,
+  FolderArchive,
+  BarChart3,
+  Bell,
+  Check,
+  PlusCircle,
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
-import type { DispatchLetter, OutwardDispatchDocument } from '@/lib/types';
+import type { DispatchLetter, ReceiptLetter } from '@/lib/types';
 import { AuthorizeGmailDialog } from '@/app/dashboard/receipt/authorize-gmail-dialog';
 
 // Child Modules
 import { FeedbackGrievanceClient } from '@/app/dashboard/feedback/feedback-grievance-client';
 import { SurveysClient } from '@/app/dashboard/surveys/surveys-client';
-import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { CreateOutwardDispatchDialog } from '@/components/communication/create-outward-dispatch-dialog';
 import { HoDutyActionDialog } from '@/components/communication/ho-duty-action-dialog';
 import { DispatchPrintSlip } from '@/components/communication/dispatch-print-slip';
@@ -72,35 +70,59 @@ import { EmailAttachmentDesk } from '@/components/communication/email-attachment
 import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-intelligence-desk';
 
 export type CommunicationTab =
-  | 'overview'
-  | 'messages'
-  | 'feedback'
-  | 'surveys'
+  | 'dashboard'
+  | 'inward_mail'
+  | 'inward_register'
+  | 'outward_mail'
+  | 'outward_register'
   | 'permissions_duties'
+  | 'surveys'
+  | 'feedback'
+  | 'sms_broadcast'
   | 'email_attachments'
   | 'email_integration'
-  | 'inward_dak'
-  | 'outward_dak'
   | 'reports'
-  | 'archived_emails'
-  | 'dispatch'
-  | 'gmail_inbox'
-  | 'gmail_settings';
+  | 'archived_emails';
 
-const COMMUNICATION_TABS: CommunicationTab[] = [
-  'overview', 'messages', 'feedback', 'surveys', 'permissions_duties', 'email_attachments', 'email_integration', 'inward_dak', 'outward_dak', 'reports', 'archived_emails',
+// Backwards-compatibility tab aliases
+function normalizeCommunicationTab(tab: string | null | undefined): CommunicationTab {
+  if (!tab) return 'dashboard';
+  if (tab === 'overview') return 'dashboard';
+  if (tab === 'inward_dak') return 'inward_mail';
+  if (tab === 'outward_dak') return 'outward_mail';
+  if (tab === 'dispatch') return 'outward_register';
+  if (tab === 'messages') return 'sms_broadcast';
+  if (tab === 'gmail_inbox' || tab === 'gmail_settings') return 'email_attachments';
+  const validTabs: CommunicationTab[] = [
+    'dashboard',
+    'inward_mail',
+    'inward_register',
+    'outward_mail',
+    'outward_register',
+    'permissions_duties',
+    'surveys',
+    'feedback',
+    'sms_broadcast',
+    'email_attachments',
+    'email_integration',
+    'reports',
+    'archived_emails',
+  ];
+  return validTabs.includes(tab as CommunicationTab) ? (tab as CommunicationTab) : 'dashboard';
+}
+
+const DRIVE_FOLDERS = [
+  '/SGPC_Ledger/Inward_DAK_2026',
+  '/SGPC_Ledger/Outward_Dispatches_2026',
+  '/SGPC_Ledger/Accounts_Audit',
+  '/SGPC_Ledger/Executive_Permissions',
 ];
 
-function normalizeCommunicationTab(tab: CommunicationTab | null | undefined): CommunicationTab | null {
-  if (tab === 'gmail_inbox' || tab === 'gmail_settings' || tab === 'dispatch') return 'email_attachments';
-  return tab && COMMUNICATION_TABS.includes(tab) ? tab : null;
-}
-
 interface CommunicationHubProps {
-  defaultInitialTab?: CommunicationTab;
+  defaultInitialTab?: string;
 }
 
-export function CommunicationHub({ defaultInitialTab = 'overview' }: CommunicationHubProps) {
+export function CommunicationHub({ defaultInitialTab = 'dashboard' }: CommunicationHubProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
@@ -109,21 +131,20 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
     currentUserProfile,
     currentUserRole,
     currentBranchId,
-    dispatchLetters,
-    receiptLetters,
-    notifications,
+    dispatchLetters = [],
+    receiptLetters = [],
+    notifications = [],
   } = useData();
 
-  const tabParam = searchParams?.get('tab') as CommunicationTab | null;
-  const initialActive = normalizeCommunicationTab(tabParam) || normalizeCommunicationTab(defaultInitialTab) || 'overview';
-
+  const tabParam = searchParams?.get('tab');
+  const initialActive = normalizeCommunicationTab(tabParam || defaultInitialTab);
   const [activeTab, setActiveTab] = React.useState<CommunicationTab>(initialActive);
-  const [authorizeGmailOpen, setAuthorizeGmailOpen] = React.useState(false);
 
   // Sync state if URL search param changes
   React.useEffect(() => {
-    const normalizedTab = normalizeCommunicationTab(tabParam);
-    if (normalizedTab) setActiveTab(normalizedTab);
+    if (tabParam) {
+      setActiveTab(normalizeCommunicationTab(tabParam));
+    }
   }, [tabParam]);
 
   const handleTabChange = (tab: CommunicationTab) => {
@@ -135,7 +156,26 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
     }
   };
 
-  // Live Executive Workflow Requests State (leaves, permissions, concessions)
+  // Toast banner state from test UI
+  const [toastMessage, setToastMessage] = React.useState<string | null>(null);
+  const notify = React.useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  }, []);
+
+  // Google Drive folder selection
+  const [driveTargetFolder, setDriveTargetFolder] = React.useState<string>(DRIVE_FOLDERS[0]);
+
+  // Modals & Dialogs
+  const [composeEmailModalOpen, setComposeEmailModalOpen] = React.useState(false);
+  const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
+  const [authorizeGmailOpen, setAuthorizeGmailOpen] = React.useState(false);
+  const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
+  const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
+  const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
+  const [selectedPrintDispatch, setSelectedPrintDispatch] = React.useState<DispatchLetter | null>(null);
+
+  // Live Executive Workflow Requests State
   const [workflowRequests, setWorkflowRequests] = React.useState<any[]>([]);
   const [isFetchingWorkflow, setIsFetchingWorkflow] = React.useState(false);
 
@@ -148,7 +188,7 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         setWorkflowRequests(json.requests);
       }
     } catch {
-      // Ignore network fail in sandboxed offline
+      // Ignore network fail in offline/mock mode
     } finally {
       setIsFetchingWorkflow(false);
     }
@@ -158,26 +198,16 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
     fetchWorkflowSummary();
   }, [fetchWorkflowSummary]);
 
-  // Dialog states
-  const [createDispatchOpen, setCreateDispatchOpen] = React.useState(false);
-  const [composeEmailModalOpen, setComposeEmailModalOpen] = React.useState(false);
-  const [timelineSearch, setTimelineSearch] = React.useState('');
-  const [timelineFilterType, setTimelineFilterType] = React.useState('ALL');
-  const [emailInitialSection, setEmailInitialSection] = React.useState<'connections' | 'inbox' | 'banking' | 'dak'>('connections');
-  const [openComposeOnMount, setOpenComposeOnMount] = React.useState(false);
-  const clearComposeRequest = React.useCallback(() => setOpenComposeOnMount(false), []);
-  const [hoDutyDialogOpen, setHoDutyDialogOpen] = React.useState(false);
-  const [selectedDutyDispatch, setSelectedDutyDispatch] = React.useState<DispatchLetter | null>(null);
-  const [printSlipOpen, setPrintSlipOpen] = React.useState(false);
-  const [selectedPrintDispatch, setSelectedPrintDispatch] = React.useState<DispatchLetter | null>(null);
+  // Real Counts & Filter Data
+  const inwardMailCount = React.useMemo(() => (receiptLetters || []).length, [receiptLetters]);
+  const outwardMailCount = React.useMemo(() => (dispatchLetters || []).length, [dispatchLetters]);
 
-  // Duty & Permission Filters
-  const [dutySearch, setDutySearch] = React.useState('');
-  const [dutyStatusFilter, setDutyStatusFilter] = React.useState<string>('ALL');
-  const [dutyCategoryFilter, setDutyCategoryFilter] = React.useState<string>('ALL');
-  const [dutyScopeFilter, setDutyScopeFilter] = React.useState<'ALL' | 'MY_DUTIES' | 'PENDING' | 'ORDERS'>('ALL');
+  const driveSyncedCount = React.useMemo(() => {
+    const inwardSynced = (receiptLetters || []).filter((r: any) => Boolean(r.attachmentUrl || r.driveUrl || r.fileUrl)).length;
+    const outwardSynced = (dispatchLetters || []).filter((d: any) => Boolean(d.attachmentUrl || d.driveUrl || d.fileUrl)).length;
+    return inwardSynced + outwardSynced;
+  }, [receiptLetters, dispatchLetters]);
 
-  // Compute metrics
   const activeDuties = React.useMemo(() => {
     return (dispatchLetters || []).filter(d => Boolean(d.dutyStatus && d.dutyStatus !== 'No Action Required'));
   }, [dispatchLetters]);
@@ -192,14 +222,81 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
 
   const totalActionableOrders = pendingDutyCount + pendingWorkflowCount;
 
+  // Duty & Permission Filters
+  const [dutySearch, setDutySearch] = React.useState('');
+  const [dutyStatusFilter, setDutyStatusFilter] = React.useState<string>('ALL');
+  const [dutyCategoryFilter, setDutyCategoryFilter] = React.useState<string>('ALL');
+  const [dutyScopeFilter, setDutyScopeFilter] = React.useState<'ALL' | 'MY_DUTIES' | 'PENDING' | 'ORDERS'>('ALL');
+  const [pdKindFilter, setPdKindFilter] = React.useState<'All' | 'Permission' | 'Duty'>('All');
+
+  // Register Search & Filter states (for Inward / Outward register tabs)
+  const [regSearch, setRegSearch] = React.useState('');
+  const [regChannel, setRegChannel] = React.useState<'All' | 'Gmail' | 'Physical DAK' | 'WhatsApp'>('All');
+  const [regDept, setRegDept] = React.useState('All');
+  const [regStatus, setRegStatus] = React.useState<'All' | 'Pending' | 'Actioned' | 'Dispatched'>('All');
+  const [regFrom, setRegFrom] = React.useState('');
+  const [regTo, setRegTo] = React.useState('');
+
+  const registerDepartments = React.useMemo(() => {
+    const depts = new Set<string>();
+    (receiptLetters || []).forEach((r: any) => {
+      const d = r.department || r.assignedDepartment;
+      if (d) depts.add(d);
+    });
+    (dispatchLetters || []).forEach((d: any) => {
+      const dep = d.dutyDepartment || d.hoDepartment || d.department;
+      if (dep) depts.add(dep);
+    });
+    return ['All', ...Array.from(depts)];
+  }, [receiptLetters, dispatchLetters]);
+
+  // Combined Inward rows
+  const filteredInwardRegister = React.useMemo(() => {
+    return (receiptLetters || []).filter((r: any) => {
+      const q = regSearch.toLowerCase().trim();
+      const refNo = (r.receiptNo || r.letterNumber || r.id || '').toLowerCase();
+      const party = (r.sender || r.source || '').toLowerCase();
+      const subject = (r.subject || '').toLowerCase();
+      const dept = r.department || r.assignedDepartment || 'General';
+      const status = r.status || 'Pending';
+      const date = r.date || r.letterDate || '';
+
+      if (q && !refNo.includes(q) && !party.includes(q) && !subject.includes(q)) return false;
+      if (regDept !== 'All' && dept !== regDept) return false;
+      if (regStatus !== 'All' && status !== regStatus) return false;
+      if (regFrom && date && date < regFrom) return false;
+      if (regTo && date && date > regTo) return false;
+      return true;
+    });
+  }, [receiptLetters, regSearch, regDept, regStatus, regFrom, regTo]);
+
+  // Combined Outward rows
+  const filteredOutwardRegister = React.useMemo(() => {
+    return (dispatchLetters || []).filter((d: any) => {
+      const q = regSearch.toLowerCase().trim();
+      const refNo = (d.dispatchNo || d.id || '').toLowerCase();
+      const party = (d.recipient || '').toLowerCase();
+      const subject = (d.subject || '').toLowerCase();
+      const dept = d.dutyDepartment || d.hoDepartment || d.department || 'General';
+      const status = d.status || d.dutyStatus || 'Dispatched';
+      const date = d.date || d.dispatchDate || '';
+
+      if (q && !refNo.includes(q) && !party.includes(q) && !subject.includes(q)) return false;
+      if (regDept !== 'All' && dept !== regDept) return false;
+      if (regStatus !== 'All' && status !== regStatus) return false;
+      if (regFrom && date && date < regFrom) return false;
+      if (regTo && date && date > regTo) return false;
+      return true;
+    });
+  }, [dispatchLetters, regSearch, regDept, regStatus, regFrom, regTo]);
+
   // Filtered duties
   const filteredDuties = React.useMemo(() => {
     const q = dutySearch.toLowerCase().trim();
     const myName = (currentUserProfile?.name || currentUserProfile?.email || '').toLowerCase();
     const myUid = currentUserProfile?.uid || '';
 
-    return activeDuties.filter(item => {
-      // Search
+    return activeDuties.filter((item) => {
       if (q) {
         const matchDispatch = item.dispatchNo?.toLowerCase().includes(q);
         const matchSubject = item.subject?.toLowerCase().includes(q);
@@ -208,23 +305,11 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         const matchStaff = staffList.some((s: string) => s.toLowerCase().includes(q));
         if (!matchDispatch && !matchSubject && !matchRecipient && !matchStaff) return false;
       }
-
-      // Status Filter
-      if (dutyStatusFilter !== 'ALL' && item.dutyStatus !== dutyStatusFilter) {
-        return false;
-      }
-
-      // Category Filter
-      if (dutyCategoryFilter !== 'ALL' && item.category !== dutyCategoryFilter) {
-        return false;
-      }
-
-      // Scope Filter
+      if (dutyStatusFilter !== 'ALL' && item.dutyStatus !== dutyStatusFilter) return false;
+      if (dutyCategoryFilter !== 'ALL' && item.category !== dutyCategoryFilter) return false;
       if (dutyScopeFilter === 'MY_DUTIES') {
         const staffList: string[] = item.dutyAssignedStaff || (item.assignedOfficerName ? [item.assignedOfficerName] : []);
-        const isAssigned = staffList.some(
-          (s: string) => s.toLowerCase().includes(myName) || s.includes(myUid)
-        );
+        const isAssigned = staffList.some((s: string) => s.toLowerCase().includes(myName) || s.includes(myUid));
         const isRecipient = item.recipient?.toLowerCase().includes(myName);
         if (!isAssigned && !isRecipient) return false;
       } else if (dutyScopeFilter === 'PENDING') {
@@ -234,1122 +319,823 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
           return false;
         }
       }
-
       return true;
     });
   }, [activeDuties, dutySearch, dutyStatusFilter, dutyCategoryFilter, dutyScopeFilter, currentUserProfile]);
 
-  // Unified Timeline aggregation
-  const unifiedTimelineItems = React.useMemo<UnifiedTimelineItem[]>(() => {
-    const list: UnifiedTimelineItem[] = [];
+  // Institutional Title
+  const institutionName =
+    currentUserProfile?.subheader ||
+    (currentUserProfile?.branchName ? currentUserProfile.branchName.toUpperCase() : 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA');
 
-    // 1. Received DAK
-    (receiptLetters || []).forEach((r) => {
-      const anyR = r as any;
-      list.push({
-        id: r.id,
-        type: 'dak',
-        referenceNo: r.receiptNo || 'DAK-IN',
-        title: r.subject || 'Incoming Correspondence',
-        senderOrRecipient: r.sender || 'External Party',
-        department: anyR.assignedDepartment || anyR.department || 'General Administration',
-        date: r.date || '',
-        status: anyR.status || 'Pending',
-        priority: 'Normal',
-        raw: r,
-      });
-    });
+  // Render Register Table View (for Inward / Outward Register tabs)
+  const renderRegisterSection = (dir: 'Inward' | 'Outward') => {
+    const isInward = dir === 'Inward';
+    const rows = isInward ? filteredInwardRegister : filteredOutwardRegister;
 
-    // 2. Outward Dispatch
-    (dispatchLetters || []).forEach((d) => {
-      list.push({
-        id: d.id,
-        type: 'dispatch',
-        referenceNo: d.dispatchNo || 'DISP-OUT',
-        title: d.subject || 'Outward Dispatch Letter',
-        senderOrRecipient: d.recipient || 'Recipient / Office',
-        department: d.category || 'Administration',
-        date: d.date || '',
-        status: d.status === 'Cancelled' ? 'Failed' : 'Sent',
-        priority: (d.priority as any) || 'Normal',
-        raw: d,
-      });
-
-      // 3. Duties
-      if (d.dutyStatus && d.dutyStatus !== 'No Action Required') {
-        list.push({
-          id: `duty-${d.id}`,
-          type: 'duty',
-          referenceNo: d.dispatchNo || 'DUTY-ORD',
-          title: `Duty: ${d.subject}`,
-          senderOrRecipient: d.assignedOfficerName || (d.dutyAssignedStaff || []).join(', ') || 'Assigned Officer',
-          department: d.dutyDepartment || d.category || 'Administration',
-          date: d.date || '',
-          status: (d.dutyStatus as any) || 'Pending',
-          priority: (d.priority as any) || 'Normal',
-          raw: d,
-        });
-      }
-    });
-
-    // 4. Workflow requests
-    (workflowRequests || []).forEach((w) => {
-      list.push({
-        id: `wf-${w.id}`,
-        type: 'grievance',
-        referenceNo: w.id ? `REQ-${w.id.slice(0, 6)}` : 'REQ-OFFICIAL',
-        title: `${w.type || 'Request'}: ${w.employeeName || 'Staff Member'}`,
-        senderOrRecipient: w.employeeName || 'Staff Member',
-        department: w.department || 'Administration',
-        date: w.createdAt ? format(new Date(w.createdAt), 'yyyy-MM-dd') : '',
-        status: (w.status as any) || 'Pending',
-        priority: 'Important',
-        raw: w,
-      });
-    });
-
-    // Sort descending by date
-    list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-    // Filter by search & type
-    return list.filter((item) => {
-      if (timelineFilterType !== 'ALL' && item.type !== timelineFilterType) return false;
-      if (timelineSearch.trim()) {
-        const q = timelineSearch.toLowerCase().trim();
-        const matchTitle = item.title.toLowerCase().includes(q);
-        const matchRef = item.referenceNo.toLowerCase().includes(q);
-        const matchParty = item.senderOrRecipient.toLowerCase().includes(q);
-        const matchDept = item.department.toLowerCase().includes(q);
-        return matchTitle || matchRef || matchParty || matchDept;
-      }
-      return true;
-    });
-  }, [receiptLetters, dispatchLetters, workflowRequests, timelineSearch, timelineFilterType]);
-
-  return (
-    <div className="space-y-6 pb-12">
-      {/* ─── 1. EXECUTIVE COMMAND BANNER ────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl border border-indigo-900/40">
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-xs font-bold px-2.5 py-0.5 uppercase tracking-wider">
-                <Building2 className="w-3.5 h-3.5 mr-1" />
-                {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'SGPC Institutional Directorate'}
-              </Badge>
-              <Badge className="bg-indigo-500/20 text-indigo-200 border-indigo-500/30 text-xs">
-                {currentBranchId || 'Main Institutional Branch'}
-              </Badge>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Active Communication Hub
-              </Badge>
+    return (
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            {isInward ? (
+              <ArrowDownLeft className="h-5 w-5 text-emerald-600" />
+            ) : (
+              <ArrowUpRight className="h-5 w-5 text-blue-600" />
+            )}
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {dir} Register ({rows.length})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Filterable live {dir.toLowerCase()} ledger across Gmail, Physical DAK, and official communications.
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-3">
-              <Mail className="h-7 w-7 text-amber-400" />
-              {isPunjabi
-                ? 'ਸੰਚਾਰ, ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀ ਪ੍ਰਬੰਧਨ ਕੇਂਦਰ'
-                : 'Central Communication & Operations Hub'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              {isPunjabi
-                ? 'ਸਟਾਫ ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ, ਸਰਵੇਖਣ, ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀ ਰੋਸਟਰਾਂ ਦਾ ਕੇਂਦਰੀ ਪ੍ਰਬੰਧ।'
-                : 'Unified operational nexus governing employee feedback & grievances, institutional surveys, official permission orders, staff duty rosters, and DAK dispatch tracking.'}
-            </p>
           </div>
-
-          {/* Quick Command Action Strip */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              onClick={() => setComposeEmailModalOpen(true)}
-              size="sm"
-              className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-md gap-2"
-            >
-              <Mail className="w-3.5 h-3.5" />
-              {isPunjabi ? 'ਈਮੇਲ ਲਿਖੋ' : 'Compose Email'}
-            </Button>
-            <Button
-              onClick={() => handleTabChange('email_attachments')}
-              variant="outline"
-              size="sm"
-              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
-            >
-              <Paperclip className="w-3.5 h-3.5 text-sky-400" />
-              {isPunjabi ? 'ਈਮੇਲ ਤੇ ਫਾਈਲਾਂ' : 'Email Attachments Desk'}
-            </Button>
-            <Button
-              onClick={() => handleTabChange('archived_emails')}
-              variant="outline"
-              size="sm"
-              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
-            >
-              <FolderArchive className="w-3.5 h-3.5 text-amber-400" />
-              {isPunjabi ? 'ਸ਼੍ਰੇਣੀਬੱਧ ਆਰਕਾਈਵ' : 'Archived Folders'}
-            </Button>
-            <Button
-              onClick={() => handleTabChange('messages')}
-              variant="outline"
-              size="sm"
-              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
-            >
-              <Send className="w-3.5 h-3.5 text-emerald-400" />
-              {isPunjabi ? 'ਸੁਨੇਹੇ / WhatsApp' : 'SMS / WhatsApp'}
-            </Button>
+          <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => handleTabChange('reports')}
               variant="outline"
               size="sm"
-              className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs h-9 px-3.5 rounded-xl gap-2"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <BarChart3 className="w-3.5 h-3.5 text-purple-400" />
-              {isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports'}
+              <Download className="h-4 w-4" />
+              Full Register Reports
+            </Button>
+            <Button
+              onClick={() => {
+                if (isInward) {
+                  router.push('/dashboard/receipt');
+                } else {
+                  setCreateDispatchOpen(true);
+                }
+              }}
+              size="sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              {isInward ? 'Receive New DAK' : 'Issue Outward Entry'}
             </Button>
           </div>
         </div>
 
-        {/* ─── LIVE NOTIFICATION ALERT STRIP FOR PERMISSION ORDERS & DUTIES ─── */}
+        {/* Filter Controls */}
+        <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="relative lg:col-span-2">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={regSearch}
+              onChange={(e) => setRegSearch(e.target.value)}
+              placeholder="Search Register No, Party, Subject..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+          <select
+            value={regChannel}
+            onChange={(e) => setRegChannel(e.target.value as any)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+          >
+            <option value="All">Channel: All</option>
+            <option value="Gmail">Gmail</option>
+            <option value="Physical DAK">Physical DAK</option>
+            <option value="WhatsApp">WhatsApp</option>
+          </select>
+          <select
+            value={regDept}
+            onChange={(e) => setRegDept(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+          >
+            {registerDepartments.map((d) => (
+              <option key={d} value={d}>
+                {d === 'All' ? 'Dept: All' : d}
+              </option>
+            ))}
+          </select>
+          <select
+            value={regStatus}
+            onChange={(e) => setRegStatus(e.target.value as any)}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+          >
+            <option value="All">Status: All</option>
+            <option value="Pending">Pending</option>
+            <option value="Actioned">Actioned</option>
+            <option value="Dispatched">Dispatched</option>
+          </select>
+          <div className="flex items-center gap-1">
+            <input
+              type="date"
+              value={regFrom}
+              onChange={(e) => setRegFrom(e.target.value)}
+              className="w-1/2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
+              title="From date"
+            />
+            <input
+              type="date"
+              value={regTo}
+              onChange={(e) => setRegTo(e.target.value)}
+              className="w-1/2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px]"
+              title="To date"
+            />
+          </div>
+        </div>
+
+        {/* Live Records Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                <th className="py-2.5 pr-4">Reg No</th>
+                <th className="py-2.5 pr-4">Channel</th>
+                <th className="py-2.5 pr-4">Date</th>
+                <th className="py-2.5 pr-4">Party</th>
+                <th className="py-2.5 pr-4">Subject</th>
+                <th className="py-2.5 pr-4">Department</th>
+                <th className="py-2.5 pr-4">Drive</th>
+                <th className="py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-xs text-slate-500">
+                    No {dir.toLowerCase()} register entries found matching filters.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row: any) => {
+                  const regNo = isInward
+                    ? row.receiptNo || row.letterNumber || `INW-${row.id?.slice(0, 8)}`
+                    : row.dispatchNo || `OUT-${row.id?.slice(0, 8)}`;
+                  const dateStr = row.date || row.letterDate || row.dispatchDate || '—';
+                  const partyStr = isInward ? row.sender || row.source || 'Head Office' : row.recipient || 'Official';
+                  const deptStr = row.department || row.assignedDepartment || row.dutyDepartment || row.hoDepartment || 'General';
+                  const isDriveSynced = Boolean(row.attachmentUrl || row.driveUrl || row.fileUrl);
+                  const statusStr = row.status || row.dutyStatus || (isInward ? 'Pending' : 'Dispatched');
+
+                  return (
+                    <tr key={row.id} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-indigo-700">
+                        {regNo}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                          {row.channel || 'Official DAK'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-4 text-xs text-slate-500">{dateStr}</td>
+                      <td className="py-2.5 pr-4 font-medium text-slate-900">{partyStr}</td>
+                      <td className="py-2.5 pr-4 max-w-xs truncate text-slate-700" title={row.subject}>
+                        {row.subject || 'Institutional Letter'}
+                      </td>
+                      <td className="py-2.5 pr-4 text-xs text-slate-500">{deptStr}</td>
+                      <td className="py-2.5 pr-4">
+                        {isDriveSynced ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
+                            <FolderCheck className="h-3 w-3" />
+                            Synced
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              router.push('/dashboard/google-drive');
+                              notify(`Opening Google Drive for ${regNo}`);
+                            }}
+                            className="text-xs font-semibold text-blue-600 hover:underline"
+                          >
+                            Save to Drive
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-2.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            statusStr === 'Pending'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          {statusStr}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f4f6fb] text-slate-900 -m-4 sm:-m-6 p-4 sm:p-6 space-y-5">
+      {/* Toast Alert Banner */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg animate-in fade-in slide-in-from-bottom-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* ================================================================
+          1. MAIN HEADER: DARK GRADIENT INSTITUTIONAL BANNER
+         ================================================================ */}
+      <header className="rounded-2xl bg-gradient-to-r from-[#090e24] via-[#111c44] to-[#0f172a] p-5 text-white shadow-md">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 font-semibold tracking-wide text-amber-300">
+                SGPC INSTITUTIONAL DIRECTORATE
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-medium text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                SMS Gateway • Gmail • Google Drive Live
+              </span>
+              <span className="text-slate-300 font-medium">
+                {institutionName}
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Communication Hub</h1>
+            <p className="text-xs text-slate-300 sm:text-sm">
+              Institutional Communications &amp; SMS Gateway • Multi-Channel Automation • SMS, Email &amp; Broadcast Management
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={() => setComposeEmailModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 shadow-sm"
+            >
+              <Mail className="h-4 w-4" />
+              Compose Gmail
+            </Button>
+            <Button
+              onClick={() => handleTabChange('sms_broadcast')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 shadow-sm"
+            >
+              <Radio className="h-4 w-4" />
+              New Broadcast
+            </Button>
+            <Button
+              onClick={() => setCreateDispatchOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Log Register
+            </Button>
+          </div>
+        </div>
+
+        {/* Live Directive Alert Strip if pending duties exist */}
         {totalActionableOrders > 0 && (
-          <div className="relative z-10 mt-6 pt-5 border-t border-indigo-900/50 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-500/20 rounded-xl text-amber-400 shrink-0">
-                <Bell className="w-5 h-5 animate-bounce" />
+          <div className="mt-4 pt-4 border-t border-indigo-900/50 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 bg-amber-500/20 rounded-lg text-amber-400 shrink-0">
+                <Bell className="w-4 h-4 animate-bounce" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-amber-200 flex items-center gap-2">
-                  <span>{isPunjabi ? 'ਜ਼ਰੂਰੀ ਨੋਟੀਫਿਕੇਸ਼ਨ:' : 'Action Required:'}</span>
-                  <Badge className="bg-amber-500 text-slate-950 font-black text-[11px] px-2">
-                    {totalActionableOrders} {isPunjabi ? 'ਆਦੇਸ਼ / ਡਿਊਟੀਆਂ' : 'Pending Directives'}
+                <p className="text-xs font-bold text-amber-200 flex items-center gap-2">
+                  <span>Action Required:</span>
+                  <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] px-1.5 py-0">
+                    {totalActionableOrders} Pending Directives
                   </Badge>
-                </h4>
-                <p className="text-xs text-amber-300/80 mt-0.5">
-                  {pendingDutyCount > 0 && (
-                    <span>
-                      {pendingDutyCount} {isPunjabi ? 'ਸਟਾਫ਼ ਡਿਊਟੀ ਆਦੇਸ਼ ਕਾਰਵਾਈ ਅਧੀਨ ਹਨ' : 'Staff duty orders requiring action'}
-                    </span>
-                  )}
-                  {pendingDutyCount > 0 && pendingWorkflowCount > 0 && <span> • </span>}
-                  {pendingWorkflowCount > 0 && (
-                    <span>
-                      {pendingWorkflowCount} {isPunjabi ? 'ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਬੇਨਤੀਆਂ ਮਨਜ਼ੂਰੀ ਲਈ ਬਕਾਇਆ ਹਨ' : 'Official permission requests pending clearance'}
-                    </span>
-                  )}
+                </p>
+                <p className="text-[11px] text-amber-300/80">
+                  {pendingDutyCount > 0 && `${pendingDutyCount} Staff duty orders active`}
+                  {pendingDutyCount > 0 && pendingWorkflowCount > 0 && ' • '}
+                  {pendingWorkflowCount > 0 && `${pendingWorkflowCount} Official permission requests pending clearance`}
                 </p>
               </div>
             </div>
             <Button
               onClick={() => handleTabChange('permissions_duties')}
               size="sm"
-              className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs h-8 px-3.5 rounded-lg shrink-0 gap-1.5 shadow-sm"
+              className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs h-7 px-3 rounded-lg shrink-0 gap-1"
             >
-              <span>{isPunjabi ? 'ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀਆਂ ਵੇਖੋ' : 'Review Orders & Duties'}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Review Orders &amp; Duties</span>
+              <ArrowRight className="w-3 h-3" />
             </Button>
           </div>
         )}
-      </div>
+      </header>
 
-      {/* ─── 2. TOP METRIC KPI CARDS STRIP ──────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-
-        {/* Card 2: Permissions */}
-        <Card
-          onClick={() => handleTabChange('permissions_duties')}
-          className="cursor-pointer border-slate-200 dark:border-slate-800 hover:border-emerald-400 hover:shadow-md transition-all group"
-        >
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼' : 'Permissions'}
-              </span>
-              <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 group-hover:scale-110 transition-transform">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                {workflowRequests.length}
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {pendingWorkflowCount} {isPunjabi ? 'ਬਕਾਇਆ ਮਨਜ਼ੂਰੀ' : 'Pending Clearances'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Duties */}
-        <Card
-          onClick={() => handleTabChange('permissions_duties')}
-          className="cursor-pointer border-slate-200 dark:border-slate-800 hover:border-amber-400 hover:shadow-md transition-all group"
-        >
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isPunjabi ? 'ਸਟਾਫ਼ ਡਿਊਟੀਆਂ' : 'Duties'}
-              </span>
-              <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400 group-hover:scale-110 transition-transform">
-                <ClipboardCheck className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-black text-amber-700 dark:text-amber-300">
-                {activeDuties.length}
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {pendingDutyCount} {isPunjabi ? 'ਕਾਰਵਾਈ ਅਧੀਨ' : 'Active Duty Orders'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Feedback */}
-        <Card
-          onClick={() => handleTabChange('feedback')}
-          className="cursor-pointer border-slate-200 dark:border-slate-800 hover:border-sky-400 hover:shadow-md transition-all group"
-        >
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isPunjabi ? 'ਫੀਡਬੈਕ / ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback'}
-              </span>
-              <div className="p-1.5 rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 group-hover:scale-110 transition-transform">
-                <MessageSquare className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                Redressal
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {isPunjabi ? 'ਗੁਪਤ ਸਟਾਫ਼ ਸੁਝਾਅ' : 'Confidential Staff Tickets'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 5: Surveys */}
-        <Card
-          onClick={() => handleTabChange('surveys')}
-          className="cursor-pointer border-slate-200 dark:border-slate-800 hover:border-purple-400 hover:shadow-md transition-all group col-span-2 md:col-span-1"
-        >
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {isPunjabi ? 'ਸਰਵੇਖਣ / ਫਾਰਮ' : 'Surveys'}
-              </span>
-              <div className="p-1.5 rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400 group-hover:scale-110 transition-transform">
-                <ClipboardList className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-900 dark:text-slate-100">
-                Compliance
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {isPunjabi ? 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟਾਂ' : 'Institutional Audits'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ─── 3. TAB NAVIGATION (ORGANIZED COHESIVE PILLARS) ──────────────────────── */}
-      <div className="space-y-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl">
-            {/* Pillar 1: Overview */}
+      {/* ================================================================
+          2. SLEEK TAB NAVIGATION BAR
+         ================================================================ */}
+      <nav className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+        {(
+          [
+            { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { key: 'inward_mail', label: 'Inward (Mail)', icon: Mail, count: inwardMailCount },
+            { key: 'inward_register', label: 'Inward Register', icon: BookOpenCheck, count: filteredInwardRegister.length },
+            { key: 'outward_mail', label: 'Outward (Sent)', icon: Send, count: outwardMailCount },
+            { key: 'outward_register', label: 'Outward Register', icon: BookOpenCheck, count: filteredOutwardRegister.length },
+            { key: 'permissions_duties', label: 'Permissions & Duties', icon: FileCheck2, count: totalActionableOrders },
+            { key: 'surveys', label: 'Surveys', icon: ClipboardList },
+            { key: 'feedback', label: 'Feedback', icon: MessageSquareWarning },
+            { key: 'sms_broadcast', label: 'SMS, Email & Broadcasts', icon: MessageSquareText },
+            { key: 'email_attachments', label: 'Drive Storage Desk', icon: HardDrive },
+            { key: 'reports', label: 'Reports Hub', icon: BarChart3 },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.key;
+          return (
             <button
-              onClick={() => handleTabChange('overview')}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
-                activeTab === 'overview'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
-              )}
+              key={t.key}
+              onClick={() => handleTabChange(t.key)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                active
+                  ? 'bg-[#0f172a] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
             >
-              <BarChart3 className="w-4 h-4" />
-              <span>{isPunjabi ? 'ਸੰਖੇਪ ਜਾਇਜ਼ਾ' : 'Overview'}</span>
+              <Icon className="h-3.5 w-3.5" />
+              <span>{t.label}</span>
+              {'count' in t && t.count !== undefined && t.count > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                    active ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ================================================================
+          3. TAB CONTENTS
+         ================================================================ */}
+
+      {/* TAB 0: DASHBOARD / OVERVIEW */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-5">
+          {/* Top 5 Summary KPI Cards */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+            <button
+              onClick={() => handleTabChange('inward_mail')}
+              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 hover:shadow-sm transition"
+            >
+              <span className="text-[11px] font-bold uppercase text-blue-700">
+                Gmail &amp; Drive Sync
+              </span>
+              <p className="mt-1.5 text-2xl font-bold text-slate-900">
+                {inwardMailCount + outwardMailCount} Mails
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {driveSyncedCount} archived to Google Drive
+              </p>
             </button>
 
-            {/* Pillar 2: Broadcast Messaging */}
             <button
-              onClick={() => handleTabChange('messages')}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
-                activeTab === 'messages'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
-              )}
+              onClick={() => handleTabChange('inward_register')}
+              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-indigo-400 hover:shadow-sm transition"
             >
-              <Send className="w-4 h-4" />
-              <span>{isPunjabi ? 'ਸੁਨੇਹੇ ਅਤੇ ਪ੍ਰਸਾਰਣ' : 'SMS & WhatsApp'}</span>
+              <span className="text-[11px] font-bold uppercase text-indigo-700">
+                Inward / Outward
+              </span>
+              <p className="mt-1.5 text-2xl font-bold text-slate-900">
+                {inwardMailCount} In • {outwardMailCount} Out
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">Official mail &amp; register flow</p>
             </button>
 
-            {/* Pillar 3: Email & Cloud Storage */}
-            <button
-              onClick={() => handleTabChange('email_attachments')}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
-                ['email_attachments', 'email_integration'].includes(activeTab)
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
-              )}
-            >
-              <HardDrive className="w-4 h-4 text-sky-300" />
-              <span>{isPunjabi ? 'ਈਮੇਲ ਤੇ ਡਰਾਈਵ ਸਟੋਰੇਜ' : 'Email & Drive Storage'}</span>
-            </button>
-
-            {/* Pillar 4: Operations & Grievance Desk */}
             <button
               onClick={() => handleTabChange('permissions_duties')}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all relative',
-                ['permissions_duties', 'feedback', 'surveys'].includes(activeTab)
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
-              )}
+              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-amber-400 hover:shadow-sm transition"
             >
-              <ClipboardCheck className="w-4 h-4" />
-              <span>{isPunjabi ? 'ਆਦੇਸ਼, ਡਿਊਟੀਆਂ ਤੇ ਫੀਡਬੈਕ' : 'Duties & Operations'}</span>
-              {totalActionableOrders > 0 && (
-                <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0 h-4 min-w-[16px] rounded-full font-black animate-pulse">
-                  {totalActionableOrders}
-                </Badge>
-              )}
+              <span className="text-[11px] font-bold uppercase text-amber-700">
+                Permissions &amp; Duties
+              </span>
+              <p className="mt-1.5 text-2xl font-bold text-slate-900">{totalActionableOrders} Pending</p>
+              <p className="mt-0.5 text-xs text-slate-500">Sanctions &amp; staff directives</p>
             </button>
 
-            {/* Pillar 5: Registers & Archives */}
-            <button
-              onClick={() => handleTabChange('inward_dak')}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
-                ['reports', 'archived_emails', 'inward_dak', 'outward_dak'].includes(activeTab)
-                  ? 'bg-purple-700 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-slate-400 dark:hover:text-slate-100'
-              )}
-            >
-              <FolderArchive className="w-4 h-4 text-purple-300" />
-              <span>{isPunjabi ? 'ਰਜਿਸਟਰ ਤੇ ਆਰਕਾਈਵ' : 'Registers & Archives'}</span>
-            </button>
-          </div>
-
-          <Button
-            onClick={fetchWorkflowSummary}
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-muted-foreground hover:text-slate-900 dark:hover:text-slate-100 shrink-0 gap-1.5"
-            disabled={isFetchingWorkflow}
-          >
-            <RefreshCw className={cn('w-3.5 h-3.5', isFetchingWorkflow && 'animate-spin')} />
-            <span className="hidden sm:inline">{isPunjabi ? 'ਤਾਜ਼ਾ ਕਰੋ' : 'Refresh'}</span>
-          </Button>
-        </div>
-
-        {/* Secondary Contextual Sub-Pills for Multi-Feature Hubs */}
-        {['email_attachments', 'email_integration'].includes(activeTab) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
-            <button
-              onClick={() => handleTabChange('email_attachments')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'email_attachments'
-                  ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              )}
-            >
-              <Paperclip className="w-3.5 h-3.5" />
-              <span>Email &amp; Attachments Desk</span>
-            </button>
-            <button
-              onClick={() => handleTabChange('email_integration')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'email_integration'
-                  ? 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              )}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Gmail &amp; System Integration</span>
-            </button>
-            <button
-              onClick={() => router.push('/dashboard/google-drive')}
-              className="px-3 py-1 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 transition-all flex items-center gap-1.5"
-            >
-              <HardDrive className="w-3.5 h-3.5 text-amber-500" />
-              <span>Zero-Cost Google Drive Storage</span>
-              <ExternalLink className="w-3 h-3 opacity-60" />
-            </button>
-          </div>
-        )}
-
-        {['permissions_duties', 'feedback', 'surveys'].includes(activeTab) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
-            <button
-              onClick={() => handleTabChange('permissions_duties')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'permissions_duties'
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              )}
-            >
-              <ClipboardCheck className="w-3.5 h-3.5" />
-              <span>Permissions &amp; Duty Orders</span>
-            </button>
-            <button
-              onClick={() => handleTabChange('feedback')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'feedback'
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              )}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Staff Feedback &amp; Grievances</span>
-            </button>
             <button
               onClick={() => handleTabChange('surveys')}
-              className={cn(
-                'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'surveys'
-                  ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              )}
+              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-emerald-400 hover:shadow-sm transition"
             >
-              <ClipboardList className="w-3.5 h-3.5" />
-              <span>Surveys &amp; Forms</span>
+              <span className="text-[11px] font-bold uppercase text-emerald-700">
+                Surveys &amp; Feedback
+              </span>
+              <p className="mt-1.5 text-2xl font-bold text-slate-900">Live Desk</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Audit forms &amp; grievance tickets
+              </p>
+            </button>
+
+            <button
+              onClick={() => handleTabChange('sms_broadcast')}
+              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-purple-400 hover:shadow-sm transition"
+            >
+              <span className="text-[11px] font-bold uppercase text-purple-700">
+                SMS &amp; Broadcasts
+              </span>
+              <p className="mt-1.5 text-2xl font-bold text-slate-900">Active</p>
+              <p className="mt-0.5 text-xs text-slate-500">DLT SMS, WhatsApp &amp; Email</p>
             </button>
           </div>
-        )}
 
-        {/* Pillar 5: Registers & Archives + Inward/Outward DAK */}
-        {['reports', 'archived_emails', 'inward_dak', 'outward_dak'].includes(activeTab) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1 pl-1">
-            <button
-              onClick={() => handleTabChange('inward_dak')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'inward_dak'
-                  ? 'bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-900/50 dark:text-purple-200 shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-              )}
-            >
-              <Inbox className="w-3.5 h-3.5 text-purple-600" />
-              <span>Inward DAK (All Mails &amp; Mark)</span>
-            </button>
-            <button
-              onClick={() => handleTabChange('outward_dak')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'outward_dak'
-                  ? 'bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-900/50 dark:text-purple-200 shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-              )}
-            >
-              <Send className="w-3.5 h-3.5 text-purple-600" />
-              <span>Outward DAK (All Mails &amp; Mark)</span>
-            </button>
-            <button
-              onClick={() => handleTabChange('reports')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'reports'
-                  ? 'bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-900/50 dark:text-purple-200 shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-              )}
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-purple-600" />
-              <span>Official DAK &amp; Dispatch Registers</span>
-            </button>
-            <button
-              onClick={() => handleTabChange('archived_emails')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
-                activeTab === 'archived_emails'
-                  ? 'bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-900/50 dark:text-purple-200 shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-              )}
-            >
-              <FolderArchive className="w-3.5 h-3.5 text-purple-600" />
-              <span>Categorized Archived Mail</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ─── 4. TAB CONTENTS ────────────────────────────────────────────────────── */}
-
-      {/* TAB 1: OVERVIEW & LIVE STREAM */}
-      {activeTab === 'overview' && (
-        <div className="space-y-6">
-          {/* Notification Quick Deck */}
-          <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-amber-500" />
-                    {isPunjabi ? 'ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀ ਨੋਟੀਫਿਕੇਸ਼ਨ ਕੇਂਦਰ' : 'Orders & Duty Notification Command Desk'}
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    {isPunjabi
-                      ? 'ਹਾਲ ਹੀ ਵਿੱਚ ਜਾਰੀ ਕੀਤੇ ਗਏ ਆਦੇਸ਼, ਪਰਮਿਸ਼ਨ ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਸਟਾਫ ਡਿਊਟੀ ਅਲਾਟਮੈਂਟ।'
-                      : 'Live feed of administrative directives, permission clearances, and staff duty orders awaiting execution.'}
-                  </CardDescription>
+          {/* Action Queue & Live Timeline Section */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Left 7 Columns: Action Queue (Live Duties & Orders) */}
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-amber-600" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Active Orders &amp; Duty Action Queue
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Administrative directives and staff duty orders requiring fulfillment
+                    </p>
+                  </div>
                 </div>
                 <Button
                   onClick={() => handleTabChange('permissions_duties')}
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  className="text-xs rounded-xl h-8 gap-1.5"
+                  className="text-xs font-semibold text-blue-600 hover:underline p-0 h-auto"
                 >
-                  <span>{isPunjabi ? 'ਸਾਰੀਆਂ ਡਿਊਟੀਆਂ ਵੇਖੋ' : 'View Duty Matrix'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  View All Orders →
                 </Button>
               </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-6 space-y-4">
+
               {activeDuties.length === 0 && workflowRequests.length === 0 ? (
-                <div className="text-center py-10 space-y-3">
-                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-full w-12 h-12 mx-auto flex items-center justify-center text-slate-400">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                    {isPunjabi ? 'ਸਾਰੇ ਆਦੇਸ਼ ਅਤੇ ਡਿਊਟੀਆਂ ਮੁਕੰਮਲ ਹਨ' : 'All Directives & Duty Orders Up to Date'}
-                  </h4>
-                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                    {isPunjabi
-                      ? 'ਕੋਈ ਬਕਾਇਆ ਡਿਊਟੀ ਜਾਂ ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਨਹੀਂ ਹੈ।'
-                      : 'Zero pending duty rosters or overdue institutional permission orders at this branch.'}
-                  </p>
+                <div className="py-8 text-center text-xs text-slate-500 space-y-1">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-500 mx-auto" />
+                  <p className="font-semibold text-slate-800">All Directives &amp; Duty Orders Up to Date</p>
+                  <p>Zero pending staff duties or overdue sanctions at this branch.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {/* Top 6 Active Duties */}
-                  {activeDuties.slice(0, 6).map((item) => (
-                    <Card
+                <div className="space-y-2.5">
+                  {activeDuties.slice(0, 4).map((item) => (
+                    <div
                       key={item.id}
-                      className="border border-slate-200 dark:border-slate-800 hover:border-amber-400/60 shadow-sm transition-all"
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:bg-slate-100/80 transition"
                     >
-                      <CardHeader className="p-4 pb-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <Badge variant="outline" className="font-mono text-[10px] font-bold">
-                            {item.dispatchNo}
-                          </Badge>
-                          <Badge
-                            className={cn(
-                              'text-[10px] font-black',
-                              item.dutyStatus === 'Completed'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                : item.dutyStatus === 'In Progress'
-                                ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
-                                : item.dutyStatus === 'Returned'
-                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            )}
-                          >
-                            {item.dutyStatus || 'Pending'}
-                          </Badge>
+                      <div className="min-w-0 pr-3">
+                        <div className="flex items-center gap-2 text-[10px]">
+                          <span className="font-mono font-bold text-indigo-700">{item.dispatchNo}</span>
+                          <span className="text-slate-400">• {item.dutyDepartment || 'General'}</span>
                         </div>
-                        <CardTitle className="text-xs font-bold line-clamp-1 pt-1.5 text-slate-900 dark:text-slate-100">
-                          {item.subject}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="p-4 pt-0 space-y-2 text-[11px] text-muted-foreground">
-                        <div className="flex items-center justify-between">
-                          <span>{isPunjabi ? 'ਵਿਭਾਗ:' : 'Dept:'} {item.dutyDepartment || item.hoDepartment || 'General'}</span>
-                          <span>{item.category}</span>
-                        </div>
-                        {(item.dutyAssignedStaff || item.assignedOfficerName) && (
-                          <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                            <UserCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                            <span className="truncate">{(item.dutyAssignedStaff || [item.assignedOfficerName]).join(', ')}</span>
-                          </div>
-                        )}
-                        {(item.dutyDueDate || item.dueDate) && (
-                          <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold">
-                            <Clock className="w-3.5 h-3.5 shrink-0" />
-                            <span>Due: {item.dutyDueDate || item.dueDate}</span>
-                          </div>
-                        )}
-                      </CardContent>
-                      <CardFooter className="p-3 pt-0 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-slate-900 truncate mt-0.5">{item.subject}</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          Staff: {(item.dutyAssignedStaff || [item.assignedOfficerName || 'Assigned Officer']).join(', ')}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            item.dutyStatus === 'Completed'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {item.dutyStatus || 'Pending'}
+                        </span>
                         <Button
                           onClick={() => {
                             setSelectedDutyDispatch(item);
                             setHoDutyDialogOpen(true);
                           }}
-                          variant="ghost"
                           size="sm"
-                          className="h-7 text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-400 px-2"
+                          variant="outline"
+                          className="h-7 text-xs px-2.5 rounded-lg border-amber-300 text-amber-800 hover:bg-amber-100"
                         >
-                          {isPunjabi ? 'ਕਾਰਵਾਈ ਕਰੋ' : 'Action Duty'}
+                          Action
                         </Button>
-                        <Button
-                          onClick={() => {
-                            setSelectedPrintDispatch(item);
-                            setPrintSlipOpen(true);
-                          }}
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-2 gap-1"
-                        >
-                          <Printer className="w-3 h-3" />
-                          <span>Slip</span>
-                        </Button>
-                      </CardFooter>
-                    </Card>
+                      </div>
+                    </div>
+                  ))}
+
+                  {workflowRequests.slice(0, 2).map((req: any) => (
+                    <div
+                      key={req.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 text-[10px]">
+                          <span className="font-bold text-purple-700">PERMISSION REQ</span>
+                          <span className="text-slate-400">• {req.type || 'Sanction'}</span>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-900">{req.title || req.reason || 'Staff Request'}</p>
+                      </div>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                        {req.status || 'Pending'}
+                      </span>
+                    </div>
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Institutional Unified Communication Timeline */}
-          <UnifiedCommunicationTimeline
-            items={unifiedTimelineItems}
-            searchQuery={timelineSearch}
-            onSearchChange={setTimelineSearch}
-            filterType={timelineFilterType}
-            onFilterTypeChange={setTimelineFilterType}
-            onComposeClick={() => setComposeEmailModalOpen(true)}
-            onDispatchClick={() => setCreateDispatchOpen(true)}
-            onOpenItem={(item) => {
-              if (item.type === 'duty') {
-                setSelectedDutyDispatch(item.raw);
-                setHoDutyDialogOpen(true);
-              } else if (item.type === 'dispatch' || item.type === 'dak') {
-                handleTabChange('email_attachments');
-              } else if (item.type === 'email') {
-                handleTabChange('email_attachments');
-              } else if (item.type === 'grievance') {
-                handleTabChange('feedback');
-              }
-            }}
-          />
-
-          {/* Core Channels Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-            {/* Quick Action Channel: Feedback & Grievances */}
-            <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-sky-600" />
-                  {isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ ਨਿਵਾਰਨ' : 'Feedback & Grievances'}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Confidential staff & parent ticketing with resolution logs.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="p-3 bg-sky-50/50 dark:bg-sky-950/20 rounded-xl border border-sky-100 dark:border-sky-900/40 text-xs text-sky-900 dark:text-sky-300">
-                  Secure anonymous submission channel with full executive tracking.
-                </div>
+            {/* Right 5 Columns: Gateway & Drive Storage Status */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Google Drive &amp; Gateway Desk
+                </h2>
                 <Button
-                  onClick={() => handleTabChange('feedback')}
-                  className="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-9 rounded-xl"
+                  onClick={() => router.push('/dashboard/google-drive')}
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs font-semibold text-indigo-600 hover:underline p-0 h-auto"
                 >
-                  Open Grievance Desk
+                  Drive Portal →
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
 
-            {/* Quick Action Channel: Surveys */}
-            <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-purple-600" />
-                  {isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਰਿਪੋਰਟਿੰਗ' : 'Institutional Surveys'}
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Annual infrastructure census, inspection forms & questionnaires.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="p-3 bg-purple-50/50 dark:bg-purple-950/20 rounded-xl border border-purple-100 dark:border-purple-900/40 text-xs text-purple-900 dark:text-purple-300">
-                  Collect structured data across classrooms, labs, and staff welfare.
+              <div className="space-y-3">
+                <div className="rounded-xl border border-slate-200 p-3.5 space-y-2 bg-gradient-to-r from-sky-50 to-indigo-50/40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900">Zero-Cost Google Drive Storage</span>
+                    <Badge className="bg-emerald-600 text-white text-[9px] font-bold">ACTIVE</Badge>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Saves expensive database server storage by routing mail attachments directly into Google Drive folders.
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      onClick={() => setAuthorizeGmailOpen(true)}
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs rounded-lg"
+                    >
+                      Connect Google Account
+                    </Button>
+                    <Button
+                      onClick={() => handleTabChange('email_attachments')}
+                      size="sm"
+                      className="h-7 text-xs rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white"
+                    >
+                      Open Attachments Desk
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  onClick={() => handleTabChange('surveys')}
-                  className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs h-9 rounded-xl"
-                >
-                  Manage Surveys & Forms
-                </Button>
-              </CardContent>
-            </Card>
+
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <button
+                    onClick={() => handleTabChange('feedback')}
+                    className="p-3 rounded-xl border border-slate-100 hover:border-sky-300 hover:bg-sky-50/40 transition text-left"
+                  >
+                    <span className="text-[10px] font-bold uppercase text-sky-700">Staff Feedback</span>
+                    <p className="text-lg font-bold text-slate-900">Grievance</p>
+                    <p className="text-[11px] text-slate-500">Confidential Desk</p>
+                  </button>
+                  <button
+                    onClick={() => handleTabChange('surveys')}
+                    className="p-3 rounded-xl border border-slate-100 hover:border-purple-300 hover:bg-purple-50/40 transition text-left"
+                  >
+                    <span className="text-[10px] font-bold uppercase text-purple-700">Surveys</span>
+                    <p className="text-lg font-bold text-slate-900">Compliance</p>
+                    <p className="text-[11px] text-slate-500">Campus Audits</p>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* TAB 3: FEEDBACK & GRIEVANCES */}
-      {activeTab === 'feedback' && (
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardContent className="p-4 sm:p-6">
-            <FeedbackGrievanceClient />
-          </CardContent>
-        </Card>
+      {/* TAB 1: INWARD (MAIL) */}
+      {activeTab === 'inward_mail' && (
+        <div className="space-y-4">
+          <GmailDakIntelligenceDesk initialDirection="INWARD" lockDirection={false} />
+        </div>
       )}
 
-      {/* TAB 4: SURVEYS & FORMS */}
+      {/* TAB 2: INWARD REGISTER */}
+      {activeTab === 'inward_register' && renderRegisterSection('Inward')}
+
+      {/* TAB 3: OUTWARD (SENT) */}
+      {activeTab === 'outward_mail' && (
+        <div className="space-y-4">
+          <GmailDakIntelligenceDesk initialDirection="OUTWARD" lockDirection={false} />
+        </div>
+      )}
+
+      {/* TAB 4: OUTWARD REGISTER */}
+      {activeTab === 'outward_register' && renderRegisterSection('Outward')}
+
+      {/* TAB 5: PERMISSIONS & DUTIES */}
+      {activeTab === 'permissions_duties' && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Official Permissions &amp; Staff Duty Orders
+              </h2>
+              <p className="text-xs text-slate-500">
+                Approve pending executive sanctions and fulfill statutory staff duty directives.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex gap-1.5 p-1 bg-slate-100 rounded-xl">
+                {(['All', 'Permission', 'Duty'] as const).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => setPdKindFilter(k)}
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                      pdKindFilter === k
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+              <Button
+                onClick={() => setCreateDispatchOpen(true)}
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-3.5 rounded-xl gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                Issue New Duty Order
+              </Button>
+            </div>
+          </div>
+
+          {/* Search & Filter Strip */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={dutySearch}
+                onChange={(e) => setDutySearch(e.target.value)}
+                placeholder="Search order #, subject, staff..."
+                className="pl-8 text-xs h-9 rounded-xl border-slate-200"
+              />
+            </div>
+            <Select value={dutyStatusFilter} onValueChange={setDutyStatusFilter}>
+              <SelectTrigger className="w-[130px] text-xs h-9 rounded-xl">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="Pending">Pending</SelectItem>
+                <SelectItem value="In Progress">In Progress</SelectItem>
+                <SelectItem value="Completed">Completed</SelectItem>
+                <SelectItem value="Returned">Returned</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button
+                onClick={() => setDutyScopeFilter('ALL')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                  dutyScopeFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                }`}
+              >
+                All Orders
+              </button>
+              <button
+                onClick={() => setDutyScopeFilter('MY_DUTIES')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                  dutyScopeFilter === 'MY_DUTIES' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                }`}
+              >
+                My Duties
+              </button>
+              <button
+                onClick={() => setDutyScopeFilter('PENDING')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
+                  dutyScopeFilter === 'PENDING' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                }`}
+              >
+                Pending
+              </button>
+            </div>
+          </div>
+
+          {/* Grid of Real Duties */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {filteredDuties.length === 0 ? (
+              <div className="col-span-2 py-8 text-center text-xs text-slate-500">
+                No active duty orders match the selected filters.
+              </div>
+            ) : (
+              filteredDuties.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-amber-400 transition"
+                >
+                  <div className="min-w-0 pr-3">
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="rounded px-2 py-0.5 font-semibold bg-amber-100 text-amber-800">
+                        Duty
+                      </span>
+                      <span className="font-mono text-slate-500">{item.dispatchNo}</span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold text-slate-900 truncate">{item.subject}</p>
+                    <p className="mt-0.5 text-xs text-slate-500 truncate">
+                      {item.dutyDepartment || item.hoDepartment || 'General'} • Assigned:{' '}
+                      {(item.dutyAssignedStaff || [item.assignedOfficerName || 'Officer']).join(', ')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      onClick={() => {
+                        setSelectedDutyDispatch(item);
+                        setHoDutyDialogOpen(true);
+                      }}
+                      size="sm"
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        item.dutyStatus === 'Completed'
+                          ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                      }`}
+                    >
+                      {item.dutyStatus || 'Action'}
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setSelectedPrintDispatch(item);
+                        setPrintSlipOpen(true);
+                      }}
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs text-slate-500 hover:text-slate-800 px-2"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 6: SURVEYS */}
       {activeTab === 'surveys' && (
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
+        <Card className="border-slate-200 bg-white shadow-sm rounded-2xl">
           <CardContent className="p-4 sm:p-6">
             <SurveysClient />
           </CardContent>
         </Card>
       )}
 
-      {/* TAB 5: PERMISSIONS & DUTY ORDERS MATRIX (USER'S EXPLICIT FOCUS) */}
-      {activeTab === 'permissions_duties' && (
-        <div className="space-y-6">
-          {/* Permission & Duty Command Card */}
-          <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-            <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-amber-500" />
-                    {isPunjabi ? 'ਅਧਿਕਾਰਤ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਅਤੇ ਸਟਾਫ਼ ਡਿਊਟੀਆਂ' : 'Official Permission Orders & Staff Duties'}
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    {isPunjabi
-                      ? 'ਨਵੇਂ ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼, ਦਫ਼ਤਰੀ ਹੁਕਮ, ਪ੍ਰੀਖਿਆ ਨਿਗਰਾਨੀ, ਕੈਂਪਸ ਸੁਰੱਖਿਆ ਅਤੇ ਵਿਸ਼ੇਸ਼ ਸੇਵਾ ਡਿਊਟੀਆਂ ਦਾ ਮੁਕੰਮਲ ਰਜਿਸਟਰ।'
-                      : 'Comprehensive register for statutory permission orders, examination invigilation, campus security duty, event seva, and administrative directives with proof submission.'}
-                  </CardDescription>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    onClick={() => setCreateDispatchOpen(true)}
-                    size="sm"
-                    className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-3.5 rounded-xl gap-2 shadow-sm"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    {isPunjabi ? 'ਨਵਾਂ ਆਦੇਸ਼ ਜਾਰੀ ਕਰੋ' : 'Issue New Duty Order'}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Filter Controls Bar */}
-              <div className="pt-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-64">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      value={dutySearch}
-                      onChange={(e) => setDutySearch(e.target.value)}
-                      placeholder={isPunjabi ? 'ਆਦੇਸ਼ ਨੰਬਰ, ਵਿਸ਼ਾ ਜਾਂ ਸਟਾਫ਼...' : 'Search order #, subject, staff...'}
-                      className="pl-8 text-xs h-9 rounded-xl border-slate-200 dark:border-slate-700"
-                    />
-                  </div>
-
-                  <Select value={dutyStatusFilter} onValueChange={setDutyStatusFilter}>
-                    <SelectTrigger className="w-[130px] text-xs h-9 rounded-xl">
-                      <SelectValue placeholder="Status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">All Statuses</SelectItem>
-                      <SelectItem value="Pending">Pending</SelectItem>
-                      <SelectItem value="In Progress">In Progress</SelectItem>
-                      <SelectItem value="Completed">Completed</SelectItem>
-                      <SelectItem value="Returned">Returned</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={dutyCategoryFilter} onValueChange={setDutyCategoryFilter}>
-                    <SelectTrigger className="w-[160px] text-xs h-9 rounded-xl">
-                      <SelectValue placeholder="Category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">All Categories</SelectItem>
-                      <SelectItem value="Administrative Directive">Administrative</SelectItem>
-                      <SelectItem value="Academic & Faculty">Academic & Exams</SelectItem>
-                      <SelectItem value="Routine Office Order">Routine Office Order</SelectItem>
-                      <SelectItem value="Financial / Audit">Financial / Audit</SelectItem>
-                      <SelectItem value="Circular / Memo">Circular / Memo</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Scope Filter Pills */}
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                  <button
-                    onClick={() => setDutyScopeFilter('ALL')}
-                    className={cn(
-                      'px-2.5 py-1 text-xs font-bold rounded-lg transition-all',
-                      dutyScopeFilter === 'ALL'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                        : 'text-slate-500 hover:text-slate-900'
-                    )}
-                  >
-                    {isPunjabi ? 'ਸਾਰੇ ਆਦੇਸ਼' : 'All Directives'}
-                  </button>
-                  <button
-                    onClick={() => setDutyScopeFilter('MY_DUTIES')}
-                    className={cn(
-                      'px-2.5 py-1 text-xs font-bold rounded-lg transition-all',
-                      dutyScopeFilter === 'MY_DUTIES'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                        : 'text-slate-500 hover:text-slate-900'
-                    )}
-                  >
-                    {isPunjabi ? 'ਮੇਰੀਆਂ ਡਿਊਟੀਆਂ' : 'My Duties'}
-                  </button>
-                  <button
-                    onClick={() => setDutyScopeFilter('PENDING')}
-                    className={cn(
-                      'px-2.5 py-1 text-xs font-bold rounded-lg transition-all',
-                      dutyScopeFilter === 'PENDING'
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                        : 'text-slate-500 hover:text-slate-900'
-                    )}
-                  >
-                    {isPunjabi ? 'ਬਕਾਇਆ' : 'Pending Only'}
-                  </button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-0">
-              {filteredDuties.length === 0 ? (
-                <div className="text-center py-12 space-y-3">
-                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-full w-12 h-12 mx-auto flex items-center justify-center text-slate-400">
-                    <ClipboardCheck className="w-6 h-6" />
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                    {isPunjabi ? 'ਕੋਈ ਆਦੇਸ਼ ਜਾਂ ਡਿਊਟੀ ਨਹੀਂ ਮਿਲੀ' : 'No Duty Orders Found'}
-                  </h4>
-                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                    {isPunjabi
-                      ? 'ਤੁਹਾਡੇ ਚੁਣੇ ਹੋਏ ਫਿਲਟਰ ਅਨੁਸਾਰ ਕੋਈ ਰਿਕਾਰਡ ਨਹੀਂ ਹੈ।'
-                      : 'No permission orders or staff duties match your active filter criteria.'}
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table className="w-full text-xs">
-                    <TableHeader className="bg-slate-50 dark:bg-slate-900/50">
-                      <TableRow>
-                        <TableHead className="w-32">{isPunjabi ? 'ਆਦੇਸ਼ / ਡਿਸਪੈਚ ਨੰ.' : 'Order / Dispatch #'}</TableHead>
-                        <TableHead>{isPunjabi ? 'ਵਿਸ਼ਾ ਅਤੇ ਵੇਰਵਾ' : 'Subject & Directives'}</TableHead>
-                        <TableHead className="w-40">{isPunjabi ? 'ਸ਼੍ਰੇਣੀ / ਵਿਭਾਗ' : 'Category / Dept'}</TableHead>
-                        <TableHead className="w-48">{isPunjabi ? 'ਅਲਾਟ ਸਟਾਫ਼' : 'Assigned Staff'}</TableHead>
-                        <TableHead className="w-28 text-center">{isPunjabi ? 'ਮਿਆਦ / ਮਿਤੀ' : 'Due Date'}</TableHead>
-                        <TableHead className="w-28 text-center">{isPunjabi ? 'ਸਥਿਤੀ' : 'Status'}</TableHead>
-                        <TableHead className="w-32 text-right">{isPunjabi ? 'ਕਾਰਵਾਈ' : 'Actions'}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredDuties.map((item) => (
-                        <TableRow key={item.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/30 transition-colors">
-                          <TableCell className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                            {item.dispatchNo}
-                          </TableCell>
-                          <TableCell className="space-y-1">
-                            <p className="font-bold text-slate-900 dark:text-slate-100">
-                              {item.subject}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground line-clamp-1">
-                              To: {item.recipient}
-                            </p>
-                          </TableCell>
-                          <TableCell className="space-y-0.5">
-                            <Badge variant="outline" className="text-[10px] font-semibold">
-                              {item.category}
-                            </Badge>
-                            <p className="text-[10px] text-muted-foreground">
-                              {item.dutyDepartment || item.hoDepartment || 'General'}
-                            </p>
-                          </TableCell>
-                          <TableCell>
-                            {(item.dutyAssignedStaff || item.assignedOfficerName) ? (
-                              <div className="space-y-0.5">
-                                {(item.dutyAssignedStaff || [item.assignedOfficerName as string]).map((staff: string, idx: number) => (
-                                  <div key={idx} className="flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300">
-                                    <UserCheck className="w-3 h-3 text-indigo-500 shrink-0" />
-                                    <span className="truncate">{staff}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400 italic">Unassigned</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {(item.dutyDueDate || item.dueDate) ? (
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                {item.dutyDueDate || item.dueDate}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Badge
-                              className={cn(
-                                'text-[10px] font-bold px-2 py-0.5',
-                                item.dutyStatus === 'Completed'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                  : item.dutyStatus === 'In Progress'
-                                  ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
-                                  : item.dutyStatus === 'Returned'
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                              )}
-                            >
-                              {item.dutyStatus || 'Pending'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right space-x-1">
-                            <Button
-                              onClick={() => {
-                                setSelectedDutyDispatch(item);
-                                setHoDutyDialogOpen(true);
-                              }}
-                              variant="outline"
-                              size="sm"
-                              className="h-7 text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-400 px-2 rounded-lg"
-                            >
-                              Action
-                            </Button>
-                            <Button
-                              onClick={() => {
-                                setSelectedPrintDispatch(item);
-                                setPrintSlipOpen(true);
-                              }}
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded-lg"
-                              title="Print Official Slip"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+      {/* TAB 7: FEEDBACK */}
+      {activeTab === 'feedback' && (
+        <Card className="border-slate-200 bg-white shadow-sm rounded-2xl">
+          <CardContent className="p-4 sm:p-6">
+            <FeedbackGrievanceClient />
+          </CardContent>
+        </Card>
       )}
 
-      {/* TAB: BROADCAST MESSAGING */}
-      {activeTab === 'messages' && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
-            <div>
-              <h2 className="text-sm font-black">SMS, Email & WhatsApp Broadcasts</h2>
-              <p className="text-xs text-muted-foreground">Compose institutional messages, manage templates and monitor the delivery queue.</p>
-            </div>
-            <Badge variant="outline">Branch communication</Badge>
-          </div>
+      {/* TAB 8: SMS & BROADCASTS */}
+      {activeTab === 'sms_broadcast' && (
+        <div className="space-y-4">
           <MessagingHub />
         </div>
       )}
 
-      {/* TAB 3: IN-APP EMAIL ATTACHMENT MANAGER & DIRECT DRIVE ARCHIVAL */}
+      {/* TAB 9: EMAIL ATTACHMENTS & DRIVE STORAGE */}
       {activeTab === 'email_attachments' && (
         <div className="space-y-4">
-          {/* ZERO-COST GOOGLE DRIVE STORAGE PROTOCOL CARD */}
-          <Card className="rounded-3xl border-indigo-200 dark:border-indigo-900 bg-gradient-to-r from-sky-50 via-indigo-50/40 to-white dark:from-slate-900 dark:to-slate-800 p-5 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-indigo-600 text-white rounded-2xl shadow-md shrink-0">
-                  <HardDrive className="h-6 w-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-black uppercase text-slate-900 dark:text-white tracking-tight">
-                      Zero-Cost Google Drive Storage Setup
-                    </h3>
-                    <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase">
-                      Saves Server Database Costs
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl mt-0.5 leading-relaxed">
-                    Branches, staff members, and students can use their own Google Drive / Gmail accounts. Heavy file attachments, circulars, fee proofs, and academic documents save directly to your own Google Drive — saving rupees in cloud database server storage while keeping files permanently accessible.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  onClick={() => router.push('/dashboard/google-drive')}
-                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm gap-1.5"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Open Drive Storage
-                </Button>
-                <Button
-                  onClick={() => setAuthorizeGmailOpen(true)}
-                  variant="outline"
-                  className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 font-bold text-xs h-9 px-3.5 rounded-xl gap-1.5"
-                >
-                  <CloudUpload className="h-3.5 w-3.5" />
-                  Connect Google ID
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <EmailAttachmentDesk
-            onComposeClick={() => setComposeEmailModalOpen(true)}
-          />
+          <EmailAttachmentDesk onComposeClick={() => setComposeEmailModalOpen(true)} />
         </div>
       )}
 
-      {/* Gmail settings, mail, banking and Dak share one slide. */}
+      {/* TAB 10: EMAIL INTEGRATION SLIDE */}
       {activeTab === 'email_integration' && (
-        <EmailIntegrationSlide initialSection={tabParam === 'gmail_inbox' ? 'inbox' : emailInitialSection} openComposeOnMount={openComposeOnMount} onComposeRequestHandled={clearComposeRequest} />
+        <EmailIntegrationSlide />
       )}
 
-      {/* TAB: INWARD DAK WITH ATTACHMENTS & REGISTER */}
-      {activeTab === 'inward_dak' && (
-        <div className="space-y-4">
-          <GmailDakIntelligenceDesk initialDirection="INWARD" lockDirection={false} />
-        </div>
-      )}
-
-      {/* TAB: OUTWARD DAK WITH ATTACHMENTS & REGISTER */}
-      {activeTab === 'outward_dak' && (
-        <div className="space-y-4">
-          <GmailDakIntelligenceDesk initialDirection="OUTWARD" lockDirection={false} />
-        </div>
-      )}
-
-      {/* TAB 8: COMMUNICATION & DISPATCH REPORTS */}
+      {/* TAB 11: REPORTS HUB */}
       {activeTab === 'reports' && (
         <CommunicationReportsHub
-          dispatchLetters={dispatchLetters || []}
-          receiptLetters={receiptLetters || []}
+          dispatchLetters={dispatchLetters}
+          receiptLetters={receiptLetters}
           duties={activeDuties}
         />
       )}
 
-      {/* TAB 9: CATEGORIZED ARCHIVED EMAILS */}
+      {/* TAB 12: ARCHIVED EMAILS */}
       {activeTab === 'archived_emails' && (
-        <ArchivedEmailsHub
-          onComposeClick={() => setComposeEmailModalOpen(true)}
-        />
+        <ArchivedEmailsHub onComposeClick={() => setComposeEmailModalOpen(true)} />
       )}
 
-      {/* 5. MODALS & DIALOGS */}
-      {/* 1. Outward Dispatch Dialog */}
+      {/* ================================================================
+          4. MODALS & DIALOGS
+         ================================================================ */}
       <CreateOutwardDispatchDialog
         open={createDispatchOpen}
         onOpenChange={setCreateDispatchOpen}
       />
 
-      {/* 2. Standardized Institutional Compose Email Dialog */}
       <ComposeEmailDialog
         open={composeEmailModalOpen}
         onOpenChange={setComposeEmailModalOpen}
       />
 
-      {/* 2. Head Office Duty Action Dialog */}
       {selectedDutyDispatch && (
         <HoDutyActionDialog
           open={hoDutyDialogOpen}
@@ -1361,7 +1147,6 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         />
       )}
 
-      {/* 3. Printable Slip Dialog */}
       {selectedPrintDispatch && (
         <DispatchPrintSlip
           open={printSlipOpen}
@@ -1373,7 +1158,6 @@ export function CommunicationHub({ defaultInitialTab = 'overview' }: Communicati
         />
       )}
 
-      {/* 4. Google Drive & Gmail Authorization Dialog */}
       <AuthorizeGmailDialog
         open={authorizeGmailOpen}
         onOpenChange={setAuthorizeGmailOpen}
