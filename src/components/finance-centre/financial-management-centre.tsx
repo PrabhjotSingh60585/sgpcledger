@@ -1575,24 +1575,14 @@ export function FinancialManagementCentre() {
             })}
           </div>
 
-          {/* Quick Sub-Views Shortcuts: Toolkit, Exceptions, Event Log */}
+          {/* Quick Sub-Views Shortcuts: Exceptions & Event Log */}
           <div className="flex items-center gap-1 shrink-0 border-l border-slate-200 pl-2">
-            <button
-              onClick={() => setCentreViewMode('toolkit')}
-              title="Cross-Slide Operations Toolkit"
-              className={cn(
-                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
-                centreViewMode === 'toolkit' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
-              )}
-            >
-              <Zap className="h-3 w-3 text-indigo-500" /> Toolkit
-            </button>
             <button
               onClick={() => setCentreViewMode('exceptions')}
               title="Exception & Quarantine Desk"
               className={cn(
                 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
-                centreViewMode === 'exceptions' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+                centreViewMode === 'exceptions' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/70'
               )}
             >
               <AlertOctagon className="h-3 w-3 text-rose-500" /> Exceptions
@@ -1602,7 +1592,7 @@ export function FinancialManagementCentre() {
               title="Audit Event Log"
               className={cn(
                 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
-                centreViewMode === 'event_log' ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+                centreViewMode === 'event_log' ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/70'
               )}
             >
               <Cpu className="h-3 w-3 text-purple-500" /> Event Log
