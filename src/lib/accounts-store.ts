@@ -5,382 +5,7 @@ import { AccountHead, JournalVoucher, DayBookEntry, ArchivedDayBookEntry, EventP
 // ==========================================
 // DEFAULT CHART OF ACCOUNTS (SGPC INSTITUTIONAL) - HEADS ONLY, ALL BALANCES ZEROED
 // ==========================================
-export const DEFAULT_ACCOUNTS: AccountHead[] = [
-  // --- ASSETS ---
-  {
-    id: 'acc-1010',
-    code: '1010',
-    name: 'Cash in Hand (General Golak & Counter)',
-    punjabiName: 'ਰੋਕੜ ਰਕਮ (ਗੋਲਕ ਅਤੇ ਕਾਊਂਟਰ)',
-    category: 'Asset',
-    subCategory: 'Current Assets - Cash',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Main institution counter cash and daily golak collection balance',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1020',
-    code: '1020',
-    name: 'State Bank of India (Treasury A/c 30129)',
-    punjabiName: 'ਸਟੇਟ ਬੈਂਕ ਆਫ਼ ਇੰਡੀਆ (ਮੁੱਖ ਖ਼ਜ਼ਾਨਾ)',
-    category: 'Asset',
-    subCategory: 'Bank Accounts',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Central operational bank account for salaries and vendor disbursements',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1030',
-    code: '1030',
-    name: 'Punjab National Bank (Development Fund 8812)',
-    punjabiName: 'ਪੰਜਾਬ ਨੈਸ਼ਨਲ ਬੈਂਕ (ਵਿਕਾਸ ਫ਼ੰਡ)',
-    category: 'Asset',
-    subCategory: 'Bank Accounts',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Dedicated account for infrastructure building and renovations',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1040',
-    code: '1040',
-    name: 'HDFC Bank (Fee Collection 4099)',
-    punjabiName: 'ਐਚ.ਡੀ.ਐਫ.ਸੀ ਬੈਂਕ (ਫੀਸ ਕਲੈਕਸ਼ਨ)',
-    category: 'Asset',
-    subCategory: 'Bank Accounts',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Student academic fee, hostel dues, and digital POS counter collection',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1050',
-    code: '1050',
-    name: 'Staff Salary & Tour Advances Receivable',
-    punjabiName: 'ਸਟਾਫ਼ ਪੇਸ਼ਗੀ ਰਕਮ (ਐਡਵਾਂਸ)',
-    category: 'Asset',
-    subCategory: 'Loans & Advances',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Unsettled advances sanctioned to staff and faculty members',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1110',
-    code: '1110',
-    name: 'Gurdwara Sahib & Institutional Buildings',
-    punjabiName: 'ਇਮਾਰਤ ਗੁਰਦੁਆਰਾ ਸਾਹਿਬ ਅਤੇ ਸੰਸਥਾ',
-    category: 'Asset',
-    subCategory: 'Fixed Assets',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Permanent institutional buildings, halls, and sarai rooms',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1120',
-    code: '1120',
-    name: 'Fleet & Institutional Vehicles',
-    punjabiName: 'ਵਾਹਨ ਅਤੇ ਬੱਸਾਂ',
-    category: 'Asset',
-    subCategory: 'Fixed Assets',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'School buses, emergency ambulance, and official staff transport vehicles',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1130',
-    code: '1130',
-    name: 'Langar Rasoi Utensils & Machinery',
-    punjabiName: 'ਲੰਗਰ ਰਸੋਈ ਮਸ਼ੀਨਰੀ ਅਤੇ ਭਾਂਡੇ',
-    category: 'Asset',
-    subCategory: 'Fixed Assets',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Heavy roti maker, dough kneaders, steam boilers, and steel utensils',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-1140',
-    code: '1140',
-    name: 'IT Infrastructure & Biometric Terminals',
-    punjabiName: 'ਕੰਪਿਊਟਰ ਅਤੇ ਬਾਇਓਮੈਟ੍ਰਿਕ ਮਸ਼ੀਨਾਂ',
-    category: 'Asset',
-    subCategory: 'Fixed Assets',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Server room hardware, Realtime biometric devices, and computer labs',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-
-  // --- LIABILITIES ---
-  {
-    id: 'acc-2010',
-    code: '2010',
-    name: 'Sundry Creditors (Approved Vendor Bills)',
-    punjabiName: 'ਲੈਣਦਾਰ (ਸਪਲਾਇਰ ਅਤੇ ਵੈਂਡਰ)',
-    category: 'Liability',
-    subCategory: 'Current Liabilities',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Pending payments to store suppliers, stationery, and dairy contractors',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-2020',
-    code: '2020',
-    name: 'Security Deposits & Retainers',
-    punjabiName: 'ਸੁਰੱਖਿਆ ਡਿਪਾਜ਼ਿਟ (ਸਕਿਓਰਟੀ)',
-    category: 'Liability',
-    subCategory: 'Current Liabilities',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Refundable security collected from contractors, tenants, and hostelers',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-2030',
-    code: '2030',
-    name: 'EPF & ESI Statutory Deductions Payable',
-    punjabiName: 'ਈ.ਪੀ.ਐਫ ਅਤੇ ਈ.ਐਸ.ਆਈ ਕਟੌਤੀ',
-    category: 'Liability',
-    subCategory: 'Statutory Liabilities',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Employees Provident Fund and Health Insurance to be deposited with Govt',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-2040',
-    code: '2040',
-    name: 'SGPC Central Board Remittance Reserve',
-    punjabiName: 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਕੇਂਦਰੀ ਦਫ਼ਤਰ ਰਕਮ',
-    category: 'Liability',
-    subCategory: 'Central Reserves',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Percentage dues allocated for Central Dharam Parchar & Education Board',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-2050',
-    code: '2050',
-    name: 'Salary Payable / Held Salary Liability',
-    punjabiName: 'ਬਕਾਇਆ ਤਨਖਾਹ / ਰੋਕੀ ਗਈ ਤਨਖਾਹ ਦੇਣਦਾਰੀ',
-    category: 'Liability',
-    subCategory: 'Current Liabilities',
-    accountGroup: 'Salary Payable',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Outstanding salary payable and undisbursed staff salaries held due to bank fund limits or verification',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-
-  // --- INCOME / REVENUE ---
-  {
-    id: 'acc-3010',
-    code: '3010',
-    name: 'Golak & Gurdwara Offerings (ਗੋਲਕ ਭੇਟਾ)',
-    punjabiName: 'ਗੋਲਕ ਅਤੇ ਚੜ੍ਹਾਵਾ ਭੇਟਾ',
-    category: 'Income',
-    subCategory: 'Direct Religious Income',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Public offerings from main darbar hall, deori, and counters',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-3020',
-    code: '3020',
-    name: 'Akhand Path & Ardas Bheta Bookings',
-    punjabiName: 'ਅਖੰਡ ਪਾਠ ਅਤੇ ਅਰਦਾਸ ਬੁਕਿੰਗ',
-    category: 'Income',
-    subCategory: 'Religious Sewa Income',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Devotee bookings for Sri Akhand Path Sahib, Sehaj Path, and special Ardas',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-3030',
-    code: '3030',
-    name: 'Tuition & College Admission Fees',
-    punjabiName: 'ਵਿਦਿਆਰਥੀ ਟਿਊਸ਼ਨ ਅਤੇ ਦਾਖ਼ਲਾ ਫ਼ੀਸ',
-    category: 'Income',
-    subCategory: 'Educational Income',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Semester fees, lab charges, library, and examination fees collected',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-3040',
-    code: '3040',
-    name: 'Special Endowment & Trust Grants',
-    punjabiName: 'ਵਿਸ਼ੇਸ਼ ਟਰੱਸਟ ਅਤੇ ਸਰਕਾਰੀ ਗ੍ਰਾਂਟ',
-    category: 'Income',
-    subCategory: 'Grants & Endowments',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Sanctioned grants from SGPC Trust, UGC, and memorial trusts',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-3050',
-    code: '3050',
-    name: 'Sarai & Room Sewa Bheta',
-    punjabiName: 'ਸਰਾਏ ਅਤੇ ਕਮਰਾ ਸੇਵਾ ਭੇਟਾ',
-    category: 'Income',
-    subCategory: 'Accommodation Services',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Maintenance contributions from Yatri Sarai rooms and guest houses',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-
-  // --- EXPENSES ---
-  {
-    id: 'acc-4010',
-    code: '4010',
-    name: 'Staff Payroll, Salaries & Gratuity',
-    punjabiName: 'ਸਟਾਫ਼ ਅਤੇ ਅਧਿਆਪਕ ਤਨਖ਼ਾਹਾਂ',
-    category: 'Expense',
-    subCategory: 'Personnel Expenses',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Monthly salaries, DA, contract honorariums, and employee benefits',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-4020',
-    code: '4020',
-    name: 'Guru Ka Langar Ration & Provisions',
-    punjabiName: 'ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ',
-    category: 'Expense',
-    subCategory: 'Langar Rasoi',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Wheat flour, pulses, desi ghee, sugar, vegetables, and milk for 24/7 langar',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-4030',
-    code: '4030',
-    name: 'Electricity, Water & Generator Diesel',
-    punjabiName: 'ਬਿਜਲੀ, ਪਾਣੀ ਅਤੇ ਡੀਜ਼ਲ ਖ਼ਰਚ',
-    category: 'Expense',
-    subCategory: 'Utilities & Power',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'PSPCL electricity bills, tube-well maintenance, and backup generator fuel',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-4040',
-    code: '4040',
-    name: 'Gurpurab & Religious Samagam Expenses',
-    punjabiName: 'ਗੁਰਪੁਰਬ ਸਮਾਗਮ ਅਤੇ ਨਗਰ ਕੀਰਤਨ',
-    category: 'Expense',
-    subCategory: 'Religious Activities',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Flower decoration, sound system hiring, tenting, and Ragi Jatha honorariums',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-4050',
-    code: '4050',
-    name: 'Building Repair, White-wash & Maintenance',
-    punjabiName: 'ਇਮਾਰਤ ਰਿਪੇਅਰ ਅਤੇ ਸਫ਼ੈਦੀ',
-    category: 'Expense',
-    subCategory: 'Repairs & Maintenance',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Masonry, sanitary fittings, marble polishing, and electrical servicing',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-  {
-    id: 'acc-4060',
-    code: '4060',
-    name: 'Office Stationery, Software & Audit Fees',
-    punjabiName: 'ਦਫ਼ਤਰੀ ਸਟੇਸ਼ਨਰੀ ਅਤੇ ਆਡਿਟ ਫ਼ੀਸ',
-    category: 'Expense',
-    subCategory: 'Administrative',
-    openingBalance: 0,
-    balanceType: 'Dr',
-    currentBalance: 0,
-    description: 'Paper registers, receipt books, computer printer toner, and audit expenses',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-
-  // --- EQUITY & CAPITAL ---
-  {
-    id: 'acc-5010',
-    code: '5010',
-    name: 'Institutional Capital & Corpus Endowment Fund',
-    punjabiName: 'ਸੰਸਥਾਗਤ ਪੂੰਜੀ ਅਤੇ ਐਂਡੋਮੈਂਟ ਫ਼ੰਡ',
-    category: 'Equity',
-    subCategory: 'Corpus Fund',
-    openingBalance: 0,
-    balanceType: 'Cr',
-    currentBalance: 0,
-    description: 'Accumulated permanent capital and fixed endowment reserve of the institution',
-    isActive: true,
-    createdAt: '2026-04-01',
-  },
-];
+export const DEFAULT_ACCOUNTS: AccountHead[] = [];
 
 // ==========================================
 // JOURNAL VOUCHERS (EMPTY BY DEFAULT - NO DEMO DATA)
@@ -473,8 +98,59 @@ function zeroLegacyDemoBalances<T extends { id: string; openingBalance?: number;
   });
 }
 
+// Built-in illustrative SGPC ledger heads from older releases are not real institution data.
+// Remove only untouched, zero-balance seed rows; preserve user-edited and Tally-linked accounts.
+const LEGACY_DEMO_ACCOUNT_NAMES = new Map<string, string>([
+  ['acc-1010', "Cash in Hand (General Golak & Counter)"],
+  ['acc-1020', "State Bank of India (Treasury A/c 30129)"],
+  ['acc-1030', "Punjab National Bank (Development Fund 8812)"],
+  ['acc-1040', "HDFC Bank (Fee Collection 4099)"],
+  ['acc-1050', "Staff Salary & Tour Advances Receivable"],
+  ['acc-1110', "Gurdwara Sahib & Institutional Buildings"],
+  ['acc-1120', "Fleet & Institutional Vehicles"],
+  ['acc-1130', "Langar Rasoi Utensils & Machinery"],
+  ['acc-1140', "IT Infrastructure & Biometric Terminals"],
+  ['acc-2010', "Sundry Creditors (Approved Vendor Bills)"],
+  ['acc-2020', "Security Deposits & Retainers"],
+  ['acc-2030', "EPF & ESI Statutory Deductions Payable"],
+  ['acc-2040', "SGPC Central Board Remittance Reserve"],
+  ['acc-2050', "Salary Payable / Held Salary Liability"],
+  ['acc-3010', "Golak & Gurdwara Offerings (ਗੋਲਕ ਭੇਟਾ)"],
+  ['acc-3020', "Akhand Path & Ardas Bheta Bookings"],
+  ['acc-3030', "Tuition & College Admission Fees"],
+  ['acc-3040', "Special Endowment & Trust Grants"],
+  ['acc-3050', "Sarai & Room Sewa Bheta"],
+  ['acc-4010', "Staff Payroll, Salaries & Gratuity"],
+  ['acc-4020', "Guru Ka Langar Ration & Provisions"],
+  ['acc-4030', "Electricity, Water & Generator Diesel"],
+  ['acc-4040', "Gurpurab & Religious Samagam Expenses"],
+  ['acc-4050', "Building Repair, White-wash & Maintenance"],
+  ['acc-4060', "Office Stationery, Software & Audit Fees"],
+  ['acc-5010', "Institutional Capital & Corpus Endowment Fund"],
+]);
+
+function withoutLegacyDemoAccounts(accounts: AccountHead[]): AccountHead[] {
+  return accounts.filter((account) => {
+    const expectedName = LEGACY_DEMO_ACCOUNT_NAMES.get(account.id);
+    if (!expectedName || account.name !== expectedName) return true;
+    const hasExternalIdentity = Boolean(
+      (account as any).tallyLedgerName ||
+      (account as any).tallyLedgerId ||
+      (account as any).externalLedgerId ||
+      (account as any).bankDetailId ||
+      (account as any).bankAccountNumber
+    );
+    const isUntouchedSeed = account.createdAt === '2026-04-01' &&
+      Number(account.openingBalance || 0) === 0 &&
+      Number(account.currentBalance || 0) === 0 &&
+      !(account.auditHistory?.length) &&
+      !hasExternalIdentity;
+    return !isUntouchedSeed;
+  });
+}
+
 export function getStoredAccounts(): AccountHead[] {
-  if (typeof window === 'undefined') return DEFAULT_ACCOUNTS;
+  if (typeof window === 'undefined') return [];
   try {
     const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
     if (data) {
@@ -482,13 +158,13 @@ export function getStoredAccounts(): AccountHead[] {
       if (Array.isArray(parsed)) {
         // An explicitly saved empty array means the user cleared the chart; do not reseed defaults.
         // Zero exact legacy demo balance pairs (user-edited values untouched).
-        return zeroLegacyDemoBalances<AccountHead>(parsed);
+        return withoutLegacyDemoAccounts(zeroLegacyDemoBalances<AccountHead>(parsed));
       }
     }
   } catch (err) {
     console.error('Error reading stored accounts', err);
   }
-  return DEFAULT_ACCOUNTS;
+  return [];
 }
 
 /** Returns only explicitly saved chart accounts, excluding built-in demo/default ledgers. */
@@ -498,7 +174,7 @@ export function getPersistedAccounts(): AccountHead[] {
     const data = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
     if (!data) return [];
     const parsed = JSON.parse(data);
-    return Array.isArray(parsed) ? zeroLegacyDemoBalances<AccountHead>(parsed) : [];
+    return Array.isArray(parsed) ? withoutLegacyDemoAccounts(zeroLegacyDemoBalances<AccountHead>(parsed)) : [];
   } catch (err) {
     console.error('Error reading persisted chart accounts', err);
     return [];
