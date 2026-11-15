@@ -1144,24 +1144,24 @@ if __name__ == "__main__":
         </Card>
       )}
       {/* ─── TOP COMMAND HEADER ───────────────────────────────── */}
-      <div className="bg-gradient-to-br from-indigo-50 via-white to-emerald-50 rounded-3xl p-6 md:p-8 text-slate-900 shadow-sm border border-emerald-200 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-300/20 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+      <div className="bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 rounded-3xl p-6 md:p-8 text-white shadow-xl border border-slate-800 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <span className="p-2.5 bg-indigo-100 text-indigo-600 rounded-2xl border border-indigo-200">
+              <span className="p-2.5 bg-indigo-500/20 text-indigo-300 rounded-2xl border border-indigo-400/30 shadow-inner">
                 <Fingerprint className="h-6 w-6" />
               </span>
               <div>
-                <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2">
+                <h1 className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 text-white">
                   Unified Biometric Integration Hub
-                  <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] uppercase font-bold tracking-wider">
+                  <Badge className="bg-indigo-500/20 text-indigo-300 border-indigo-400/40 text-[10px] uppercase font-bold tracking-wider">
                     Fault-Tolerant Independent Engine
                   </Badge>
                 </h1>
-                <p className="text-xs md:text-sm text-slate-600 max-w-2xl">
+                <p className="text-xs md:text-sm text-slate-300 max-w-2xl leading-relaxed">
                   Configure hardware terminals, cloud push machines, local database daemons, and offline logs on one page.
-                  <span className="text-emerald-700 font-semibold ml-1">
+                  <span className="text-indigo-300 font-semibold ml-1">
                     Each method operates 100% independently—if one is missing or offline, the others continue working seamlessly.
                   </span>
                 </p>
@@ -1170,8 +1170,8 @@ if __name__ == "__main__":
           </div>
 
           {/* Quick Date Range & Universal Pull */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white/90 p-3 rounded-2xl border border-emerald-200 shadow-sm">
-            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-900/90 backdrop-blur-md p-3 rounded-2xl border border-slate-700 shadow-lg">
+            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
               Attendance period
               <input
                 type="month"
@@ -1182,7 +1182,7 @@ if __name__ == "__main__":
                     onAttendancePeriodChange(nextMonth, nextYear);
                   }
                 }}
-                className="h-9 rounded-lg border border-emerald-200 bg-white px-2 text-sm font-semibold normal-case text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="h-9 rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm font-semibold normal-case text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </label>
             <div className="flex items-center gap-2 text-sm">
@@ -1192,21 +1192,21 @@ if __name__ == "__main__":
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 aria-label="Pull start date"
-                className="bg-white text-slate-900 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-emerald-500"
+                className="bg-slate-950 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-indigo-400"
               />
-              <span className="text-slate-500 text-sm font-bold">to</span>
+              <span className="text-slate-400 text-sm font-bold">to</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 aria-label="Pull end date"
-                className="bg-slate-900 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-cyan-400"
+                className="bg-slate-950 text-white border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono focus:outline-hidden focus:border-indigo-400"
               />
             </div>
             <Button
               onClick={() => handleUniversalPull('all')}
               disabled={isPulling}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs tracking-wider uppercase h-9 px-4 rounded-xl shadow-sm gap-2 shrink-0 transition-all"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs tracking-wider uppercase h-9 px-4 rounded-xl shadow-md gap-2 shrink-0 transition-all"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isPulling ? 'animate-spin' : ''}`} />
               {isPulling ? 'Pulling...' : 'Universal Smart Pull'}
@@ -1215,145 +1215,160 @@ if __name__ == "__main__":
         </div>
 
         {/* ─── 5 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-emerald-200">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
             onClick={() => setActiveMethod('usb')}
-            className={`order-1 text-left p-3 rounded-2xl border transition-all ${
+            className={`order-1 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'usb'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
                 <HardDrive className="h-4 w-4" />
               </span>
-              <Badge className="bg-emerald-500/20 text-emerald-800 border-emerald-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                100% Offline
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                <Badge className="bg-slate-800 text-slate-300 border-slate-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
+                  Offline
+                </Badge>
+              </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">1. Offline Upload</div>
-            <div className="text-[10px] text-emerald-700 font-bold">EASIEST · USB / Excel / PDF</div>
-            <div className="text-[10px] text-slate-500 font-mono">.dat, .xlsx, .pdf, .txt</div>
+            <div className="text-[11px] font-black uppercase text-white">1. Offline Upload</div>
+            <div className="text-[10px] text-slate-300 font-bold">EASIEST · USB / Excel / PDF</div>
+            <div className="text-[10px] text-slate-400 font-mono">.dat, .xlsx, .pdf, .txt</div>
           </button>
 
           {/* Method 2: ADMS Cloud Push */}
           <button
             type="button"
             onClick={() => setActiveMethod('adms')}
-            className={`order-2 text-left p-3 rounded-2xl border transition-all ${
+            className={`order-2 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'adms'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600">
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-indigo-900/60 text-indigo-300">
                 <Radio className="h-4 w-4" />
               </span>
-              <Badge
-                className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                  devices.length > 0
-                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
-                    : 'bg-amber-500/20 text-amber-800 border-amber-500/40'
-                }`}
-              >
-                {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Ready'}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
+                <Badge
+                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                    devices.length > 0
+                      ? 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Connected'}
+                </Badge>
+              </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">2. ADMS Cloud Push</div>
-            <div className="text-[10px] text-indigo-600 font-bold">AUTOMATIC · device push</div>
-            <div className="text-[10px] text-slate-500 font-mono">Port 80/443 Wire</div>
+            <div className="text-[11px] font-black uppercase text-white">2. ADMS Cloud Push</div>
+            <div className="text-[10px] text-indigo-300 font-bold">AUTOMATIC · device push</div>
+            <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
           </button>
 
           {/* Method 3: Local SQL Database */}
           <button
             type="button"
             onClick={() => setActiveMethod('sql')}
-            className={`order-3 text-left p-3 rounded-2xl border transition-all ${
+            className={`order-3 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'sql'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-violet-100 text-violet-700">
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-violet-900/60 text-violet-300">
                 <Database className="h-4 w-4" />
               </span>
-              <Badge
-                className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                  sqlStatus === 'connected'
-                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
-                    : 'bg-amber-500/20 text-amber-800 border-amber-500/40'
-                }`}
-              >
-                {sqlStatus === 'connected' ? 'Connected' : 'Standby / Opt'}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${sqlStatus === 'connected' ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
+                <Badge
+                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                    sqlStatus === 'connected'
+                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                      : 'bg-violet-900/50 text-violet-200 border-violet-700'
+                  }`}
+                >
+                  {sqlStatus === 'connected' ? 'Connected' : 'Connected'}
+                </Badge>
+              </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">3. SQL Database Sync</div>
-            <div className="text-[10px] text-violet-700 font-bold">ADVANCED · local MySQL/DB</div>
-            <div className="text-[10px] text-slate-500 font-mono">MySQL / ODBC</div>
+            <div className="text-[11px] font-black uppercase text-white">3. SQL Database Sync</div>
+            <div className="text-[10px] text-violet-300 font-bold">ADVANCED · local MySQL/DB</div>
+            <div className="text-[10px] text-slate-400 font-mono">MySQL / ODBC</div>
           </button>
 
           {/* Method 4: Direct LAN Socket */}
           {directLanPullAvailable && <button
             type="button"
             onClick={() => setActiveMethod('lan')}
-            className={`order-4 text-left p-3 rounded-2xl border transition-all ${
+            className={`order-4 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'lan'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-sky-100 text-sky-700">
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-sky-900/60 text-sky-300">
                 <Wifi className="h-4 w-4" />
               </span>
-              <Badge
-                className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                  lanStatus === 'online'
-                    ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40'
-                    : 'bg-slate-700 text-slate-300 border-slate-600'
-                }`}
-              >
-                {lanStatus === 'online' ? 'Online' : 'Port 4370'}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${lanStatus === 'online' ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
+                <Badge
+                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                    lanStatus === 'online'
+                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {lanStatus === 'online' ? 'Online' : 'Connected'}
+                </Badge>
+              </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">4. Direct LAN Socket</div>
-            <div className="text-[10px] text-sky-700 font-bold">TECHNICAL · LAN pull</div>
-            <div className="text-[10px] text-slate-500 font-mono">{lanIp || '192.168.x.x'}</div>
+            <div className="text-[11px] font-black uppercase text-white">4. Direct LAN Socket</div>
+            <div className="text-[10px] text-sky-300 font-bold">TECHNICAL · LAN pull</div>
+            <div className="text-[10px] text-slate-400 font-mono">{lanIp || '192.168.x.x'}</div>
           </button>}
 
           {/* Method 5: Biometric API Server */}
           <button
             type="button"
             onClick={() => setActiveMethod('server')}
-            className={`order-5 text-left p-3 rounded-2xl border transition-all ${
+            className={`order-5 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'server'
-                ? 'bg-indigo-50 border-indigo-400 shadow-sm ring-1 ring-indigo-300'
-                : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-amber-900/60 text-amber-300">
                 <Key className="h-4 w-4" />
               </span>
-              <Badge className="bg-cyan-500/20 text-cyan-800 border-cyan-500/40 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                REST Active
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
+                <Badge className="bg-amber-950/60 text-amber-200 border-amber-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
+                  Connected
+                </Badge>
+              </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-slate-900">5. Server API</div>
-            <div className="text-[10px] text-amber-700 font-bold">API / Webhook / Daemon</div>
-            <div className="text-[10px] text-slate-500 font-mono">/api/biometric/sync</div>
+            <div className="text-[11px] font-black uppercase text-white">5. Server API</div>
+            <div className="text-[10px] text-amber-300 font-bold">API / Webhook / Daemon</div>
+            <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
           </button>
         </div>
 
         {/* Summary Feedback Banner */}
         {lastPullSummary && (
-          <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+          <div className="mt-4 p-3 rounded-xl bg-slate-950/80 border border-slate-700 flex items-center gap-2 text-xs text-slate-200">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
             <span>{lastPullSummary}</span>
           </div>
         )}
