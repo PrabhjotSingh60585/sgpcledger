@@ -1248,11 +1248,12 @@ ${bodyData}
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book, Cash, JV, Masters)</SelectItem>
+                            <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book, Cash, JV, Masters, Fixed Assets)</SelectItem>
                             <SelectItem value="DAY_BOOK">📗 Day Book & Cash Book Register</SelectItem>
                             <SelectItem value="CASH_BOOK">💵 Cash Book Only</SelectItem>
                             <SelectItem value="JOURNAL_VOUCHERS">⚖️ Journal Vouchers (Double Entry)</SelectItem>
                             <SelectItem value="CHART_OF_ACCOUNTS">🏛️ Chart of Accounts Masters</SelectItem>
+                            <SelectItem value="FIXED_ASSETS">🏢 Fixed Assets & Inventory Registry</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>

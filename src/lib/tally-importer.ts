@@ -17,7 +17,8 @@ export type TallyTargetModule =
   | 'DAY_BOOK'
   | 'CASH_BOOK'
   | 'JOURNAL_VOUCHERS'
-  | 'CHART_OF_ACCOUNTS';
+  | 'CHART_OF_ACCOUNTS'
+  | 'FIXED_ASSETS';
 
 export interface TallyBinaryMetadata {
   companyName?: string;
@@ -1555,7 +1556,7 @@ export async function commitTallyImportBatch({
   currentBranchId?: string;
   currentUserName?: string;
   importMode?: 'HISTORICAL_TRANSACTIONS' | 'OPENING_BALANCES_ONLY' | 'BOTH';
-  targetModules?: ('ALL_MODULES' | 'DAY_BOOK' | 'CASH_BOOK' | 'JOURNAL_VOUCHERS' | 'CHART_OF_ACCOUNTS')[];
+  targetModules?: TallyTargetModule[];
   replaceDefaultChartOfAccounts?: boolean;
 }): Promise<{
   success: boolean;
@@ -2104,8 +2105,27 @@ export async function commitTallyImportBatch({
     if (m === 'CASH_BOOK') return 'Cash Book';
     if (m === 'JOURNAL_VOUCHERS') return 'Journal Vouchers';
     if (m === 'CHART_OF_ACCOUNTS') return 'Chart of Accounts';
+    if (m === 'FIXED_ASSETS') return 'Fixed Assets & Inventory';
     return m;
   });
+
+  // Automatically sync Fixed Assets to Inventory Management
+  let fixedAssetsSyncMessage = '';
+  try {
+    const { syncFixedAssetsFromTallyImport } = await import('@/lib/fixed-assets-sync');
+    const assetSyncResult = await syncFixedAssetsFromTallyImport({
+      ledgers,
+      vouchers,
+      branchId: currentBranchId,
+      userId: currentUserName,
+      companyName,
+    });
+    if (assetSyncResult.createdAssetsCount > 0 || assetSyncResult.updatedAssetsCount > 0) {
+      fixedAssetsSyncMessage = ` Synchronized ${assetSyncResult.createdAssetsCount + assetSyncResult.updatedAssetsCount} fixed assets to Inventory Management.`;
+    }
+  } catch (assetErr) {
+    console.warn('[Tally Importer] Fixed assets inventory sync note:', assetErr);
+  }
 
   const newBatch: TallyImportBatch = {
     id: batchId,
@@ -2132,9 +2152,9 @@ export async function commitTallyImportBatch({
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
   saveStoredTallyCompanyName(companyName);
 
-  const successMessage = isMasterOnly
+  const successMessage = (isMasterOnly
     ? ('Master data batch ' + batchId + ' committed successfully. Created ' + createdAccountIds.length + ' new Chart of Accounts heads and linked ' + ledgers.length + ' Tally ledgers.')
-    : ('Batch ' + batchId + ' posted to ' + targetModulesDisplay.join(', ') + ': ' + newDayBookEntries.length + ' Day Book rows, ' + postedCashCount + ' Cash Book transactions, and ' + newJVs.length + ' balanced Journal Vouchers across ' + (detectedYears.length || 1) + ' financial years.');
+    : ('Batch ' + batchId + ' posted to ' + targetModulesDisplay.join(', ') + ': ' + newDayBookEntries.length + ' Day Book rows, ' + postedCashCount + ' Cash Book transactions, and ' + newJVs.length + ' balanced Journal Vouchers across ' + (detectedYears.length || 1) + ' financial years.')) + fixedAssetsSyncMessage;
 
   return {
     success: true,
