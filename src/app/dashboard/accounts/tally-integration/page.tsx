@@ -10,44 +10,44 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogDescription, 
-  DialogFooter 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
-import { 
-  UploadCloud, 
-  FileSpreadsheet, 
-  FileCode, 
-  CheckCircle2, 
-  AlertTriangle, 
-  AlertCircle, 
-  ArrowRight, 
-  ArrowLeft, 
-  RefreshCw, 
-  Layers, 
+import {
+  UploadCloud,
+  FileSpreadsheet,
+  FileCode,
+  CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  RefreshCw,
+  Layers,
   GitMerge,
-  Download, 
-  Trash2, 
-  History, 
-  Server, 
-  Radio, 
-  Send, 
-  ShieldCheck, 
-  Building2, 
-  Copy, 
-  ExternalLink, 
-  FileText, 
-  Check, 
-  Loader2, 
-  HelpCircle, 
-  Info, 
-  Lock, 
+  Download,
+  Trash2,
+  History,
+  Server,
+  Radio,
+  Send,
+  ShieldCheck,
+  Building2,
+  Copy,
+  ExternalLink,
+  FileText,
+  Check,
+  Loader2,
+  HelpCircle,
+  Info,
+  Lock,
   Unlock,
   KeyRound,
   Database,
@@ -63,23 +63,23 @@ import {
   Sparkles
 } from 'lucide-react';
 import { TallyAccountIdentityCentre } from '@/components/accounting/tally-account-identity-centre';
-import { 
-  detectAndAnalyzeTallyFile, 
-  parseTallyXml, 
-  parseExcelTallyData, 
-  autoMapTallyLedgers, 
-  validateTallyVouchers, 
-  commitTallyImportBatch, 
-  rollbackTallyImportBatch, 
+import {
+  detectAndAnalyzeTallyFile,
+  parseTallyXml,
+  parseExcelTallyData,
+  autoMapTallyLedgers,
+  validateTallyVouchers,
+  commitTallyImportBatch,
+  rollbackTallyImportBatch,
   rollbackAllTallyBatchesForBranch,
-  getStoredTallyBatches, 
+  getStoredTallyBatches,
   downloadTallyImportTemplate,
   getFinancialYear,
   TallyYearBreakdown,
-  ParsedTallyLedger, 
-  ParsedTallyVoucher, 
-  TallyImportBatch, 
-  TallyDetectedFormat, 
+  ParsedTallyLedger,
+  ParsedTallyVoucher,
+  TallyImportBatch,
+  TallyDetectedFormat,
   TallyBinaryMetadata,
   TallyTargetModule,
   inferVoucherModuleBadges,
@@ -109,7 +109,7 @@ const getFinancialYearDates = (financialYear: string) => {
 export default function TallyIntegrationPage() {
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  
+
   const { toast } = useToast();
   const { currentUser, currentUserProfile, currentBranchId, parties, employees, bankDetails } = useData();
 
@@ -117,7 +117,7 @@ export default function TallyIntegrationPage() {
   const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export' | 'account_identity'>('import');
 
   // Imported Tally Ledgers for Account Identity Centre
-  const [importedLedgers, setImportedLedgers] = useState<Array<{name: string; group?: string}>>([]);
+  const [importedLedgers, setImportedLedgers] = useState<Array<{ name: string; group?: string }>>([]);
 
   // =========================================================================
   // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
@@ -1144,23 +1144,21 @@ ${bodyData}
                 return (
                   <div
                     key={s.step}
-                    className={`p-3 rounded-2xl border transition-all ${
-                      isActive
-                        ? 'bg-orange-50/80 border-orange-500 shadow-sm ring-1 ring-orange-400'
-                        : isPassed
+                    className={`p-3 rounded-2xl border transition-all ${isActive
+                      ? 'bg-orange-50/80 border-orange-500 shadow-sm ring-1 ring-orange-400'
+                      : isPassed
                         ? 'bg-emerald-50/50 border-emerald-300 text-emerald-950'
                         : 'bg-slate-50 border-slate-200 text-slate-400 opacity-70'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <div
-                        className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-xs ${
-                          isActive
-                            ? 'bg-orange-600 text-white'
-                            : isPassed
+                        className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-xs ${isActive
+                          ? 'bg-orange-600 text-white'
+                          : isPassed
                             ? 'bg-emerald-600 text-white'
                             : 'bg-slate-200 text-slate-600'
-                        }`}
+                          }`}
                       >
                         {isPassed ? <Check className="h-3.5 w-3.5" /> : s.step}
                       </div>
@@ -1201,11 +1199,10 @@ ${bodyData}
                       }}
                       onDragLeave={() => setDragOver(false)}
                       onDrop={handleDrop}
-                      className={`border-2 border-dashed rounded-3xl p-8 text-center transition-all cursor-pointer ${
-                        dragOver
-                          ? 'border-orange-500 bg-orange-50/70 scale-[0.99]'
-                          : 'border-slate-300 hover:border-orange-400 hover:bg-slate-50/60'
-                      }`}
+                      className={`border-2 border-dashed rounded-3xl p-8 text-center transition-all cursor-pointer ${dragOver
+                        ? 'border-orange-500 bg-orange-50/70 scale-[0.99]'
+                        : 'border-slate-300 hover:border-orange-400 hover:bg-slate-50/60'
+                        }`}
                       onClick={() => document.getElementById('tally-file-input')?.click()}
                     >
                       <input
@@ -1243,8 +1240,8 @@ ${bodyData}
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Target Modules</Label>
-                        <Select 
-                          value={selectedTargetModules[0] || 'ALL_MODULES'} 
+                        <Select
+                          value={selectedTargetModules[0] || 'ALL_MODULES'}
                           onValueChange={(v: any) => setSelectedTargetModules([v])}
                         >
                           <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-orange-50/50 border-orange-200 text-orange-950">
@@ -1551,8 +1548,8 @@ ${bodyData}
                             {rawVouchers.length === 0 && rawLedgers.length === 0
                               ? '0 Records Found in File'
                               : rawVouchers.length === 0 && rawLedgers.length > 0
-                              ? `Proceed to Master Heads Preview (${rawLedgers.length} Heads)`
-                              : 'Proceed to Data Preview'}
+                                ? `Proceed to Master Heads Preview (${rawLedgers.length} Heads)`
+                                : 'Proceed to Data Preview'}
                             <ArrowRight className="h-4 w-4 ml-2" />
                           </Button>
                         </div>
@@ -1804,11 +1801,10 @@ ${bodyData}
                         <button
                           type="button"
                           onClick={() => setActiveYearTab('ALL')}
-                          className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                            activeYearTab === 'ALL'
-                              ? 'bg-orange-600 text-white shadow-sm'
-                              : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
-                          }`}
+                          className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${activeYearTab === 'ALL'
+                            ? 'bg-orange-600 text-white shadow-sm'
+                            : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                            }`}
                         >
                           All Years ({rawVouchers.length})
                         </button>
@@ -1819,11 +1815,10 @@ ${bodyData}
                               key={fy}
                               type="button"
                               onClick={() => setActiveYearTab(fy)}
-                              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                                activeYearTab === fy
-                                  ? 'bg-orange-600 text-white shadow-sm'
-                                  : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
-                              }`}
+                              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${activeYearTab === fy
+                                ? 'bg-orange-600 text-white shadow-sm'
+                                : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                                }`}
                             >
                               FY {fy} ({count})
                             </button>
@@ -2345,11 +2340,10 @@ ${bodyData}
                           <button
                             type="button"
                             onClick={() => setActiveYearTab('ALL')}
-                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
-                              activeYearTab === 'ALL'
-                                ? 'bg-orange-600 text-white shadow-sm'
-                                : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
-                            }`}
+                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${activeYearTab === 'ALL'
+                              ? 'bg-orange-600 text-white shadow-sm'
+                              : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
+                              }`}
                           >
                             All Years ({rawVouchers.length})
                           </button>
@@ -2360,13 +2354,12 @@ ${bodyData}
                                 key={fy}
                                 type="button"
                                 onClick={() => setActiveYearTab(fy)}
-                                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                                  activeYearTab === fy
-                                    ? 'bg-orange-600 text-white shadow-sm'
-                                    : yb.balanced
+                                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${activeYearTab === fy
+                                  ? 'bg-orange-600 text-white shadow-sm'
+                                  : yb.balanced
                                     ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
                                     : 'bg-rose-50 border border-rose-300 text-rose-800 hover:bg-rose-100'
-                                }`}
+                                  }`}
                               >
                                 <span>FY {fy} ({yb.count})</span>
                                 {yb.balanced ? (
@@ -2387,9 +2380,8 @@ ${bodyData}
                           return (
                             <div
                               key={fy}
-                              className={`p-3.5 rounded-2xl border transition-all ${
-                                activeYearTab === fy ? 'ring-2 ring-orange-500 bg-white shadow-sm' : 'bg-white/80'
-                              } ${yb.balanced ? 'border-emerald-200' : 'border-rose-300 bg-rose-50/40'}`}
+                              className={`p-3.5 rounded-2xl border transition-all ${activeYearTab === fy ? 'ring-2 ring-orange-500 bg-white shadow-sm' : 'bg-white/80'
+                                } ${yb.balanced ? 'border-emerald-200' : 'border-rose-300 bg-rose-50/40'}`}
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-black text-xs text-slate-900">FY {fy}</span>
@@ -2440,36 +2432,32 @@ ${bodyData}
                           <button
                             type="button"
                             onClick={() => setModuleFilter('ALL')}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                              moduleFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${moduleFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                              }`}
                           >
                             All Modules ({validatedVouchers.length})
                           </button>
                           <button
                             type="button"
                             onClick={() => setModuleFilter('DAY_BOOK')}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                              moduleFilter === 'DAY_BOOK' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${moduleFilter === 'DAY_BOOK' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                              }`}
                           >
                             Day Book ({validatedVouchers.length})
                           </button>
                           <button
                             type="button"
                             onClick={() => setModuleFilter('CASH_BOOK')}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                              moduleFilter === 'CASH_BOOK' ? 'bg-amber-700 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${moduleFilter === 'CASH_BOOK' ? 'bg-amber-700 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                              }`}
                           >
                             Cash Book ({validatedVouchers.filter(v => v.entries.some(e => /cash|rokar|petty cash/i.test(e.ledgerName))).length})
                           </button>
                           <button
                             type="button"
                             onClick={() => setModuleFilter('JOURNAL_VOUCHERS')}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
-                              moduleFilter === 'JOURNAL_VOUCHERS' ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${moduleFilter === 'JOURNAL_VOUCHERS' ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
+                              }`}
                           >
                             Journal Vouchers ({validatedVouchers.length})
                           </button>
@@ -3057,18 +3045,16 @@ ${bodyData}
                     <button
                       type="button"
                       onClick={() => setTallyHost('127.0.0.1')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${
-                        tallyHost === '127.0.0.1' ? 'bg-orange-600 text-white' : 'bg-slate-100'
-                      }`}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost === '127.0.0.1' ? 'bg-orange-600 text-white' : 'bg-slate-100'
+                        }`}
                     >
                       127.0.0.1
                     </button>
                     <button
                       type="button"
                       onClick={() => setTallyHost('localhost')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${
-                        tallyHost === 'localhost' ? 'bg-orange-600 text-white' : 'bg-slate-100'
-                      }`}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost === 'localhost' ? 'bg-orange-600 text-white' : 'bg-slate-100'
+                        }`}
                     >
                       localhost
                     </button>
@@ -3098,11 +3084,10 @@ ${bodyData}
                 </Button>
 
                 {connectionStatus.tested && (
-                  <div className={`p-3.5 rounded-2xl border text-xs font-bold ${
-                    connectionStatus.connected 
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800' 
-                      : 'bg-rose-50 border-rose-300 text-rose-800'
-                  }`}>
+                  <div className={`p-3.5 rounded-2xl border text-xs font-bold ${connectionStatus.connected
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-rose-50 border-rose-300 text-rose-800'
+                    }`}>
                     {connectionStatus.connected ? (
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />

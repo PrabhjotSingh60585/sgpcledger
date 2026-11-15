@@ -723,8 +723,16 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         {
+          href: '/dashboard/accounting-integration',
+          label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (ਟੈਲੀ ਸਿੰਕ)' : 'Accounting Integration',
+          icon: FileSpreadsheet,
+          color: 'bg-gradient-to-br from-orange-500 via-amber-600 to-yellow-600',
+          duty: 'canManageBankDetails',
+          featureId: 'accounts',
+        },
+        {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਲੇਖਾ ਕੇਂਦਰ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Centre',
+          label: isPunjabi ? 'ਖਾਤਾ ਪ੍ਰਬੰਧਨ' : 'Account Management',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
@@ -901,6 +909,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: itemsFor([
+        '/dashboard/accounting-integration',
         '/dashboard/accounts',
         '/dashboard/salary',
         '/dashboard/fee-management',

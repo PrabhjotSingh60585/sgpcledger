@@ -246,7 +246,7 @@ const MODULE_DESCRIPTIONS: ModuleDescription[] = [
     ],
     workflow: 'Transaction Event → Central Accounting Engine Validation → Journal Generation → Real-Time Ledger Posting',
     primaryHref: '/dashboard/accounts',
-    primaryLabel: 'Accounting Hub',
+    primaryLabel: 'Account Management',
     reportHref: '/dashboard/reports?tab=ledger',
     icon: Receipt,
     color: 'from-amber-600 via-orange-700 to-stone-900'

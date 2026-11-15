@@ -1184,6 +1184,11 @@ export type StoreItem = {
   reorderLevel: number;
   userId: string;
   branchId: string;
+  adminApproved?: boolean;
+  isLocked?: boolean;
+  approvalStatus?: 'Draft' | 'Approved' | 'Pending' | 'Locked';
+  approvedBy?: string;
+  approvedAt?: string;
 };
 
 export type StoreLedgerEntry = {

@@ -56,8 +56,8 @@ function ConfidencePill({ value }: { value: number }) {
     pct >= 90
       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
       : pct >= 60
-      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-      : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300';
+        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+        : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300';
   return (
     <span className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${color}`}>
       {pct}%
@@ -68,10 +68,10 @@ function ConfidencePill({ value }: { value: number }) {
 function StatusBadge({ status }: { status: TallyAccountMapping['status'] | 'proposed_new' }) {
   const map: Record<string, { label: string; cls: string }> = {
     auto_approved: { label: 'Active (1:1 Mapped)', cls: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' },
-    approved:      { label: 'Active (Mapped)',     cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
-    pending_review:{ label: 'Pending Review',      cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-    rejected:      { label: 'Rejected',            cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
-    proposed_new:  { label: 'New Account',         cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' },
+    approved: { label: 'Active (Mapped)', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' },
+    pending_review: { label: 'Pending Review', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+    rejected: { label: 'Rejected', cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' },
+    proposed_new: { label: 'New Account', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' },
   };
   const cfg = map[status] ?? { label: status, cls: 'bg-slate-100 text-slate-700' };
   return (
@@ -115,7 +115,7 @@ export function TallyAccountIdentityCentre({
   const filteredMappings = useMemo(() => {
     return mappings.filter((m) => {
       const q = searchQuery.toLowerCase().trim();
-      const matchesSearch = !q || 
+      const matchesSearch = !q ||
         m.tallyLedgerName.toLowerCase().includes(q) ||
         (m.tallyGroup && m.tallyGroup.toLowerCase().includes(q)) ||
         (m.erpAccountName && m.erpAccountName.toLowerCase().includes(q)) ||
@@ -302,8 +302,8 @@ export function TallyAccountIdentityCentre({
 
   // ── Apply Basic 1:1 Auto-Map ──────────────────────────────────────────────
   const handleApplyBasic1to1 = useCallback(() => {
-    const sourceLedgers = importedLedgers.length > 0 
-      ? importedLedgers 
+    const sourceLedgers = importedLedgers.length > 0
+      ? importedLedgers
       : mappings.map(m => ({ name: m.tallyLedgerName, group: m.tallyGroup }));
 
     if (sourceLedgers.length === 0) {
@@ -503,11 +503,10 @@ export function TallyAccountIdentityCentre({
             <button
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-colors border-b-2 ${
-                activeTab === t.key
-                  ? 'border-orange-600 text-orange-600 bg-orange-50/50 dark:bg-orange-950/20'
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-colors border-b-2 ${activeTab === t.key
+                ? 'border-orange-600 text-orange-600 bg-orange-50/50 dark:bg-orange-950/20'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
             >
               {t.icon}
               {t.label}
@@ -555,7 +554,7 @@ export function TallyAccountIdentityCentre({
                   {mappings.length === 0 ? 'No Ledger Mappings Configured Yet' : 'No Mappings Matched Search'}
                 </h4>
                 <p className="text-xs text-slate-500 max-w-md leading-relaxed">
-                  {mappings.length === 0 
+                  {mappings.length === 0
                     ? 'Import your Tally ledger mapping directly using an Excel (.xlsx, .csv) or Tally XML export file, or download our template.'
                     : 'Try clearing your search query to see all configured ledger mappings.'}
                 </p>

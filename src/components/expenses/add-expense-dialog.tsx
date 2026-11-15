@@ -128,7 +128,7 @@ export function AddExpenseDialog() {
         {
           name: newPartyName.trim(),
           type: newPartyType as any,
-          phone: newPartyPhone.trim() || undefined,
+          phoneNumber: newPartyPhone.trim() || undefined,
         },
         currentUser?.uid || ''
       );
