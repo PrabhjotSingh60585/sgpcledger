@@ -43,6 +43,7 @@ import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { AddClassDialog } from '@/components/fees/add-class-dialog';
 import { EditClassDialog } from '@/components/fees/edit-class-dialog';
+import { compareClassOrder, getCanonicalClassRank } from '@/lib/fee-analytics';
 import type { ClassFee } from '@/lib/types';
 
 export function ClassManagementHub() {
@@ -92,7 +93,16 @@ export function ClassManagementHub() {
       }
     }
 
-    return list.sort((a, b) => (a.srNo || 0) - (b.srNo || 0) || (a.name || '').localeCompare(b.name || ''));
+    // Sort by valid positive sequence if assigned, otherwise naturally by canonical academic rank:
+    // Nursery -> Prep 1 -> Prep 2 -> 1st -> 2nd ... -> 12th, followed by section (A, B, C)
+    return list.sort((a, b) => {
+      const aSr = a.srNo && a.srNo > 0 ? a.srNo : null;
+      const bSr = b.srNo && b.srNo > 0 ? b.srNo : null;
+      if (aSr !== null && bSr !== null && aSr !== bSr) {
+        return aSr - bSr;
+      }
+      return compareClassOrder(a, b);
+    });
   }, [classFees, searchQuery, selectedStaffFilter]);
 
   const handleDeleteClass = async () => {
@@ -122,30 +132,51 @@ export function ClassManagementHub() {
 
     setIsReordering(true);
     try {
-      const currentItem = filteredClasses[index];
-      const targetItem = filteredClasses[targetIndex];
+      // Re-index all classes in the current view to ensure continuous 1, 2, 3... sequence
+      const updatedList = [...filteredClasses];
+      const [movedItem] = updatedList.splice(index, 1);
+      updatedList.splice(targetIndex, 0, movedItem);
 
-      const currentOrder = currentItem.srNo ?? (index + 1);
-      const targetOrder = targetItem.srNo ?? (targetIndex + 1);
-
-      // If they have the exact same srNo, create distinct sequence
-      const newCurrentOrder = currentOrder === targetOrder ? (direction === 'up' ? targetOrder - 1 : targetOrder + 1) : targetOrder;
-      const newTargetOrder = currentOrder === targetOrder ? targetOrder : currentOrder;
-
-      await Promise.all([
-        updateClassFee(currentItem.id, { srNo: newCurrentOrder }),
-        updateClassFee(targetItem.id, { srNo: newTargetOrder }),
-      ]);
+      // Batch persist the clean 1-based sequence
+      await Promise.all(
+        updatedList.map((item, newIdx) =>
+          updateClassFee(item.id, { srNo: newIdx + 1 })
+        )
+      );
 
       toast({
         title: "Class Sequence Adjusted",
-        description: `Moved ${currentItem.className || currentItem.name} ${direction}.`,
+        description: `Moved ${movedItem.className || movedItem.name} ${direction}.`,
       });
     } catch (e: any) {
       toast({
         variant: "destructive",
         title: "Reorder Failed",
         description: e?.message || "Could not save class sequence.",
+      });
+    } finally {
+      setIsReordering(false);
+    }
+  };
+
+  const handleNormalizeAllSequences = async () => {
+    if (!filteredClasses.length) return;
+    setIsReordering(true);
+    try {
+      await Promise.all(
+        filteredClasses.map((item, idx) =>
+          updateClassFee(item.id, { srNo: idx + 1 })
+        )
+      );
+      toast({
+        title: "Class Sequence Cleaned 🟢",
+        description: "All classes re-numbered strictly from #1 in academic order (Nursery → Prep → 1st → 12th).",
+      });
+    } catch (e: any) {
+      toast({
+        variant: "destructive",
+        title: "Auto-Sequence Failed",
+        description: e?.message || "Could not update sequence numbers.",
       });
     } finally {
       setIsReordering(false);
@@ -313,6 +344,17 @@ export function ClassManagementHub() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={handleNormalizeAllSequences}
+                disabled={filteredClasses.length === 0 || isReordering}
+                className="h-11 rounded-xl font-bold text-xs uppercase gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/70 px-3.5 shadow-2xs"
+                title="Auto-renumber all classes cleanly from #1 onwards"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5 text-indigo-600" /> Auto-Fix Sequence
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={handleExportClasses}
                 disabled={filteredClasses.length === 0}
                 className="h-11 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100 px-4"
@@ -354,8 +396,8 @@ export function ClassManagementHub() {
                     <TableRow key={cf.id} className="group hover:bg-slate-50/50 transition-colors">
                       <TableCell className="pl-6">
                         <div className="flex items-center gap-1.5">
-                          <Badge variant="outline" className="h-7 min-w-8 justify-center rounded-lg bg-slate-50 border-slate-200 text-slate-700 font-black text-xs">
-                            #{cf.srNo ?? (idx + 1)}
+                          <Badge variant="outline" className="h-7 min-w-8 justify-center rounded-lg bg-slate-50 border-slate-200 text-slate-800 font-black text-xs font-mono">
+                            #{cf.srNo && cf.srNo > 0 ? cf.srNo : (idx + 1)}
                           </Badge>
                           <div className="flex flex-col gap-0.5">
                             <button
