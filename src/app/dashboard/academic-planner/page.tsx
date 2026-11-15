@@ -23,14 +23,14 @@ function AcademicLearningPageContent() {
           <BookOpen className="h-7 w-7" />
           <span className="text-xs font-black uppercase tracking-[0.2em]">Academic Learning Hub</span>
         </div>
-        <h1 className="mt-2 text-2xl font-black tracking-tight md:text-4xl">Academic Planner, E-Learning &amp; Live Zoom</h1>
-        <p className="mt-2 max-w-3xl text-sm text-slate-600">Plan syllabus coverage, access chapter curriculum resources, and host live interactive Zoom classrooms with students.</p>
+        <h1 className="mt-2 text-2xl font-black tracking-tight md:text-4xl">Academic Planner, E-Learning &amp; Live Classes</h1>
+        <p className="mt-2 max-w-3xl text-sm text-slate-600">Plan syllabus coverage, access chapter curriculum resources, and host live interactive classes (Google Meet &amp; Zoom) with students.</p>
       </div>
       <Tabs defaultValue={defaultTab} className="space-y-5">
         <TabsList className="h-auto flex flex-wrap gap-1 rounded-2xl border bg-background p-1.5">
           <TabsTrigger value="planner" className="gap-2 rounded-xl px-4 py-3"><BookOpen className="h-4 w-4" />Academic Planner</TabsTrigger>
           <TabsTrigger value="learning" className="gap-2 rounded-xl px-4 py-3"><Sparkles className="h-4 w-4" />E-Learning &amp; Books</TabsTrigger>
-          <TabsTrigger value="zoom" className="gap-2 rounded-xl px-4 py-3 text-sky-600 dark:text-sky-400 font-bold"><Video className="h-4 w-4" />Live Zoom Classes</TabsTrigger>
+          <TabsTrigger value="zoom" className="gap-2 rounded-xl px-4 py-3 text-sky-600 dark:text-sky-400 font-bold"><Video className="h-4 w-4" />Live Classes (Meet / Zoom)</TabsTrigger>
         </TabsList>
         <TabsContent value="planner" className="mt-0"><AcademicPlannerHub /></TabsContent>
         <TabsContent value="learning" className="mt-0"><ELearningChapterHub /></TabsContent>

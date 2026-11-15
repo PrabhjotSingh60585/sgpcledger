@@ -43,6 +43,9 @@ import {
   AlertOctagon,
   GitMerge,
   SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
   History,
   FileSpreadsheet,
   Zap,
@@ -459,6 +462,55 @@ export function FinancialManagementCentre() {
     };
   }, [effectiveActiveBranchId]);
 
+  // User Preference: Custom Slide Order (Option to rearrange sequence of all 15 slides)
+  const defaultSlideOrder = useMemo(() => FINANCIAL_SLIDES.map((s) => s.id), []);
+  const [slideOrder, setSlideOrder] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return FINANCIAL_SLIDES.map((s) => s.id);
+    try {
+      const raw = localStorage.getItem('sgpc_accounting_slides_order_v1');
+      if (raw) {
+        const parsed: string[] = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Include any newly added slides not in stored array
+          const missing = FINANCIAL_SLIDES.map((s) => s.id).filter((id) => !parsed.includes(id));
+          return [...parsed.filter((id) => FINANCIAL_SLIDES.some((s) => s.id === id)), ...missing];
+        }
+      }
+      return FINANCIAL_SLIDES.map((s) => s.id);
+    } catch {
+      return FINANCIAL_SLIDES.map((s) => s.id);
+    }
+  });
+
+  const moveSlide = (slideId: string, direction: 'up' | 'down') => {
+    setSlideOrder((prevOrder) => {
+      const index = prevOrder.indexOf(slideId);
+      if (index === -1) return prevOrder;
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= prevOrder.length) return prevOrder;
+
+      const newOrder = [...prevOrder];
+      const temp = newOrder[index];
+      newOrder[index] = newOrder[targetIndex];
+      newOrder[targetIndex] = temp;
+
+      try {
+        localStorage.setItem('sgpc_accounting_slides_order_v1', JSON.stringify(newOrder));
+        window.dispatchEvent(new CustomEvent('sgpc:accounting-slides-order-updated'));
+      } catch {}
+      return newOrder;
+    });
+  };
+
+  const resetSlideOrder = () => {
+    const defaultIds = FINANCIAL_SLIDES.map((s) => s.id);
+    setSlideOrder(defaultIds);
+    try {
+      localStorage.removeItem('sgpc_accounting_slides_order_v1');
+      window.dispatchEvent(new CustomEvent('sgpc:accounting-slides-order-updated'));
+    } catch {}
+  };
+
   // User Preference: Disabled Slide IDs (Option to disable all or individual 15 slides)
   const [disabledSlideIds, setDisabledSlideIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -499,17 +551,32 @@ export function FinancialManagementCentre() {
     } catch {}
   };
 
+  // Re-ordered list of slides respecting custom sequence
+  const orderedAllSlides = useMemo(() => {
+    const slideMap = new Map(FINANCIAL_SLIDES.map((s) => [s.id, s]));
+    const result: typeof FINANCIAL_SLIDES = [];
+    slideOrder.forEach((id) => {
+      const item = slideMap.get(id);
+      if (item) result.push(item);
+    });
+    // Append any missing
+    FINANCIAL_SLIDES.forEach((s) => {
+      if (!result.some((r) => r.id === s.id)) result.push(s);
+    });
+    return result;
+  }, [slideOrder]);
+
   // Selected slide details (auto-fallback if current slide is disabled)
   const activeSlide = useMemo(() => {
-    const found = FINANCIAL_SLIDES.find((s) => s.id === selectedSlideId && !disabledSlideIds.includes(s.id));
+    const found = orderedAllSlides.find((s) => s.id === selectedSlideId && !disabledSlideIds.includes(s.id));
     if (found) return found;
-    const firstActive = FINANCIAL_SLIDES.find((s) => !disabledSlideIds.includes(s.id));
-    return firstActive || FINANCIAL_SLIDES[0];
-  }, [selectedSlideId, disabledSlideIds]);
+    const firstActive = orderedAllSlides.find((s) => !disabledSlideIds.includes(s.id));
+    return firstActive || orderedAllSlides[0] || FINANCIAL_SLIDES[0];
+  }, [selectedSlideId, disabledSlideIds, orderedAllSlides]);
 
-  // Slide filtering (excludes disabled slides)
+  // Slide filtering (excludes disabled slides and respects custom sequence)
   const visibleSlides = useMemo(() => {
-    return FINANCIAL_SLIDES.filter((s) => {
+    return orderedAllSlides.filter((s) => {
       if (disabledSlideIds.includes(s.id)) return false;
       if (activeCategoryFilter !== 'ALL' && s.category !== activeCategoryFilter) return false;
       if (searchQuery.trim()) {
@@ -523,7 +590,7 @@ export function FinancialManagementCentre() {
       }
       return true;
     });
-  }, [disabledSlideIds, activeCategoryFilter, searchQuery]);
+  }, [orderedAllSlides, disabledSlideIds, activeCategoryFilter, searchQuery]);
 
   // Relevant accounts for active slide
   const slideAccounts = useMemo(() => {
@@ -2817,9 +2884,21 @@ export function FinancialManagementCentre() {
             </DialogDescription>
           </DialogHeader>
 
-          {/* Master One-Click Actions */}
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 mt-2">
-            <span className="text-xs font-bold text-slate-700">Quick Global Actions:</span>
+          {/* Master One-Click Actions & Order Reset */}
+          <div className="flex flex-wrap items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 mt-2 gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-slate-700">Sequence &amp; Visibility:</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetSlideOrder}
+                className="h-7 px-2 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-200 gap-1"
+                title="Reset to default sequence"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset Sequence
+              </Button>
+            </div>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -2828,7 +2907,7 @@ export function FinancialManagementCentre() {
                 onClick={disableAllSlides}
                 className="h-8 rounded-xl font-bold text-xs border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
               >
-                🚫 Disable All 15 Slides
+                🚫 Disable All
               </Button>
               <Button
                 type="button"
@@ -2836,16 +2915,18 @@ export function FinancialManagementCentre() {
                 onClick={enableAllSlides}
                 className="h-8 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
               >
-                ✅ Enable All 15 Slides
+                ✅ Enable All
               </Button>
             </div>
           </div>
 
-          {/* Individual 15 Slides List */}
+          {/* Individual 15 Slides List with Up/Down Rearrange & Toggle */}
           <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1 pt-2">
-            {FINANCIAL_SLIDES.map((slide) => {
+            {orderedAllSlides.map((slide, index) => {
               const isEnabled = !disabledSlideIds.includes(slide.id);
               const SlideIcon = slide.icon;
+              const isFirst = index === 0;
+              const isLast = index === orderedAllSlides.length - 1;
               return (
                 <div
                   key={slide.id}
@@ -2855,7 +2936,36 @@ export function FinancialManagementCentre() {
                       : 'bg-slate-50/70 border-slate-200/60 opacity-60'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
+                    {/* Rearrange Reorder Controls */}
+                    <div className="flex flex-col gap-0.5 items-center justify-center shrink-0 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                      <button
+                        type="button"
+                        disabled={isFirst}
+                        onClick={() => moveSlide(slide.id, 'up')}
+                        title="Move Up in sequence"
+                        className={`p-1 rounded hover:bg-white text-slate-600 transition-colors ${
+                          isFirst ? 'opacity-25 cursor-not-allowed' : 'hover:text-primary active:scale-95'
+                        }`}
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <span className="font-mono text-[9px] font-black text-slate-500 leading-none">
+                        #{index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isLast}
+                        onClick={() => moveSlide(slide.id, 'down')}
+                        title="Move Down in sequence"
+                        className={`p-1 rounded hover:bg-white text-slate-600 transition-colors ${
+                          isLast ? 'opacity-25 cursor-not-allowed' : 'hover:text-primary active:scale-95'
+                        }`}
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                    </div>
+
                     <div
                       className={`h-8 w-8 rounded-xl flex items-center justify-center text-white bg-gradient-to-br ${slide.color} shadow-sm shrink-0`}
                     >
@@ -2879,7 +2989,7 @@ export function FinancialManagementCentre() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] font-bold text-slate-500">
                       {isEnabled ? 'Visible' : 'Hidden'}
                     </span>

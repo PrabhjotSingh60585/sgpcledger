@@ -812,7 +812,7 @@ export function AppSidebar() {
             { href: '/dashboard/academic-planner?tab=videos', label: isPunjabi ? 'ਸਿੱਖਿਆ ਵੀਡੀਓਜ਼' : 'Curated Videos', icon: Zap },
             { href: '/dashboard/academic-planner?tab=worksheets', label: isPunjabi ? 'ਵਰਕਸ਼ੀਟਾਂ ਅਤੇ ਨੋਟਸ' : 'Worksheets & Notes', icon: FileSpreadsheet },
             { href: '/dashboard/academic-planner?tab=quizzes', label: isPunjabi ? 'ਕਵਿਜ਼ ਅਤੇ ਦੁਹਰਾਈ' : 'Quizzes & Revision', icon: Target },
-            { href: '/dashboard/academic-planner?tab=zoom', label: isPunjabi ? 'ਜ਼ੂਮ ਲਾਈਵ ਕਲਾਸਾਂ' : 'Live Zoom Classes', icon: Video },
+            { href: '/dashboard/academic-planner?tab=zoom', label: isPunjabi ? 'ਲਾਈਵ ਕਲਾਸਾਂ (ਮੀਟ / ਜ਼ੂਮ)' : 'Live Classes (Meet / Zoom)', icon: Video },
           ]
         },
         {

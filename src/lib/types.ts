@@ -4203,6 +4203,7 @@ export interface LiveClassroomSession {
   joinUrl: string;
   startUrl?: string;
   password?: string;
+  platform?: 'zoom' | 'google_meet' | 'teams' | 'custom';
   status: 'scheduled' | 'live' | 'completed' | 'cancelled';
   recordingUrl?: string;
   attendeesCount?: number;

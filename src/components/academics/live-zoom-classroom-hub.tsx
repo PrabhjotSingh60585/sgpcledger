@@ -65,6 +65,7 @@ export function LiveZoomClassroomHub() {
 
   // Form Fields
   const [topic, setTopic] = useState('');
+  const [platform, setPlatform] = useState<'google_meet' | 'zoom' | 'teams' | 'custom'>('google_meet');
   const [formClass, setFormClass] = useState('Class 10');
   const [formSection, setFormSection] = useState('A');
   const [formSubject, setFormSubject] = useState('Mathematics');
@@ -74,6 +75,7 @@ export function LiveZoomClassroomHub() {
   const [formDuration, setFormDuration] = useState('45');
   const [customMeetingId, setCustomMeetingId] = useState('');
   const [customPassword, setCustomPassword] = useState('');
+  const [customJoinUrl, setCustomJoinUrl] = useState('');
 
   // Branch Zoom Settings
   const [zoomAccountEmail, setZoomAccountEmail] = useState('education@sgpcledger.org');
@@ -133,20 +135,51 @@ export function LiveZoomClassroomHub() {
     setTimeout(() => setCopiedId(null), 2500);
   };
 
-  // Schedule a new Zoom meeting
+  // Schedule a new Live meeting (Google Meet, Zoom, or Teams)
   const handleScheduleMeeting = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!topic.trim()) return;
 
-    const meetingId = customMeetingId.trim() || String(Math.floor(8000000000 + Math.random() * 1999999999));
-    const password = customPassword.trim() || 'SGPC' + Math.floor(1000 + Math.random() * 9000);
-    const joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
-    const startUrl = `https://zoom.us/s/${meetingId}`;
+    let meetingId = customMeetingId.trim();
+    let password = customPassword.trim();
+    let joinUrl = customJoinUrl.trim();
+    let startUrl = '';
+
+    if (platform === 'google_meet') {
+      if (!meetingId) {
+        // Generate standard Google Meet code xxx-yyyy-zzz
+        const p1 = Math.random().toString(36).substring(2, 5);
+        const p2 = Math.random().toString(36).substring(2, 6);
+        const p3 = Math.random().toString(36).substring(2, 5);
+        meetingId = `${p1}-${p2}-${p3}`;
+      }
+      if (!joinUrl) {
+        joinUrl = `https://meet.google.com/${meetingId}`;
+      }
+      startUrl = joinUrl;
+      if (!password) password = 'None (Direct Meet Access)';
+    } else if (platform === 'zoom') {
+      if (!meetingId) {
+        meetingId = String(Math.floor(8000000000 + Math.random() * 1999999999));
+      }
+      if (!password) {
+        password = 'SGPC' + Math.floor(1000 + Math.random() * 9000);
+      }
+      if (!joinUrl) {
+        joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
+      }
+      startUrl = `https://zoom.us/s/${meetingId}`;
+    } else {
+      // Teams or Custom Link
+      if (!meetingId) meetingId = 'LIVE-' + Math.floor(100000 + Math.random() * 900000);
+      if (!joinUrl) joinUrl = 'https://teams.microsoft.com';
+      startUrl = joinUrl;
+    }
 
     const startDateTime = new Date(`${formDate}T${formTime}:00`).toISOString();
 
     const newSession: LiveClassroomSession = {
-      id: `zoom-${Date.now()}`,
+      id: `live-${Date.now()}`,
       branchId: currentBranchId || 'baba_ajapal_singh',
       classId: formClass,
       section: formSection,
@@ -160,6 +193,7 @@ export function LiveZoomClassroomHub() {
       password,
       joinUrl,
       startUrl,
+      platform,
       status: 'scheduled',
       attendeesCount: 0,
       createdAt: new Date().toISOString()
@@ -180,31 +214,48 @@ export function LiveZoomClassroomHub() {
     setTopic('');
     setCustomMeetingId('');
     setCustomPassword('');
+    setCustomJoinUrl('');
     setIsScheduleOpen(false);
   };
 
-  // Quick Instant Meeting Launcher
-  const handleStartInstantMeeting = async () => {
-    const meetingId = defaultPmi || String(Math.floor(8000000000 + Math.random() * 1999999999));
-    const password = 'SGPC' + Math.floor(1000 + Math.random() * 9000);
-    const joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
-    const startUrl = `https://zoom.us/s/${meetingId}`;
+  // Quick Instant Meeting Launcher (Defaults to Google Meet or Zoom)
+  const handleStartInstantMeeting = async (selectedPlatform: 'google_meet' | 'zoom' = 'google_meet') => {
+    let meetingId = '';
+    let password = '';
+    let joinUrl = '';
+    let startUrl = '';
+
+    if (selectedPlatform === 'google_meet') {
+      const p1 = Math.random().toString(36).substring(2, 5);
+      const p2 = Math.random().toString(36).substring(2, 6);
+      const p3 = Math.random().toString(36).substring(2, 5);
+      meetingId = `${p1}-${p2}-${p3}`;
+      joinUrl = `https://meet.google.com/new`;
+      startUrl = `https://meet.google.com/new`;
+      password = 'None (Direct Meet Access)';
+    } else {
+      meetingId = defaultPmi || String(Math.floor(8000000000 + Math.random() * 1999999999));
+      password = 'SGPC' + Math.floor(1000 + Math.random() * 9000);
+      joinUrl = `https://zoom.us/j/${meetingId}?pwd=${password}`;
+      startUrl = `https://zoom.us/s/${meetingId}`;
+    }
 
     const instantSession: LiveClassroomSession = {
-      id: `zoom-instant-${Date.now()}`,
+      id: `live-instant-${Date.now()}`,
       branchId: currentBranchId || 'baba_ajapal_singh',
       classId: 'Open Classroom',
       section: 'All',
       subjectId: 'General Assembly / Live Class',
       teacherId: currentUserProfile?.uid || 'teacher-host',
       teacherName: currentUserProfile?.name || 'Faculty Incharge',
-      topic: 'Live Academic Broadcast / Doubt Clearing Session',
+      topic: `${selectedPlatform === 'google_meet' ? 'Google Meet' : 'Zoom'} Instant Academic Broadcast & Doubt Clearing`,
       startTime: new Date().toISOString(),
       durationMinutes: 45,
       zoomMeetingId: meetingId,
       password,
       joinUrl,
       startUrl,
+      platform: selectedPlatform,
       status: 'live',
       attendeesCount: 1,
       createdAt: new Date().toISOString()
@@ -265,7 +316,7 @@ export function LiveZoomClassroomHub() {
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2">
               <Badge className="bg-sky-500/20 text-sky-300 border-sky-400/40 text-[10px] font-bold uppercase py-0.5 px-2.5">
-                <Video className="w-3 h-3 mr-1" /> Zoom Video Integration • ਜ਼ੂਮ ਲਾਈਵ ਕਲਾਸਰੂਮ
+                <Video className="w-3 h-3 mr-1" /> Live Interactive Classes • ਲਾਈਵ ਕਲਾਸਾਂ (Google Meet &amp; Zoom)
               </Badge>
               {liveCount > 0 && (
                 <span className="flex items-center gap-1.5 text-xs text-emerald-400 font-bold bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-0.5 rounded-full animate-pulse">
@@ -274,38 +325,88 @@ export function LiveZoomClassroomHub() {
               )}
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Live Classroom &amp; <span className="text-sky-400">Zoom Interactive Lectures</span>
+              Live Classes &amp; <span className="text-sky-400">Virtual Classrooms</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Schedule, launch, and host interactive Zoom classroom sessions for students. Teachers can start meetings with one click; students can join using instant passcodes or direct links with attendance logging.
+              Schedule, launch, and host interactive live classes using <span className="text-emerald-400 font-bold">Google Meet</span> or <span className="text-sky-400 font-bold">Zoom</span>. Teachers can start meetings with one click; students join seamlessly with automated attendance logging.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            {/* Quick Instant Launch Dropdown / Buttons */}
             <Button
-              onClick={handleStartInstantMeeting}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs h-11 px-5 rounded-2xl gap-2 shadow-lg shadow-emerald-600/25"
+              onClick={() => handleStartInstantMeeting('google_meet')}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs h-11 px-4 rounded-2xl gap-2 shadow-lg shadow-emerald-600/25"
+              title="Launch instant Google Meet classroom"
             >
-              <Play className="w-4 h-4 fill-white" /> Start Instant Class
+              <Play className="w-4 h-4 fill-white" /> Meet Instant
+            </Button>
+
+            <Button
+              onClick={() => handleStartInstantMeeting('zoom')}
+              className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-11 px-4 rounded-2xl gap-2 shadow-lg shadow-sky-600/25"
+              title="Launch instant Zoom classroom"
+            >
+              <Video className="w-4 h-4" /> Zoom Instant
             </Button>
 
             <Dialog open={isScheduleOpen} onOpenChange={setIsScheduleOpen}>
               <DialogTrigger asChild>
-                <Button className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs h-11 px-5 rounded-2xl gap-2 shadow-lg shadow-sky-600/25">
-                  <Plus className="w-4 h-4" /> Schedule Zoom Class
+                <Button className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs h-11 px-5 rounded-2xl gap-2 shadow-lg shadow-indigo-600/25">
+                  <Plus className="w-4 h-4" /> Schedule Live Class
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-xl bg-slate-900 border-slate-700 text-white">
                 <DialogHeader>
                   <DialogTitle className="text-lg font-black flex items-center gap-2 text-sky-400">
-                    <Video className="w-5 h-5" /> Schedule New Zoom Classroom Session
+                    <Video className="w-5 h-5" /> Schedule New Live Classroom Session
                   </DialogTitle>
                   <DialogDescription className="text-slate-400 text-xs">
-                    Create a scheduled Zoom meeting for your students with automated join links and passcodes.
+                    Create a scheduled Google Meet or Zoom class for your students with automated join links.
                   </DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleScheduleMeeting} className="space-y-4 pt-2">
+                  {/* Platform Selection */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-300 uppercase">Virtual Platform *</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPlatform('google_meet')}
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
+                          platform === 'google_meet'
+                            ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500'
+                            : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full bg-emerald-400" /> Google Meet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlatform('zoom')}
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
+                          platform === 'zoom'
+                            ? 'bg-sky-950/80 border-sky-500 text-sky-300 ring-1 ring-sky-500'
+                            : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full bg-sky-400" /> Zoom
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlatform('teams')}
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border text-xs font-bold transition-all ${
+                          platform === 'teams'
+                            ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300 ring-1 ring-indigo-500'
+                            : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full bg-indigo-400" /> MS Teams / Link
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-slate-300 uppercase">Lesson Topic / Session Title *</Label>
                     <Input
@@ -403,24 +504,39 @@ export function LiveZoomClassroomHub() {
                     </div>
                   </div>
 
-                  {/* Optional Custom Zoom ID */}
-                  <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-slate-400">Meeting ID (Optional / Auto-generated)</Label>
-                      <Input
-                        value={customMeetingId}
-                        onChange={e => setCustomMeetingId(e.target.value)}
-                        placeholder="Leave blank for auto-generate"
-                        className="bg-slate-950 border-slate-700 text-white text-xs h-9"
-                      />
+                  {/* Meeting ID & Direct Link input */}
+                  <div className="space-y-3 pt-1 border-t border-slate-800">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-[11px] text-slate-400">
+                          {platform === 'google_meet' ? 'Meet Code (e.g. abc-defg-hij)' : 'Meeting ID (Optional)'}
+                        </Label>
+                        <Input
+                          value={customMeetingId}
+                          onChange={e => setCustomMeetingId(e.target.value)}
+                          placeholder="Auto-generated if empty"
+                          className="bg-slate-950 border-slate-700 text-white text-xs h-9 font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[11px] text-slate-400">
+                          {platform === 'google_meet' ? 'Access Passcode (Optional)' : 'Zoom Passcode'}
+                        </Label>
+                        <Input
+                          value={customPassword}
+                          onChange={e => setCustomPassword(e.target.value)}
+                          placeholder={platform === 'google_meet' ? 'None needed for Meet' : 'e.g. SGPC2026'}
+                          className="bg-slate-950 border-slate-700 text-white text-xs h-9 font-mono"
+                        />
+                      </div>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] text-slate-400">Passcode (Optional / Auto-generated)</Label>
+                      <Label className="text-[11px] text-slate-400">Direct Meeting / Join URL (Optional)</Label>
                       <Input
-                        value={customPassword}
-                        onChange={e => setCustomPassword(e.target.value)}
-                        placeholder="e.g. SGPC2026"
-                        className="bg-slate-950 border-slate-700 text-white text-xs h-9"
+                        value={customJoinUrl}
+                        onChange={e => setCustomJoinUrl(e.target.value)}
+                        placeholder={platform === 'google_meet' ? 'https://meet.google.com/...' : 'https://zoom.us/j/...'}
+                        className="bg-slate-950 border-slate-700 text-white text-xs h-9 font-mono"
                       />
                     </div>
                   </div>
@@ -429,8 +545,15 @@ export function LiveZoomClassroomHub() {
                     <Button type="button" variant="ghost" onClick={() => setIsScheduleOpen(false)} className="text-slate-400">
                       Cancel
                     </Button>
-                    <Button type="submit" className="bg-sky-600 hover:bg-sky-500 text-white font-bold">
-                      Confirm &amp; Schedule Class
+                    <Button
+                      type="submit"
+                      className={`font-bold text-white ${
+                        platform === 'google_meet'
+                          ? 'bg-emerald-600 hover:bg-emerald-500'
+                          : 'bg-sky-600 hover:bg-sky-500'
+                      }`}
+                    >
+                      Confirm &amp; Schedule {platform === 'google_meet' ? 'Google Meet' : 'Zoom'} Class
                     </Button>
                   </DialogFooter>
                 </form>
@@ -601,19 +724,31 @@ export function LiveZoomClassroomHub() {
                       </div>
 
                       {/* Status indicator */}
-                      {isLive ? (
-                        <Badge className="bg-emerald-600 text-white font-bold text-[10px] uppercase gap-1 animate-pulse">
-                          <Radio className="w-3 h-3" /> Live Now
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
+                            session.platform === 'google_meet'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300'
+                              : 'bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/50 dark:text-sky-300'
+                          }`}
+                        >
+                          {session.platform === 'google_meet' ? 'Google Meet' : 'Zoom'}
                         </Badge>
-                      ) : isScheduled ? (
-                        <Badge className="bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 text-[10px] font-bold uppercase">
-                          Scheduled
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground uppercase">
-                          Completed
-                        </Badge>
-                      )}
+                        {isLive ? (
+                          <Badge className="bg-emerald-600 text-white font-bold text-[10px] uppercase gap-1 animate-pulse">
+                            <Radio className="w-3 h-3" /> Live Now
+                          </Badge>
+                        ) : isScheduled ? (
+                          <Badge className="bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-300 text-[10px] font-bold uppercase">
+                            Scheduled
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[10px] text-muted-foreground uppercase">
+                            Completed
+                          </Badge>
+                        )}
+                      </div>
                     </div>
 
                     <h3 className="font-bold text-sm text-foreground leading-snug line-clamp-2">
