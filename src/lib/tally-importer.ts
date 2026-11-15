@@ -1654,7 +1654,28 @@ export async function commitTallyImportBatch({
     }
   }
 
-  const updatedAccounts = replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account }));
+  // Use imported Tally ledger masters as the shared chart for this accounting import.
+  // Preserve legacy heads only when historic journals/day-book entries still reference them.
+  const useImportedChartAsMaster = shouldPostAccounts && ledgers.length > 0;
+  const normalizeLedgerName = (value: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const historicallyReferencedAccountIds = new Set(
+    currentJVs.flatMap(voucher => (voucher.entries || []).map(entry => entry.accountId).filter(Boolean))
+  );
+  const historicallyReferencedAccountNames = new Set(
+    currentDayBook.flatMap(entry => [entry.debitAccount, entry.creditAccount])
+      .map(name => String(name || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const importedLedgerNames = new Set(ledgers.map(ledger => normalizeLedgerName(ledger.tallyName)));
+  const updatedAccounts = useImportedChartAsMaster
+    ? currentAccounts
+        .filter(account =>
+          historicallyReferencedAccountIds.has(account.id) ||
+          historicallyReferencedAccountNames.has(account.name.trim().toLowerCase()) ||
+          importedLedgerNames.has(normalizeLedgerName(account.name))
+        )
+        .map(account => ({ ...account }))
+    : (replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account })));
   const createdAccountIds: string[] = [];
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
     const p = (parent || '').trim().toLowerCase();
@@ -1685,12 +1706,13 @@ export async function commitTallyImportBatch({
 
   // Resolve existing mappings and proposed new heads without guessing a fallback account.
   const resolvedLedgers = ledgers.map(ledger => {
-    if (ledger.mappedAccountId) {
+    // Ignore fuzzy matches to unrelated template heads when Tally is the shared chart.
+    if (!useImportedChartAsMaster && ledger.mappedAccountId) {
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
       if (account) return { ...ledger, mappedAccountId: account.id, mappedAccountName: account.name, mappedAccountCode: account.code };
     }
-    if (!ledger.isNewAccountProposed) return ledger;
-    const existing = updatedAccounts.find(item => item.name.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase());
+    if (!ledger.isNewAccountProposed && !useImportedChartAsMaster) return ledger;
+    const existing = updatedAccounts.find(item => normalizeLedgerName(item.name) === normalizeLedgerName(ledger.tallyName));
     if (existing) return { ...ledger, mappedAccountId: existing.id, mappedAccountName: existing.name, mappedAccountCode: existing.code };
     const usedCodes = new Set(updatedAccounts.map(item => item.code));
     let nextCode = 4100;
@@ -1803,6 +1825,10 @@ export async function commitTallyImportBatch({
         debit: line.isDebit ? line.amount : 0,
         credit: line.isDebit ? 0 : line.amount,
         particulars: line.ledgerName,
+        tallyLedgerName: line.ledgerName,
+        tallyVoucherNumber: voucher.voucherNumber,
+        tallyGuid: voucher.guid,
+        accountingSource: 'TALLY',
       });
       touchedAccountIds.add(account.id);
     }
@@ -1969,6 +1995,9 @@ export async function commitTallyImportBatch({
           sourceType: 'voucher',
           sourceId: batchId,
           branchId: currentBranchId,
+          tallyVoucherNumber: voucher.voucherNumber,
+          tallyGuid: voucher.guid,
+          accountingSource: 'TALLY',
         });
       } else if (drLines.length === 1 && crLines.length > 1) {
         crLines.forEach((cr, subIdx) => {
@@ -1987,6 +2016,9 @@ export async function commitTallyImportBatch({
             sourceType: 'voucher',
             sourceId: batchId,
             branchId: currentBranchId,
+          tallyVoucherNumber: voucher.voucherNumber,
+          tallyGuid: voucher.guid,
+          accountingSource: 'TALLY',
           });
         });
       } else if (drLines.length > 1 && crLines.length === 1) {
@@ -2006,6 +2038,9 @@ export async function commitTallyImportBatch({
             sourceType: 'voucher',
             sourceId: batchId,
             branchId: currentBranchId,
+          tallyVoucherNumber: voucher.voucherNumber,
+          tallyGuid: voucher.guid,
+          accountingSource: 'TALLY',
           });
         });
       } else {
@@ -2024,6 +2059,9 @@ export async function commitTallyImportBatch({
           sourceType: 'voucher',
           sourceId: batchId,
           branchId: currentBranchId,
+          tallyVoucherNumber: voucher.voucherNumber,
+          tallyGuid: voucher.guid,
+          accountingSource: 'TALLY',
         });
       }
     }
