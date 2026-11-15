@@ -28,7 +28,7 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'fee-due': 'fee_collection',
 };
 
-export type FeeReportCategory = 
+export type FeeReportCategory =
   | 'sgpc-comparative-2025-26'
   | 'sgpc-session-2024-25'
   | 'classwise-summary'
@@ -199,7 +199,6 @@ export function generateLiveDatabaseReport(
 ): FeeReportData {
   const meta = FEE_REPORT_DEFINITIONS.find(m => m.id === reportId)!;
   const branchAddress = 'Live data from Fee Hub';
-  const studentList = students || [];
   // Cancelled and rejected receipts must never inflate any reported figure.
   // Reports demand a single session: receipts dated outside it must not be
   // counted, otherwise last year’s collections inflate this year’s realized total
@@ -213,16 +212,16 @@ export function generateLiveDatabaseReport(
     : null;
   const sessionEnd = sessionMatch
     ? new Date(
-        sessionMatch[2].length === 2
-          ? Number(sessionMatch[1].slice(0, 2) + sessionMatch[2])
-          : Number(sessionMatch[2]),
-        2,
-        31,
-        23,
-        59,
-        59,
-        999
-      )
+      sessionMatch[2].length === 2
+        ? Number(sessionMatch[1].slice(0, 2) + sessionMatch[2])
+        : Number(sessionMatch[2]),
+      2,
+      31,
+      23,
+      59,
+      59,
+      999
+    )
     : null;
   const isReceiptInSession = (receipt: StudentReceipt) => {
     if (!sessionStart || !sessionEnd) return true;
@@ -232,6 +231,23 @@ export function generateLiveDatabaseReport(
     if (Number.isNaN(date.getTime())) return true;
     return date >= sessionStart && date <= sessionEnd;
   };
+
+  // Filter students by academic session if session is specified and student has academicYear configured
+  const isStudentInSession = (student: Student) => {
+    if (!rawSession || rawSession === 'ALL') return true;
+    const stdYear = String(student.academicYear || '').trim();
+    if (!stdYear) return true; // Include students with no explicit academicYear specified
+    // Match 2026-2027 or 2026-27 formats
+    const match = /^(\d{4})\s*-\s*(\d{2,4})$/.exec(stdYear);
+    if (match && sessionMatch) {
+      const stdStartYear = match[1];
+      const selectedStartYear = sessionMatch[1];
+      return stdStartYear === selectedStartYear;
+    }
+    return stdYear.toLowerCase().includes(rawSession.toLowerCase());
+  };
+
+  const studentList = (students || []).filter(isStudentInSession);
   const receiptList = (receipts || []).filter(isCountableReceipt).filter(isReceiptInSession);
   const classList = classFees || [];
   const structureList = feeStructures || [];
@@ -377,7 +393,7 @@ export function generateLiveDatabaseReport(
         const status = demand <= 0 ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
         totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
         return [index + 1, student.admissionNo || '—', student.name, student.fatherName || '—',
-          getClassLabel(student), student.phoneNumber || '—', demand, paid, balance, status];
+        getClassLabel(student), student.phoneNumber || '—', demand, paid, balance, status];
       });
       break;
     }
@@ -564,7 +580,7 @@ export function generateLiveDatabaseReport(
         const received = transportHead?.paidAmount ?? 0;
         totalDemand += annualDemand; totalCollected += received; totalOutstanding += Math.max(0, annualDemand - received);
         return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student),
-          (student as any).busRoute || '—', (student as any).busStop || '—', monthly, annualDemand, received];
+        (student as any).busRoute || '—', (student as any).busStop || '—', monthly, annualDemand, received];
       });
       break;
     }
@@ -683,7 +699,7 @@ export async function parseUploadedSpreadsheet(file: File, branchName: string): 
     const fullText = new TextDecoder().decode(buffer);
     const trs = [...fullText.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
     for (const tr of trs) {
-      const cells = [...tr[1].matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)].map(m => 
+      const cells = [...tr[1].matchAll(/<(?:td|th)[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)].map(m =>
         m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
       );
       if (cells.length > 1 && cells.some(c => c.length > 0)) {

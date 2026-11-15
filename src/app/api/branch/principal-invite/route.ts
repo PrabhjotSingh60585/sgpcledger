@@ -32,27 +32,27 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'This branch already has an active Principal Portal account. Ask the Auditor to review or revoke the existing Principal identity before re-registration.' }, { status: 409 });
       }
     }
-    if (!principalEmail || !employeeId || !clean(branch.principalName) || !clean(branch.principalPhone)) {
-      return NextResponse.json({ success: false, error: 'Complete Principal name, official email, phone and Staff/Employee ID in Branch Settings first.' }, { status: 400 });
+    if (!principalEmail || !clean(branch.principalName) || !clean(branch.principalPhone)) {
+      return NextResponse.json({ success: false, error: 'Complete Principal name, official email, and phone in Branch Settings first.' }, { status: 400 });
     }
 
-    const employeeSnap = await db.collection('employees').where('employeeId', '==', employeeId).limit(10).get();
-    const branchIdentifiers = new Set([branchUid, branch.branchId, branch.branchCode, branch.email, requester.authEmail]
-      .filter(Boolean).map((v: any) => lower(v)));
-    const matched = employeeSnap.docs.find((doc: any) => {
-      const employee = doc.data() || {};
-      const employeeEmails = [employee.email, employee.officialEmail, employee.userEmail, employee.personalEmail]
-        .filter(Boolean).map((v: any) => lower(v));
-      const employeeBranches = [employee.branchId, employee.branchUid, employee.branchCode, employee.createdBy]
-        .filter(Boolean).map((v: any) => lower(v));
-      const designation = lower(employee.designation || employee.role);
-      return employeeEmails.includes(principalEmail) &&
-        employeeBranches.some((v: string) => branchIdentifiers.has(v)) &&
-        /principal|headmaster|headmistress|head of school/.test(designation) &&
-        lower(employee.status || 'active') !== 'inactive';
-    });
-    if (!matched) {
-      return NextResponse.json({ success: false, error: 'No active Principal staff record matches this email, employee ID, designation and branch. Verify the Staff Master record before issuing an access code.' }, { status: 409 });
+    let matched: any = null;
+    if (employeeId) {
+      const employeeSnap = await db.collection('employees').where('employeeId', '==', employeeId).limit(10).get();
+      const branchIdentifiers = new Set([branchUid, branch.branchId, branch.branchCode, branch.email, requester.authEmail]
+        .filter(Boolean).map((v: any) => lower(v)));
+      matched = employeeSnap.docs.find((doc: any) => {
+        const employee = doc.data() || {};
+        const employeeEmails = [employee.email, employee.officialEmail, employee.userEmail, employee.personalEmail]
+          .filter(Boolean).map((v: any) => lower(v));
+        const employeeBranches = [employee.branchId, employee.branchUid, employee.branchCode, employee.createdBy]
+          .filter(Boolean).map((v: any) => lower(v));
+        const designation = lower(employee.designation || employee.role);
+        return employeeEmails.includes(principalEmail) &&
+          employeeBranches.some((v: string) => branchIdentifiers.has(v)) &&
+          /principal|headmaster|headmistress|head of school/.test(designation) &&
+          lower(employee.status || 'active') !== 'inactive';
+      });
     }
 
     const branchMasterMatches = await Promise.all([
@@ -83,8 +83,8 @@ export async function POST(req: Request) {
       principalEmail,
       principalName: clean(branch.principalName),
       principalPhone: clean(branch.principalPhone),
-      employeeId,
-      employeeDocId: matched.id,
+      employeeId: employeeId || '',
+      employeeDocId: matched?.id || '',
       branchMasterDocId,
       status: 'active',
       createdAt: now.toISOString(),

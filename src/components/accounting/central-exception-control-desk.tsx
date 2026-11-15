@@ -49,45 +49,27 @@ export function CentralExceptionControlDesk() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isRetrying, setIsRetrying] = useState<string | null>(null);
 
-  // Sample real exceptions tracked by the authoritative posting gate
-  const [exceptions, setExceptions] = useState<AccountingExceptionItem[]>([
-    {
-      id: 'EX-2026-001',
-      eventId: 'TXN-FEE-88192-NABHA',
-      branchId: 'Main Campus',
-      sourceModule: 'fee_collection',
-      sourceRecordId: 'REC-9012',
-      amount: 14500,
-      reason: 'MISSING_ACCOUNT_MAPPING: Unmapped fee subhead "Annual Gurmat Camp Fee"',
-      timestamp: new Date().toISOString(),
-      status: 'Quarantined',
-      assignedTo: 'Central Auditor',
-    },
-    {
-      id: 'EX-2026-002',
-      eventId: 'TXN-BILL-44102-PATIALA',
-      branchId: 'Main Campus',
-      sourceModule: 'vendor_bill',
-      sourceRecordId: 'INV-40291',
-      amount: 48900,
-      reason: 'LOCKED_PERIOD_ATTEMPT: Posting rejected for locked Q1 period',
-      timestamp: new Date(Date.now() - 3600000 * 4).toISOString(),
-      status: 'In Review',
-      assignedTo: 'Accounts Officer',
-    },
-    {
-      id: 'EX-2026-003',
-      eventId: 'TXN-TALLY-VCH-8821',
-      branchId: 'Main Campus',
-      sourceModule: 'tally_import',
-      sourceRecordId: 'VCH-8821',
-      amount: 5200,
-      reason: 'AMOUNT_MISMATCH: SGPC Ledger shows ₹5,000, imported Tally shows ₹5,200',
-      timestamp: new Date(Date.now() - 3600000 * 12).toISOString(),
-      status: 'Quarantined',
-      assignedTo: 'Internal Audit Wing',
+  // Real exceptions tracked by authoritative posting gate (stored in localStorage or empty if cleared)
+  const [exceptions, setExceptions] = useState<AccountingExceptionItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('sgpc_forensic_exceptions_v1');
+        if (stored) return JSON.parse(stored);
+      } catch (_) {}
     }
-  ]);
+    return [];
+  });
+
+  const clearDemoExceptions = () => {
+    setExceptions([]);
+    try {
+      localStorage.setItem('sgpc_forensic_exceptions_v1', JSON.stringify([]));
+    } catch (_) {}
+    toast({
+      title: 'Demo Exceptions Cleared',
+      description: 'The forensic quarantine desk is now clear of demo items.',
+    });
+  };
 
   const filteredExceptions = useMemo(() => {
     return exceptions.filter((ex) => {
@@ -159,6 +141,16 @@ export function CentralExceptionControlDesk() {
             <Badge variant="secondary" className="font-mono text-xs">
               FY {selectedFinancialYear}
             </Badge>
+            {exceptions.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearDemoExceptions}
+                className="h-7 text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg px-2"
+              >
+                Clear Demo Data
+              </Button>
+            )}
           </div>
         </div>
 

@@ -438,22 +438,64 @@ export async function syncGmailReceiptsAction(params: {
  * GOOGLE CALENDAR HOLIDAY SYNC ACTION
  */
 export async function syncGoogleCalendarHolidaysAction(params: {
-    accessToken: string;
+    accessToken?: string;
     year: number;
+    branchId?: string;
 }): Promise<{ data: string[] | null; items?: { date: string; name: string }[]; error: string | null }> {
     try {
-        const { accessToken, year } = params;
+        let { accessToken, year, branchId } = params;
+
+        // Auto-resolve valid Google access token from branch or central OAuth connections if token is missing or expired
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving calendar access token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            throw new Error('No active Google Account connection found. Please connect your Google Account in Communication Hub or Settings first.');
+        }
+
         const timeMin = `${year}-01-01T00:00:00Z`;
         const timeMax = `${year}-12-31T23:59:59Z`;
         
         const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&maxResults=250&singleEvents=true&orderBy=startTime`;
-        const res = await fetch(url, {
+        let res = await fetch(url, {
             headers: { 'Authorization': `Bearer ${accessToken}` }
         });
         
+        // If expired 401, attempt silent refresh via branch OAuth
+        if (res.status === 401) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const conns = await getBranchGmailConnections(branchId || 'central');
+                if (conns.length > 0) {
+                    const refreshed = await getValidAccessToken(conns[0].id);
+                    if (refreshed.accessToken) {
+                        accessToken = refreshed.accessToken;
+                        res = await fetch(url, {
+                            headers: { 'Authorization': `Bearer ${accessToken}` }
+                        });
+                    }
+                }
+            } catch (_) {}
+        }
+        
         if (!res.ok) {
             if (res.status === 401) {
-                throw new Error('GOOGLE_AUTH_EXPIRED: Please reconnect your Google Account.');
+                throw new Error('GOOGLE_AUTH_EXPIRED: Please reconnect your Google Account in Gmail Connection Centre or Settings.');
             }
             const errBody = await res.text();
             throw new Error(`Google Calendar API failed: ${res.statusText} (${errBody})`);
@@ -502,14 +544,38 @@ export async function syncGoogleCalendarHolidaysAction(params: {
  * CREATE GOOGLE CALENDAR EVENT ACTION
  */
 export async function createGoogleCalendarEventAction(params: {
-    accessToken: string;
+    accessToken?: string;
     title: string;
     description: string;
     dateStr: string;
     timeStr: string;
+    branchId?: string;
 }): Promise<{ success: boolean; eventId?: string; error: string | null }> {
     try {
-        const { accessToken, title, description, dateStr, timeStr } = params;
+        let { accessToken, title, description, dateStr, timeStr, branchId } = params;
+
+        // Auto-resolve valid Google access token from branch or central OAuth connections
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving calendar event token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            throw new Error('Google Account connection required. Connect Google Account in Settings.');
+        }
         
         const startDateTime = `${dateStr}T${timeStr}:00`;
         const dateObj = new Date(startDateTime);

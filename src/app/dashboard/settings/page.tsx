@@ -853,7 +853,6 @@ export default function SettingsPage() {
           ['Principal name', branchLeadership.principalName],
           ['Principal email', branchLeadership.principalEmail],
           ['Principal phone', branchLeadership.principalPhone],
-          ['Principal employee ID', branchLeadership.principalEmployeeId],
           ['Branch coordinator name', branchLeadership.coordinatorName],
           ['Branch coordinator email', branchLeadership.coordinatorEmail],
           ['Branch coordinator phone', branchLeadership.coordinatorPhone],
@@ -1018,7 +1017,7 @@ export default function SettingsPage() {
                         <FormField control={profileForm.control} name="principalName" render={({ field }) => (<FormItem><FormLabel>Principal Full Name*</FormLabel><FormControl><Input {...field} placeholder="Principal name" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="principalEmail" render={({ field }) => (<FormItem><FormLabel>Principal Official Email*</FormLabel><FormControl><Input type="email" {...field} placeholder="principal@school.org" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="principalPhone" render={({ field }) => (<FormItem><FormLabel>Principal Phone*</FormLabel><FormControl><Input {...field} placeholder="Mobile number" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={profileForm.control} name="principalEmployeeId" render={({ field }) => (<FormItem><FormLabel>Principal Staff / Employee ID*</FormLabel><FormControl><Input {...field} placeholder="Match Staff Master record" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={profileForm.control} name="principalEmployeeId" render={({ field }) => (<FormItem><FormLabel>Principal Staff / Employee ID <span className="text-muted-foreground font-normal">(Optional)</span></FormLabel><FormControl><Input {...field} placeholder="Optional - match Staff Master record if assigned" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="coordinatorName" render={({ field }) => (<FormItem><FormLabel>Branch Coordinator Name*</FormLabel><FormControl><Input {...field} placeholder="Coordinator name" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="coordinatorEmail" render={({ field }) => (<FormItem><FormLabel>Coordinator Official Email*</FormLabel><FormControl><Input type="email" {...field} placeholder="coordinator@school.org" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={profileForm.control} name="coordinatorPhone" render={({ field }) => (<FormItem><FormLabel>Coordinator Phone*</FormLabel><FormControl><Input {...field} placeholder="Mobile number" className="h-11 rounded-xl" /></FormControl><FormMessage /></FormItem>)} />
@@ -1027,7 +1026,7 @@ export default function SettingsPage() {
                       <div className="rounded-xl border bg-background/80 p-3 space-y-2">
                         <div>
                           <p className="text-xs font-black">Principal Portal Registration</p>
-                          <p className="text-[11px] text-muted-foreground">Save the completed branch profile first. The code is issued only after the Principal email and employee ID match an active Principal record in Staff Master.</p>
+                          <p className="text-[11px] text-muted-foreground">Save the completed branch profile first. The code is issued for the Principal official email. Staff/Employee ID is optional.</p>
                         </div>
                         <Button type="button" variant="outline" className="w-full h-10 rounded-xl font-bold" onClick={issuePrincipalAccessCode}>
                           Generate One-Time Principal Access Code

@@ -26,6 +26,9 @@ export const GMAIL_SCOPES = {
   // Drive storage reuses the same Gmail OAuth consent — no separate setup needed.
   DRIVE_READONLY: 'https://www.googleapis.com/auth/drive.readonly',
   DRIVE_FILE: 'https://www.googleapis.com/auth/drive.file',
+  // Calendar access for holiday sync and academic calendar reminders
+  CALENDAR_READONLY: 'https://www.googleapis.com/auth/calendar.readonly',
+  CALENDAR_EVENTS: 'https://www.googleapis.com/auth/calendar.events',
 };
 
 // In-memory / server-cached connection store fallback (for environments without Firestore Admin initialized)
@@ -112,8 +115,13 @@ export function generateAuthUrl(params: {
   // Determine minimal scopes for the specified purpose
   const scopes = [GMAIL_SCOPES.USER_EMAIL, GMAIL_SCOPES.USER_PROFILE];
 
-  // Drive storage reuses the same Gmail OAuth consent — always included so no separate Drive setup is needed.
-  scopes.push(GMAIL_SCOPES.DRIVE_READONLY, GMAIL_SCOPES.DRIVE_FILE);
+  // Drive and Calendar reuses the same Google OAuth consent — always included so no separate setup is needed.
+  scopes.push(
+    GMAIL_SCOPES.DRIVE_READONLY,
+    GMAIL_SCOPES.DRIVE_FILE,
+    GMAIL_SCOPES.CALENDAR_READONLY,
+    GMAIL_SCOPES.CALENDAR_EVENTS
+  );
 
   if (params.purpose === 'banking' || params.purpose === 'both') {
     scopes.push(GMAIL_SCOPES.BANKING_READONLY);
@@ -353,9 +361,9 @@ export async function testGmailConnection(connectionId: string): Promise<{
     }
   }
 
-  return { 
-    success: false, 
-    error: tokenResult.error || 'Gmail credentials not configured or token expired.' 
+  return {
+    success: false,
+    error: tokenResult.error || 'Gmail credentials not configured or token expired.'
   };
 }
 

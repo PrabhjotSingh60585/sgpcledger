@@ -63,9 +63,13 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
     if (!auth) return;
     
     const provider = new GoogleAuthProvider();
-    // Request only the minimal required scopes for institutional ledger communication and bank receipt matching
+    // Request required scopes for institutional ledger communication, bank receipt matching, drive and calendar
     provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
     provider.addScope('https://www.googleapis.com/auth/gmail.send');
+    provider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+    provider.addScope('https://www.googleapis.com/auth/calendar.events');
+    provider.addScope('https://www.googleapis.com/auth/drive.readonly');
+    provider.addScope('https://www.googleapis.com/auth/drive.file');
     
     // Firebase Auth uses the Client ID configured in the Firebase Console.
     // Ensure that Client ID has the Gmail scopes enabled in the Google Cloud Console.
