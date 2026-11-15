@@ -724,9 +724,9 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/accounting-integration',
-          label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (ਟੈਲੀ ਸਿੰਕ)' : 'Accounting Integration',
-          icon: FileSpreadsheet,
-          color: 'bg-gradient-to-br from-orange-500 via-amber-600 to-yellow-600',
+          label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Integration',
+          icon: Layers,
+          color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
           duty: 'canManageBankDetails',
           featureId: 'accounts',
         },
