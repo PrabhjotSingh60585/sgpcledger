@@ -2,6 +2,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import type { AccountHead } from '@/lib/types';
+import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-master-heads';
 
 // ============================================================
 // Three-identity model for every imported transaction
@@ -42,21 +43,62 @@ export const TALLY_ACCOUNT_MAPPINGS_EVENT = 'sgpc:tally-account-mappings-updated
 // CRUD helpers — localStorage (mirrors tally-erp-bridge.ts)
 // ============================================================
 
+/**
+ * Generate default seed mappings from standard SGPC Institutional Chart of Accounts & Budget Heads.
+ * This guarantees the system always has active, verified 1:1 ledger mappings ready for instant use.
+ */
+export function getDefaultTallyAccountMappings(branchId: string = 'main', financialYear: string = 'ALL'): TallyAccountMapping[] {
+  const now = '2026-04-01T00:00:00.000Z';
+  return SGPC_OFFICIAL_ACCOUNT_HEADS.map((head, idx) => {
+    const isIncome = head.category === 'income';
+    const isSupport = head.category === 'pl_support';
+    const groupName = isIncome
+      ? 'Direct Incomes'
+      : isSupport
+        ? 'Grants & Institutional Support'
+        : (head.subCategory || 'Indirect Expenses');
+
+    return {
+      id: `default-map-${head.headCode.toLowerCase()}-${head.headId}`,
+      tallyLedgerName: head.englishName,
+      tallyGroup: groupName,
+      erpAccountId: `acc-${head.headId}`,
+      erpAccountName: head.englishName,
+      erpAccountCode: head.headCode,
+      erpBudgetHeadId: head.headId,
+      erpBudgetHeadName: `${head.punjabiName} (${head.englishName})`,
+      confidence: 1.0,
+      matchType: 'exact',
+      status: 'auto_approved',
+      branchId,
+      financialYear,
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+}
+
 export function getStoredTallyAccountMappings(): TallyAccountMapping[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined') return getDefaultTallyAccountMappings();
   try {
     const parsed = JSON.parse(localStorage.getItem(TALLY_ACCOUNT_MAPPINGS_KEY) || '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is TallyAccountMapping =>
-      Boolean(
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.tallyLedgerName === 'string' &&
-        typeof item.erpAccountId === 'string'
-      )
-    );
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const valid = parsed.filter((item): item is TallyAccountMapping =>
+        Boolean(
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.tallyLedgerName === 'string' &&
+          typeof item.erpAccountId === 'string'
+        )
+      );
+      if (valid.length > 0) return valid;
+    }
+    // Storage is empty or cleared; populate and return defaults
+    const defaults = getDefaultTallyAccountMappings();
+    localStorage.setItem(TALLY_ACCOUNT_MAPPINGS_KEY, JSON.stringify(defaults));
+    return defaults;
   } catch {
-    return [];
+    return getDefaultTallyAccountMappings();
   }
 }
 

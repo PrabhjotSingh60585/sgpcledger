@@ -3412,7 +3412,13 @@ ${bodyData}
             TAB 7: ACCOUNT IDENTITY CENTRE
            ========================================================================= */}
         <TabsContent value="account_identity" className="space-y-6 m-0">
-          <TallyAccountIdentityCentre importedLedgers={importedLedgers} />
+          <TallyAccountIdentityCentre
+            importedLedgers={
+              importedLedgers.length > 0
+                ? importedLedgers
+                : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
+            }
+          />
         </TabsContent>
       </Tabs>
       {/* Reset Pre-existing Chart of Accounts Dialog */}

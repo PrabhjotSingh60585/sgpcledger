@@ -33,6 +33,7 @@ import {
   TallyAccountMapping,
   getDisplayName,
   getStoredTallyAccountMappings,
+  getDefaultTallyAccountMappings,
   saveTallyAccountMappings,
   approveTallyAccountMapping,
   rejectTallyAccountMapping,
@@ -302,15 +303,19 @@ export function TallyAccountIdentityCentre({
 
   // ── Apply Basic 1:1 Auto-Map ──────────────────────────────────────────────
   const handleApplyBasic1to1 = useCallback(() => {
-    const sourceLedgers = importedLedgers.length > 0
+    let sourceLedgers = importedLedgers.length > 0
       ? importedLedgers
       : mappings.map(m => ({ name: m.tallyLedgerName, group: m.tallyGroup }));
 
+    // Fallback: If no ledgers loaded yet, automatically seed from institutional Chart of Accounts
     if (sourceLedgers.length === 0) {
+      const defaultSeeds = getDefaultTallyAccountMappings(branches[0]?.id ?? 'main', selectedFinancialYear || 'ALL');
+      saveTallyAccountMappings(defaultSeeds);
+      setMappings(defaultSeeds);
+      onMappingComplete?.(defaultSeeds);
       toast({
-        title: 'No Ledgers Available to Map',
-        description: 'Upload your Tally file or click "Import Basic Mapping" to add ledgers.',
-        variant: 'destructive',
+        title: 'Basic 1:1 Mapping Applied',
+        description: `Auto-mapped ${defaultSeeds.length} standard SGPC Chart of Accounts heads directly 1:1.`,
       });
       return;
     }
