@@ -973,6 +973,41 @@ export function StudentFeeLedger({
       return;
     }
 
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const receiptDate = (receipt.transactionDate || receipt.receivedOn || '').slice(0, 10);
+    const isPastDay = receiptDate && receiptDate < todayStr;
+    const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
+
+    // If attempting to unlock a locked receipt:
+    if (receipt.isLocked) {
+      // 1. Next day / past period: Cannot unlock without admin permission
+      if (isPastDay && !isAdmin) {
+        toast({
+          variant: 'destructive',
+          title: 'Admin Authority Required 🔒',
+          description: `Receipt ${receipt.receiptNo} belongs to a settled past period (${receiptDate}). It cannot be unlocked on the next day without administrator permission.`,
+        });
+        return;
+      }
+
+      // 2. Same day: Check if counter is closed. Cannot unlock unless counter is reopened!
+      if (!isPastDay && !isAdmin) {
+        const branchKey = (currentStudent as any)?.branchId || 'central';
+        const key = 'sgpc_fee_counter_closed_' + branchKey + '_' + (receiptDate || todayStr);
+        const key2 = 'sgpc_fee_counter_closed_central_' + (receiptDate || todayStr);
+        const isClosed = typeof window !== 'undefined' && !!(localStorage.getItem(key) || localStorage.getItem(key2));
+
+        if (isClosed) {
+          toast({
+            variant: 'destructive',
+            title: 'Counter Closed — Reopen Counter First 🔒',
+            description: `Counter settlement is closed for today. Reopen the counter on this day in Counter Settlement to unlock and adjust this receipt.`,
+          });
+          return;
+        }
+      }
+    }
+
     const nextLocked = !receipt.isLocked;
     try {
       await updateStudentReceipt(receipt.id, {
