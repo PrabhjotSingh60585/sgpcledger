@@ -3,7 +3,7 @@
  * Unified Types and Data Models
  */
 
-export type GmailScopePurpose = 'communication' | 'banking' | 'both';
+export type GmailScopePurpose = 'communication' | 'banking' | 'both' | 'forms';
 
 export type GmailConnectionStatus =
   | 'Connected'
@@ -19,6 +19,8 @@ export interface GmailConnectionRecord {
   displayName?: string;
   avatarUrl?: string;
   purpose: GmailScopePurpose;
+  /** Last requested OAuth purpose, used to return the administrator to the correct module. */
+  lastAuthorizationPurpose?: GmailScopePurpose;
   scopes: string[];
   status: GmailConnectionStatus;
   connectedAt: string;

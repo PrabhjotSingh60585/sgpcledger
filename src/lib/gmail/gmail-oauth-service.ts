@@ -29,6 +29,8 @@ export const GMAIL_SCOPES = {
   // Calendar access for holiday sync and academic calendar reminders
   CALENDAR_READONLY: 'https://www.googleapis.com/auth/calendar.readonly',
   CALENDAR_EVENTS: 'https://www.googleapis.com/auth/calendar.events',
+  FORMS_BODY: 'https://www.googleapis.com/auth/forms.body',
+  FORMS_RESPONSES_READONLY: 'https://www.googleapis.com/auth/forms.responses.readonly',
 };
 
 // In-memory / server-cached connection store fallback (for environments without Firestore Admin initialized)
@@ -108,6 +110,7 @@ export function generateAuthUrl(params: {
   purpose: GmailScopePurpose;
   userId: string;
   userName?: string;
+  loginHint?: string;
   requestOrigin?: string;
 }): { url: string; state: string; isConfigured: boolean; error?: string } {
   const config = getOAuthConfig(params.requestOrigin);
@@ -128,6 +131,9 @@ export function generateAuthUrl(params: {
   }
   if (params.purpose === 'communication' || params.purpose === 'both') {
     scopes.push(GMAIL_SCOPES.COMMUNICATION_SEND);
+  }
+  if (params.purpose === 'forms') {
+    scopes.push(GMAIL_SCOPES.FORMS_BODY, GMAIL_SCOPES.FORMS_RESPONSES_READONLY);
   }
 
   // Encode state securely
@@ -171,6 +177,7 @@ export function generateAuthUrl(params: {
     scope: scopes,
     state,
     include_granted_scopes: true,
+    ...(params.loginHint ? { login_hint: params.loginHint } : {}),
   });
 
   return { url, state, isConfigured: true };
@@ -219,7 +226,9 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
     const connectionId = `${String(stateData.branchId).trim()}_${canonicalEmail}`.replace(/[^a-zA-Z0-9_-]/g, '_');
 
     const adminDb = getAdminDb();
-    if (!adminDb) return { success: false, error: 'Firestore Admin is unavailable; Gmail connection was not saved.' };
+    if (!adminDb) return { success: false, error: 'Firestore Admin is unavailable; Google connection was not saved.' };
+    const previousConnectionDoc = await adminDb.collection('gmail_connections').doc(connectionId).get();
+    const previousConnection = previousConnectionDoc.exists ? previousConnectionDoc.data() as GmailConnectionRecord : undefined;
     // Encrypt refresh token once; preserve the previously stored token when Google omits it on re-consent.
     let existingToken = memoryEncryptedTokens.get(connectionId);
     if (!existingToken) {
@@ -231,19 +240,25 @@ export async function exchangeCodeForTokens(code: string, state: string): Promis
     memoryEncryptedTokens.set(connectionId, encryptedToken);
     await adminDb.collection('gmail_tokens').doc(connectionId).set({ connectionId, branchId: stateData.branchId, email, encryptedRefreshToken: encryptedToken, updatedAt: new Date().toISOString() }, { merge: true });
 
+    const grantedScopes = Array.from(new Set([
+      ...(previousConnection?.scopes || []),
+      ...(tokens.scope || '').split(' ').filter(Boolean),
+    ]));
     const connection: GmailConnectionRecord = {
       id: connectionId,
       branchId: stateData.branchId,
-      institutionName: stateData.institutionName || 'SGPC Campus',
+      institutionName: stateData.institutionName || previousConnection?.institutionName || 'SGPC Campus',
       email,
       displayName,
       avatarUrl,
-      purpose: stateData.purpose || 'both',
-      scopes: (tokens.scope || '').split(' ').filter(Boolean),
-      // Drive scopes are stored on the connection record so the Google Drive
-      // storage helpers (google-drive.ts) can reuse the same Gmail OAuth consent
-      // without a separate Drive setup.
-      hasDriveAccess: (tokens.scope || '').split(' ').filter(Boolean).includes('https://www.googleapis.com/auth/drive.readonly') && (tokens.scope || '').split(' ').filter(Boolean).includes('https://www.googleapis.com/auth/drive.file'),
+      // A Forms-only incremental consent must not downgrade an existing Gmail
+      // connection's banking/communication purpose or erase its granted scopes.
+      purpose: stateData.purpose === 'forms' && previousConnection?.purpose
+        ? previousConnection.purpose
+        : stateData.purpose || previousConnection?.purpose || 'both',
+      lastAuthorizationPurpose: stateData.purpose || 'both',
+      scopes: grantedScopes,
+      hasDriveAccess: grantedScopes.includes(GMAIL_SCOPES.DRIVE_READONLY) && grantedScopes.includes(GMAIL_SCOPES.DRIVE_FILE),
       status: 'Connected',
       connectedAt: new Date().toISOString(),
       lastVerifiedAt: new Date().toISOString(),

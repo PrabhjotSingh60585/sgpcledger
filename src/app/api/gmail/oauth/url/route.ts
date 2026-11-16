@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateAuthUrl } from '@/lib/gmail/gmail-oauth-service';
+import { generateAuthUrl, getBranchGmailConnections } from '@/lib/gmail/gmail-oauth-service';
 import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 
 export const runtime = 'nodejs';
@@ -14,17 +14,21 @@ export async function GET(request: NextRequest) {
     const principal = await authorizeGmailBranch(request, branchId);
     if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Only authorised institution managers can connect Gmail.' }, { status: 403 });
     const userId = principal.uid;
-    if (!['banking', 'communication', 'both'].includes(purpose)) return NextResponse.json({ success: false, error: 'Invalid Gmail permission purpose.' }, { status: 400 });
+    if (!['banking', 'communication', 'both', 'forms'].includes(purpose)) return NextResponse.json({ success: false, error: 'Invalid Gmail permission purpose.' }, { status: 400 });
 
     const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
     const proto = request.headers.get('x-forwarded-proto') || (request.url.startsWith('https') ? 'https' : 'http');
     const runtimeOrigin = host ? `${proto}://${host}` : undefined;
+
+    const existingConnections = purpose === 'forms' ? await getBranchGmailConnections(branchId) : [];
+    const existingInstitutionalAccount = existingConnections.find(connection => connection.status === 'Connected' && connection.hasRefreshToken);
 
     const result = generateAuthUrl({
       branchId,
       purpose,
       institutionName,
       userId,
+      loginHint: existingInstitutionalAccount?.email,
       requestOrigin: runtimeOrigin,
     });
 

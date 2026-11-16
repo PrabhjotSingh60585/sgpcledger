@@ -10,10 +10,17 @@ export async function GET(request: NextRequest) {
   const baseUrl = new URL('/dashboard/communication', request.url);
 
   if (error) {
-    baseUrl.searchParams.set('tab', 'gmail_settings');
-    baseUrl.searchParams.set('status', 'error');
-    baseUrl.searchParams.set('error_message', error);
-    return NextResponse.redirect(baseUrl);
+    let formsError = false;
+    try {
+      const encodedState = String(state || '').split('.')[0];
+      formsError = JSON.parse(Buffer.from(encodedState, 'base64url').toString('utf8'))?.purpose === 'forms';
+    } catch { /* Malformed OAuth state uses the existing safe fallback. */ }
+    const errorUrl = formsError ? new URL('/dashboard/surveys', request.url) : baseUrl;
+    if (!formsError) errorUrl.searchParams.set('tab', 'gmail_settings');
+    errorUrl.searchParams.set('status', 'error');
+    errorUrl.searchParams.set('error_message', error);
+    if (formsError) errorUrl.searchParams.set('google', 'error');
+    return NextResponse.redirect(errorUrl);
   }
 
   if (!code || !state) {
@@ -24,6 +31,13 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await exchangeCodeForTokens(code, state);
+
+  if (result.success && result.connection?.lastAuthorizationPurpose === 'forms') {
+    const formsUrl = new URL('/dashboard/surveys', request.url);
+    formsUrl.searchParams.set('google', 'connected');
+    formsUrl.searchParams.set('email', result.connection.email);
+    return NextResponse.redirect(formsUrl);
+  }
 
   baseUrl.searchParams.set('tab', 'gmail_settings');
   if (result.success && result.connection) {

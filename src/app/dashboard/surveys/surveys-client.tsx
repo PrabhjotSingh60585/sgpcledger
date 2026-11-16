@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
+import { GoogleFormsIntegrationCard } from './google-forms-integration-card';
 import {
   ClipboardList,
   Plus,
@@ -47,6 +48,7 @@ import {
   FileCheck2,
   UploadCloud,
   FileSpreadsheet,
+  Cloud,
 } from 'lucide-react';
 import type {
   SurveyForm,
@@ -177,8 +179,9 @@ export function SurveysClient() {
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isCentralAdmin = userEmail === 'iadesgpc@gmail.com';
   const effectiveRole = currentUserRole || currentUserProfile?.role || (isCentralAdmin ? 'admin' : 'user');
-  const isSuper = isSuperAdmin || (effectiveRole as string) === 'superadmin' || (effectiveRole as string) === 'super-admin';
-  const isAdmin = isSuper || effectiveRole === 'admin' || isCentralAdmin;
+  const isSuper = isSuperAdmin || ['superadmin', 'super-admin', 'super_admin'].includes(String(effectiveRole || '').toLowerCase());
+  const normalizedRole = String(effectiveRole || '').toLowerCase().replace(/[\s-]+/g, '_');
+  const isAdmin = isSuper || ['admin', 'superadmin', 'super_admin', 'head_office', 'secretary', 'secretary_education', 'assistant_director', 'executive'].includes(normalizedRole) || isCentralAdmin;
   const isBranchUser = !isAdmin && (effectiveRole === 'branch' || effectiveRole === 'user');
 
   // Resolved branch ID for current user
@@ -210,6 +213,10 @@ export function SurveysClient() {
   const [surveys, setSurveys] = React.useState<SurveyForm[]>([]);
   const [responses, setResponses] = React.useState<SurveyResponse[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [isSyncingGoogleResponses, setIsSyncingGoogleResponses] = React.useState<boolean>(false);
+  const [googleFormResponses, setGoogleFormResponses] = React.useState<any[]>([]);
+  const [googleResponseBranchSelections, setGoogleResponseBranchSelections] = React.useState<Record<string, string>>({});
+  const [verifyingGoogleResponseId, setVerifyingGoogleResponseId] = React.useState<string>('');
 
   // Search & Filtering
   const [searchQuery, setSearchQuery] = React.useState<string>('');
@@ -281,7 +288,46 @@ export function SurveysClient() {
         getSurveyResponses(),
       ]);
       setSurveys(allSurveys);
-      setResponses(allResponses);
+      let combinedResponses: SurveyResponse[] = [...allResponses];
+      const selectedGoogleSurvey = selectedSurveyId
+        ? allSurveys.find((survey) => survey.id === selectedSurveyId && survey.googleFormId)
+        : allSurveys.find((survey) => Boolean(survey.googleFormId));
+      if (selectedGoogleSurvey && currentUser) {
+        try {
+          const idToken = await currentUser.getIdToken();
+          const response = await fetch(`/api/forms/google/responses?branchId=${encodeURIComponent(isAdmin ? 'central' : currentBranchId)}&surveyId=${encodeURIComponent(selectedGoogleSurvey.id)}`, {
+            headers: { Authorization: `Bearer ${idToken}` },
+            cache: 'no-store',
+          });
+          const result = await response.json().catch(() => ({}));
+          const remoteRows = response.ok && result.success && Array.isArray(result.responses) ? result.responses : [];
+          setGoogleFormResponses(remoteRows);
+          const verifiedRows: SurveyResponse[] = remoteRows
+            .filter((item: any) => item.branchVerificationStatus === 'verified' && item.verifiedBranchId)
+            .map((item: any) => ({
+              id: `google_${item.documentId}`,
+              surveyId: selectedGoogleSurvey.id,
+              branchId: String(item.verifiedBranchId),
+              branchName: String(item.verifiedBranchName || item.verifiedBranchId),
+              status: 'submitted' as const,
+              answers: Object.fromEntries(Object.entries(item.answers || {}).map(([key, value]: [string, any]) => [key, Array.isArray(value) && value.length === 1 ? value[0] : value])),
+              submittedBy: String(item.respondentEmail || item.documentId),
+              submittedByName: String(item.respondentEmail || 'Google Forms respondent'),
+              submittedByRole: 'google_forms',
+              notes: 'Imported from Google Forms; branch identity verified by Head Office.',
+              createdAt: String(item.createTime || item.lastSubmittedTime || new Date().toISOString()),
+              updatedAt: String(item.syncedAt || new Date().toISOString()),
+              submittedAt: String(item.lastSubmittedTime || item.createTime || new Date().toISOString()),
+            }));
+          combinedResponses = [...verifiedRows, ...allResponses];
+        } catch (googleError) {
+          console.warn('Google Forms responses could not be loaded:', googleError);
+          setGoogleFormResponses([]);
+        }
+      } else {
+        setGoogleFormResponses([]);
+      }
+      setResponses(combinedResponses);
 
       if (allSurveys.length > 0 && !selectedSurveyId) {
         setSelectedSurveyId(allSurveys[0].id);
@@ -291,7 +337,7 @@ export function SurveysClient() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedSurveyId]);
+  }, [selectedSurveyId, currentUser, isAdmin, currentBranchId]);
 
   React.useEffect(() => {
     refreshData();
@@ -599,7 +645,7 @@ export function SurveysClient() {
       deadline: builderDeadline || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       repeatFrequency: builderRepeat,
       status: publish ? 'published' : 'draft',
-      targetBranchIds: builderTargetAll ? ['all'] : builderTargetBranches,
+      targetBranchIds: isAdmin ? (builderTargetAll ? ['all'] : builderTargetBranches) : [currentBranchId],
       questions: builderQuestions,
       createdBy: currentUser?.uid || 'admin',
       createdByName: currentUserProfile?.displayName || 'SGPC Central Office',
@@ -608,7 +654,30 @@ export function SurveysClient() {
     };
 
     try {
-      await saveSurvey(newForm);
+      const existingLinkedForm = surveys.find((item) => item.id === newForm.id && item.googleFormId);
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) throw new Error('Your session has expired. Sign in again before creating a Google Form.');
+      const googleResponse = await fetch(existingLinkedForm ? '/api/forms/google/update' : '/api/forms/google/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ branchId: isAdmin ? 'central' : currentBranchId, survey: newForm }),
+      });
+      const googleResult = await googleResponse.json().catch(() => ({}));
+      if (!googleResponse.ok || !googleResult.success) {
+        throw new Error(googleResult.error || 'Google Forms could not create or update this form.');
+      }
+      const linkedForm: SurveyForm = {
+        ...newForm,
+        provider: 'google_forms',
+        googleFormId: googleResult.formId,
+        googleFormUrl: googleResult.responderUri,
+        googleEditorUrl: googleResult.editorUri,
+        googleConnectionId: googleResult.connectionId,
+        googleQuestionIdMap: googleResult.questionIdMap || {},
+        googleItemIdMap: googleResult.itemIdMap || {},
+        googleSyncStatus: 'pending',
+      };
+      await saveSurvey(linkedForm);
       await refreshData();
       setSelectedSurveyId(newForm.id);
 
@@ -647,6 +716,76 @@ export function SurveysClient() {
         description: err.message,
         variant: 'destructive',
       });
+    }
+  };
+
+  const handleSyncGoogleResponses = async () => {
+    if (!currentSelectedSurvey?.googleFormId) return;
+    setIsSyncingGoogleResponses(true);
+    try {
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sign in again to synchronize Google Forms responses.');
+      const response = await fetch('/api/forms/google/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ branchId: isAdmin ? 'central' : currentBranchId, surveyId: currentSelectedSurvey.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Google Forms response synchronization failed.');
+      await refreshData();
+      toast({
+        title: 'Google Forms synchronized',
+        description: `${result.synced} responses synchronized from ${result.total} Google Forms submissions. Branch identity remains unverified until matched to SGPC records.`,
+      });
+    } catch (error: any) {
+      toast({ title: 'Synchronization failed', description: error?.message || 'Could not synchronize Google Forms responses.', variant: 'destructive' });
+    } finally {
+      setIsSyncingGoogleResponses(false);
+    }
+  };
+
+  const handleVerifyGoogleResponse = async (responseDocumentId: string) => {
+    const branchId = googleResponseBranchSelections[responseDocumentId];
+    if (!branchId) {
+      toast({ title: 'Select a branch', description: 'Choose the verified SGPC branch before approving this response.', variant: 'destructive' });
+      return;
+    }
+    setVerifyingGoogleResponseId(responseDocumentId);
+    try {
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sign in again to verify this response.');
+      const response = await fetch('/api/forms/google/verify-response', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ surveyId: currentSelectedSurvey?.id, responseDocumentId, verifiedBranchId: branchId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Response verification failed.');
+      await refreshData();
+      toast({ title: 'Branch identity verified', description: 'This Google Forms response is now assigned to the selected SGPC branch.' });
+    } catch (error: any) {
+      toast({ title: 'Verification failed', description: error?.message || 'Could not verify response identity.', variant: 'destructive' });
+    } finally {
+      setVerifyingGoogleResponseId('');
+    }
+  };
+
+  const handleToggleGoogleFormResponses = async (accepting: boolean) => {
+    if (!currentSelectedSurvey?.googleFormId) return;
+    try {
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sign in again to manage Google Form responses.');
+      const response = await fetch('/api/forms/google/response-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ branchId: isAdmin ? 'central' : currentBranchId, surveyId: currentSelectedSurvey.id, accepting }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not update Google Form response settings.');
+      await refreshData();
+      toast({ title: accepting ? 'Form reopened' : 'Form closed', description: accepting ? 'Google Form is accepting responses again.' : 'Google Form remains published but no longer accepts responses.' });
+    } catch (error: any) {
+      toast({ title: 'Google Form update failed', description: error?.message || 'Could not update response settings.', variant: 'destructive' });
     }
   };
 
@@ -802,6 +941,8 @@ export function SurveysClient() {
           </div>
         </div>
       </div>
+
+      <GoogleFormsIntegrationCard />
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
@@ -1282,6 +1423,78 @@ export function SurveysClient() {
               )}
             </CardContent>
           </Card>
+
+          {currentSelectedSurvey?.googleFormId && (
+            <Card className="rounded-2xl border-indigo-200 dark:border-indigo-900">
+              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-sm flex items-center gap-2"><Cloud className="h-4 w-4 text-indigo-600" /> Google Forms linked</p>
+                  <p className="text-xs text-muted-foreground mt-1">Google Form ID: {currentSelectedSurvey.googleFormId} · Synced responses: {currentSelectedSurvey.googleResponseCount ?? 0}</p>
+                  <div className="flex flex-wrap gap-3 mt-2 text-xs font-semibold">
+                    {currentSelectedSurvey.googleFormUrl && <a href={currentSelectedSurvey.googleFormUrl} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">Open responder form ↗</a>}
+                    {currentSelectedSurvey.googleEditorUrl && isAdmin && <a href={currentSelectedSurvey.googleEditorUrl} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">Open Google editor ↗</a>}
+                  </div>
+                </div>
+                {currentSelectedSurvey.status !== 'draft' && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => void handleToggleGoogleFormResponses(currentSelectedSurvey.status === 'closed')} className="shrink-0">
+                    {currentSelectedSurvey.status === 'closed' ? 'Reopen responses' : 'Close responses'}
+                  </Button>
+                )}
+                <Button type="button" size="sm" variant="outline" onClick={handleSyncGoogleResponses} disabled={isSyncingGoogleResponses} className="shrink-0">
+                  <RotateCcw className={cn('h-3.5 w-3.5 mr-1.5', isSyncingGoogleResponses && 'animate-spin')} />
+                  {isSyncingGoogleResponses ? 'Syncing…' : 'Sync responses'}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {currentSelectedSurvey?.googleFormId && (
+            <Card className="rounded-2xl border-indigo-200 dark:border-indigo-900">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Google Forms submissions</CardTitle>
+                <CardDescription className="text-xs">
+                  {googleFormResponses.length} synchronized submissions. Unverified respondent-entered branch names are never treated as official SGPC identity.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {googleFormResponses.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-3">No Google submissions have been synchronized yet. Use “Sync responses” to fetch the latest submissions.</p>
+                ) : googleFormResponses.map((item: any) => (
+                  <div key={item.documentId} className="rounded-xl border p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{item.respondentEmail || 'Google Forms respondent'}</p>
+                        <p className="text-[11px] text-muted-foreground">{item.lastSubmittedTime ? new Date(item.lastSubmittedTime).toLocaleString() : 'Submission time unavailable'}</p>
+                      </div>
+                      <Badge variant={item.branchVerificationStatus === 'verified' ? 'default' : 'outline'}>
+                        {item.branchVerificationStatus === 'verified' ? `Verified: ${item.verifiedBranchName || item.verifiedBranchId}` : 'Branch identity unverified'}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {currentSelectedSurvey.questions.slice(0, 6).map((question) => {
+                        const answer = item.answers?.[question.id];
+                        const value = Array.isArray(answer) ? answer.join(', ') : answer == null ? '—' : String(answer);
+                        return <div key={question.id} className="min-w-0"><span className="text-muted-foreground">{question.label}: </span><span className="font-medium break-words">{value || '—'}</span></div>;
+                      })}
+                    </div>
+                    {isAdmin && item.branchVerificationStatus !== 'verified' && (
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <Select value={googleResponseBranchSelections[item.documentId] || ''} onValueChange={(value) => setGoogleResponseBranchSelections(previous => ({ ...previous, [item.documentId]: value }))}>
+                          <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Assign verified SGPC branch" /></SelectTrigger>
+                          <SelectContent>
+                            {availableBranches.map((branch) => <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                        <Button type="button" size="sm" onClick={() => void handleVerifyGoogleResponse(item.documentId)} disabled={verifyingGoogleResponseId === item.documentId || !googleResponseBranchSelections[item.documentId]}>
+                          {verifyingGoogleResponseId === item.documentId ? 'Verifying…' : 'Verify branch'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {/* GOOGLE FORMS-STYLE RESPONSE MATRIX TABLE */}
           {currentSelectedSurvey && surveyMetrics && (

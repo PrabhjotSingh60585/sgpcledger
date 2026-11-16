@@ -2978,6 +2978,17 @@ export type SurveyForm = {
   createdAt: string;
   updatedAt: string;
   isTemplate?: boolean;
+  /** Google Forms provider linkage; legacy records intentionally omit these fields. */
+  provider?: 'legacy' | 'google_forms';
+  googleFormId?: string;
+  googleFormUrl?: string;
+  googleEditorUrl?: string;
+  googleConnectionId?: string;
+  googleQuestionIdMap?: Record<string, string>;
+  googleItemIdMap?: Record<string, string>;
+  googleSyncStatus?: 'pending' | 'synced' | 'failed';
+  googleLastSyncedAt?: string;
+  googleResponseCount?: number;
 };
 
 export type SurveyAttachment = {
