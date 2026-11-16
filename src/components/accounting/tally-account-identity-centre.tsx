@@ -123,7 +123,10 @@ export function TallyAccountIdentityCentre({
 
     // 1. Stored chart accounts
     const stored = getStoredAccounts();
-    stored.forEach(a => list.push(a));
+    stored.forEach(a => list.push({
+      ...a,
+      updatedAt: (a as any).updatedAt || a.createdAt || '2026-04-01T00:00:00.000Z',
+    }));
 
     // 2. SGPC official budget heads
     SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
