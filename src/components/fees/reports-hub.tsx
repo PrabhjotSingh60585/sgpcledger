@@ -130,6 +130,11 @@ export function ReportsHub() {
     const [feeHeadFilter, setFeeHeadFilter] = React.useState<string>('all');
     const [minAmount, setMinAmount] = React.useState<string>('');
     const [maxAmount, setMaxAmount] = React.useState<string>('');
+    // Column-wise granular filter state
+    const [selectedColumnFilter, setSelectedColumnFilter] = React.useState<string>('all');
+    const [columnSearchQuery, setColumnSearchQuery] = React.useState<string>('');
+    const [routeFilter, setRouteFilter] = React.useState<string>('all');
+    const [concessionFilter, setConcessionFilter] = React.useState<string>('all');
     const [pdfSettings, setPdfSettings] = React.useState<{
         paperSize: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
         orientation: 'auto' | 'portrait' | 'landscape';
@@ -284,13 +289,45 @@ export function ReportsHub() {
             const headColumn = baseReportData.headers.findIndex((header) => /fee.?head|particular|component|category/i.test(header));
             if (headColumn >= 0) rows = rows.filter((row) => String(row[headColumn] || '').toLowerCase() === feeHeadFilter.toLowerCase());
         }
+
+        // 9. Bus Route Filter
+        if (routeFilter !== 'all') {
+            const q = routeFilter.toLowerCase();
+            const routeCol = baseReportData.headers.findIndex(h => /route|bus|van/i.test(h));
+            if (routeCol >= 0) {
+                rows = rows.filter(r => String(r[routeCol] || '').toLowerCase().includes(q));
+            } else {
+                rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
+            }
+        }
+
+        // 10. Concession / Policy Discount Filter
+        if (concessionFilter !== 'all') {
+            const q = concessionFilter.toLowerCase();
+            const concCol = baseReportData.headers.findIndex(h => /concession|discount|policy/i.test(h));
+            if (concCol >= 0) {
+                rows = rows.filter(r => String(r[concCol] || '').toLowerCase().includes(q));
+            } else {
+                rows = rows.filter(r => r.some(cell => String(cell || '').toLowerCase().includes(q)));
+            }
+        }
+
+        // 11. Column-Wise Filter (Specific Column + Value/Search)
+        if (selectedColumnFilter !== 'all' && columnSearchQuery.trim()) {
+            const colIdx = Number(selectedColumnFilter);
+            if (!Number.isNaN(colIdx) && colIdx >= 0 && colIdx < baseReportData.headers.length) {
+                const targetVal = columnSearchQuery.toLowerCase().trim();
+                rows = rows.filter(r => String(r[colIdx] ?? '').toLowerCase().includes(targetVal));
+            }
+        }
+
         const amountColumn = baseReportData.headers.findIndex((header) => /amount|collected|paid|demand|due|balance/i.test(header));
         if (amountColumn >= 0 && (minAmount || maxAmount)) rows = rows.filter((row) => {
             const amount = Number(String(row[amountColumn] ?? '').replace(/[^0-9.-]/g, ''));
             return Number.isFinite(amount) && (!minAmount || amount >= Number(minAmount)) && (!maxAmount || amount <= Number(maxAmount));
         });
         return rows;
-    }, [baseReportData.rows, baseReportData.headers, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount, parseRowDate]);
+    }, [baseReportData.rows, baseReportData.headers, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, routeFilter, concessionFilter, selectedColumnFilter, columnSearchQuery, minAmount, maxAmount, parseRowDate]);
 
     // Totals are derived from the rows on screen, so the footer and the KPI
     // ribbon always agree with the filtered table.
@@ -300,7 +337,7 @@ export function ReportsHub() {
     );
 
     const effectiveStats = React.useMemo(() => {
-        const hasActiveFilters = Boolean(searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all' || feeHeadFilter !== 'all' || minAmount || maxAmount);
+        const hasActiveFilters = Boolean(searchQuery || classFilter !== 'all' || sectionFilter !== 'all' || startDate || endDate || monthFilter !== 'all' || yearFilter !== 'all' || modeFilter !== 'all' || statusFilter !== 'all' || feeHeadFilter !== 'all' || routeFilter !== 'all' || concessionFilter !== 'all' || (selectedColumnFilter !== 'all' && columnSearchQuery.trim()) || minAmount || maxAmount);
         if (!hasActiveFilters) return baseReportData.stats;
 
         const derived = deriveFeeReportStats(baseReportData.headers, filteredTotals);
@@ -317,7 +354,7 @@ export function ReportsHub() {
             totalOutstanding,
             recoveryRate,
         };
-    }, [filteredRows, filteredTotals, baseReportData.headers, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
+    }, [filteredRows, filteredTotals, baseReportData.headers, baseReportData.stats, searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, routeFilter, concessionFilter, selectedColumnFilter, columnSearchQuery, minAmount, maxAmount]);
 
     // Active Filters Count for UI Badge
     const activeFiltersCount = React.useMemo(() => {
@@ -332,10 +369,13 @@ export function ReportsHub() {
         if (modeFilter !== 'all') count++;
         if (statusFilter !== 'all') count++;
         if (feeHeadFilter !== 'all') count++;
+        if (routeFilter !== 'all') count++;
+        if (concessionFilter !== 'all') count++;
+        if (selectedColumnFilter !== 'all' && columnSearchQuery.trim()) count++;
         if (minAmount) count++;
         if (maxAmount) count++;
         return count;
-    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount]);
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, routeFilter, concessionFilter, selectedColumnFilter, columnSearchQuery, minAmount, maxAmount]);
 
     // Quick Date Presets Helper
     const applyDatePreset = (preset: 'today' | 'this_month' | 'this_year' | 'clear') => {
@@ -377,7 +417,7 @@ export function ReportsHub() {
     // Reset pagination on filter change
     React.useEffect(() => {
         setCurrentPage(1);
-    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, minAmount, maxAmount, selectedReportId, dataSource]);
+    }, [searchQuery, classFilter, sectionFilter, startDate, endDate, monthFilter, yearFilter, modeFilter, statusFilter, feeHeadFilter, routeFilter, concessionFilter, selectedColumnFilter, columnSearchQuery, minAmount, maxAmount, selectedReportId, dataSource]);
 
     // File Upload Handler
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -519,6 +559,42 @@ export function ReportsHub() {
         });
         return Array.from(set).sort();
     }, [students, classFees, baseReportData.rows]);
+
+    // Available Bus Routes
+    const availableRoutes = React.useMemo(() => {
+        const set = new Set<string>();
+        (students || []).forEach(s => {
+            const r = (s as any).busRoute || (s as any).transportRouteName;
+            if (r && typeof r === 'string' && r.trim()) set.add(r.trim());
+        });
+        const routeIdx = baseReportData.headers.findIndex(h => /route|bus|van/i.test(h));
+        if (routeIdx >= 0) {
+            baseReportData.rows.forEach(r => {
+                const val = String(r[routeIdx] || '').trim();
+                if (val && val !== '—' && val !== '-' && val.length < 30) set.add(val);
+            });
+        }
+        return Array.from(set).sort();
+    }, [students, baseReportData.headers, baseReportData.rows]);
+
+    // Available Policy Concessions
+    const availableConcessions = React.useMemo(() => {
+        const set = new Set<string>();
+        (students || []).forEach(s => {
+            if (s.discountName?.trim()) set.add(s.discountName.trim());
+        });
+        (feeDiscounts || []).forEach(fd => {
+            if (fd.name?.trim()) set.add(fd.name.trim());
+        });
+        const concIdx = baseReportData.headers.findIndex(h => /concession|discount|policy/i.test(h));
+        if (concIdx >= 0) {
+            baseReportData.rows.forEach(r => {
+                const val = String(r[concIdx] || '').trim();
+                if (val && val !== '—' && val !== '-' && val.length < 40 && !val.match(/^\d+$/)) set.add(val);
+            });
+        }
+        return Array.from(set).sort();
+    }, [students, feeDiscounts, baseReportData.headers, baseReportData.rows]);
 
     return (
         <div className="reports-hub space-y-6 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none">
@@ -949,9 +1025,75 @@ export function ReportsHub() {
                                 </SelectContent>
                             </Select>
 
-                            {availableFeeHeads.length > 0 && <Select value={feeHeadFilter} onValueChange={setFeeHeadFilter}><SelectTrigger className="w-36 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200"><SelectValue placeholder="All Fee Heads" /></SelectTrigger><SelectContent><SelectItem value="all">All Fee Heads</SelectItem>{availableFeeHeads.map((head) => <SelectItem key={head} value={head}>{head}</SelectItem>)}</SelectContent></Select>}
-                            <Input aria-label="Minimum amount" type="number" min="0" value={minAmount} onChange={(event) => setMinAmount(event.target.value)} placeholder="Min ?" className="h-9 w-24 rounded-xl text-xs bg-white dark:bg-slate-800" />
-                            <Input aria-label="Maximum amount" type="number" min="0" value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} placeholder="Max ?" className="h-9 w-24 rounded-xl text-xs bg-white dark:bg-slate-800" />
+                            {availableFeeHeads.length > 0 && (
+                                <Select value={feeHeadFilter} onValueChange={setFeeHeadFilter}>
+                                    <SelectTrigger className="w-36 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                        <SelectValue placeholder="All Fee Heads" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Fee Heads</SelectItem>
+                                        {availableFeeHeads.map((head) => (
+                                            <SelectItem key={head} value={head}>{head}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+
+                            {/* Bus Route Filter */}
+                            {availableRoutes.length > 0 && (
+                                <Select value={routeFilter} onValueChange={setRouteFilter}>
+                                    <SelectTrigger className="w-32 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                        <SelectValue placeholder="All Routes" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Routes / Vans</SelectItem>
+                                        {availableRoutes.map((rt) => (
+                                            <SelectItem key={rt} value={rt}>{rt}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+
+                            {/* Policy Concession Filter */}
+                            {availableConcessions.length > 0 && (
+                                <Select value={concessionFilter} onValueChange={setConcessionFilter}>
+                                    <SelectTrigger className="w-36 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
+                                        <SelectValue placeholder="All Concessions" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Concessions</SelectItem>
+                                        {availableConcessions.map((cnc) => (
+                                            <SelectItem key={cnc} value={cnc}>{cnc}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+
+                            {/* Column-Wise Specific Filter */}
+                            <div className="flex items-center gap-1 bg-amber-50/60 dark:bg-slate-800/80 p-1 rounded-xl border border-amber-200/60 dark:border-slate-700">
+                                <Select value={selectedColumnFilter} onValueChange={setSelectedColumnFilter}>
+                                    <SelectTrigger className="w-36 h-8 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border-amber-200">
+                                        <SelectValue placeholder="Filter by Column..." />
+                                    </SelectTrigger>
+                                    <SelectContent className="max-h-60">
+                                        <SelectItem value="all">Any Column</SelectItem>
+                                        {baseReportData.headers.map((h, idx) => (
+                                            <SelectItem key={idx} value={String(idx)}>{h}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {selectedColumnFilter !== 'all' && (
+                                    <Input
+                                        value={columnSearchQuery}
+                                        onChange={(e) => setColumnSearchQuery(e.target.value)}
+                                        placeholder={`Search in ${baseReportData.headers[Number(selectedColumnFilter)] || 'column'}...`}
+                                        className="h-8 w-36 text-[11px] bg-white dark:bg-slate-900 border-amber-200"
+                                    />
+                                )}
+                            </div>
+
+                            <Input aria-label="Minimum amount" type="number" min="0" value={minAmount} onChange={(event) => setMinAmount(event.target.value)} placeholder="Min ₹" className="h-9 w-20 rounded-xl text-xs bg-white dark:bg-slate-800" />
+                            <Input aria-label="Maximum amount" type="number" min="0" value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} placeholder="Max ₹" className="h-9 w-20 rounded-xl text-xs bg-white dark:bg-slate-800" />
 
                             {/* Reset Filters Button */}
                             {activeFiltersCount > 0 && (
@@ -969,6 +1111,10 @@ export function ReportsHub() {
                                         setModeFilter('all');
                                         setStatusFilter('all');
                                         setFeeHeadFilter('all');
+                                        setRouteFilter('all');
+                                        setConcessionFilter('all');
+                                        setSelectedColumnFilter('all');
+                                        setColumnSearchQuery('');
                                         setMinAmount('');
                                         setMaxAmount('');
                                     }}

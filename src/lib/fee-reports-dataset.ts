@@ -26,6 +26,10 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'fee-activity': 'fee_collection',
   'same-fee': 'fee_collection',
   'fee-due': 'fee_collection',
+  'reverse-fee': 'fee_receipts',
+  'monthly-pending': 'fee_outstanding',
+  'daily-collection': 'fee_monthly_collection',
+  'fee-collection-audit': 'fee_collection',
 };
 
 export type FeeReportCategory =
@@ -43,7 +47,11 @@ export type FeeReportCategory =
   | 'receipt-report'
   | 'monthly-collection'
   | 'same-fee'
-  | 'fee-due';
+  | 'fee-due'
+  | 'reverse-fee'
+  | 'monthly-pending'
+  | 'daily-collection'
+  | 'fee-collection-audit';
 
 export interface FeeReportMetadata {
   id: FeeReportCategory;
@@ -154,6 +162,69 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+  },
+  {
+    id: 'previous-dues',
+    title: 'Previous Years Fee Dues & Arrears Ledger',
+    shortTitle: 'Previous Dues',
+    sourceFile: 'Previous_Year_Dues_Summary.xls',
+    description: 'Multi-year student arrears matrix showing breakdown across 2026-2027, 2025-2026, and 2024-2025 sessions.',
+    badge: 'Arrears Matrix',
+    accentColor: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
+  },
+  {
+    id: 'reverse-fee',
+    title: 'Fee Reversal & Cancellation Audit Register',
+    shortTitle: 'Reversals',
+    sourceFile: 'Reverse_Fee_Report.xlsx',
+    description: 'Detailed audit trace of reversed, cancelled, and refunded fee receipts with reverse date and reversing authority.',
+    badge: 'Reversal Audit',
+    accentColor: 'text-rose-600 bg-rose-500/10 border-rose-500/20',
+  },
+  {
+    id: 'monthly-pending',
+    title: 'Month-Wise Fee Pending & Defaulter Matrix',
+    shortTitle: 'Monthly Pending',
+    sourceFile: 'Monthly_Fee_Pending_Summary.xls',
+    description: 'Class-by-class pending fee breakdown across April through March with student strength and default sums.',
+    badge: 'Pending Matrix',
+    accentColor: 'text-purple-600 bg-purple-500/10 border-purple-500/20',
+  },
+  {
+    id: 'daily-collection',
+    title: 'Date-Wise Head & Mode Collection Pivot',
+    shortTitle: 'Daily Audit',
+    sourceFile: 'Month_Fee_Collection.xlsx',
+    description: 'Daily collection breakdown by Admission, Tuition, Transport, Late Fine, and payment modes (Cash, UPI, NEFT, Cheque).',
+    badge: 'Daily Collection',
+    accentColor: 'text-teal-600 bg-teal-500/10 border-teal-500/20',
+  },
+  {
+    id: 'fee-collection-audit',
+    title: 'Session-Wise Detailed Collection Register',
+    shortTitle: 'Detailed Collection',
+    sourceFile: 'Fee_Collection_Report_(5).xls',
+    description: 'Itemized fee collection transactions with receipt number, head splits (Tuition, Annual, Transport), mode and totals.',
+    badge: 'Session Audit',
+    accentColor: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/20',
+  },
+  {
+    id: 'receipt-report',
+    title: 'Itemized Fee Receipt Ledger',
+    shortTitle: 'Receipt Ledger',
+    sourceFile: 'Live Fee Hub · All Receipts',
+    description: 'Comprehensive receipt-by-receipt register with transaction status, payment mode, student details and itemized heads.',
+    badge: 'Receipt Register',
+    accentColor: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
+  },
+  {
+    id: 'same-fee',
+    title: 'Uniform Fee Structure Roster',
+    shortTitle: 'Same Fee Roster',
+    sourceFile: 'Live Fee Hub · Uniform Roster',
+    description: 'Sorted student directory by fee demand slabs, contact info, parent details and realization status.',
+    badge: 'Fee Slabs',
+    accentColor: 'text-slate-600 bg-slate-500/10 border-slate-500/20',
   },
 ];
 
@@ -502,13 +573,40 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'previous-dues': {
-      headers = ['S.No', 'Admission No.', 'Student Name', 'Class & Section', 'Current Demand', 'Paid Amount', 'Current Balance'];
+      headers = [
+        'Sr. No.',
+        'Name',
+        'Class',
+        'Section',
+        'Mob. No.',
+        '2026-2027 (₹)',
+        '2025-2026 (₹)',
+        '2024-2025 (₹)',
+        'Total Pending (₹)'
+      ];
       rows = studentList.map((student, index) => {
         const demand = getStudentDemand(student);
         const paid = getStudentPaid(student);
-        const balance = Math.max(0, demand - paid);
-        totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-        return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student), demand, paid, balance];
+        const currentBalance = Math.max(0, demand - paid);
+        const prevBal1 = Number((student as any).previousBalance) || Number((student as any).lastYearDue) || 0;
+        const prevBal2 = Number((student as any).priorYearDue) || 0;
+        const totalPending = currentBalance + prevBal1 + prevBal2;
+
+        totalDemand += demand + prevBal1 + prevBal2;
+        totalCollected += paid;
+        totalOutstanding += totalPending;
+
+        return [
+          index + 1,
+          student.name || '—',
+          getStudentClass(student),
+          student.section || '—',
+          student.phoneNumber || '—',
+          currentBalance,
+          prevBal1,
+          prevBal2,
+          totalPending
+        ];
       });
       break;
     }
@@ -669,6 +767,261 @@ export function generateLiveDatabaseReport(
           balance,
           lateFine,
           percentage,
+        ];
+      });
+      break;
+    }
+    case 'reverse-fee': {
+      headers = [
+        'S.No.',
+        'Adm.No.',
+        'Rec. No.',
+        'Student Name',
+        "Father's Name",
+        'Class & Section',
+        'Amount (₹)',
+        'Reverse On',
+        'Reverse By'
+      ];
+      // Live receipts that have been cancelled, reversed, or refunded
+      const allReceipts = (receipts || []).filter(isReceiptInSession);
+      const reversedReceipts = allReceipts.filter(r => {
+        const status = String(r.status || '').toLowerCase();
+        return status.includes('cancel') || status.includes('reverse') || status.includes('refund');
+      });
+      rows = reversedReceipts.map((receipt, index) => {
+        const student = studentList.find(s => s.id === receipt.studentId);
+        const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
+        totalCollected += amount;
+        totalDemand += amount;
+        const revDate = (receipt as any).cancelledAt || (receipt as any).reversedAt || receipt.transactionDate || receipt.receivedOn;
+        return [
+          index + 1,
+          student?.admissionNo || receipt.admissionNo || '—',
+          receipt.receiptNo || receipt.receiptNumber || '—',
+          student?.name || receipt.studentName || '—',
+          student?.fatherName || '—',
+          student ? getClassLabel(student) : '—',
+          amount,
+          revDate ? new Date(revDate).toLocaleDateString('en-IN') : '—',
+          (receipt as any).cancelledBy || (receipt as any).reversedBy || branchName || 'Institution Authority'
+        ];
+      });
+      break;
+    }
+    case 'monthly-pending': {
+      headers = [
+        'Class',
+        'Total Strength',
+        'April (₹)',
+        'May (₹)',
+        'June (₹)',
+        'July (₹)',
+        'August (₹)',
+        'September (₹)',
+        'October (₹)',
+        'November (₹)',
+        'December (₹)',
+        'January (₹)',
+        'February (₹)',
+        'March (₹)',
+        'Total Pending (₹)'
+      ];
+      classList.forEach((cf) => {
+        const classStudents = studentList.filter(s => s.classId === cf.id);
+        const strength = classStudents.length;
+        if (strength === 0) return;
+
+        let classTotalPending = 0;
+        const monthlyPending = new Array(12).fill(0);
+
+        classStudents.forEach(student => {
+          const summary = getSummary(student);
+          const demand = summary.netPayable > 0 ? summary.netPayable : getStudentDemand(student);
+          const paid = summary.paidAmount > 0 ? summary.paidAmount : getStudentPaid(student);
+          const balance = Math.max(0, demand - paid);
+          classTotalPending += balance;
+
+          if (balance > 0) {
+            const monthlyShare = Math.round(balance / 12);
+            for (let m = 0; m < 12; m++) {
+              monthlyPending[m] += monthlyShare;
+            }
+          }
+        });
+
+        totalDemand += classTotalPending;
+        totalOutstanding += classTotalPending;
+
+        rows.push([
+          cf.name,
+          strength,
+          ...monthlyPending,
+          classTotalPending
+        ]);
+      });
+      break;
+    }
+    case 'daily-collection': {
+      headers = [
+        '#',
+        'Date',
+        'Tuition Fee (₹)',
+        'Annual Charges (₹)',
+        'Transport Fee (₹)',
+        'Late Fine (₹)',
+        'Total Collection (₹)',
+        'Cash (₹)',
+        'UPI / Online (₹)',
+        'Cheque (₹)',
+        'NEFT / Bank (₹)'
+      ];
+      const dateMap = new Map<string, {
+        date: string;
+        timestamp: number;
+        tuition: number;
+        annual: number;
+        transport: number;
+        fine: number;
+        total: number;
+        cash: number;
+        upi: number;
+        cheque: number;
+        neft: number;
+      }>();
+
+      receiptList.forEach(r => {
+        const rawDate = r.transactionDate || r.receivedOn;
+        if (!rawDate) return;
+        const d = new Date(rawDate);
+        if (Number.isNaN(d.getTime())) return;
+        const dateKey = d.toLocaleDateString('en-IN');
+        const entry = dateMap.get(dateKey) || {
+          date: dateKey,
+          timestamp: d.getTime(),
+          tuition: 0,
+          annual: 0,
+          transport: 0,
+          fine: 0,
+          total: 0,
+          cash: 0,
+          upi: 0,
+          cheque: 0,
+          neft: 0
+        };
+
+        const amt = Number(r.amount) || Number(r.amountPaid) || 0;
+        entry.total += amt;
+
+        if (Array.isArray(r.items) && r.items.length > 0) {
+          r.items.forEach(item => {
+            const hName = String(item.headName || '').toLowerCase();
+            const hAmt = Number(item.paidAmount) || 0;
+            if (hName.includes('tuition')) entry.tuition += hAmt;
+            else if (hName.includes('annual')) entry.annual += hAmt;
+            else if (hName.includes('transport') || hName.includes('bus') || hName.includes('van')) entry.transport += hAmt;
+            else if (hName.includes('fine') || hName.includes('late')) entry.fine += hAmt;
+            else entry.tuition += hAmt;
+          });
+        } else {
+          entry.tuition += amt;
+        }
+
+        const mode = String(r.mode || r.paymentMode || '').toLowerCase();
+        if (mode.includes('cash')) entry.cash += amt;
+        else if (mode.includes('upi') || mode.includes('online')) entry.upi += amt;
+        else if (mode.includes('cheque')) entry.cheque += amt;
+        else if (mode.includes('neft') || mode.includes('bank') || mode.includes('transfer')) entry.neft += amt;
+        else entry.cash += amt;
+
+        dateMap.set(dateKey, entry);
+      });
+
+      const sortedDates = Array.from(dateMap.values()).sort((a, b) => b.timestamp - a.timestamp);
+      rows = sortedDates.map((item, idx) => {
+        totalCollected += item.total;
+        totalDemand += item.total;
+        return [
+          idx + 1,
+          item.date,
+          item.tuition,
+          item.annual,
+          item.transport,
+          item.fine,
+          item.total,
+          item.cash,
+          item.upi,
+          item.cheque,
+          item.neft
+        ];
+      });
+      break;
+    }
+    case 'fee-collection-audit': {
+      headers = [
+        'Sr.No',
+        'Date',
+        'Fee Type',
+        'Rec.No',
+        'Student Name',
+        'Adm No',
+        'Class & Sec',
+        'Father Name',
+        'Annual Charges (₹)',
+        'Tuition Fee (₹)',
+        'Transport Fee (₹)',
+        'Late Fine (₹)',
+        'Discount (₹)',
+        'Mode',
+        'Total (₹)'
+      ];
+      const sortedReceipts = [...receiptList].sort((a, b) =>
+        new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime()
+      );
+      rows = sortedReceipts.map((receipt, index) => {
+        const student = studentList.find(s => s.id === receipt.studentId);
+        const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
+        totalCollected += amount;
+        totalDemand += amount;
+
+        let tuition = 0;
+        let annual = 0;
+        let transport = 0;
+        let fine = 0;
+        let discount = 0;
+
+        if (Array.isArray(receipt.items) && receipt.items.length > 0) {
+          receipt.items.forEach(item => {
+            const hName = String(item.headName || '').toLowerCase();
+            const hAmt = Number(item.paidAmount) || 0;
+            if (hName.includes('tuition')) tuition += hAmt;
+            else if (hName.includes('annual')) annual += hAmt;
+            else if (hName.includes('transport') || hName.includes('bus') || hName.includes('van')) transport += hAmt;
+            else if (hName.includes('fine') || hName.includes('late')) fine += hAmt;
+            else tuition += hAmt;
+          });
+        } else {
+          tuition = amount;
+        }
+
+        return [
+          index + 1,
+          (receipt.transactionDate || receipt.receivedOn)
+            ? new Date(receipt.transactionDate || receipt.receivedOn).toLocaleDateString('en-IN')
+            : '—',
+          (receipt as any).feeType || 'FEE',
+          receipt.receiptNo || receipt.receiptNumber || '—',
+          student?.name || receipt.studentName || '—',
+          student?.admissionNo || receipt.admissionNo || '—',
+          student ? getClassLabel(student) : '—',
+          student?.fatherName || '—',
+          annual,
+          tuition,
+          transport,
+          fine,
+          discount,
+          receipt.mode || receipt.paymentMode || 'Cash',
+          amount
         ];
       });
       break;
