@@ -2858,6 +2858,15 @@ export type JournalVoucher = {
   isLocked?: boolean;
   lockedAt?: string;
   lockedBy?: string;
+  /** Set when a Tally reconciliation adopted the Tally date for this voucher. */
+  dateAdoption?: {
+    previousDate: string;
+    adoptedDate: string;
+    source: 'TALLY';
+    batchId?: string;
+    adoptedBy?: string;
+    adoptedAt: string;
+  };
 };
 
 export type DayBookEntry = {
@@ -2888,6 +2897,15 @@ export type DayBookEntry = {
   reconciliationStatus?: 'tally_only' | 'erp_only' | 'matched' | 'superseded';
   supersededErpEntryId?: string;      // ID of ERP entry this Tally tx replaced
   accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
+  /** Set when a Tally reconciliation adopted the Tally date for this row. */
+  dateAdoption?: {
+    previousDate: string;
+    adoptedDate: string;
+    source: 'TALLY';
+    batchId?: string;
+    adoptedBy?: string;
+    adoptedAt: string;
+  };
 };
 
 export type ArchivedDayBookEntry = {

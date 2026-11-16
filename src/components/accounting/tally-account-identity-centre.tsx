@@ -38,7 +38,7 @@ import {
   saveTallyAccountMappings,
   approveTallyAccountMapping,
   rejectTallyAccountMapping,
-  matchTallyLedgerToErpAccount,
+  batchMatchTallyLedgers,
 } from '@/lib/tally-account-identity-service';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -260,37 +260,14 @@ export function TallyAccountIdentityCentre({
       if (syncedRef.current === signature) return;
       syncedRef.current = signature;
 
-      const now = new Date().toISOString();
-      const existingMappings = getStoredTallyAccountMappings();
-      const existingByName = new Map(existingMappings.map(m => [m.tallyLedgerName.toLowerCase().trim(), m]));
-
-      const synced: TallyAccountMapping[] = importedLedgers.map(l => {
-        const clean = l.name.toLowerCase().trim();
-        const existing = existingByName.get(clean);
-        if (existing) return existing;
-
-        // Auto-find matching ERP account, budget head, fixed asset, or bank
-        const match = erpAccounts.find(
-          a => a.name.toLowerCase() === clean || (a.code && a.code.toLowerCase() === clean)
-        );
-
-        return {
-          id: `tmap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          tallyLedgerName: l.name,
-          tallyGroup: l.group || 'General Ledger',
-          erpAccountId: match?.id || `acc-${clean.replace(/[^a-z0-9]/g, '-')}`,
-          erpAccountName: match?.name || l.name,
-          erpAccountCode: match?.code || '',
-          erpBudgetHeadName: match?.name || l.name,
-          confidence: match ? 1.0 : 0.9,
-          matchType: match ? 'exact' : 'normalized',
-          status: 'approved',
-          branchId: branches[0]?.id ?? 'main',
-          financialYear: selectedFinancialYear || 'ALL',
-          createdAt: now,
-          updatedAt: now,
-        };
-      });
+      // Resolve through the shared identity engine so approved budget heads and
+      // saved aliases decide the mapping — never a name invented here.
+      const synced = batchMatchTallyLedgers(
+        importedLedgers,
+        erpAccounts,
+        branches[0]?.id ?? 'main',
+        selectedFinancialYear || 'ALL'
+      );
 
       saveTallyAccountMappings(synced);
       setMappings(synced);

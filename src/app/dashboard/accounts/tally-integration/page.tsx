@@ -87,6 +87,19 @@ import {
   getTallyAccountingImportEnabled,
 } from '@/lib/tally-importer';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
+import {
+  DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+  buildPreflightEntriesFromDayBook,
+  buildPreflightEntriesFromJournalVouchers,
+  buildPreflightEntriesFromServerJournals,
+  type TallyPreflightDecision,
+  type TallyPreflightExistingEntry,
+} from '@/lib/accounting/tally-import-preflight';
+import { TallyPreflightReview } from '@/components/accounting/tally-preflight-review';
+import type { TallyDateAdoption } from '@/lib/accounting/tally-date-adoption';
+import type { AccountingPeriod } from '@/lib/accounting-integration';
+import { useFirestore } from '@/firebase/provider';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 
 const escapeXml = (value: unknown) => String(value ?? '')
@@ -112,10 +125,79 @@ export default function TallyIntegrationPage() {
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   const { toast } = useToast();
-  const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, parties, employees, bankDetails } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, parties, employees, bankDetails, expenses, bills, advances, studentReceipts, getEntityName, updateExpense, updateAdvance, updateStudentReceipt } = useData();
 
   // Root Navigation Tab
   const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
+
+  // Server-posted journals, used by the Tally preflight so an import can never
+  // post a transaction the server ledger already holds.
+  const db = useFirestore();
+  const [serverPreflightEntries, setServerPreflightEntries] = useState<TallyPreflightExistingEntry[]>([]);
+  const [lockedPeriods, setLockedPeriods] = useState<AccountingPeriod[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadLockedPeriods = async () => {
+      try {
+        const token = await currentUser?.getIdToken();
+        if (!token) return;
+        const response = await fetch('/api/accounting/periods', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        const payload = await response.json();
+        if (!cancelled && payload?.success) {
+          setLockedPeriods((payload.periods || []).filter((period: AccountingPeriod) => period.isLocked));
+        }
+      } catch (error) {
+        console.warn('[Tally import] Could not load accounting period locks', error);
+      }
+    };
+    loadLockedPeriods();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!db) {
+      setServerPreflightEntries([]);
+      return;
+    }
+    const role = String(currentUserProfile?.role || '').toLowerCase();
+    const canReadAllBranches = ['superadmin', 'super-admin', 'admin', 'auditor', 'executive', 'secretary_education', 'assistant_director'].includes(role);
+    if (!canReadAllBranches && !currentBranchId) {
+      setServerPreflightEntries([]);
+      return;
+    }
+    const journalsQuery = canReadAllBranches
+      ? collection(db, 'accounting_journal_entries')
+      : query(collection(db, 'accounting_journal_entries'), where('branchId', '==', currentBranchId));
+    return onSnapshot(journalsQuery, (snapshot) => {
+      const rows = snapshot.docs.map((entryDoc) => {
+        const value = entryDoc.data() as Record<string, any>;
+        const lines = Array.isArray(value.lines)
+          ? value.lines.map((line: any) => ({
+              accountId: String(line.accountId || ''),
+              debit: Number(line.debit || 0),
+              credit: Number(line.credit || 0),
+            }))
+          : [];
+        return {
+          id: entryDoc.id,
+          accountingDate: String(value.accountingDate || ''),
+          narration: String(value.narration || ''),
+          status: String(value.status || ''),
+          lines,
+        };
+      }).filter((entry) => entry.status === 'posted' && entry.lines.length > 0);
+      setServerPreflightEntries(buildPreflightEntriesFromServerJournals(rows));
+    }, (error) => {
+      console.warn('[Tally import] Could not load server journals for preflight matching', error);
+      setServerPreflightEntries([]);
+    });
+  }, [db, currentUserProfile?.role, currentBranchId]);
 
   // Imported Tally Ledgers for Account Identity Centre
   const [importedLedgers, setImportedLedgers] = useState<Array<{ name: string; group?: string }>>([]);
@@ -200,6 +282,7 @@ export default function TallyIntegrationPage() {
     postedCount: number;
     message: string;
   } | null>(null);
+  const [preflightDecisions, setPreflightDecisions] = useState<TallyPreflightDecision[]>([]);
 
   // Import Batches History & Rollback
   const [importBatches, setImportBatches] = useState<TallyImportBatch[]>([]);
@@ -504,7 +587,8 @@ export default function TallyIntegrationPage() {
     const storedIdentityMappings = getStoredTallyAccountMappings();
     const identityMap = new Map<string, TallyAccountMapping>();
     storedIdentityMappings.forEach(m => {
-      if (m.tallyLedgerName && m.status !== 'rejected') {
+      // Only accountant-approved identities may override the import mapping.
+      if (m.tallyLedgerName && m.erpAccountId && (m.status === 'approved' || m.status === 'auto_approved')) {
         const clean = m.tallyLedgerName.trim().toLowerCase();
         identityMap.set(clean, m);
         identityMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
@@ -596,6 +680,175 @@ export default function TallyIntegrationPage() {
     document.body.removeChild(link);
   };
 
+  // Existing ERP documents handed to the preflight. A Tally voucher that
+  // matches one of these is linked and reconciled instead of posted again.
+  const preflightExistingEntries = useMemo<TallyPreflightExistingEntry[]>(() => {
+    const rows: TallyPreflightExistingEntry[] = [...serverPreflightEntries];
+    const push = (entry: TallyPreflightExistingEntry) => {
+      if (!entry.date || !(Number(entry.amount) > 0)) return;
+      rows.push(entry);
+    };
+
+    (expenses || []).forEach((expense) => {
+      const partyName = getEntityName(expense.partyId);
+      push({
+        key: `ERP_EXPENSE:${expense.id}`,
+        source: 'ERP_EXPENSE',
+        date: expense.date,
+        amount: Number(expense.amount) || 0,
+        debitAccounts: [expense.budgetHeadId, expense.budgetHeadName, partyName, expense.description].filter(Boolean) as string[],
+        creditAccounts: expense.bankAccountId ? [expense.bankAccountId] : [],
+        voucherNumber: expense.billNo || expense.letterNo,
+        label: [expense.description, expense.firmName, expense.budgetHeadName, partyName, expense.billNo].filter(Boolean).join(' '),
+      });
+    });
+
+    (bills || []).forEach((bill) => {
+      push({
+        key: `ERP_BILL:${bill.id}`,
+        source: 'ERP_BILL',
+        date: bill.billDate || bill.uploadDate || '',
+        amount: Number(bill.totalAmount ?? bill.amount ?? 0),
+        debitAccounts: [bill.budgetHeadId, bill.vendorName, bill.description, bill.billNumber].filter(Boolean) as string[],
+        creditAccounts: [],
+        voucherNumber: bill.billNumber,
+        label: [bill.billNumber, bill.vendorName, bill.description].filter(Boolean).join(' '),
+      });
+    });
+
+    (advances || []).forEach((advance) => {
+      if (['Draft', 'Rejected', 'Returned for Correction'].includes(String(advance.status))) return;
+      const partyName = getEntityName(advance.partyId);
+      push({
+        key: `ERP_ADVANCE:${advance.id}`,
+        source: 'ERP_ADVANCE',
+        date: advance.date,
+        amount: Number(advance.approvedAmount ?? advance.amount ?? 0),
+        debitAccounts: [advance.budget, advance.budgetHeadId, partyName, advance.description, advance.purpose].filter(Boolean) as string[],
+        creditAccounts: advance.bankAccountId ? [advance.bankAccountId] : [],
+        voucherNumber: advance.requestId,
+        label: [advance.description, advance.purpose, advance.budget, partyName].filter(Boolean).join(' '),
+      });
+    });
+
+    (studentReceipts || []).forEach((receipt) => {
+      push({
+        key: `ERP_RECEIPT:${receipt.id}`,
+        source: 'ERP_RECEIPT',
+        date: receipt.transactionDate || receipt.receivedOn || receipt.receiptDate || '',
+        amount: Number(receipt.amountPaid ?? receipt.amount ?? 0),
+        debitAccounts: [receipt.bankAccountId, ...(receipt.items || []).map(item => item.headName)].filter(Boolean) as string[],
+        creditAccounts: [],
+        voucherNumber: receipt.receiptNumber || receipt.receiptNo,
+        label: [receipt.receiptNo, receipt.receiptNumber, receipt.narration, ...(receipt.items || []).map(item => item.headName)].filter(Boolean).join(' '),
+      });
+    });
+
+    return rows;
+  }, [serverPreflightEntries, expenses, bills, advances, studentReceipts, getEntityName]);
+
+  // The review grid must show the same candidates the importer will see: ERP
+  // documents, server journals and the local Day Book / Journal Vouchers.
+  const preflightReviewEntries = useMemo<TallyPreflightExistingEntry[]>(() => [
+    ...preflightExistingEntries,
+    ...buildPreflightEntriesFromDayBook(existingDayBook),
+    ...buildPreflightEntriesFromJournalVouchers(existingJVs),
+  ], [preflightExistingEntries, existingDayBook, existingJVs]);
+
+  // Apply "Adopt Tally date" to records that live outside the local ledger:
+  // server-posted journals and ERP source documents. Local Day Book / Journal
+  // Vouchers are already re-dated inside commitTallyImportBatch.
+  const applyRemoteDateAdoptions = async (adoptions: TallyDateAdoption[]) => {
+    const pending = (adoptions || []).filter(adoption => !adoption.applied);
+    if (!pending.length) return;
+    const resolved: TallyDateAdoption[] = [];
+
+    for (const adoption of pending) {
+      const appliedAt = new Date().toISOString();
+      if (adoption.blockedPeriod || (adoption.note && /locked|invalid/i.test(adoption.note))) {
+        resolved.push({ ...adoption, applied: false });
+        continue;
+      }
+      try {
+        if (adoption.target === 'SERVER_JOURNAL') {
+          if (!currentUser) throw new Error('Sign in again to re-date a posted journal.');
+          const token = await currentUser.getIdToken();
+          const response = await fetch('/api/accounting/journal-date-adoption', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              journalEntryId: adoption.recordId,
+              tallyDate: adoption.tallyDate,
+              previousDate: adoption.previousDate,
+              voucherNumber: adoption.voucherNumber,
+              batchId: adoption.voucherId,
+              reason: 'Tally reconciliation: Tally date adopted as authoritative.',
+            }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload?.success) {
+            throw new Error(payload?.error || 'The posted journal could not be re-dated.');
+          }
+          resolved.push({
+            ...adoption,
+            applied: true,
+            appliedAt,
+            appliedBy: currentUserProfile?.name,
+            note: payload.auditId ? `Recorded in audit log ${payload.auditId}.` : 'Recorded in the accounting audit log.',
+          });
+        } else if (adoption.source === 'ERP_EXPENSE' && currentUser) {
+          await updateExpense(adoption.recordId, currentUser.uid, { date: adoption.tallyDate });
+          resolved.push({ ...adoption, applied: true, appliedAt, appliedBy: currentUserProfile?.name });
+        } else if (adoption.source === 'ERP_ADVANCE' && currentUser) {
+          await updateAdvance(adoption.recordId, currentUser.uid, { date: adoption.tallyDate });
+          resolved.push({ ...adoption, applied: true, appliedAt, appliedBy: currentUserProfile?.name });
+        } else if (adoption.source === 'ERP_RECEIPT') {
+          await updateStudentReceipt(adoption.recordId, { transactionDate: adoption.tallyDate });
+          resolved.push({ ...adoption, applied: true, appliedAt, appliedBy: currentUserProfile?.name });
+        } else {
+          resolved.push({
+            ...adoption,
+            applied: false,
+            note: adoption.note || 'This record type cannot be re-dated automatically. Update the source document date manually; the ledger was not posted twice.',
+          });
+        }
+      } catch (error: any) {
+        resolved.push({
+          ...adoption,
+          applied: false,
+          note: error?.message || 'The linked record could not be re-dated. The ledger was not posted twice; retry from the reconciliation report.',
+        });
+      }
+    }
+
+    try {
+      const rawAudit = localStorage.getItem('sgpc_tally_date_adoptions_v1');
+      const audit = rawAudit ? JSON.parse(rawAudit) : [];
+      resolved.forEach(adoption => audit.unshift({ ...adoption, stage: 'remote_apply', recordedAt: new Date().toISOString() }));
+      localStorage.setItem('sgpc_tally_date_adoptions_v1', JSON.stringify(audit.slice(0, 1000)));
+    } catch (error) {
+      console.warn('[Tally import] Date adoption audit notice:', error);
+    }
+
+    const appliedCount = resolved.filter(adoption => adoption.applied).length;
+    const failed = resolved.filter(adoption => !adoption.applied);
+    if (failed.length) {
+      toast({
+        variant: 'destructive',
+        title: 'Tally date partially adopted',
+        description: `${appliedCount} linked record(s) re-dated. ${failed.length} could not be updated: ${failed[0].note}`,
+      });
+    } else {
+      toast({
+        title: 'Tally date adopted',
+        description: `${appliedCount} linked ERP record(s) moved to the Tally accounting date without posting a second ledger effect.`,
+      });
+    }
+  };
+
   // Proceed to Step 5: Final Review & Commit
   const handleCommitBatch = async () => {
     setIsPostingBatch(true);
@@ -612,9 +865,16 @@ export default function TallyIntegrationPage() {
         importMode,
         targetModules: selectedTargetModules,
         replaceDefaultChartOfAccounts,
+        existingEntries: preflightExistingEntries,
+        dateToleranceDays: DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+        preflightDecisions,
+        lockedPeriods,
       });
 
       if (res.success) {
+        if (res.dateAdoptions?.length) {
+          await applyRemoteDateAdoptions(res.dateAdoptions);
+        }
         setPostedBatchResult(res);
         refreshRecords();
         setImportStep(5);
@@ -769,6 +1029,7 @@ export default function TallyIntegrationPage() {
     setMappedLedgers([]);
     setValidatedVouchers([]);
     setPostedBatchResult(null);
+    setPreflightDecisions([]);
   };
 
   // =========================================================================
@@ -2167,6 +2428,16 @@ ${bodyData}
                       <p className="text-[10px] text-slate-500 font-semibold mt-1">Total Dr: ₹{validationStats.totalDebitSum.toLocaleString()} | Cr: ₹{validationStats.totalCreditSum.toLocaleString()}</p>
                     </Card>
                   </div>
+
+                  {/* PER-TRANSACTION PREFLIGHT REVIEW & DECISIONS */}
+                  <TallyPreflightReview
+                    vouchers={validatedVouchers.filter(v => v.validationStatus === 'Valid')}
+                    ledgers={mappedLedgers}
+                    existingEntries={preflightReviewEntries}
+                    onDecisionsChange={setPreflightDecisions}
+                    userName={currentUserProfile?.name || 'Accountant'}
+                    dateToleranceDays={DEFAULT_TALLY_DATE_TOLERANCE_DAYS}
+                  />
 
                   {/* MULTI-YEAR RECONCILIATION ACTION BANNER */}
                   {validatedVouchers.some(v => v.validationStatus === 'Period Warning') && (

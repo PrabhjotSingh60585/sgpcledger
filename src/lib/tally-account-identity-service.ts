@@ -16,6 +16,8 @@ export interface TallyAccountMapping {
   erpAccountCode: string;         // e.g. "5020"
   erpBudgetHeadId?: string;
   erpBudgetHeadName?: string;     // e.g. "Electricity Charges" (what reports show)
+  /** Other Tally spellings that resolve to this same approved mapping. */
+  tallyAliases?: string[];
   confidence: number;             // 0–1
   matchType: 'exact' | 'normalized' | 'category' | 'ai_suggested' | 'manual' | 'proposed_new' | 'unmapped';
   status: 'pending_review' | 'approved' | 'rejected' | 'auto_approved';
@@ -153,11 +155,11 @@ export function rejectTallyAccountMapping(id: string): void {
 // Internal helpers
 // ============================================================
 
-/** Lowercase, strip punctuation, collapse spaces */
+/** Lowercase, strip punctuation, collapse spaces (Unicode-safe for Gurmukhi). */
 function normalizeName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -182,18 +184,128 @@ const ALIAS_RULES: Array<{ test: RegExp; tokens: string[] }> = [
 /** Try alias map; returns matched AccountHead or undefined */
 function tryAliasMatch(
   normalizedLedger: string,
-  erpAccounts: AccountHead[]
+  erpAccounts: AccountHead[],
+  expectedCategory?: AccountHead['category']
 ): { account: AccountHead; confidence: number } | undefined {
   for (const rule of ALIAS_RULES) {
     if (!rule.test.test(normalizedLedger)) continue;
     for (const token of rule.tokens) {
-      const hit = erpAccounts.find(a =>
-        normalizeName(a.name).includes(token)
+      const hits = erpAccounts.filter(a =>
+        normalizeName(a.name).includes(token) &&
+        (!expectedCategory || a.category === expectedCategory)
       );
-      if (hit) return { account: hit, confidence: 0.75 };
+      // Ambiguous aliases (several candidate heads) are left for manual review.
+      if (hits.length === 1) return { account: hits[0], confidence: 0.75 };
+      if (hits.length > 1) return undefined;
     }
   }
   return undefined;
+}
+
+// ============================================================
+// Approved budget-head resolution (Phase 2)
+// ============================================================
+
+/**
+ * Institutional keyword → approved budget-head token rules. These mirror the
+ * Tally spellings seen in the field but always resolve to an official SGPC
+ * budget head, never to a new name invented by the import.
+ */
+const BUDGET_HEAD_ALIAS_RULES: Array<{ test: RegExp; tokens: string[] }> = [
+  { test: /electricity|power|bijli/, tokens: ['electricity'] },
+  { test: /salary|salaries|payroll|wages/, tokens: ['salary'] },
+  { test: /water|filtration/, tokens: ['water'] },
+  { test: /telephone|internet|broadband|wifi|communication/, tokens: ['telephone', 'internet'] },
+  { test: /stationery|stationary|printing/, tokens: ['stationery', 'printing'] },
+  { test: /fuel|petrol|diesel|generator/, tokens: ['fuel', 'generator'] },
+  { test: /rent/, tokens: ['rent'] },
+  { test: /repair|maintenance/, tokens: ['repair', 'maintenance'] },
+  { test: /audit/, tokens: ['audit'] },
+  { test: /transport|vehicle|bus/, tokens: ['transport', 'vehicle'] },
+  { test: /medical|hospital|medicine/, tokens: ['medical'] },
+  { test: /furniture|fixture/, tokens: ['furniture'] },
+  { test: /computer|software|information tech/, tokens: ['computer', 'software'] },
+  { test: /scholarship/, tokens: ['scholarship'] },
+  { test: /grant/, tokens: ['grant'] },
+  { test: /donation|golak|offering/, tokens: ['donation', 'golak'] },
+  { test: /tuition/, tokens: ['tuition'] },
+  { test: /admission/, tokens: ['admission'] },
+];
+
+function budgetHeadCategory(head: (typeof SGPC_OFFICIAL_ACCOUNT_HEADS)[number]): AccountHead['category'] {
+  if (head.category === 'income' || head.category === 'pl_support') return 'Income';
+  return 'Expense';
+}
+
+/**
+ * Find the official, approved budget head that a Tally ledger belongs to.
+ * Exact English/Punjabi names win; otherwise a single unambiguous institutional
+ * keyword (e.g. "Electricity Expenses" → "Electricity Utility Bills") is used.
+ * Ambiguous keywords return undefined so the ledger is proposed for review.
+ */
+export function findApprovedBudgetHeadForLedger(
+  tallyLedgerName: string
+): (typeof SGPC_OFFICIAL_ACCOUNT_HEADS)[number] | undefined {
+  const normalized = normalizeName(tallyLedgerName);
+  if (!normalized) return undefined;
+
+  const exact = SGPC_OFFICIAL_ACCOUNT_HEADS.find(head =>
+    normalizeName(head.englishName) === normalized ||
+    normalizeName(head.punjabiName) === normalized ||
+    normalizeName(head.headCode) === normalized
+  );
+  if (exact) return exact;
+
+  const contained = SGPC_OFFICIAL_ACCOUNT_HEADS.find(head => {
+    const headName = normalizeName(head.englishName);
+    return headName.length >= 6 && (normalized.includes(headName) || headName.includes(normalized));
+  });
+  if (contained) return contained;
+
+  for (const rule of BUDGET_HEAD_ALIAS_RULES) {
+    if (!rule.test.test(normalized)) continue;
+    for (const token of rule.tokens) {
+      const hits = SGPC_OFFICIAL_ACCOUNT_HEADS.filter(head => normalizeName(head.englishName).includes(token));
+      if (hits.length === 1) return hits[0];
+      if (hits.length > 1) return undefined;
+    }
+  }
+  return undefined;
+}
+
+/** Resolve the live Chart of Accounts entry that belongs to an approved budget head. */
+export function resolveAccountForBudgetHead(
+  head: (typeof SGPC_OFFICIAL_ACCOUNT_HEADS)[number],
+  erpAccounts: AccountHead[]
+): AccountHead | undefined {
+  return erpAccounts.find(account => account.id === `acc-${head.headId}`) ||
+    erpAccounts.find(account => normalizeName(account.code) === normalizeName(head.headCode)) ||
+    erpAccounts.find(account => normalizeName(account.name) === normalizeName(head.englishName));
+}
+
+function inferCategoryFromTallyGroup(group?: string): AccountHead['category'] | undefined {
+  const g = normalizeName(group || '');
+  if (/fixed asset|current asset|cash in hand|bank account|receivable|advance|stock in hand/.test(g)) return 'Asset';
+  if (/liabilit|payable|loan|creditor|duties|provision|deposit/.test(g)) return 'Liability';
+  if (/income|revenue|sales account|donation|grant|fee/.test(g)) return 'Income';
+  if (/expense|purchase|cost/.test(g)) return 'Expense';
+  if (/equity|capital|reserve|fund/.test(g)) return 'Equity';
+  return undefined;
+}
+
+/** Look up an approved mapping by ledger name or one of its saved aliases. */
+export function findApprovedTallyMapping(
+  tallyLedgerName: string,
+  mappings: TallyAccountMapping[]
+): TallyAccountMapping | undefined {
+  const normalized = normalizeName(tallyLedgerName);
+  if (!normalized) return undefined;
+  return mappings.find(
+    m =>
+      (m.status === 'approved' || m.status === 'auto_approved') &&
+      (normalizeName(m.tallyLedgerName) === normalized ||
+        (m.tallyAliases || []).some(alias => normalizeName(alias) === normalized))
+  );
 }
 
 /** Generate a suggestedCode beyond the last ERP account code */
@@ -216,11 +328,15 @@ export function matchTallyLedgerToErpAccount(
   existingMappings: TallyAccountMapping[]
 ): Omit<TallyAccountMapping, 'id' | 'branchId' | 'financialYear' | 'createdAt' | 'updatedAt'> {
 
-  // ── Step 1: exact match in existingMappings ─────────────────
+  const normalizedLedger = normalizeName(tallyLedgerName);
+  const expectedCategory = inferCategoryFromTallyGroup(tallyGroup);
+
+  // ── Step 1: an approved mapping for this ledger name or one of its aliases
   const exactExisting = existingMappings.find(
     m =>
-      m.tallyLedgerName === tallyLedgerName &&
-      (m.status === 'approved' || m.status === 'auto_approved')
+      (m.status === 'approved' || m.status === 'auto_approved') &&
+      (normalizeName(m.tallyLedgerName) === normalizedLedger ||
+        (m.tallyAliases || []).some(alias => normalizeName(alias) === normalizedLedger))
   );
   if (exactExisting) {
     return {
@@ -231,15 +347,56 @@ export function matchTallyLedgerToErpAccount(
       erpAccountCode:  exactExisting.erpAccountCode,
       erpBudgetHeadId:   exactExisting.erpBudgetHeadId,
       erpBudgetHeadName: exactExisting.erpBudgetHeadName,
+      tallyAliases: exactExisting.tallyAliases,
       confidence: 1.0,
       matchType: 'exact',
       status: 'auto_approved',
+      approvedBy: exactExisting.approvedBy,
+      approvedAt: exactExisting.approvedAt,
     };
   }
 
-  const normalizedLedger = normalizeName(tallyLedgerName);
+  // ── Step 2: approved budget head (official name wins over Tally spelling)
+  const budgetHead = findApprovedBudgetHeadForLedger(tallyLedgerName);
+  if (budgetHead) {
+    const account = resolveAccountForBudgetHead(budgetHead, erpAccounts);
+    if (account) {
+      return {
+        tallyLedgerName,
+        tallyGroup,
+        erpAccountId: account.id,
+        erpAccountName: account.name,
+        erpAccountCode: account.code,
+        erpBudgetHeadId: budgetHead.headId,
+        erpBudgetHeadName: budgetHead.englishName,
+        confidence: 0.98,
+        matchType: 'exact',
+        status: 'auto_approved',
+      };
+    }
+    // The approved head exists but has no Chart of Accounts entry yet: propose
+    // that head (its name and code), never a renamed Tally ledger.
+    return {
+      tallyLedgerName,
+      tallyGroup,
+      erpAccountId: '',
+      erpAccountName: budgetHead.englishName,
+      erpAccountCode: budgetHead.headCode,
+      erpBudgetHeadId: budgetHead.headId,
+      erpBudgetHeadName: budgetHead.englishName,
+      confidence: 0.9,
+      matchType: 'exact',
+      status: 'pending_review',
+      proposedNewAccount: {
+        name: budgetHead.englishName,
+        category: budgetHeadCategory(budgetHead),
+        subCategory: budgetHead.subCategory || tallyGroup || 'Tally Masters',
+        suggestedCode: budgetHead.headCode,
+      },
+    };
+  }
 
-  // ── Step 2: exact name match in erpAccounts ─────────────────
+  // ── Step 3: exact name match in erpAccounts ─────────────────
   const directExact = erpAccounts.find(
     a => normalizeName(a.name) === normalizedLedger
   );
@@ -257,10 +414,11 @@ export function matchTallyLedgerToErpAccount(
     };
   }
 
-  // ── Step 2b: normalized substring match ────────────────────
+  // ── Step 3b: normalized substring match (same category only) ─
   const substringHit = erpAccounts.find(a =>
-    normalizeName(a.name).includes(normalizedLedger) ||
-    normalizedLedger.includes(normalizeName(a.name))
+    (!expectedCategory || a.category === expectedCategory) &&
+    (normalizeName(a.name).includes(normalizedLedger) ||
+      normalizedLedger.includes(normalizeName(a.name)))
   );
   if (substringHit) {
     return {
@@ -276,8 +434,8 @@ export function matchTallyLedgerToErpAccount(
     };
   }
 
-  // ── Step 3: alias map ────────────────────────────────────────
-  const aliasResult = tryAliasMatch(normalizedLedger, erpAccounts);
+  // ── Step 4: keyword alias map, category-compatible only ─────
+  const aliasResult = tryAliasMatch(normalizedLedger, erpAccounts, expectedCategory);
   if (aliasResult) {
     const { account, confidence } = aliasResult;
     return {
@@ -340,6 +498,14 @@ export function batchMatchTallyLedgers(
   for (const ledger of ledgers) {
     // Skip duplicates already in results
     if (results.some(r => r.tallyLedgerName === ledger.name)) continue;
+
+    // An approved mapping (including one saved through an alias) survives
+    // re-imports: same id, same approval, same budget-head identity.
+    const approved = findApprovedTallyMapping(ledger.name, existing);
+    if (approved) {
+      results.push({ ...approved, tallyGroup: ledger.group ?? approved.tallyGroup, updatedAt: now });
+      continue;
+    }
 
     const matchResult = matchTallyLedgerToErpAccount(
       ledger.name,

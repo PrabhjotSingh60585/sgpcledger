@@ -4,6 +4,32 @@ import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import type { DayBookEntry, JournalVoucher, JournalVoucherEntry, AccountHead } from '@/lib/types';
 import { getStoredAccounts, saveStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers, saveStoredJournalVouchers } from '@/lib/accounts-store';
+import {
+  DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+  applyPreflightDecisions,
+  buildPreflightEntriesFromDayBook,
+  buildPreflightEntriesFromJournalVouchers,
+  preflightTallyVouchers,
+  type TallyPreflightDecision,
+  type TallyPreflightExistingEntry,
+} from '@/lib/accounting/tally-import-preflight';
+import {
+  applyLocalTallyDateAdoptions,
+  blockTallyDateAdoptionsInLockedPeriods,
+  collectTallyDateAdoptions,
+  summarizeTallyDateAdoptions,
+  type TallyDateAdoption,
+} from '@/lib/accounting/tally-date-adoption';
+import type { AccountingPeriod } from '@/lib/accounting-integration';
+import {
+  findApprovedBudgetHeadForLedger,
+  findApprovedTallyMapping,
+  getStoredTallyAccountMappings,
+  matchTallyLedgerToErpAccount,
+  resolveAccountForBudgetHead,
+  saveTallyAccountMappings,
+  type TallyAccountMapping,
+} from '@/lib/tally-account-identity-service';
 
 export type TallyDetectedFormat =
   | 'TALLY_PROPRIETARY_BACKUP'
@@ -168,6 +194,14 @@ export interface TallyImportBatch {
   postedJournalCount?: number;
   targetModules?: string[];
   quarantinedCount: number;
+  /** Vouchers already present in SGPC/ERP and therefore not posted again. */
+  matchedVouchersCount?: number;
+  dateShiftMatchedCount?: number;
+  alreadyImportedCount?: number;
+  ignoredVouchersCount?: number;
+  dateToleranceDays?: number;
+  /** Records re-dated because the accountant adopted the Tally date. */
+  dateAdoptions?: TallyDateAdoption[];
   totalDebitSum: number;
   totalCreditSum: number;
   status: 'Active' | 'Rolled Back';
@@ -182,6 +216,35 @@ export interface TallyImportBatch {
 
 export const TALLY_BATCHES_STORAGE_KEY = 'sgpc_tally_import_batches';
 export const TALLY_COMPANY_STORAGE_KEY = 'sgpc_tally_company_name';
+
+/**
+ * Fingerprints of every voucher that was actually posted by a Tally import.
+ * Re-importing the same file or voucher finds its fingerprint here and becomes
+ * a no-op instead of writing a second ledger effect.
+ */
+export const TALLY_IMPORT_FINGERPRINTS_STORAGE_KEY = 'sgpc_tally_import_fingerprints_v1';
+const MAX_TALLY_FINGERPRINTS = 20000;
+
+export function getStoredTallyImportFingerprints(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(TALLY_IMPORT_FINGERPRINTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string' && value.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStoredTallyImportFingerprints(fingerprints: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const unique = Array.from(new Set(fingerprints.filter(Boolean))).slice(-MAX_TALLY_FINGERPRINTS);
+    window.localStorage.setItem(TALLY_IMPORT_FINGERPRINTS_STORAGE_KEY, JSON.stringify(unique));
+  } catch (error) {
+    console.warn('[Tally Importer] Could not persist import fingerprints', error);
+  }
+}
 export const TALLY_ACCOUNTING_IMPORT_ENABLED_KEY = 'sgpc_tally_accounting_import_enabled_v1';
 
 export function getTallyAccountingImportEnabled(): boolean {
@@ -1244,135 +1307,68 @@ export function autoMapTallyLedgers(
   existingAccounts: AccountHead[]
 ): ParsedTallyLedger[] {
   const normalize = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const cleanSuffix = (s: string) =>
-    (s || '')
-      .toLowerCase()
-      .replace(/\b(a\/c|ac|account|ledger|dr|cr)\b/gi, '')
-      .replace(/[^a-z0-9]/g, '')
-      .trim();
+  const storedMappings = getStoredTallyAccountMappings();
 
-  // Known synonyms & keywords for institutional school ledgers
-  const SYNONYM_GROUPS: { keywords: string[]; targetKeywords: string[] }[] = [
-    { keywords: ['cash', 'cash in hand', 'petty cash'], targetKeywords: ['cash in hand', 'cash'] },
-    { keywords: ['fee', 'fees', 'tuition fee', 'admission fee', 'school fee', 'collection'], targetKeywords: ['fee', 'tuition fee', 'fee collection', 'income'] },
-    { keywords: ['salary', 'salaries', 'staff salary', 'teaching staff'], targetKeywords: ['salary', 'staff salary', 'salaries'] },
-    { keywords: ['electricity', 'power', 'bijli'], targetKeywords: ['electricity', 'power'] },
-    { keywords: ['water', 'paani'], targetKeywords: ['water'] },
-    { keywords: ['telephone', 'phone', 'mobile', 'internet', 'broadband', 'wifi'], targetKeywords: ['telephone', 'internet', 'communication'] },
-    { keywords: ['stationery', 'printing', 'books'], targetKeywords: ['printing', 'stationery'] },
-    { keywords: ['audit', 'audit fee', 'auditor'], targetKeywords: ['audit'] },
-    { keywords: ['repair', 'maintenance', 'building maintenance'], targetKeywords: ['repair', 'maintenance'] },
-    { keywords: ['epf', 'provident fund', 'pf'], targetKeywords: ['provident fund', 'epf'] },
-    { keywords: ['esi', 'esic'], targetKeywords: ['esi'] },
-  ];
+  return tallyLedgers.map(ledger => {
+    const tallyName = ledger.tallyName.trim();
 
-  return tallyLedgers.map(tLedger => {
-    const rawTally = tLedger.tallyName.trim();
-    const normTally = normalize(rawTally);
-    const strippedTally = cleanSuffix(rawTally);
-
-    // 1. Exact Name Match (100% confidence)
-    const exact = existingAccounts.find(a => a.name.trim().toLowerCase() === rawTally.toLowerCase());
-    if (exact) {
+    // 1. Exact, normalized or code match against the live ERP chart.
+    const direct =
+      existingAccounts.find(a => a.name.trim().toLowerCase() === tallyName.toLowerCase()) ||
+      existingAccounts.find(a => normalize(a.name) === normalize(tallyName)) ||
+      existingAccounts.find(a => normalize(a.code) === normalize(tallyName));
+    if (direct) {
+      const exactName = direct.name.trim().toLowerCase() === tallyName.toLowerCase();
       return {
-        ...tLedger,
-        mappedAccountId: exact.id,
-        mappedAccountName: exact.name,
-        mappedAccountCode: exact.code,
-        confidence: 100,
-        matchType: 'exact',
+        ...ledger,
+        mappedAccountId: direct.id,
+        mappedAccountName: direct.name,
+        mappedAccountCode: direct.code,
+        confidence: exactName ? 100 : 95,
+        matchType: exactName ? 'exact' : 'normalized',
+        isNewAccountProposed: false,
       };
     }
 
-    // 2. Normalized Match (95% confidence)
-    const normMatch = existingAccounts.find(a => normalize(a.name) === normTally);
-    if (normMatch) {
+    // 2. Shared identity engine: approved mapping/alias → approved budget head →
+    //    category-compatible alias. Only trusted (approved) identities are used.
+    const match = matchTallyLedgerToErpAccount(tallyName, ledger.tallyParent, existingAccounts, storedMappings);
+    const matchedAccount = match.erpAccountId
+      ? existingAccounts.find(a => a.id === match.erpAccountId)
+      : undefined;
+    if (matchedAccount && (match.status === 'approved' || match.status === 'auto_approved')) {
       return {
-        ...tLedger,
-        mappedAccountId: normMatch.id,
-        mappedAccountName: normMatch.name,
-        mappedAccountCode: normMatch.code,
-        confidence: 95,
+        ...ledger,
+        mappedAccountId: matchedAccount.id,
+        mappedAccountName: matchedAccount.name,
+        mappedAccountCode: matchedAccount.code,
+        confidence: Math.round((match.confidence || 0.9) * 100),
+        matchType: match.matchType === 'manual' ? 'manual' : match.matchType === 'category' ? 'category' : 'normalized',
+        isNewAccountProposed: false,
+      };
+    }
+
+    // 3. No trusted account: keep the approved budget head's identity. The
+    //    importer may create that head, but never renames an approved one.
+    const budgetHead = findApprovedBudgetHeadForLedger(tallyName);
+    if (budgetHead) {
+      return {
+        ...ledger,
+        mappedAccountId: match.erpAccountId || undefined,
+        mappedAccountName: budgetHead.englishName,
+        mappedAccountCode: budgetHead.headCode,
+        confidence: 90,
         matchType: 'normalized',
+        isNewAccountProposed: !match.erpAccountId,
       };
     }
 
-    // 3. Suffix / A/C Stripped Match (90% confidence)
-    if (strippedTally.length >= 3) {
-      const strippedMatch = existingAccounts.find(a => cleanSuffix(a.name) === strippedTally);
-      if (strippedMatch) {
-        return {
-          ...tLedger,
-          mappedAccountId: strippedMatch.id,
-          mappedAccountName: strippedMatch.name,
-          mappedAccountCode: strippedMatch.code,
-          confidence: 90,
-          matchType: 'normalized',
-        };
-      }
-    }
-
-    // 4. Bank Account Heuristic Match (e.g. matching "SBI", "PNB", "HDFC", "State Bank")
-    const bankKeywords = ['sbi', 'pnb', 'hdfc', 'icici', 'axis', 'canara', 'baroda', 'state bank', 'punjab national'];
-    const tallyLower = rawTally.toLowerCase();
-    const matchedBankKey = bankKeywords.find(k => tallyLower.includes(k));
-    if (matchedBankKey) {
-      const bankAccount = existingAccounts.find(a => a.category === 'Asset' && a.name.toLowerCase().includes(matchedBankKey));
-      if (bankAccount) {
-        return {
-          ...tLedger,
-          mappedAccountId: bankAccount.id,
-          mappedAccountName: bankAccount.name,
-          mappedAccountCode: bankAccount.code,
-          confidence: 88,
-          matchType: 'normalized',
-        };
-      }
-    }
-
-    // 5. Institutional Synonym Groups (85% confidence)
-    for (const group of SYNONYM_GROUPS) {
-      const tallyMatchesGroup = group.keywords.some(k => tallyLower === k || tallyLower.includes(k));
-      if (tallyMatchesGroup) {
-        const candidate = existingAccounts.find(a => {
-          const aLower = a.name.toLowerCase();
-          return group.targetKeywords.some(tk => aLower === tk || aLower.includes(tk));
-        });
-        if (candidate) {
-          return {
-            ...tLedger,
-            mappedAccountId: candidate.id,
-            mappedAccountName: candidate.name,
-            mappedAccountCode: candidate.code,
-            confidence: 85,
-            matchType: 'normalized',
-          };
-        }
-      }
-    }
-
-    // 6. Substring containment match (80% confidence for distinct names >= 5 chars)
-    if (normTally.length >= 5) {
-      const subMatch = existingAccounts.find(a => {
-        const na = normalize(a.name);
-        return na.length >= 5 && (na.includes(normTally) || normTally.includes(na));
-      });
-      if (subMatch) {
-        return {
-          ...tLedger,
-          mappedAccountId: subMatch.id,
-          mappedAccountName: subMatch.name,
-          mappedAccountCode: subMatch.code,
-          confidence: 80,
-          matchType: 'normalized',
-        };
-      }
-    }
-
+    // 4. Genuinely new Tally ledger — proposed for review as a new head.
     return {
-      ...tLedger,
+      ...ledger,
       confidence: 0,
       matchType: 'unmapped',
+      isNewAccountProposed: true,
     };
   });
 }
@@ -1546,9 +1542,20 @@ export async function commitTallyImportBatch({
   importMode = 'HISTORICAL_TRANSACTIONS',
   targetModules = ['ALL_MODULES'],
   replaceDefaultChartOfAccounts = false,
+  existingEntries,
+  dateToleranceDays = DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+  preflightDecisions = [],
+  lockedPeriods,
 }: {
   vouchers: ParsedTallyVoucher[];
   ledgers: ParsedTallyLedger[];
+  /** Server journals and operational ERP records to match against. */
+  existingEntries?: TallyPreflightExistingEntry[];
+  dateToleranceDays?: number;
+  /** Accountant reconciliation decisions from the preflight review step. */
+  preflightDecisions?: TallyPreflightDecision[];
+  /** Locked accounting periods; adopting a Tally date inside one is refused. */
+  lockedPeriods?: AccountingPeriod[];
   companyName: string;
   sourceFileName: string;
   financialYear: string;
@@ -1568,6 +1575,12 @@ export async function commitTallyImportBatch({
   createdAccountsCount: number;
   message: string;
   targetModulesSummary: string;
+  matchedVouchersCount?: number;
+  dateShiftMatchedCount?: number;
+  alreadyImportedCount?: number;
+  ignoredCount?: number;
+  dateToleranceDays?: number;
+  dateAdoptions?: TallyDateAdoption[];
 }> {
   if (!getTallyAccountingImportEnabled()) {
     return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0, postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0, message: 'ERP/Tally imports are paused in Account Management. Turn on ERP imports to post this batch.', targetModulesSummary: '' };
@@ -1582,12 +1595,12 @@ export async function commitTallyImportBatch({
   }
   const batchId = 'TBATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
   const currentAccounts = getStoredAccounts();
-  const currentDayBook = getStoredDayBook();
-  const currentJVs = getStoredJournalVouchers();
+  let currentDayBook = getStoredDayBook();
+  let currentJVs = getStoredJournalVouchers();
   const incomingKeys = new Set<string>();
   const isMasterOnly = vouchers.length === 0 && ledgers.length > 0;
   const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
-  const vouchersToPost = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
+  const candidateVouchers = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
 
   const selectedTargets = (!targetModules || targetModules.length === 0 || targetModules.includes('ALL_MODULES'))
     ? ['DAY_BOOK', 'CASH_BOOK', 'JOURNAL_VOUCHERS', 'CHART_OF_ACCOUNTS']
@@ -1598,8 +1611,46 @@ export async function commitTallyImportBatch({
   const shouldPostJVs = selectedTargets.includes('JOURNAL_VOUCHERS') || selectedTargets.includes('ALL_MODULES');
   const shouldPostAccounts = selectedTargets.includes('CHART_OF_ACCOUNTS') || selectedTargets.includes('ALL_MODULES') || effectiveImportMode === 'OPENING_BALANCES_ONLY' || effectiveImportMode === 'BOTH';
 
+  // A file whose vouchers were all flagged as already existing during validation
+  // is a re-import: report it as a no-op instead of writing an empty batch.
+  if (!isMasterOnly && vouchers.length > 0 && candidateVouchers.length === 0) {
+    if (vouchers.every(voucher => voucher.validationStatus === 'Duplicate')) {
+      return {
+        success: true,
+        batchId: '',
+        postedCount: 0,
+        postedDayBookCount: 0,
+        postedCashBookCount: 0,
+        postedJournalCount: 0,
+        createdAccountsCount: 0,
+        message: 'No records posted: all ' + vouchers.length + ' voucher(s) already exist in SGPC/ERP (recognised as duplicates during validation). Nothing was doubled.',
+        targetModulesSummary: selectedTargets.join(', '),
+        matchedVouchersCount: 0,
+        dateShiftMatchedCount: 0,
+        alreadyImportedCount: vouchers.length,
+        dateToleranceDays: DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+      };
+    }
+    return {
+      success: false,
+      batchId: '',
+      postedCount: 0,
+      postedDayBookCount: 0,
+      postedCashBookCount: 0,
+      postedJournalCount: 0,
+      createdAccountsCount: 0,
+      message: 'No valid balanced vouchers are available to post. Resolve the validation errors shown in the review step and try again.',
+      targetModulesSummary: selectedTargets.join(', '),
+      matchedVouchersCount: 0,
+      dateShiftMatchedCount: 0,
+      alreadyImportedCount: 0,
+      dateToleranceDays: DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
+    };
+  }
+
+
   // Stop before writing anything if a valid row is malformed or duplicated.
-  for (const voucher of vouchersToPost) {
+  for (const voucher of candidateVouchers) {
     const key = voucher.voucherNumber.trim().toLowerCase() + '|' + voucher.date;
     if (incomingKeys.has(key)) {
       return {
@@ -1615,21 +1666,6 @@ export async function commitTallyImportBatch({
       };
     }
     incomingKeys.add(key);
-    const existingJV = currentJVs.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
-    const existingDayBook = currentDayBook.some(item => item.voucherNumber.trim().toLowerCase() === voucher.voucherNumber.trim().toLowerCase() && item.date === voucher.date);
-    if (existingJV || existingDayBook) {
-      return {
-        success: false,
-        batchId,
-        postedCount: 0,
-        postedDayBookCount: 0,
-        postedCashBookCount: 0,
-        postedJournalCount: 0,
-        createdAccountsCount: 0,
-        message: 'Import stopped: voucher ' + voucher.voucherNumber + ' on ' + voucher.date + ' already exists in SGPC records.',
-        targetModulesSummary: selectedTargets.join(', ')
-      };
-    }
     if (!voucher.isBalanced || Math.abs(voucher.totalDebit - voucher.totalCredit) >= 0.05 || voucher.entries.length < 2 || voucher.totalDebit <= 0) {
       return {
         success: false,
@@ -1645,28 +1681,198 @@ export async function commitTallyImportBatch({
     }
   }
 
-  // Use imported Tally ledger masters as the shared chart for this accounting import.
-  // Preserve legacy heads only when historic journals/day-book entries still reference them.
-  const useImportedChartAsMaster = shouldPostAccounts && ledgers.length > 0;
-  const normalizeLedgerName = (value: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-  const historicallyReferencedAccountIds = new Set(
-    currentJVs.flatMap(voucher => (voucher.entries || []).map(entry => entry.accountId).filter(Boolean))
-  );
-  const historicallyReferencedAccountNames = new Set(
-    currentDayBook.flatMap(entry => [entry.debitAccount, entry.creditAccount])
-      .map(name => String(name || '').trim().toLowerCase())
+  // PREFLIGHT: match every voucher against records that already exist in SGPC/ERP
+  // (local Day Book, local Journal Vouchers, server journals and operational
+  // expenses/bills/advances/receipts) before anything is written. Matched
+  // vouchers are reconciled against the existing entry and never posted again.
+  const normalizeImportKey = (value: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ledgerAccountKeys = new Map<string, string[]>();
+  for (const ledger of ledgers) {
+    const keys = [ledger.mappedAccountId, ledger.mappedAccountName, ledger.mappedAccountCode, ledger.tallyName]
       .filter(Boolean)
+      .map(value => normalizeImportKey(String(value)));
+    if (keys.length) ledgerAccountKeys.set(normalizeImportKey(ledger.tallyName), keys);
+  }
+  const existingPreflightEntries: TallyPreflightExistingEntry[] = [
+    ...buildPreflightEntriesFromDayBook(currentDayBook),
+    ...buildPreflightEntriesFromJournalVouchers(currentJVs),
+    ...(existingEntries || []),
+  ];
+  const rawPreflight = candidateVouchers.length
+    ? preflightTallyVouchers({
+        vouchers: candidateVouchers.map(voucher => ({
+          id: voucher.id,
+          voucherNumber: voucher.voucherNumber,
+          date: voucher.date,
+          guid: voucher.guid,
+          narration: voucher.narration,
+          voucherType: voucher.voucherType,
+          totalDebit: voucher.totalDebit,
+          entries: (voucher.entries || []).map(line => ({
+            ledgerName: line.ledgerName,
+            amount: Number(line.amount) || 0,
+            isDebit: !!line.isDebit,
+            mappedAccountId: line.mappedAccountCode,
+            mappedAccountName: line.mappedAccountName,
+          })),
+        })),
+        existingEntries: existingPreflightEntries,
+        importedFingerprints: getStoredTallyImportFingerprints(),
+        dateToleranceDays,
+        accountKeysByLedger: ledgerAccountKeys,
+      })
+    : null;
+  const preflight = rawPreflight ? applyPreflightDecisions(rawPreflight, preflightDecisions) : null;
+  const newVoucherIds = new Set(preflight ? preflight.newVoucherIds : candidateVouchers.map(voucher => voucher.id));
+  const vouchersToPost = candidateVouchers.filter(voucher => newVoucherIds.has(voucher.id));
+  const matchedDispositions = (preflight?.dispositions || []).filter(
+    disposition => disposition.status === 'exact_match' || disposition.status === 'date_shift_match'
   );
-  const importedLedgerNames = new Set(ledgers.map(ledger => normalizeLedgerName(ledger.tallyName)));
-  const updatedAccounts = useImportedChartAsMaster
-    ? currentAccounts
-      .filter(account =>
-        historicallyReferencedAccountIds.has(account.id) ||
-        historicallyReferencedAccountNames.has(account.name.trim().toLowerCase()) ||
-        importedLedgerNames.has(normalizeLedgerName(account.name))
-      )
-      .map(account => ({ ...account }))
-    : (replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account })));
+  const alreadyImportedDispositions = (preflight?.dispositions || []).filter(
+    disposition => disposition.status === 'already_imported'
+  );
+  const loggedDispositions = [...matchedDispositions, ...alreadyImportedDispositions];
+  const matchedVouchersCount = preflight?.matchedCount || 0;
+  const dateShiftMatchedCount = preflight?.dateShiftMatchCount || 0;
+  const alreadyImportedCount = preflight?.alreadyImportedCount || 0;
+  const ignoredVoucherCount = preflight?.ignoredCount || 0;
+  const unpostedVoucherCount = matchedVouchersCount + alreadyImportedCount + ignoredVoucherCount;
+  const appliedDateToleranceDays = preflight?.dateToleranceDays ?? DEFAULT_TALLY_DATE_TOLERANCE_DAYS;
+
+  // Adopt the Tally date by re-dating the already-linked record — never by
+  // posting a second ledger effect. Local rows are updated in place here;
+  // server journals and ERP documents are returned for the caller to update.
+  const localDateAdoption = applyLocalTallyDateAdoptions(
+    blockTallyDateAdoptionsInLockedPeriods(
+      collectTallyDateAdoptions(preflight?.dispositions || [], preflightDecisions),
+      lockedPeriods,
+      { batchId, adoptedBy: currentUserName }
+    ),
+    currentDayBook,
+    currentJVs,
+    { batchId, adoptedBy: currentUserName }
+  );
+  const dateAdoptions = localDateAdoption.adoptions;
+  if (localDateAdoption.localAppliedCount > 0) {
+    currentDayBook = localDateAdoption.dayBook;
+    currentJVs = localDateAdoption.journals;
+  }
+  if (dateAdoptions.length) {
+    try {
+      if (typeof window !== 'undefined') {
+        const rawAudit = localStorage.getItem('sgpc_tally_date_adoptions_v1');
+        const audit = rawAudit ? JSON.parse(rawAudit) : [];
+        dateAdoptions.forEach(adoption => audit.unshift({ ...adoption, batchId, recordedAt: new Date().toISOString() }));
+        localStorage.setItem('sgpc_tally_date_adoptions_v1', JSON.stringify(audit.slice(0, 1000)));
+      }
+    } catch (error) {
+      console.warn('Tally date adoption audit notice:', error);
+    }
+  }
+
+  if (loggedDispositions.length) {
+    try {
+      if (typeof window !== 'undefined') {
+        const voucherById = new Map(candidateVouchers.map(voucher => [voucher.id, voucher]));
+        const decisionByFingerprint = new Map(preflightDecisions.map(decision => [decision.fingerprint, decision]));
+        const rawRecs = localStorage.getItem('sgpc_tally_matched_reconciliations_v1');
+        const recList = rawRecs ? JSON.parse(rawRecs) : [];
+        loggedDispositions.forEach(disposition => {
+          const sourceVoucher = voucherById.get(disposition.voucherId);
+          recList.unshift({
+            id: 'tmatch-' + batchId + '-' + disposition.voucherId,
+            batchId,
+            date: disposition.matchedEntry?.date || disposition.date,
+            tallyDate: disposition.date,
+            voucherNumber: disposition.voucherNumber,
+            amount: disposition.amount,
+            voucherType: sourceVoucher?.voucherType,
+            tallyLedger: sourceVoucher?.entries?.[0]?.ledgerName || disposition.matchedEntry?.label || 'Tally ledger',
+            existingVoucherNumber: disposition.matchedEntry?.voucherNumber,
+            existingDate: disposition.matchedEntry?.date,
+            existingParticulars: disposition.matchedEntry?.label,
+            matchedSource: disposition.matchedEntry?.source,
+            dateDifferenceDays: disposition.dateDifferenceDays,
+            keptDate: disposition.keptDate || 'ERP',
+            decisionAction: decisionByFingerprint.get(disposition.fingerprint)?.action,
+            decidedBy: decisionByFingerprint.get(disposition.fingerprint)?.decidedBy,
+            decidedAt: decisionByFingerprint.get(disposition.fingerprint)?.decidedAt,
+            status: disposition.status === 'already_imported' ? 'ALREADY_IMPORTED' : 'MATCHED_ALREADY_RECORDED',
+            notes: disposition.reason,
+            matchedAt: new Date().toISOString(),
+          });
+        });
+        localStorage.setItem('sgpc_tally_matched_reconciliations_v1', JSON.stringify(recList.slice(0, 500)));
+      }
+    } catch (error) {
+      console.warn('Reconciliation match logging notice:', error);
+    }
+  }
+
+  // Persistent audit of every accountant decision (adopted Tally dates, ignored
+  // rows, deliberate keep-both postings) so the reconciliation report is reproducible.
+  if (preflightDecisions.length) {
+    try {
+      if (typeof window !== 'undefined') {
+        const decisionByFingerprint = new Map((preflight?.dispositions || []).map(disposition => [disposition.fingerprint, disposition]));
+        const rawAudit = localStorage.getItem('sgpc_tally_preflight_decisions_v1');
+        const audit = rawAudit ? JSON.parse(rawAudit) : [];
+        preflightDecisions.forEach(decision => {
+          const disposition = decisionByFingerprint.get(decision.fingerprint);
+          audit.unshift({
+            ...decision,
+            batchId,
+            voucherNumber: disposition?.voucherNumber,
+            tallyDate: disposition?.date,
+            amount: disposition?.amount,
+            matchedSource: disposition?.matchedEntry?.source,
+            matchedEntryKey: disposition?.matchedEntry?.key,
+            erpDate: disposition?.matchedEntry?.date,
+            adoptedTallyDate: decision.action === 'accept_tally_date' ? disposition?.date : undefined,
+            recordedAt: new Date().toISOString(),
+          });
+        });
+        localStorage.setItem('sgpc_tally_preflight_decisions_v1', JSON.stringify(audit.slice(0, 1000)));
+      }
+    } catch (error) {
+      console.warn('Preflight decision audit notice:', error);
+    }
+  }
+
+  if (!isMasterOnly && candidateVouchers.length > 0 && vouchersToPost.length === 0) {
+    if (localDateAdoption.localAppliedCount > 0) {
+      saveStoredDayBook(currentDayBook);
+      saveStoredJournalVouchers(currentJVs);
+    }
+    return {
+      success: true,
+      batchId: '',
+      postedCount: 0,
+      postedDayBookCount: 0,
+      postedCashBookCount: 0,
+      postedJournalCount: 0,
+      createdAccountsCount: 0,
+      message:
+        'No records posted: all ' + candidateVouchers.length + ' voucher(s) already exist in SGPC/ERP or were imported earlier (' +
+        matchedVouchersCount + ' matched within ±' + appliedDateToleranceDays + ' days, ' + dateShiftMatchedCount +
+        ' date-shifted, ERP dates kept; ' + alreadyImportedCount + ' already imported; ' +
+        ignoredVoucherCount + ' ignored by decision). Nothing was doubled.' +
+        summarizeTallyDateAdoptions(dateAdoptions),
+      targetModulesSummary: selectedTargets.join(', '),
+      matchedVouchersCount,
+      dateShiftMatchedCount,
+      alreadyImportedCount,
+      ignoredCount: ignoredVoucherCount,
+      dateToleranceDays: appliedDateToleranceDays,
+      dateAdoptions,
+    };
+  }
+
+  // NEVER replace the ERP chart of accounts with the Tally chart. Every existing
+  // approved head keeps its name, code and budget identity; Tally ledgers are
+  // linked to those heads or added as missing heads only.
+  const normalizeLedgerName = (value: string) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const updatedAccounts = (replaceDefaultChartOfAccounts ? [] : currentAccounts.map(account => ({ ...account })));
   const createdAccountIds: string[] = [];
   const inferCategory = (parent: string, name: string): AccountHead['category'] => {
     const p = (parent || '').trim().toLowerCase();
@@ -1695,31 +1901,60 @@ export async function commitTallyImportBatch({
     return 'Asset';
   };
 
-  // Resolve existing mappings and proposed new heads without guessing a fallback account.
+  // Resolve each Tally ledger to an existing approved head wherever possible and
+  // create a head only for what is genuinely missing.
+  const storedIdentityMappings = getStoredTallyAccountMappings();
   const resolvedLedgers = ledgers.map(ledger => {
-    // Ignore fuzzy matches to unrelated template heads when Tally is the shared chart.
-    if (!useImportedChartAsMaster && ledger.mappedAccountId) {
+    if (ledger.mappedAccountId) {
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
       if (account) return { ...ledger, mappedAccountId: account.id, mappedAccountName: account.name, mappedAccountCode: account.code };
     }
-    if (!ledger.isNewAccountProposed && !useImportedChartAsMaster) return ledger;
-    const existing = updatedAccounts.find(item => normalizeLedgerName(item.name) === normalizeLedgerName(ledger.tallyName));
-    if (existing) return { ...ledger, mappedAccountId: existing.id, mappedAccountName: existing.name, mappedAccountCode: existing.code };
+
+    // Saved mapping (including an alias) keeps its approved identity.
+    const approvedMapping = findApprovedTallyMapping(ledger.tallyName, storedIdentityMappings);
+    const approvedAccount = approvedMapping?.erpAccountId
+      ? updatedAccounts.find(item => item.id === approvedMapping.erpAccountId)
+      : undefined;
+    if (approvedAccount) {
+      return { ...ledger, mappedAccountId: approvedAccount.id, mappedAccountName: approvedAccount.name, mappedAccountCode: approvedAccount.code };
+    }
+
+    const sameName = updatedAccounts.find(item => normalizeLedgerName(item.name) === normalizeLedgerName(ledger.tallyName));
+    if (sameName) return { ...ledger, mappedAccountId: sameName.id, mappedAccountName: sameName.name, mappedAccountCode: sameName.code };
+
+    // An explicit "unmapped" choice by the accountant blocks posting instead of
+    // silently creating or guessing an account.
+    if (ledger.matchType === 'unmapped' && !ledger.isNewAccountProposed) return ledger;
+
+    const budgetHead = findApprovedBudgetHeadForLedger(ledger.tallyName);
+    const budgetHeadAccount = budgetHead ? resolveAccountForBudgetHead(budgetHead, updatedAccounts) : undefined;
+    if (budgetHeadAccount) {
+      return { ...ledger, mappedAccountId: budgetHeadAccount.id, mappedAccountName: budgetHeadAccount.name, mappedAccountCode: budgetHeadAccount.code };
+    }
+
     const usedCodes = new Set(updatedAccounts.map(item => item.code));
-    let nextCode = 4100;
-    while (usedCodes.has(String(nextCode))) nextCode += 1;
+    let accountCode = budgetHead?.headCode && !usedCodes.has(budgetHead.headCode) ? budgetHead.headCode : '';
+    if (!accountCode) {
+      let nextCode = 4100;
+      while (usedCodes.has(String(nextCode))) nextCode += 1;
+      accountCode = String(nextCode);
+    }
     const openingBalance = effectiveImportMode === 'HISTORICAL_TRANSACTIONS' ? 0 : Math.abs(ledger.openingBalance || 0);
     const account: AccountHead = {
       id: 'acc-tally-' + batchId + '-' + (createdAccountIds.length + 1),
-      code: String(nextCode),
-      name: ledger.tallyName.trim(),
-      category: inferCategory(ledger.tallyParent, ledger.tallyName),
-      subCategory: ledger.tallyParent || 'Tally Masters',
+      code: accountCode,
+      name: budgetHead?.englishName || ledger.tallyName.trim(),
+      category: budgetHead
+        ? (budgetHead.category === 'expense' ? 'Expense' : 'Income')
+        : inferCategory(ledger.tallyParent, ledger.tallyName),
+      subCategory: budgetHead?.subCategory || ledger.tallyParent || 'Tally Masters',
       openingBalance,
       openingBalanceType: ledger.balanceType,
       balanceType: ledger.balanceType,
       currentBalance: openingBalance,
-      description: 'Imported from Tally company ' + companyName,
+      description: 'Tally ledger "' + ledger.tallyName + '"' +
+        (budgetHead ? ' mapped to approved budget head ' + budgetHead.headCode : '') +
+        ' imported from Tally company ' + companyName,
       isActive: true,
       branchId: currentBranchId,
       createdAt: new Date().toISOString().slice(0, 10),
@@ -1929,57 +2164,8 @@ export async function commitTallyImportBatch({
         continue;
       }
 
-      // PREVENT DOUBLING: Check if this expense, purchase, or advance was ALREADY recorded earlier in the app
-      const duplicateExistingEntry = currentDayBook.find(existing => {
-        // 1. Amount match (within ₹1)
-        const amtMatch = Math.abs((Number(existing.amount) || 0) - voucher.totalDebit) < 1;
-        if (!amtMatch) return false;
-
-        // 2. Date match (within 3 days to allow clearing/recording delays)
-        const d1 = new Date(existing.date).getTime();
-        const d2 = new Date(voucher.date).getTime();
-        if (isNaN(d1) || isNaN(d2)) return false;
-        const diffDays = Math.abs(d1 - d2) / (1000 * 60 * 60 * 24);
-        if (diffDays > 3) return false;
-
-        // 3. Name or reference match
-        const vchMatch = !!(voucher.voucherNumber && existing.voucherNumber &&
-          existing.voucherNumber.toLowerCase() === voucher.voucherNumber.toLowerCase());
-        const partyMatch = drLines.some(dr => (existing.debitAccount || '').toLowerCase().includes(dr.name.toLowerCase()) || (existing.particulars || '').toLowerCase().includes(dr.name.toLowerCase())) ||
-          crLines.some(cr => (existing.creditAccount || '').toLowerCase().includes(cr.name.toLowerCase()));
-
-        return vchMatch || partyMatch;
-      });
-
-      if (duplicateExistingEntry) {
-        // Pre-existing recorded expense/advance/purchase found! Route to reconciliation instead of doubling.
-        try {
-          if (typeof window !== 'undefined') {
-            const rawRecs = localStorage.getItem('sgpc_tally_matched_reconciliations_v1');
-            const recList = rawRecs ? JSON.parse(rawRecs) : [];
-            recList.unshift({
-              id: 'tmatch-' + batchId + '-' + voucher.id,
-              batchId,
-              date: voucher.date,
-              voucherNumber: voucher.voucherNumber,
-              amount: voucher.totalDebit,
-              voucherType: vType,
-              tallyLedger: drLines[0]?.name || crLines[0]?.name || 'Ledger',
-              existingVoucherNumber: duplicateExistingEntry.voucherNumber,
-              existingDate: duplicateExistingEntry.date,
-              existingParticulars: duplicateExistingEntry.particulars,
-              status: 'MATCHED_ALREADY_RECORDED',
-              notes: `Matched with pre-existing ${duplicateExistingEntry.voucherType || 'recorded'} voucher on ${duplicateExistingEntry.date}. Double-entry insertion skipped to prevent doubling.`,
-              matchedAt: new Date().toISOString(),
-            });
-            localStorage.setItem('sgpc_tally_matched_reconciliations_v1', JSON.stringify(recList.slice(0, 200)));
-          }
-        } catch (e) {
-          console.warn('Reconciliation match logging notice:', e);
-        }
-        continue; // Skip inserting duplicate into DayBook!
-      }
-
+      // Duplicate detection now happens in the preflight pass before any JV or
+      // Day Book row is built, so matched vouchers never reach this loop.
       if (drLines.length === 1 && crLines.length === 1) {
         newDayBookEntries.push({
           id: 'tdb-' + batchId + '-' + voucher.id + '-0',
@@ -2110,6 +2296,72 @@ export async function commitTallyImportBatch({
   if ((shouldPostDayBook || shouldPostCashBook) && newDayBookEntries.length) {
     saveStoredDayBook([...currentDayBook, ...newDayBookEntries]);
   }
+  if (preflight) {
+    const postedFingerprints = preflight.dispositions
+      .filter(disposition => newVoucherIds.has(disposition.voucherId))
+      .map(disposition => disposition.fingerprint);
+    if (postedFingerprints.length) {
+      saveStoredTallyImportFingerprints([...getStoredTallyImportFingerprints(), ...postedFingerprints]);
+    }
+  }
+
+  // Persist the resolved identity of every imported ledger so later imports,
+  // reports and the Account Identity Centre see the same approved head.
+  if (shouldPostAccounts && resolvedLedgers.length) {
+    try {
+      const mappings = getStoredTallyAccountMappings().map(mapping => ({ ...mapping }));
+      const byLedger = new Map(mappings.map(mapping => [normalizeLedgerName(mapping.tallyLedgerName), mapping]));
+      resolvedLedgers.forEach((ledger, index) => {
+        const account = ledger.mappedAccountId ? updatedAccounts.find(item => item.id === ledger.mappedAccountId) : undefined;
+        if (!account) return;
+        const key = normalizeLedgerName(ledger.tallyName);
+        const prior = byLedger.get(key);
+        const budgetHead = findApprovedBudgetHeadForLedger(ledger.tallyName);
+        const confidence = ledger.matchType === 'exact' ? 1 : Math.min(1, Math.max(0, (Number(ledger.confidence) || 0) / 100));
+        const aliases = new Set(prior?.tallyAliases || []);
+        if (account.name.trim().toLowerCase() !== ledger.tallyName.trim().toLowerCase()) aliases.add(ledger.tallyName.trim());
+        const mapping: TallyAccountMapping = {
+          id: prior?.id || 'tmap-' + batchId + '-' + (index + 1),
+          tallyLedgerName: ledger.tallyName.trim(),
+          tallyGroup: ledger.tallyParent,
+          erpAccountId: account.id,
+          erpAccountName: account.name,
+          erpAccountCode: account.code,
+          erpBudgetHeadId: budgetHead?.headId || prior?.erpBudgetHeadId,
+          erpBudgetHeadName: budgetHead?.englishName || prior?.erpBudgetHeadName || account.name,
+          tallyAliases: Array.from(aliases),
+          confidence,
+          matchType: ledger.matchType === 'manual'
+            ? 'manual'
+            : ledger.matchType === 'category'
+              ? 'category'
+              : ledger.matchType === 'exact'
+                ? 'exact'
+                : 'normalized',
+          status: prior?.status === 'approved' || prior?.status === 'auto_approved'
+            ? prior.status
+            : confidence >= 0.9 ? 'auto_approved' : 'pending_review',
+          approvedBy: prior?.approvedBy,
+          approvedAt: prior?.approvedAt,
+          branchId: currentBranchId || prior?.branchId || 'main',
+          financialYear: financialYear || prior?.financialYear || 'ALL',
+          createdAt: prior?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        byLedger.set(key, mapping);
+      });
+      saveTallyAccountMappings(Array.from(byLedger.values()));
+    } catch (mappingError) {
+      console.warn('[Tally Importer] Could not persist ledger identity mappings', mappingError);
+    }
+  }
+
+  // Persist local re-dating even when this batch posts no new Day Book rows or
+  // Journal Vouchers (for example a pure adoption on an already-imported year).
+  if (localDateAdoption.localAppliedCount > 0) {
+    if (!newJVs.length) saveStoredJournalVouchers(currentJVs);
+    if (!newDayBookEntries.length) saveStoredDayBook(currentDayBook);
+  }
 
   const postedCount = Math.max(newJVs.length, newDayBookEntries.length);
   const detectedYears = Array.from(new Set(newJVs.map(jv => getFinancialYear(jv.date)))).filter(y => y !== 'Unknown FY').sort();
@@ -2158,20 +2410,29 @@ export async function commitTallyImportBatch({
     postedDayBookCount: newDayBookEntries.length,
     postedCashBookCount: postedCashCount,
     postedJournalCount: newJVs.length,
-    quarantinedCount: vouchers.length - postedCount,
+    matchedVouchersCount,
+    dateShiftMatchedCount,
+    alreadyImportedCount,
+    ignoredVouchersCount: ignoredVoucherCount,
+    dateToleranceDays: appliedDateToleranceDays,
+    quarantinedCount: Math.max(0, vouchers.length - postedCount - unpostedVoucherCount),
     totalDebitSum: (newJVs.length ? newJVs : vouchersToPost).reduce((sum, voucher) => sum + voucher.totalDebit, 0),
     totalCreditSum: (newJVs.length ? newJVs : vouchersToPost).reduce((sum, voucher) => sum + voucher.totalCredit, 0),
     status: 'Active',
     createdAccountIds,
     targetModules: targetModulesDisplay,
     openingBalanceSnapshots,
+    dateAdoptions,
   };
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
   saveStoredTallyCompanyName(companyName);
 
   const successMessage = (isMasterOnly
     ? ('Master data batch ' + batchId + ' committed successfully. Created ' + createdAccountIds.length + ' new Chart of Accounts heads and linked ' + ledgers.length + ' Tally ledgers.')
-    : ('Batch ' + batchId + ' posted to ' + targetModulesDisplay.join(', ') + ': ' + newDayBookEntries.length + ' Day Book rows, ' + postedCashCount + ' Cash Book transactions, and ' + newJVs.length + ' balanced Journal Vouchers across ' + (detectedYears.length || 1) + ' financial years.')) + fixedAssetsSyncMessage;
+    : ('Batch ' + batchId + ' posted to ' + targetModulesDisplay.join(', ') + ': ' + newDayBookEntries.length + ' Day Book rows, ' + postedCashCount + ' Cash Book transactions, and ' + newJVs.length + ' balanced Journal Vouchers across ' + (detectedYears.length || 1) + ' financial years.' +
+      (unpostedVoucherCount > 0
+        ? ' ' + matchedVouchersCount + ' voucher(s) already existed in SGPC/ERP and were not posted again (' + dateShiftMatchedCount + ' within ±' + appliedDateToleranceDays + ' days, ERP dates kept); ' + alreadyImportedCount + ' were already imported; ' + ignoredVoucherCount + ' ignored by decision.'
+        : '')) + summarizeTallyDateAdoptions(dateAdoptions)) + fixedAssetsSyncMessage;
 
   return {
     success: true,
@@ -2183,6 +2444,12 @@ export async function commitTallyImportBatch({
     createdAccountsCount: createdAccountIds.length,
     message: successMessage,
     targetModulesSummary: targetModulesDisplay.join(', '),
+    matchedVouchersCount,
+    dateShiftMatchedCount,
+    alreadyImportedCount,
+    ignoredCount: ignoredVoucherCount,
+    dateToleranceDays: appliedDateToleranceDays,
+    dateAdoptions,
   };
 }
 
