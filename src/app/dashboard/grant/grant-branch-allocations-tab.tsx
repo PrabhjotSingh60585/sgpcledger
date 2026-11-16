@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Building2, Calendar, FileText, ArrowRight, ShieldCheck, CheckCircle2, RotateCcw } from 'lucide-react';
 import { GrantAllocation, Party } from '@/lib/types';
+import { getCurrentFinancialYear, getSupportedFinancialYears, useFinancialYear } from '@/context/financial-year-context';
 import { format } from 'date-fns';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -32,6 +33,8 @@ export function GrantBranchAllocationsTab({
 }) {
   const { branches, currentUserProfile, currentUserRole } = useData();
   const { toast } = useToast();
+  const { selectedFinancialYear } = useFinancialYear();
+  const allocationFinancialYear = selectedFinancialYear === 'ALL' ? getCurrentFinancialYear() : selectedFinancialYear;
 
   const [allocations, setAllocations] = React.useState<GrantAllocation[]>([]);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
@@ -40,7 +43,12 @@ export function GrantBranchAllocationsTab({
   const [amount, setAmount] = React.useState<number>(0);
   const [purpose, setPurpose] = React.useState('');
   const [sanctionRef, setSanctionRef] = React.useState('');
-  const [fiscalYear, setFiscalYear] = React.useState('2025-2026');
+  const [fiscalYear, setFiscalYear] = React.useState(allocationFinancialYear);
+
+  // New allocations default to the financial year selected across grant management.
+  React.useEffect(() => {
+    setFiscalYear(allocationFinancialYear);
+  }, [allocationFinancialYear]);
 
   // Load allocations from local/persistent store
   React.useEffect(() => {
@@ -167,7 +175,12 @@ export function GrantBranchAllocationsTab({
     });
   };
 
-  const activeTotal = allocations
+  const visibleAllocations = React.useMemo(
+    () => allocations.filter(a => selectedFinancialYear === 'ALL' || a.effectiveFiscalYear === selectedFinancialYear),
+    [allocations, selectedFinancialYear]
+  );
+
+  const activeTotal = visibleAllocations
     .filter(a => a.status === 'Active')
     .reduce((sum, a) => sum + a.allocationAmount, 0);
 
@@ -180,7 +193,7 @@ export function GrantBranchAllocationsTab({
             Branch-Level Grant Allocations & Transfer Ledger
           </CardTitle>
           <CardDescription className="text-sm font-medium">
-            Explicit branch-wise funding allotments sanctioned by Head Office. Branch users can only draw commitments within their sanctioned limits.
+            Explicit branch-wise funding allotments sanctioned by Head Office. Each allocation is recorded against a financial year and the ledger follows the financial year selected across grant management. Branch users can only draw commitments within their sanctioned limits.
           </CardDescription>
         </div>
 
@@ -252,15 +265,11 @@ export function GrantBranchAllocationsTab({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {Array.from({ length: 14 }, (_, idx) => {
-                          const start = 2026 - idx;
-                          const fy = `${start}-${start + 1}`;
-                          return (
-                            <SelectItem key={fy} value={fy} className="text-xs">
-                              {fy}
-                            </SelectItem>
-                          );
-                        })}
+                        {getSupportedFinancialYears({ includeAll: false, pastYears: 12, futureYears: 2 }).map(fy => (
+                          <SelectItem key={fy} value={fy} className="text-xs">
+                            {fy}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -314,14 +323,14 @@ export function GrantBranchAllocationsTab({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {allocations.length === 0 ? (
+            {visibleAllocations.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-12 text-muted-foreground italic">
-                  No branch allocations recorded. Sanction branch allocations from the button above.
+                  No branch allocations recorded for {selectedFinancialYear === 'ALL' ? 'any financial year' : `FY ${selectedFinancialYear}`}. Sanction a branch allocation from the button above or switch the financial year.
                 </TableCell>
               </TableRow>
             ) : (
-              allocations.map(a => (
+              visibleAllocations.map(a => (
                 <TableRow key={a.id} className="hover:bg-muted/10 border-b">
                   <TableCell className="pl-6">
                     <div className="font-mono font-bold text-xs text-foreground">{a.id}</div>
@@ -364,7 +373,7 @@ export function GrantBranchAllocationsTab({
               ))
             )}
           </TableBody>
-          {allocations.length > 0 && (
+          {visibleAllocations.length > 0 && (
             <TableFooter className="bg-slate-900 text-white font-bold">
               <TableRow className="border-none">
                 <TableCell colSpan={4} className="pl-6 py-4 uppercase text-xs tracking-wider text-slate-300">

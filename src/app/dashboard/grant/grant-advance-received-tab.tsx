@@ -31,7 +31,8 @@ import {
 } from 'lucide-react';
 import type { Advance, Bill, Expense, Party } from '@/lib/types';
 import { RecordGrantAdvanceDialog } from './record-grant-advance-dialog';
-import { calculateGrantAdvancePosition } from '@/lib/grant-financial-engine';
+import { calculateGrantAdvancePosition, isDateInGrantPeriod } from '@/lib/grant-financial-engine';
+import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
@@ -43,6 +44,12 @@ type Props = {
 };
 
 export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: Props) {
+  const { selectedFinancialYear } = useFinancialYear();
+  const period = React.useMemo(() => {
+    const bounds = selectedFinancialYear === 'ALL' ? null : getFinancialYearBounds(selectedFinancialYear);
+    return bounds ? { from: bounds.start, to: bounds.end } : undefined;
+  }, [selectedFinancialYear]);
+  const periodLabel = selectedFinancialYear === 'ALL' ? 'all financial years' : `FY ${selectedFinancialYear}`;
   const [grantFilter, setGrantFilter] = React.useState('all');
   const [query, setQuery] = React.useState('');
   const [inspectingAdvance, setInspectingAdvance] = React.useState<any | null>(null);
@@ -161,6 +168,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
         linkedBillIds,
       };
     })
+    .filter(row => selectedFinancialYear === 'ALL' || isDateInGrantPeriod(row.advance.date, period))
     .filter(row => {
       const term = query.trim().toLowerCase();
       if (!term) return true;
@@ -168,7 +176,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
         .some(v => String(v || '').toLowerCase().includes(term));
     })
     .sort((a, b) => String(b.advance.date || '').localeCompare(String(a.advance.date || '')));
-  }, [advances, expenses, bills, grants, grantFilter, query]);
+  }, [advances, expenses, bills, grants, grantFilter, query, selectedFinancialYear, period]);
 
   // Aggregated Totals
   const totals = React.useMemo(() => {
@@ -181,7 +189,19 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
     }, { received: 0, utilized: 0, balance: 0, bills: 0 });
   }, [rows]);
 
-  const availableHeadroom = Math.max(0, totalSanctioned - totals.received);
+  // Headroom is a lifetime ceiling check, so it ignores the period filter on advance rows.
+  const lifetimeReceived = React.useMemo(() => {
+    return (advances || [])
+      .filter(a => a.status !== 'Draft' && a.status !== 'Rejected')
+      .filter(a => filteredGrants.some(g =>
+        (a as any).grantId === g.id ||
+        a.budgetHeadId === g.id ||
+        (a.isGrantAdvance && (a.budget === g.name || a.description?.toLowerCase().includes(g.name.toLowerCase())))
+      ))
+      .reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0);
+  }, [advances, filteredGrants]);
+
+  const availableHeadroom = Math.max(0, totalSanctioned - lifetimeReceived);
 
   return (
     <div className="space-y-5">
@@ -193,7 +213,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Sanctioned Ceiling</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Sanctioned Ceiling (Lifetime)</p>
               <p className="text-xl font-black font-mono text-purple-700 dark:text-purple-300">{money.format(totalSanctioned)}</p>
             </div>
           </div>
@@ -205,7 +225,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               <Banknote className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Advance Received</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Advance Received ({periodLabel})</p>
               <p className="text-xl font-black font-mono text-blue-700 dark:text-blue-300">{money.format(totals.received)}</p>
             </div>
           </div>
@@ -217,7 +237,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               <TrendingDown className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Bills Utilized</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Bills Utilized ({periodLabel})</p>
               <p className="text-xl font-black font-mono text-amber-700 dark:text-amber-300">{money.format(totals.utilized)}</p>
             </div>
           </div>
@@ -229,7 +249,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               <Wallet className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Unutilized Advance</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Unutilized Advance ({periodLabel})</p>
               <p className="text-xl font-black font-mono text-emerald-700 dark:text-emerald-300">{money.format(totals.balance)}</p>
             </div>
           </div>
@@ -241,7 +261,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               <Landmark className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Advance Headroom</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Advance Headroom (Lifetime)</p>
               <p className="text-xl font-black font-mono text-slate-900 dark:text-slate-100">{money.format(availableHeadroom)}</p>
             </div>
           </div>
@@ -258,7 +278,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                 Advance Received — Grant Utilization & Bill Linkage
               </CardTitle>
               <CardDescription className="text-xs">
-                Reconciles approved advance disbursements with bills entered into the system. Advance balance dynamically increases when new advances are received and reduces as bills and expenses are passed.
+                Reconciles approved advance disbursements with bills entered into the system. Advance rows and their utilization follow {periodLabel}; the sanctioned ceiling and advance headroom are lifetime positions.
               </CardDescription>
             </div>
 
@@ -314,7 +334,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                   <TableHead className="text-xs font-bold">Date / Voucher Ref</TableHead>
                   <TableHead className="text-xs font-bold">Grant / Purpose</TableHead>
                   <TableHead className="text-xs font-bold">Bank Account</TableHead>
-                  <TableHead className="text-right text-xs font-bold">Sanctioned Limit</TableHead>
+                  <TableHead className="text-right text-xs font-bold">Sanctioned Limit (Lifetime)</TableHead>
                   <TableHead className="text-right text-xs font-bold">Advance Received</TableHead>
                   <TableHead className="text-right text-xs font-bold">Bill Utilization</TableHead>
                   <TableHead className="text-xs font-bold">Bills & Vouchers</TableHead>
@@ -399,7 +419,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                 {rows.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={9} className="py-12 text-center text-muted-foreground text-xs">
-                      No grant-linked advances found for the selected filter. Click <strong>"Record Grant Advance"</strong> to receive an advance.
+                      No grant-linked advances found for {periodLabel} with the selected filter. Click <strong>"Record Grant Advance"</strong> to receive an advance, or switch the financial year.
                     </TableCell>
                   </TableRow>
                 )}
@@ -408,7 +428,7 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               {rows.length > 0 && (
                 <TableFooter className="bg-slate-100/80 dark:bg-slate-800 font-bold">
                   <TableRow>
-                    <TableCell colSpan={3}>Reconciled Portfolio Totals</TableCell>
+                    <TableCell colSpan={3}>Reconciled Totals ({periodLabel})</TableCell>
                     <TableCell className="text-right font-mono text-xs">{money.format(totalSanctioned)}</TableCell>
                     <TableCell className="text-right font-mono text-xs text-blue-700">{money.format(totals.received)}</TableCell>
                     <TableCell className="text-right font-mono text-xs text-amber-700">{money.format(totals.utilized)}</TableCell>

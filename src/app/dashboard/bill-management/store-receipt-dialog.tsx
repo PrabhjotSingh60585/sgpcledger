@@ -32,12 +32,16 @@ import { validateSecurityKeyMatch, formatSecurityKey } from '@/lib/purchase-secu
 import Image from 'next/image';
 import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 import { scanReceiptImage, namesMatch } from '@/lib/ai/document-scan';
+import { findStoreItemByName } from '@/lib/store-inventory';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const storeItemSchema = z.object({
   poItemId: z.string(),
   name: z.string(),
   orderedQuantity: z.coerce.number(),
   receivedQuantity: z.coerce.number().min(0, 'Received quantity cannot be negative.'),
+  /** Store inventory item this material is received into. Auto-matched from the store master. */
+  storeItemId: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -106,6 +110,7 @@ export function StoreReceiptDialog({
         name: item.name,
         orderedQuantity: item.quantity,
         receivedQuantity: item.quantity,
+        storeItemId: findStoreItemByName(storeItems || [], item.name)?.id || '',
         notes: 'Verified against PO specs',
       })),
     },
@@ -115,6 +120,22 @@ export function StoreReceiptDialog({
     control: form.control,
     name: 'items',
   });
+
+  // Auto-extract the inventory item for every receipt line once the store master loads,
+  // without overwriting a mapping the store keeper has already chosen.
+  React.useEffect(() => {
+    if (!open || !storeItems?.length) return;
+    const current = form.getValues('items') || [];
+    let changed = false;
+    const next = current.map(item => {
+      if (item.storeItemId && storeItems.some(storeItem => storeItem.id === item.storeItemId)) return item;
+      const match = findStoreItemByName(storeItems, item.name);
+      if (!match) return item;
+      changed = true;
+      return { ...item, storeItemId: match.id };
+    });
+    if (changed) form.setValue('items', next, { shouldDirty: false });
+  }, [open, storeItems, form]);
 
 
   const stopCamera = React.useCallback(() => {
@@ -255,12 +276,10 @@ export function StoreReceiptDialog({
       const receivedItems = data.items.filter(item => Number(item.receivedQuantity) > 0);
       if (!receivedItems.length) throw new Error('Enter a received quantity greater than zero for at least one item.');
       const ledgerEntries = receivedItems.map(item => {
-        const normalizedName = item.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-        const matchedStoreItem = storeItems.find(storeItem =>
-          storeItem.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() === normalizedName
-        );
+        const matchedStoreItem = storeItems.find(storeItem => storeItem.id === item.storeItemId)
+          || findStoreItemByName(storeItems, item.name);
         if (!matchedStoreItem) {
-          throw new Error(`“${item.name}” is not mapped to a store inventory item. Create or match the inventory item before completing this receipt.`);
+          throw new Error(`“${item.name}” is not mapped to a store inventory item. Choose the matching inventory item before completing this receipt.`);
         }
         return {
           itemId: matchedStoreItem.id,
@@ -382,7 +401,7 @@ export function StoreReceiptDialog({
               <div>
                 <DialogTitle className="text-xl font-black text-white">Store Keeper Receipt &amp; Inventory Entry</DialogTitle>
                 <DialogDescription className="text-xs text-teal-200">
-                  Record physical stock arrival, GRN, Stock Register Folio, and upload receipt with 8-digit key.
+                  Record physical stock arrival, GRN, Stock Register Folio, and upload receipt with 8-digit key. Material lines are auto-matched to store inventory and the confirmed quantities are posted to the stock ledger.
                 </DialogDescription>
               </div>
             </div>
@@ -484,13 +503,44 @@ export function StoreReceiptDialog({
               </div>
 
               <div className="space-y-2">
-                {fields.map((field, idx) => (
-                  <div key={field.id} className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div className="col-span-6">
+                {fields.map((field, idx) => {
+                  const mappedStoreItem = (storeItems || []).find(storeItem => storeItem.id === form.watch(`items.${idx}.storeItemId`));
+                  return (
+                  <div key={field.id} className="grid grid-cols-12 gap-2 items-start bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <div className="col-span-12 sm:col-span-4">
                       <p className="text-xs font-bold text-slate-900 truncate">{field.name}</p>
                       <p className="text-[10px] text-slate-500">Ordered Qty: {field.orderedQuantity}</p>
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-12 sm:col-span-4">
+                      <FormField
+                        control={form.control}
+                        name={`items.${idx}.storeItemId`}
+                        render={({ field: storeField }) => (
+                          <FormItem>
+                            <Select onValueChange={storeField.onChange} value={storeField.value || ''}>
+                              <FormControl>
+                                <SelectTrigger className="h-8 rounded-lg bg-white border-slate-200 text-[10px] font-bold">
+                                  <SelectValue placeholder="Auto-match store item" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {(storeItems || []).map(storeItem => (
+                                  <SelectItem key={storeItem.id} value={storeItem.id} className="text-xs">
+                                    {storeItem.name} ({Number(storeItem.quantity || 0).toLocaleString()} {storeItem.unit})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className={`text-[9px] font-bold ${mappedStoreItem ? 'text-teal-700' : 'text-amber-700'}`}>
+                              {mappedStoreItem
+                                ? `Inventory: ${Number(mappedStoreItem.quantity || 0).toLocaleString()} ${mappedStoreItem.unit} in stock`
+                                : 'No inventory match — select the store item to update stock'}
+                            </p>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <div className="col-span-6 sm:col-span-2">
                       <FormField
                         control={form.control}
                         name={`items.${idx}.receivedQuantity`}
@@ -508,7 +558,7 @@ export function StoreReceiptDialog({
                         )}
                       />
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-6 sm:col-span-2">
                       <FormField
                         control={form.control}
                         name={`items.${idx}.notes`}
@@ -526,7 +576,8 @@ export function StoreReceiptDialog({
                       />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

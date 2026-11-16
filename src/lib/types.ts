@@ -351,8 +351,10 @@ export interface GrantBalanceBreakdown {
   unallocatedAmount: number;
   committedAmount: number; // approved unpaid permissions/POs
   pendingPermissionsAmount: number; // pending requests
-  actualExpenditure: number; // realized posted expenses
-  paymentsMade: number; // paid expenses & POs
+  actualExpenditure: number; // realized posted expenses (lifetime)
+  paymentsMade: number; // paid expenses & POs (lifetime)
+  periodActualExpenditure: number; // realized posted expenses inside the selected period
+  periodPaymentsMade: number; // paid expenses & POs inside the selected period
   unspentCashBalance: number; // receivedAmount - paymentsMade
   availableUncommittedBalance: number; // receivedAmount - committedAmount - actualExpenditure
   billsAwaitingVerification: number;

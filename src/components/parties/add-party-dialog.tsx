@@ -37,6 +37,7 @@ import { useData } from '@/context/data-context';
 import type { Party } from '@/lib/types';
 import { Textarea } from '../ui/textarea';
 import { sendBudgetAllocationNotificationAction, sendGrantSanctionNotificationAction } from '@/app/actions';
+import { getCurrentFinancialYear, getSupportedFinancialYears } from '@/context/financial-year-context';
 
 const partyFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -47,6 +48,7 @@ const partyFormSchema = z.object({
   preapprovedAmount: z.coerce.number().optional(),
   utilizedAmount: z.coerce.number().optional(),
   nature: z.enum(['Income', 'Expense']).optional(),
+  fiscalYear: z.string().optional(),
 });
 
 type PartyFormValues = z.infer<typeof partyFormSchema>;
@@ -72,6 +74,7 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
       preapprovedAmount: 0,
       utilizedAmount: 0,
       nature: 'Expense',
+      fiscalYear: getCurrentFinancialYear(),
     },
   });
   
@@ -83,7 +86,10 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
         return;
     }
     try {
-      await addParty(data, currentUser.uid);
+      await addParty(
+        { ...data, fiscalYear: data.type === 'Grant' ? data.fiscalYear : undefined },
+        currentUser.uid
+      );
       if (data.type === 'Budget Head') {
         sendBudgetAllocationNotificationAction({
           headName: data.name,
@@ -270,6 +276,31 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
                     )}
                   />
                </div>
+            )}
+
+            {partyType === 'Grant' && (
+              <FormField
+                control={form.control}
+                name="fiscalYear"
+                render={({ field }) => (
+                  <FormItem className="pt-2 border-t">
+                    <FormLabel>Financial Year</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select financial year" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {getSupportedFinancialYears({ includeAll: false, pastYears: 8, futureYears: 2 }).map((year) => (
+                          <SelectItem key={year} value={year}>{year}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

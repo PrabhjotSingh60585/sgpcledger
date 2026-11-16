@@ -12,6 +12,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { PackageCheck, Upload, Trash2, Camera, X, HardDrive } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { scanReceiptImage, namesMatch } from '@/lib/ai/document-scan';
+import { findStoreItemByName } from '@/lib/store-inventory';
 import { listGoogleDriveFilesAction, getGoogleDriveFileAction, sendPOStoreReceiptNotificationAction } from '@/app/actions';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
@@ -21,6 +24,8 @@ const receiveItemSchema = z.object({
   poItemId: z.string(),
   name: z.string(),
   receivedQuantity: z.coerce.number().min(0),
+  /** Store inventory item this material is received into. Auto-matched from the store master. */
+  storeItemId: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -38,7 +43,7 @@ const receiveFormSchema = z.object({
 type FormValues = z.infer<typeof receiveFormSchema>;
 
 export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, currentUser, currentUserProfile, allUsers, employees, parties, getUserName } = useData();
+  const { updatePurchaseOrder, currentUser, currentUserProfile, allUsers, employees, parties, getUserName, storeItems, addPurchaseStoreLedgerEntries } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -58,6 +63,7 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
         poItemId: item.id,
         name: item.name,
         receivedQuantity: item.quantity,
+        storeItemId: findStoreItemByName(storeItems || [], item.name)?.id || '',
         notes: '',
       })),
     },
@@ -70,6 +76,49 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
     }
     setShowCamera(false);
   }, []);
+
+  // Auto-extract the inventory item for every receipt line once the store master loads,
+  // without overwriting a mapping the user has already chosen.
+  React.useEffect(() => {
+    if (!open || !storeItems?.length) return;
+    const current = form.getValues('items') || [];
+    let changed = false;
+    const next = current.map(item => {
+      if (item.storeItemId && storeItems.some(storeItem => storeItem.id === item.storeItemId)) return item;
+      const match = findStoreItemByName(storeItems, item.name);
+      if (!match) return item;
+      changed = true;
+      return { ...item, storeItemId: match.id };
+    });
+    if (changed) form.setValue('items', next, { shouldDirty: false });
+  }, [open, storeItems, form]);
+
+  // OCR the uploaded/captured store receipt and pre-fill GRN, date and quantities.
+  const autoReadReceipt = async (blob: Blob) => {
+    if (!blob.type.startsWith('image/')) return;
+    try {
+      const { receipt, providerUsed } = await scanReceiptImage(blob as File, { branchCode: po.branchId || 'HQ' });
+      if (receipt.receiptNumber) form.setValue('grnNumber', receipt.receiptNumber, { shouldDirty: true, shouldValidate: true });
+      if (receipt.receiptDate) form.setValue('receivedAt', receipt.receiptDate, { shouldDirty: true, shouldValidate: true });
+      if (receipt.items.length) {
+        const items = (form.getValues('items') || []).map(item => {
+          const matchedLine = receipt.items.find(candidate => namesMatch(candidate.name, item.name));
+          return matchedLine ? { ...item, receivedQuantity: matchedLine.quantity } : item;
+        });
+        form.setValue('items', items, { shouldDirty: true, shouldValidate: true });
+      }
+      toast({
+        title: '🤖 AI store receipt pre-fill',
+        description: `${providerUsed} · ${receipt.confidence}% confidence. Confirm every quantity and inventory match against the physical receipt.`,
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'AI pre-fill skipped',
+        description: err instanceof Error ? err.message : 'Could not read this receipt.',
+      });
+    }
+  };
 
   const handleDriveOpen = async () => {
     const accessToken = currentUserProfile?.gmailAccessToken;
@@ -125,6 +174,7 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
           fileType: file.type,
           fileName: file.name,
         });
+        void autoReadReceipt(file);
       };
       reader.readAsDataURL(file);
     }
@@ -152,11 +202,16 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg');
       
+      const fileName = `store-receipt-capture-${Date.now()}.jpg`;
       form.setValue('proof', {
         dataUrl,
         fileType: 'image/jpeg',
-        fileName: `store-receipt-capture-${Date.now()}.jpg`,
+        fileName,
       });
+      void fetch(dataUrl)
+        .then(res => res.blob())
+        .then(blob => autoReadReceipt(new File([blob], fileName, { type: 'image/jpeg' })))
+        .catch(() => {});
 
       stopCamera();
     }
@@ -164,6 +219,25 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
 
   async function onSubmit(data: FormValues) {
     try {
+      // Post received quantities into the store inventory ledger before the PO moves on.
+      const storeEntries = data.items
+        .filter(item => Number(item.receivedQuantity) > 0)
+        .map(item => {
+          const mappedStoreItem = (storeItems || []).find(storeItem => storeItem.id === item.storeItemId)
+            || findStoreItemByName(storeItems || [], item.name);
+          if (!mappedStoreItem) {
+            throw new Error(`“${item.name}” is not mapped to a store inventory item. Select the matching inventory item before finalising the receipt.`);
+          }
+          return {
+            itemId: mappedStoreItem.id,
+            quantity: Number(item.receivedQuantity),
+            remarks: `PO #${po.id.slice(0, 8)} GRN: ${data.grnNumber}`,
+          };
+        });
+      if (storeEntries.length) {
+        await addPurchaseStoreLedgerEntries(po.id, storeEntries);
+      }
+
       const newDocs = [...po.documents];
       if (data.proof) {
         newDocs.push({
@@ -218,7 +292,7 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
         console.warn('Failed to send store receipt email', emailErr);
       }
 
-      toast({ title: 'Success', description: 'Items received and moved to bill review. Initiator notified.' });
+      toast({ title: 'Success', description: 'Items received, store inventory updated, and moved to bill review. Initiator notified.' });
       setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -238,7 +312,7 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl p-0 text-slate-900">
         <DialogHeader className="p-8 pb-4 bg-indigo-50 shrink-0 text-slate-900">
           <DialogTitle className="text-2xl font-black">Store Confirmation (GRN)</DialogTitle>
-          <DialogDescription className="font-medium text-slate-600">Verify physical delivery of goods for PO: <b>{po.purpose}</b></DialogDescription>
+          <DialogDescription className="font-medium text-slate-600">Verify physical delivery of goods for PO: <b>{po.purpose}</b>. Material lines are auto-matched to store inventory and the confirmed quantities update the stock ledger.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="p-8 pt-4 space-y-6 text-slate-900">
@@ -249,19 +323,49 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
 
             <div className="space-y-3">
               <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Received Quantities</Label>
-              {form.getValues('items').map((item, index) => (
-                <div key={item.poItemId} className="flex items-center gap-4 border-2 border-dashed rounded-2xl p-4 bg-muted/5 group">
-                  <div className="flex-1 space-y-1">
+              {form.getValues('items').map((item, index) => {
+                const mappedStoreItem = (storeItems || []).find(storeItem => storeItem.id === form.watch(`items.${index}.storeItemId`));
+                return (
+                <div key={item.poItemId} className="grid grid-cols-12 items-center gap-3 border-2 border-dashed rounded-2xl p-4 bg-muted/5 group">
+                  <div className="col-span-12 sm:col-span-4 space-y-1">
                     <p className="text-sm font-black uppercase tracking-tight text-slate-900">{item.name}</p>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Expected: {po.items.find(i => i.id === item.poItemId)?.quantity}</p>
                   </div>
-                  <FormField control={form.control} name={`items.${index}.receivedQuantity`} render={({ field }) => (
-                    <FormItem className="w-28">
-                        <FormControl><Input type="number" {...field} className="h-9 rounded-xl border-none bg-white font-black text-center shadow-sm" /></FormControl>
-                    </FormItem>
-                  )} />
+                  <div className="col-span-7 sm:col-span-5 space-y-1">
+                    <FormField control={form.control} name={`items.${index}.storeItemId`} render={({ field }) => (
+                      <FormItem>
+                        <Select onValueChange={field.onChange} value={field.value || ''}>
+                          <FormControl>
+                            <SelectTrigger className="h-9 rounded-xl border-none bg-white text-[11px] font-bold shadow-sm">
+                              <SelectValue placeholder="Auto-match store item" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {(storeItems || []).map(storeItem => (
+                              <SelectItem key={storeItem.id} value={storeItem.id} className="text-xs">
+                                {storeItem.name} ({Number(storeItem.quantity || 0).toLocaleString()} {storeItem.unit})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className={`text-[9px] font-bold ${mappedStoreItem ? 'text-indigo-700' : 'text-amber-700'}`}>
+                          {mappedStoreItem
+                            ? `Inventory: ${Number(mappedStoreItem.quantity || 0).toLocaleString()} ${mappedStoreItem.unit} in stock`
+                            : 'No inventory match — select the store item to update stock'}
+                        </p>
+                      </FormItem>
+                    )} />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <FormField control={form.control} name={`items.${index}.receivedQuantity`} render={({ field }) => (
+                      <FormItem>
+                          <FormControl><Input type="number" {...field} className="h-9 rounded-xl border-none bg-white font-black text-center shadow-sm" /></FormControl>
+                      </FormItem>
+                    )} />
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="space-y-2 border-2 border-dashed rounded-[2rem] p-6 bg-indigo-50/30 border-indigo-100">

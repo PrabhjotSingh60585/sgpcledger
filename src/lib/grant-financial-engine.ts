@@ -2,6 +2,16 @@
 
 import { Party, PurchasePermission, PurchaseOrder, Expense, Bill, GrantAllocation, GrantBalanceBreakdown, ApprovalRequest, Advance } from './types';
 
+/** Date window applied to utilization (transaction) figures. Sanctioned/received are never windowed. */
+export type GrantPeriod = { from: string; to: string } | null | undefined;
+
+/** True when the record date falls inside the grant period, or when no period was supplied. */
+export function isDateInGrantPeriod(value: unknown, period: GrantPeriod): boolean {
+  if (!period?.from || !period?.to) return true;
+  const day = String(value || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= period.from && day <= period.to;
+}
+
 /**
  * SGPC Institutional Exact Monetary Calculator for Grants
  * Computes exact monetary positions using standard integer rounding or exact decimals.
@@ -12,7 +22,8 @@ export function calculateExactGrantBalances(
   purchaseOrders: PurchaseOrder[] = [],
   expenses: Expense[] = [],
   allocations: GrantAllocation[] = [],
-  approvalRequests: ApprovalRequest[] = []
+  approvalRequests: ApprovalRequest[] = [],
+  period?: GrantPeriod
 ): GrantBalanceBreakdown {
   const grantId = grant.id;
 
@@ -70,6 +81,17 @@ export function calculateExactGrantBalances(
   }, 0);
   const paymentsMade = paidExpensesTotal + paidPOsTotal;
 
+  // 5b. Period-scoped utilization. Sanctioned, received and net available remain lifetime positions.
+  const periodExpenses = validExpenses.filter(e => isDateInGrantPeriod(e.date, period));
+  const periodActualExpenditure = periodExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const periodPaymentsMade =
+    periodExpenses
+      .filter(e => e.billStatus === 'Passed Bill' || e.paymentMode !== 'To be Paid')
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
+    paidPOs
+      .filter(po => isDateInGrantPeriod((po as any).date || (po as any).orderDate || (po as any).createdAt, period))
+      .reduce((sum, po) => sum + (Number(po.purchaseDetails?.totalBillAmount) || 0), 0);
+
   // 6. Bills Awaiting Verification & Payment
   const unpassedExpenses = validExpenses.filter(e => e.billStatus === 'Unpassed Bill' || e.status === 'With Accountant');
   const billsAwaitingVerification = unpassedExpenses.length;
@@ -93,6 +115,8 @@ export function calculateExactGrantBalances(
     pendingPermissionsAmount,
     actualExpenditure,
     paymentsMade,
+    periodActualExpenditure,
+    periodPaymentsMade,
     unspentCashBalance,
     availableUncommittedBalance,
     billsAwaitingVerification,
@@ -111,10 +135,11 @@ export function calculatePortfolioGrantSummary(
   purchaseOrders: PurchaseOrder[] = [],
   expenses: Expense[] = [],
   allocations: GrantAllocation[] = [],
-  approvalRequests: ApprovalRequest[] = []
+  approvalRequests: ApprovalRequest[] = [],
+  period?: GrantPeriod
 ) {
   const breakdowns = grants.map(g =>
-    calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests)
+    calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests, period)
   );
 
   return breakdowns.reduce(
@@ -126,7 +151,9 @@ export function calculatePortfolioGrantSummary(
       acc.totalCommitted += b.committedAmount;
       acc.totalPendingPermissions += b.pendingPermissionsAmount;
       acc.totalActualExpenditure += b.actualExpenditure;
+      acc.totalPeriodActualExpenditure += b.periodActualExpenditure;
       acc.totalPaymentsMade += b.paymentsMade;
+      acc.totalPeriodPaymentsMade += b.periodPaymentsMade;
       acc.totalUnspentCash += b.unspentCashBalance;
       acc.totalAvailableUncommitted += b.availableUncommittedBalance;
       acc.totalBillsAwaitingVerification += b.billsAwaitingVerification;
@@ -142,7 +169,9 @@ export function calculatePortfolioGrantSummary(
       totalCommitted: 0,
       totalPendingPermissions: 0,
       totalActualExpenditure: 0,
+      totalPeriodActualExpenditure: 0,
       totalPaymentsMade: 0,
+      totalPeriodPaymentsMade: 0,
       totalUnspentCash: 0,
       totalAvailableUncommitted: 0,
       totalBillsAwaitingVerification: 0,

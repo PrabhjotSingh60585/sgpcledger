@@ -32,6 +32,8 @@ import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';
+import { isDateInGrantPeriod } from '@/lib/grant-financial-engine';
 
 export interface GrantMaterialPurchase {
   id: string;
@@ -59,6 +61,12 @@ export function GrantMaterialVerificationTab() {
   const { parties, expenses, bills, purchaseOrders, currentUserProfile, currentBranchId } = useData();
   const db = useFirestore();
   const { toast } = useToast();
+  const { selectedFinancialYear } = useFinancialYear();
+  const period = React.useMemo(() => {
+    const bounds = selectedFinancialYear === 'ALL' ? null : getFinancialYearBounds(selectedFinancialYear);
+    return bounds ? { from: bounds.start, to: bounds.end } : undefined;
+  }, [selectedFinancialYear]);
+  const periodLabel = selectedFinancialYear === 'ALL' ? 'all financial years' : `FY ${selectedFinancialYear}`;
 
   const [purchases, setPurchases] = React.useState<GrantMaterialPurchase[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -183,8 +191,14 @@ export function GrantMaterialVerificationTab() {
     });
   };
 
+  // Purchases are scoped to the financial year selected across grant management.
+  const periodPurchases = React.useMemo(
+    () => purchases.filter(p => isDateInGrantPeriod(p.billDate, period)),
+    [purchases, period]
+  );
+
   const filteredPurchases = React.useMemo(() => {
-    return purchases.filter(p => {
+    return periodPurchases.filter(p => {
       const matchStatus = statusFilter === 'All' || p.status === statusFilter;
       const matchGrant = selectedGrantFilter === 'All' || p.grantId === selectedGrantFilter;
       const q = searchQuery.toLowerCase();
@@ -195,14 +209,14 @@ export function GrantMaterialVerificationTab() {
         p.grantName.toLowerCase().includes(q);
       return matchStatus && matchGrant && matchSearch;
     });
-  }, [purchases, statusFilter, selectedGrantFilter, searchQuery]);
+  }, [periodPurchases, statusFilter, selectedGrantFilter, searchQuery]);
 
   const stats = React.useMemo(() => {
-    const total = purchases.reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
-    const verified = purchases.filter(p => p.status === 'Verified').reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
-    const pending = purchases.filter(p => p.status === 'Pending Audit').reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
+    const total = periodPurchases.reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
+    const verified = periodPurchases.filter(p => p.status === 'Verified').reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
+    const pending = periodPurchases.filter(p => p.status === 'Pending Audit').reduce((acc, p) => acc + (Number(p.totalAmount) || 0), 0);
     return { total, verified, pending };
-  }, [purchases]);
+  }, [periodPurchases]);
 
   // Export Purchase Verification Certificate with QR Code
   const handleExportVerificationCertificate = async () => {
@@ -216,7 +230,7 @@ export function GrantMaterialVerificationTab() {
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `Official Procurement Verification Ledger  |  Generated: ${new Date().toLocaleDateString('en-IN')}`,
+        `Official Procurement Verification Ledger  |  Period: ${periodLabel}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`,
         40,
         62
       );
@@ -273,7 +287,7 @@ export function GrantMaterialVerificationTab() {
         }
       );
 
-      doc.save(`SGPC_Grant_Purchases_Verification_${new Date().toISOString().split('T')[0]}.pdf`);
+      doc.save(`SGPC_Grant_Purchases_Verification_${selectedFinancialYear}_${new Date().toISOString().split('T')[0]}.pdf`);
       toast({
         title: 'Audit Certificate Exported',
         description: 'Verifiable Grant Material Purchases Certificate with QR Code generated successfully.',
@@ -306,7 +320,7 @@ export function GrantMaterialVerificationTab() {
               Grant Materials & Bills Purchase Verification
             </h2>
             <p className="text-xs text-slate-400 max-w-2xl">
-              Inspect physical inventory acquisitions, bills, and vouchers sanctioned against endowments. Reconcile vendor delivery against official Good Receipt Notes (GRN).
+              Inspect physical inventory acquisitions, bills, and vouchers sanctioned against endowments. Reconcile vendor delivery against official Good Receipt Notes (GRN). Bills and outlay figures follow {periodLabel}.
             </p>
           </div>
 
@@ -418,19 +432,19 @@ export function GrantMaterialVerificationTab() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="rounded-3xl border bg-card p-4 shadow-sm">
-          <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Total Material Outlay</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Total Material Outlay ({periodLabel})</p>
           <p className="text-2xl font-black text-foreground mt-1 font-mono">₹{stats.total.toLocaleString('en-IN')}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">{purchases.length} total procurement bills recorded</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">{periodPurchases.length} procurement bills recorded in {periodLabel}</p>
         </Card>
         <Card className="rounded-3xl border bg-emerald-50/50 dark:bg-emerald-950/20 p-4 shadow-sm border-emerald-500/20">
-          <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified & Approved</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified & Approved ({periodLabel})</p>
           <p className="text-2xl font-black text-emerald-600 dark:text-emerald-300 mt-1 font-mono">₹{stats.verified.toLocaleString('en-IN')}</p>
-          <p className="text-[10px] text-emerald-600/70 mt-0.5">Audited with physical stock delivery</p>
+          <p className="text-[10px] text-emerald-600/70 mt-0.5">Audited with physical stock delivery in {periodLabel}</p>
         </Card>
         <Card className="rounded-3xl border bg-amber-50/50 dark:bg-amber-950/20 p-4 shadow-sm border-amber-500/20">
-          <p className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">Pending Physical Audit</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">Pending Physical Audit ({periodLabel})</p>
           <p className="text-2xl font-black text-amber-600 dark:text-amber-300 mt-1 font-mono">₹{stats.pending.toLocaleString('en-IN')}</p>
-          <p className="text-[10px] text-amber-600/70 mt-0.5">Awaiting physical verification</p>
+          <p className="text-[10px] text-amber-600/70 mt-0.5">Awaiting physical verification for {periodLabel}</p>
         </Card>
       </div>
 
@@ -495,8 +509,8 @@ export function GrantMaterialVerificationTab() {
                 <TableRow>
                   <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
                     <FileCheck className="h-10 w-10 mx-auto opacity-30 mb-2" />
-                    <p className="font-bold text-sm">No material purchase records found.</p>
-                    <p className="text-xs mt-0.5">Click "Record Purchase Bill" to log materials purchased under this grant.</p>
+                    <p className="font-bold text-sm">No material purchase records found for {periodLabel}.</p>
+                    <p className="text-xs mt-0.5">Click "Record Purchase Bill" to log materials purchased under this grant, or switch the financial year.</p>
                   </TableCell>
                 </TableRow>
               ) : (

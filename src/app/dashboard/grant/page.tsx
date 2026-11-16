@@ -57,6 +57,19 @@ import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/l
 
 type GrantDateRange = { from: string; to: string };
 const getFinancialYearRange = (year: number): GrantDateRange => ({ from: String(year) + '-04-01', to: String(year + 1) + '-03-31' });
+const GRANT_FY_START_MONTH = 4;
+const deriveGrantFiscalYear = (grant: Party): string => {
+  if (grant.fiscalYear && /^\d{4}-\d{4}$/.test(grant.fiscalYear)) return grant.fiscalYear;
+  const date = String(grant.sanctionDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const year = Number(date.slice(0, 4));
+  const start = Number(date.slice(5, 7)) >= GRANT_FY_START_MONTH ? year : year - 1;
+  return `${start}-${start + 1}`;
+};
+const toIsoDay = (value: unknown): string => {
+  const day = String(value || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
+};
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -72,6 +85,8 @@ const GrantTable = ({
   purchasePermissions = [],
   purchaseOrders = [],
   expenses = [],
+  dateRange,
+  periodLabel,
 }: {
   items: Party[];
   onItemSelect: (grantId: string) => void;
@@ -80,6 +95,8 @@ const GrantTable = ({
   purchasePermissions?: any[];
   purchaseOrders?: any[];
   expenses?: any[];
+  dateRange?: { from: string; to: string };
+  periodLabel?: string;
 }) => {
     const { deleteParty, updateParty } = useData();
     const { toast } = useToast();
@@ -98,20 +115,21 @@ const GrantTable = ({
 
     const grantRows = React.useMemo(() => {
       return items.map(g => {
-        const b = calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, []);
+        const b = calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, [], [], dateRange);
         return {
           party: g,
+          fiscalYear: deriveGrantFiscalYear(g),
           ...b,
         };
       });
-    }, [items, purchasePermissions, purchaseOrders, expenses]);
+    }, [items, purchasePermissions, purchaseOrders, expenses, dateRange]);
 
     const totals = React.useMemo(() => {
       return grantRows.reduce((acc, row) => {
         acc.totalSanctioned += row.sanctionedAmount;
         acc.totalReceived += row.receivedAmount;
         acc.totalCommitted += row.committedAmount;
-        acc.totalSpent += row.actualExpenditure;
+        acc.totalSpent += row.periodActualExpenditure;
         acc.totalAvailable += row.availableUncommittedBalance;
         return acc;
       }, { totalSanctioned: 0, totalReceived: 0, totalCommitted: 0, totalSpent: 0, totalAvailable: 0 });
@@ -123,7 +141,7 @@ const GrantTable = ({
                 <div>
                     <CardTitle className="text-xl font-black">Institutional Grant Portfolio</CardTitle>
                     <CardDescription className="text-sm font-medium">
-                        Consolidated registry of all active grants showing Sanctioned, Received, Committed, Realized Spend, and Net Available.
+                        Sanctioned, received and net available are lifetime grant positions. Committed and actual spend follow the financial period selected above.
                     </CardDescription>
                 </div>
             </CardHeader>
@@ -134,12 +152,13 @@ const GrantTable = ({
                             <TableRow className="border-none">
                                 <TableHead className="pl-8 text-[10px] font-black uppercase">Grant Identity</TableHead>
                                 <TableHead className="text-[10px] font-black uppercase">Classification</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase">Financial Year</TableHead>
                                 <TableHead className="text-[10px] font-black uppercase text-center">Visibility</TableHead>
-                                <TableHead className='text-right text-[10px] font-black uppercase'>Sanctioned</TableHead>
-                                <TableHead className='text-right text-[10px] font-black uppercase'>Received</TableHead>
-                                <TableHead className='text-right text-[10px] font-black uppercase'>Committed (PO/Perm)</TableHead>
-                                <TableHead className='text-right text-[10px] font-black uppercase'>Actual Spend</TableHead>
-                                <TableHead className='text-right text-[10px] font-black uppercase'>Available Net</TableHead>
+                                <TableHead className='text-right text-[10px] font-black uppercase'>Sanctioned (Lifetime)</TableHead>
+                                <TableHead className='text-right text-[10px] font-black uppercase'>Received (Lifetime)</TableHead>
+                                <TableHead className='text-right text-[10px] font-black uppercase'>Committed (Open)</TableHead>
+                                <TableHead className='text-right text-[10px] font-black uppercase'>Actual Spend ({periodLabel || 'All years'})</TableHead>
+                                <TableHead className='text-right text-[10px] font-black uppercase'>Available Net (Lifetime)</TableHead>
                                 <TableHead className='text-right pr-8 text-[10px] font-black uppercase'>Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -159,6 +178,9 @@ const GrantTable = ({
                                             )}
                                         </TableCell>
                                         <TableCell><Badge variant="secondary" className="text-[9px] font-bold">{row.classification}</Badge></TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className="text-[9px] font-bold font-mono">{row.fiscalYear || 'Not set'}</Badge>
+                                        </TableCell>
                                         <TableCell className="text-center">
                                             {canManageGrants ? (
                                                 <div className="flex flex-col items-center gap-1">
@@ -176,7 +198,7 @@ const GrantTable = ({
                                         <TableCell className="text-right font-mono text-xs font-semibold text-slate-500">{currencyFormatter.format(row.sanctionedAmount)}</TableCell>
                                         <TableCell className="text-right font-mono text-xs font-bold text-slate-800 dark:text-slate-200">{currencyFormatter.format(row.receivedAmount)}</TableCell>
                                         <TableCell className="text-right font-mono text-xs font-bold text-amber-600">{currencyFormatter.format(row.committedAmount)}</TableCell>
-                                        <TableCell className="text-right font-mono text-xs font-black text-rose-600">{currencyFormatter.format(row.actualExpenditure)}</TableCell>
+                                        <TableCell className="text-right font-mono text-xs font-black text-rose-600">{currencyFormatter.format(row.periodActualExpenditure)}</TableCell>
                                         <TableCell className={cn("text-right font-mono font-black text-sm", row.availableUncommittedBalance >= 0 ? 'text-emerald-600' : 'text-destructive')}>
                                             {currencyFormatter.format(row.availableUncommittedBalance)}
                                         </TableCell>
@@ -212,7 +234,7 @@ const GrantTable = ({
                         </TableBody>
                         <TableFooter className="bg-slate-900 text-white">
                             <TableRow className="border-none font-bold text-sm hover:bg-slate-900">
-                                <TableCell colSpan={3} className="pl-8 py-5 uppercase tracking-widest text-[10px] font-black text-white/60">Portfolio Aggregates</TableCell>
+                                <TableCell colSpan={4} className="pl-8 py-5 uppercase tracking-widest text-[10px] font-black text-white/60">Portfolio Aggregates</TableCell>
                                 <TableCell className="text-right font-mono text-xs text-slate-300">{currencyFormatter.format(totals.totalSanctioned)}</TableCell>
                                 <TableCell className="text-right font-mono text-xs text-white">{currencyFormatter.format(totals.totalReceived)}</TableCell>
                                 <TableCell className="text-right font-mono text-xs text-amber-400">{currencyFormatter.format(totals.totalCommitted)}</TableCell>
@@ -268,6 +290,8 @@ export default function GrantManagementPage() {
         : getFinancialYearRange(Number(financialYearStart)),
       [customDateRange, customFrom, customTo, financialYearStart]);
     const validDateRange = Boolean(dateRange.from && dateRange.to && dateRange.from <= dateRange.to);
+    const periodFilter = (selectedFinancialYear !== 'ALL' || customDateRange) && validDateRange ? dateRange : undefined;
+    const periodLabel = selectedFinancialYear === 'ALL' ? 'All years' : `FY ${selectedFinancialYear}`;
 
     const grants = React.useMemo(() => {
         if (!parties) return [];
@@ -278,8 +302,25 @@ export default function GrantManagementPage() {
         if (hideInactive) {
             filteredItems = filteredItems.filter(p => p.isActive !== false);
         }
-        return filteredItems.sort((a,b) => a.name.localeCompare(b.name));
-    }, [parties, searchQuery, hideInactive]);
+        const sorted = filteredItems.sort((a, b) => a.name.localeCompare(b.name));
+        if (selectedFinancialYear === 'ALL') return sorted;
+
+        const { from, to } = getFinancialYearRange(Number(selectedFinancialYear.slice(0, 4)));
+        const datedActivity = (grantId: string) => [
+          ...(expenses || []).filter(e => e.partyId === grantId || e.grantId === grantId).map(e => toIsoDay(e.date)),
+          ...(purchaseOrders || []).filter(po => (po as any).grantId === grantId || (po as any).budgetHeadId === grantId).map(po => toIsoDay((po as any).date || (po as any).orderDate || (po as any).createdAt)),
+          ...(advances || []).filter(a => (a as any).grantId === grantId || a.budgetHeadId === grantId || a.partyId === grantId).map(a => toIsoDay(a.date)),
+          ...(bills || []).filter(b => (b as any).grantId === grantId || (b as any).partyId === grantId).map(b => toIsoDay((b as any).date || (b as any).billDate || (b as any).createdAt)),
+        ].filter(Boolean);
+
+        // A grant belongs to the selected year when its recorded year matches. Grants
+        // without a recorded year fall back to having transactions inside the period.
+        return sorted.filter(grant => {
+          const grantFinancialYear = deriveGrantFiscalYear(grant);
+          if (grantFinancialYear) return grantFinancialYear === selectedFinancialYear;
+          return datedActivity(grant.id).some(day => day >= from && day <= to);
+        });
+    }, [parties, searchQuery, hideInactive, selectedFinancialYear, expenses, purchaseOrders, advances, bills]);
 
     // Compute dynamic, reconciled 10 indicators from real database records
     const portfolioSummary = React.useMemo(() => {
@@ -289,9 +330,10 @@ export default function GrantManagementPage() {
         purchaseOrders || [],
         expenses || [],
         [],
-        approvalRequests || []
+        approvalRequests || [],
+        periodFilter
       );
-    }, [grants, purchasePermissions, purchaseOrders, expenses, approvalRequests]);
+    }, [grants, purchasePermissions, purchaseOrders, expenses, approvalRequests, periodFilter]);
 
     const selectedItem = React.useMemo(() => {
         if (!selectedItemId) return grants.length > 0 ? grants[0] : null;
@@ -380,18 +422,23 @@ export default function GrantManagementPage() {
                 </div>
             </div>
 
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Sanctioned, received and available net are lifetime grant positions. Committed and actual spend follow {periodLabel}.
+              Grants without a recorded financial year appear only when they have transactions in the period.
+            </p>
+
             {/* Top 10 Calculated Indicators */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">1. Total Corpus</div>
                     <div className="text-xl font-black text-slate-900 dark:text-slate-100 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalSanctioned)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Sanctioned limits</div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">Sanctioned limits (lifetime)</div>
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-blue-600">2. Total Received</div>
                     <div className="text-xl font-black text-blue-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalReceived)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Actual funds in hand</div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">Actual funds in hand (lifetime)</div>
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
@@ -408,8 +455,8 @@ export default function GrantManagementPage() {
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-rose-600">5. Actual Spend</div>
-                    <div className="text-xl font-black text-rose-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalActualExpenditure)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Posted finance expenses</div>
+                    <div className="text-xl font-black text-rose-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalPeriodActualExpenditure)}</div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">Posted finance expenses in {periodLabel}</div>
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
@@ -430,7 +477,7 @@ export default function GrantManagementPage() {
                 )}>
                     <div className="text-[9px] font-black uppercase tracking-wider opacity-80">10. Available Net</div>
                     <div className="text-xl font-black mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalAvailableUncommitted)}</div>
-                    <div className="text-[9px] opacity-80 mt-0.5">Safe uncommitted surplus</div>
+                    <div className="text-[9px] opacity-80 mt-0.5">Safe uncommitted surplus (lifetime)</div>
                 </Card>
             </div>
 
@@ -469,6 +516,8 @@ export default function GrantManagementPage() {
                           purchasePermissions={purchasePermissions || []}
                           purchaseOrders={purchaseOrders || []}
                           expenses={expenses || []}
+                          dateRange={periodFilter}
+                          periodLabel={periodLabel}
                         />
                     </TabsContent>
 

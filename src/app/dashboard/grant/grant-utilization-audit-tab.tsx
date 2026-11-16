@@ -14,6 +14,7 @@ import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
+import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -39,8 +40,12 @@ export function GrantUtilizationAuditTab({
   const { branches, currentUserProfile } = useData();
   const { toast } = useToast();
 
-  const [selectedFiscalYear, setSelectedFiscalYear] = React.useState('All');
-  const [selectedBranch, setSelectedBranch] = React.useState('All');
+  const { selectedFinancialYear } = useFinancialYear();
+  const period = React.useMemo(() => {
+    const bounds = selectedFinancialYear === 'ALL' ? null : getFinancialYearBounds(selectedFinancialYear);
+    return bounds ? { from: bounds.start, to: bounds.end } : undefined;
+  }, [selectedFinancialYear]);
+  const periodLabel = selectedFinancialYear === 'ALL' ? 'all financial years' : `FY ${selectedFinancialYear}`;
 
   const summary = React.useMemo(() => {
     return calculatePortfolioGrantSummary(
@@ -49,9 +54,10 @@ export function GrantUtilizationAuditTab({
       purchaseOrders,
       expenses,
       allocations,
-      approvalRequests
+      approvalRequests,
+      period
     );
-  }, [grants, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests]);
+  }, [grants, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests, period]);
 
   const handleExportExcel = () => {
     const rows = summary.breakdowns.map((b, idx) => ({
@@ -63,7 +69,7 @@ export function GrantUtilizationAuditTab({
       'Branch Allocated (Rs)': b.allocatedAmount,
       'Unallocated Funds (Rs)': b.unallocatedAmount,
       'Approved Commitments (Rs)': b.committedAmount,
-      'Actual Realized Spend (Rs)': b.actualExpenditure,
+      [`Actual Realized Spend - ${periodLabel} (Rs)`]: b.periodActualExpenditure,
       'Payments Made (Rs)': b.paymentsMade,
       'Unspent Cash Balance (Rs)': b.unspentCashBalance,
       'Available Uncommitted (Rs)': b.availableUncommittedBalance,
@@ -74,7 +80,7 @@ export function GrantUtilizationAuditTab({
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Grant Utilization');
-    XLSX.writeFile(wb, `SGPC_Grant_Utilization_Audit_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `SGPC_Grant_Utilization_Audit_${selectedFinancialYear}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 
     toast({
       title: 'Excel Report Downloaded',
@@ -109,7 +115,7 @@ export function GrantUtilizationAuditTab({
     doc.text(`Certificate Ref: SGPC/UC/2026/${Date.now().toString().slice(-5)}`, 40, 150);
     doc.text(`Date of Issue: ${new Date().toLocaleDateString('en-GB')}`, 430, 150);
 
-    const bodyText = `Certified that out of Rs. ${b.sanctionedAmount.toLocaleString('en-IN')} of Grants sanctioned during the financial period in favour of "${grantName}" under SGPC Sanction Order, a sum of Rs. ${b.receivedAmount.toLocaleString('en-IN')} has been received and Rs. ${b.actualExpenditure.toLocaleString('en-IN')} has been actually utilized for the sanctioned institutional purposes.`;
+    const bodyText = `Certified that out of Rs. ${b.sanctionedAmount.toLocaleString('en-IN')} of Grants sanctioned in favour of "${grantName}" under SGPC Sanction Order, a sum of Rs. ${b.receivedAmount.toLocaleString('en-IN')} has been received up to date and Rs. ${b.periodActualExpenditure.toLocaleString('en-IN')} has been actually utilized during ${periodLabel} for the sanctioned institutional purposes.`;
 
     const splitText = doc.splitTextToSize(bodyText, 515);
     doc.text(splitText, 40, 180);
@@ -119,8 +125,8 @@ export function GrantUtilizationAuditTab({
       ['Actual Realized Funds Received', `Rs. ${b.receivedAmount.toLocaleString('en-IN')}`],
       ['Total Branch Allotments', `Rs. ${b.allocatedAmount.toLocaleString('en-IN')}`],
       ['Approved Procurement Commitments', `Rs. ${b.committedAmount.toLocaleString('en-IN')}`],
-      ['Actual Realized Expenditure (Audited)', `Rs. ${b.actualExpenditure.toLocaleString('en-IN')}`],
-      ['Net Payments Disbursed from Bank', `Rs. ${b.paymentsMade.toLocaleString('en-IN')}`],
+      [`Actual Realized Expenditure in ${periodLabel} (Audited)`, `Rs. ${b.periodActualExpenditure.toLocaleString('en-IN')}`],
+      [`Net Payments Disbursed in ${periodLabel}`, `Rs. ${b.periodPaymentsMade.toLocaleString('en-IN')}`],
       ['Unspent Cash Balance at Bank', `Rs. ${b.unspentCashBalance.toLocaleString('en-IN')}`],
       ['Net Available Uncommitted Surplus', `Rs. ${b.availableUncommittedBalance.toLocaleString('en-IN')}`],
     ];
@@ -142,7 +148,7 @@ export function GrantUtilizationAuditTab({
     doc.text('__________________________________', 50, finalY + 40);
     doc.text('__________________________________', 350, finalY + 40);
 
-    doc.save(`SGPC_Utilization_Certificate_${grantName.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+    doc.save(`SGPC_Utilization_Certificate_${grantName.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedFinancialYear}.pdf`);
 
     toast({
       title: 'Utilization Certificate Generated',
@@ -160,7 +166,7 @@ export function GrantUtilizationAuditTab({
               Statutory Utilization & Institutional Audit Reports
             </CardTitle>
             <CardDescription className="text-sm font-medium">
-              Source-backed compliance reports distinguishing sanctioned, received, allocated, committed, and realized funds. 1-click official Utilization Certificate (UC) generation.
+              Utilization follows {periodLabel}. Sanctioned, received, unspent cash and available net are lifetime positions; committed and actual spend are scoped to the selected financial year. 1-click official Utilization Certificate (UC) generation.
             </CardDescription>
           </div>
 
@@ -177,13 +183,13 @@ export function GrantUtilizationAuditTab({
             <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead className="pl-6 text-[10px] font-black uppercase">Grant Name & Class</TableHead>
-                <TableHead className="text-right text-[10px] font-black uppercase">Sanctioned</TableHead>
-                <TableHead className="text-right text-[10px] font-black uppercase">Received</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Sanctioned (Lifetime)</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Received (Lifetime)</TableHead>
                 <TableHead className="text-right text-[10px] font-black uppercase">Allocated</TableHead>
                 <TableHead className="text-right text-[10px] font-black uppercase">Committed</TableHead>
-                <TableHead className="text-right text-[10px] font-black uppercase">Actual Spend</TableHead>
-                <TableHead className="text-right text-[10px] font-black uppercase">Unspent Cash</TableHead>
-                <TableHead className="text-right text-[10px] font-black uppercase">Available Net</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Actual Spend ({periodLabel})</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Unspent Cash (Lifetime)</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Available Net (Lifetime)</TableHead>
                 <TableHead className="text-right pr-6 text-[10px] font-black uppercase">Statutory UC</TableHead>
               </TableRow>
             </TableHeader>
@@ -209,7 +215,7 @@ export function GrantUtilizationAuditTab({
                     {currencyFormatter.format(b.committedAmount)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs font-black text-rose-600">
-                    {currencyFormatter.format(b.actualExpenditure)}
+                    {currencyFormatter.format(b.periodActualExpenditure)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs font-bold text-emerald-600">
                     {currencyFormatter.format(b.unspentCashBalance)}
@@ -248,7 +254,7 @@ export function GrantUtilizationAuditTab({
                   {currencyFormatter.format(summary.totalCommitted)}
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs text-rose-400">
-                  {currencyFormatter.format(summary.totalActualExpenditure)}
+                  {currencyFormatter.format(summary.totalPeriodActualExpenditure)}
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs text-emerald-400">
                   {currencyFormatter.format(summary.totalUnspentCash)}

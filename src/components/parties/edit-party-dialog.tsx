@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Party } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { Textarea } from '../ui/textarea';
+import { getSupportedFinancialYears } from '@/context/financial-year-context';
 
 const partyFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -46,6 +47,7 @@ const partyFormSchema = z.object({
   preapprovedAmount: z.coerce.number().optional(),
   utilizedAmount: z.coerce.number().optional(),
   nature: z.enum(['Income', 'Expense']).optional(),
+  fiscalYear: z.string().optional(),
 });
 
 type PartyFormValues = z.infer<typeof partyFormSchema>;
@@ -70,6 +72,7 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
       preapprovedAmount: party.preapprovedAmount || 0,
       utilizedAmount: party.utilizedAmount || 0,
       nature: party.nature || 'Expense',
+      fiscalYear: party.fiscalYear || '',
     },
   });
 
@@ -87,6 +90,7 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
             preapprovedAmount: party.preapprovedAmount || 0,
             utilizedAmount: party.utilizedAmount || 0,
             nature: party.nature || 'Expense',
+            fiscalYear: party.fiscalYear || '',
         });
     }
   }, [open, party, form]);
@@ -105,6 +109,10 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
         updates.preapprovedAmount = data.preapprovedAmount;
         updates.utilizedAmount = data.utilizedAmount;
         updates.nature = data.nature;
+      }
+
+      if (data.type === 'Grant') {
+        updates.fiscalYear = data.fiscalYear || '';
       }
 
       await updateParty(party.id, party.userId, updates);
@@ -271,6 +279,31 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
                     )}
                   />
                </div>
+            )}
+
+            {partyType === 'Grant' && (
+              <FormField
+                control={form.control}
+                name="fiscalYear"
+                render={({ field }) => (
+                  <FormItem className="pt-2 border-t">
+                    <FormLabel>Financial Year</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select financial year" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {getSupportedFinancialYears({ includeAll: false, pastYears: 8, futureYears: 2 }).map((year) => (
+                          <SelectItem key={year} value={year}>{year}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             )}
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
