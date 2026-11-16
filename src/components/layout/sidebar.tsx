@@ -887,6 +887,14 @@ export function AppSidebar() {
           ]
         },
         {
+          href: '/dashboard/tasks-notes',
+          label: isPunjabi ? 'ਕਾਰਜ ਅਤੇ ਦਫ਼ਤਰੀ ਨੋਟ' : 'Tasks & Office Notes',
+          icon: ClipboardCheck,
+          color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-indigo-800',
+          roles: ['admin', 'branch'],
+          featureId: 'communication',
+        },
+        {
           href: '/dashboard/google-integrations',
           label: isPunjabi ? 'ਗੂਗਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ' : 'Google Integration',
           icon: Globe,
@@ -936,7 +944,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
         '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
-        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication',
+        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication', '/dashboard/tasks-notes',
       ]),
     },
     {
