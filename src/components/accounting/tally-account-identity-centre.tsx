@@ -29,7 +29,7 @@ import {
   FileSpreadsheet,
   Check,
 } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   TallyAccountMapping,
   getDisplayName,
@@ -94,7 +94,7 @@ export function TallyAccountIdentityCentre({
 }: TallyAccountIdentityCentreProps) {
   const { toast } = useToast();
   const { selectedFinancialYear } = useFinancialYear();
-  const { branches = [] } = useData();
+  const { branches = [], parties = [], bankDetails = [], fixedAssets = [] } = useData();
 
   const [activeTab, setActiveTab] = useState<TabKey>('basic_mapping');
   const [mappings, setMappings] = useState<TallyAccountMapping[]>([]);
@@ -113,6 +113,7 @@ export function TallyAccountIdentityCentre({
       punjabiName?: string;
       category: 'Asset' | 'Liability' | 'Income' | 'Expense' | 'Equity';
       subCategory: string;
+      groupSection?: 'BUDGET_HEADS' | 'BANK_ACCOUNTS' | 'BENEFICIARIES' | 'FIXED_ASSETS' | 'GENERAL_LEDGERS';
       currentBalance: number;
       openingBalance: number;
       balanceType: 'Dr' | 'Cr';
@@ -121,26 +122,39 @@ export function TallyAccountIdentityCentre({
       updatedAt: string;
     }> = [];
 
-    // 1. Stored chart accounts
-    const stored = getStoredAccounts();
-    stored.forEach(a => list.push({
-      ...a,
-      updatedAt: (a as any).updatedAt || a.createdAt || '2026-04-01T00:00:00.000Z',
-    }));
-
-    // 2. SGPC official budget heads
+    // 1. SGPC Official Approved Budget Heads
     SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
-      if (!list.some(existing => existing.name.toLowerCase() === h.englishName.toLowerCase() || existing.id === `acc-${h.headId}`)) {
+      list.push({
+        id: `acc-${h.headId}`,
+        code: h.headCode,
+        name: h.englishName,
+        punjabiName: h.punjabiName,
+        category: h.category === 'income' ? 'Income' : 'Expense',
+        subCategory: h.subCategory || (h.category === 'income' ? 'Institutional Revenue' : 'Operating Expense'),
+        groupSection: 'BUDGET_HEADS',
+        currentBalance: 0,
+        openingBalance: 0,
+        balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+        isActive: true,
+        createdAt: '2026-04-01T00:00:00.000Z',
+        updatedAt: '2026-04-01T00:00:00.000Z',
+      });
+    });
+
+    // 2. Real Institutional Bank Accounts (from DataContext and localStorage)
+    bankDetails.forEach((b: any) => {
+      const bName = b.bankName ? `${b.bankName} (${b.accountNumber?.slice(-4) || 'A/c'})` : b.name;
+      if (bName && !list.some(existing => existing.name.toLowerCase() === bName.toLowerCase())) {
         list.push({
-          id: `acc-${h.headId}`,
-          code: h.headCode,
-          name: h.englishName,
-          punjabiName: h.punjabiName,
-          category: h.category === 'income' ? 'Income' : 'Expense',
-          subCategory: h.subCategory || (h.category === 'income' ? 'Institutional Revenue' : 'Operating Expense'),
-          currentBalance: 0,
-          openingBalance: 0,
-          balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+          id: b.id || `bank-${b.accountNumber || Math.random().toString(36).slice(2, 6)}`,
+          code: b.ifscCode || 'BANK',
+          name: bName,
+          category: 'Asset',
+          subCategory: 'Bank Accounts',
+          groupSection: 'BANK_ACCOUNTS',
+          currentBalance: Number(b.balance || 0),
+          openingBalance: Number(b.openingBalance || 0),
+          balanceType: 'Dr',
           isActive: true,
           createdAt: '2026-04-01T00:00:00.000Z',
           updatedAt: '2026-04-01T00:00:00.000Z',
@@ -148,7 +162,6 @@ export function TallyAccountIdentityCentre({
       }
     });
 
-    // 3. Registered Institutional Bank Accounts
     if (typeof window !== 'undefined') {
       try {
         const banksRaw = localStorage.getItem('sgpc_bank_accounts_v1') || localStorage.getItem('sgpc_bank_details');
@@ -156,7 +169,7 @@ export function TallyAccountIdentityCentre({
           const banks = JSON.parse(banksRaw);
           if (Array.isArray(banks)) {
             banks.forEach((b: any) => {
-              const bName = b.bankName ? `${b.bankName} (${b.accountNumber?.slice(-4) || 'Bank'})` : b.name;
+              const bName = b.bankName ? `${b.bankName} (${b.accountNumber?.slice(-4) || 'A/c'})` : b.name;
               if (bName && !list.some(existing => existing.name.toLowerCase() === bName.toLowerCase())) {
                 list.push({
                   id: b.id || `bank-${b.accountNumber || Math.random().toString(36).slice(2, 6)}`,
@@ -164,6 +177,7 @@ export function TallyAccountIdentityCentre({
                   name: bName,
                   category: 'Asset',
                   subCategory: 'Bank Accounts',
+                  groupSection: 'BANK_ACCOUNTS',
                   currentBalance: Number(b.balance || 0),
                   openingBalance: Number(b.openingBalance || 0),
                   balanceType: 'Dr',
@@ -176,12 +190,66 @@ export function TallyAccountIdentityCentre({
           }
         }
       } catch (e) {
-        // bank load fallback
+        // fallback
       }
     }
 
+    // 3. Beneficiaries, Vendors, Contractors & Grants
+    parties.forEach((p: any) => {
+      const pName = p.name ? `${p.name} (${p.type || 'Beneficiary'})` : '';
+      if (pName && !list.some(existing => existing.name.toLowerCase() === p.name.toLowerCase())) {
+        list.push({
+          id: p.id || `party-${Math.random().toString(36).slice(2, 6)}`,
+          code: p.gstin || p.pan || 'BENEFICIARY',
+          name: pName,
+          category: p.nature === 'Income' ? 'Income' : 'Liability',
+          subCategory: p.type === 'Grant' ? 'Grants & Special Projects' : 'Advance Beneficiaries & Parties',
+          groupSection: 'BENEFICIARIES',
+          currentBalance: Number(p.utilizedAmount || p.preapprovedAmount || 0),
+          openingBalance: 0,
+          balanceType: 'Cr',
+          isActive: p.isActive !== false,
+          createdAt: '2026-04-01T00:00:00.000Z',
+          updatedAt: '2026-04-01T00:00:00.000Z',
+        });
+      }
+    });
+
+    // 4. Fixed Assets & Capital Infrastructure
+    fixedAssets.forEach((fa: any) => {
+      const aName = fa.assetName || fa.name;
+      if (aName && !list.some(existing => existing.name.toLowerCase() === aName.toLowerCase())) {
+        list.push({
+          id: fa.id || `asset-${Math.random().toString(36).slice(2, 6)}`,
+          code: fa.assetCode || 'FA',
+          name: `${aName} (Fixed Asset)`,
+          category: 'Asset',
+          subCategory: 'Fixed Assets & Campus Infrastructure',
+          groupSection: 'FIXED_ASSETS',
+          currentBalance: Number(fa.purchaseCost || fa.currentValue || 0),
+          openingBalance: Number(fa.purchaseCost || 0),
+          balanceType: 'Dr',
+          isActive: true,
+          createdAt: '2026-04-01T00:00:00.000Z',
+          updatedAt: '2026-04-01T00:00:00.000Z',
+        });
+      }
+    });
+
+    // 5. Stored General Ledger accounts
+    const stored = getStoredAccounts();
+    stored.forEach(a => {
+      if (!list.some(existing => existing.id === a.id || existing.name.toLowerCase() === a.name.toLowerCase())) {
+        list.push({
+          ...a,
+          groupSection: 'GENERAL_LEDGERS',
+          updatedAt: (a as any).updatedAt || a.createdAt || '2026-04-01T00:00:00.000Z',
+        });
+      }
+    });
+
     return list;
-  }, []);
+  }, [bankDetails, parties, fixedAssets]);
 
   // Sync with imported ledgers from Step 1 automatically so user NEVER needs to upload twice
   const syncedRef = useRef<string>('');
@@ -758,15 +826,72 @@ export function TallyAccountIdentityCentre({
                                     {displayLabel}
                                   </SelectValue>
                                 </SelectTrigger>
-                                <SelectContent className="max-h-60">
-                                  <SelectItem value={m.tallyLedgerName} className="text-xs font-bold text-orange-600">
-                                    Exact 1:1: {m.tallyLedgerName}
+                                <SelectContent className="max-h-72">
+                                  <SelectItem value={m.tallyLedgerName} className="text-xs font-black text-orange-600 bg-orange-50/50 mb-1">
+                                    Direct 1:1 Auto-Sync: {m.tallyLedgerName}
                                   </SelectItem>
-                                  {erpAccounts.map((acc) => (
-                                    <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
-                                      {acc.name} {acc.code ? `(${acc.code})` : ''}
-                                    </SelectItem>
-                                  ))}
+
+                                  {/* Section 1: Approved Budget Heads */}
+                                  <SelectGroup>
+                                    <SelectLabel className="text-[10px] font-black uppercase text-blue-700 tracking-wider bg-blue-50/70 py-1 px-2 rounded-md my-1">
+                                      📊 Approved Budget Heads
+                                    </SelectLabel>
+                                    {erpAccounts.filter(a => a.groupSection === 'BUDGET_HEADS').map(acc => (
+                                      <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                        {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+
+                                  {/* Section 2: Real Institutional Bank Accounts */}
+                                  <SelectGroup>
+                                    <SelectLabel className="text-[10px] font-black uppercase text-emerald-700 tracking-wider bg-emerald-50/70 py-1 px-2 rounded-md my-1">
+                                      🏦 Institutional Bank &amp; Cash Accounts
+                                    </SelectLabel>
+                                    {erpAccounts.filter(a => a.groupSection === 'BANK_ACCOUNTS').map(acc => (
+                                      <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                        {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+
+                                  {/* Section 3: Beneficiaries, Vendors, Grants & Parties */}
+                                  <SelectGroup>
+                                    <SelectLabel className="text-[10px] font-black uppercase text-purple-700 tracking-wider bg-purple-50/70 py-1 px-2 rounded-md my-1">
+                                      🤝 Beneficiaries, Parties &amp; Grants
+                                    </SelectLabel>
+                                    {erpAccounts.filter(a => a.groupSection === 'BENEFICIARIES').map(acc => (
+                                      <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                        {acc.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+
+                                  {/* Section 4: Fixed Assets & Infrastructure */}
+                                  <SelectGroup>
+                                    <SelectLabel className="text-[10px] font-black uppercase text-amber-700 tracking-wider bg-amber-50/70 py-1 px-2 rounded-md my-1">
+                                      🏢 Fixed Assets &amp; Infrastructure
+                                    </SelectLabel>
+                                    {erpAccounts.filter(a => a.groupSection === 'FIXED_ASSETS').map(acc => (
+                                      <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                        {acc.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+
+                                  {/* Section 5: General Ledger Heads */}
+                                  {erpAccounts.some(a => a.groupSection === 'GENERAL_LEDGERS') && (
+                                    <SelectGroup>
+                                      <SelectLabel className="text-[10px] font-black uppercase text-slate-700 tracking-wider bg-slate-100 py-1 px-2 rounded-md my-1">
+                                        📁 General Ledger Heads
+                                      </SelectLabel>
+                                      {erpAccounts.filter(a => a.groupSection === 'GENERAL_LEDGERS').map(acc => (
+                                        <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                          {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  )}
                                 </SelectContent>
                               </Select>
                             );
