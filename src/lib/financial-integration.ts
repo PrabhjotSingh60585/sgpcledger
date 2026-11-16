@@ -13,12 +13,14 @@ import {
   Employee,
   Party,
   DayBookEntry,
+  AccountHead,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-master-heads';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 import { getSuppressedErpTransactionIds, type TallyErpMapping } from '@/lib/tally-erp-bridge';
 import { getStoredTallyAccountMappings } from '@/lib/tally-account-identity-service';
+import { getStoredAccounts } from '@/lib/accounts-store';
 
 export type FinancialTransactionType = 'income' | 'expenditure';
 
@@ -106,7 +108,32 @@ export interface BudgetVsActualItem {
 }
 
 /**
- * Determine Indian / SGPC Fiscal Year from a date string (April 1 to March 31)
+ * Universal fiscal year normalizer for SGPC Accounting
+ * Converts strings like "2023-24", "2023-2024", "FY 2023-24", "FY 2023-2024" to canonical "2023-2024".
+ */
+export function normalizeFiscalYearKey(fy?: string | null): string {
+  if (!fy || fy === 'ALL') return 'ALL';
+  const clean = String(fy).trim().replace(/^FY\s*/i, '');
+  const m = clean.match(/^(\d{4})-(\d{2,4})$/);
+  if (!m) return clean;
+  const y1 = m[1];
+  const y2 = m[2].length === 2 ? `20${m[2]}` : m[2];
+  return `${y1}-${y2}`;
+}
+
+/**
+ * Checks whether a record's fiscal year matches the selected target fiscal year.
+ * Handles both "2023-24" (short) and "2023-2024" (long) representations seamlessly.
+ */
+export function isFiscalYearMatch(recordFy?: string | null, selectedFy?: string | null): boolean {
+  if (!selectedFy || selectedFy === 'ALL') return true;
+  if (!recordFy) return false;
+  return normalizeFiscalYearKey(recordFy) === normalizeFiscalYearKey(selectedFy);
+}
+
+/**
+ * Determine Indian / SGPC Fiscal Year from a date string (April 1 to March 31).
+ * Uses timezone-immune string parsing to avoid UTC-offset month regressions.
  */
 export function getFiscalYear(dateStr?: string | null): string {
   const fallbackFY = () => {
@@ -116,26 +143,43 @@ export function getFiscalYear(dateStr?: string | null): string {
   };
   if (!dateStr) return fallbackFY();
   try {
+    const clean = String(dateStr).trim().slice(0, 10);
+    const parts = clean.split('-');
+    if (parts.length >= 2) {
+      const year = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      if (!isNaN(year) && !isNaN(month)) {
+        return month >= 4 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+      }
+    }
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return fallbackFY();
     const year = d.getFullYear();
     const month = d.getMonth() + 1; // 1-12
-    if (month >= 4) {
-      return `${year}-${year + 1}`;
-    } else {
-      return `${year - 1}-${year}`;
-    }
+    return month >= 4 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
   } catch {
     return fallbackFY();
   }
 }
 
 /**
- * Determine Fiscal Quarter (Q1: Apr-Jun, Q2: Jul-Sep, Q3: Oct-Dec, Q4: Jan-Mar)
+ * Determine Fiscal Quarter (Q1: Apr-Jun, Q2: Jul-Sep, Q3: Oct-Dec, Q4: Jan-Mar).
+ * Uses timezone-immune string parsing.
  */
 export function getFiscalQuarter(dateStr?: string | null): 'Q1' | 'Q2' | 'Q3' | 'Q4' {
   if (!dateStr) return 'Q1';
   try {
+    const clean = String(dateStr).trim().slice(0, 10);
+    const parts = clean.split('-');
+    if (parts.length >= 2) {
+      const month = parseInt(parts[1], 10);
+      if (!isNaN(month)) {
+        if (month >= 4 && month <= 6) return 'Q1';
+        if (month >= 7 && month <= 9) return 'Q2';
+        if (month >= 10 && month <= 12) return 'Q3';
+        return 'Q4';
+      }
+    }
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return 'Q1';
     const month = d.getMonth() + 1;
@@ -149,22 +193,33 @@ export function getFiscalQuarter(dateStr?: string | null): 'Q1' | 'Q2' | 'Q3' | 
 }
 
 export function getMonthKeyAndName(dateStr?: string | null): { monthKey: string; monthName: string } {
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
   const fallbackMonth = () => {
     const n = new Date();
-    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     return {
       monthKey: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`,
-      monthName: `${names[n.getMonth()]} ${n.getFullYear()}`,
+      monthName: `${monthNames[n.getMonth()]} ${n.getFullYear()}`,
     };
   };
   if (!dateStr) return fallbackMonth();
   try {
+    const clean = String(dateStr).trim().slice(0, 10);
+    const parts = clean.split('-');
+    if (parts.length >= 2) {
+      const year = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      if (!isNaN(year) && !isNaN(month) && month >= 1 && month <= 12) {
+        return {
+          monthKey: `${year}-${String(month).padStart(2, '0')}`,
+          monthName: `${monthNames[month - 1]} ${year}`,
+        };
+      }
+    }
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return fallbackMonth();
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
     const y = d.getFullYear();
     const m = d.getMonth();
     const mStr = String(m + 1).padStart(2, '0');
@@ -805,6 +860,15 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     }
   });
 
+  const storedAccounts = typeof window !== 'undefined' ? getStoredAccounts() : [];
+  const accountByName = new Map<string, AccountHead>();
+  storedAccounts.forEach(a => {
+    if (a.name) {
+      accountByName.set(a.name.toLowerCase().trim(), a);
+      accountByName.set(a.name.toLowerCase().replace(/[^a-z0-9]/g, ''), a);
+    }
+  });
+
   const isIncomeAccount = (accountName: string, groupName?: string): boolean => {
     const norm = (accountName || '').toLowerCase().trim();
     const grp = (groupName || '').toLowerCase().trim();
@@ -814,6 +878,13 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       if (mapItem?.tallyGroup && /income|revenue|sale|fee|grant|support/i.test(mapItem.tallyGroup)) return true;
       if (mapItem?.erpAccountName && /fee|tuition|admission|annual|bus|donation|golak|interest|grant|income/i.test(mapItem.erpAccountName)) return true;
     }
+    // Check against live Chart of Accounts
+    if (accountByName.has(norm) || accountByName.has(norm.replace(/[^a-z0-9]/g, ''))) {
+      const acc = accountByName.get(norm) || accountByName.get(norm.replace(/[^a-z0-9]/g, ''));
+      if (acc && (acc.category === 'Income' || acc.subCategory?.toLowerCase().includes('income') || acc.subCategory?.toLowerCase().includes('revenue'))) {
+        return true;
+      }
+    }
     // Match against official SGPC Master Heads
     const officialHead = SGPC_OFFICIAL_ACCOUNT_HEADS.find(h =>
       (h.category === 'income' || h.category === 'pl_support') &&
@@ -821,10 +892,26 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     );
     if (officialHead) return true;
     // Common school income keywords
-    if (/tuition|admission|annual fee|bus fee|transport fee|fare|donation|dan|golak|bheta|daswandh|scrap|waste sale|book sale|stationery sale|photostat|interest|dividend|grant|aid/i.test(norm)) {
+    if (/fee|tuition|admission|annual fee|bus fee|transport fee|fare|donation|dan|golak|bheta|daswandh|scrap|waste sale|book sale|stationery sale|photostat|interest|dividend|grant|aid/i.test(norm)) {
       if (!/fee paid|charges paid|rent paid|salary|expense/i.test(norm)) return true;
     }
     return false;
+  };
+
+  const isExpenseAccount = (accountName: string): boolean => {
+    const norm = (accountName || '').toLowerCase().trim();
+    if (accountByName.has(norm) || accountByName.has(norm.replace(/[^a-z0-9]/g, ''))) {
+      const acc = accountByName.get(norm) || accountByName.get(norm.replace(/[^a-z0-9]/g, ''));
+      if (acc && (acc.category === 'Expense' || acc.subCategory?.toLowerCase().includes('expense'))) {
+        return true;
+      }
+    }
+    const officialHead = SGPC_OFFICIAL_ACCOUNT_HEADS.find(h =>
+      h.category === 'expense' &&
+      (norm.includes(h.englishName.toLowerCase()) || norm.includes(h.punjabiName.toLowerCase()) || norm === h.headCode.toLowerCase())
+    );
+    if (officialHead) return true;
+    return /salary|wages|repair|electricity|diesel|fuel|travel|audit|maintenance|printing|stationery|advertisement|legal|telephone|newspaper|postage|refreshment|expense|charges paid|rent paid/i.test(norm);
   };
 
   dayBookEntries.forEach(entry => {
@@ -862,15 +949,27 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       // Journal or unspecified voucher type: Inspect credited / debited accounts
       const creditIsIncome = isIncomeAccount(creditAccount);
       const debitIsIncome = isIncomeAccount(debitAccount);
+      const debitIsExpense = isExpenseAccount(debitAccount);
+      const creditIsExpense = isExpenseAccount(creditAccount);
+
       if (creditIsIncome && !debitIsIncome) {
         isIncome = true;
       } else if (debitIsIncome && !creditIsIncome) {
-        // Debit to an income head could be refund or reversal; treat as expenditure or negative income
+        // Debit to an income head could be refund or reversal; treat as expenditure
+        isExpenditure = true;
+      } else if (debitIsExpense && !creditIsExpense) {
         isExpenditure = true;
       } else if (rawVoucherType === 'journal') {
         // Standard double entry journal: if credit has income keyword, it is revenue
-        isIncome = creditIsIncome;
-        isExpenditure = !creditIsIncome;
+        if (creditIsIncome) {
+          isIncome = true;
+        } else if (debitIsExpense) {
+          isExpenditure = true;
+        } else {
+          // If neither side matches directly, check credit for income
+          isIncome = creditIsIncome;
+          isExpenditure = !creditIsIncome;
+        }
       } else {
         return; // Ignore other non-financial / non-operational voucher types
       }
@@ -985,7 +1084,7 @@ export function filterTransactionsByPeriod(
   periodType: 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | string
 ): FinancialTransaction[] {
   return transactions.filter(t => {
-    if (fiscalYear && fiscalYear !== 'ALL' && t.fiscalYear !== fiscalYear) return false;
+    if (fiscalYear && fiscalYear !== 'ALL' && !isFiscalYearMatch(t.fiscalYear, fiscalYear)) return false;
     if (periodType === 'all') return true;
     if (['Q1', 'Q2', 'Q3', 'Q4'].includes(periodType)) {
       return t.quarter === periodType;
@@ -1042,8 +1141,8 @@ export function computeBudgetVsActual(
   transactions: FinancialTransaction[],
   fiscalYear: string = getFiscalYear()
 ): BudgetVsActualItem[] {
-  const fyBudgets = (fiscalBudgets || []).filter(b => b.fiscalYear === fiscalYear);
-  const fyTransactions = transactions.filter(t => t.fiscalYear === fiscalYear);
+  const fyBudgets = (fiscalBudgets || []).filter(b => isFiscalYearMatch(b.fiscalYear, fiscalYear));
+  const fyTransactions = transactions.filter(t => isFiscalYearMatch(t.fiscalYear, fiscalYear));
 
   return fyBudgets.map(b => {
     const normHeadName = normalize(b.budgetHeadName);

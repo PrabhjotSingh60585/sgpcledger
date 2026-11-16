@@ -67,7 +67,7 @@ import { useFinancialYear, getFinancialYearBounds } from '@/context/financial-ye
 import { useToast } from '@/hooks/use-toast';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
-import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { buildIntegratedFinancialLedger, isFiscalYearMatch } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getBranchDisplayName } from '@/lib/branch-display';
 
@@ -265,7 +265,7 @@ export function AccountManagementDashboard({
 
   const reportableTransactions = useMemo(() => {
     let list = integratedLedger.allTransactions.filter(tx =>
-      selectedFinancialYear === 'ALL' || tx.fiscalYear === selectedFinancialYear
+      selectedFinancialYear === 'ALL' || isFiscalYearMatch(tx.fiscalYear, selectedFinancialYear)
     );
     if (dataSourceFilter === 'TALLY_ONLY') {
       list = list.filter(tx => tx.source === 'day_book' && tx.accountingSource === 'TALLY');
@@ -436,6 +436,18 @@ export function AccountManagementDashboard({
     }
 
     reportableTransactions.forEach(tx => {
+      const cleanDate = String(tx.date || '').trim().slice(0, 10);
+      const parts = cleanDate.split('-');
+      if (parts.length >= 2) {
+        const y = parseInt(parts[0], 10);
+        const mIdx = parseInt(parts[1], 10) - 1;
+        const slot = months.find(m => m.year === y && m.monthIdx === mIdx);
+        if (slot) {
+          if (tx.type === 'income') slot.income += tx.amount;
+          else slot.expenditure += tx.amount;
+          return;
+        }
+      }
       const d = new Date(`${tx.date}T00:00:00`);
       if (isNaN(d.getTime())) return;
       const slot = months.find(m => m.year === d.getFullYear() && m.monthIdx === d.getMonth());

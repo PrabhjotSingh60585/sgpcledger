@@ -44,6 +44,7 @@ import {
   computeIncomeAndExpenditureStatement,
   FinancialTransaction,
   getFiscalYear,
+  isFiscalYearMatch,
 } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { TallyErpReconciliationBridge } from '@/components/accounts/tally-erp-reconciliation-bridge';
@@ -244,11 +245,11 @@ export function IncomeExpenditureStatement() {
       const monthKey = `${year}-${m.key}`;
 
       const mIncome = dateFilteredIncome
-        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : isFiscalYearMatch(t.fiscalYear, selectedFiscalYear) && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mExpense = dateFilteredExpenditure
-        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .filter(t => selectedFiscalYear === 'ALL' ? t.date.slice(5, 7) === m.key : isFiscalYearMatch(t.fiscalYear, selectedFiscalYear) && t.monthKey === monthKey)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const mNet = mIncome - mExpense;
@@ -274,11 +275,11 @@ export function IncomeExpenditureStatement() {
 
     return quarters.map(q => {
       const qIncome = dateFilteredIncome
-        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
+        .filter(t => (selectedFiscalYear === 'ALL' || isFiscalYearMatch(t.fiscalYear, selectedFiscalYear)) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
       const qExpense = dateFilteredExpenditure
-        .filter(t => (selectedFiscalYear === 'ALL' || t.fiscalYear === selectedFiscalYear) && t.quarter === q.quarter)
+        .filter(t => (selectedFiscalYear === 'ALL' || isFiscalYearMatch(t.fiscalYear, selectedFiscalYear)) && t.quarter === q.quarter)
         .reduce((sum, t) => sum + t.amount, 0);
 
       return {
