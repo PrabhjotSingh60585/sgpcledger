@@ -83,6 +83,7 @@ import {
   ShoppingCart,
   Lock,
   Pencil,
+  Globe,
   SlidersHorizontal,
   ArrowUp,
   ArrowDown,
@@ -354,7 +355,7 @@ export function AppSidebar() {
           { tab: 'activity_trail', href: '/dashboard/super-admin?tab=activity_trail', label: isPunjabi ? 'ਆਡਿਟ ਲੌਗ' : 'Audit Trail', icon: Terminal, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
           { tab: 'database', href: '/dashboard/super-admin?tab=database', label: isPunjabi ? 'ਡਾਟਾਬੇਸ' : 'Database', icon: Database, color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900' },
           { tab: 'broadcast', href: '/dashboard/super-admin?tab=broadcast', label: isPunjabi ? 'ਹੁਕਮਨਾਮੇ' : 'Circulars', icon: Radio, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-pink-800' },
-          { tab: 'surveys', href: '/dashboard/surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ / ਫਾਰਮ' : 'Surveys & Forms', icon: ClipboardList, color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700' },
+          { tab: 'surveys', href: '/dashboard/surveys', label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms', icon: ClipboardList, color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700' },
           { tab: 'report_builder', href: '/dashboard/super-admin?tab=report_builder', label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-teal-400 via-emerald-600 to-green-800' },
           { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਕਲੋਜ਼ਿੰਗ' : 'FYE Closing', icon: RefreshCw, color: 'bg-gradient-to-br from-yellow-400 via-amber-600 to-orange-800' },
           { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ' : 'Recovery', icon: AlertTriangle, color: 'bg-gradient-to-br from-orange-500 via-red-600 to-rose-800' },
@@ -879,11 +880,19 @@ export function AppSidebar() {
           subItems: [
             { href: '/dashboard/communication?tab=messages', label: isPunjabi ? 'SMS ਅਤੇ ਪ੍ਰਸਾਰਣ ਸੁਨੇਹੇ' : 'SMS & WhatsApp Messaging' },
             { href: '/dashboard/communication?tab=feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances' },
-            { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਸਰਵੇਖਣ ਤੇ ਫਾਰਮ' : 'Surveys & Forms' },
+            { href: '/dashboard/surveys', label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
             { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Gmail Integration' },
           ]
+        },
+        {
+          href: '/dashboard/google-integrations',
+          label: isPunjabi ? 'ਗੂਗਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ' : 'Google Integration',
+          icon: Globe,
+          color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-purple-800',
+          roles: ['admin', 'branch'],
+          featureId: 'communication',
         },
         {
           href: '/dashboard/google-drive',
@@ -946,7 +955,7 @@ export function AppSidebar() {
     },
     {
       label: isPunjabi ? 'ਕਲਾਉਡ ਸਟੋਰੇਜ ਅਤੇ ਪੁਰਾਲੇਖ' : 'CLOUD STORAGE & ARCHIVE',
-      items: itemsFor(['/dashboard/google-drive']),
+      items: itemsFor(['/dashboard/google-integrations', '/dashboard/google-drive']),
     },
     {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',

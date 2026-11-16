@@ -21,8 +21,14 @@ import { useData } from '@/context/data-context';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
-import { uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction } from '@/app/actions';
-import { Cloud, Calendar, Check, AlertCircle } from 'lucide-react';
+import {
+  uploadApprovedSalaryToDriveAction,
+  createGoogleCalendarEventAction,
+  exportLetterToGoogleDocsAction,
+  createGoogleTaskAction,
+  saveGoogleNoteAction,
+} from '@/app/actions';
+import { Cloud, Calendar, Check, AlertCircle, CheckSquare, StickyNote, ExternalLink } from 'lucide-react';
 
 interface LetterEditorProps {
   initialLetter: DispatchLetter | null;
@@ -367,6 +373,107 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       toast({ variant: 'destructive', title: 'Scheduling Failed', description: e.message || 'Google Calendar API failure.' });
     } finally {
       setIsSchedulingCalendar(false);
+    }
+  };
+
+  const [isExportingDocs, setIsExportingDocs] = React.useState(false);
+  const [createdDocUrl, setCreatedDocUrl] = React.useState<string | null>(null);
+
+  const [taskTitle, setTaskTitle] = React.useState('');
+  const [taskDueDate, setTaskDueDate] = React.useState(new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0]);
+  const [isCreatingTask, setIsCreatingTask] = React.useState(false);
+
+  const [noteTitle, setNoteTitle] = React.useState('');
+  const [isSavingNote, setIsSavingNote] = React.useState(false);
+  const [savedNoteUrl, setSavedNoteUrl] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setTaskTitle(`Action: Letter ${dispatchNo} - ${subject || 'Follow-up'}`);
+    setNoteTitle(`Letter Note: ${dispatchNo} - ${subject || 'Dispatch'}`);
+  }, [dispatchNo, subject]);
+
+  const handleExportToDocs = async () => {
+    if (!currentUserProfile?.gmailAuthorized) {
+      toast({ variant: 'destructive', title: 'Google Auth Required', description: 'Please connect your Google Account first.' });
+      return;
+    }
+    setIsExportingDocs(true);
+    try {
+      const plainContent = editorRef.current?.innerText || initialLetter?.content || '';
+      const res = await exportLetterToGoogleDocsAction({
+        accessToken: currentUserProfile.gmailAccessToken || '',
+        branchId: currentUserProfile?.branchId || 'central',
+        title: `SGPC Official Letter ${dispatchNo} - ${subject || 'Correspondence'}`,
+        contentText: `SHIROMANI GURDWARA PARBANDHAK COMMITTEE\n${headerOrgName}\n\nRef No: ${dispatchNo}\nDate: ${date}\nTo: ${recipient}\nSubject: ${subject}\n\n${plainContent}\n\n${signeeLeft ? `\n\n${signeeLeft}` : ''}${signeeRight ? `\t\t\t${signeeRight}` : ''}`,
+      });
+      if (res.success && res.documentUrl) {
+        setCreatedDocUrl(res.documentUrl);
+        toast({ title: 'Google Doc Created', description: 'Letter successfully exported to Google Docs!' });
+        window.open(res.documentUrl, '_blank');
+      } else {
+        throw new Error(res.error || 'Failed to export to Google Docs');
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Google Docs Export Failed', description: e.message || 'API error.' });
+    } finally {
+      setIsExportingDocs(false);
+    }
+  };
+
+  const handleCreateTask = async () => {
+    if (!currentUserProfile?.gmailAuthorized) {
+      toast({ variant: 'destructive', title: 'Google Auth Required', description: 'Please connect your Google Account first.' });
+      return;
+    }
+    if (!taskTitle.trim()) {
+      toast({ variant: 'destructive', title: 'Task Title Required', description: 'Please enter a task title.' });
+      return;
+    }
+    setIsCreatingTask(true);
+    try {
+      const res = await createGoogleTaskAction({
+        accessToken: currentUserProfile.gmailAccessToken || '',
+        branchId: currentUserProfile?.branchId || 'central',
+        title: taskTitle,
+        notes: `Letter Ref: ${dispatchNo}\nRecipient: ${recipient}\nSubject: ${subject}`,
+        dueDate: taskDueDate,
+      });
+      if (res.success) {
+        toast({ title: 'Google Task Created', description: 'Follow-up task scheduled successfully!' });
+      } else {
+        throw new Error(res.error || 'Failed to create Google Task');
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Google Task Failed', description: e.message || 'API error.' });
+    } finally {
+      setIsCreatingTask(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!currentUserProfile?.gmailAuthorized) {
+      toast({ variant: 'destructive', title: 'Google Auth Required', description: 'Please connect your Google Account first.' });
+      return;
+    }
+    setIsSavingNote(true);
+    try {
+      const plainContent = editorRef.current?.innerText || initialLetter?.content || '';
+      const res = await saveGoogleNoteAction({
+        accessToken: currentUserProfile.gmailAccessToken || '',
+        branchId: currentUserProfile?.branchId || 'central',
+        title: noteTitle || `Letter_${dispatchNo}`,
+        noteContent: `Dispatch Ref: ${dispatchNo}\nSubject: ${subject}\nTo: ${recipient}\nDate: ${date}\n\nContent:\n${plainContent}`,
+      });
+      if (res.success && res.noteUrl) {
+        setSavedNoteUrl(res.noteUrl);
+        toast({ title: 'Google Note Saved', description: 'Letter note saved to Google Keep / Drive!' });
+      } else {
+        throw new Error(res.error || 'Failed to save note');
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Note Save Failed', description: e.message || 'API error.' });
+    } finally {
+      setIsSavingNote(false);
     }
   };
 
@@ -1194,6 +1301,139 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                       <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
                     ) : (
                       'Schedule Reminder Event'
+                    )}
+                  </Button>
+                </div>
+
+                <Separator className="opacity-50" />
+
+                {/* Google Docs Export */}
+                <div className="space-y-2 p-3 rounded-2xl bg-blue-500/5 border border-blue-500/10 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-blue-600" />
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">Google Docs</span>
+                    </div>
+                    {createdDocUrl && (
+                      <a
+                        href={createdDocUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-600 hover:underline"
+                      >
+                        Open <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-[9px] text-muted-foreground font-medium">Export this letter into an editable Google Doc in your Google Drive.</p>
+                  <Button
+                    type="button"
+                    onClick={handleExportToDocs}
+                    disabled={isExportingDocs}
+                    className="w-full h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm gap-1.5"
+                  >
+                    {isExportingDocs ? (
+                      <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                    ) : (
+                      <>
+                        <FileText className="h-3.5 w-3.5" />
+                        Export to Google Docs
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <Separator className="opacity-50" />
+
+                {/* Google Tasks Support */}
+                <div className="space-y-3 p-3 rounded-2xl bg-amber-500/5 border border-amber-500/10 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="flex items-center gap-2">
+                    <CheckSquare className="h-4 w-4 text-amber-600" />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">Google Tasks</span>
+                  </div>
+                  <p className="text-[9px] text-muted-foreground font-medium">Add official action item or dispatch deadline to Google Tasks.</p>
+                  
+                  <div className="grid gap-2">
+                    <div className="grid gap-1">
+                      <Label className="text-[8px] font-black uppercase text-muted-foreground">Task Title</Label>
+                      <Input
+                        value={taskTitle}
+                        onChange={e => setTaskTitle(e.target.value)}
+                        className="h-8 rounded-lg bg-white border-none font-bold text-xs"
+                      />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label className="text-[8px] font-black uppercase text-muted-foreground">Due Date</Label>
+                      <Input
+                        type="date"
+                        value={taskDueDate}
+                        onChange={e => setTaskDueDate(e.target.value)}
+                        className="h-8 rounded-lg bg-white border-none font-bold text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleCreateTask}
+                    disabled={isCreatingTask}
+                    className="w-full h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm gap-1.5"
+                  >
+                    {isCreatingTask ? (
+                      <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                    ) : (
+                      <>
+                        <CheckSquare className="h-3.5 w-3.5" />
+                        Add to Google Tasks
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <Separator className="opacity-50" />
+
+                {/* Google Notes / Keep */}
+                <div className="space-y-3 p-3 rounded-2xl bg-emerald-500/5 border border-emerald-500/10 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <StickyNote className="h-4 w-4 text-emerald-600" />
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">Google Keep / Notes</span>
+                    </div>
+                    {savedNoteUrl && (
+                      <a
+                        href={savedNoteUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-600 hover:underline"
+                      >
+                        View Note <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-[9px] text-muted-foreground font-medium">Save letter draft and official commentary as a Google Note.</p>
+                  
+                  <div className="grid gap-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">Note Title</Label>
+                    <Input
+                      value={noteTitle}
+                      onChange={e => setNoteTitle(e.target.value)}
+                      className="h-8 rounded-lg bg-white border-none font-bold text-xs"
+                    />
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleSaveNote}
+                    disabled={isSavingNote}
+                    className="w-full h-10 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm gap-1.5"
+                  >
+                    {isSavingNote ? (
+                      <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                    ) : (
+                      <>
+                        <StickyNote className="h-3.5 w-3.5" />
+                        Save to Google Notes
+                      </>
                     )}
                   </Button>
                 </div>

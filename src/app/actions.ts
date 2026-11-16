@@ -958,6 +958,253 @@ export async function exportApprovedSalaryToGoogleSheetsAction(params: {
 }
 
 /**
+ * EXPORT LETTER DIRECTLY TO GOOGLE DOCS ACTION
+ * Creates an official editable Google Document in the institutional account.
+ */
+export async function exportLetterToGoogleDocsAction(params: {
+    accessToken?: string;
+    branchId?: string;
+    title: string;
+    contentHtml?: string;
+    contentText: string;
+}): Promise<{ success: boolean; documentId?: string; documentUrl?: string; error: string | null }> {
+    try {
+        let { accessToken, branchId, title, contentText } = params;
+
+        // Auto-resolve valid Google access token from branch or central OAuth connections if not provided
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving google doc token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            throw new Error('Google Account connection required. Connect Google Account in Settings.');
+        }
+
+        // Upload file as Google Docs format via Drive API multipart
+        const metadata = {
+            name: title,
+            mimeType: 'application/vnd.google-apps.document',
+        };
+
+        const boundary = 'doc_boundary_' + Date.now();
+        const multipartBody = [
+            `--${boundary}`,
+            `Content-Type: application/json; charset=UTF-8`,
+            ``,
+            JSON.stringify(metadata),
+            `--${boundary}`,
+            `Content-Type: text/plain; charset=UTF-8`,
+            ``,
+            contentText,
+            `--${boundary}--`,
+        ].join('\r\n');
+
+        const uploadUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const res = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': `multipart/related; boundary=${boundary}`,
+            },
+            body: multipartBody,
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Google Docs Creation Failed: ${res.statusText} (${errText})`);
+        }
+
+        const data = await res.json();
+        const documentId = data.id;
+        const documentUrl = `https://docs.google.com/document/d/${documentId}/edit`;
+
+        return { success: true, documentId, documentUrl, error: null };
+    } catch (e: any) {
+        console.error("Google Docs export error:", e);
+        return { success: false, error: e.message || 'Failed to export to Google Docs' };
+    }
+}
+
+/**
+ * CREATE GOOGLE TASK ACTION
+ * Creates a scheduled follow-up task on Google Tasks (with Calendar reminder fallback).
+ */
+export async function createGoogleTaskAction(params: {
+    accessToken?: string;
+    branchId?: string;
+    title: string;
+    notes?: string;
+    dueDate?: string;
+}): Promise<{ success: boolean; taskId?: string; error: string | null }> {
+    try {
+        let { accessToken, branchId, title, notes = '', dueDate } = params;
+
+        // Auto-resolve valid Google access token
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving task token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            throw new Error('Google Account connection required. Connect Google Account in Settings.');
+        }
+
+        const taskPayload: any = {
+            title,
+            notes,
+        };
+        if (dueDate) {
+            const dueIso = new Date(dueDate).toISOString();
+            taskPayload.due = dueIso;
+        }
+
+        const res = await fetch('https://tasks.googleapis.com/tasks/v1/lists/@default/tasks', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(taskPayload),
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            return { success: true, taskId: data.id, error: null };
+        }
+
+        // If Google Tasks API is disabled or throws 403/404, fall back to Google Calendar reminder event
+        const calendarDate = dueDate ? dueDate.split('T')[0] : new Date().toISOString().split('T')[0];
+        const calRes = await createGoogleCalendarEventAction({
+            accessToken,
+            title: `[Task] ${title}`,
+            description: notes,
+            dateStr: calendarDate,
+            timeStr: '09:00',
+            branchId,
+        });
+
+        if (calRes.success) {
+            return { success: true, taskId: calRes.eventId, error: null };
+        } else {
+            throw new Error(calRes.error || 'Failed to create Task or Calendar reminder.');
+        }
+    } catch (e: any) {
+        console.error("Google Task creation error:", e);
+        return { success: false, error: e.message || 'Failed to create Google Task' };
+    }
+}
+
+/**
+ * SAVE GOOGLE NOTE / KEEP ACTION
+ * Saves official letter notes to Google Drive institutional folder as Keep-compatible Note document.
+ */
+export async function saveGoogleNoteAction(params: {
+    accessToken?: string;
+    branchId?: string;
+    title: string;
+    noteContent: string;
+}): Promise<{ success: boolean; noteId?: string; noteUrl?: string; error: string | null }> {
+    try {
+        let { accessToken, branchId, title, noteContent } = params;
+
+        // Auto-resolve valid Google access token
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving note token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            throw new Error('Google Account connection required. Connect Google Account in Settings.');
+        }
+
+        const metadata = {
+            name: `Note_${title.replace(/[^a-zA-Z0-9_-]/g, '_')}.txt`,
+            mimeType: 'text/plain',
+            description: 'SGPC Ledger Official Keep Note',
+        };
+
+        const boundary = 'note_boundary_' + Date.now();
+        const multipartBody = [
+            `--${boundary}`,
+            `Content-Type: application/json; charset=UTF-8`,
+            ``,
+            JSON.stringify(metadata),
+            `--${boundary}`,
+            `Content-Type: text/plain; charset=UTF-8`,
+            ``,
+            `=== SGPC INSTITUTIONAL NOTE ===\nTitle: ${title}\nDate: ${new Date().toLocaleString()}\n\n${noteContent}`,
+            `--${boundary}--`,
+        ].join('\r\n');
+
+        const uploadUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const res = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': `multipart/related; boundary=${boundary}`,
+            },
+            body: multipartBody,
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Google Note Save Failed: ${res.statusText} (${errText})`);
+        }
+
+        const data = await res.json();
+        return {
+            success: true,
+            noteId: data.id,
+            noteUrl: `https://drive.google.com/file/d/${data.id}/view`,
+            error: null,
+        };
+    } catch (e: any) {
+        console.error("Google Note save error:", e);
+        return { success: false, error: e.message || 'Failed to save Google Note' };
+    }
+}
+
+/**
  * APP GMAIL USER INVITATION ACTION
  * Sends professional onboarding email with temporary credentials via institutional Gmail API or SMTP.
  */

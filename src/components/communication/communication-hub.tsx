@@ -632,7 +632,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
             { key: 'outward_mail', label: 'Outward (Sent)', icon: Send, count: outwardMailCount },
             { key: 'outward_register', label: 'Outward Register', icon: BookOpenCheck, count: filteredOutwardRegister.length },
             { key: 'permissions_duties', label: 'Permissions & Duties', icon: FileCheck2, count: totalActionableOrders },
-            { key: 'surveys', label: 'Surveys', icon: ClipboardList },
+            { key: 'surveys', label: 'Google Forms', icon: ClipboardList },
             { key: 'feedback', label: 'Feedback', icon: MessageSquareWarning },
             { key: 'sms_broadcast', label: 'SMS, Email & Broadcasts', icon: MessageSquareText },
             { key: 'email_attachments', label: 'Drive Storage Desk', icon: HardDrive },

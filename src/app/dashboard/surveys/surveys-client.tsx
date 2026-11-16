@@ -48,6 +48,7 @@ import {
   FileCheck2,
   UploadCloud,
   FileSpreadsheet,
+  ExternalLink,
   Cloud,
 } from 'lucide-react';
 import type {
@@ -860,12 +861,12 @@ export function SurveysClient() {
               {isPunjabi ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ' : 'SGPC Central Administration'}
             </div>
             <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight">
-              {isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਫਾਰਮ ਪ੍ਰਣਾਲੀ' : 'Surveys & Forms System'}
+              {isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ ਅਤੇ ਸੰਸਥਾਗਤ ਪ੍ਰਸ਼ਨਾਵਲੀ' : 'Google Forms & Institutional Surveys'}
             </h1>
             <p className="text-sm md:text-base text-slate-300 max-w-2xl">
               {isPunjabi
-                ? 'ਸਮੂਹ ਸ਼ਾਖਾਵਾਂ, ਸਕੂਲਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਸਾਹਿਬਾਨ ਤੋਂ ਅੰਕੜੇ, ਰਿਪੋਰਟਾਂ ਅਤੇ ਲੋੜੀਂਦੀ ਜਾਣਕਾਰੀ ਇਕੱਤਰ ਕਰਨ ਲਈ ਕੇਂਦਰੀ ਪ੍ਰਣਾਲੀ।'
-                : 'Decentralized institutional data collection, compliance audits, infrastructure census, and Google Forms-style reporting across all SGPC branches.'}
+                ? 'ਗੂਗਲ ਫਾਰਮ ਰਾਹੀਂ ਸਮੂਹ ਸ਼ਾਖਾਵਾਂ, ਸਕੂਲਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਸਾਹਿਬਾਨ ਤੋਂ ਅੰਕੜੇ, ਰਿਪੋਰਟਾਂ ਅਤੇ ਲੋੜੀਂਦੀ ਜਾਣਕਾਰੀ ਇਕੱਤਰ ਕਰਨ ਲਈ ਕੇਂਦਰੀ ਪ੍ਰਣਾਲੀ।'
+                : 'Decentralized institutional data collection, compliance audits, infrastructure census, and automated Google Forms synchronization across all SGPC branches.'}
             </p>
           </div>
 
@@ -1215,6 +1216,17 @@ export function SurveysClient() {
                             <Eye className="h-3.5 w-3.5" />
                             {isPunjabi ? 'ਜਵਾਬ ਦੇਖੋ' : 'View Responses'}
                           </Button>
+                          {survey.googleFormUrl && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => window.open(survey.googleFormUrl, '_blank')}
+                              className="text-xs font-bold rounded-xl border-purple-200 text-purple-700 hover:bg-purple-50"
+                              title="Open Live Google Form"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1226,33 +1238,47 @@ export function SurveysClient() {
                           </Button>
                         </>
                       ) : (
-                        <Button
-                          variant={isCompleted ? 'outline' : 'default'}
-                          size="sm"
-                          onClick={() => handleOpenFillForm(survey)}
-                          className={
-                            isCompleted
-                              ? 'w-full rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 dark:text-emerald-400 gap-1.5'
-                              : 'w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-md shadow-indigo-500/20'
-                          }
-                        >
-                          {isCompleted ? (
-                            <>
-                              <Eye className="h-3.5 w-3.5" />
-                              {isPunjabi ? 'ਜਮ੍ਹਾਂ ਜਵਾਬ ਦੇਖੋ' : 'View Submitted Response'}
-                            </>
-                          ) : isDraft ? (
-                            <>
-                              <Send className="h-3.5 w-3.5" />
-                              {isPunjabi ? 'ਡਰਾਫਟ ਪੂਰਾ ਕਰੋ' : 'Complete Draft & Submit'}
-                            </>
+                        <div className="flex items-center gap-2 w-full">
+                          {survey.googleFormUrl ? (
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => window.open(survey.googleFormUrl, '_blank')}
+                              className="w-full rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white gap-1.5 shadow-md shadow-purple-500/20"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              {isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ ਖੋਲ੍ਹੋ ਅਤੇ ਭਰੋ' : 'Open Google Form & Submit'}
+                            </Button>
                           ) : (
-                            <>
-                              <Send className="h-3.5 w-3.5" />
-                              {isPunjabi ? 'ਸਰਵੇਖਣ ਭਰੋ' : 'Fill & Submit Survey'}
-                            </>
+                            <Button
+                              variant={isCompleted ? 'outline' : 'default'}
+                              size="sm"
+                              onClick={() => handleOpenFillForm(survey)}
+                              className={
+                                isCompleted
+                                  ? 'w-full rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 dark:text-emerald-400 gap-1.5'
+                                  : 'w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-md shadow-indigo-500/20'
+                              }
+                            >
+                              {isCompleted ? (
+                                <>
+                                  <Eye className="h-3.5 w-3.5" />
+                                  {isPunjabi ? 'ਜਮ੍ਹਾਂ ਜਵਾਬ ਦੇਖੋ' : 'View Submitted Response'}
+                                </>
+                              ) : isDraft ? (
+                                <>
+                                  <Send className="h-3.5 w-3.5" />
+                                  {isPunjabi ? 'ਡਰਾਫਟ ਪੂਰਾ ਕਰੋ' : 'Complete Draft & Submit'}
+                                </>
+                              ) : (
+                                <>
+                                  <Send className="h-3.5 w-3.5" />
+                                  {isPunjabi ? 'ਫਾਰਮ ਭਰੋ' : 'Fill & Submit'}
+                                </>
+                              )}
+                            </Button>
                           )}
-                        </Button>
+                        </div>
                       )}
                     </CardFooter>
                   </Card>
