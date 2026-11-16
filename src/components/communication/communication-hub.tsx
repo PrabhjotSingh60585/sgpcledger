@@ -674,8 +674,6 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
             badge: totalActionableOrders > 0 ? totalActionableOrders : undefined,
             subTabs: [
               { key: 'permissions_duties', label: 'Permissions & Duties', icon: FileCheck2, count: totalActionableOrders },
-              { key: 'feedback', label: 'Feedback & Grievances', icon: MessageSquareWarning },
-              { key: 'surveys', label: 'Google Forms', icon: ClipboardList },
             ],
           },
           {

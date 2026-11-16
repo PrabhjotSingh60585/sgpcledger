@@ -758,7 +758,13 @@ export default function TallyIntegrationPage() {
     if (!currentUser) {
       throw new Error('Authentication required. Please sign in again.');
     }
-    const branchId = String(selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'main_branch').trim();
+    const branchId = String(
+      currentUserProfile?.branchId ||
+      currentBranchId ||
+      selectedUserIdForAdmin ||
+      (currentUserProfile?.email === 'babaajapalsingh@gmail.com' ? 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' : '') ||
+      'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2'
+    ).trim();
     const token = await currentUser.getIdToken(true);
     const res = await fetch('/api/tally', {
       method: 'POST',

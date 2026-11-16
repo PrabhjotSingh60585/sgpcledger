@@ -879,8 +879,6 @@ export function AppSidebar() {
           featureId: 'communication',
           subItems: [
             { href: '/dashboard/communication?tab=messages', label: isPunjabi ? 'SMS ਅਤੇ ਪ੍ਰਸਾਰਣ ਸੁਨੇਹੇ' : 'SMS & WhatsApp Messaging' },
-            { href: '/dashboard/communication?tab=feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances' },
-            { href: '/dashboard/surveys', label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
             { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Gmail Integration' },
