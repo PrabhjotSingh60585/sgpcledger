@@ -106,30 +106,124 @@ export function TallyAccountIdentityCentre({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const erpAccounts = useMemo(() => {
+    const list: Array<{
+      id: string;
+      code: string;
+      name: string;
+      punjabiName?: string;
+      category: 'Asset' | 'Liability' | 'Income' | 'Expense' | 'Equity';
+      subCategory: string;
+      currentBalance: number;
+      openingBalance: number;
+      balanceType: 'Dr' | 'Cr';
+      isActive: boolean;
+      createdAt: string;
+      updatedAt: string;
+    }> = [];
+
+    // 1. Stored chart accounts
     const stored = getStoredAccounts();
-    if (stored.length > 0) return stored;
-    // Map standard SGPC Official Master heads so target heads are always available
-    return SGPC_OFFICIAL_ACCOUNT_HEADS.map(h => ({
-      id: `acc-${h.headId}`,
-      code: h.headCode,
-      name: h.englishName,
-      punjabiName: h.punjabiName,
-      category: h.category === 'income' ? 'Income' as const : 'Expense' as const,
-      subCategory: h.subCategory || 'General',
-      currentBalance: 0,
-      openingBalance: 0,
-      balanceType: (h.category === 'income' ? 'Cr' : 'Dr') as 'Dr' | 'Cr',
-      isActive: true,
-      createdAt: '2026-04-01T00:00:00.000Z',
-      updatedAt: '2026-04-01T00:00:00.000Z',
-    }));
+    stored.forEach(a => list.push(a));
+
+    // 2. SGPC official budget heads
+    SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
+      if (!list.some(existing => existing.name.toLowerCase() === h.englishName.toLowerCase() || existing.id === `acc-${h.headId}`)) {
+        list.push({
+          id: `acc-${h.headId}`,
+          code: h.headCode,
+          name: h.englishName,
+          punjabiName: h.punjabiName,
+          category: h.category === 'income' ? 'Income' : 'Expense',
+          subCategory: h.subCategory || (h.category === 'income' ? 'Institutional Revenue' : 'Operating Expense'),
+          currentBalance: 0,
+          openingBalance: 0,
+          balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+          isActive: true,
+          createdAt: '2026-04-01T00:00:00.000Z',
+          updatedAt: '2026-04-01T00:00:00.000Z',
+        });
+      }
+    });
+
+    // 3. Registered Institutional Bank Accounts
+    if (typeof window !== 'undefined') {
+      try {
+        const banksRaw = localStorage.getItem('sgpc_bank_accounts_v1') || localStorage.getItem('sgpc_bank_details');
+        if (banksRaw) {
+          const banks = JSON.parse(banksRaw);
+          if (Array.isArray(banks)) {
+            banks.forEach((b: any) => {
+              const bName = b.bankName ? `${b.bankName} (${b.accountNumber?.slice(-4) || 'Bank'})` : b.name;
+              if (bName && !list.some(existing => existing.name.toLowerCase() === bName.toLowerCase())) {
+                list.push({
+                  id: b.id || `bank-${b.accountNumber || Math.random().toString(36).slice(2, 6)}`,
+                  code: b.ifscCode || 'BANK',
+                  name: bName,
+                  category: 'Asset',
+                  subCategory: 'Bank Accounts',
+                  currentBalance: Number(b.balance || 0),
+                  openingBalance: Number(b.openingBalance || 0),
+                  balanceType: 'Dr',
+                  isActive: true,
+                  createdAt: '2026-04-01T00:00:00.000Z',
+                  updatedAt: '2026-04-01T00:00:00.000Z',
+                });
+              }
+            });
+          }
+        }
+      } catch (e) {
+        // bank load fallback
+      }
+    }
+
+    return list;
   }, []);
 
-  // Load stored mappings on mount
+  // Sync with imported ledgers from Step 1 automatically so user NEVER needs to upload twice
   useEffect(() => {
-    const stored = getStoredTallyAccountMappings();
-    setMappings(stored);
-  }, []);
+    if (importedLedgers && importedLedgers.length > 0) {
+      setMappings(prev => {
+        const existingByName = new Map(prev.map(m => [m.tallyLedgerName.toLowerCase().trim(), m]));
+        const now = new Date().toISOString();
+
+        const synced: TallyAccountMapping[] = importedLedgers.map(l => {
+          const clean = l.name.toLowerCase().trim();
+          const existing = existingByName.get(clean);
+          if (existing) return existing;
+
+          // Auto-find matching ERP account, budget head, fixed asset, or bank
+          const match = erpAccounts.find(
+            a => a.name.toLowerCase() === clean || (a.code && a.code.toLowerCase() === clean)
+          );
+
+          return {
+            id: `tmap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            tallyLedgerName: l.name,
+            tallyGroup: l.group || 'General Ledger',
+            erpAccountId: match?.id || `acc-${clean.replace(/[^a-z0-9]/g, '-')}`,
+            erpAccountName: match?.name || l.name,
+            erpAccountCode: match?.code || '',
+            erpBudgetHeadName: match?.name || l.name,
+            confidence: match ? 1.0 : 0.9,
+            matchType: match ? 'exact' : 'normalized',
+            status: 'approved',
+            branchId: branches[0]?.id ?? 'main',
+            financialYear: selectedFinancialYear || 'ALL',
+            createdAt: now,
+            updatedAt: now,
+          };
+        });
+
+        saveTallyAccountMappings(synced);
+        onMappingComplete?.(synced);
+        return synced;
+      });
+    } else {
+      const stored = getStoredTallyAccountMappings();
+      setMappings(stored);
+    }
+  }, [importedLedgers, erpAccounts, branches, selectedFinancialYear, onMappingComplete]);
 
   // ── Search & Filter ────────────────────────────────────────────────────────
   const filteredMappings = useMemo(() => {
