@@ -634,9 +634,14 @@ export function TallyAccountIdentityCentre({
                         <td className="p-3.5">
                           {(() => {
                             const matchedAcc = erpAccounts.find(
-                              (a) => a.id === m.erpAccountId || a.name.toLowerCase() === (m.erpAccountName || '').toLowerCase()
+                              (a) =>
+                                a.id === m.erpAccountId ||
+                                (a.code && m.erpAccountCode && a.code.toLowerCase() === m.erpAccountCode.toLowerCase()) ||
+                                a.name.toLowerCase() === (m.erpAccountName || '').toLowerCase() ||
+                                a.name.toLowerCase() === m.tallyLedgerName.toLowerCase() ||
+                                (a.id.replace(/^acc-/, '') === m.erpAccountId?.replace(/^acc-/, ''))
                             );
-                            const currentValue = matchedAcc ? matchedAcc.id : (m.erpAccountId || m.erpAccountName);
+                            const currentValue = matchedAcc ? matchedAcc.id : m.tallyLedgerName;
                             const displayLabel = matchedAcc
                               ? `${matchedAcc.name}${matchedAcc.code ? ` (${matchedAcc.code})` : ''}`
                               : (m.erpAccountName || m.tallyLedgerName);
@@ -647,7 +652,7 @@ export function TallyAccountIdentityCentre({
                                 onValueChange={(val) => handleUpdateMapping(m.id, val)}
                               >
                                 <SelectTrigger className="h-8 w-full max-w-sm text-xs font-bold rounded-xl border-slate-300 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xs">
-                                  <SelectValue placeholder="Select SGPC Head">
+                                  <SelectValue placeholder={displayLabel || "Select SGPC Head"}>
                                     {displayLabel}
                                   </SelectValue>
                                 </SelectTrigger>

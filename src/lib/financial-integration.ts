@@ -15,8 +15,10 @@ import {
   DayBookEntry,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
+import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-master-heads';
 import { isDayBookEntryIncludedInFinancialReports } from '@/lib/day-book-report-eligibility';
 import { getSuppressedErpTransactionIds, type TallyErpMapping } from '@/lib/tally-erp-bridge';
+import { getStoredTallyAccountMappings } from '@/lib/tally-account-identity-service';
 
 export type FinancialTransactionType = 'income' | 'expenditure';
 
@@ -221,6 +223,26 @@ export function matchTransactionToBudgetHead(
       };
     }
 
+    // Direct match against official SGPC Master Heads (INC-01..12, PL-01..04, EXP-01..61)
+    const officialHeadMatch = SGPC_OFFICIAL_ACCOUNT_HEADS.find(
+      h =>
+        normalize(h.headId) === normalize(budgetHeadId) ||
+        normalize(h.headCode) === normalize(budgetHeadId) ||
+        normalize(h.englishName) === normalize(budgetHeadId) ||
+        normalize(h.punjabiName) === normalize(budgetHeadId)
+    );
+    if (officialHeadMatch) {
+      return {
+        budgetHeadId: officialHeadMatch.headCode,
+        budgetHeadName: `${officialHeadMatch.punjabiName} (${officialHeadMatch.englishName})`,
+        category: officialHeadMatch.category === 'income'
+          ? (officialHeadMatch.subCategory || 'Academic Fee Revenue')
+          : officialHeadMatch.category === 'pl_support'
+            ? 'SGPC Central Fund Support'
+            : (officialHeadMatch.subCategory || 'General Expenditure'),
+      };
+    }
+
     // 1b. Direct match by party ID/name against live Budget Head / Grant
     // allocations. POs, advances and expenses reference these party IDs as
     // their budgetHeadId/partyId, so grant-funded spending attributes to the
@@ -251,6 +273,27 @@ export function matchTransactionToBudgetHead(
       budgetHeadId: activeBudgetMatch.id,
       budgetHeadName: activeBudgetMatch.budgetHeadName,
       category: (activeBudgetMatch as any).category || (type === 'income' ? 'Academic Fee Revenue' : 'General Expenditure'),
+    };
+  }
+
+  // 2b. Direct name or code matching against official SGPC Master Heads
+  const officialByName = SGPC_OFFICIAL_ACCOUNT_HEADS.find(h => {
+    const eng = normalize(h.englishName);
+    const pun = normalize(h.punjabiName);
+    const code = normalize(h.headCode);
+    return normTitle === eng || normTitle === pun || normTitle === code ||
+      normTitle.includes(eng) || eng.includes(normTitle) ||
+      (pun && (normTitle.includes(pun) || pun.includes(normTitle)));
+  });
+  if (officialByName) {
+    return {
+      budgetHeadId: officialByName.headCode,
+      budgetHeadName: `${officialByName.punjabiName} (${officialByName.englishName})`,
+      category: officialByName.category === 'income'
+        ? (officialByName.subCategory || 'Academic Fee Revenue')
+        : officialByName.category === 'pl_support'
+          ? 'SGPC Central Fund Support'
+          : (officialByName.subCategory || 'General Expenditure'),
     };
   }
 
@@ -748,11 +791,42 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   });
 
   // =========================================================================
-  // 8. POSTED TALLY DAY BOOK: include imported Receipt/Payment vouchers.
+  // 8. POSTED TALLY DAY BOOK: include imported Receipt/Payment/Journal/Sales vouchers.
   // Contra transfers are excluded because they move money between accounts,
   // not income or expenditure. Use stable imported row IDs to avoid counting
   // ordinary manual day-book entries alongside the operational modules.
   // =========================================================================
+  const storedAccountMappings = typeof window !== 'undefined' ? getStoredTallyAccountMappings() : [];
+  const mappingByLedger = new Map<string, typeof storedAccountMappings[0]>();
+  storedAccountMappings.forEach(m => {
+    if (m.tallyLedgerName) {
+      mappingByLedger.set(m.tallyLedgerName.toLowerCase().trim(), m);
+      mappingByLedger.set(m.tallyLedgerName.toLowerCase().replace(/[^a-z0-9]/g, ''), m);
+    }
+  });
+
+  const isIncomeAccount = (accountName: string, groupName?: string): boolean => {
+    const norm = (accountName || '').toLowerCase().trim();
+    const grp = (groupName || '').toLowerCase().trim();
+    if (/direct income|indirect income|income \(direct\)|income \(indirect\)|revenue|sales account|fee collection|institutional revenue|incomes/i.test(grp)) return true;
+    if (mappingByLedger.has(norm) || mappingByLedger.has(norm.replace(/[^a-z0-9]/g, ''))) {
+      const mapItem = mappingByLedger.get(norm) || mappingByLedger.get(norm.replace(/[^a-z0-9]/g, ''));
+      if (mapItem?.tallyGroup && /income|revenue|sale|fee|grant|support/i.test(mapItem.tallyGroup)) return true;
+      if (mapItem?.erpAccountName && /fee|tuition|admission|annual|bus|donation|golak|interest|grant|income/i.test(mapItem.erpAccountName)) return true;
+    }
+    // Match against official SGPC Master Heads
+    const officialHead = SGPC_OFFICIAL_ACCOUNT_HEADS.find(h =>
+      (h.category === 'income' || h.category === 'pl_support') &&
+      (norm.includes(h.englishName.toLowerCase()) || norm.includes(h.punjabiName.toLowerCase()) || norm === h.headCode.toLowerCase())
+    );
+    if (officialHead) return true;
+    // Common school income keywords
+    if (/tuition|admission|annual fee|bus fee|transport fee|fare|donation|dan|golak|bheta|daswandh|scrap|waste sale|book sale|stationery sale|photostat|interest|dividend|grant|aid/i.test(norm)) {
+      if (!/fee paid|charges paid|rent paid|salary|expense/i.test(norm)) return true;
+    }
+    return false;
+  };
+
   dayBookEntries.forEach(entry => {
     // Only include transactions that originate inside Account Management:
     // Tally-imported rows (tdb- IDs) and explicit manual/accounting vouchers.
@@ -766,15 +840,47 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     const date = entry.date;
     const amount = Number(entry.amount) || 0;
     if (!date || amount <= 0) return;
-    const voucherType = String(entry.voucherType || entry.type || '').toLowerCase();
-    if (voucherType !== 'receipt' && voucherType !== 'payment') return;
+    const rawVoucherType = String(entry.voucherType || entry.type || '').toLowerCase();
+    if (rawVoucherType === 'contra') return;
 
-    const isIncome = voucherType === 'receipt';
+    const debitAccount = String(entry.debitAccount || '').trim();
+    const creditAccount = String(entry.creditAccount || '').trim();
+
+    // Determine direction (Income vs Expenditure):
+    // 1. Receipt voucher is income.
+    // 2. Sales / Direct Incomes / Credit Note voucher is income.
+    // 3. Payment / Purchase voucher is expenditure.
+    // 4. Journal voucher: if credit side is an Income head, it is Income; if debit side is Expense, it is Expenditure.
+    let isIncome = false;
+    let isExpenditure = false;
+
+    if (rawVoucherType === 'receipt' || rawVoucherType === 'rcpt' || rawVoucherType === 'income' || rawVoucherType === 'sale' || rawVoucherType === 'sales') {
+      isIncome = true;
+    } else if (rawVoucherType === 'payment' || rawVoucherType === 'pmt' || rawVoucherType === 'purchase') {
+      isExpenditure = true;
+    } else {
+      // Journal or unspecified voucher type: Inspect credited / debited accounts
+      const creditIsIncome = isIncomeAccount(creditAccount);
+      const debitIsIncome = isIncomeAccount(debitAccount);
+      if (creditIsIncome && !debitIsIncome) {
+        isIncome = true;
+      } else if (debitIsIncome && !creditIsIncome) {
+        // Debit to an income head could be refund or reversal; treat as expenditure or negative income
+        isExpenditure = true;
+      } else if (rawVoucherType === 'journal') {
+        // Standard double entry journal: if credit has income keyword, it is revenue
+        isIncome = creditIsIncome;
+        isExpenditure = !creditIsIncome;
+      } else {
+        return; // Ignore other non-financial / non-operational voucher types
+      }
+    }
+
+    if (!isIncome && !isExpenditure) return;
+
     // Preserve the source narration verbatim. Keep the bank ledger separately so
     // reports can show both the human explanation and the exact account used.
     const narration = String(entry.particulars || '').trim();
-    const debitAccount = String(entry.debitAccount || '').trim();
-    const creditAccount = String(entry.creditAccount || '').trim();
     const bankAccount = [debitAccount, creditAccount].find(name =>
       /bank|sbi|hdfc|pnb|icici|axis|canara|baroda|current|saving|treasury/i.test(name)
     ) || '';

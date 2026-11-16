@@ -126,7 +126,7 @@ export function AccountManagementDashboard({
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
 
-  // Ledger Source Filter: Persistent across reloads (Default: ERP_ONLY)
+  // Ledger Source Filter: Persistent across reloads (Default: ALL - Consolidated for immediate visibility of Tally & ERP)
   const [dataSourceFilter, setDataSourceFilter] = useState<'ALL' | 'TALLY_ONLY' | 'ERP_ONLY'>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -134,7 +134,7 @@ export function AccountManagementDashboard({
         if (saved === 'ALL' || saved === 'TALLY_ONLY' || saved === 'ERP_ONLY') return saved;
       } catch { }
     }
-    return 'ERP_ONLY';
+    return 'ALL';
   });
 
   const handleSetDataSourceFilter = (mode: 'ALL' | 'TALLY_ONLY' | 'ERP_ONLY') => {
@@ -474,20 +474,36 @@ export function AccountManagementDashboard({
   const incomeBySourceData = useMemo(() => {
     const sourceTotals: Record<string, number> = {};
     reportableTransactions.filter(tx => tx.type === 'income').forEach(tx => {
-      const particulars = `${tx.category} ${tx.particulars}`.toLowerCase();
-      const source = /fee|tuition|admission/.test(particulars)
-        ? 'Student Fees'
-        : /donation|golak/.test(particulars)
-          ? 'Donations & Golak'
-          : 'Grants & Other Receipts';
+      const text = `${tx.budgetHeadName || ''} ${tx.category || ''} ${tx.particulars || ''} ${tx.creditAccount || ''}`.toLowerCase();
+      let source = 'Other Institutional Receipts';
+      if (/tuition|ਟਿਊਸ਼ਨ/.test(text)) {
+        source = 'Tuition Fees';
+      } else if (/annual|ਸਾਲਾਨਾ|ਸਲਾਨਾ|development|composite|exam/.test(text)) {
+        source = 'Annual & Composite Fees';
+      } else if (/admission|ਦਾਖ਼ਲਾ|ਦਾਖਲਾ|registration/.test(text)) {
+        source = 'Admission Fees';
+      } else if (/bus|transport|ਟਰਾਂਸਪੋਰਟ|ਕਿਰਾਇਆ|fleet/.test(text)) {
+        source = 'Transport & Bus Fees';
+      } else if (/donation|ਦਾਨ|golak|ਗੋਲਕ|daswandh|bheta/.test(text)) {
+        source = 'Donations & Golak';
+      } else if (/stationery|book|ਪੁਸਤਕ|ਕਾਪੀ|scrap|ਰੱਦੀ|photostat|ਫੋਟੋ ਸਟੇਟ/.test(text)) {
+        source = 'Stationery & Book Sales';
+      } else if (/interest|ਵਿਆਜ਼|fdr|dividend/.test(text)) {
+        source = 'Bank Interest & FDR Yields';
+      } else if (/grant|aid|ਸਹਾਇਤਾ|sgpc|ਸ਼੍ਰੋਮਣੀ/.test(text)) {
+        source = 'SGPC Grants & Support';
+      } else if (/fee|ਫ਼ੀਸ/.test(text)) {
+        source = 'Student Fees';
+      }
       sourceTotals[source] = (sourceTotals[source] || 0) + tx.amount;
     });
     const total = Object.values(sourceTotals).reduce((sum, amount) => sum + amount, 0);
 
     if (total === 0) return [];
 
-    const palette = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+    const palette = ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#3b82f6', '#14b8a6', '#6366f1'];
     return Object.entries(sourceTotals)
+      .sort((a, b) => b[1] - a[1])
       .map(([name, value], idx) => ({
         name,
         value,

@@ -1876,9 +1876,26 @@ export async function commitTallyImportBatch({
         const isMoney = (s: string) => /cash|bank|sbi|hdfc|pnb|icici|current|saving|treasury|golak/i.test(s);
         const drMoney = drLines.some(l => isMoney(l.name));
         const crMoney = crLines.some(l => isMoney(l.name));
+        const crIsIncome = crLines.some(l => {
+          const lObj = ledgerByName.get(l.name.trim().toLowerCase());
+          const parent = (lObj?.tallyParent || '').toLowerCase();
+          const name = l.name.toLowerCase();
+          return /direct income|indirect income|revenue|fee|tuition|admission|donation|interest|grant/i.test(parent) ||
+            /fee|tuition|admission|annual|bus|donation|golak|interest|income/i.test(name);
+        });
+        const drIsExpense = drLines.some(l => {
+          const lObj = ledgerByName.get(l.name.trim().toLowerCase());
+          const parent = (lObj?.tallyParent || '').toLowerCase();
+          const name = l.name.toLowerCase();
+          return /direct expense|indirect expense|expense|salary|wages|purchase/i.test(parent) ||
+            /salary|repair|construction|fuel|diesel|electricity|stationery|expense/i.test(name);
+        });
+
         if (drMoney && crMoney) vType = 'Contra';
         else if (drMoney) vType = 'Receipt';
         else if (crMoney) vType = 'Payment';
+        else if (crIsIncome && !drIsExpense) vType = 'Receipt';
+        else if (drIsExpense && !crIsIncome) vType = 'Payment';
         else vType = 'Journal';
       }
 
