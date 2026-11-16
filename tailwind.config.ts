@@ -111,12 +111,17 @@ export default {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-8px)' },
         },
+        'scanline': {
+          '0%, 100%': { top: '0%' },
+          '50%': { top: 'calc(100% - 4px)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'animated-gradient': 'animated-gradient 6s ease infinite',
         'float': 'float 3s ease-in-out infinite',
+        'scanline': 'scanline 2.2s ease-in-out infinite',
       },
     },
   },
