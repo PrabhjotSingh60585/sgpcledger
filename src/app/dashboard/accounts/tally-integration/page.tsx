@@ -115,7 +115,7 @@ export default function TallyIntegrationPage() {
   const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, parties, employees, bankDetails } = useData();
 
   // Root Navigation Tab
-  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export' | 'account_identity'>('import');
+  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
 
   // Imported Tally Ledgers for Account Identity Centre
   const [importedLedgers, setImportedLedgers] = useState<Array<{ name: string; group?: string }>>([]);
@@ -1129,15 +1129,7 @@ ${bodyData}
             <Radio className="h-4 w-4 mr-2" />
             Live Tally Gateway (ODBC/XML)
           </TabsTrigger>
-          {/* 3. Basic Ledger Mapping */}
-          <TabsTrigger
-            value="account_identity"
-            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
-          >
-            <GitMerge className="h-4 w-4 mr-2" />
-            Basic Ledger Mapping
-          </TabsTrigger>
-          {/* 4. Import History & Rollback */}
+          {/* 3. Import History & Rollback */}
           <TabsTrigger
             value="history"
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
@@ -3336,19 +3328,6 @@ ${bodyData}
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        {/* =========================================================================
-            TAB 7: ACCOUNT IDENTITY CENTRE
-           ========================================================================= */}
-        <TabsContent value="account_identity" className="space-y-6 m-0">
-          <TallyAccountIdentityCentre
-            importedLedgers={
-              importedLedgers.length > 0
-                ? importedLedgers
-                : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
-            }
-          />
         </TabsContent>
       </Tabs>
       {/* Reset Pre-existing Chart of Accounts Dialog */}
