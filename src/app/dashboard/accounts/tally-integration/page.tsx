@@ -63,6 +63,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { TallyAccountIdentityCentre } from '@/components/accounting/tally-account-identity-centre';
+import { getStoredTallyAccountMappings, TallyAccountMapping } from '@/lib/tally-account-identity-service';
 import {
   detectAndAnalyzeTallyFile,
   parseTallyXml,
@@ -499,8 +500,42 @@ export default function TallyIntegrationPage() {
 
   // Proceed to Step 4: Validation & Reconciliation
   const handleProceedToValidation = () => {
+    // Read the configured mappings from Basic Ledger Mapping (TallyAccountIdentityCentre)
+    const storedIdentityMappings = getStoredTallyAccountMappings();
+    const identityMap = new Map<string, TallyAccountMapping>();
+    storedIdentityMappings.forEach(m => {
+      if (m.tallyLedgerName && m.status !== 'rejected') {
+        const clean = m.tallyLedgerName.trim().toLowerCase();
+        identityMap.set(clean, m);
+        identityMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
+      }
+    });
+
     const lMap = new Map<string, ParsedTallyLedger>();
-    mappedLedgers.forEach(l => {
+
+    // 1. Sync mappedLedgers state with any Basic Ledger Mapping configurations
+    const syncedMappedLedgers = (mappedLedgers.length > 0 ? mappedLedgers : rawLedgers).map(l => {
+      const clean = l.tallyName.trim().toLowerCase();
+      const cleanAlpha = clean.replace(/[^a-z0-9]/g, '');
+      const idMatch = identityMap.get(clean) || identityMap.get(cleanAlpha);
+
+      if (idMatch && idMatch.erpAccountId) {
+        return {
+          ...l,
+          mappedAccountId: idMatch.erpAccountId,
+          mappedAccountName: idMatch.erpAccountName,
+          mappedAccountCode: idMatch.erpAccountCode || l.mappedAccountCode,
+          confidence: Math.round((idMatch.confidence || 1) * 100),
+          matchType: (idMatch.matchType === 'exact' ? 'exact' : 'manual') as any,
+          isNewAccountProposed: false,
+        };
+      }
+      return l;
+    });
+
+    setMappedLedgers(syncedMappedLedgers);
+
+    syncedMappedLedgers.forEach(l => {
       const clean = l.tallyName.trim().toLowerCase();
       lMap.set(clean, l);
       lMap.set(clean.replace(/[^a-z0-9]/g, ''), l);
@@ -1930,228 +1965,68 @@ ${bodyData}
           )}
 
           {/* -------------------------------------------------------------
-              STAGE 3: INTELLIGENT LEDGER & MASTER MAPPING
+              STAGE 3: BASIC LEDGER MAPPING & SGPC BUDGET HEAD LINKING
              ------------------------------------------------------------- */}
           {importStep === 3 && (
             <div className="space-y-6 animate-in fade-in duration-300">
-              {/* Step 3 Sub-tabs: Intelligent Auto-Mapper vs Basic Ledger Linker */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={step3SubTab === 'intelligent' ? 'default' : 'outline'}
-                    onClick={() => setStep3SubTab('intelligent')}
-                    className={`rounded-xl text-xs font-black uppercase h-9 px-4 ${step3SubTab === 'intelligent' ? 'bg-orange-600 hover:bg-orange-500 text-white shadow-xs' : 'text-slate-700'}`}
-                  >
-                    <Layers className="h-3.5 w-3.5 mr-1.5" />
-                    Intelligent Auto-Mapping Engine
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={step3SubTab === 'basic_linker' ? 'default' : 'outline'}
-                    onClick={() => setStep3SubTab('basic_linker')}
-                    className={`rounded-xl text-xs font-black uppercase h-9 px-4 ${step3SubTab === 'basic_linker' ? 'bg-orange-600 hover:bg-orange-500 text-white shadow-xs' : 'text-slate-700'}`}
-                  >
-                    <GitMerge className="h-3.5 w-3.5 mr-1.5" />
-                    Basic 1:1 Ledger Linker & Excel Importer
-                  </Button>
+              {/* Header Guidance Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-4 rounded-3xl border border-orange-200/70 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-black shadow-sm">
+                    3
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
+                      <GitMerge className="h-4 w-4 text-orange-600" />
+                      Step 3: Basic Ledger Mapping & Chart of Accounts Linker
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Direct 1:1 ledger mapping to SGPC Budget Heads. Import Excel/CSV, auto-map with 1-click, or adjust individual mappings before validation.
+                    </p>
+                  </div>
                 </div>
-                <Badge variant="outline" className="text-[11px] font-bold text-slate-600 py-1 px-3">
-                  {rawLedgers.length > 0 ? `${rawLedgers.length} Tally Ledgers in Batch` : `${existingAccounts.length} SGPC Master Heads`}
+                <Badge variant="outline" className="text-xs font-bold text-slate-700 py-1.5 px-3 bg-white border-slate-300">
+                  {rawLedgers.length > 0 ? `${rawLedgers.length} Tally Ledgers Extracted` : `${existingAccounts.length} SGPC Master Heads`}
                 </Badge>
               </div>
 
-              {step3SubTab === 'basic_linker' ? (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  <TallyAccountIdentityCentre
-                    importedLedgers={
-                      importedLedgers.length > 0
-                        ? importedLedgers
-                        : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
-                    }
-                  />
-                </div>
-              ) : (
-                <>
-                  {/* Guidance & Bulk Actions */}
-                  <Card className="rounded-3xl border-slate-200 shadow-sm p-6 bg-gradient-to-r from-orange-50/50 via-white to-amber-50/50">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div>
-                        <h3 className="text-base font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
-                          <Layers className="h-5 w-5 text-orange-600" />
-                          Intelligent Chart of Accounts Mapping Engine
-                        </h3>
-                        <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
-                          Every Tally ledger must map cleanly to an SGPC Chart of Accounts Head. Exact matches (100%) and normalized matches (90%) are mapped automatically. You can manually adjust any mapping or create missing heads.
-                        </p>
-                      </div>
+              {/* Direct Basic Ledger Mapping Component */}
+              <div className="space-y-6">
+                <TallyAccountIdentityCentre
+                  importedLedgers={
+                    importedLedgers.length > 0
+                      ? importedLedgers
+                      : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
+                  }
+                  onMappingComplete={(mappings) => {
+                    const idMap = new Map<string, TallyAccountMapping>();
+                    mappings.forEach(m => {
+                      if (m.tallyLedgerName && m.status !== 'rejected') {
+                        const clean = m.tallyLedgerName.trim().toLowerCase();
+                        idMap.set(clean, m);
+                        idMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
+                      }
+                    });
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                          onClick={handleProposeAllUnmapped}
-                          variant="outline"
-                          className="h-10 px-4 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-800 hover:bg-orange-50 shadow-sm"
-                        >
-                          Auto-Create Unmapped as New Heads
-                        </Button>
-                        <Button
-                          onClick={handleProposeAllAsNewTallyHeads}
-                          className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-purple-700 hover:bg-purple-600 text-white shadow-sm flex items-center gap-1.5"
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                          Import Fresh: Set All Tally Ledgers as Heads & Replace Defaults
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-
-              {replaceDefaultChartOfAccounts && (
-                <div className="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 text-purple-900 rounded-3xl text-xs font-semibold shadow-xs">
-                  <Sparkles className="h-5 w-5 text-purple-600 shrink-0" />
-                  <div className="flex-1">
-                    <p className="font-bold text-sm">Fresh Chart of Accounts Mode Active ✨</p>
-                    <p className="text-[11px] text-purple-800 mt-0.5">
-                      The pre-existing template accounts will be cleared on commit, and all your genuine Tally ledgers will become the sole, authoritative Chart of Accounts.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setReplaceDefaultChartOfAccounts(false)}
-                    className="h-7 text-[11px] font-bold border-purple-300 text-purple-800 hover:bg-purple-100 rounded-xl"
-                  >
-                    Cancel Fresh Mode
-                  </Button>
-                </div>
-              )}
-
-              {/* Mapping Table */}
-              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="p-4 bg-slate-50 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase text-slate-800">
-                      Ledger Master Linkages ({mappedLedgers.length})
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="relative w-48">
-                      <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
-                      <Input
-                        value={ledgerSearch}
-                        onChange={e => setLedgerSearch(e.target.value)}
-                        placeholder="Search ledger..."
-                        className="h-9 pl-8 rounded-xl font-bold text-xs"
-                      />
-                    </div>
-
-                    <Select value={ledgerMappingFilter} onValueChange={(v: any) => setLedgerMappingFilter(v)}>
-                      <SelectTrigger className="h-9 w-36 rounded-xl font-bold text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ALL">All Ledgers</SelectItem>
-                        <SelectItem value="UNMAPPED">Unmapped Only</SelectItem>
-                        <SelectItem value="MAPPED">Mapped Only</SelectItem>
-                        <SelectItem value="PROPOSED">Proposed New</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="max-h-[460px] overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-100/70 sticky top-0 border-b text-[10px] font-black uppercase tracking-wider text-slate-600">
-                        <tr>
-                          <th className="p-3 pl-5">Tally Ledger Name</th>
-                          <th className="p-3">Tally Parent Group</th>
-                          <th className="p-3 text-center">Match Confidence</th>
-                          <th className="p-3">Target SGPC Chart of Accounts Head</th>
-                          <th className="p-3 text-right pr-5">Opening Balance</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 font-medium">
-                        {mappedLedgers
-                          .filter(l => {
-                            if (ledgerMappingFilter === 'UNMAPPED' && (l.mappedAccountId || l.isNewAccountProposed)) return false;
-                            if (ledgerMappingFilter === 'MAPPED' && !l.mappedAccountId) return false;
-                            if (ledgerMappingFilter === 'PROPOSED' && !l.isNewAccountProposed) return false;
-                            if (ledgerSearch) {
-                              const q = ledgerSearch.toLowerCase();
-                              return l.tallyName.toLowerCase().includes(q) || (l.mappedAccountName || '').toLowerCase().includes(q);
-                            }
-                            return true;
-                          })
-                          .map((l) => (
-                            <tr key={l.id} className="hover:bg-slate-50/80 transition-colors">
-                              <td className="p-3 pl-5 font-bold text-slate-900">
-                                {l.tallyName}
-                              </td>
-                              <td className="p-3 text-slate-600 font-mono text-[11px]">
-                                {l.tallyParent}
-                              </td>
-                              <td className="p-3 text-center">
-                                {l.confidence === 100 ? (
-                                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[9px]">
-                                    100% {l.matchType}
-                                  </Badge>
-                                ) : l.confidence >= 80 ? (
-                                  <Badge className="bg-blue-100 text-blue-800 border-blue-300 font-mono text-[9px]">
-                                    {l.confidence}% {l.matchType}
-                                  </Badge>
-                                ) : l.isNewAccountProposed ? (
-                                  <Badge className="bg-purple-100 text-purple-800 border-purple-300 font-mono text-[9px]">
-                                    Proposed New Head
-                                  </Badge>
-                                ) : (
-                                  <Badge className="bg-rose-100 text-rose-800 border-rose-300 font-mono text-[9px]">
-                                    Unmapped
-                                  </Badge>
-                                )}
-                              </td>
-                              <td className="p-3">
-                                <Select
-                                  value={l.isNewAccountProposed ? 'NEW_PROPOSED_HEAD' : (l.mappedAccountId || 'UNMAPPED')}
-                                  onValueChange={(val) => handleUpdateMapping(l.id, val)}
-                                >
-                                  <SelectTrigger className="h-9 w-full min-w-[220px] rounded-xl font-bold text-xs">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="UNMAPPED" className="text-rose-600 font-bold">
-                                      -- Select Target Account Head --
-                                    </SelectItem>
-                                    <SelectItem value="NEW_PROPOSED_HEAD" className="text-purple-700 font-black">
-                                      ✨ [ + Create as New SGPC Account Head ]
-                                    </SelectItem>
-                                    {existingAccounts.map(acc => (
-                                      <SelectItem key={acc.id} value={acc.id}>
-                                        {acc.code} - {acc.name} ({acc.category})
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </td>
-                              <td className="p-3 text-right pr-5 font-mono font-bold text-slate-900">
-                                {l.openingBalance > 0 ? (
-                                  <span className={l.balanceType === 'Dr' ? 'text-emerald-700' : 'text-slate-700'}>
-                                    ₹{l.openingBalance.toLocaleString('en-IN')} {l.balanceType}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">₹0</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
-                </>
-              )}
+                    setMappedLedgers(prev => (prev.length > 0 ? prev : rawLedgers).map(l => {
+                      const clean = l.tallyName.trim().toLowerCase();
+                      const match = idMap.get(clean) || idMap.get(clean.replace(/[^a-z0-9]/g, ''));
+                      if (match && match.erpAccountId) {
+                        return {
+                          ...l,
+                          mappedAccountId: match.erpAccountId,
+                          mappedAccountName: match.erpAccountName,
+                          mappedAccountCode: match.erpAccountCode || l.mappedAccountCode,
+                          confidence: Math.round((match.confidence || 1) * 100),
+                          matchType: (match.matchType === 'exact' ? 'exact' : 'manual') as any,
+                          isNewAccountProposed: false,
+                        };
+                      }
+                      return l;
+                    }));
+                  }}
+                />
+              </div>
 
               {/* Navigation Controls */}
               <div className="flex items-center justify-between pt-2">
