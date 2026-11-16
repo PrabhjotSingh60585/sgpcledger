@@ -184,44 +184,49 @@ export function TallyAccountIdentityCentre({
   }, []);
 
   // Sync with imported ledgers from Step 1 automatically so user NEVER needs to upload twice
+  const syncedRef = useRef<string>('');
+
   useEffect(() => {
     if (importedLedgers && importedLedgers.length > 0) {
-      setMappings(prev => {
-        const existingByName = new Map(prev.map(m => [m.tallyLedgerName.toLowerCase().trim(), m]));
-        const now = new Date().toISOString();
+      const signature = importedLedgers.map(l => l.name).join('|');
+      if (syncedRef.current === signature) return;
+      syncedRef.current = signature;
 
-        const synced: TallyAccountMapping[] = importedLedgers.map(l => {
-          const clean = l.name.toLowerCase().trim();
-          const existing = existingByName.get(clean);
-          if (existing) return existing;
+      const now = new Date().toISOString();
+      const existingMappings = getStoredTallyAccountMappings();
+      const existingByName = new Map(existingMappings.map(m => [m.tallyLedgerName.toLowerCase().trim(), m]));
 
-          // Auto-find matching ERP account, budget head, fixed asset, or bank
-          const match = erpAccounts.find(
-            a => a.name.toLowerCase() === clean || (a.code && a.code.toLowerCase() === clean)
-          );
+      const synced: TallyAccountMapping[] = importedLedgers.map(l => {
+        const clean = l.name.toLowerCase().trim();
+        const existing = existingByName.get(clean);
+        if (existing) return existing;
 
-          return {
-            id: `tmap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            tallyLedgerName: l.name,
-            tallyGroup: l.group || 'General Ledger',
-            erpAccountId: match?.id || `acc-${clean.replace(/[^a-z0-9]/g, '-')}`,
-            erpAccountName: match?.name || l.name,
-            erpAccountCode: match?.code || '',
-            erpBudgetHeadName: match?.name || l.name,
-            confidence: match ? 1.0 : 0.9,
-            matchType: match ? 'exact' : 'normalized',
-            status: 'approved',
-            branchId: branches[0]?.id ?? 'main',
-            financialYear: selectedFinancialYear || 'ALL',
-            createdAt: now,
-            updatedAt: now,
-          };
-        });
+        // Auto-find matching ERP account, budget head, fixed asset, or bank
+        const match = erpAccounts.find(
+          a => a.name.toLowerCase() === clean || (a.code && a.code.toLowerCase() === clean)
+        );
 
-        saveTallyAccountMappings(synced);
-        onMappingComplete?.(synced);
-        return synced;
+        return {
+          id: `tmap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tallyLedgerName: l.name,
+          tallyGroup: l.group || 'General Ledger',
+          erpAccountId: match?.id || `acc-${clean.replace(/[^a-z0-9]/g, '-')}`,
+          erpAccountName: match?.name || l.name,
+          erpAccountCode: match?.code || '',
+          erpBudgetHeadName: match?.name || l.name,
+          confidence: match ? 1.0 : 0.9,
+          matchType: match ? 'exact' : 'normalized',
+          status: 'approved',
+          branchId: branches[0]?.id ?? 'main',
+          financialYear: selectedFinancialYear || 'ALL',
+          createdAt: now,
+          updatedAt: now,
+        };
       });
+
+      saveTallyAccountMappings(synced);
+      setMappings(synced);
+      onMappingComplete?.(synced);
     } else {
       const stored = getStoredTallyAccountMappings();
       setMappings(stored);

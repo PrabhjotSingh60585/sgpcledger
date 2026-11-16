@@ -1990,33 +1990,6 @@ ${bodyData}
                       ? importedLedgers
                       : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
                   }
-                  onMappingComplete={(mappings) => {
-                    const idMap = new Map<string, TallyAccountMapping>();
-                    mappings.forEach(m => {
-                      if (m.tallyLedgerName && m.status !== 'rejected') {
-                        const clean = m.tallyLedgerName.trim().toLowerCase();
-                        idMap.set(clean, m);
-                        idMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
-                      }
-                    });
-
-                    setMappedLedgers(prev => (prev.length > 0 ? prev : rawLedgers).map(l => {
-                      const clean = l.tallyName.trim().toLowerCase();
-                      const match = idMap.get(clean) || idMap.get(clean.replace(/[^a-z0-9]/g, ''));
-                      if (match && match.erpAccountId) {
-                        return {
-                          ...l,
-                          mappedAccountId: match.erpAccountId,
-                          mappedAccountName: match.erpAccountName,
-                          mappedAccountCode: match.erpAccountCode || l.mappedAccountCode,
-                          confidence: Math.round((match.confidence || 1) * 100),
-                          matchType: (match.matchType === 'exact' ? 'exact' : 'manual') as any,
-                          isNewAccountProposed: false,
-                        };
-                      }
-                      return l;
-                    }));
-                  }}
                 />
               </div>
 
