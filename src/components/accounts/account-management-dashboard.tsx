@@ -121,7 +121,7 @@ export function AccountManagementDashboard({
   const isBranchScopedUser = currentUserRole === 'branch' || (!['superadmin', 'admin', 'principal', 'executive'].includes(currentUserRole || '') && Boolean(currentUserProfile?.branchId || currentBranchId));
   const userEnforcedBranchId = currentUserProfile?.branchId || currentBranchId || selectedUserIdForAdmin || 'ALL';
   const effectiveScopedBranchId = isBranchScopedUser ? (userEnforcedBranchId !== 'ALL' ? userEnforcedBranchId : (branches[0]?.id || 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2')) : (selectedUserIdForAdmin || currentBranchId || 'ALL');
-  
+
   const [selectedBranchId, setSelectedBranchId] = useState<string>(effectiveScopedBranchId);
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const tallyErpMappings = useTallyErpMappings();
@@ -132,7 +132,7 @@ export function AccountManagementDashboard({
       try {
         const saved = localStorage.getItem('sgpc_ledger_data_source_mode');
         if (saved === 'ALL' || saved === 'TALLY_ONLY' || saved === 'ERP_ONLY') return saved;
-      } catch {}
+      } catch { }
     }
     return 'ERP_ONLY';
   });
@@ -142,7 +142,7 @@ export function AccountManagementDashboard({
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('sgpc_ledger_data_source_mode', mode);
-      } catch {}
+      } catch { }
     }
   };
 
@@ -379,8 +379,8 @@ export function AccountManagementDashboard({
     const netSurplus = rawLedgerSurplus >= 0
       ? rawLedgerSurplus
       : (bankAndCashBalance > totalExpenditure
-          ? Math.max(0, bankAndCashBalance - totalExpenditure)
-          : rawLedgerSurplus);
+        ? Math.max(0, bankAndCashBalance - totalExpenditure)
+        : rawLedgerSurplus);
 
     // E. Real Pending Approvals
     const pendingExpenses = (expenses || []).filter(
@@ -731,8 +731,8 @@ export function AccountManagementDashboard({
                 </Badge>
               </div>
             ) : (
-              <Select 
-                value={selectedBranchId} 
+              <Select
+                value={selectedBranchId}
                 onValueChange={(val) => {
                   setSelectedBranchId(val);
                   if (setSelectedUserIdForAdmin) {
@@ -804,11 +804,10 @@ export function AccountManagementDashboard({
             <button
               type="button"
               onClick={() => handleSetDataSourceFilter('ERP_ONLY')}
-              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                dataSourceFilter === 'ERP_ONLY'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
-              }`}
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${dataSourceFilter === 'ERP_ONLY'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
+                }`}
               title="Show only SGPC Ledger native ERP modules (Fees, Expenses, Salaries, Bills, POs)"
             >
               <span>ERP Data</span>
@@ -820,11 +819,10 @@ export function AccountManagementDashboard({
                 handleSetDataSourceFilter('TALLY_ONLY');
                 setIsTallyFetchedExplicitly(true);
               }}
-              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                dataSourceFilter === 'TALLY_ONLY'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
-              }`}
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${dataSourceFilter === 'TALLY_ONLY'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
+                }`}
               title="Show imported Tally vouchers and day book records"
             >
               <span>Tally Data</span>
@@ -833,11 +831,10 @@ export function AccountManagementDashboard({
             <button
               type="button"
               onClick={() => handleSetDataSourceFilter('ALL')}
-              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                dataSourceFilter === 'ALL'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
-              }`}
+              className={`h-7 px-3 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${dataSourceFilter === 'ALL'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/60'
+                }`}
               title="Consolidated Tally & ERP with deduplicated reconciliation sync"
             >
               <span>Both (Reconciled)</span>
@@ -1242,9 +1239,8 @@ export function AccountManagementDashboard({
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                       <div
-                        className={`h-2.5 rounded-full transition-all duration-500 ${
-                          b.percentage > 85 ? 'bg-amber-500' : 'bg-blue-600'
-                        }`}
+                        className={`h-2.5 rounded-full transition-all duration-500 ${b.percentage > 85 ? 'bg-amber-500' : 'bg-blue-600'
+                          }`}
                         style={{ width: `${b.percentage}%` }}
                       />
                     </div>
@@ -1307,22 +1303,20 @@ export function AccountManagementDashboard({
                         </td>
                         <td className="py-2.5 px-4 text-center whitespace-nowrap">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black ${
-                              tx.type === 'Income' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
-                            }`}
+                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black ${tx.type === 'Income' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
+                              }`}
                           >
                             {tx.type}
                           </span>
                         </td>
                         <td className="py-2.5 px-4 text-center whitespace-nowrap">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black ${
-                              tx.status === 'Posted'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : tx.status === 'Approved'
+                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black ${tx.status === 'Posted'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : tx.status === 'Approved'
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-amber-100 text-amber-800'
-                            }`}
+                              }`}
                           >
                             {tx.status}
                           </span>

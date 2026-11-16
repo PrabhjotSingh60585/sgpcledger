@@ -171,20 +171,25 @@ export function AcademicCommandCentre() {
 
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
-        <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-auto w-max min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
-                          {[
+        <div className="w-full">
+          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-2 backdrop-blur-md shadow-sm">
+            {[
               { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
               { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
               { value: 'classes', label: 'Classes & Sections', icon: Layers, color: 'blue' },
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
-              { value: 'studio', label: 'Timetable & Workload Studio', icon: CalendarDays, color: 'amber' },
+              { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
               { value: 'teacher-availability', label: 'Teacher Availability', icon: Clock, color: 'rose' },
               { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, color: 'cyan' },
               { value: 'workload-reports', label: 'Workload Reports', icon: Target, color: 'orange' },
             ].map(tab => (
-              <TabsTrigger key={tab.value} value={tab.value} className={`flex shrink-0 items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:shadow-sm ${tab.color === 'indigo' ? 'data-[state=active]:bg-indigo-600 data-[state=active]:text-white' : tab.color === 'emerald' ? 'data-[state=active]:bg-emerald-600 data-[state=active]:text-white' : tab.color === 'blue' ? 'data-[state=active]:bg-blue-600 data-[state=active]:text-white' : tab.color === 'violet' ? 'data-[state=active]:bg-violet-600 data-[state=active]:text-white' : tab.color === 'amber' ? 'data-[state=active]:bg-amber-600 data-[state=active]:text-white' : tab.color === 'rose' ? 'data-[state=active]:bg-rose-600 data-[state=active]:text-white' : tab.color === 'cyan' ? 'data-[state=active]:bg-cyan-600 data-[state=active]:text-white' : tab.color === 'orange' ? 'data-[state=active]:bg-orange-600 data-[state=active]:text-white' : 'data-[state=active]:bg-slate-800 data-[state=active]:text-white'}`}>
-                <tab.icon className="h-3.5 w-3.5" /><span>{tab.label}</span>
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className={`flex items-center justify-center gap-1.5 h-11 px-2.5 rounded-xl text-xs font-black transition-all data-[state=active]:shadow-md truncate ${tab.color === 'indigo' ? 'data-[state=active]:bg-indigo-600 data-[state=active]:text-white' : tab.color === 'emerald' ? 'data-[state=active]:bg-emerald-600 data-[state=active]:text-white' : tab.color === 'blue' ? 'data-[state=active]:bg-blue-600 data-[state=active]:text-white' : tab.color === 'violet' ? 'data-[state=active]:bg-violet-600 data-[state=active]:text-white' : tab.color === 'amber' ? 'data-[state=active]:bg-amber-600 data-[state=active]:text-white' : tab.color === 'rose' ? 'data-[state=active]:bg-rose-600 data-[state=active]:text-white' : tab.color === 'cyan' ? 'data-[state=active]:bg-cyan-600 data-[state=active]:text-white' : tab.color === 'orange' ? 'data-[state=active]:bg-orange-600 data-[state=active]:text-white' : 'data-[state=active]:bg-slate-800 data-[state=active]:text-white'}`}
+              >
+                <tab.icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tab.label}</span>
               </TabsTrigger>
             ))}
           </TabsList>

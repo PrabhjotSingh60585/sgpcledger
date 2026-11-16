@@ -621,51 +621,153 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
       </header>
 
       {/* ================================================================
-          2. SLEEK TAB NAVIGATION BAR
+          2. CATEGORIZED BROAD TABS & SUB-TABS NAVIGATION
          ================================================================ */}
-      <nav className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        {(
-          [
-            { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-            { key: 'inward_mail', label: 'Inward (Mail)', icon: Mail, count: inwardMailCount },
-            { key: 'inward_register', label: 'Inward Register', icon: BookOpenCheck, count: filteredInwardRegister.length },
-            { key: 'outward_mail', label: 'Outward (Sent)', icon: Send, count: outwardMailCount },
-            { key: 'outward_register', label: 'Outward Register', icon: BookOpenCheck, count: filteredOutwardRegister.length },
-            { key: 'permissions_duties', label: 'Permissions & Duties', icon: FileCheck2, count: totalActionableOrders },
-            { key: 'surveys', label: 'Google Forms', icon: ClipboardList },
-            { key: 'feedback', label: 'Feedback', icon: MessageSquareWarning },
-            { key: 'sms_broadcast', label: 'SMS, Email & Broadcasts', icon: MessageSquareText },
-            { key: 'email_attachments', label: 'Drive Storage Desk', icon: HardDrive },
-            { key: 'reports', label: 'Reports Hub', icon: BarChart3 },
-          ] as const
-        ).map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => handleTabChange(t.key)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                active
-                  ? 'bg-[#0f172a] text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
-              {'count' in t && t.count !== undefined && t.count > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                    active ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {t.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {(() => {
+        interface PrimaryGroup {
+          id: string;
+          label: string;
+          icon: any;
+          badge?: number;
+          subTabs: Array<{
+            key: CommunicationTab;
+            label: string;
+            icon: any;
+            count?: number;
+          }>;
+        }
+
+        const PRIMARY_GROUPS: PrimaryGroup[] = [
+          {
+            id: 'overview',
+            label: 'Overview & Analytics',
+            icon: LayoutDashboard,
+            subTabs: [
+              { key: 'dashboard', label: 'Command Dashboard', icon: LayoutDashboard },
+              { key: 'reports', label: 'Reports & Audit Hub', icon: BarChart3 },
+            ],
+          },
+          {
+            id: 'inward',
+            label: 'Inward DAK & Mail',
+            icon: Mail,
+            badge: inwardMailCount > 0 ? inwardMailCount : undefined,
+            subTabs: [
+              { key: 'inward_mail', label: 'Inward (Official Mail)', icon: Mail, count: inwardMailCount },
+              { key: 'inward_register', label: 'Inward Postal Register', icon: BookOpenCheck, count: filteredInwardRegister.length },
+            ],
+          },
+          {
+            id: 'outward',
+            label: 'Outward DAK & Dispatch',
+            icon: Send,
+            badge: outwardMailCount > 0 ? outwardMailCount : undefined,
+            subTabs: [
+              { key: 'outward_mail', label: 'Outward (Sent Mail)', icon: Send, count: outwardMailCount },
+              { key: 'outward_register', label: 'Outward Dispatch Register', icon: BookOpenCheck, count: filteredOutwardRegister.length },
+            ],
+          },
+          {
+            id: 'governance',
+            label: 'Orders & Directives',
+            icon: FileCheck2,
+            badge: totalActionableOrders > 0 ? totalActionableOrders : undefined,
+            subTabs: [
+              { key: 'permissions_duties', label: 'Permissions & Duties', icon: FileCheck2, count: totalActionableOrders },
+              { key: 'feedback', label: 'Feedback & Grievances', icon: MessageSquareWarning },
+              { key: 'surveys', label: 'Google Forms', icon: ClipboardList },
+            ],
+          },
+          {
+            id: 'channels',
+            label: 'Broadcasts & Cloud Storage',
+            icon: MessageSquareText,
+            subTabs: [
+              { key: 'sms_broadcast', label: 'SMS & WhatsApp Broadcasts', icon: MessageSquareText },
+              { key: 'email_attachments', label: 'Drive Storage Desk', icon: HardDrive },
+            ],
+          },
+        ];
+
+        const currentGroup = PRIMARY_GROUPS.find((g) =>
+          g.subTabs.some((st) => st.key === activeTab)
+        ) || PRIMARY_GROUPS[0];
+
+        return (
+          <div className="space-y-2">
+            {/* Main Broad Tab Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 shadow-xs">
+              {PRIMARY_GROUPS.map((g) => {
+                const GroupIcon = g.icon;
+                const isGroupActive = g.id === currentGroup.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      if (!isGroupActive) {
+                        handleTabChange(g.subTabs[0].key);
+                      }
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-xl py-3 px-3 text-xs font-black uppercase tracking-wider transition-all duration-200 ${
+                      isGroupActive
+                        ? 'bg-slate-900 text-white shadow-md scale-[1.02]'
+                        : 'bg-white dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:text-slate-900 border border-slate-200/60'
+                    }`}
+                  >
+                    <GroupIcon className={`h-4 w-4 shrink-0 ${isGroupActive ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">{g.label}</span>
+                    {g.badge !== undefined && g.badge > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black shrink-0 ${
+                          isGroupActive ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-800'
+                        }`}
+                      >
+                        {g.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sub-tabs Row under Active Broad Tab */}
+            <nav className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-2.5">
+                {currentGroup.label}:
+              </span>
+              {currentGroup.subTabs.map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => handleTabChange(t.key)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{t.label}</span>
+                    {'count' in t && t.count !== undefined && t.count > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          active ? 'bg-white text-indigo-950' : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {t.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        );
+      })()}
 
       {/* ================================================================
           3. TAB CONTENTS

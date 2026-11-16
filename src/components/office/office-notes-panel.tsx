@@ -33,7 +33,9 @@ export function OfficeNotesPanel() {
   const db = useFirestore();
   const { currentUser, currentUserProfile, currentUserRole } = useData();
   const isSecretary = currentUserRole === 'executive' || currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'assistant_director';
-  const isHeadOffice = currentUserProfile?.role === 'head_office';
+  const isAdmin = currentUserRole === 'admin' || currentUserProfile?.role === 'admin' || currentUserRole === 'superadmin' || currentUserProfile?.role === 'superadmin';
+  const isHeadOffice = currentUserProfile?.role === 'head_office' || isAdmin;
+  const canCreate = isHeadOffice || isAdmin || currentUserRole === 'branch' || currentUserProfile?.role === 'branch';
   const [notes, setNotes] = React.useState<OfficeNote[]>([]);
   const [subject, setSubject] = React.useState('');
   const [body, setBody] = React.useState('');
@@ -45,7 +47,7 @@ export function OfficeNotesPanel() {
 
   React.useEffect(() => {
     if (!db || !currentUser?.uid) return;
-    const notesQuery = isSecretary
+    const notesQuery = isSecretary || isAdmin
       ? query(collection(db, 'office_notes'), orderBy('createdAt', 'desc'))
       : query(collection(db, 'office_notes'), where('createdBy', '==', currentUser.uid));
     const unsubscribe = onSnapshot(notesQuery, snapshot => {
@@ -116,7 +118,7 @@ export function OfficeNotesPanel() {
   const visibleNotes = isSecretary ? pending : notes;
 
   return <div className="space-y-6">
-    {isHeadOffice && <Card className="rounded-2xl border-violet-500/20">
+    {canCreate && <Card className="rounded-2xl border-violet-500/20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Create Office Note</CardTitle>
         <CardDescription>Prepare an official note. Save it as a draft or move it to Secretary Education for approval.</CardDescription>

@@ -165,8 +165,11 @@ export async function POST(req: NextRequest) {
       const ownBranchId = String(principal.branchId || principal.profile.branchId || principal.profile.branchCode || '').trim();
       if (!ownBranchId || (requestedBranchId && requestedBranchId.toLowerCase() !== ownBranchId.toLowerCase())) return NextResponse.json({ success: false, error: 'You can only access your own branch Tally connection.' }, { status: 403 });
     } else if (!requestedBranchId) return NextResponse.json({ success: false, error: 'Select a branch before using the Tally gateway.' }, { status: 400 });
-    const permittedPort = Number(process.env.TALLY_PORT || 9000);
-    if (parsedPort !== permittedPort) return NextResponse.json({ success: false, error: 'The requested Tally port is not permitted.' }, { status: 403 });
+    // Allow standard ports commonly used by Tally (9000 by default, 9001-9005, or custom port specified in env)
+    const envPermittedPort = Number(process.env.TALLY_PORT || 0);
+    const standardTallyPorts = [9000, 9001, 9002, 9003, 9004, 9005, 9080, 8080];
+    const isPortAllowed = (envPermittedPort && parsedPort === envPermittedPort) || standardTallyPorts.includes(parsedPort) || (parsedPort >= 9000 && parsedPort <= 9050);
+    if (!isPortAllowed) return NextResponse.json({ success: false, error: `The requested Tally port ${parsedPort} is not in the permitted range (9000-9050).` }, { status: 403 });
     if (!['ping', 'fetch_all', 'fetch_masters', 'fetch_vouchers', 'query', 'push'].includes(String(action))) return NextResponse.json({ success: false, error: 'Unsupported Tally gateway action.' }, { status: 400 });
 
     // Phase 1 SSRF & Host Whitelist Protection

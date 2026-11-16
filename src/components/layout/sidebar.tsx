@@ -887,6 +887,22 @@ export function AppSidebar() {
           ]
         },
         {
+          href: '/dashboard/surveys',
+          label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms',
+          icon: ClipboardList,
+          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          roles: ['admin', 'branch'],
+          featureId: 'communication',
+        },
+        {
+          href: '/dashboard/feedback',
+          label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances',
+          icon: MessageSquare,
+          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
+          roles: ['admin', 'branch'],
+          featureId: 'communication',
+        },
+        {
           href: '/dashboard/tasks-notes',
           label: isPunjabi ? 'ਕਾਰਜ ਅਤੇ ਦਫ਼ਤਰੀ ਨੋਟ' : 'Tasks & Office Notes',
           icon: ClipboardCheck,
@@ -944,7 +960,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ ਅਤੇ ਸਟਾਫ਼' : 'HUMAN RESOURCES & STAFF',
       items: itemsFor([
         '/dashboard/attendance', '/dashboard/salary?tab=pending-salary', '/dashboard/reports/salary-audit', '/dashboard/staff-documents',
-        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication', '/dashboard/tasks-notes',
+        '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication', '/dashboard/surveys', '/dashboard/feedback', '/dashboard/tasks-notes',
       ]),
     },
     {

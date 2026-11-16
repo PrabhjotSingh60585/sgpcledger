@@ -111,13 +111,14 @@ export default function TallyIntegrationPage() {
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   const { toast } = useToast();
-  const { currentUser, currentUserProfile, currentBranchId, parties, employees, bankDetails } = useData();
+  const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, parties, employees, bankDetails } = useData();
 
   // Root Navigation Tab
   const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export' | 'account_identity'>('import');
 
   // Imported Tally Ledgers for Account Identity Centre
   const [importedLedgers, setImportedLedgers] = useState<Array<{ name: string; group?: string }>>([]);
+  const [step3SubTab, setStep3SubTab] = useState<'intelligent' | 'basic_linker'>('intelligent');
 
   // =========================================================================
   // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
@@ -757,10 +758,7 @@ export default function TallyIntegrationPage() {
     if (!currentUser) {
       throw new Error('Authentication required. Please sign in again.');
     }
-    const branchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
-    if (!branchId) {
-      throw new Error('No branch selected. Select a branch before using the Tally gateway.');
-    }
+    const branchId = String(selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'main_branch').trim();
     const token = await currentUser.getIdToken(true);
     const res = await fetch('/api/tally', {
       method: 'POST',
@@ -1930,37 +1928,78 @@ ${bodyData}
              ------------------------------------------------------------- */}
           {importStep === 3 && (
             <div className="space-y-6 animate-in fade-in duration-300">
-              {/* Guidance & Bulk Actions */}
-              <Card className="rounded-3xl border-slate-200 shadow-sm p-6 bg-gradient-to-r from-orange-50/50 via-white to-amber-50/50">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-base font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
-                      <Layers className="h-5 w-5 text-orange-600" />
-                      Intelligent Chart of Accounts Mapping Engine
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
-                      Every Tally ledger must map cleanly to an SGPC Chart of Accounts Head. Exact matches (100%) and normalized matches (90%) are mapped automatically. You can manually adjust any mapping or create missing heads.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Button
-                      onClick={handleProposeAllUnmapped}
-                      variant="outline"
-                      className="h-10 px-4 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-800 hover:bg-orange-50 shadow-sm"
-                    >
-                      Auto-Create Unmapped as New Heads
-                    </Button>
-                    <Button
-                      onClick={handleProposeAllAsNewTallyHeads}
-                      className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-purple-700 hover:bg-purple-600 text-white shadow-sm flex items-center gap-1.5"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Import Fresh: Set All Tally Ledgers as Heads & Replace Defaults
-                    </Button>
-                  </div>
+              {/* Step 3 Sub-tabs: Intelligent Auto-Mapper vs Basic Ledger Linker */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={step3SubTab === 'intelligent' ? 'default' : 'outline'}
+                    onClick={() => setStep3SubTab('intelligent')}
+                    className={`rounded-xl text-xs font-black uppercase h-9 px-4 ${step3SubTab === 'intelligent' ? 'bg-orange-600 hover:bg-orange-500 text-white shadow-xs' : 'text-slate-700'}`}
+                  >
+                    <Layers className="h-3.5 w-3.5 mr-1.5" />
+                    Intelligent Auto-Mapping Engine
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={step3SubTab === 'basic_linker' ? 'default' : 'outline'}
+                    onClick={() => setStep3SubTab('basic_linker')}
+                    className={`rounded-xl text-xs font-black uppercase h-9 px-4 ${step3SubTab === 'basic_linker' ? 'bg-orange-600 hover:bg-orange-500 text-white shadow-xs' : 'text-slate-700'}`}
+                  >
+                    <GitMerge className="h-3.5 w-3.5 mr-1.5" />
+                    Basic 1:1 Ledger Linker & Excel Importer
+                  </Button>
                 </div>
-              </Card>
+                <Badge variant="outline" className="text-[11px] font-bold text-slate-600 py-1 px-3">
+                  {rawLedgers.length > 0 ? `${rawLedgers.length} Tally Ledgers in Batch` : `${existingAccounts.length} SGPC Master Heads`}
+                </Badge>
+              </div>
+
+              {step3SubTab === 'basic_linker' ? (
+                <div className="space-y-6 animate-in fade-in duration-200">
+                  <TallyAccountIdentityCentre
+                    importedLedgers={
+                      importedLedgers.length > 0
+                        ? importedLedgers
+                        : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
+                    }
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* Guidance & Bulk Actions */}
+                  <Card className="rounded-3xl border-slate-200 shadow-sm p-6 bg-gradient-to-r from-orange-50/50 via-white to-amber-50/50">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
+                          <Layers className="h-5 w-5 text-orange-600" />
+                          Intelligent Chart of Accounts Mapping Engine
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+                          Every Tally ledger must map cleanly to an SGPC Chart of Accounts Head. Exact matches (100%) and normalized matches (90%) are mapped automatically. You can manually adjust any mapping or create missing heads.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Button
+                          onClick={handleProposeAllUnmapped}
+                          variant="outline"
+                          className="h-10 px-4 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-800 hover:bg-orange-50 shadow-sm"
+                        >
+                          Auto-Create Unmapped as New Heads
+                        </Button>
+                        <Button
+                          onClick={handleProposeAllAsNewTallyHeads}
+                          className="h-10 px-4 rounded-xl font-black text-xs uppercase bg-purple-700 hover:bg-purple-600 text-white shadow-sm flex items-center gap-1.5"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Import Fresh: Set All Tally Ledgers as Heads & Replace Defaults
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
 
               {replaceDefaultChartOfAccounts && (
                 <div className="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 text-purple-900 rounded-3xl text-xs font-semibold shadow-xs">
@@ -2105,6 +2144,8 @@ ${bodyData}
                   </div>
                 </CardContent>
               </Card>
+                </>
+              )}
 
               {/* Navigation Controls */}
               <div className="flex items-center justify-between pt-2">
@@ -3048,7 +3089,7 @@ ${bodyData}
                     placeholder="127.0.0.1 or localhost"
                     className="h-10 rounded-xl font-mono font-bold text-xs"
                   />
-                  <div className="flex items-center gap-1.5 pt-1">
+                  <div className="flex items-center gap-1.5 pt-1 flex-wrap">
                     <span className="text-[9px] text-muted-foreground font-semibold">Presets:</span>
                     <button
                       type="button"
@@ -3056,7 +3097,7 @@ ${bodyData}
                       className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost === '127.0.0.1' ? 'bg-orange-600 text-white' : 'bg-slate-100'
                         }`}
                     >
-                      127.0.0.1
+                      127.0.0.1 (This PC)
                     </button>
                     <button
                       type="button"
@@ -3065,6 +3106,14 @@ ${bodyData}
                         }`}
                     >
                       localhost
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTallyHost('192.168.1.100')}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost.startsWith('192.168.') ? 'bg-orange-600 text-white' : 'bg-slate-100'
+                        }`}
+                    >
+                      LAN IP (192.168.x.x)
                     </button>
                   </div>
                 </div>
