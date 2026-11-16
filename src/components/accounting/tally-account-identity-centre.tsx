@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useData } from '@/context/data-context';
 import { getStoredAccounts } from '@/lib/accounts-store';
+import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-master-heads';
 import {
   GitMerge,
   Layers,
@@ -104,7 +105,25 @@ export function TallyAccountIdentityCentre({
   const [reconcFilter, setReconcFilter] = useState<'all' | 'matched' | 'unmatched'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const erpAccounts = useMemo(() => getStoredAccounts(), []);
+  const erpAccounts = useMemo(() => {
+    const stored = getStoredAccounts();
+    if (stored.length > 0) return stored;
+    // Map standard SGPC Official Master heads so target heads are always available
+    return SGPC_OFFICIAL_ACCOUNT_HEADS.map(h => ({
+      id: `acc-${h.headId}`,
+      code: h.headCode,
+      name: h.englishName,
+      punjabiName: h.punjabiName,
+      category: h.category === 'income' ? 'Income' as const : 'Expense' as const,
+      subCategory: h.subCategory || 'General',
+      currentBalance: 0,
+      openingBalance: 0,
+      balanceType: (h.category === 'income' ? 'Cr' : 'Dr') as 'Dr' | 'Cr',
+      isActive: true,
+      createdAt: '2026-04-01T00:00:00.000Z',
+      updatedAt: '2026-04-01T00:00:00.000Z',
+    }));
+  }, []);
 
   // Load stored mappings on mount
   useEffect(() => {
@@ -613,24 +632,38 @@ export function TallyAccountIdentityCentre({
                           <ArrowRight className="h-3.5 w-3.5 inline text-orange-500" />
                         </td>
                         <td className="p-3.5">
-                          <Select
-                            value={m.erpAccountId || m.erpAccountName}
-                            onValueChange={(val) => handleUpdateMapping(m.id, val)}
-                          >
-                            <SelectTrigger className="h-8 max-w-xs text-xs font-bold rounded-xl border-slate-200 bg-white dark:bg-slate-900">
-                              <SelectValue placeholder="Select SGPC Head" />
-                            </SelectTrigger>
-                            <SelectContent className="max-h-60">
-                              <SelectItem value={m.tallyLedgerName} className="text-xs font-bold text-orange-600">
-                                Exact 1:1: {m.tallyLedgerName}
-                              </SelectItem>
-                              {erpAccounts.map((acc) => (
-                                <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                                  {acc.name} {acc.code ? `(${acc.code})` : ''}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          {(() => {
+                            const matchedAcc = erpAccounts.find(
+                              (a) => a.id === m.erpAccountId || a.name.toLowerCase() === (m.erpAccountName || '').toLowerCase()
+                            );
+                            const currentValue = matchedAcc ? matchedAcc.id : (m.erpAccountId || m.erpAccountName);
+                            const displayLabel = matchedAcc
+                              ? `${matchedAcc.name}${matchedAcc.code ? ` (${matchedAcc.code})` : ''}`
+                              : (m.erpAccountName || m.tallyLedgerName);
+
+                            return (
+                              <Select
+                                value={currentValue}
+                                onValueChange={(val) => handleUpdateMapping(m.id, val)}
+                              >
+                                <SelectTrigger className="h-8 w-full max-w-sm text-xs font-bold rounded-xl border-slate-300 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-2xs">
+                                  <SelectValue placeholder="Select SGPC Head">
+                                    {displayLabel}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60">
+                                  <SelectItem value={m.tallyLedgerName} className="text-xs font-bold text-orange-600">
+                                    Exact 1:1: {m.tallyLedgerName}
+                                  </SelectItem>
+                                  {erpAccounts.map((acc) => (
+                                    <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                      {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            );
+                          })()}
                         </td>
                         <td className="p-3.5">
                           <span className="inline-flex items-center gap-1 text-[9px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 uppercase">

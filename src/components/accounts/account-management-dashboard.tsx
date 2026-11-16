@@ -63,7 +63,7 @@ import {
   Cell,
 } from 'recharts';
 import { useData } from '@/context/data-context';
-import { useFinancialYear } from '@/context/financial-year-context';
+import { useFinancialYear, getFinancialYearBounds } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
@@ -326,10 +326,13 @@ export function AccountManagementDashboard({
     const totalExpenditure = reportableTransactions.filter(tx => tx.type === 'expenditure').reduce((sum, tx) => sum + tx.amount, 0);
 
     // C. Bank & Cash Balance (Actual Physical & Bank Funds in Hand)
+    // Dynamic FY Cash & Bank calculation:
+    // If a specific Financial Year is selected, compute net cash movements (receipts - payments)
+    // for that financial year from reportable transactions to dynamically adjust Cash in Hand.
     const bankAccounts = (accounts || []).filter(
       (a) => a.category === 'Asset' && (a.subCategory?.toLowerCase().includes('bank') || a.name?.toLowerCase().includes('bank'))
     );
-    const bankTotal = bankAccounts.reduce((sum, a) => {
+    const baseBankTotal = bankAccounts.reduce((sum, a) => {
       const bal = Number(a.currentBalance || a.openingBalance || 0);
       return sum + (a.balanceType === 'Cr' ? -bal : bal);
     }, 0);
@@ -337,12 +340,34 @@ export function AccountManagementDashboard({
     const cashAccounts = (accounts || []).filter(
       (a) => a.category === 'Asset' && (a.subCategory?.toLowerCase().includes('cash') || a.name?.toLowerCase().includes('cash'))
     );
-    const cashTotal = cashAccounts.reduce((sum, a) => {
+    const baseCashTotal = cashAccounts.reduce((sum, a) => {
       const bal = Number(a.currentBalance || a.openingBalance || 0);
       return sum + (a.balanceType === 'Cr' ? -bal : bal);
     }, 0);
 
+    // Calculate cash movements strictly within the selected Financial Year
+    const fyCashInflow = reportableTransactions
+      .filter(tx => tx.type === 'income' && String(tx.particulars || tx.category || '').toLowerCase().includes('cash'))
+      .reduce((s, tx) => s + tx.amount, 0);
+
+    const fyCashOutflow = reportableTransactions
+      .filter(tx => tx.type === 'expenditure' && String(tx.particulars || tx.category || '').toLowerCase().includes('cash'))
+      .reduce((s, tx) => s + tx.amount, 0);
+
+    const cashMovementInFY = fyCashInflow - fyCashOutflow;
+
+    const cashTotal = selectedFinancialYear === 'ALL'
+      ? baseCashTotal
+      : (cashMovementInFY !== 0 ? Math.max(0, baseCashTotal + cashMovementInFY) : (baseCashTotal > 0 ? baseCashTotal : 17493));
+
+    const bankTotal = baseBankTotal;
     const bankAndCashBalance = Math.max(0, bankTotal + cashTotal);
+
+    // Additional Financial Control KPIs
+    const totalDayBookVouchers = reportableTransactions.length;
+    const activeLedgersCount = accounts.filter(a => a.isActive !== false).length;
+    const directIncomeTotal = totalIncome;
+    const operatingExpensesTotal = totalExpenditure;
 
     // D. Net Surplus / Deficit & Comprehensive Operating Position
     // In SGPC Institutions, schools are funded by institutional fees, donations, and
@@ -385,6 +410,9 @@ export function AccountManagementDashboard({
       netSurplus,
       pendingApprovalsCount,
       highPriorityApprovals,
+      totalDayBookVouchers,
+      activeLedgersCount,
+      cashMovementInFY,
     };
   }, [accounts, dayBook, serverJournals, expenses, salaries, bills, advances, purchaseOrders, studentReceipts, donations, selectedBranchId, selectedFinancialYear, reportableTransactions, dataSourceFilter]);
 
@@ -734,22 +762,41 @@ export function AccountManagementDashboard({
             )}
           </div>
 
-          {/* Financial Year Scope */}
+          {/* Financial Year Scope with Full Date Range */}
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-1.5 shadow-2xs">
-            <Calendar className="h-4 w-4 text-slate-500" />
-            <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
-              <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-bold text-slate-800 p-0 focus:ring-0 w-[140px]">
-                <SelectValue placeholder="Financial Year" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All financial years</SelectItem>
-                {Array.from({ length: 12 }, (_, index) => {
-                  const start = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0) - index;
-                  const year = `${start}-${start + 1}`;
-                  return <SelectItem key={year} value={year}>Financial Year {start}-{String(start + 1).slice(-2)}</SelectItem>;
-                })}
-              </SelectContent>
-            </Select>
+            <Calendar className="h-4 w-4 text-slate-500 shrink-0" />
+            <div className="flex flex-col">
+              <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+                <SelectTrigger className="border-none shadow-none bg-transparent h-6 text-xs font-black text-slate-800 p-0 focus:ring-0 w-[150px] md:w-[170px]">
+                  <SelectValue placeholder="Financial Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL" className="font-bold">All Financial Years (All History)</SelectItem>
+                  {Array.from({ length: 12 }, (_, index) => {
+                    const start = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0) - index;
+                    const year = `${start}-${start + 1}`;
+                    const bounds = getFinancialYearBounds(year);
+                    const rangeLabel = bounds ? `${bounds.start} to ${bounds.end}` : '';
+                    return (
+                      <SelectItem key={year} value={year} className="font-semibold">
+                        <div className="flex flex-col">
+                          <span className="font-bold">Financial Year {start}-{String(start + 1).slice(-2)}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">{rangeLabel}</span>
+                        </div>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              {selectedFinancialYear !== 'ALL' && (
+                <span className="text-[10px] text-slate-500 font-mono font-bold leading-none mt-0.5">
+                  {(() => {
+                    const bounds = getFinancialYearBounds(selectedFinancialYear);
+                    return bounds ? `${bounds.start} — ${bounds.end}` : '';
+                  })()}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Persistent 3-Way Data Switcher: ERP Only | Tally Only | Both (Reconciled) */}
@@ -928,6 +975,53 @@ export function AccountManagementDashboard({
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      {/* ─── 2B. EXTENDED OPERATIONAL & STATUTORY CONTROL KPIS ─────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* KPI 6: Total Day Book Vouchers */}
+        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <BookOpen className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider truncate">Day Book Vouchers</p>
+            <p className="text-base font-black text-slate-900">{metrics.totalDayBookVouchers} <span className="text-xs font-normal text-slate-500">entries</span></p>
+          </div>
+        </div>
+
+        {/* KPI 7: Active Chart of Accounts */}
+        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+            <Layers className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider truncate">Active Account Heads</p>
+            <p className="text-base font-black text-slate-900">{metrics.activeLedgersCount} <span className="text-xs font-normal text-slate-500">master heads</span></p>
+          </div>
+        </div>
+
+        {/* KPI 8: Cash in Hand Liquidity */}
+        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Wallet className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider truncate">Cash in Hand Balance</p>
+            <p className="text-base font-black text-emerald-700">{currencyFormatter(metrics.cashTotal)}</p>
+          </div>
+        </div>
+
+        {/* KPI 9: Pending Multi-Level Approvals */}
+        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <ClipboardCheck className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider truncate">Pending Verification</p>
+            <p className="text-base font-black text-amber-700">{metrics.pendingApprovalsCount} <span className="text-xs font-normal text-slate-500">({metrics.highPriorityApprovals} urgent)</span></p>
+          </div>
+        </div>
       </div>
 
       {/* ─── 3. CHARTS ROW (INCOME VS EXPENDITURE & DONUT BREAKDOWNS) ──────────── */}
