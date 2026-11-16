@@ -881,24 +881,10 @@ export function AppSidebar() {
             { href: '/dashboard/communication?tab=messages', label: isPunjabi ? 'SMS ਅਤੇ ਪ੍ਰਸਾਰਣ ਸੁਨੇਹੇ' : 'SMS & WhatsApp Messaging' },
             { href: '/dashboard/communication?tab=permissions_duties', label: isPunjabi ? 'ਪਰਮਿਸ਼ਨ ਆਦੇਸ਼ ਤੇ ਡਿਊਟੀਆਂ' : 'Permissions & Duty Orders' },
             { href: '/dashboard/communication?tab=dispatch', label: isPunjabi ? 'ਡਾਕ ਤੇ ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'DAK & Dispatch Register' },
+            { href: '/dashboard/communication?tab=surveys', label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms' },
+            { href: '/dashboard/communication?tab=feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances' },
             { href: '/dashboard/communication?tab=email_integration', label: isPunjabi ? 'ਈਮੇਲ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਕੰਟਰੋਲ ਸੈਂਟਰ' : 'Gmail Integration' },
           ]
-        },
-        {
-          href: '/dashboard/surveys',
-          label: isPunjabi ? 'ਗੂਗਲ ਫਾਰਮ' : 'Google Forms',
-          icon: ClipboardList,
-          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
-          roles: ['admin', 'branch'],
-          featureId: 'communication',
-        },
-        {
-          href: '/dashboard/feedback',
-          label: isPunjabi ? 'ਫੀਡਬੈਕ ਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'Feedback & Grievances',
-          icon: MessageSquare,
-          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
-          roles: ['admin', 'branch'],
-          featureId: 'communication',
         },
         {
           href: '/dashboard/tasks-notes',

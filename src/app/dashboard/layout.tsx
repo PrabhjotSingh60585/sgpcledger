@@ -562,6 +562,17 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   )
 }
 
+function AppFinancialYearBridge({ children }: { children: React.ReactNode }) {
+  const { currentUserProfile } = useData();
+  const profileYear = currentUserProfile?.defaultFinancialYear || null;
+
+  return (
+    <FinancialYearProvider initialFinancialYear={profileYear}>
+      {children}
+    </FinancialYearProvider>
+  );
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode; }) {
   const { user, loading } = useUser();
   const router = useRouter();
@@ -613,13 +624,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="h-svh w-full bg-background">
         <DataProvider user={activeUser}>
-          <FinancialYearProvider>
+          <AppFinancialYearBridge>
             <LanguageProvider>
                 <ImmersiveModeProvider>
                     <DashboardContent>{children}</DashboardContent>
                 </ImmersiveModeProvider>
             </LanguageProvider>
-          </FinancialYearProvider>
+          </AppFinancialYearBridge>
         </DataProvider>
     </div>
   );

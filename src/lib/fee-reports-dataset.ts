@@ -11,7 +11,6 @@ import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePositi
 import { buildFeeTotalsById, isFeeMoneyColumn } from '@/lib/fee-report-totals';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
-  'sgpc-comparative-2025-26': 'fee_monthly_collection',
   'sgpc-session-2024-25': 'fee_collection',
   'classwise-summary': 'fee_class_collection',
   'student-register': 'fee_collection',
@@ -20,7 +19,6 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'discount-register': 'fee_discounts',
   'cheque-list': 'fee_receipts',
   'transport-audit': 'fee_collection',
-  'previous-dues': 'fee_outstanding',
   'receipt-report': 'fee_receipts',
   'monthly-collection': 'fee_monthly_collection',
   'fee-activity': 'fee_collection',
@@ -33,7 +31,6 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
 };
 
 export type FeeReportCategory =
-  | 'sgpc-comparative-2025-26'
   | 'sgpc-session-2024-25'
   | 'classwise-summary'
   | 'student-register'
@@ -42,7 +39,6 @@ export type FeeReportCategory =
   | 'discount-register'
   | 'cheque-list'
   | 'transport-audit'
-  | 'previous-dues'
   | 'fee-activity'
   | 'receipt-report'
   | 'monthly-collection'
@@ -64,15 +60,6 @@ export interface FeeReportMetadata {
 }
 
 export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
-  {
-    id: 'sgpc-comparative-2025-26',
-    title: 'Overall Fee Report',
-    shortTitle: 'Overall Report',
-    sourceFile: 'Live Fee Hub · Overall Summary',
-    description: 'Overall fee demand, collections, outstanding balances and recovery calculated from active Fee Hub records.',
-    badge: 'Overall Report',
-    accentColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
-  },
   {
     id: 'classwise-summary',
     title: 'Class-Wise Fee Summary & Recovery Matrix',
@@ -162,15 +149,6 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Fee modification events, when an audit-event source is available in connected Fee Hub data.',
     badge: 'Security Trail',
     accentColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
-  },
-  {
-    id: 'previous-dues',
-    title: 'Previous Years Fee Dues & Arrears Ledger',
-    shortTitle: 'Previous Dues',
-    sourceFile: 'Previous_Year_Dues_Summary.xls',
-    description: 'Multi-year student arrears matrix showing breakdown across 2026-2027, 2025-2026, and 2024-2025 sessions.',
-    badge: 'Arrears Matrix',
-    accentColor: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
   },
   {
     id: 'reverse-fee',
@@ -382,7 +360,6 @@ export function generateLiveDatabaseReport(
     .sort((a, b) => new Date(b.transactionDate || b.receivedOn || 0).getTime() - new Date(a.transactionDate || a.receivedOn || 0).getTime());
 
   switch (reportId) {
-    case 'sgpc-comparative-2025-26':
     case 'classwise-summary': {
       headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
       if (classList.length > 0) {
@@ -456,15 +433,27 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'paid-unpaid': {
-      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Contact', 'Fee Demand', 'Paid Amount', 'Dues Balance', 'Status'];
+      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Contact', 'Fee Demand', 'Paid Amount', 'Dues Balance', 'Status', 'Delve / Eligibility'];
       rows = studentList.map((student, index) => {
         const demand = getStudentDemand(student);
         const paid = getStudentPaid(student);
         const balance = Math.max(0, demand - paid);
         const status = demand <= 0 ? 'NO FEE SETUP' : paid >= demand ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        const eligibility = balance <= 0 ? 'ELIGIBLE (CLEARED)' : 'UNPAID - SUBMIT NOTICE / DELVE';
         totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-        return [index + 1, student.admissionNo || '—', student.name, student.fatherName || '—',
-        getClassLabel(student), student.phoneNumber || '—', demand, paid, balance, status];
+        return [
+          index + 1,
+          student.admissionNo || '—',
+          student.name,
+          student.fatherName || '—',
+          getClassLabel(student),
+          student.phoneNumber || '—',
+          demand,
+          paid,
+          balance,
+          status,
+          eligibility
+        ];
       });
       break;
     }
@@ -570,44 +559,6 @@ export function generateLiveDatabaseReport(
         return [index + 1, receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—', receipt.receiptNo || '—', receipt.studentId, receipt.mode || '—', amount];
       });
       totalDemand = totalCollected;
-      break;
-    }
-    case 'previous-dues': {
-      headers = [
-        'Sr. No.',
-        'Name',
-        'Class',
-        'Section',
-        'Mob. No.',
-        '2026-2027 (₹)',
-        '2025-2026 (₹)',
-        '2024-2025 (₹)',
-        'Total Pending (₹)'
-      ];
-      rows = studentList.map((student, index) => {
-        const demand = getStudentDemand(student);
-        const paid = getStudentPaid(student);
-        const currentBalance = Math.max(0, demand - paid);
-        const prevBal1 = Number((student as any).previousBalance) || Number((student as any).lastYearDue) || 0;
-        const prevBal2 = Number((student as any).priorYearDue) || 0;
-        const totalPending = currentBalance + prevBal1 + prevBal2;
-
-        totalDemand += demand + prevBal1 + prevBal2;
-        totalCollected += paid;
-        totalOutstanding += totalPending;
-
-        return [
-          index + 1,
-          student.name || '—',
-          getStudentClass(student),
-          student.section || '—',
-          student.phoneNumber || '—',
-          currentBalance,
-          prevBal1,
-          prevBal2,
-          totalPending
-        ];
-      });
       break;
     }
     case 'discount-register': {
@@ -837,7 +788,7 @@ export function generateLiveDatabaseReport(
 
         classStudents.forEach(student => {
           const summary = getSummary(student);
-          const demand = summary.netPayable > 0 ? summary.netPayable : getStudentDemand(student);
+          const demand = summary.grossDues > 0 ? (summary.grossDues - summary.approvedDiscount + summary.effectiveFine) : getStudentDemand(student);
           const paid = summary.paidAmount > 0 ? summary.paidAmount : getStudentPaid(student);
           const balance = Math.max(0, demand - paid);
           classTotalPending += balance;

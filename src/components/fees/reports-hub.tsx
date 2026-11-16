@@ -458,11 +458,7 @@ export function ReportsHub() {
     const handleQuickPdfDownload = async (reportId: FeeReportCategory) => {
         setDownloadingPdfReportId(reportId);
         try {
-            const reportSession = reportId === 'sgpc-comparative-2025-26'
-                ? '2025-2026'
-                : reportId === 'sgpc-session-2024-25'
-                    ? '2024-2025'
-                    : selectedSession;
+            const reportSession = selectedSession;
             const reportData = generateLiveDatabaseReport(
                 reportId,
                 students || [],
@@ -1025,6 +1021,34 @@ export function ReportsHub() {
                                 </SelectContent>
                             </Select>
 
+                            {/* Unpaid / Defaulter Quick Delve Action */}
+                            <Button
+                                type="button"
+                                variant={statusFilter === 'UNPAID' ? 'default' : 'outline'}
+                                onClick={() => {
+                                    if (statusFilter === 'UNPAID') {
+                                        setStatusFilter('all');
+                                    } else {
+                                        setSelectedReportId('paid-unpaid');
+                                        setStatusFilter('UNPAID');
+                                        toast({
+                                            title: 'Unpaid Fee Audit Active',
+                                            description: 'Delving into students with pending fee dues balance for notice submission.',
+                                        });
+                                    }
+                                }}
+                                className={cn(
+                                    "h-9 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all gap-1.5",
+                                    statusFilter === 'UNPAID'
+                                        ? "bg-rose-600 text-white hover:bg-rose-700 shadow-sm"
+                                        : "border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                                )}
+                                title="Filter only unpaid students and submit unpaid fee dues report"
+                            >
+                                <FileWarning className="h-3.5 w-3.5 shrink-0" />
+                                <span>{statusFilter === 'UNPAID' ? 'Viewing Unpaid' : 'Delve Unpaid'}</span>
+                            </Button>
+
                             {availableFeeHeads.length > 0 && (
                                 <Select value={feeHeadFilter} onValueChange={setFeeHeadFilter}>
                                     <SelectTrigger className="w-36 h-9 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border-slate-200">
@@ -1390,7 +1414,6 @@ export function ReportsHub() {
                                             className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold"
                                             onClick={() => {
                                                 setSelectedReportId(def.id);
-                                                if (def.id === 'sgpc-comparative-2025-26') setSelectedSession('2025-2026');
                                                 if (dataSource === 'uploaded') setDataSource('live');
                                             }}
                                         >

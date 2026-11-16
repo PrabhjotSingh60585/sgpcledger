@@ -249,6 +249,7 @@ export type UserProfile = {
   demoAccount?: boolean;
   demoDataMode?: 'filled' | 'empty';
   twoFactorConfirmedAt?: string;
+  defaultFinancialYear?: string;
 };
 
 export type PdfSettings = {

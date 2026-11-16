@@ -685,6 +685,15 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
               { key: 'email_attachments', label: 'Drive Storage Desk', icon: HardDrive },
             ],
           },
+          {
+            id: 'forms_feedback',
+            label: 'Forms & Grievances',
+            icon: ClipboardList,
+            subTabs: [
+              { key: 'surveys', label: 'Google Forms & Surveys', icon: ClipboardList },
+              { key: 'feedback', label: 'Feedback & Grievances', icon: MessageSquareWarning },
+            ],
+          },
         ];
 
         const currentGroup = PRIMARY_GROUPS.find((g) =>
@@ -694,7 +703,7 @@ export function CommunicationHub({ defaultInitialTab = 'dashboard' }: Communicat
         return (
           <div className="space-y-2">
             {/* Main Broad Tab Buttons */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 shadow-xs">
               {PRIMARY_GROUPS.map((g) => {
                 const GroupIcon = g.icon;
                 const isGroupActive = g.id === currentGroup.id;

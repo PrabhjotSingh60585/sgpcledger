@@ -50,13 +50,26 @@ export function getFinancialYearBounds(year: string): { start: string; end: stri
   return { start: `${match[1]}-04-01`, end: `${match[2]}-03-31` };
 }
 
-export function FinancialYearProvider({ children }: { children: React.ReactNode }) {
-  const [selectedFinancialYear, setSelectedFinancialYearState] = React.useState(getCurrentFinancialYear);
+export function FinancialYearProvider({ children, initialFinancialYear }: { children: React.ReactNode; initialFinancialYear?: string | null }) {
+  const [selectedFinancialYear, setSelectedFinancialYearState] = React.useState<string>(() => {
+    if (initialFinancialYear && (initialFinancialYear === 'ALL' || getFinancialYearBounds(initialFinancialYear))) {
+      return initialFinancialYear;
+    }
+    return getCurrentFinancialYear();
+  });
+
+  // Keep state synchronized with profile's defaultFinancialYear whenever set or updated
+  React.useEffect(() => {
+    if (initialFinancialYear && (initialFinancialYear === 'ALL' || getFinancialYearBounds(initialFinancialYear))) {
+      setSelectedFinancialYearState(initialFinancialYear);
+      try { window.localStorage.setItem(STORAGE_KEY, initialFinancialYear); } catch {}
+    }
+  }, [initialFinancialYear]);
 
   React.useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved && (saved === 'ALL' || getFinancialYearBounds(saved))) {
+      if (!initialFinancialYear && saved && (saved === 'ALL' || getFinancialYearBounds(saved))) {
         setSelectedFinancialYearState(saved);
       }
     } catch { /* Storage can be unavailable in private browsing. */ }
@@ -66,7 +79,7 @@ export function FinancialYearProvider({ children }: { children: React.ReactNode 
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [initialFinancialYear]);
 
   const setSelectedFinancialYear = React.useCallback((year: string) => {
     if (year !== 'ALL' && !getFinancialYearBounds(year)) return;
