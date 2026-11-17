@@ -336,7 +336,10 @@ export function Header() {
                     <Button
                         variant="outline"
                         size="icon"
-                        onClick={() => setStickyDeskHidden(false)}
+                        onClick={() => {
+                            setStickyDeskHidden(false);
+                            window.dispatchEvent(new CustomEvent('open-sticky-desk'));
+                        }}
                         className="h-10 w-10 rounded-2xl border border-amber-400/50 bg-[linear-gradient(160deg,#FFFBEB_0%,#FEF3C7_55%,#FDE68A_100%)] text-amber-900 shadow-sm transition-all hover:ring-2 hover:ring-amber-400/40"
                         title="Show the sticky desk paper"
                         aria-label="Show the sticky desk paper"
