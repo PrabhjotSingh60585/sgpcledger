@@ -67,6 +67,7 @@ import {
 } from '@/lib/fee-reports-dataset';
 import Image from 'next/image';
 import { computeFeeColumnTotals, deriveFeeReportStats } from '@/lib/fee-report-totals';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -77,7 +78,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export function ReportsHub() {
     const { toast } = useToast();
-    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId } = useData();
+    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId, branches } = useData();
     const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
     // Active Selection State
@@ -85,11 +86,24 @@ export function ReportsHub() {
     const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
     
     // Branch & Session Details (Sync automatically with global selectedFinancialYear)
-    const defaultBranch = currentUserProfile?.branchName || '';
+    // The name printed on exports is the signed-in user's own branch, resolved from the
+    // profile and the branch registry so a raw branch ID or an empty line is never printed.
+    const defaultBranch = React.useMemo(
+        () => resolveAuthenticatedBranchName(
+            currentUserProfile,
+            branches as any[] | undefined,
+            currentBranchId || currentUserProfile?.branchId || null
+        ).name,
+        [currentUserProfile, branches, currentBranchId]
+    );
     const [branchName, setBranchName] = React.useState<string>(defaultBranch);
+    const branchEditedRef = React.useRef(false);
     React.useEffect(() => {
-        if (currentUserProfile?.branchName && !branchName) setBranchName(currentUserProfile.branchName);
-    }, [currentUserProfile?.branchName, branchName]);
+        // Keep following the profile until the user deliberately overrides the name.
+        if (!branchEditedRef.current && defaultBranch && defaultBranch !== branchName) {
+            setBranchName(defaultBranch);
+        }
+    }, [defaultBranch, branchName]);
 
     // Format selectedFinancialYear (e.g., '2026-2027') for fee reporting
     const effectiveSession = React.useMemo(() => {
@@ -606,9 +620,12 @@ export function ReportsHub() {
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
                             <Input
                                 value={branchName}
-                                onChange={(e) => setBranchName(e.target.value)}
+                                onChange={(e) => {
+                                    branchEditedRef.current = true;
+                                    setBranchName(e.target.value);
+                                }}
                                 className="h-7 w-auto max-w-[240px] rounded-none border-none bg-transparent p-0 text-[11px] font-black uppercase tracking-wide text-slate-700 shadow-none focus-visible:ring-0 focus-visible:border-b focus-visible:border-amber-400 dark:text-slate-200"
-                                title="Click to edit the branch name printed in exports"
+                                title="Branch name comes from your profile — click to override it for this export"
                                 placeholder="Branch name"
                             />
                             <span>• Session {selectedSession}</span>

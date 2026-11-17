@@ -42,11 +42,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GrantExpenseRegister } from './grant-expense-register';
 import { GrantMaterialVerificationTab } from './grant-material-verification-tab';
-import { GrantBranchAllocationsTab } from './grant-branch-allocations-tab';
 import { GrantFinanceLinkageTab } from './grant-finance-linkage-tab';
 import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
 import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
-import { PackageCheck, Landmark, Building2, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
+import { PackageCheck, Landmark, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -442,12 +441,6 @@ export default function GrantManagementPage() {
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-purple-600">3. Total Allocated</div>
-                    <div className="text-xl font-black text-purple-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalAllocated)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Branch sub-allocations</div>
-                </Card>
-
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-amber-600">4. Commitments</div>
                     <div className="text-xl font-black text-amber-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalCommitted)}</div>
                     <div className="text-[9px] text-muted-foreground mt-0.5">Approved POs/Perms</div>
@@ -490,7 +483,6 @@ export default function GrantManagementPage() {
                             { value: 'register', label: 'Detailed Register', icon: FileText },
                             { value: 'material-verification', label: 'Material & Bills Verification', icon: PackageCheck },
                             { value: 'finance-linkage', label: 'Finance Linkage & Vouchers', icon: Landmark },
-                            { value: 'branch-allocations', label: 'Branch Allocations', icon: Building2 },
                             { value: 'advance-received', label: 'Advance Received', icon: HandCoins },
                             { value: 'utilization-reports', label: 'Utilization & UC Reports', icon: BarChart3 },
                         ].map(tab => (
@@ -566,11 +558,6 @@ export default function GrantManagementPage() {
                     {/* Tab 5: Grant Transactions & Finance Linkage */}
                     <TabsContent value="finance-linkage" className="m-0 focus-visible:ring-0">
                         <GrantFinanceLinkageTab grants={grants} dateRange={validDateRange ? dateRange : undefined} />
-                    </TabsContent>
-
-                    {/* Tab 6: Branch-Level Grant Allocations */}
-                    <TabsContent value="branch-allocations" className="m-0 focus-visible:ring-0">
-                        <GrantBranchAllocationsTab grants={grants} canAllocate={isAdmin || effectiveRole === 'executive'} />
                     </TabsContent>
 
                     {/* Advance received and utilization reconciliation */}
