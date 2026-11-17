@@ -76,7 +76,6 @@ import { AccountManagementDashboard } from '@/components/accounts/account-manage
 import { ErpTallyVisibilityControl } from '@/components/accounts/erp-tally-visibility-control';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
-import { TallyLiveGatewayTab } from '@/components/accounts/tally-live-gateway-tab';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
@@ -1743,12 +1742,12 @@ export default function AccountsHubPage() {
                 </div>
                 <div>
                   <h3 className="text-xl font-black text-slate-900">Accounting Integration &amp; Tally Desk</h3>
-                  <p className="text-xs font-semibold text-slate-500">Live Gateway, 5-Step File Import, Identity Mapping &amp; Batch Sync</p>
+                  <p className="text-xs font-semibold text-slate-500">5-Step File Import, Identity Mapping, Tally XML Export &amp; Batch Sync</p>
                 </div>
               </div>
               <p className="text-sm text-slate-600 leading-relaxed">
                 Tally and ERP sync is unified into the dedicated <strong className="text-slate-900">Accounting Integration</strong> slide. 
-                Use it to connect your live TallyPrime XML gateway, import Day Book / Trial Balance spreadsheets, map ledgers, and manage rollbacks.
+                Use it to import Day Book / Trial Balance spreadsheets or Tally XML, map ledgers, export a Tally interchange file, and manage rollbacks.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link href="/dashboard/accounting-integration">

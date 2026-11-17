@@ -4,6 +4,7 @@ import * as React from 'react';
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   limit,
   onSnapshot,
@@ -16,7 +17,8 @@ import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { CheckSquare, Loader2, Pin, Plus, X } from 'lucide-react';
+import { Check, CheckSquare, EyeOff, Loader2, Pencil, Pin, Plus, Trash2, X } from 'lucide-react';
+import { useStickyDeskHidden } from '@/lib/sticky-desk';
 
 type StickyTask = {
   id: string;
@@ -66,11 +68,15 @@ export function StickyNotesPopover() {
 
   const [open, setOpen] = React.useState(false);
   const [pinned, setPinned] = React.useState(false);
+  const [hiddenOnDesk, setHiddenOnDesk] = useStickyDeskHidden();
   const [tasks, setTasks] = React.useState<StickyTask[]>([]);
   const [notes, setNotes] = React.useState<StickyNoteDoc[]>([]);
   const [draft, setDraft] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editText, setEditText] = React.useState('');
+  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(null);
 
   const openTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,6 +219,78 @@ export function StickyNotesPopover() {
     }
   };
 
+  const startEdit = (item: FeedItem) => {
+    setPendingDeleteId(null);
+    setEditingId(item.id);
+    setEditText(item.kind === 'task' ? item.title : item.detail || item.title);
+    setError('');
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditText('');
+  };
+
+  const saveEdit = async (item: FeedItem) => {
+    const text = editText.trim();
+    if (!text || !db) return;
+    setBusy(true);
+    setError('');
+    const targetId = item.id.replace(/^(task|note)-/, '');
+    try {
+      if (item.kind === 'task') {
+        await updateDoc(doc(db, 'institutional_tasks', targetId), {
+          title: text,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(doc(db, 'institutional_quick_notes', targetId), {
+          title: text.length > 70 ? `${text.slice(0, 70)}…` : text,
+          content: text,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      cancelEdit();
+    } catch (err: any) {
+      setError(err?.message || 'Could not update this entry.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeItem = async (item: FeedItem) => {
+    if (!db) return;
+    // First click arms the delete, the second click removes the entry for good.
+    if (pendingDeleteId !== item.id) {
+      setPendingDeleteId(item.id);
+      setEditingId(null);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    const collectionName = item.kind === 'task' ? 'institutional_tasks' : 'institutional_quick_notes';
+    try {
+      await deleteDoc(doc(db, collectionName, item.id.replace(/^(task|note)-/, '')));
+      setPendingDeleteId(null);
+    } catch (err: any) {
+      setError(err?.message || 'Could not delete this entry.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hidePaper = () => {
+    clearOpenTimer();
+    clearCloseTimer();
+    clickPinnedRef.current = false;
+    setPinned(false);
+    setOpen(false);
+    setHiddenOnDesk(true);
+  };
+
+  // Hidden papers collapse to the sticky-desk button in the dashboard header.
+  if (hiddenOnDesk) return null;
+
   return (
     <Popover
       open={open}
@@ -271,6 +349,21 @@ export function StickyNotesPopover() {
             </span>
             <CheckSquare className="h-3.5 w-3.5 text-amber-700/80 transition-transform group-hover:scale-110" />
           </span>
+          {/* hide affordance — collapses the paper to the header */}
+          <span
+            role="button"
+            tabIndex={-1}
+            onClick={event => {
+              event.preventDefault();
+              event.stopPropagation();
+              hidePaper();
+            }}
+            className="absolute -bottom-2 -right-2 z-30 hidden h-5 w-5 items-center justify-center rounded-full bg-amber-900 text-amber-50 shadow ring-2 ring-background group-hover:flex"
+            title="Hide (moves to the header)"
+            aria-label="Hide the sticky desk"
+          >
+            <X className="h-3 w-3" />
+          </span>
           {badgeCount > 0 && (
             <span className="absolute -right-2 -top-2 z-20 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-black text-amber-50 shadow ring-2 ring-background">
               {badgeCount > 9 ? '9+' : badgeCount}
@@ -324,6 +417,15 @@ export function StickyNotesPopover() {
                 {pinned && <Pin className="h-3 w-3 rotate-12 text-amber-700" />}
                 <button
                   type="button"
+                  onClick={hidePaper}
+                  className="rounded-full p-1 text-amber-800/70 transition-colors hover:bg-amber-900/10 hover:text-amber-900"
+                  title="Hide (moves to the header)"
+                  aria-label="Hide the sticky desk"
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     clickPinnedRef.current = false;
                     setPinned(false);
@@ -347,7 +449,7 @@ export function StickyNotesPopover() {
                   {feed.map(item => (
                     <li
                       key={item.id}
-                      className="animate-in fade-in-0 slide-in-from-right-1 flex items-start gap-2 border-b border-dashed border-amber-900/15 py-1.5 last:border-0 duration-200"
+                      className="group/item animate-in fade-in-0 slide-in-from-right-1 flex items-start gap-2 border-b border-dashed border-amber-900/15 py-1.5 last:border-0 duration-200"
                     >
                       {item.kind === 'task' ? (
                         <button
@@ -363,14 +465,79 @@ export function StickyNotesPopover() {
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700/60" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] font-bold leading-snug">{item.title}</p>
-                        {item.detail && (
-                          <p className="line-clamp-2 text-[10px] leading-snug text-amber-900/70">{item.detail}</p>
+                        {editingId === item.id ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              autoFocus
+                              value={editText}
+                              onChange={event => setEditText(event.target.value)}
+                              onKeyDown={event => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  saveEdit(item);
+                                }
+                                if (event.key === 'Escape') cancelEdit();
+                              }}
+                              className="min-w-0 flex-1 rounded-[2px] border border-amber-900/20 bg-white/80 px-1.5 py-1 text-[12px] font-bold text-amber-950 focus:border-amber-600 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => saveEdit(item)}
+                              disabled={busy || !editText.trim()}
+                              className="rounded p-0.5 text-emerald-700 transition-colors hover:bg-emerald-900/10 disabled:opacity-40"
+                              title="Save changes"
+                              aria-label="Save changes"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEdit}
+                              className="rounded p-0.5 text-amber-800/70 transition-colors hover:bg-amber-900/10"
+                              title="Cancel edit"
+                              aria-label="Cancel edit"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="truncate text-[12px] font-bold leading-snug">{item.title}</p>
+                            {item.detail && (
+                              <p className="line-clamp-2 text-[10px] leading-snug text-amber-900/70">{item.detail}</p>
+                            )}
+                          </>
                         )}
                       </div>
-                      {item.meta && (
+                      {item.meta && editingId !== item.id && (
                         <span className="mt-0.5 shrink-0 rounded-[2px] bg-amber-900/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-900/80">
                           {item.meta}
+                        </span>
+                      )}
+                      {editingId !== item.id && (
+                        <span className="mt-0.5 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/item:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(item)}
+                            className="rounded p-0.5 text-amber-800/60 transition-colors hover:bg-amber-900/10 hover:text-amber-900"
+                            title="Edit this entry"
+                            aria-label="Edit this entry"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item)}
+                            className={
+                              pendingDeleteId === item.id
+                                ? "rounded-[2px] bg-red-700 px-1 py-0.5 text-[8px] font-black uppercase tracking-wider text-white"
+                                : "rounded p-0.5 text-amber-800/60 transition-colors hover:bg-red-700/10 hover:text-red-700"
+                            }
+                            title={pendingDeleteId === item.id ? 'Click again to delete permanently' : 'Delete this entry'}
+                            aria-label={pendingDeleteId === item.id ? 'Confirm delete' : 'Delete this entry'}
+                          >
+                            {pendingDeleteId === item.id ? 'Sure?' : <Trash2 className="h-3 w-3" />}
+                          </button>
                         </span>
                       )}
                     </li>
@@ -415,7 +582,7 @@ export function StickyNotesPopover() {
               </div>
               {error && <p className="mt-1.5 text-[10px] font-bold text-red-700">{error}</p>}
               <p className="mt-2 text-[8px] font-black uppercase tracking-widest text-amber-800/60">
-                Notes + tasks on one sheet
+                Hover an entry to edit or delete
               </p>
             </div>
           </div>

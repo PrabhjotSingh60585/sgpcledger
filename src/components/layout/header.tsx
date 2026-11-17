@@ -33,6 +33,7 @@ import {
   HelpCircle,
   FileDown,
   BookOpen,
+  StickyNote,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
@@ -62,6 +63,7 @@ import { NetworkStatusIndicator } from '@/components/network/network-warning-ban
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
 import { useImmersiveMode } from '@/context/immersive-mode-context';
 import { cn } from '@/lib/utils';
+import { useStickyDeskHidden } from '@/lib/sticky-desk';
 
 export function Header() {
     const { 
@@ -132,6 +134,7 @@ export function Header() {
     const { isImmersive, toggleImmersive } = useImmersiveMode();
     const router = useRouter();
     const pathname = usePathname();
+    const [stickyDeskHidden, setStickyDeskHidden] = useStickyDeskHidden();
 
     const handleRefreshSlide = React.useCallback(async () => {
         if (isRefreshing) return;
@@ -327,6 +330,20 @@ export function Header() {
                         <HelpCircle className="h-4 w-4 text-sky-500" />
                     </Link>
                 </Button>
+
+                {/* 6d. STICKY DESK — shown only while the floating paper is hidden */}
+                {stickyDeskHidden && !isStudentPortal && (
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setStickyDeskHidden(false)}
+                        className="h-10 w-10 rounded-2xl border border-amber-400/50 bg-[linear-gradient(160deg,#FFFBEB_0%,#FEF3C7_55%,#FDE68A_100%)] text-amber-900 shadow-sm transition-all hover:ring-2 hover:ring-amber-400/40"
+                        title="Show the sticky desk paper"
+                        aria-label="Show the sticky desk paper"
+                    >
+                        <StickyNote className="h-4 w-4" />
+                    </Button>
+                )}
 
                 {/* 7. NOTIFICATION CENTER */}
                 <NotificationCenter />

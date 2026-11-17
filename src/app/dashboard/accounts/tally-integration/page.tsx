@@ -128,7 +128,7 @@ export default function TallyIntegrationPage() {
   const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, parties, employees, bankDetails, expenses, bills, advances, studentReceipts, getEntityName, updateExpense, updateAdvance, updateStudentReceipt } = useData();
 
   // Root Navigation Tab
-  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'live' | 'templates' | 'export'>('import');
+  const [activeTab, setActiveTab] = useState<'import' | 'guide' | 'history' | 'templates' | 'export'>('import');
 
   // Server-posted journals, used by the Tally preflight so an import can never
   // post a transaction the server ledger already holds.
@@ -857,7 +857,7 @@ export default function TallyIntegrationPage() {
         vouchers: validatedVouchers,
         ledgers: mappedLedgers,
         companyName,
-        sourceFileName: currentFile?.name || 'Live Tally Sync',
+        sourceFileName: currentFile?.name || 'Tally Import Session',
         financialYear: selectedFinancialYear,
         formatType: analysisResult?.format || 'TALLY_XML',
         currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
@@ -1033,127 +1033,6 @@ export default function TallyIntegrationPage() {
   };
 
   // =========================================================================
-  // LIVE TALLY GATEWAY (ODBC / XML PORT 9000)
-  // =========================================================================
-  const [tallyHost, setTallyHost] = useState('127.0.0.1');
-  const [tallyPort, setTallyPort] = useState('9000');
-  const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<{
-    tested: boolean;
-    connected: boolean;
-    message?: string;
-    error?: string;
-  }>({ tested: false, connected: false });
-  const [isFetchingLive, setIsFetchingLive] = useState(false);
-  const [isPushingLive, setIsPushingLive] = useState(false);
-  const [livePushResult, setLivePushResult] = useState<any>(null);
-
-  // Shared gateway transport. /api/tally requires a verified Firebase ID token
-  // and an explicit branch scope, so every gateway call must send both.
-  const requestTallyGateway = async (payload: Record<string, any>) => {
-    if (!currentUser) {
-      throw new Error('Authentication required. Please sign in again.');
-    }
-    const branchId = String(
-      currentUserProfile?.branchId ||
-      currentBranchId ||
-      selectedUserIdForAdmin ||
-      (currentUserProfile?.email === 'babaajapalsingh@gmail.com' ? 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' : '') ||
-      'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2'
-    ).trim();
-    const token = await currentUser.getIdToken(true);
-    const res = await fetch('/api/tally', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ ...payload, branchId }),
-    });
-    const data = await res.json().catch(() => ({} as any));
-    if (!res.ok) {
-      throw new Error(data?.error || `Tally gateway responded with HTTP ${res.status}.`);
-    }
-    return data;
-  };
-
-  const handleTestTallyPing = async () => {
-    setIsTestingConnection(true);
-    setConnectionStatus({ tested: false, connected: false });
-    const targetHost = tallyHost.trim() || '127.0.0.1';
-    const targetPort = Number(tallyPort) || 9000;
-
-    try {
-      const data = await requestTallyGateway({ action: 'ping', host: targetHost, port: targetPort });
-      if (data.connected) {
-        setConnectionStatus({ tested: true, connected: true, message: data.message });
-        toast({ title: 'TallyPrime Online 🟢', description: `XML Server active on port ${targetPort}.` });
-      } else {
-        setConnectionStatus({ tested: true, connected: false, error: data.error || data.hint });
-        toast({ variant: 'destructive', title: 'Tally Offline', description: data.error || 'Port 9000 unreachable.' });
-      }
-    } catch (e: any) {
-      setConnectionStatus({ tested: true, connected: false, error: e.message });
-      toast({ variant: 'destructive', title: 'Tally Gateway Error', description: e.message });
-    } finally {
-      setIsTestingConnection(false);
-    }
-  };
-
-  // Pull All Data Directly from Live Tally
-  const handleFetchAllFromTally = async () => {
-    setIsFetchingLive(true);
-    const targetHost = tallyHost.trim() || '127.0.0.1';
-    const targetPort = Number(tallyPort) || 9000;
-
-    try {
-      const isAll = selectedFinancialYear === 'ALL';
-      const dates = !isAll ? getFinancialYearDates(selectedFinancialYear) : { start: undefined, end: undefined };
-      const data = await requestTallyGateway({
-        action: 'fetch_all',
-        host: targetHost,
-        port: targetPort,
-        fromDate: dates.start,
-        toDate: dates.end,
-      });
-      if (data.success && data.xml) {
-        const parsed = parseTallyXml(data.xml);
-        setCompanyName(parsed.companyName || 'TallyPrime Live Company');
-        setRawLedgers(parsed.ledgers);
-        setRawVouchers(parsed.vouchers);
-        if (parsed.vouchers.length === 0 && parsed.ledgers.length > 0) {
-          // Auto-switch to Opening Balances Only — file has only master heads
-          setImportMode('OPENING_BALANCES_ONLY');
-        }
-        setAnalysisResult({
-          format: 'TALLY_XML',
-          title: 'Live TallyPrime Stream (Masters & Day Book)',
-          summary: `Directly fetched ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} Chart of Account heads across ${isAll ? 'all financial years' : `FY ${selectedFinancialYear}`} from ${targetHost}:${targetPort}.`,
-          canDirectImport: true,
-          extractedXml: data.xml,
-        });
-        setActiveTab('import');
-        setImportStep(2);
-        toast({
-          title: 'Live Tally Stream Loaded! 🟢',
-          description: `Extracted ${parsed.vouchers.length} vouchers and ${parsed.ledgers.length} master heads from live Tally connection.`,
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Live Fetch Failed',
-          description: data.error || 'Could not fetch accounting vouchers from Tally.',
-        });
-      }
-    } catch (e: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Connection Error',
-        description: e.message || 'Failed communicating with local Tally XML gateway.',
-      });
-    } finally {
-      setIsFetchingLive(false);
-    }
-  };
-
-  // =========================================================================
   // REVERSE EXPORT: SGPC TO TALLY XML GENERATOR
   // =========================================================================
   const [exportScope, setExportScope] = useState<'ALL' | 'JV' | 'DAYBOOK' | 'MASTERS'>('ALL');
@@ -1235,7 +1114,27 @@ export default function TallyIntegrationPage() {
     if (exportScope === 'JV') bodyData = jvXmlList;
     if (exportScope === 'DAYBOOK') bodyData = dayBookXmlList;
 
-    return `<!-- SGPC Institutional SGPC Ledger - Tally Export Gateway -->
+    const institution = currentUserProfile?.branchName || 'SGPC Institutional Unit';
+    const scopeLabel =
+      exportScope === 'JV' ? 'Journal Vouchers' : exportScope === 'DAYBOOK' ? 'Day Book (Cash / Bank)' : 'All Vouchers';
+    const recordSummary =
+      exportScope === 'JV'
+        ? `${filteredExportJVs.length} journal voucher(s)`
+        : exportScope === 'DAYBOOK'
+          ? `${filteredExportDayBook.length} day-book entry(ies)`
+          : `${filteredExportJVs.length} journal voucher(s), ${filteredExportDayBook.length} day-book entry(ies)`;
+    const generatedAt = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SGPC Ledger — TallyPrime Interchange Export
+  Institution : ${escapeXml(institution)}
+  Scope       : ${scopeLabel}
+  Period      : ${exportStartDate || 'Beginning'} to ${exportEndDate || 'Latest'}
+  Records     : ${recordSummary}
+  Generated   : ${generatedAt}
+  Prepared by : SGPC Ledger Accounting Engine v3.0
+-->
 <ENVELOPE>
     <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
     <BODY>
@@ -1254,54 +1153,51 @@ ${bodyData}
 </ENVELOPE>`;
   }, [filteredExportJVs, filteredExportDayBook, exportScope, currentUserProfile]);
 
+  const exportScopeCounts = useMemo(() => {
+    const journals = exportScope === 'DAYBOOK' ? 0 : filteredExportJVs.length;
+    const dayBook = exportScope === 'JV' ? 0 : filteredExportDayBook.length;
+    return { journals, dayBook, total: journals + dayBook };
+  }, [filteredExportJVs, filteredExportDayBook, exportScope]);
+
+  const exportFileName = useMemo(() => {
+    const scopeLabel = exportScope === 'JV' ? 'JournalVouchers' : exportScope === 'DAYBOOK' ? 'DayBook' : 'AllVouchers';
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    return `SGPC_Ledger_Tally_Export_${scopeLabel}_${exportStartDate || 'Start'}_${exportEndDate || 'End'}_${stamp}.xml`;
+  }, [exportScope, exportStartDate, exportEndDate]);
+
   const handleDownloadExportXml = () => {
+    if (!exportStartDate || !exportEndDate) {
+      toast({ variant: 'destructive', title: 'Period required', description: 'Select both a From and To date for the export.' });
+      return;
+    }
+    if (exportStartDate > exportEndDate) {
+      toast({ variant: 'destructive', title: 'Invalid period', description: 'The From date is later than the To date.' });
+      return;
+    }
+    if (exportScopeCounts.total === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Nothing to export',
+        description: 'No vouchers or day-book entries match the selected scope and period.',
+      });
+      return;
+    }
+
     const blob = new Blob([exportTallyXml], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `SGPC_To_Tally_${exportScope}_${exportStartDate}_to_${exportEndDate}.xml`;
+    link.download = exportFileName;
+    link.rel = 'noopener';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast({ title: 'Tally XML Downloaded', description: 'File ready for Gateway of Tally import.' });
-  };
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-  const handlePushLiveToTally = async () => {
-    setIsPushingLive(true);
-    setLivePushResult(null);
-    const targetHost = tallyHost.trim() || '127.0.0.1';
-    const targetPort = Number(tallyPort) || 9000;
-
-    try {
-      const pushData = await requestTallyGateway({
-        action: 'push',
-        host: targetHost,
-        port: targetPort,
-        xmlPayload: exportTallyXml,
-      });
-      setLivePushResult(pushData);
-      if (pushData && pushData.success) {
-        toast({
-          title: 'Tally Synced Successfully! 🟢',
-          description: `Vouchers created in your active Tally company.`,
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Tally Push Error',
-          description: pushData?.error || 'Check response monitor for details.',
-        });
-      }
-    } catch (e: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Push Failed',
-        description: e.message,
-      });
-    } finally {
-      setIsPushingLive(false);
-    }
+    toast({
+      title: 'Tally interchange file exported',
+      description: `${exportFileName} — ${exportScopeCounts.journals} journal voucher(s), ${exportScopeCounts.dayBook} day-book entry(ies).`,
+    });
   };
 
   return (
@@ -1316,7 +1212,7 @@ ${bodyData}
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                  Tally Import & Integration Centre
+                  Tally Import Centre
                 </h1>
                 <Badge className="bg-orange-600 text-white font-mono text-[10px] uppercase px-2.5 py-0.5 shadow-sm">
                   Accounting Engine v3.0
@@ -1347,16 +1243,6 @@ ${bodyData}
             DayBook Template
           </Button>
 
-          <Button
-            onClick={() => setActiveTab('live')}
-            variant="outline"
-            size="sm"
-            className="h-9 px-3 rounded-xl font-bold text-xs uppercase border-orange-300 text-orange-700 hover:bg-orange-50 shadow-sm"
-          >
-            <Radio className="h-3.5 w-3.5 mr-1.5 text-orange-600 animate-pulse" />
-            Live Tally Port 9000
-          </Button>
-
           {importStep > 1 && (
             <Button
               onClick={handleResetWorkflow}
@@ -1380,15 +1266,7 @@ ${bodyData}
             className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
           >
             <UploadCloud className="h-4 w-4 mr-2" />
-            Tally Import Centre
-          </TabsTrigger>
-          {/* 2. Live Tally Gateway (ODBC/XML) */}
-          <TabsTrigger
-            value="live"
-            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
-          >
-            <Radio className="h-4 w-4 mr-2" />
-            Live Tally Gateway (ODBC/XML)
+            Tally Import
           </TabsTrigger>
           {/* 3. Import History & Rollback */}
           <TabsTrigger
@@ -1674,7 +1552,7 @@ ${bodyData}
                               {analysisResult.binaryMetadata.explanation}
                             </p>
                             <p className="font-semibold text-amber-900">
-                              SGPC Ledger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 3 validated pathways below:
+                              SGPC Ledger enforces strict zero-loss balance integrity and will not guess or corrupt your records by pretending to decode compiled binary tables directly. Choose one of the 2 validated pathways below:
                             </p>
                           </div>
 
@@ -1684,32 +1562,12 @@ ${bodyData}
                               Recommended Conversion Pathways:
                             </h4>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              {/* Option 1: Live Tally Stream */}
-                              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
-                                <div>
-                                  <div className="flex items-center gap-2 text-xs font-black text-orange-600">
-                                    <Radio className="h-4 w-4" /> Option 1: Live connection
-                                  </div>
-                                  <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
-                                    This works only if TallyPrime is already open and its local XML/HTTP interface is enabled and reachable from this browser. It does not unlock or decode this backup.
-                                  </p>
-                                </div>
-                                <Button
-                                  onClick={handleFetchAllFromTally}
-                                  disabled={isFetchingLive}
-                                  className="w-full h-9 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white"
-                                >
-                                  {isFetchingLive ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Radio className="h-3.5 w-3.5 mr-1.5" />}
-                                  Fetch from Tally
-                                </Button>
-                              </div>
-
-                              {/* Option 2: 2-Minute XML Export */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {/* Option 1: 2-Minute XML Export */}
                               <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
                                 <div>
                                   <div className="flex items-center gap-2 text-xs font-black text-blue-600">
-                                    <FileCode className="h-4 w-4" /> Option 2: XML Export
+                                    <FileCode className="h-4 w-4" /> Option 1: XML Export
                                   </div>
                                   <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
                                     In Tally, press <strong>Alt + E &rarr; Transactions / Masters &rarr; XML</strong> and drop the generated XML file here.
@@ -1725,11 +1583,11 @@ ${bodyData}
                                 </Button>
                               </div>
 
-                              {/* Option 3: Excel Migration Template */}
+                              {/* Option 2: Excel Migration Template */}
                               <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between">
                                 <div>
                                   <div className="flex items-center gap-2 text-xs font-black text-emerald-600">
-                                    <FileSpreadsheet className="h-4 w-4" /> Option 3: Spreadsheet
+                                    <FileSpreadsheet className="h-4 w-4" /> Option 2: Spreadsheet
                                   </div>
                                   <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
                                     Download our pre-structured Excel template, copy your DayBook records, and drop the spreadsheet here.
@@ -2904,17 +2762,15 @@ ${bodyData}
                   <Badge variant="outline" className="text-[10px] font-mono">TallyPrime Step</Badge>
                 </div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Export XML or Enable Live Sync
+                  Export XML from TallyPrime
                 </h3>
                 <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
-                  <p><strong>Option A (Export XML - Recommended):</strong></p>
+                  <p><strong>Export XML (recommended):</strong></p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px]">
                     <li>Open company in Tally &rarr; press <kbd className="bg-slate-100 px-1 rounded border">Alt + E</kbd></li>
                     <li>Select <strong>Masters</strong> &rarr; Export Format: <strong>XML (Data Interchange)</strong></li>
                     <li>Select <strong>Transactions</strong> &rarr; Period: <strong>All Financial Years</strong> &rarr; Export Format: <strong>XML</strong></li>
                   </ul>
-                  <p className="pt-1"><strong>Option B (Live Tally Gateway):</strong></p>
-                  <p className="text-[11px]">Press <kbd className="bg-slate-100 px-1 rounded border">F1</kbd> &rarr; Settings &rarr; Connectivity &rarr; Enable Client/Server on <strong>Port 9000</strong>.</p>
                 </div>
               </div>
             </Card>
@@ -3181,156 +3037,6 @@ ${bodyData}
         </TabsContent>
 
         {/* =========================================================================
-            TAB 3: LIVE TALLY GATEWAY (ODBC / XML PORT 9000)
-           ========================================================================= */}
-        <TabsContent value="live" className="space-y-6 m-0">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="rounded-3xl shadow-sm border-slate-200 md:col-span-1">
-              <CardHeader className="p-5 pb-3 border-b bg-slate-50 rounded-t-3xl">
-                <CardTitle className="text-sm font-black uppercase text-slate-900 flex items-center gap-2">
-                  <Server className="h-4 w-4 text-orange-600" />
-                  Tally XML Gateway Settings
-                </CardTitle>
-                <CardDescription className="text-xs font-medium">
-                  Connect to your local or networked TallyPrime machine.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                    Tally Host Address
-                  </Label>
-                  <Input
-                    value={tallyHost}
-                    onChange={e => setTallyHost(e.target.value)}
-                    placeholder="127.0.0.1 or localhost"
-                    className="h-10 rounded-xl font-mono font-bold text-xs"
-                  />
-                  <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                    <span className="text-[9px] text-muted-foreground font-semibold">Presets:</span>
-                    <button
-                      type="button"
-                      onClick={() => setTallyHost('127.0.0.1')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost === '127.0.0.1' ? 'bg-orange-600 text-white' : 'bg-slate-100'
-                        }`}
-                    >
-                      127.0.0.1 (This PC)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTallyHost('localhost')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost === 'localhost' ? 'bg-orange-600 text-white' : 'bg-slate-100'
-                        }`}
-                    >
-                      localhost
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTallyHost('192.168.1.100')}
-                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border ${tallyHost.startsWith('192.168.') ? 'bg-orange-600 text-white' : 'bg-slate-100'
-                        }`}
-                    >
-                      LAN IP (192.168.x.x)
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                    HTTP XML Port (Default: 9000)
-                  </Label>
-                  <Input
-                    value={tallyPort}
-                    onChange={e => setTallyPort(e.target.value)}
-                    placeholder="9000"
-                    className="h-10 rounded-xl font-mono font-bold text-xs"
-                  />
-                </div>
-
-                <Button
-                  onClick={handleTestTallyPing}
-                  disabled={isTestingConnection}
-                  variant="outline"
-                  className="w-full h-10 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/30 text-orange-700 hover:bg-orange-50"
-                >
-                  {isTestingConnection ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-2" />}
-                  Test Connection
-                </Button>
-
-                {connectionStatus.tested && (
-                  <div className={`p-3.5 rounded-2xl border text-xs font-bold ${connectionStatus.connected
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                    : 'bg-rose-50 border-rose-300 text-rose-800'
-                    }`}>
-                    {connectionStatus.connected ? (
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>{connectionStatus.message}</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-start gap-2">
-                        <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-bold">Offline / Port Blocked</p>
-                          <p className="text-[10px] font-normal mt-0.5 opacity-90">{connectionStatus.error}</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="pt-2 border-t space-y-3">
-                  <Button
-                    onClick={handleFetchAllFromTally}
-                    disabled={isFetchingLive}
-                    className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
-                  >
-                    {isFetchingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Radio className="h-4 w-4 mr-2" />}
-                    Pull Masters & Vouchers to Hub
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="md:col-span-2 space-y-6">
-              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
-                    <span className="font-mono text-xs font-black uppercase">
-                      TallyPrime Live Direct Response Monitor
-                    </span>
-                  </div>
-                  {livePushResult && (
-                    <Badge className={livePushResult.success ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}>
-                      {livePushResult.success ? 'SYNC COMPLETE' : 'CHECK LOG'}
-                    </Badge>
-                  )}
-                </CardHeader>
-                <CardContent className="p-4 bg-slate-950 font-mono text-[11px] text-amber-200/90 max-h-[380px] overflow-y-auto leading-relaxed">
-                  {livePushResult ? (
-                    <div>
-                      <p className="text-emerald-400 font-bold mb-2">Target: {livePushResult.targetUrl}</p>
-                      <pre className="whitespace-pre-wrap">{livePushResult.rawResponse || JSON.stringify(livePushResult, null, 2)}</pre>
-                    </div>
-                  ) : (
-                    <div className="text-slate-400 py-12 text-center space-y-2">
-                      <Server className="h-10 w-10 mx-auto opacity-30 text-amber-400" />
-                      <p className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                        Live Gateway Monitor Idle
-                      </p>
-                      <p className="text-[10px] max-w-md mx-auto text-slate-400">
-                        Test connection above or stream data directly between your local TallyPrime instance and the SGPC Ledger Hub.
-                      </p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* =========================================================================
             TAB 4: DOWNLOAD TEMPLATES & TALLY EXPORT GUIDE
            ========================================================================= */}
         <TabsContent value="templates" className="space-y-6 m-0">
@@ -3454,7 +3160,7 @@ ${bodyData}
                 </div>
                 <p className="text-slate-600 leading-relaxed">
                   In TallyPrime, press <strong>F1 (Help) &rarr; Settings &rarr; Connectivity</strong>.
-                  Set <strong>Client/Server configuration</strong> to <em>Both</em> or <em>Server</em>, and set <strong>Port: 9000</strong>. Restart Tally and use the Live Tally Gateway tab.
+                  Set <strong>Client/Server configuration</strong> to <em>Both</em> or <em>Server</em> and keep the generated XML ready to upload in the Tally Import tab.
                 </p>
               </div>
             </div>
@@ -3511,14 +3217,26 @@ ${bodyData}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Ready Vouchers:</span>
-                    <span className="font-mono">{filteredExportJVs.length + filteredExportDayBook.length} Records</span>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-[11px] font-bold text-slate-800">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Export Summary</p>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Journal Vouchers</span>
+                    <span className="font-mono tabular-nums">{exportScope === 'DAYBOOK' ? '—' : filteredExportJVs.length}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Tally XML Schema:</span>
-                    <span className="text-emerald-700 font-mono">Compliant</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Day Book Entries</span>
+                    <span className="font-mono tabular-nums">{exportScope === 'JV' ? '—' : filteredExportDayBook.length}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 border-t border-slate-200 pt-2">
+                    <span className="text-muted-foreground">Records in File</span>
+                    <span className="font-mono tabular-nums">{exportScopeCounts.total}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Interchange Schema</span>
+                    <span className="text-emerald-700 font-mono">Tally ENVELOPE</span>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-mono text-[9px] leading-snug text-slate-600 break-all">
+                    {exportFileName}
                   </div>
                 </div>
 
@@ -3526,18 +3244,9 @@ ${bodyData}
                   onClick={handleDownloadExportXml}
                   className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
                 >
-                  <Download className="h-4 w-4 mr-2" /> Download XML File
+                  <Download className="h-4 w-4 mr-2" /> Download Tally XML
                 </Button>
 
-                <Button
-                  onClick={handlePushLiveToTally}
-                  disabled={isPushingLive}
-                  variant="outline"
-                  className="w-full h-10 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/30 text-orange-700 hover:bg-orange-50"
-                >
-                  {isPushingLive ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-2" />}
-                  Direct Push to Tally (Port 9000)
-                </Button>
               </CardContent>
             </Card>
 
@@ -3546,7 +3255,9 @@ ${bodyData}
                 <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
                   <div className="flex items-center gap-2">
                     <FileCode className="h-4 w-4 text-amber-400" />
-                    <span className="font-mono text-xs font-black">TALLY_INTERCHANGE_PAYLOAD.XML</span>
+                    <span className="truncate font-mono text-[10px] font-black sm:text-xs" title={exportFileName}>
+                      {exportFileName}
+                    </span>
                   </div>
 
                   <Button
