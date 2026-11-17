@@ -16,8 +16,7 @@ import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { CheckSquare, Loader2, Pin, Plus, StickyNote, X } from 'lucide-react';
+import { CheckSquare, Loader2, Pin, Plus, X } from 'lucide-react';
 
 type StickyTask = {
   id: string;
@@ -56,6 +55,10 @@ const formatDue = (dueDate?: string | null) => {
   return parsed.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
 };
 
+/**
+ * A paper note that floats on the dashboard, replacing the removed
+ * Tasks & Office Notes slide. Hover (or click) the sheet to unfold it.
+ */
 export function StickyNotesPopover() {
   const db = useFirestore();
   const { currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin } = useData();
@@ -71,7 +74,6 @@ export function StickyNotesPopover() {
 
   const openTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Tracks whether the note was pinned onto the desk by an explicit icon click.
   const clickPinnedRef = React.useRef(false);
 
   const clearOpenTimer = () => {
@@ -88,7 +90,6 @@ export function StickyNotesPopover() {
     }
   };
 
-  // Hover to open, with a short grace window so the pointer can travel into the note.
   const scheduleOpen = () => {
     clearCloseTimer();
     if (open) return;
@@ -226,14 +227,13 @@ export function StickyNotesPopover() {
       }}
     >
       <PopoverTrigger asChild>
+        {/* Floating paper note stuck on the dashboard */}
         <Button
-          variant="outline"
-          size="icon"
+          variant="ghost"
           onMouseEnter={scheduleOpen}
           onMouseLeave={scheduleClose}
           onFocus={scheduleOpen}
           onClick={event => {
-            // Keep the hover-open note on the desk when it is clicked.
             event.preventDefault();
             clearOpenTimer();
             clearCloseTimer();
@@ -247,13 +247,32 @@ export function StickyNotesPopover() {
             setPinned(true);
             setOpen(true);
           }}
-          className="group relative h-10 w-10 rounded-2xl border border-amber-400/40 bg-amber-100/70 text-amber-700 shadow-sm transition-all hover:-rotate-6 hover:border-amber-500/60 hover:bg-amber-200/80 dark:bg-amber-300/15 dark:text-amber-300"
-          title="Sticky Desk — tasks & notes (hover or click)"
-          aria-label="Open sticky note with tasks and notes"
+          className="group fixed bottom-24 left-3 z-40 h-[70px] w-[62px] -rotate-6 rounded-[3px] border border-amber-300/80 bg-[linear-gradient(160deg,#FFFBEB_0%,#FEF3C7_55%,#FDE68A_100%)] p-0 text-amber-900 shadow-[0_16px_28px_-12px_rgba(60,40,10,0.55)] transition-all duration-300 hover:rotate-0 hover:scale-105 hover:shadow-[0_20px_34px_-10px_rgba(60,40,10,0.6)] md:bottom-8 md:left-6"
+          title="Tasks & quick notes"
+          aria-label="Open the task and note paper"
         >
-          <StickyNote className="h-4 w-4 transition-transform group-hover:scale-110" />
+          {/* tape strip holding the paper */}
+          <span className="pointer-events-none absolute -top-2 left-1/2 h-4 w-12 -translate-x-1/2 -rotate-2 rounded-[1px] bg-white/60 shadow-sm ring-1 ring-white/70" />
+          {/* ruled paper lines */}
+          <span
+            className="pointer-events-none absolute inset-0 opacity-70"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(to bottom, transparent 0px, transparent 13px, rgba(180,140,60,0.35) 14px)',
+            }}
+          />
+          {/* handwritten-looking note lines */}
+          <span className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-2">
+            <span className="flex flex-col items-center gap-1">
+              <span className="h-[2px] w-7 rounded-full bg-amber-800/50" />
+              <span className="h-[2px] w-6 rounded-full bg-amber-800/40" />
+              <span className="h-[2px] w-7 rounded-full bg-amber-800/40" />
+              <span className="h-[2px] w-4 rounded-full bg-amber-800/30" />
+            </span>
+            <CheckSquare className="h-3.5 w-3.5 text-amber-700/80 transition-transform group-hover:scale-110" />
+          </span>
           {badgeCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black text-amber-950 shadow ring-2 ring-background">
+            <span className="absolute -right-2 -top-2 z-20 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-black text-amber-50 shadow ring-2 ring-background">
               {badgeCount > 9 ? '9+' : badgeCount}
             </span>
           )}
@@ -261,29 +280,45 @@ export function StickyNotesPopover() {
       </PopoverTrigger>
 
       <PopoverContent
-        align="end"
-        sideOffset={16}
+        side="top"
+        align="start"
+        sideOffset={14}
         onMouseEnter={clearCloseTimer}
         onMouseLeave={scheduleClose}
         className="w-[330px] border-none bg-transparent p-0 shadow-none sm:w-[370px]"
       >
-        <div className="animate-in fade-in-0 zoom-in-90 slide-in-from-top-3 origin-top-right duration-300 ease-out">
-          {/* Sticky note sheet */}
-          <div className="relative overflow-hidden rounded-[6px] border border-amber-300/90 bg-[linear-gradient(165deg,#FEF3C7_0%,#FDE68A_78%,#FCD34D_100%)] text-amber-950 shadow-[0_24px_48px_-18px_rgba(120,53,15,0.6)]">
-            {/* Tape strip */}
-            <div className="absolute -top-1 left-1/2 z-20 h-5 w-24 -translate-x-1/2 -rotate-2 rounded-[2px] bg-white/55 shadow-sm ring-1 ring-white/70" />
-            {/* Folded corner */}
-            <div className="pointer-events-none absolute bottom-0 right-0 h-8 w-8 bg-gradient-to-tl from-amber-500/40 to-transparent" />
+        <div className="animate-in fade-in-0 zoom-in-90 slide-in-from-bottom-3 origin-bottom-left duration-300 ease-out">
+          {/* Sheet of paper */}
+          <div className="relative overflow-hidden rounded-[3px] border border-amber-300/90 bg-[linear-gradient(168deg,#FFFDF2_0%,#FEF3C7_62%,#FCE9A8_100%)] text-amber-950 shadow-[0_28px_54px_-20px_rgba(80,52,10,0.62)]">
+            {/* paper fibres */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-[0.35] mix-blend-multiply"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 20% 10%, rgba(255,255,255,0.7) 0, transparent 45%), radial-gradient(circle at 85% 80%, rgba(180,140,60,0.18) 0, transparent 50%)',
+              }}
+            />
+            {/* ruled lines */}
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 top-12 opacity-45"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(to bottom, transparent 0px, transparent 26px, rgba(170,130,50,0.22) 27px)',
+              }}
+            />
+            {/* tape strip */}
+            <div className="absolute -top-2 left-1/2 z-20 h-6 w-24 -translate-x-1/2 -rotate-2 rounded-[2px] bg-white/60 shadow-sm ring-1 ring-white/70" />
+            {/* folded corner */}
+            <div className="pointer-events-none absolute bottom-0 right-0 h-9 w-9 bg-gradient-to-tl from-amber-500/45 via-amber-300/20 to-transparent" />
+            {/* binding margin */}
+            <div className="pointer-events-none absolute inset-y-0 left-7 w-px bg-red-400/25" />
 
-            <div className="relative z-10 flex items-center justify-between gap-2 border-b border-amber-900/10 px-4 pb-2 pt-4">
-              <div className="flex items-center gap-2">
-                <StickyNote className="h-4 w-4 text-amber-700" />
-                <div className="leading-none">
-                  <p className="text-[11px] font-black uppercase tracking-[0.14em] text-amber-900">Sticky Desk</p>
-                  <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-amber-800/70">
-                    {openTaskCount} task{openTaskCount === 1 ? '' : 's'} · {notes.length} note{notes.length === 1 ? '' : 's'}
-                  </p>
-                </div>
+            <div className="relative z-10 flex items-center justify-between gap-2 border-b border-amber-900/10 px-4 pb-2 pl-9 pt-5">
+              <div className="leading-none">
+                <p className="text-[11px] font-black uppercase tracking-[0.16em] text-amber-900">Sticky Desk</p>
+                <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-amber-800/70">
+                  {openTaskCount} task{openTaskCount === 1 ? '' : 's'} · {notes.length} note{notes.length === 1 ? '' : 's'}
+                </p>
               </div>
               <div className="flex items-center gap-1">
                 {pinned && <Pin className="h-3 w-3 rotate-12 text-amber-700" />}
@@ -295,14 +330,14 @@ export function StickyNotesPopover() {
                     setOpen(false);
                   }}
                   className="rounded-full p-1 text-amber-800/70 transition-colors hover:bg-amber-900/10 hover:text-amber-900"
-                  aria-label="Close sticky note"
+                  aria-label="Close the paper"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[248px] overflow-y-auto px-4 py-2">
+            <div className="relative z-10 max-h-[248px] overflow-y-auto py-2 pl-9 pr-4">
               {feed.length === 0 ? (
                 <p className="py-6 text-center text-[11px] font-bold uppercase tracking-widest text-amber-800/60">
                   Nothing on the desk yet
@@ -312,7 +347,7 @@ export function StickyNotesPopover() {
                   {feed.map(item => (
                     <li
                       key={item.id}
-                      className="group/item animate-in fade-in-0 slide-in-from-right-1 flex items-start gap-2 border-b border-amber-900/10 py-1.5 last:border-0 duration-200"
+                      className="animate-in fade-in-0 slide-in-from-right-1 flex items-start gap-2 border-b border-dashed border-amber-900/15 py-1.5 last:border-0 duration-200"
                     >
                       {item.kind === 'task' ? (
                         <button
@@ -325,7 +360,7 @@ export function StickyNotesPopover() {
                           <CheckSquare className="h-3.5 w-3.5" />
                         </button>
                       ) : (
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600/70" />
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700/60" />
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12px] font-bold leading-snug">{item.title}</p>
@@ -334,7 +369,7 @@ export function StickyNotesPopover() {
                         )}
                       </div>
                       {item.meta && (
-                        <span className="mt-0.5 shrink-0 rounded-full bg-amber-900/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-900/80">
+                        <span className="mt-0.5 shrink-0 rounded-[2px] bg-amber-900/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-900/80">
                           {item.meta}
                         </span>
                       )}
@@ -344,7 +379,7 @@ export function StickyNotesPopover() {
               )}
             </div>
 
-            <div className="border-t border-amber-900/10 px-4 pb-4 pt-2.5">
+            <div className="relative z-10 border-t border-amber-900/10 pb-4 pl-9 pr-4 pt-2.5">
               <div className="flex items-center gap-1.5">
                 <input
                   value={draft}
@@ -356,14 +391,14 @@ export function StickyNotesPopover() {
                     }
                   }}
                   placeholder="Jot a note or task…"
-                  className="min-w-0 flex-1 rounded-lg border border-amber-900/15 bg-white/50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-950 placeholder:text-amber-800/50 focus:border-amber-600/50 focus:bg-white/80 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-[2px] border border-amber-900/15 bg-white/45 px-2.5 py-1.5 text-[11px] font-semibold text-amber-950 placeholder:text-amber-800/50 focus:border-amber-600/50 focus:bg-white/80 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => capture('note')}
                   disabled={busy || !draft.trim()}
-                  className="rounded-lg border border-amber-900/15 bg-white/50 px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-amber-900 transition-colors hover:bg-white/85 disabled:opacity-40"
-                  title="Save as sticky note"
+                  className="rounded-[2px] border border-amber-900/15 bg-white/45 px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-amber-900 transition-colors hover:bg-white/85 disabled:opacity-40"
+                  title="Save as paper note"
                 >
                   Note
                 </button>
@@ -371,7 +406,7 @@ export function StickyNotesPopover() {
                   type="button"
                   onClick={() => capture('task')}
                   disabled={busy || !draft.trim()}
-                  className="flex items-center gap-1 rounded-lg bg-amber-900 px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-amber-50 transition-colors hover:bg-amber-950 disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-[2px] bg-amber-900 px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-amber-50 transition-colors hover:bg-amber-950 disabled:opacity-40"
                   title="Save as task"
                 >
                   {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
@@ -379,20 +414,9 @@ export function StickyNotesPopover() {
                 </button>
               </div>
               {error && <p className="mt-1.5 text-[10px] font-bold text-red-700">{error}</p>}
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-[8px] font-black uppercase tracking-widest text-amber-800/60">
-                  Merged desk · tasks + notes
-                </span>
-                <a
-                  href="/dashboard/tasks-notes"
-                  className={cn(
-                    'text-[8px] font-black uppercase tracking-widest text-amber-900/80 underline decoration-amber-900/30 underline-offset-2',
-                    'hover:text-amber-950'
-                  )}
-                >
-                  Full hub →
-                </a>
-              </div>
+              <p className="mt-2 text-[8px] font-black uppercase tracking-widest text-amber-800/60">
+                Notes + tasks on one sheet
+              </p>
             </div>
           </div>
         </div>

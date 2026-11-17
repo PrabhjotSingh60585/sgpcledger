@@ -57,7 +57,6 @@ import {
 import { normalizePortalRole } from '@/lib/portal-access';
 import { Badge } from '../ui/badge';
 import { NotificationCenter } from './notification-center';
-import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
@@ -328,9 +327,6 @@ export function Header() {
                         <HelpCircle className="h-4 w-4 text-sky-500" />
                     </Link>
                 </Button>
-
-                {/* 6d. STICKY DESK — tasks & notes merged into one hovering sticky note */}
-                {!isStudentPortal && <StickyNotesPopover />}
 
                 {/* 7. NOTIFICATION CENTER */}
                 <NotificationCenter />

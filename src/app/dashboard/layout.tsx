@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
+import { StickyNotesPopover } from '@/components/office/sticky-notes-popover';
 import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
 import { Calculator, Compass, Loader2, Minimize } from 'lucide-react';
@@ -565,6 +566,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 />
               )}
               <InactivityGuard />
+              {/* Floating paper note replaces the removed Tasks & Office Notes slide. */}
+              {!isStudentPortal && <StickyNotesPopover />}
               <ForcePasswordChangeDialog />
               {/* Immersive mode hides the header, so keep an always-reachable exit */}
               {isImmersive && (
