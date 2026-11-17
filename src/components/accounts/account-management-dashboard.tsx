@@ -459,6 +459,11 @@ export function AccountManagementDashboard({
     return months.map(({ month, income, expenditure }) => ({ month, income, expenditure }));
   }, [reportableTransactions, selectedFinancialYear]);
 
+  // Hovered donut slice: the centre of the ring shows that slice's exact amount instead of a
+  // floating tooltip that used to cover the total amount underneath it.
+  const [hoveredExpenseHead, setHoveredExpenseHead] = React.useState<number | null>(null);
+  const [hoveredIncomeSource, setHoveredIncomeSource] = React.useState<number | null>(null);
+
   // 3. EXPENSE BY ACCOUNT HEAD (REAL OPERATIONAL ALLOCATION)
   const expenseByHeadData = useMemo(() => {
     const categoryTotals: Record<string, number> = {};
@@ -523,6 +528,9 @@ export function AccountManagementDashboard({
         color: palette[idx % palette.length],
       }));
   }, [reportableTransactions]);
+
+  const activeExpenseHead = hoveredExpenseHead !== null ? expenseByHeadData[hoveredExpenseHead] || null : null;
+  const activeIncomeSource = hoveredIncomeSource !== null ? incomeBySourceData[hoveredIncomeSource] || null : null;
 
   // 5. BUDGET VS ACTUAL (REAL INSTITUTIONAL BUDGETS)
   const budgetVsActualData = useMemo(() => {
@@ -1087,7 +1095,7 @@ export function AccountManagementDashboard({
                       tickFormatter={(v) => `₹ ${(v / 10000000).toFixed(1)}Cr`}
                     />
                     <Tooltip
-                      formatter={(val: any) => [currencyFormatter(Number(val)), '']}
+                      formatter={(val: any, name: any) => [currencyFormatter(Number(val)), name || '']}
                       contentStyle={{ backgroundColor: '#0f172a', borderRadius: '1rem', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600 }}
                     />
                     <Bar dataKey="income" name="Income" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
@@ -1126,21 +1134,33 @@ export function AccountManagementDashboard({
                           outerRadius={75}
                           paddingAngle={3}
                           stroke="none"
+                          onMouseEnter={(_: any, index: number) => setHoveredExpenseHead(index)}
+                          onMouseLeave={() => setHoveredExpenseHead(null)}
                         >
                           {expenseByHeadData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                           ))}
                         </Pie>
-                        <Tooltip
-                          formatter={(val: any) => [currencyFormatter(Number(val)), '']}
-                          contentStyle={{ backgroundColor: '#0f172a', borderRadius: '0.75rem', border: 'none', color: '#fff', fontSize: '11px' }}
-                        />
                       </PieChart>
                     </ResponsiveContainer>
-                    {/* Center Badge */}
-                    <div className="absolute flex flex-col items-center justify-center pointer-events-none">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Total</span>
-                      <span className="text-sm font-black text-slate-900">{compactCurrency(metrics.totalExpenditure)}</span>
+                    {/* Center Badge — shows the hovered amount, otherwise the verified total */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center pointer-events-none">
+                      {activeExpenseHead ? (
+                        <>
+                          <span className="line-clamp-2 text-[9px] font-black uppercase leading-tight tracking-wide text-slate-500">
+                            {activeExpenseHead.name}
+                          </span>
+                          <span className="mt-0.5 text-[12px] font-black leading-tight text-slate-900 tabular-nums">
+                            {currencyFormatter(activeExpenseHead.value)}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-500">{activeExpenseHead.percent}% of total</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[10px] font-bold uppercase text-slate-400">Total</span>
+                          <span className="text-sm font-black text-slate-900">{compactCurrency(metrics.totalExpenditure)}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   {/* Legend chips */}
@@ -1193,21 +1213,33 @@ export function AccountManagementDashboard({
                           outerRadius={75}
                           paddingAngle={3}
                           stroke="none"
+                          onMouseEnter={(_: any, index: number) => setHoveredIncomeSource(index)}
+                          onMouseLeave={() => setHoveredIncomeSource(null)}
                         >
                           {incomeBySourceData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                           ))}
                         </Pie>
-                        <Tooltip
-                          formatter={(val: any) => [currencyFormatter(Number(val)), '']}
-                          contentStyle={{ backgroundColor: '#0f172a', borderRadius: '0.75rem', border: 'none', color: '#fff', fontSize: '11px' }}
-                        />
                       </PieChart>
                     </ResponsiveContainer>
-                    {/* Center Badge */}
-                    <div className="absolute flex flex-col items-center justify-center pointer-events-none">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Total</span>
-                      <span className="text-sm font-black text-slate-900">{compactCurrency(metrics.totalIncome)}</span>
+                    {/* Center Badge — shows the hovered amount, otherwise the verified total */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center pointer-events-none">
+                      {activeIncomeSource ? (
+                        <>
+                          <span className="line-clamp-2 text-[9px] font-black uppercase leading-tight tracking-wide text-slate-500">
+                            {activeIncomeSource.name}
+                          </span>
+                          <span className="mt-0.5 text-[12px] font-black leading-tight text-slate-900 tabular-nums">
+                            {currencyFormatter(activeIncomeSource.value)}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-500">{activeIncomeSource.percent}% of total</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[10px] font-bold uppercase text-slate-400">Total</span>
+                          <span className="text-sm font-black text-slate-900">{compactCurrency(metrics.totalIncome)}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   {/* Legend chips */}

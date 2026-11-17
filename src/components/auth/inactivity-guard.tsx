@@ -53,13 +53,10 @@ export function InactivityGuard() {
     } catch (_) {}
 
     clearActiveOfflineSession();
-    clearSession2FaVerified();
-
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.clear();
-      } catch (_) {}
-    }
+    clearSession2FaVerified(user?.uid, user?.email);
+    // Only the session-scoped verification marker is cleared here. Wiping the whole
+    // sessionStorage also destroyed unrelated slide state and offline/2FA markers, which made
+    // the next slide open look like a fresh, unauthenticated session.
 
     toast({
       variant: 'destructive',
@@ -68,7 +65,7 @@ export function InactivityGuard() {
     });
 
     router.push('/login?reason=inactivity');
-  }, [auth, router, toast]);
+  }, [auth, router, toast, user?.uid, user?.email]);
 
   const offlineSession = typeof window !== 'undefined' ? getActiveOfflineSession() : null;
   const isSessionActive = Boolean(user || offlineSession);

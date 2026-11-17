@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
+import { createSyntheticOfflineFirebaseUser, getActiveOfflineSession } from '@/lib/offline-auth';
 import { Button } from '@/components/ui/button';
 import { Calculator, Compass, Loader2, Minimize } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
@@ -302,22 +303,68 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [db]);
 
   useEffect(() => {
-    // If the user's Firestore profile is missing or deleted, allow a grace period for hydration
+    // Terminating a session is a destructive security action, so it must never be driven by a
+    // transient gap in the profile snapshot (a listener re-subscribe, an offline cache miss or a
+    // permission blip while a slide is loading). A `null` profile is re-read from Firestore first
+    // and the session is only ended when the account is confirmed removed or suspended.
     if (isProfileLoading) return;
-    if (!currentUserProfile || currentUserProfile.status === 'deleted' || currentUserProfile.status === 'suspended') {
-      const timer = setTimeout(() => {
-        import('firebase/auth').then(({ getAuth, signOut }) => {
-          const auth = getAuth();
-          if (auth.currentUser && (!currentUserProfile || currentUserProfile.status === 'deleted' || currentUserProfile.status === 'suspended')) {
-            console.warn('[Security]: User account is unlinked or has been deleted. Terminating protected session.');
-            signOut(auth);
-            router.push('/login');
+    const uid = currentUser?.uid;
+    if (!uid) return;
+
+    const confirmedTerminated =
+      currentUserProfile?.status === 'deleted' || currentUserProfile?.status === 'suspended';
+    if (currentUserProfile && !confirmedTerminated) return;
+
+    let cancelled = false;
+
+    const terminateSession = async () => {
+      try {
+        const { getAuth, signOut } = await import('firebase/auth');
+        const auth = getAuth();
+        if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+        console.warn('[Security]: User account is unlinked or has been deleted. Terminating protected session.');
+        await signOut(auth);
+        router.push('/login');
+      } catch (_) {}
+    };
+
+    const verifyProfileBeforeLogout = async () => {
+      const { doc: readDoc, getDoc } = await import('firebase/firestore');
+      if (!db) return;
+
+      if (confirmedTerminated) {
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        if (cancelled) return;
+        await terminateSession();
+        return;
+      }
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+        if (cancelled) return;
+        try {
+          const snapshot = await getDoc(readDoc(db, 'users', uid));
+          if (cancelled) return;
+          if (snapshot.exists()) {
+            const status = String((snapshot.data() as any)?.status || '').toLowerCase();
+            if (status !== 'deleted' && status !== 'suspended') return; // profile is healthy - keep working
+            await terminateSession();
+            return;
           }
-        });
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [currentUserProfile, isProfileLoading, router]);
+          // Cache-only "document does not exist" results are not proof of deletion on their own.
+          if (snapshot.metadata?.fromCache) continue;
+        } catch (_) {
+          // Network/permission blip - retry instead of ending the session.
+        }
+      }
+
+      if (cancelled) return;
+      await terminateSession();
+    };
+
+    verifyProfileBeforeLogout().catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUserProfile, isProfileLoading, currentUser?.uid, db, router]);
 
   useEffect(() => {
     prefetchCoreRoutes(router);
@@ -575,6 +622,7 @@ function AppFinancialYearBridge({ children }: { children: React.ReactNode }) {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode; }) {
   const { user, loading } = useUser();
+  const auth = useAuth();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
@@ -586,18 +634,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (user) return user;
     if (typeof window !== 'undefined') {
       try {
-        const offline = require('@/lib/offline-auth').getActiveOfflineSession();
-        if (offline) {
-          return require('@/lib/offline-auth').createSyntheticOfflineFirebaseUser(offline);
-        }
+        const offline = getActiveOfflineSession();
+        if (offline) return createSyntheticOfflineFirebaseUser(offline);
       } catch (_) {}
     }
     return null;
   }, [user]);
 
   useEffect(() => {
-    if (mounted && !loading && !activeUser) router.push('/login');
-  }, [activeUser, loading, router, mounted]);
+    if (!mounted || loading || activeUser) return;
+
+    // Do not bounce to /login the moment Firebase reports no user in memory: the persisted
+    // session may still be restoring after a reload, chunk recovery or slide navigation.
+    let cancelled = false;
+    const authReadyFallback = new Promise<void>(resolve => setTimeout(resolve, 2500));
+
+    const settle = async () => {
+      try {
+        const ready = (auth as any)?.authStateReady;
+        if (typeof ready === 'function') {
+          await Promise.race([ready.call(auth), authReadyFallback]);
+        } else {
+          await authReadyFallback;
+        }
+      } catch (_) {}
+
+      if (cancelled || activeUser) return;
+      if (auth?.currentUser) return; // restored - the provider will publish the user shortly
+      if (getActiveOfflineSession()) return; // offline session still valid
+      router.push('/login');
+    };
+
+    settle();
+    return () => { cancelled = true; };
+  }, [activeUser, loading, router, mounted, auth]);
   
   if (!mounted || (loading && !activeUser) || !activeUser) {
     return (

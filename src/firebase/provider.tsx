@@ -114,7 +114,12 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       };
     }
 
-    // Safety timeout: Ensure loading state does not hang on mobile when Firebase Auth is slow or offline
+    // Safety timeout: Ensure loading state does not hang on mobile when Firebase Auth is slow or offline.
+    // IMPORTANT: This must never resolve before Firebase has restored the persisted browser session.
+    // Resolving early reported `user: null` while the session was still being restored, which made the
+    // dashboard shell treat a normal slide open/reload as "signed out" and bounce to /login.
+    // `onAuthStateChanged` always fires once restoration settles (even with a null user), so this
+    // timer is only a fallback for a stuck SDK.
     const safetyTimer = setTimeout(() => {
       setUserAuthState((prev) => {
         if (prev.isUserLoading) {
@@ -125,7 +130,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
         }
         return prev;
       });
-    }, 800);
+    }, 6000);
 
     const unsubscribe = onAuthStateChanged(
       auth,

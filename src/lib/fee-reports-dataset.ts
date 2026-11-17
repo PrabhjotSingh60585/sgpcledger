@@ -22,7 +22,6 @@ const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'receipt-report': 'fee_receipts',
   'monthly-collection': 'fee_monthly_collection',
   'fee-activity': 'fee_collection',
-  'same-fee': 'fee_collection',
   'fee-due': 'fee_collection',
   'reverse-fee': 'fee_receipts',
   'monthly-pending': 'fee_outstanding',
@@ -42,7 +41,6 @@ export type FeeReportCategory =
   | 'fee-activity'
   | 'receipt-report'
   | 'monthly-collection'
-  | 'same-fee'
   | 'fee-due'
   | 'reverse-fee'
   | 'monthly-pending'
@@ -194,15 +192,6 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
     description: 'Comprehensive receipt-by-receipt register with transaction status, payment mode, student details and itemized heads.',
     badge: 'Receipt Register',
     accentColor: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
-  },
-  {
-    id: 'same-fee',
-    title: 'Uniform Fee Structure Roster',
-    shortTitle: 'Same Fee Roster',
-    sourceFile: 'Live Fee Hub · Uniform Roster',
-    description: 'Sorted student directory by fee demand slabs, contact info, parent details and realization status.',
-    badge: 'Fee Slabs',
-    accentColor: 'text-slate-600 bg-slate-500/10 border-slate-500/20',
   },
 ];
 
@@ -630,46 +619,6 @@ export function generateLiveDatabaseReport(
         totalDemand += annualDemand; totalCollected += received; totalOutstanding += Math.max(0, annualDemand - received);
         return [index + 1, student.admissionNo || '—', student.name, getClassLabel(student),
         (student as any).busRoute || '—', (student as any).busStop || '—', monthly, annualDemand, received];
-      });
-      break;
-    }
-    case 'same-fee': {
-      headers = [
-        'Fee Amount (₹)',
-        'Admission No.',
-        'Student Name',
-        'Class & Section',
-        'Parent Name',
-        'Contact No.',
-        'Paid Amount (₹)',
-        'Dues Balance (₹)',
-        'Status',
-      ];
-      const sameFeeStudents = [...studentList].sort((a, b) => {
-        const demandA = getStudentDemand(a);
-        const demandB = getStudentDemand(b);
-        if (demandB !== demandA) return demandB - demandA;
-        return String(a.name || '').localeCompare(String(b.name || ''));
-      });
-      rows = sameFeeStudents.map((student) => {
-        const demand = getStudentDemand(student);
-        const paid = getStudentPaid(student);
-        const balance = Math.max(0, demand - paid);
-        const status = balance <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
-        totalDemand += demand;
-        totalCollected += paid;
-        totalOutstanding += balance;
-        return [
-          demand,
-          student.admissionNo || '—',
-          student.name || '—',
-          getClassLabel(student),
-          student.fatherName || '—',
-          student.phoneNumber || '—',
-          paid,
-          balance,
-          status,
-        ];
       });
       break;
     }
