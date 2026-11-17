@@ -1535,7 +1535,7 @@ export function FinancialManagementCentre() {
             {[
               {
                 id: 'tally_gateway',
-                label: 'Tally Import & Live Gateway',
+                label: 'Tally Import',
                 badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
                 icon: Server,
                 action: () => router.push('/dashboard/accounts/tally-integration'),
