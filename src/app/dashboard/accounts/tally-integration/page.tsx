@@ -101,6 +101,7 @@ import type { AccountingPeriod } from '@/lib/accounting-integration';
 import { useFirestore } from '@/firebase/provider';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
+import { verifyBranchUnlockKey } from '@/lib/branch-unlock-key';
 
 const escapeXml = (value: unknown) => String(value ?? '')
   .replace(/&/g, '&amp;')
@@ -511,21 +512,33 @@ export default function TallyIntegrationPage() {
     setIsChartLocked(locked);
   };
 
-  const handleAdminUnlock = () => {
+  const handleAdminUnlock = async () => {
     const trimmed = adminPin.trim();
-    if (trimmed === 'admin' || trimmed === 'sgpc123' || trimmed === '6239760585' || trimmed === 'iadesgpc') {
+    if (!trimmed) {
+      toast({
+        variant: 'destructive',
+        title: 'Passkey Required',
+        description: 'Please enter your branch unlock key or admin master passkey.',
+      });
+      return;
+    }
+    const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+    const res = await verifyBranchUnlockKey(branchId, trimmed, db);
+    if (res.success) {
       setChartLock(false);
       setUnlockDialogOpen(false);
       setAdminPin('');
       toast({
         title: 'Module Unlocked 🟢',
-        description: 'Admin authorization verified. Editing and resets are now enabled.',
+        description: res.isCustomKey
+          ? 'Branch authorization verified with custom unlock key. Editing and resets are now enabled.'
+          : 'Admin authorization verified. Editing and resets are now enabled.',
       });
     } else {
       toast({
         variant: 'destructive',
         title: 'Admin Verification Failed',
-        description: 'Invalid administrative credential or passkey. Module remains strictly locked.',
+        description: res.reason || 'Invalid administrative credential or passkey. Module remains strictly locked.',
       });
     }
   };

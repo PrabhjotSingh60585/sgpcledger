@@ -33,12 +33,24 @@ import {
   LockKeyhole,
   Unlock,
   Trash2,
-  KeyRound
+  KeyRound,
+  Key,
+  Eye,
+  EyeOff,
+  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AccountHead, AccountCategory } from '@/lib/types';
 import { getStoredAccounts, saveStoredAccounts, clearStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
 import { clearStoredTallyBatches } from '@/lib/tally-importer';
+import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase';
+import {
+  verifyBranchUnlockKey,
+  fetchBranchUnlockKey,
+  saveBranchUnlockKey,
+  generateSuggestedBranchKey,
+} from '@/lib/branch-unlock-key';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -53,11 +65,24 @@ export default function ChartOfAccountsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountHead | null>(null);
+  const db = useFirestore();
+  const { currentBranchId, selectedUserIdForAdmin, currentUserProfile, branches = [] } = useData();
+  const activeBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'central';
+  const activeBranchObj: any = branches.find((b: any) => (b.id || b.branchId) === activeBranchId);
+  const activeBranchName = activeBranchObj?.name || activeBranchObj?.schoolName || currentUserProfile?.branchName || 'Central Branch / Head Office';
+
   const [isChartLocked, setIsChartLocked] = useState(false);
   const CHART_LOCK_KEY = 'sgpc_chart_of_accounts_locked';
   const [unlockDialogOpen, setUnlockDialogOpen] = useState(false);
   const [adminPin, setAdminPin] = useState('');
   const [clearDataDialogOpen, setClearDataDialogOpen] = useState(false);
+
+  // Branch-specific unlock key state
+  const [hasCustomKey, setHasCustomKey] = useState(false);
+  const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [newCustomKey, setNewCustomKey] = useState('');
+  const [showKeyText, setShowKeyText] = useState(false);
+  const [isSavingNewKey, setIsSavingNewKey] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -75,6 +100,14 @@ export default function ChartOfAccountsPage() {
     setAccounts(getStoredAccounts());
     setIsChartLocked(localStorage.getItem(CHART_LOCK_KEY) === 'true');
   }, []);
+
+  // Check if active branch has a custom unlock key configured
+  useEffect(() => {
+    if (!activeBranchId) return;
+    fetchBranchUnlockKey(activeBranchId, db).then((key) => {
+      setHasCustomKey(Boolean(key));
+    });
+  }, [activeBranchId, db, unlockDialogOpen]);
 
   const handleSaveAccounts = (updated: AccountHead[]) => {
     setAccounts(updated);
@@ -102,23 +135,72 @@ export default function ChartOfAccountsPage() {
     toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing and adding are now locked on this device.' });
   };
 
-  const handleAdminUnlock = () => {
+  const handleAdminUnlock = async () => {
     const trimmed = adminPin.trim();
-    // Verify admin credentials / passcode or admin master phrase
-    if (trimmed === 'admin' || trimmed === 'sgpc123' || trimmed === '6239760585' || trimmed === 'iadesgpc') {
+    if (!trimmed) {
+      toast({
+        variant: 'destructive',
+        title: 'Passkey Required',
+        description: 'Please enter your branch unlock key or admin master passkey.',
+      });
+      return;
+    }
+
+    const result = await verifyBranchUnlockKey(activeBranchId, trimmed, db);
+    if (result.success) {
       setChartLock(false);
       setUnlockDialogOpen(false);
       setAdminPin('');
+      setShowKeyConfig(false);
       toast({
         title: 'Chart Unlocked 🟢',
-        description: 'Admin authorization verified. Editing, additions, and deletions are now enabled.',
+        description: result.isCustomKey
+          ? `Branch authorization verified for ${activeBranchName}. Editing, additions, and deletions are now enabled.`
+          : 'Central administrative authorization verified. Editing, additions, and deletions are now enabled.',
       });
     } else {
       toast({
         variant: 'destructive',
-        title: 'Admin Verification Failed',
-        description: 'Invalid administrative credential or passkey. Chart remains strictly locked.',
+        title: 'Authorization Failed',
+        description: result.reason || 'Invalid administrative credential or passkey. Chart remains strictly locked.',
       });
+    }
+  };
+
+  const handleCreateCustomKey = async () => {
+    const trimmed = newCustomKey.trim();
+    if (!trimmed || trimmed.length < 4) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Passkey',
+        description: 'Custom unlock key must be at least 4 characters long.',
+      });
+      return;
+    }
+    setIsSavingNewKey(true);
+    try {
+      await saveBranchUnlockKey(activeBranchId, trimmed, {
+        branchName: activeBranchName,
+        updatedBy: currentUserProfile?.email || 'Branch Admin',
+        updatedByName: currentUserProfile?.name || currentUserProfile?.displayName || 'Branch Admin',
+        notes: `Created from Chart of Accounts unlock panel for ${activeBranchName}`,
+        db,
+      });
+      setHasCustomKey(true);
+      setAdminPin(trimmed);
+      setShowKeyConfig(false);
+      toast({
+        title: 'Custom Unlock Key Created! 🔑',
+        description: `Your custom unlock key has been set for ${activeBranchName}. It has been filled into the authorization box.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Save Key',
+        description: err.message || 'Error saving branch unlock key.',
+      });
+    } finally {
+      setIsSavingNewKey(false);
     }
   };
 
@@ -762,24 +844,115 @@ export default function ChartOfAccountsPage() {
               Admin Unlock Authorization
             </DialogTitle>
             <DialogDescription className="text-center text-xs text-slate-600">
-              This module is strictly locked. Enter Admin authorization passkey or clearance phrase to unlock editing, additions, and deletions.
+              This module is strictly locked. Enter your branch authorization passkey or clearance phrase to unlock editing, additions, and deletions.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-3">
+            {/* Branch identification & key status */}
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <Building2 className="h-3 w-3 text-slate-400" /> Active Branch
+                </p>
+                <p className="text-xs font-black text-slate-900 truncate mt-0.5">{activeBranchName}</p>
+              </div>
+              <Badge
+                variant="outline"
+                className={`text-[9px] font-bold shrink-0 ${
+                  hasCustomKey
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-300 bg-amber-50 text-amber-800'
+                }`}
+              >
+                {hasCustomKey ? 'Custom Branch Key Active 🟢' : 'Default Passkey'}
+              </Badge>
+            </div>
+
+            {/* Input for passkey */}
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700">Admin Authorization Passkey / Secret</Label>
-              <Input
-                type="password"
-                placeholder="Enter admin credential or master passkey..."
-                value={adminPin}
-                onChange={(e) => setAdminPin(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAdminUnlock();
-                }}
-                className="h-10 rounded-xl border-slate-300 font-mono text-sm"
-              />
-              <p className="text-[10px] text-slate-500 font-medium">Authorized for SGPC Internal Audit & Central Administration.</p>
+              <div className="relative">
+                <Input
+                  type={showKeyText ? 'text' : 'password'}
+                  placeholder="Enter branch authorization key or master passkey..."
+                  value={adminPin}
+                  onChange={(e) => setAdminPin(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAdminUnlock();
+                  }}
+                  className="h-10 pr-10 rounded-xl border-slate-300 font-mono text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKeyText(!showKeyText)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                  tabIndex={-1}
+                >
+                  {showKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500 font-medium">
+                Authorized for SGPC Internal Audit &amp; Branch Administration.
+              </p>
+            </div>
+
+            {/* Option to create / change own branch unlock key */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowKeyConfig(!showKeyConfig)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-900 text-xs font-bold hover:bg-indigo-100/60 transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Key className="h-3.5 w-3.5 text-indigo-600" />
+                  {hasCustomKey ? 'Change Branch Unlock Key' : 'Create Own Branch Unlock Key (Not Predefined)'}
+                </span>
+                <span className="text-[10px] uppercase font-black text-indigo-600">
+                  {showKeyConfig ? 'Close' : 'Set Key'}
+                </span>
+              </button>
+
+              {showKeyConfig && (
+                <div className="mt-2 p-3 rounded-2xl border border-indigo-200 bg-white space-y-2.5 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                  <div>
+                    <Label className="text-[11px] font-bold text-slate-700">
+                      New Custom Passkey for {activeBranchName}
+                    </Label>
+                    <p className="text-[10px] text-slate-500">
+                      Define a private key for this branch only. No longer dependent on default global passkeys.
+                    </p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Input
+                      type="text"
+                      placeholder="e.g. Khalsa2026! or custom PIN"
+                      value={newCustomKey}
+                      onChange={(e) => setNewCustomKey(e.target.value)}
+                      className="h-8 text-xs font-mono rounded-lg border-slate-300"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setNewCustomKey(generateSuggestedBranchKey(activeBranchName))}
+                      className="h-8 px-2 text-[10px] font-bold rounded-lg border-indigo-200 text-indigo-700 hover:bg-indigo-50 shrink-0"
+                      title="Generate suggested strong passkey"
+                    >
+                      <Sparkles className="h-3 w-3 mr-1" /> Suggest
+                    </Button>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isSavingNewKey || !newCustomKey.trim()}
+                    onClick={handleCreateCustomKey}
+                    className="w-full h-8 text-xs font-black bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs"
+                  >
+                    {isSavingNewKey ? 'Saving...' : 'Save & Set This Key for Branch'}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -788,7 +961,7 @@ export default function ChartOfAccountsPage() {
               Cancel
             </Button>
             <Button onClick={handleAdminUnlock} className="rounded-xl font-black bg-amber-600 hover:bg-amber-700 text-white shadow-md">
-              Authorize & Unlock
+              Authorize &amp; Unlock
             </Button>
           </DialogFooter>
         </DialogContent>

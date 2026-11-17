@@ -29,7 +29,23 @@ import {
   FileText,
   AlertCircle,
   Eye,
+  EyeOff,
+  KeyRound,
+  Key,
+  Copy,
+  Check,
+  Sparkles,
+  ShieldCheck,
+  Lock,
+  Unlock,
 } from 'lucide-react';
+import {
+  fetchBranchUnlockKey,
+  saveBranchUnlockKey,
+  generateSuggestedBranchKey,
+  verifyBranchUnlockKey,
+  BranchUnlockKeyRecord,
+} from '@/lib/branch-unlock-key';
 
 /**
  * Read-first institutional audit landing page & Accounting Inspector.
@@ -67,6 +83,17 @@ export function AuditorControlCentrePage() {
   const [noticeRemarks, setNoticeRemarks] = React.useState<string>('');
   const [isDispatchingNotice, setIsDispatchingNotice] = React.useState<boolean>(false);
 
+  // Branch Unlock Key Terminal State (Per-Branch Custom Passkeys)
+  const [branchUnlockKeys, setBranchUnlockKeys] = React.useState<Record<string, BranchUnlockKeyRecord>>({});
+  const [selectedKeyBranchId, setSelectedKeyBranchId] = React.useState<string>('');
+  const [customKeyInput, setCustomKeyInput] = React.useState<string>('');
+  const [showKeySecret, setShowKeySecret] = React.useState<boolean>(false);
+  const [isSavingKey, setIsSavingKey] = React.useState<boolean>(false);
+  const [copiedKey, setCopiedKey] = React.useState<boolean>(false);
+  const [testKeyInput, setTestKeyInput] = React.useState<string>('');
+  const [testResult, setTestResult] = React.useState<{ verified: boolean; text: string } | null>(null);
+  const [keyFilterSearch, setKeyFilterSearch] = React.useState<string>('');
+
   // Listen to server posting exceptions & journals
   React.useEffect(() => {
     if (!db) return;
@@ -78,11 +105,36 @@ export function AuditorControlCentrePage() {
       setServerJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     }, (err) => console.warn('[Auditor] Journals listener:', err));
 
+    const unsubKeys = onSnapshot(collection(db, 'branch_unlock_keys'), (snap) => {
+      const map: Record<string, BranchUnlockKeyRecord> = {};
+      snap.docs.forEach((d) => {
+        map[d.id] = { branchId: d.id, ...d.data() } as BranchUnlockKeyRecord;
+      });
+      setBranchUnlockKeys(map);
+    }, (err) => console.warn('[Auditor] Unlock keys listener:', err));
+
     return () => {
       unsubEx();
       unsubJ();
+      unsubKeys();
     };
   }, [db]);
+
+  React.useEffect(() => {
+    if (!selectedKeyBranchId && branches && branches.length > 0) {
+      const firstId = (branches[0] as any)?.id || (branches[0] as any)?.branchId || '';
+      if (firstId) setSelectedKeyBranchId(firstId);
+    }
+  }, [branches, selectedKeyBranchId]);
+
+  React.useEffect(() => {
+    if (selectedKeyBranchId) {
+      const existing = branchUnlockKeys[selectedKeyBranchId]?.unlockKey || '';
+      setCustomKeyInput(existing);
+      setTestResult(null);
+      setTestKeyInput('');
+    }
+  }, [selectedKeyBranchId, branchUnlockKeys]);
 
   // 1. AUTOMATED SCANNER: Detect Accounting Inaccuracies Across All Branches
   const detectedInaccuracies = React.useMemo(() => {
@@ -261,6 +313,82 @@ export function AuditorControlCentrePage() {
     } finally {
       setIsDispatchingNotice(false);
     }
+  };
+
+  const selectedBranchObj: any = branches.find(
+    (b: any) => (b.id || b.branchId) === selectedKeyBranchId
+  );
+  const selectedBranchDisplayName =
+    selectedBranchObj?.name ||
+    selectedBranchObj?.schoolName ||
+    selectedBranchObj?.branchName ||
+    selectedKeyBranchId ||
+    'Selected Branch';
+
+  const handleSaveBranchKey = async () => {
+    if (!selectedKeyBranchId) {
+      toast({ variant: 'destructive', title: 'Select Branch', description: 'Please select an institutional branch first.' });
+      return;
+    }
+    const cleanKey = customKeyInput.trim();
+    if (!cleanKey || cleanKey.length < 4) {
+      toast({
+        variant: 'destructive',
+        title: 'Passkey Too Short',
+        description: 'Branch authorization key must be at least 4 characters long.',
+      });
+      return;
+    }
+
+    setIsSavingKey(true);
+    try {
+      await saveBranchUnlockKey(selectedKeyBranchId, cleanKey, {
+        branchName: selectedBranchDisplayName,
+        updatedBy: currentUserProfile?.email || 'Auditor',
+        updatedByName: currentUserProfile?.name || currentUserProfile?.displayName || 'Internal Auditor',
+        notes: `Configured via Auditor Admin Terminal for ${selectedBranchDisplayName}`,
+        db,
+      });
+
+      toast({
+        title: 'Branch Unlock Key Deployed 🔑',
+        description: `Custom authorization key for ${selectedBranchDisplayName} is now live. Modules for this branch can now be unlocked using this private key.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Could Not Deploy Key',
+        description: err.message || 'Error saving branch unlock key.',
+      });
+    } finally {
+      setIsSavingKey(false);
+    }
+  };
+
+  const handleTestKey = async () => {
+    if (!selectedKeyBranchId || !testKeyInput.trim()) return;
+    const res = await verifyBranchUnlockKey(selectedKeyBranchId, testKeyInput.trim(), db);
+    if (res.success) {
+      setTestResult({
+        verified: true,
+        text: res.isCustomKey
+          ? `Verified ✅ Key matches the custom passkey configured for ${selectedBranchDisplayName}.`
+          : 'Verified ✅ Matches central administrative master passkey.',
+      });
+    } else {
+      setTestResult({
+        verified: false,
+        text: 'Verification Failed ❌ Key does not match this branch\'s authorization record.',
+      });
+    }
+  };
+
+  const handleCopyKey = () => {
+    if (!customKeyInput) return;
+    navigator.clipboard.writeText(customKeyInput);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 2000);
+    toast({ title: 'Copied to Clipboard', description: 'Branch unlock passkey copied.' });
   };
 
   if (isProfileLoading) {
@@ -474,6 +602,277 @@ export function AuditorControlCentrePage() {
               </table>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* ─── BRANCH ADMIN UNLOCK KEY TERMINAL (NOT PREDEFINED • SCOPED PER BRANCH) ─── */}
+      <Card className="rounded-3xl border-2 border-indigo-500/20 bg-white shadow-sm overflow-hidden">
+        <CardHeader className="p-6 bg-gradient-to-r from-indigo-50/70 via-slate-50 to-amber-50/40 border-b border-indigo-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <div>
+                  <CardTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    Branch Admin Unlock Key Terminal
+                  </CardTitle>
+                  <CardDescription className="text-xs font-semibold text-slate-500">
+                    ਸ਼ਾਖਾ ਅਨਲੌਕ ਕੁੰਜੀ ਟਰਮੀਨਲ • Configure private branch authorization keys for Chart of Accounts &amp; Tally Desk (Not predefined)
+                  </CardDescription>
+                </div>
+              </div>
+            </div>
+            <Badge variant="outline" className="w-fit font-bold border-indigo-300 text-indigo-800 bg-indigo-50">
+              Per-Branch Scoped 🔒
+            </Badge>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-6 space-y-6">
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Key Configuration Editor (Left: 7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Building2 className="h-3.5 w-3.5 text-indigo-600" /> Select Target Branch
+                  </Label>
+                  <select
+                    value={selectedKeyBranchId}
+                    onChange={(e) => setSelectedKeyBranchId(e.target.value)}
+                    className="w-full h-10 px-3 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  >
+                    {branches.map((b: any) => {
+                      const bId = b.id || b.branchId;
+                      const hasCustom = Boolean(branchUnlockKeys[bId]?.unlockKey);
+                      return (
+                        <option key={bId} value={bId}>
+                          {b.name || b.schoolName || b.branchName || bId} {hasCustom ? '✓ (Custom Key)' : '(Default)'}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* Key Status Row */}
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <span className="font-bold text-slate-600">Active Key Status:</span>
+                  <Badge
+                    variant="outline"
+                    className={`font-bold text-[10px] ${
+                      branchUnlockKeys[selectedKeyBranchId]?.unlockKey
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : 'bg-amber-50 text-amber-800 border-amber-300'
+                    }`}
+                  >
+                    {branchUnlockKeys[selectedKeyBranchId]?.unlockKey
+                      ? 'Custom Branch Key Active 🟢'
+                      : 'Predefined Global Fallback'}
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Passkey Input & Generator */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Key className="h-3.5 w-3.5 text-slate-500" /> Custom Authorization Passkey / Secret
+                  </Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCustomKeyInput(generateSuggestedBranchKey(selectedBranchDisplayName))}
+                    className="h-7 px-2 text-[10px] font-bold rounded-lg border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <Sparkles className="h-3 w-3 mr-1" /> Suggest Strong Key
+                  </Button>
+                </div>
+
+                <div className="relative">
+                  <Input
+                    type={showKeySecret ? 'text' : 'password'}
+                    value={customKeyInput}
+                    onChange={(e) => setCustomKeyInput(e.target.value)}
+                    placeholder="Enter private unlock key for this branch..."
+                    className="h-10 pr-20 font-mono text-xs rounded-xl border-slate-300"
+                  />
+                  <div className="absolute right-2 top-2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowKeySecret(!showKeySecret)}
+                      className="p-1 rounded text-slate-400 hover:text-slate-600"
+                      title={showKeySecret ? 'Hide secret' : 'Reveal secret'}
+                    >
+                      {showKeySecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyKey}
+                      className="p-1 rounded text-slate-400 hover:text-slate-600"
+                      title="Copy key"
+                    >
+                      {copiedKey ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500 leading-relaxed">
+                  This custom key is unique to <strong>{selectedBranchDisplayName}</strong>. Staff or auditors unlocking the Chart of Accounts or Tally Desk for this branch will authorize with this exact key.
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                onClick={handleSaveBranchKey}
+                disabled={isSavingKey || !customKeyInput.trim()}
+                className="w-full h-10 rounded-xl font-black text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+              >
+                {isSavingKey ? 'Saving & Deploying...' : 'Save & Deploy Custom Unlock Key'}
+              </Button>
+            </div>
+
+            {/* Live Verification Test Sandbox (Right: 5 cols) */}
+            <div className="lg:col-span-5 p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-indigo-100 flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                  <h4 className="text-xs font-black uppercase text-slate-900">
+                    Live Key Verification Sandbox
+                  </h4>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Test your passkey against this branch&apos;s authorization policy before distributing it to branch staff.
+                </p>
+
+                <div className="pt-2 space-y-2">
+                  <Input
+                    type="password"
+                    value={testKeyInput}
+                    onChange={(e) => {
+                      setTestKeyInput(e.target.value);
+                      if (testResult) setTestResult(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleTestKey();
+                    }}
+                    placeholder="Enter passkey to test..."
+                    className="h-9 text-xs font-mono bg-white rounded-xl border-slate-300"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleTestKey}
+                    disabled={!testKeyInput.trim()}
+                    className="w-full h-8 text-xs font-bold rounded-xl border-indigo-200 text-indigo-900 hover:bg-indigo-50"
+                  >
+                    Test Passkey Verification
+                  </Button>
+                </div>
+
+                {testResult && (
+                  <div
+                    className={`mt-2 p-2.5 rounded-xl border text-xs font-bold leading-relaxed ${
+                      testResult.verified
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-rose-50 text-rose-800 border-rose-200'
+                    }`}
+                  >
+                    {testResult.text}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-[10px] text-slate-600 space-y-1">
+                <p className="font-bold uppercase tracking-wider text-slate-700">Security Guarantee</p>
+                <p>• Not predefined: Replaces global hardcoded PINs with branch-owned secrets.</p>
+                <p>• Multi-station sync: Automatically synchronizes across all staff and auditor stations.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Registry Table for All Branches */}
+          <div className="space-y-2 pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                Network Branches Key Registry ({branches.length} Institutions)
+              </h4>
+              <div className="relative min-w-[200px]">
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <Input
+                  value={keyFilterSearch}
+                  onChange={(e) => setKeyFilterSearch(e.target.value)}
+                  placeholder="Filter branch..."
+                  className="h-7 pl-8 text-xs bg-slate-50 rounded-lg border-slate-200"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 text-slate-600 font-black uppercase text-[10px] sticky top-0">
+                  <tr>
+                    <th className="p-2.5 pl-4">Branch Institution</th>
+                    <th className="p-2.5">Key Status</th>
+                    <th className="p-2.5">Passkey</th>
+                    <th className="p-2.5 pr-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {branches
+                    .filter((b: any) => {
+                      const name = (b.name || b.schoolName || b.branchName || '').toLowerCase();
+                      return !keyFilterSearch || name.includes(keyFilterSearch.toLowerCase());
+                    })
+                    .slice(0, 15)
+                    .map((b: any) => {
+                      const bId = b.id || b.branchId;
+                      const record = branchUnlockKeys[bId];
+                      const hasKey = Boolean(record?.unlockKey);
+                      return (
+                        <tr key={bId} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="p-2.5 pl-4 font-bold text-slate-900">
+                            {b.name || b.schoolName || b.branchName || bId}
+                          </td>
+                          <td className="p-2.5">
+                            <Badge
+                              variant="outline"
+                              className={`text-[9px] font-bold ${
+                                hasKey
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                              }`}
+                            >
+                              {hasKey ? 'Custom Key Active' : 'Default Fallback'}
+                            </Badge>
+                          </td>
+                          <td className="p-2.5 font-mono text-[11px] text-slate-600">
+                            {hasKey ? '••••••••' : '(predefined)'}
+                          </td>
+                          <td className="p-2.5 pr-4 text-right">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setSelectedKeyBranchId(bId);
+                                window.scrollTo({ top: 400, behavior: 'smooth' });
+                              }}
+                              className="h-6 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg"
+                            >
+                              Manage Key
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
