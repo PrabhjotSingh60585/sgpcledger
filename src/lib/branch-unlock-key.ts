@@ -181,3 +181,4 @@ export function generateSuggestedBranchKey(branchPrefix: string = 'SGPC'): strin
   const randomNum = Math.floor(1000 + Math.random() * 9000);
   return `${cleanPrefix}-${year}#${randomNum}`;
 }
+
