@@ -1845,26 +1845,36 @@ if __name__ == "__main__":
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    No Python is needed when the SGPC Ledger server runs on the attendance PC or the same local network: it can connect to MySQL and pull punches directly. A hosted website cannot reach a private office database; use ADMS push if the terminal supports it, or the optional local bridge.
+                    This setup is for the XAMPP computer connected to your biometric LAN. XAMPP's MySQL-compatible MariaDB is read locally by the downloaded bridge, which sends punches securely outbound to SGPC Ledger. Your existing Firebase project and attendance records remain in place.
                     <span className="text-purple-700 font-semibold ml-1">
-                      Independent &amp; Optional: Missing SQL will not block ADMS Cloud or USB imports.
+                      A hosted website cannot connect to 127.0.0.1 on your PC; run the local bridge on this same computer.
                     </span>
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    onClick={() => window.open('https://www.apachefriends.org/download.html', '_blank', 'noopener,noreferrer')}
+                    variant="outline"
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Download XAMPP
+                  </Button>
                   <Button
                     onClick={handleDownloadDaemonScript}
                     variant="outline"
                     className="h-9 rounded-xl text-xs font-bold gap-1.5 border-purple-200 text-purple-800 hover:bg-purple-50"
                   >
-                    <Download className="h-3.5 w-3.5" /> Optional: Python Bridge
+                    <Download className="h-3.5 w-3.5" /> Download Local Sync Bridge
                   </Button>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent className="p-6 space-y-6">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 space-y-2">
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
+                <div className="font-black text-blue-900">Existing XAMPP computer – recommended settings</div>
+                <p className="text-xs leading-relaxed text-blue-900">Because XAMPP and the biometric machine are on this same computer/LAN, use <b>127.0.0.1</b> and <b>3306</b> for the local database connection. Select <b>Existing XAMPP</b> below to fill only those two fields. Keep your configured database, table and column names unchanged. Do not expose port 3306 to the internet.</p>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="font-bold text-emerald-900 flex items-center gap-1.5">
                     <Database className="h-4 w-4 text-emerald-700" />
@@ -1872,6 +1882,19 @@ if __name__ == "__main__":
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] font-bold text-emerald-800">1-Click Presets:</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        setSqlHost('127.0.0.1');
+                        setSqlPort('3306');
+                        toast({ title: 'Existing XAMPP Selected', description: 'Local MySQL/MariaDB host and port set. Keep your existing database, table, username and column mappings.' });
+                      }}
+                      className="h-7 px-2.5 rounded-lg border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold shadow-none"
+                    >
+                      Existing XAMPP
+                    </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -1941,7 +1964,7 @@ if __name__ == "__main__":
                   </div>
                 </div>
                 <p className="text-xs text-emerald-800">
-                  When SGPC Ledger is running locally on the school attendance PC or on the same LAN, it connects directly to MySQL (port 3306) and pulls live punches into the Ledger with zero cloud delays. Select your software preset above or enter custom database credentials below.
+                  The local sync bridge runs on this same Windows computer, reads XAMPP MariaDB/MySQL using the credentials and column mappings entered below, and sends new punch logs to the SGPC Ledger cloud endpoint over HTTPS. XAMPP does not need a public IP or inbound router port.
                 </p>
               </div>
               {/* Connection Parameters */}
