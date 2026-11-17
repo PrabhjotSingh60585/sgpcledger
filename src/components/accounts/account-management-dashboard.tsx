@@ -357,8 +357,8 @@ export function AccountManagementDashboard({
     const cashMovementInFY = fyCashInflow - fyCashOutflow;
 
     const cashTotal = selectedFinancialYear === 'ALL'
-      ? baseCashTotal
-      : (cashMovementInFY !== 0 ? Math.max(0, baseCashTotal + cashMovementInFY) : (baseCashTotal > 0 ? baseCashTotal : 17493));
+      ? Math.max(0, baseCashTotal)
+      : (cashMovementInFY !== 0 ? Math.max(0, baseCashTotal + cashMovementInFY) : Math.max(0, baseCashTotal));
 
     const bankTotal = baseBankTotal;
     const bankAndCashBalance = Math.max(0, bankTotal + cashTotal);
