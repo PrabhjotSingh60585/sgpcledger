@@ -483,7 +483,7 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
       // Extract LogDate
       let formattedLogDate = '';
       const rawDateVal = (colMap.logDate && row[colMap.logDate]) || row.LogDate || row.PunchDate || row.Date || row.AttDate;
-      const rawDateTimeVal = row.LogDateTime || row.PunchDateAndTime || row.PunchTime || row.DateTime;
+      const rawDateTimeVal = row.LogDateTime || row.PunchDateAndTime || row.PunchDateTime || row.PunchTime || row.DateTime;
 
       if (rawDateVal instanceof Date) {
         const dateOffset = new Date(rawDateVal.getTime() - rawDateVal.getTimezoneOffset() * 60000);

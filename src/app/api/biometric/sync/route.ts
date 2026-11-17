@@ -105,7 +105,18 @@ export async function POST(req: Request) {
 
       let logDate = String(record.LogDate || record.logDate || record.PunchDate || record.Date || record.AttDate || '').trim();
       let logTime = String(record.LogTime || record.logTime || record.PunchTime || record.Time || record.AttTime || '').trim();
-      const rawDateTime = String(record.PunchDateAndTime || record.LogDateTime || record.punchTime || record.DateTime || '').trim();
+      // `PunchDateTime` is the field name RealTime biometric "API Integration"
+      // pushes (format yyyy-MM-dd HH:mm:ss). Without it every push carried a date
+      // but no time and was rejected as an invalid punch.
+      const rawDateTime = String(
+        record.PunchDateAndTime ||
+        record.PunchDateTime ||
+        record.LogDateTime ||
+        record.PunchTime ||
+        record.punchTime ||
+        record.DateTime ||
+        ''
+      ).trim();
 
       if ((!logDate || !logTime) && rawDateTime) {
         const parts = rawDateTime.includes('T') ? rawDateTime.split('T') : rawDateTime.split(' ');

@@ -107,6 +107,10 @@ export async function POST(req: Request) {
 
           let PunchDateAndTime = String(
             record.PunchDateAndTime ||
+            // RealTime "API Integration" sends the combined stamp as PunchDateTime
+            // (yyyy-MM-dd HH:mm:ss); omitting it left the punch without a time.
+            record.PunchDateTime ||
+            record.PunchTime ||
             record.punchTime ||
             record.LogDateTime ||
             record.DateTime ||
