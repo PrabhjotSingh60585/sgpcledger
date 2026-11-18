@@ -228,3 +228,22 @@ test('8. FK Server URLs remain unconnected until the vendor API contract is veri
     assert.ok(guide.includes(method), `Beginner guide is missing ${method}`);
   }
 });
+
+
+test('9. Local biometric bridge discovers XAMPP schema and persists retry state', () => {
+  const root = path.resolve(__dirname, '..');
+  const setup = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+  const guide = fs.readFileSync(path.join(root, 'docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md'), 'utf8');
+
+  assert.match(setup, /SGPC Ledger Local Biometric Bridge/);
+  assert.match(setup, /SHOW DATABASES/);
+  assert.match(setup, /information_schema\.tables/);
+  assert.match(setup, /information_schema\.columns/);
+  assert.match(setup, /sqlite3/);
+  assert.match(setup, /INSERT OR IGNORE INTO sent/);
+  assert.match(setup, /X-API-Key/);
+  assert.match(setup, /ORDER BY .* DESC LIMIT 1000/);
+  assert.match(guide, /Download Local Bridge/);
+  assert.match(guide, /does not write to or modify the Realtime database/);
+  assert.match(guide, /foreground process in this release/);
+});
