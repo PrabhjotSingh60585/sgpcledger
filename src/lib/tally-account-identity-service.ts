@@ -7,6 +7,19 @@ import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-mast
 // ============================================================
 // Three-identity model for every imported transaction
 // ============================================================
+
+/** Every ERP master a Tally ledger may be resolved to. */
+export type ErpTargetType = 'account' | 'budget_head' | 'party' | 'grant' | 'fixed_asset' | 'bank';
+
+export const ERP_TARGET_LABELS: Record<ErpTargetType, string> = {
+  account: 'Chart of Accounts',
+  budget_head: 'Budget Heads',
+  party: 'Beneficiaries & Parties',
+  grant: 'Grants',
+  fixed_asset: 'Fixed Assets',
+  bank: 'Bank Accounts',
+};
+
 export interface TallyAccountMapping {
   id: string;
   tallyLedgerName: string;        // e.g. "Electricity Expenses"
@@ -16,6 +29,11 @@ export interface TallyAccountMapping {
   erpAccountCode: string;         // e.g. "5020"
   erpBudgetHeadId?: string;
   erpBudgetHeadName?: string;     // e.g. "Electricity Charges" (what reports show)
+  /** Which ERP master this ledger resolves to. Defaults to 'account' for legacy rows. */
+  erpTargetType?: ErpTargetType;
+  erpTargetId?: string;
+  erpTargetName?: string;
+  erpTargetCode?: string;
   /** Other Tally spellings that resolve to this same approved mapping. */
   tallyAliases?: string[];
   confidence: number;             // 0–1

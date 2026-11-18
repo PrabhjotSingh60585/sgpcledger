@@ -1,240 +1,650 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
-import { useData } from '@/context/data-context';
 import { getStoredAccounts } from '@/lib/accounts-store';
-import { 
-  GitMerge, 
-  Search, 
-  CheckCircle2, 
-  AlertTriangle, 
-  ArrowRight, 
-  Sparkles, 
-  Save, 
-  Building2, 
+import { ERP_TARGET_LABELS, type ErpTargetType, type TallyAccountMapping } from '@/lib/tally-account-identity-service';
+import { buildTallyMappingId, decideServerTallyMapping, fetchServerTallyMappings, saveServerTallyMappings } from '@/lib/tally-mapping-registry';
+import { matchLedgerToCandidates } from '@/lib/tally-matching-engine';
+import type { TallyLedgerInput } from '@/lib/tally-master-sync';
+import type { AccountHead } from '@/lib/types';
+import { TallyMasterSyncPanel } from '@/components/accounting/tally-master-sync-panel';
+import { TallyReconciliationPanel } from '@/components/accounting/tally-reconciliation-panel';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  GitMerge,
   Layers,
-  Tag
+  Loader2,
+  RefreshCw,
+  Save,
+  Search,
+  ShieldCheck,
+  Tag,
+  Wand2,
 } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export interface LedgerMappingRow {
-  internalCode: string;
-  internalName: string;
-  accountCategory: string;
-  externalTallyLedger: string;
-  dimensionDepartment?: string;
-  dimensionCostCentre?: string;
-  isMapped: boolean;
-}
+type MappingRow = {
+  key: string;
+  targetType: ErpTargetType;
+  targetId: string;
+  targetName: string;
+  targetCode: string;
+  detail: string;
+  tallyLedger: string;
+  status: 'unmapped' | 'draft' | 'pending_review' | 'approved';
+  mappingId?: string;
+};
+
+const TARGET_ORDER: ErpTargetType[] = ['account', 'budget_head', 'party', 'grant', 'fixed_asset', 'bank'];
+
+const TYPE_BADGE: Record<ErpTargetType, string> = {
+  account: 'bg-indigo-100 text-indigo-800',
+  budget_head: 'bg-amber-100 text-amber-800',
+  party: 'bg-sky-100 text-sky-800',
+  grant: 'bg-emerald-100 text-emerald-800',
+  fixed_asset: 'bg-violet-100 text-violet-800',
+  bank: 'bg-slate-200 text-slate-800',
+};
+
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 export function AccountMappingMatrix() {
   const { toast } = useToast();
   const { selectedFinancialYear } = useFinancialYear();
-  const { branches = [] } = useData();
+  const {
+    accounts: liveAccounts = [],
+    parties = [],
+    fixedAssets = [],
+    bankDetails = [],
+    currentUser,
+    currentUserProfile,
+  } = useData();
 
-  const [selectedBranch, setSelectedBranch] = useState('Main Campus');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const branchId =
+    currentUserProfile?.branchId || (currentUserProfile as any)?.branchCode || currentUser?.uid || '';
 
-  // Dynamic Chart of Accounts mapping state connected to actual master accounts
-  const [mappingRows, setMappingRows] = useState<LedgerMappingRow[]>([]);
+  const [rows, setRows] = React.useState<MappingRow[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [loadError, setLoadError] = React.useState('');
+  const [serverCount, setServerCount] = React.useState(0);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [typeFilter, setTypeFilter] = React.useState<'all' | ErpTargetType>('all');
+  const [onlyUnmapped, setOnlyUnmapped] = React.useState(false);
+  const [ledgers, setLedgers] = React.useState<TallyLedgerInput[]>([]);
+  const [accountsVersion, setAccountsVersion] = React.useState(0);
+  const [approvingKey, setApprovingKey] = React.useState('');
 
-  // Populate from real Master Accounts on mount
-  React.useEffect(() => {
+  const chartAccounts = React.useMemo<AccountHead[]>(() => {
+    const stored = getStoredAccounts();
+    if (stored.length) return stored as AccountHead[];
+    return (liveAccounts || []).map((account: any) => ({
+      id: account.id,
+      code: account.code || '',
+      name: account.name,
+      category: account.category,
+      subCategory: account.subCategory || '',
+      currentBalance: account.currentBalance,
+      balanceType: account.balanceType,
+    })) as AccountHead[];
+  }, [liveAccounts, accountsVersion]);
+
+  // ---------------------------------------------------------------
+  // 1. ERP master catalogue: every entity a Tally ledger can resolve to
+  // ---------------------------------------------------------------
+  const erpEntities = React.useMemo(() => {
+    const list: Array<Omit<MappingRow, 'tallyLedger' | 'status'>> = [];
+
+    chartAccounts.forEach((account: any) => {
+      const code = String(account.code || `ACC-${account.id}`).trim();
+      list.push({
+        key: `account:${account.id}`,
+        targetType: 'account',
+        targetId: String(account.id),
+        targetName: String(account.name || 'Unnamed account'),
+        targetCode: code,
+        detail: [account.category, account.subCategory, account.currentBalance !== undefined
+          ? `${account.balanceType === 'Cr' ? 'Cr' : 'Dr'} ${currency.format(Math.abs(Number(account.currentBalance) || 0))}`
+          : ''].filter(Boolean).join(' · '),
+      });
+    });
+
+    (parties || []).forEach((party: any) => {
+      const type: ErpTargetType =
+        party.type === 'Budget Head' ? 'budget_head' : party.type === 'Grant' ? 'grant' : 'party';
+      const reference = party.srNo ? `BH-${String(party.srNo).padStart(3, '0')}` : `PTY-${String(party.id).slice(0, 6).toUpperCase()}`;
+      list.push({
+        key: `${type}:${party.id}`,
+        targetType: type,
+        targetId: String(party.id),
+        targetName: String(party.name || 'Unnamed party'),
+        targetCode: String((party as any).code || reference),
+        detail: [
+          party.type,
+          party.nature,
+          party.preapprovedAmount !== undefined ? `limit ${currency.format(Number(party.preapprovedAmount) || 0)}` : '',
+          party.gstin ? `GSTIN ${party.gstin}` : '',
+          party.fiscalYear,
+        ].filter(Boolean).join(' · '),
+      });
+    });
+
+    (fixedAssets || []).forEach((asset: any) => {
+      list.push({
+        key: `fixed_asset:${asset.id}`,
+        targetType: 'fixed_asset',
+        targetId: String(asset.id),
+        targetName: String(asset.name || 'Unnamed asset'),
+        targetCode: String(asset.assetTag || `AST-${String(asset.id).slice(0, 6).toUpperCase()}`),
+        detail: [asset.category, asset.location, asset.purchaseCost !== undefined ? currency.format(Number(asset.purchaseCost) || 0) : '']
+          .filter(Boolean)
+          .join(' · '),
+      });
+    });
+
+    (bankDetails || []).forEach((bank: any) => {
+      const accountNumber = String(bank.accountNumber || '');
+      const masked = accountNumber.length > 4 ? `••••${accountNumber.slice(-4)}` : accountNumber;
+      list.push({
+        key: `bank:${bank.id}`,
+        targetType: 'bank',
+        targetId: String(bank.id),
+        targetName: String(bank.bankName || bank.accountHolderName || 'Bank account'),
+        targetCode: String(bank.ifscCode || masked || `BNK-${String(bank.id).slice(0, 6).toUpperCase()}`),
+        detail: [masked, bank.accountPurpose, bank.ifscCode].filter(Boolean).join(' · '),
+      });
+    });
+
+    return list;
+  }, [chartAccounts, parties, fixedAssets, bankDetails]);
+
+  // ---------------------------------------------------------------
+  // 2. Merge the server registry into the catalogue
+  // ---------------------------------------------------------------
+  const mergeMappings = React.useCallback(
+    (mappings: TallyAccountMapping[]) => {
+      const byTarget = new Map<string, TallyAccountMapping>();
+      mappings.forEach(mapping => {
+        const targetType = (mapping.erpTargetType || 'account') as ErpTargetType;
+        const targetId = String(mapping.erpTargetId || mapping.erpAccountId || '');
+        if (!targetId) return;
+        byTarget.set(`${targetType}:${targetId}`, mapping);
+      });
+
+      setRows(prev =>
+        erpEntities.map(entity => {
+          const mapping = byTarget.get(entity.key);
+          const previous = prev.find(row => row.key === entity.key);
+          // Drafts edited on screen must survive a reload/merge without being overwritten.
+          const keepDraft = previous?.status === 'draft' && !mapping;
+          const tallyLedger = keepDraft ? previous!.tallyLedger : mapping?.tallyLedgerName ?? previous?.tallyLedger ?? '';
+          const status: MappingRow['status'] = mapping
+            ? mapping.status === 'approved' || mapping.status === 'auto_approved'
+              ? 'approved'
+              : 'pending_review'
+            : keepDraft
+              ? 'draft'
+              : tallyLedger
+                ? 'draft'
+                : 'unmapped';
+          return { ...entity, tallyLedger, status, mappingId: mapping?.id || previous?.mappingId };
+        })
+      );
+    },
+    [erpEntities]
+  );
+
+  const loadRegistry = React.useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
     try {
-      const masterAccounts = getStoredAccounts();
-      if (masterAccounts && masterAccounts.length > 0) {
-        setMappingRows(
-          masterAccounts.map((acc) => ({
-            internalCode: acc.code || `ACC-${acc.id}`,
-            internalName: acc.name,
-            accountCategory: acc.category,
-            externalTallyLedger: '', // Starts clean for user input / actual Tally mapping
-            dimensionDepartment: acc.subCategory || 'General',
-            dimensionCostCentre: 'Campus Fund',
-            isMapped: false,
-          }))
-        );
-      } else {
-        setMappingRows([]);
+      const token = currentUser ? await currentUser.getIdToken() : null;
+      const result = await fetchServerTallyMappings({ branchId, financialYear: selectedFinancialYear, token });
+      if (!result.ok) {
+        setLoadError(result.error);
+        mergeMappings([]);
+        return;
       }
-    } catch {
-      setMappingRows([]);
+      setServerCount(result.data.length);
+      mergeMappings(result.data);
+    } catch (error: any) {
+      setLoadError(error?.message || 'Could not load mappings.');
+      mergeMappings([]);
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  }, [branchId, currentUser, selectedFinancialYear, mergeMappings]);
 
-  const filteredRows = useMemo(() => {
-    return mappingRows.filter((r) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
+  React.useEffect(() => {
+    void loadRegistry();
+  }, [loadRegistry]);
+
+  // ---------------------------------------------------------------
+  // 3. Filtering + statistics
+  // ---------------------------------------------------------------
+  const filteredRows = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return rows.filter(row => {
+      if (typeFilter !== 'all' && row.targetType !== typeFilter) return false;
+      if (onlyUnmapped && row.status !== 'unmapped' && row.status !== 'draft') return false;
+      if (!query) return true;
       return (
-        r.internalCode.toLowerCase().includes(q) ||
-        r.internalName.toLowerCase().includes(q) ||
-        r.externalTallyLedger.toLowerCase().includes(q)
+        row.targetName.toLowerCase().includes(query) ||
+        row.targetCode.toLowerCase().includes(query) ||
+        row.detail.toLowerCase().includes(query) ||
+        row.tallyLedger.toLowerCase().includes(query)
       );
     });
-  }, [mappingRows, searchQuery]);
+  }, [rows, searchQuery, typeFilter, onlyUnmapped]);
 
-  const handleUpdateExternalLedger = (code: string, newLedger: string) => {
-    setMappingRows(prev => prev.map(r => {
-      if (r.internalCode === code) {
-        return {
-          ...r,
-          externalTallyLedger: newLedger,
-          isMapped: Boolean(newLedger.trim())
-        };
-      }
-      return r;
-    }));
+  const stats = React.useMemo(() => {
+    const byType = {} as Record<ErpTargetType, number>;
+    TARGET_ORDER.forEach(type => (byType[type] = 0));
+    rows.forEach(row => (byType[row.targetType] += 1));
+    return {
+      total: rows.length,
+      byType,
+      mapped: rows.filter(row => row.status !== 'unmapped').length,
+      approved: rows.filter(row => row.status === 'approved').length,
+      dirty: rows.filter(row => row.status === 'draft').length,
+    };
+  }, [rows]);
+
+  // Phase 3: suggestions from the imported Tally ledgers, one ledger per ERP head.
+  const suggestions = React.useMemo(() => {
+    if (!ledgers.length) return [] as Array<{ ledger: string; rowKey: string; score: number; reason: string }>;
+    const unmapped = rows.filter(row => !row.tallyLedger.trim());
+    if (!unmapped.length) return [] as Array<{ ledger: string; rowKey: string; score: number; reason: string }>;
+    const taken = new Set<string>();
+    const out: Array<{ ledger: string; rowKey: string; score: number; reason: string }> = [];
+    ledgers.forEach(ledger => {
+      const match = matchLedgerToCandidates(
+        ledger.name,
+        unmapped.map(row => ({
+          key: row.key,
+          targetType: row.targetType,
+          targetName: row.targetName,
+          targetCode: row.targetCode,
+        }))
+      );
+      if (!match) return;
+      if (taken.has(match.candidate.key)) return; // two ledgers pointing at one head needs a human
+      taken.add(match.candidate.key);
+      out.push({ ledger: ledger.name, rowKey: match.candidate.key, score: match.score, reason: match.reason });
+    });
+    return out;
+  }, [ledgers, rows]);
+
+  const applySuggestions = () => {
+    if (!suggestions.length) return;
+    const byRow = new Map(suggestions.map(suggestion => [suggestion.rowKey, suggestion.ledger]));
+    setRows(prev =>
+      prev.map(row => {
+        const ledgerName = byRow.get(row.key);
+        if (!ledgerName) return row;
+        return { ...row, tallyLedger: ledgerName, status: 'draft' };
+      })
+    );
+    toast({
+      title: `${suggestions.length} match${suggestions.length === 1 ? '' : 'es'} proposed`,
+      description: 'Review the prefilled Tally ledgers, then save them to the server registry.',
+    });
   };
 
-  const handleSaveMappings = async () => {
+  const handleApprove = async (row: MappingRow) => {
+    if (!row.mappingId) return;
+    setApprovingKey(row.key);
+    try {
+      const token = currentUser ? await currentUser.getIdToken() : null;
+      const result = await decideServerTallyMapping({
+        id: row.mappingId,
+        branchId,
+        financialYear: selectedFinancialYear,
+        decision: 'approve',
+        token,
+      });
+      if (!result.ok) {
+        toast({ variant: 'destructive', title: 'Approval refused', description: result.error });
+        return;
+      }
+      toast({ title: 'Mapping approved', description: `“${row.tallyLedger}” is now the approved ledger for ${row.targetName}.` });
+      await loadRegistry();
+    } finally {
+      setApprovingKey('');
+    }
+  };
+
+  const setTallyLedger = (key: string, value: string) => {
+    setRows(prev =>
+      prev.map(row => {
+        if (row.key !== key) return row;
+        // Any edit re-opens the mapping for review — an approved mapping that is
+        // quietly retargeted would otherwise keep its old server record.
+        const changed = value !== row.tallyLedger;
+        return {
+          ...row,
+          tallyLedger: value,
+          status: !value.trim()
+            ? 'unmapped'
+            : changed
+              ? 'draft'
+              : row.status === 'approved'
+                ? 'approved'
+                : row.status,
+        };
+      })
+    );
+  };
+
+  // ---------------------------------------------------------------
+  // 4. Save to the server registry
+  // ---------------------------------------------------------------
+  const handleSave = async () => {
+    const payload: TallyAccountMapping[] = rows
+      .filter(row => row.tallyLedger.trim() && row.status === 'draft')
+      .map(row => {
+        const now = new Date().toISOString();
+        return {
+          id: buildTallyMappingId(row.targetType, row.targetId),
+          tallyLedgerName: row.tallyLedger.trim(),
+          tallyGroup: '',
+          erpAccountId: row.targetId,
+          erpAccountName: row.targetName,
+          erpAccountCode: row.targetCode,
+          erpTargetType: row.targetType,
+          erpTargetId: row.targetId,
+          erpTargetName: row.targetName,
+          erpTargetCode: row.targetCode,
+          erpBudgetHeadId: row.targetType === 'budget_head' ? row.targetId : undefined,
+          erpBudgetHeadName: row.targetType === 'budget_head' ? row.targetName : undefined,
+          confidence: 1,
+          matchType: 'manual',
+          status: 'pending_review',
+          branchId,
+          financialYear: selectedFinancialYear || 'ALL',
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+
+    if (!payload.length) {
+      toast({ title: 'Nothing to save', description: 'Enter a Tally ledger name against at least one ERP record.' });
+      return;
+    }
+    if (!branchId) {
+      toast({ variant: 'destructive', title: 'Branch required', description: 'Select an active branch before saving mappings.' });
+      return;
+    }
+
     setIsSaving(true);
     try {
-      // Post to mappings API
-      const res = await fetch('/api/accounting/mappings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          branchId: selectedBranch,
-          feeIncomeAccountId: 'ACC-3010',
-          bankClearingAccountId: 'ACC-1010',
-          salaryExpenseAccountId: 'ACC-4010',
-          salaryPayableAccountId: 'ACC-2020',
-        }),
-      });
-      const data = await res.json();
+      const token = currentUser ? await currentUser.getIdToken() : null;
+      const result = await saveServerTallyMappings(payload, { branchId, financialYear: selectedFinancialYear, token });
+      if (!result.ok) {
+        toast({ variant: 'destructive', title: 'Save blocked', description: result.error });
+        return;
+      }
       toast({
-        title: 'Account Mappings Saved',
-        description: `Verified mappings updated for ${selectedBranch} (${selectedFinancialYear}).`,
+        title: 'Mappings saved to server',
+        description: `${result.data.length} mapping(s) stored in the branch registry and queued for approval.`,
       });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+      await loadRegistry();
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Card className="rounded-3xl border shadow-md overflow-hidden bg-white dark:bg-slate-900">
-      <CardHeader className="bg-slate-50 dark:bg-slate-950/50 border-b p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <GitMerge className="h-5 w-5" />
+    <div className="space-y-5">
+      <Card className="rounded-3xl border shadow-sm overflow-hidden">
+        <CardHeader className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-indigo-300 font-black uppercase tracking-[0.18em] text-[10px]">
+                <GitMerge className="h-3.5 w-3.5" /> Tally ↔ ERP Identity Registry
               </div>
-              <CardTitle className="text-lg font-black text-slate-900 dark:text-slate-100">
-                Chart of Accounts &amp; ERP Mapping Matrix (ਖਾਤਾ ਮੈਪਿੰਗ ਮੈਟ੍ਰਿਕਸ)
-              </CardTitle>
+              <CardTitle className="text-xl sm:text-2xl font-black text-white">Account Mapping Matrix</CardTitle>
+              <CardDescription className="text-slate-300 text-xs">
+                Every ERP master is listed here — chart of accounts, budget heads, beneficiaries &amp; parties, grants,
+                fixed assets and bank accounts — with its code, so a Tally ledger can be pointed at the right record
+                instead of being matched by name alone. Mappings are stored on the server per branch and financial year.
+              </CardDescription>
             </div>
-            <CardDescription className="text-xs">
-              Explicit, side-by-side mapping connecting SGPC Ledger master accounts with TallyPrime and ERP ledgers.
-            </CardDescription>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void loadRegistry()}
+                disabled={isLoading}
+                className="h-10 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/20 text-white border-white/20 gap-2"
+              >
+                {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                Reload
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={isSaving || isLoading || stats.dirty === 0}
+                className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 gap-2"
+              >
+                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Save {stats.dirty > 0 ? `${stats.dirty} mapping${stats.dirty === 1 ? '' : 's'}` : 'mappings'}
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-6 space-y-5">
+          {loadError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-black">Server registry unavailable — showing the ERP catalogue only.</p>
+                <p className="mt-0.5">{loadError} Mappings entered here stay as drafts until the server accepts them (accounting two-factor verification is required).</p>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+            <div className="rounded-2xl border bg-slate-50 p-3">
+              <div className="text-[9px] font-black uppercase text-slate-400">ERP Records</div>
+              <div className="text-2xl font-black text-slate-900">{stats.total}</div>
+            </div>
+            {TARGET_ORDER.map(type => (
+              <div key={type} className="rounded-2xl border bg-white p-3">
+                <div className="text-[9px] font-black uppercase text-slate-400">{ERP_TARGET_LABELS[type]}</div>
+                <div className="text-xl font-black text-slate-800">{stats.byType[type]}</div>
+              </div>
+            ))}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+              <div className="text-[9px] font-black uppercase text-emerald-700">Mapped</div>
+              <div className="text-xl font-black text-emerald-900">
+                {stats.mapped}
+                <span className="text-[10px] font-bold text-emerald-700"> / {serverCount} on server</span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              disabled={isSaving}
-              onClick={handleSaveMappings}
-              className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Save Mappings (ਮੈਪਿੰਗ ਸੁਰੱਖਿਅਤ ਕਰੋ)
-            </Button>
-          </div>
-        </div>
-
-        {/* Filter Bar */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 flex-1 max-w-sm">
-            <Search className="h-4 w-4 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by account code, name, or external ledger..."
-              className="h-8 text-xs rounded-xl"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50">
-              {mappingRows.filter(r => r.isMapped).length} Mapped
-            </Badge>
-            <Badge variant="outline" className="border-rose-300 text-rose-700 bg-rose-50">
-              {mappingRows.filter(r => !r.isMapped).length} Unmapped
-            </Badge>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b text-[10px] uppercase font-black tracking-wider text-slate-600 dark:text-slate-400">
-                <th className="p-3.5 pl-6">Internal Account Code &amp; Title</th>
-                <th className="p-3.5">Category</th>
-                <th className="p-3.5">External Tally / ERP Ledger</th>
-                <th className="p-3.5">Dimensions (Dept / Cost Centre)</th>
-                <th className="p-3.5 pr-6 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredRows.map((r) => (
-                <tr key={r.internalCode} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                  <td className="p-3.5 pl-6">
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{r.internalName}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{r.internalCode}</p>
-                  </td>
-                  <td className="p-3.5">
-                    <Badge variant="secondary" className="text-[9px] uppercase font-black">
-                      {r.accountCategory}
-                    </Badge>
-                  </td>
-                  <td className="p-3.5">
-                    <Input
-                      value={r.externalTallyLedger}
-                      onChange={(e) => handleUpdateExternalLedger(r.internalCode, e.target.value)}
-                      placeholder="Type exact Tally ledger name..."
-                      className="h-8 text-xs font-mono font-bold max-w-sm rounded-lg"
-                    />
-                  </td>
-                  <td className="p-3.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md font-medium text-slate-700 dark:text-slate-300">
-                        {r.dimensionDepartment}
-                      </span>
-                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md font-mono text-slate-500">
-                        {r.dimensionCostCentre}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="p-3.5 pr-6 text-right">
-                    {r.isMapped ? (
-                      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-none text-[9px] uppercase font-black">
-                        <CheckCircle2 className="mr-1 h-3 w-3 inline" /> Mapped
-                      </Badge>
-                    ) : (
-                      <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-none text-[9px] uppercase font-black">
-                        <AlertTriangle className="mr-1 h-3 w-3 inline" /> Unmapped
-                      </Badge>
-                    )}
-                  </td>
-                </tr>
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                value={searchQuery}
+                onChange={event => setSearchQuery(event.target.value)}
+                placeholder="Search by name, code, category or Tally ledger…"
+                className="pl-9 h-10 rounded-xl text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant={typeFilter === 'all' ? 'default' : 'outline'}
+                onClick={() => setTypeFilter('all')}
+                className="h-8 rounded-lg text-[10px] font-black uppercase"
+              >
+                All
+              </Button>
+              {TARGET_ORDER.map(type => (
+                <Button
+                  key={type}
+                  size="sm"
+                  variant={typeFilter === type ? 'default' : 'outline'}
+                  onClick={() => setTypeFilter(type)}
+                  className="h-8 rounded-lg text-[10px] font-black uppercase gap-1"
+                >
+                  {type === 'account' && <Layers className="h-3 w-3" />}
+                  {type === 'budget_head' && <Tag className="h-3 w-3" />}
+                  {type === 'party' && <Building2 className="h-3 w-3" />}
+                  {type === 'grant' && <ShieldCheck className="h-3 w-3" />}
+                  {ERP_TARGET_LABELS[type]}
+                </Button>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
+              <Button
+                size="sm"
+                variant={onlyUnmapped ? 'default' : 'outline'}
+                onClick={() => setOnlyUnmapped(value => !value)}
+                className="h-8 rounded-lg text-[10px] font-black uppercase"
+              >
+                Unmapped only
+              </Button>
+              {suggestions.length > 0 && (
+                <Button
+                  size="sm"
+                  onClick={applySuggestions}
+                  className="h-8 rounded-lg text-[10px] font-black uppercase gap-1 bg-indigo-600 hover:bg-indigo-500"
+                >
+                  <Wand2 className="h-3 w-3" /> Apply {suggestions.length} suggested
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border overflow-hidden">
+            <div className="max-h-[540px] overflow-y-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 sticky top-0 z-10">
+                  <tr className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-2.5">ERP Record</th>
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Master</th>
+                    <th className="px-4 py-2.5">Details</th>
+                    <th className="px-4 py-2.5 w-[260px]">Tally Ledger</th>
+                    <th className="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-16 text-center text-xs text-slate-500">
+                        <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
+                        Loading the server mapping registry…
+                      </td>
+                    </tr>
+                  ) : filteredRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-16 text-center text-xs text-slate-500">
+                        No ERP records match this filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRows.map(row => (
+                      <tr key={row.key} className="border-t border-slate-100 align-top hover:bg-slate-50/60">
+                        <td className="px-4 py-2.5">
+                          <div className="text-xs font-bold text-slate-900">{row.targetName}</div>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600">{row.targetCode || '—'}</td>
+                        <td className="px-4 py-2.5">
+                          <Badge className={`text-[9px] font-black uppercase border-none ${TYPE_BADGE[row.targetType]}`}>
+                            {ERP_TARGET_LABELS[row.targetType]}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-2.5 text-[10px] text-slate-500 max-w-[260px]">{row.detail || '—'}</td>
+                        <td className="px-4 py-2.5">
+                          <Input
+                            value={row.tallyLedger}
+                            onChange={event => setTallyLedger(row.key, event.target.value)}
+                            placeholder="Tally ledger name"
+                            className="h-8 rounded-lg text-[11px]"
+                          />
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {row.status === 'approved' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3" /> Approved
+                            </span>
+                          ) : row.status === 'pending_review' ? (
+                            <div className="flex flex-col gap-1">
+                              <span className="text-[10px] font-black uppercase text-sky-700">Pending review</span>
+                              {row.mappingId && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => void handleApprove(row)}
+                                  disabled={approvingKey === row.key}
+                                  className="h-6 px-2 rounded-md text-[9px] font-black uppercase"
+                                >
+                                  {approvingKey === row.key ? 'Approving…' : 'Approve'}
+                                </Button>
+                              )}
+                            </div>
+                          ) : row.status === 'draft' ? (
+                            <span className="text-[10px] font-black uppercase text-amber-700">Draft</span>
+                          ) : (
+                            <span className="text-[10px] font-black uppercase text-slate-400">Unmapped</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
+            <span>
+              Showing {filteredRows.length} of {rows.length} ERP records · {stats.approved} approved · {stats.dirty} draft change(s)
+            </span>
+            <span>
+              Branch: <b className="text-slate-700">{branchId || 'not selected'}</b> · FY:{' '}
+              <b className="text-slate-700">{selectedFinancialYear || 'ALL'}</b>
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Tabs defaultValue="sync" className="space-y-4">
+        <TabsList className="h-9 rounded-xl">
+          <TabsTrigger value="sync" className="text-[10px] font-black uppercase">
+            Tally master sync
+          </TabsTrigger>
+          <TabsTrigger value="reconcile" className="text-[10px] font-black uppercase">
+            Reconciliation
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="sync" className="space-y-4">
+          <TallyMasterSyncPanel
+            ledgers={ledgers}
+            onLedgersChange={setLedgers}
+            accounts={chartAccounts}
+            onAccountsChanged={() => setAccountsVersion(version => version + 1)}
+          />
+        </TabsContent>
+        <TabsContent value="reconcile" className="space-y-4">
+          <TallyReconciliationPanel
+            branchId={branchId}
+            financialYear={selectedFinancialYear || ''}
+            accounts={chartAccounts}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

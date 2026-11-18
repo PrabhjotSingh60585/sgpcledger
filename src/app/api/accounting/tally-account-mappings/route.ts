@@ -193,6 +193,23 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const auditRef = db.collection('audit_logs').doc();
 
+  // Governance: a signed-off (and therefore locked) reconciliation freezes the
+  // mapping set for that branch + financial year until a central role reopens it.
+  const lockFinancialYear = String(body.financialYear || 'ALL').trim().slice(0, 20) || 'ALL';
+  try {
+    const lockId = `${branchId}_${lockFinancialYear}`.replace(/[/\s]+/g, '-');
+    const lockSnapshot = await db.collection('tally_reconciliation_locks').doc(lockId).get();
+    if (lockSnapshot.exists && lockSnapshot.data()?.locked === true) {
+      return errorResponse(
+        `Tally mappings for ${lockFinancialYear} are locked by a signed-off reconciliation. A central finance approver must reopen the period before mappings change.`,
+        423
+      );
+    }
+  } catch (error) {
+    console.error('[Tally mappings] Lock check failed', error);
+    return errorResponse('Unable to verify whether this period is locked.', 503);
+  }
+
   // -------------------------------------------------------------------------
   // upsert
   // -------------------------------------------------------------------------
@@ -203,9 +220,11 @@ export async function POST(request: Request) {
     try {
       mappingId      = safeId(body.id, 'Mapping ID');
       tallyLedgerName = String(body.tallyLedgerName || '').trim();
-      erpAccountId   = String(body.erpAccountId || '').trim();
+      // Mappings may target any ERP master (account, budget head, party, grant,
+      // fixed asset, bank); erpAccountId stays as the stored target key.
+      erpAccountId   = String(body.erpAccountId || body.erpTargetId || '').trim();
       if (!tallyLedgerName) throw new Error('tallyLedgerName is required.');
-      if (!erpAccountId)    throw new Error('erpAccountId is required.');
+      if (!erpAccountId)    throw new Error('erpAccountId or erpTargetId is required.');
     } catch (error: any) {
       return errorResponse(error.message || 'Invalid mapping payload.', 400);
     }
