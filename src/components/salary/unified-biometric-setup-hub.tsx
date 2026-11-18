@@ -684,7 +684,7 @@ def ask(label, default=""):
 def quote_ident(value):
     if not value:
         raise ValueError("Invalid SQL identifier.")
-    return "`" + value.replace("`", "``") + "`"
+    return "\`" + value.replace("\`", "\`\`") + "\`"
 
 def connect_mysql(cfg):
     try:
