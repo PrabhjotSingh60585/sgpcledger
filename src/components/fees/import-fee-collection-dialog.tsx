@@ -50,6 +50,22 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+const FEE_MONTH_NAMES = [
+  'April', 'May', 'June', 'July', 'August', 'September',
+  'October', 'November', 'December', 'January', 'February', 'March',
+];
+
+type PeriodSource = 'column' | 'date' | 'fixed' | 'sheet' | 'installment' | 'none';
+
+const PERIOD_SOURCE_OPTIONS: Array<{ value: PeriodSource; label: string; hint: string }> = [
+  { value: 'column', label: '1. Period / month column in the file', hint: 'Reads Period, Month, Fee Month or Period Name from the sheet and normalises it to “April 2025”.' },
+  { value: 'date', label: '2. Derive from receipt date', hint: 'Uses the month of each receipt date — best for day-wise ERP collection exports.' },
+  { value: 'fixed', label: '3. One fixed month for every row', hint: 'Posts the whole sheet to a single month you choose — best for one month per file.' },
+  { value: 'sheet', label: '4. Worksheet name as the month', hint: 'Each sheet is treated as its own month, e.g. sheets named “April-2025”, “May-2025”.' },
+  { value: 'installment', label: '5. Instalment / quarter / term column', hint: 'Maps Q1→April, Q2→July, Q3→October, Q4→January of the session.' },
+  { value: 'none', label: '6. No month (lump-sum arrears)', hint: 'Registers the collection without a month, e.g. opening balances carried forward.' },
+];
+
 interface ParsedReceiptRow {
   rowId: string;
   selected: boolean;
@@ -72,6 +88,8 @@ interface ParsedReceiptRow {
   matchedStudent: Student | null;
   matchType: 'exact_admission' | 'roll_and_class' | 'fuzzy_name' | 'unmatched';
   matchReason: string;
+  /** Same receipt number already seen earlier in this file. */
+  duplicate: boolean;
 }
 
 export function ImportFeeCollectionDialog({
@@ -99,6 +117,18 @@ export function ImportFeeCollectionDialog({
   const [isImporting, setIsImporting] = React.useState(false);
 
   const [parsedRows, setParsedRows] = React.useState<ParsedReceiptRow[]>([]);
+
+  // Month-wise historical ingestion options (financial session runs April → March).
+  const currentDate = React.useMemo(() => new Date(), []);
+  const [periodSource, setPeriodSource] = React.useState<PeriodSource>('column');
+  const [sessionYear, setSessionYear] = React.useState<string>(() => {
+    const startYear = currentDate.getMonth() >= 3 ? currentDate.getFullYear() : currentDate.getFullYear() - 1;
+    return String(startYear);
+  });
+  const [fixedMonth, setFixedMonth] = React.useState<string>(() => {
+    const monthName = currentDate.toLocaleString('en-US', { month: 'long' });
+    return FEE_MONTH_NAMES.includes(monthName) ? monthName : 'April';
+  });
   const [previewFilter, setPreviewFilter] = React.useState<'all' | 'matched' | 'unmatched'>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -223,8 +253,42 @@ export function ImportFeeCollectionDialog({
       { wch: 18 }, { wch: 26 }
     ];
 
+    // Second sheet documents the accepted ERP column aliases and month options so a
+    // legacy export can be adapted without guessing which header is expected.
+    const guideRows: any[][] = [
+      ['Accepted Column Names (any one per field is enough)'],
+      ['Receipt No', 'Receipt No, Rec No, Receipt Number, Voucher No, Voucher Number, Bill No, Invoice No, Challan No, Transaction ID'],
+      ['Receipt Date', 'Receipt Date, Collection Date, Date, Paid Date, Transaction Date, Voucher Date, Invoice Date, Bill Date'],
+      ['Admission No', 'Admission No, Adm No, Admission Number, Student Adm No, Student Code, Student ID, Sr No, Roll No'],
+      ['Student Name', 'Student Name, Name, Student, Candidate Name, Party Name, Ledger Name, Account Name'],
+      ['Class / Section', 'Class Name, Class, Grade, Standard / Section, Sec'],
+      ['Amount', 'Amount Collected, Amount, Amount Paid, Paid Amount, Total Paid, Fee Amount, Net Amount, Collection Amount, Received Amount, Deposit Amount, Paid, Collection, Received, Deposit, Credit'],
+      ['Payment Mode', 'Payment Mode, Mode, Type, Payment Method, Mode of Payment, Instrument, Instrument Type'],
+      ['Reference', 'Reference / UTR / Cheque No, Reference No, UTR, UTR No, Cheque No, Ref No, Instrument No, Transaction Ref'],
+      ['Bank', 'Bank Name, Bank, Deposit Bank'],
+      ['Fee Head', 'Fee Head, Head, Particulars, Ledger, Account, Fee Type'],
+      ['Concession', 'Concession Amount, Concession, Discount'],
+      ['Narration', 'Narration / Remarks, Narration, Remarks, Notes, Description'],
+      [''],
+      ['Fee Month Source (Historical Period Mapping)'],
+      ['1. Column in file', 'Period, Period Month, Month, Fee Month, Month Name, Period Name'],
+      ['2. Receipt date', 'Month is derived from each receipt date'],
+      ['3. Fixed month', 'One month selected in the dialog applies to every row'],
+      ['4. Worksheet name', 'Each sheet is read as its own month, e.g. April-2025, May-2025'],
+      ['5. Instalment / quarter / term', 'Q1 = April, Q2 = July, Q3 = October, Q4 = January'],
+      ['6. No month', 'Lump-sum arrears carried forward without a month'],
+      [''],
+      ['Layout notes'],
+      ['Title rows', 'Company / report titles above the header row are detected and skipped automatically.'],
+      ['Multiple sheets', 'Every sheet in the workbook is read; totals and "opening balance" rows are ignored.'],
+      ['Duplicates', 'Rows repeating an earlier receipt number are flagged and excluded from the import.'],
+    ];
+    const guideWs = XLSX.utils.aoa_to_sheet(guideRows);
+    guideWs['!cols'] = [{ wch: 28 }, { wch: 110 }];
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'FeeCollectionReport');
+    XLSX.utils.book_append_sheet(wb, guideWs, 'Accepted Formats & Month Options');
     XLSX.writeFile(wb, 'SGPC_Fee_Collection_Report_Template.xlsx');
 
     toast({
@@ -247,13 +311,124 @@ export function ImportFeeCollectionDialog({
     try {
       const buffer = await f.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
-      const firstSheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[firstSheetName];
-      const rawJson: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
-      if (!rawJson || rawJson.length === 0) {
-        throw new Error('The selected Excel file contains no data rows.');
+      if (!workbook.SheetNames?.length) {
+        throw new Error('The selected file contains no worksheets.');
       }
+
+      // ---- Header-row detection -------------------------------------------------
+      // ERP exports usually carry a company title, report name and date line above
+      // the real column headers, so the header row is scored instead of assumed.
+      const HEADER_HINTS = [
+        'admission', 'admno', 'adm', 'student', 'name', 'receipt', 'voucher', 'bill', 'invoice',
+        'amount', 'credit', 'paid', 'deposit', 'received', 'collection', 'date', 'class', 'section',
+        'mode', 'cash', 'cheque', 'utr', 'bank', 'period', 'month', 'particular', 'ledger', 'head', 'narration',
+      ];
+      const scoreHeaderRow = (cells: any[]) => {
+        let score = 0;
+        cells.forEach(cell => {
+          const key = String(cell ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!key) return;
+          if (HEADER_HINTS.some(hint => key.includes(hint))) score += 1;
+        });
+        return score;
+      };
+
+      type RawRow = { data: Record<string, any>; sheetName: string };
+      const rawRows: RawRow[] = [];
+
+      workbook.SheetNames.forEach(sheetName => {
+        const worksheet = workbook.Sheets[sheetName];
+        if (!worksheet) return;
+        const matrix: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '', blankrows: false }) as any[][];
+        if (!matrix.length) return;
+
+        let headerIndex = -1;
+        let bestScore = 0;
+        const scanLimit = Math.min(matrix.length, 25);
+        for (let r = 0; r < scanLimit; r += 1) {
+          const score = scoreHeaderRow(matrix[r] || []);
+          if (score > bestScore) {
+            bestScore = score;
+            headerIndex = r;
+          }
+        }
+        if (headerIndex < 0 || bestScore < 2) headerIndex = 0;
+
+        const headerCells = (matrix[headerIndex] || []).map(cell => String(cell ?? '').trim());
+        matrix.slice(headerIndex + 1).forEach(cells => {
+          const record: Record<string, any> = {};
+          headerCells.forEach((header, columnIndex) => {
+            if (header) record[header] = cells[columnIndex] ?? '';
+          });
+          const hasData = Object.values(record).some(value => String(value ?? '').trim() !== '');
+          if (hasData) rawRows.push({ data: record, sheetName });
+        });
+      });
+
+      if (!rawRows.length) {
+        throw new Error('The selected file contains no data rows.');
+      }
+
+      // ---- Period helpers -------------------------------------------------------
+      const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const monthFromDate = (dateStr: string): string => {
+        const parsed = new Date(`${dateStr}T00:00:00`);
+        if (!isNaN(parsed.getTime())) return `${MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
+        return `${MONTHS[new Date().getMonth()]} ${sessionYear}`;
+      };
+      const normalizePeriod = (raw: any, fallbackYear: string): string => {
+        const text = String(raw ?? '').replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!text) return '';
+        if (/^(total|grand total|sub total|subtotal|opening|closing|balance|b\/f|c\/f)$/i.test(text)) return '';
+
+        let match = text.match(/^(\d{4})[-\/ ](\d{1,2})$/);
+        if (match) {
+          const monthIndex = Number(match[2]);
+          if (monthIndex >= 1 && monthIndex <= 12) return `${MONTHS[monthIndex - 1]} ${match[1]}`;
+        }
+        match = text.match(/^(\d{1,2})[-\/ ](\d{4})$/);
+        if (match) {
+          const monthIndex = Number(match[1]);
+          if (monthIndex >= 1 && monthIndex <= 12) return `${MONTHS[monthIndex - 1]} ${match[2]}`;
+        }
+        match = text.match(/^([A-Za-z]{3,9})[-\/'’ ]*(\d{2,4})$/);
+        if (match) {
+          const monthIndex = MONTHS.findIndex(month => month.toLowerCase().startsWith(match![1].toLowerCase().slice(0, 3)));
+          if (monthIndex >= 0) {
+            const year = match[2].length === 2 ? `20${match[2]}` : match[2];
+            return `${MONTHS[monthIndex]} ${year}`;
+          }
+        }
+        const bareMonthIndex = MONTHS.findIndex(month => month.toLowerCase() === text.toLowerCase());
+        if (bareMonthIndex >= 0) return `${MONTHS[bareMonthIndex]} ${fallbackYear}`;
+
+        const parsedDate = new Date(text);
+        if (!isNaN(parsedDate.getTime())) return `${MONTHS[parsedDate.getMonth()]} ${parsedDate.getFullYear()}`;
+        return text;
+      };
+
+      // Quarter / instalment codes map onto the usual April–March fee cycle.
+      const INSTALMENT_MONTHS = ['April', 'July', 'October', 'January'];
+      const installmentToPeriod = (raw: any): string => {
+        const text = String(raw ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!text) return '';
+        const digit = text.match(/([1-4])/);
+        if (!digit) return '';
+        if (!/(q|inst|installment|term|quarter|slot)/.test(text)) return '';
+        const index = Number(digit[1]) - 1;
+        const month = INSTALMENT_MONTHS[index];
+        if (!month) return '';
+        const year = index === 3 ? String(Number(sessionYear) + 1) : sessionYear;
+        return `${month} ${year}`;
+      };
+
+      const parseAmount = (value: any): number => {
+        if (typeof value === 'number' && Number.isFinite(value)) return Math.abs(value);
+        const cleaned = String(value ?? '').replace(/[^0-9.-]+/g, '');
+        const numeric = Number(cleaned);
+        return Number.isFinite(numeric) ? Math.abs(numeric) : 0;
+      };
 
       // Pre-index existing students for quick matching
       const studentMapByAdm = new Map<string, Student>();
@@ -273,9 +448,11 @@ export function ImportFeeCollectionDialog({
         }
       });
 
+      const seenReceiptNos = new Set<string>();
       const parsed: ParsedReceiptRow[] = [];
 
-      rawJson.forEach((row, index) => {
+      rawRows.forEach((entry, index) => {
+        const row = entry.data;
         // Clean and normalize keys
         const mappedRow: Record<string, any> = {};
         Object.keys(row).forEach(k => {
@@ -283,23 +460,28 @@ export function ImportFeeCollectionDialog({
           mappedRow[cleanK] = row[k];
         });
 
-        // 1. Admission No
+        // 1. Admission No (ERP variants: Sr No, Student Code, Student ID)
         const adm = String(
           mappedRow['admissionno'] ||
           mappedRow['admno'] ||
           mappedRow['admissionnumber'] ||
           mappedRow['studentadmno'] ||
-          mappedRow['rollno'] ||
+          mappedRow['studentcode'] ||
           mappedRow['studentid'] ||
+          mappedRow['srno'] ||
+          mappedRow['rollno'] ||
           ''
         ).trim();
 
-        // 2. Student Name
+        // 2. Student Name (party / ledger style exports)
         const name = String(
           mappedRow['studentname'] ||
           mappedRow['name'] ||
           mappedRow['student'] ||
           mappedRow['candidatename'] ||
+          mappedRow['partyname'] ||
+          mappedRow['ledgername'] ||
+          mappedRow['accountname'] ||
           ''
         ).trim();
 
@@ -318,13 +500,17 @@ export function ImportFeeCollectionDialog({
           ''
         ).trim();
 
-        // 4. Receipt No
+        // 4. Receipt No (voucher / bill / challan style exports)
         let receiptNo = String(
           mappedRow['receiptno'] ||
           mappedRow['recno'] ||
           mappedRow['receiptnumber'] ||
           mappedRow['voucherno'] ||
+          mappedRow['vouchernumber'] ||
           mappedRow['billno'] ||
+          mappedRow['invoiceno'] ||
+          mappedRow['challanno'] ||
+          mappedRow['transactionid'] ||
           ''
         ).trim();
 
@@ -333,39 +519,76 @@ export function ImportFeeCollectionDialog({
         }
 
         // 5. Date
-        const rawDate = mappedRow['receiptdate'] || mappedRow['collectiondate'] || mappedRow['date'] || mappedRow['paiddate'] || mappedRow['transactiondate'];
+        const rawDate = mappedRow['receiptdate'] || mappedRow['collectiondate'] || mappedRow['date'] ||
+          mappedRow['paiddate'] || mappedRow['transactiondate'] || mappedRow['voucherdate'] ||
+          mappedRow['invoicedate'] || mappedRow['billdate'];
         const receiptDate = parseExcelDate(rawDate);
 
-        // 6. Period
-        const period = String(
-          mappedRow['period'] ||
-          mappedRow['periodmonth'] ||
-          mappedRow['month'] ||
-          mappedRow['feemonth'] ||
-          'Past Fee Realization'
-        ).trim();
+        // 6. Period / month column value (resolved later by the chosen strategy)
+        const periodColumnValue =
+          mappedRow['period'] || mappedRow['periodmonth'] || mappedRow['month'] || mappedRow['feemonth'] ||
+          mappedRow['monthname'] || mappedRow['periodname'] || mappedRow['installment'] ||
+          mappedRow['instalment'] || mappedRow['quarter'] || mappedRow['term'] || '';
 
-        // 7. Amount
-        const rawAmount = mappedRow['amountcollected'] ||
-          mappedRow['amount'] ||
-          mappedRow['amountpaid'] ||
-          mappedRow['paidamount'] ||
-          mappedRow['totalpaid'] ||
-          mappedRow['feeamount'] ||
-          mappedRow['netamount'] ||
-          0;
-        const amount = Math.abs(Number(String(rawAmount).replace(/[^0-9.-]+/g, '')) || 0);
+        // 7. Amount (collection reports differ: amount / paid / credit / deposit)
+        const primaryAmount = mappedRow['amountcollected'] ?? mappedRow['amount'] ?? mappedRow['amountpaid'] ??
+          mappedRow['paidamount'] ?? mappedRow['totalpaid'] ?? mappedRow['feeamount'] ?? mappedRow['netamount'] ??
+          mappedRow['collectionamount'] ?? mappedRow['receivedamount'] ?? mappedRow['depositamount'] ??
+          mappedRow['paid'] ?? mappedRow['collection'] ?? mappedRow['received'] ?? mappedRow['deposit'];
+        let amount = parseAmount(primaryAmount);
+        if (!amount) {
+          // Tally / ledger exports usually carry the receipt value in the credit column.
+          amount = parseAmount(mappedRow['credit'] || mappedRow['creditamount'] || mappedRow['cramount']);
+        }
 
         // 8. Payment Mode
-        const rawMode = mappedRow['paymentmode'] || mappedRow['mode'] || mappedRow['type'] || mappedRow['paymentmethod'];
+        const rawMode = mappedRow['paymentmode'] || mappedRow['mode'] || mappedRow['type'] ||
+          mappedRow['paymentmethod'] || mappedRow['modeofpayment'] || mappedRow['instrument'] ||
+          mappedRow['instrumenttype'];
         const paymentMode = normalizePaymentMode(rawMode);
 
         // 9. Details
-        const referenceNo = String(mappedRow['referenceutrchequeno'] || mappedRow['referenceno'] || mappedRow['utr'] || mappedRow['chequeno'] || mappedRow['refno'] || '').trim();
-        const bankName = String(mappedRow['bankname'] || mappedRow['bank'] || '').trim();
-        const feeHead = String(mappedRow['feehead'] || mappedRow['head'] || mappedRow['particulars'] || 'Tuition Fee').trim();
-        const concession = Math.abs(Number(mappedRow['concessionamount'] || mappedRow['concession'] || mappedRow['discount'] || 0)) || 0;
-        const narration = String(mappedRow['narrationremarks'] || mappedRow['narration'] || mappedRow['remarks'] || mappedRow['notes'] || 'Imported from past Excel fee collection report').trim();
+        const referenceNo = String(
+          mappedRow['referenceutrchequeno'] || mappedRow['referenceno'] || mappedRow['utr'] ||
+          mappedRow['utrno'] || mappedRow['chequeno'] || mappedRow['refno'] || mappedRow['instrumentno'] ||
+          mappedRow['transactionref'] || ''
+        ).trim();
+        const bankName = String(mappedRow['bankname'] || mappedRow['bank'] || mappedRow['depositbank'] || '').trim();
+        const feeHead = String(
+          mappedRow['feehead'] || mappedRow['head'] || mappedRow['particulars'] || mappedRow['ledger'] ||
+          mappedRow['account'] || mappedRow['feetype'] || 'Tuition Fee'
+        ).trim();
+        const concession = parseAmount(mappedRow['concessionamount'] || mappedRow['concession'] || mappedRow['discount'] || 0);
+        const narration = String(
+          mappedRow['narrationremarks'] || mappedRow['narration'] || mappedRow['remarks'] ||
+          mappedRow['notes'] || mappedRow['description'] || 'Imported from past Excel fee collection report'
+        ).trim();
+
+        // 10. Fee period by the selected strategy
+        let period = '';
+        switch (periodSource) {
+          case 'column':
+            period = normalizePeriod(periodColumnValue, sessionYear);
+            break;
+          case 'date':
+            period = monthFromDate(receiptDate);
+            break;
+          case 'fixed':
+            period = `${fixedMonth} ${sessionYear}`;
+            break;
+          case 'sheet':
+            period = normalizePeriod(entry.sheetName, sessionYear);
+            break;
+          case 'installment':
+            period = installmentToPeriod(periodColumnValue) || normalizePeriod(periodColumnValue, sessionYear);
+            break;
+          case 'none':
+            period = '';
+            break;
+          default:
+            period = normalizePeriod(periodColumnValue, sessionYear);
+        }
+        if (!period) period = periodSource === 'none' ? '' : 'Past Fee Realization';
 
         // Match against existing students
         let matchedStudent: Student | null = null;
@@ -396,10 +619,16 @@ export function ImportFeeCollectionDialog({
           }
         }
 
+        // 11. In-file duplicate guard: the same receipt must never be posted twice,
+        //     otherwise a re-exported sheet silently double-counts collections.
+        const receiptKey = receiptNo.trim().toLowerCase();
+        const duplicate = seenReceiptNos.has(receiptKey);
+        if (!duplicate) seenReceiptNos.add(receiptKey);
+
         parsed.push({
           rowId: `row_${index}_${uuidv4().substring(0, 6)}`,
-          selected: !!matchedStudent && amount > 0,
-          raw: row,
+          selected: !!matchedStudent && amount > 0 && !duplicate,
+          raw: { ...row, __sheet: entry.sheetName },
           admissionNo: adm || (matchedStudent ? matchedStudent.admissionNo : ''),
           studentName: name || (matchedStudent ? matchedStudent.name : 'Unknown Student'),
           className: className || '',
@@ -417,13 +646,15 @@ export function ImportFeeCollectionDialog({
           matchedStudent,
           matchType,
           matchReason,
+          duplicate,
         });
       });
 
       setParsedRows(parsed);
+      const duplicateCount = parsed.filter(p => p.duplicate).length;
       toast({
         title: 'Report Parsed Successfully 📊',
-        description: `Parsed ${parsed.length} rows. Found ${parsed.filter(p => p.matchedStudent).length} matched students.`,
+        description: `Parsed ${parsed.length} rows across ${workbook.SheetNames.length} sheet(s). ${parsed.filter(p => p.matchedStudent).length} matched students${duplicateCount ? `, ${duplicateCount} duplicate receipt number(s) skipped` : ''}.`,
       });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'File Parsing Error', description: err.message });
@@ -458,9 +689,25 @@ export function ImportFeeCollectionDialog({
     const matchedCount = parsedRows.filter(r => r.matchedStudent !== null).length;
     const unmatchedCount = totalCount - matchedCount;
     const selectedCount = parsedRows.filter(r => r.selected).length;
+    const duplicateCount = parsedRows.filter(r => r.duplicate).length;
     const selectedTotalAmount = parsedRows.filter(r => r.selected).reduce((sum, r) => sum + r.amount, 0);
 
-    return { totalCount, matchedCount, unmatchedCount, selectedCount, selectedTotalAmount };
+    return { totalCount, matchedCount, unmatchedCount, selectedCount, selectedTotalAmount, duplicateCount };
+  }, [parsedRows]);
+
+  // Month-wise realisation preview so a historical batch can be checked per month.
+  const monthWiseTotals = React.useMemo(() => {
+    const buckets = new Map<string, { count: number; amount: number }>();
+    parsedRows.filter(row => row.selected).forEach(row => {
+      const key = row.period?.trim() || 'No month';
+      const bucket = buckets.get(key) || { count: 0, amount: 0 };
+      bucket.count += 1;
+      bucket.amount += row.amount;
+      buckets.set(key, bucket);
+    });
+    return Array.from(buckets.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(0, 12);
   }, [parsedRows]);
 
   // Toggle selection
@@ -610,8 +857,8 @@ export function ImportFeeCollectionDialog({
             <h4 className="text-base font-black text-slate-900">
               {file ? file.name : 'Select or Drop Fee Collection Report (.xlsx, .xls, .csv, .ods, .tsv)'}
             </h4>
-            <p className="text-xs text-slate-500 max-w-md mt-1">
-              Supports Excel (.xlsx, .xls), CSV, TSV, OpenDocument (.ods), and text tables.
+            <p className="text-xs text-slate-500 max-w-lg mt-1">
+              Excel (.xlsx, .xls), CSV, TSV, OpenDocument (.ods) and text tables — including ERP and Tally exports with title rows, multiple sheets, ledger-style credit columns and mixed period formats.
             </p>
             <div className="flex items-center gap-3 mt-4">
               <Button
@@ -635,12 +882,97 @@ export function ImportFeeCollectionDialog({
             </div>
           </div>
 
+          {/* Historical period mapping — six supported month-wise strategies */}
+          <div className="rounded-3xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/50 p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-700 flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5" /> Historical Period Mapping
+                </p>
+                <p className="text-[11px] font-semibold text-slate-600 mt-1">
+                  Choose how the fee month is decided for this upload, then apply it to the parsed rows.
+                </p>
+              </div>
+              {file && (
+                <Button
+                  variant="outline"
+                  onClick={() => processFile(file)}
+                  disabled={isParsing}
+                  className="h-9 rounded-xl font-bold text-xs gap-1.5"
+                >
+                  {isParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                  Apply &amp; Re-parse
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1 md:col-span-2">
+                <Label className="text-[9px] font-black uppercase text-muted-foreground">Fee Month Source</Label>
+                <Select value={periodSource} onValueChange={value => setPeriodSource(value as PeriodSource)}>
+                  <SelectTrigger className="h-10 rounded-xl bg-white border-slate-200 text-xs font-bold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    {PERIOD_SOURCE_OPTIONS.map(option => (
+                      <SelectItem key={option.value} value={option.value} className="text-xs font-semibold">
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[9px] font-black uppercase text-muted-foreground">Session Start Year</Label>
+                <Input
+                  inputMode="numeric"
+                  value={sessionYear}
+                  onChange={e => setSessionYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                  className="h-10 rounded-xl bg-white border-slate-200 text-xs font-bold"
+                />
+              </div>
+              {periodSource === 'fixed' && (
+                <div className="space-y-1 md:col-span-1">
+                  <Label className="text-[9px] font-black uppercase text-muted-foreground">Month Applied to All Rows</Label>
+                  <Select value={fixedMonth} onValueChange={setFixedMonth}>
+                    <SelectTrigger className="h-10 rounded-xl bg-white border-slate-200 text-xs font-bold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-64">
+                      {FEE_MONTH_NAMES.map(month => (
+                        <SelectItem key={month} value={month} className="text-xs font-semibold">{month}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+
+            <p className="text-[10px] font-semibold text-indigo-900/70">
+              {PERIOD_SOURCE_OPTIONS.find(option => option.value === periodSource)?.hint}
+            </p>
+
+            {monthWiseTotals.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[9px] font-black uppercase text-slate-500">Month-wise (selected):</span>
+                {monthWiseTotals.map(([month, bucket]) => (
+                  <span key={month} className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[9px] font-black text-slate-700">
+                    {month} · {currencyFormatter.format(bucket.amount)} ({bucket.count})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Metric Cards if Parsed */}
           {parsedRows.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4">
                 <div className="text-[10px] font-black uppercase text-slate-400">Total Rows</div>
                 <div className="text-2xl font-black text-slate-900 mt-1">{stats.totalCount}</div>
+                <div className="text-[9px] font-bold text-slate-400 mt-0.5">
+                  {stats.duplicateCount} duplicate receipt no.
+                </div>
               </div>
               <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
                 <div className="text-[10px] font-black uppercase text-emerald-700">Matched Students</div>
@@ -719,6 +1051,7 @@ export function ImportFeeCollectionDialog({
                         </TableHead>
                         <TableHead className="text-[10px] font-black uppercase">Receipt No</TableHead>
                         <TableHead className="text-[10px] font-black uppercase">Date</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase">Fee Month</TableHead>
                         <TableHead className="text-[10px] font-black uppercase">Excel Student Info</TableHead>
                         <TableHead className="text-[10px] font-black uppercase">Matched Registry Student</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-right">Amount</TableHead>
@@ -740,7 +1073,7 @@ export function ImportFeeCollectionDialog({
                               <TableCell className="pl-4 py-3">
                                 <Checkbox
                                   checked={row.selected}
-                                  disabled={!isMatched || row.amount <= 0}
+                                  disabled={!isMatched || row.amount <= 0 || row.duplicate}
                                   onCheckedChange={v => handleToggleRow(row.rowId, !!v)}
                                   className="rounded-md"
                                 />
@@ -750,6 +1083,9 @@ export function ImportFeeCollectionDialog({
                               </TableCell>
                               <TableCell className="text-xs font-medium text-slate-600">
                                 {row.receiptDate}
+                              </TableCell>
+                              <TableCell className="text-[11px] font-bold text-indigo-800">
+                                {row.period || '—'}
                               </TableCell>
                               <TableCell>
                                 <div className="font-bold text-xs text-slate-800">{row.studentName}</div>
@@ -783,6 +1119,11 @@ export function ImportFeeCollectionDialog({
                                 </Badge>
                               </TableCell>
                               <TableCell className="pr-4">
+                                {row.duplicate && (
+                                  <Badge className="bg-rose-600 text-white text-[9px] font-black uppercase border-none mr-1">
+                                    Duplicate
+                                  </Badge>
+                                )}
                                 {row.matchType === 'exact_admission' && (
                                   <Badge className="bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase border-none">
                                     Exact Adm
@@ -804,7 +1145,7 @@ export function ImportFeeCollectionDialog({
                         })
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={8} className="h-32 text-center text-slate-400 text-xs">
+                          <TableCell colSpan={9} className="h-32 text-center text-slate-400 text-xs">
                             No records match the current filter.
                           </TableCell>
                         </TableRow>
