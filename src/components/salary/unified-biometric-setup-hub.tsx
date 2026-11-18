@@ -819,7 +819,7 @@ def sync_once(cfg, state):
     conn = connect_mysql(cfg)
     try:
         m = cfg["columns"]
-        sql = "SELECT * FROM " + quote_ident(cfg["database"]) + "." + quote_ident(cfg["table"]) + " LIMIT 1000"
+        sql = "SELECT * FROM " + quote_ident(cfg["database"]) + "." + quote_ident(cfg["table"]) + " ORDER BY " + quote_ident(m["logDate"]) + " DESC LIMIT 1000"
         with conn.cursor() as cur:
             cur.execute(sql)
             rows = cur.fetchall()
