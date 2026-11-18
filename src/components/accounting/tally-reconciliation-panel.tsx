@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import type { AccountHead } from '@/lib/types';
-import { normalizeLedgerName, roundToPaise } from '@/lib/tally-matching-engine';
+import { buildReconciliationRows, type ReconciliationRow } from '@/lib/tally-reconciliation-math';
 import { parseTallyLedgerInput } from '@/lib/tally-master-sync';
 import { AlertTriangle, CheckCircle2, Loader2, Lock, RefreshCw, Scale, Unlock } from 'lucide-react';
 
@@ -20,16 +20,6 @@ type Props = {
 };
 
 type LedgerTotal = { accountId: string; debit: number; credit: number; net: number; lines: number; lastEntryDate: string | null };
-
-type ReconRow = {
-  accountId: string;
-  code: string;
-  name: string;
-  erpNet: number;
-  tallyNet: number;
-  difference: number;
-  source: 'both' | 'tally-only' | 'erp-only';
-};
 
 function financialYearPeriod(financialYear: string): { from: string; to: string } {
   const match = /^(\d{4})-(\d{2,4})$/.exec(String(financialYear || ''));
@@ -103,65 +93,21 @@ export function TallyReconciliationPanel({ branchId, financialYear, accounts }: 
     void loadTotals();
   }, [loadTotals]);
 
-  const reconRows = React.useMemo<ReconRow[]>(() => {
-    const byAccount = new Map<string, LedgerTotal>();
-    totals.forEach(total => byAccount.set(total.accountId, total));
-    const erpAccountIds = new Set<string>();
-    const rows: ReconRow[] = [];
-
-    parseTallyLedgerInput(tallyText).forEach(entry => {
-      const target =
-        accounts.find(account => entry.code && String(account.code).toLowerCase() === entry.code.toLowerCase()) ||
-        accounts.find(account => normalizeLedgerName(account.name) === normalizeLedgerName(entry.name));
-      if (!target) {
-        rows.push({
-          accountId: `tally:${entry.name}`,
-          code: entry.code || '—',
-          name: entry.name,
-          erpNet: 0,
-          tallyNet: 0,
-          difference: 0,
-          source: 'tally-only',
-        });
-        return;
-      }
-      erpAccountIds.add(target.id);
-      const total = byAccount.get(target.id);
-      const erpNet = roundToPaise(total?.net || 0);
-      const signed = entry.openingType === 'Cr' ? -Math.abs(entry.openingBalance || 0) : Math.abs(entry.openingBalance || 0);
-      const tallyNet = roundToPaise(signed);
-      rows.push({
-        accountId: target.id,
-        code: target.code,
-        name: target.name,
-        erpNet,
-        tallyNet,
-        difference: roundToPaise(tallyNet - erpNet),
-        source: 'both',
-      });
+  const reconciliation = React.useMemo(() => {
+    return buildReconciliationRows({
+      tallyBalances: parseTallyLedgerInput(tallyText),
+      totals: totals.map(total => ({ accountId: total.accountId, net: total.net })),
+      accounts: accounts.map(account => ({ id: account.id, code: account.code, name: account.name })),
     });
-
-    totals.forEach(total => {
-      if (erpAccountIds.has(total.accountId)) return;
-      const account = accounts.find(item => item.id === total.accountId);
-      if (!account) return;
-      rows.push({
-        accountId: account.id,
-        code: account.code,
-        name: account.name,
-        erpNet: roundToPaise(total.net),
-        tallyNet: 0,
-        difference: roundToPaise(-total.net),
-        source: 'erp-only',
-      });
-    });
-
-    return rows;
   }, [accounts, tallyText, totals]);
 
-  const totalAbsDifference = roundToPaise(reconRows.reduce((sum, row) => sum + Math.abs(row.difference), 0));
+  const reconRows: ReconciliationRow[] = reconciliation.rows;
+  const totalAbsDifference = reconciliation.totalAbsDifference;
+  const { unmatchedTallyCount, unmatchedTallyAmount } = reconciliation;
   const toleranceValue = Number(tolerance) || 0;
-  const canSignOff = reconRows.length > 0 && (totalAbsDifference <= toleranceValue || acknowledge);
+  // Unmatched Tally ledgers must be acknowledged even when their amount is inside tolerance.
+  const needsAcknowledgement = totalAbsDifference > toleranceValue || unmatchedTallyCount > 0;
+  const canSignOff = reconRows.length > 0 && (!needsAcknowledgement || acknowledge);
 
   const handleSignOff = async () => {
     if (!canSignOff) return;
@@ -179,7 +125,7 @@ export function TallyReconciliationPanel({ branchId, financialYear, accounts }: 
           financialYear,
           from,
           to,
-          rows: reconRows.filter(row => row.source !== 'tally-only'),
+          rows: reconRows,
           tolerance: toleranceValue,
           acknowledgeDifferences: acknowledge,
         }),
@@ -320,6 +266,19 @@ export function TallyReconciliationPanel({ branchId, financialYear, accounts }: 
           </table>
         </div>
 
+        {unmatchedTallyCount > 0 && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-[10px] text-rose-900 flex items-start gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <div>
+              <b>
+                {unmatchedTallyCount} Tally ledger{unmatchedTallyCount === 1 ? '' : 's'} have no matching ERP head
+              </b>{' '}
+              and carry ₹{formatMoney(unmatchedTallyAmount)} of unreconciled balance. That amount is counted in the
+              difference below and must be acknowledged before the period can be signed off and locked.
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="text-[9px] font-black uppercase text-slate-400 block mb-1">Tolerance (₹)</label>
@@ -327,10 +286,10 @@ export function TallyReconciliationPanel({ branchId, financialYear, accounts }: 
           </div>
           <div className="text-[10px] font-semibold text-slate-600">
             Total absolute difference: <b className={totalAbsDifference > toleranceValue ? 'text-rose-700' : 'text-emerald-700'}>₹{formatMoney(totalAbsDifference)}</b>
-            {totalAbsDifference > toleranceValue && (
+            {needsAcknowledgement && (
               <label className="ml-3 inline-flex items-center gap-1.5 text-[10px] text-rose-700 font-bold">
                 <input type="checkbox" checked={acknowledge} onChange={event => setAcknowledge(event.target.checked)} className="h-3.5 w-3.5" />
-                Acknowledge differences
+                Acknowledge {unmatchedTallyCount > 0 ? `${unmatchedTallyCount} unmatched Tally ledger${unmatchedTallyCount === 1 ? '' : 's'} and ` : ''}differences
               </label>
             )}
           </div>

@@ -11,6 +11,7 @@ import { useFinancialYear } from '@/context/financial-year-context';
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { ERP_TARGET_LABELS, type ErpTargetType, type TallyAccountMapping } from '@/lib/tally-account-identity-service';
 import { buildTallyMappingId, decideServerTallyMapping, fetchServerTallyMappings, saveServerTallyMappings } from '@/lib/tally-mapping-registry';
+import { fetchServerChartAccounts, mergeChartAccounts } from '@/lib/chart-of-accounts-registry';
 import { matchLedgerToCandidates } from '@/lib/tally-matching-engine';
 import type { TallyLedgerInput } from '@/lib/tally-master-sync';
 import type { AccountHead } from '@/lib/types';
@@ -84,19 +85,39 @@ export function AccountMappingMatrix() {
   const [accountsVersion, setAccountsVersion] = React.useState(0);
   const [approvingKey, setApprovingKey] = React.useState('');
 
+  const [serverAccounts, setServerAccounts] = React.useState<AccountHead[]>([]);
+
+  const loadServerAccounts = React.useCallback(async () => {
+    try {
+      const token = currentUser ? await currentUser.getIdToken() : null;
+      const result = await fetchServerChartAccounts({ branchId, token });
+      if (result.ok) setServerAccounts(result.data);
+    } catch (error) {
+      console.error('[Tally mapping] Server chart of accounts did not load', error);
+    }
+  }, [branchId, currentUser]);
+
+  React.useEffect(() => {
+    void loadServerAccounts();
+  }, [loadServerAccounts]);
+
+  // Local chart plus the branch chart held on the server, so imported heads show
+  // up in every browser instead of only the one that created them.
   const chartAccounts = React.useMemo<AccountHead[]>(() => {
     const stored = getStoredAccounts();
-    if (stored.length) return stored as AccountHead[];
-    return (liveAccounts || []).map((account: any) => ({
-      id: account.id,
-      code: account.code || '',
-      name: account.name,
-      category: account.category,
-      subCategory: account.subCategory || '',
-      currentBalance: account.currentBalance,
-      balanceType: account.balanceType,
-    })) as AccountHead[];
-  }, [liveAccounts, accountsVersion]);
+    const local: AccountHead[] = stored.length
+      ? (stored as unknown as AccountHead[])
+      : ((liveAccounts || []).map((account: any) => ({
+          id: account.id,
+          code: account.code || '',
+          name: account.name,
+          category: account.category,
+          subCategory: account.subCategory || '',
+          currentBalance: account.currentBalance,
+          balanceType: account.balanceType,
+        })) as AccountHead[]);
+    return mergeChartAccounts(local, serverAccounts);
+  }, [liveAccounts, accountsVersion, serverAccounts]);
 
   // ---------------------------------------------------------------
   // 1. ERP master catalogue: every entity a Tally ledger can resolve to
@@ -634,7 +655,11 @@ export function AccountMappingMatrix() {
             ledgers={ledgers}
             onLedgersChange={setLedgers}
             accounts={chartAccounts}
-            onAccountsChanged={() => setAccountsVersion(version => version + 1)}
+            branchId={branchId}
+            onAccountsChanged={() => {
+              setAccountsVersion(version => version + 1);
+              void loadServerAccounts();
+            }}
           />
         </TabsContent>
         <TabsContent value="reconcile" className="space-y-4">

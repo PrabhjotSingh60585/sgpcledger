@@ -156,33 +156,6 @@ export function matchLedgerToCandidates(
   return best;
 }
 
-export type SplitAllocation = { targetId: string; targetName?: string; percent?: number; amount?: number };
-
-/** A Tally ledger may be split across ERP heads — the split must reconcile exactly. */
-export function validateSplitAllocation(
-  ledgerAmount: number,
-  lines: SplitAllocation[]
-): { ok: boolean; error?: string; total?: number } {
-  const usable = (lines || []).filter(line => String(line.targetId || '').trim());
-  if (usable.length < 2) return { ok: false, error: 'A split needs at least two ERP targets.' };
-
-  const withAmounts = usable.filter(line => line.amount !== undefined && line.amount !== null && Number.isFinite(Number(line.amount)));
-  if (withAmounts.length === usable.length) {
-    const total = Math.round(usable.reduce((sum, line) => sum + Number(line.amount || 0), 0) * 100) / 100;
-    const expected = Math.round((Number(ledgerAmount) || 0) * 100) / 100;
-    if (expected && Math.abs(total - expected) > 0.01) {
-      return { ok: false, error: `Split amounts total ₹${total.toFixed(2)} but the ledger balance is ₹${expected.toFixed(2)}.`, total };
-    }
-    return { ok: true, total };
-  }
-
-  const percentTotal = Math.round(usable.reduce((sum, line) => sum + Number(line.percent || 0), 0) * 100) / 100;
-  if (Math.abs(percentTotal - 100) > 0.01) {
-    return { ok: false, error: `Split percentages must total 100% (currently ${percentTotal}%).`, total: percentTotal };
-  }
-  return { ok: true, total: percentTotal };
-}
-
 export function roundToPaise(value: number): number {
   return Math.round((Number(value) || 0) * 100) / 100;
 }

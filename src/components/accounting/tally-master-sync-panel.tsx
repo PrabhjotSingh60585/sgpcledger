@@ -7,62 +7,173 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
 import type { AccountHead } from '@/lib/types';
 import { saveStoredAccounts } from '@/lib/accounts-store';
+import { saveServerChartAccounts } from '@/lib/chart-of-accounts-registry';
 import { matchLedgerToCandidates } from '@/lib/tally-matching-engine';
 import {
   applyAccountProposals,
   applyEnrichmentToAccount,
   buildAccountEnrichmentDiff,
   parseTallyLedgerInput,
+  partitionProposals,
   proposeAccountsFromTallyLedgers,
+  proposeAssetsFromTallyLedgers,
+  proposeBanksFromTallyLedgers,
+  proposePartiesFromTallyLedgers,
+  type BankProposal,
   type EnrichmentField,
+  type PartyCreateKind,
+  type PartyProposal,
+  type AssetProposal,
   type TallyLedgerInput,
 } from '@/lib/tally-master-sync';
-import { CheckCircle2, FileUp, PlusCircle, Sparkles, Upload } from 'lucide-react';
+import { CheckCircle2, FileUp, Loader2, PlusCircle, Sparkles, Upload } from 'lucide-react';
 
 type Props = {
   ledgers: TallyLedgerInput[];
   onLedgersChange: (ledgers: TallyLedgerInput[]) => void;
   accounts: AccountHead[];
+  branchId: string;
   onAccountsChanged: () => void;
+};
+
+type CreateTarget = 'account' | PartyCreateKind | 'fixed_asset' | 'bank';
+
+const CREATE_TARGETS: Array<{ value: CreateTarget; label: string }> = [
+  { value: 'account', label: 'Chart of accounts head' },
+  { value: 'Vendor', label: 'Beneficiary / party (vendor)' },
+  { value: 'Staff', label: 'Beneficiary / party (staff)' },
+  { value: 'Department', label: 'Beneficiary / party (department)' },
+  { value: 'School', label: 'Beneficiary / party (school)' },
+  { value: 'College', label: 'Beneficiary / party (college)' },
+  { value: 'Budget Head', label: 'Budget head' },
+  { value: 'Grant', label: 'Grant' },
+  { value: 'fixed_asset', label: 'Fixed asset' },
+  { value: 'bank', label: 'Bank account' },
+];
+
+type ProposalRow = {
+  key: string;
+  name: string;
+  code: string;
+  meta: string;
+  amount: string;
+  duplicate: boolean;
+  issues: string[];
 };
 
 /**
  * Phase 2 (create / enrich) and Phase 4 (bulk import) of the mapping plan:
- * paste or upload the Tally ledger master and turn it into reviewed ERP chart
- * heads — or enrich an existing head field by field.
+ * paste or upload the Tally ledger master and turn it into reviewed ERP records
+ * — heads, beneficiaries, grants, fixed assets or bank accounts — or enrich an
+ * existing head field by field.
  */
-export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAccountsChanged }: Props) {
+export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, branchId, onAccountsChanged }: Props) {
   const { toast } = useToast();
+  const {
+    parties = [],
+    fixedAssets = [],
+    bankDetails = [],
+    currentUser,
+    addParty,
+    addFixedAsset,
+    addBankDetail,
+  } = useData();
+
   const [rawText, setRawText] = React.useState('');
-  const [selectedProposals, setSelectedProposals] = React.useState<Record<string, boolean>>({});
+  const [createAs, setCreateAs] = React.useState<CreateTarget>('account');
+  const [selected, setSelected] = React.useState<Record<string, boolean>>({});
+  const [isCreating, setIsCreating] = React.useState(false);
 
   const [enrichAccountId, setEnrichAccountId] = React.useState('');
   const [enrichLedgerName, setEnrichLedgerName] = React.useState('');
   const [diffRows, setDiffRows] = React.useState<EnrichmentField[]>([]);
 
-  const proposals = React.useMemo(
-    () => proposeAccountsFromTallyLedgers(ledgers, accounts),
-    [ledgers, accounts]
-  );
+  const proposals = React.useMemo(() => {
+    if (createAs === 'account') {
+      return proposeAccountsFromTallyLedgers(ledgers, accounts);
+    }
+    if (createAs === 'fixed_asset') {
+      return proposeAssetsFromTallyLedgers(ledgers, fixedAssets);
+    }
+    if (createAs === 'bank') {
+      return proposeBanksFromTallyLedgers(ledgers, bankDetails);
+    }
+    return proposePartiesFromTallyLedgers(ledgers, parties, createAs);
+  }, [createAs, ledgers, accounts, fixedAssets, bankDetails, parties]);
+
+  const rows = React.useMemo<ProposalRow[]>(() => {
+    if (createAs === 'account') {
+      return (proposals as ReturnType<typeof proposeAccountsFromTallyLedgers>).map(proposal => ({
+        key: proposal.key,
+        name: proposal.account.name,
+        code: proposal.account.code,
+        meta: `${proposal.account.category} · ${proposal.account.subCategory}`,
+        amount: proposal.account.openingBalance
+          ? `₹${proposal.account.openingBalance.toFixed(2)} ${proposal.account.openingBalanceType || ''}`.trim()
+          : '—',
+        duplicate: Boolean(proposal.duplicateOf),
+        issues: [],
+      }));
+    }
+    if (createAs === 'fixed_asset') {
+      return (proposals as AssetProposal[]).map(proposal => ({
+        key: proposal.key,
+        name: proposal.asset.name,
+        code: proposal.asset.assetTag,
+        meta: `${proposal.asset.category} · ${proposal.asset.location}`,
+        amount: proposal.asset.purchaseCost ? `₹${proposal.asset.purchaseCost.toFixed(2)}` : '—',
+        duplicate: Boolean(proposal.duplicateOf),
+        issues: proposal.issues,
+      }));
+    }
+    if (createAs === 'bank') {
+      return (proposals as BankProposal[]).map(proposal => ({
+        key: proposal.key,
+        name: proposal.bank.bankName,
+        code: proposal.bank.accountNumber || '—',
+        meta: [proposal.bank.accountHolderName, proposal.bank.ifscCode].filter(Boolean).join(' · '),
+        amount: proposal.bank.openingBalance ? `₹${proposal.bank.openingBalance.toFixed(2)}` : '—',
+        duplicate: Boolean(proposal.duplicateOf),
+        issues: proposal.issues,
+      }));
+    }
+    return (proposals as PartyProposal[]).map(proposal => ({
+      key: proposal.key,
+      name: proposal.party.name,
+      code: proposal.tally.code || '—',
+      meta: [proposal.party.category, proposal.party.gstin ? `GSTIN ${proposal.party.gstin}` : ''].filter(Boolean).join(' · ') || '—',
+      amount:
+        proposal.party.sanctionedAmount || proposal.party.preapprovedAmount
+          ? `₹${Number(proposal.party.sanctionedAmount || proposal.party.preapprovedAmount || 0).toFixed(2)}`
+          : '—',
+      duplicate: Boolean(proposal.duplicateOf),
+      issues: proposal.issues,
+    }));
+  }, [createAs, proposals]);
 
   React.useEffect(() => {
     const defaults: Record<string, boolean> = {};
-    proposals.forEach(proposal => {
-      defaults[proposal.key] = !proposal.duplicateOf;
+    rows.forEach(row => {
+      defaults[row.key] = !row.duplicate && row.issues.length === 0;
     });
-    setSelectedProposals(defaults);
-  }, [proposals]);
+    setSelected(defaults);
+  }, [rows]);
 
   const handleParse = (text: string) => {
     const parsed = parseTallyLedgerInput(text);
     if (!parsed.length) {
-      toast({ variant: 'destructive', title: 'No ledgers found', description: 'Paste one ledger name per line, or name,group,code,opening balance columns.' });
+      toast({
+        variant: 'destructive',
+        title: 'No ledgers found',
+        description: 'Paste one ledger name per line, or columns such as name, group, code, opening balance.',
+      });
       return;
     }
     onLedgersChange(parsed);
-    toast({ title: `${parsed.length} Tally ledgers loaded`, description: 'Review the proposed ERP heads below before creating them.' });
+    toast({ title: `${parsed.length} Tally ledgers loaded`, description: 'Review the proposed ERP records below before creating them.' });
   };
 
   const handleFile = async (file: File | null) => {
@@ -72,20 +183,107 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
     handleParse(text);
   };
 
-  const handleCreate = () => {
-    const selected = proposals.filter(proposal => selectedProposals[proposal.key]);
-    if (!selected.length) {
-      toast({ title: 'Nothing selected', description: 'Tick at least one proposed ERP head to create.' });
-      return;
+  const handleCreate = async () => {
+    if (!rows.length) return;
+    setIsCreating(true);
+    try {
+      if (createAs === 'account') {
+        const selectedProposals = (proposals as ReturnType<typeof proposeAccountsFromTallyLedgers>).filter(
+          proposal => selected[proposal.key] && !proposal.duplicateOf
+        );
+        if (!selectedProposals.length) {
+          toast({ title: 'Nothing to create', description: 'Tick at least one new head. Existing heads are never duplicated.' });
+          return;
+        }
+        if (!branchId) {
+          toast({ variant: 'destructive', title: 'Branch required', description: 'Select an active branch before creating chart heads.' });
+          return;
+        }
+        const token = currentUser ? await currentUser.getIdToken() : null;
+        const result = await saveServerChartAccounts(
+          selectedProposals.map(proposal => proposal.account),
+          { branchId, token }
+        );
+        if (!result.ok) {
+          toast({
+            variant: 'destructive',
+            title: 'Server refused the chart heads',
+            description: `${result.error} Nothing was saved locally, so every browser keeps the same chart.`,
+          });
+          return;
+        }
+        // Mirror the server result locally so the ledger and other local screens see it too.
+        applyAccountProposals(selectedProposals, accounts);
+        toast({
+          title: `${result.data.created.length} account${result.data.created.length === 1 ? '' : 's'} created on the server`,
+          description: result.data.skipped.length
+            ? `${result.data.skipped.length} skipped because the code or name already exists.`
+            : 'Visible to every browser using this branch.',
+        });
+        onAccountsChanged();
+        return;
+      }
+
+      const { toCreate, skippedExisting, skippedIssues } = partitionProposals(proposals as any[], selected);
+      if (!toCreate.length) {
+        toast({
+          title: 'Nothing to create',
+          description: skippedExisting
+            ? 'Every selected record already exists in the ERP — duplicates were not created.'
+            : 'Selected records are missing required data; see the issues column.',
+        });
+        return;
+      }
+
+      let created = 0;
+      let failed = 0;
+      if (createAs === 'fixed_asset') {
+        for (const proposal of toCreate as AssetProposal[]) {
+          try {
+            await addFixedAsset(proposal.asset);
+            created += 1;
+          } catch (error) {
+            console.error('[Tally sync] Asset creation failed', error);
+            failed += 1;
+          }
+        }
+      } else if (createAs === 'bank') {
+        for (const proposal of toCreate as BankProposal[]) {
+          try {
+            await addBankDetail(proposal.bank);
+            created += 1;
+          } catch (error) {
+            console.error('[Tally sync] Bank creation failed', error);
+            failed += 1;
+          }
+        }
+      } else {
+        const userId = currentUser?.uid || '';
+        for (const proposal of toCreate as PartyProposal[]) {
+          try {
+            await addParty(proposal.party, userId);
+            created += 1;
+          } catch (error) {
+            console.error('[Tally sync] Party creation failed', error);
+            failed += 1;
+          }
+        }
+      }
+
+      toast({
+        title: `${created} ${createAs === 'fixed_asset' ? 'fixed asset' : createAs === 'bank' ? 'bank account' : createAs.toLowerCase()} record${created === 1 ? '' : 's'} created`,
+        description: [
+          skippedExisting ? `${skippedExisting} skipped as existing duplicates.` : '',
+          skippedIssues ? `${skippedIssues} skipped for missing data.` : '',
+          failed ? `${failed} failed — check the console for the reason.` : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || 'They are now available in the mapping matrix.',
+      });
+      onAccountsChanged();
+    } finally {
+      setIsCreating(false);
     }
-    const result = applyAccountProposals(selected, accounts);
-    toast({
-      title: `${result.created} account${result.created === 1 ? '' : 's'} created`,
-      description: result.skipped
-        ? `${result.skipped} skipped because the name or code already exists in the chart of accounts.`
-        : 'They are now available in the mapping matrix and the ledger.',
-    });
-    onAccountsChanged();
   };
 
   const suggestedLedgerFor = (accountId: string) => {
@@ -117,7 +315,7 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
     setDiffRows(buildAccountEnrichmentDiff(account, ledger));
   }, [enrichAccountId, enrichLedgerName, accounts, ledgers]);
 
-  const handleApplyEnrichment = () => {
+  const handleApplyEnrichment = async () => {
     const account = accounts.find(item => item.id === enrichAccountId);
     const ledger = ledgers.find(item => item.name === enrichLedgerName);
     if (!account || !ledger) return;
@@ -126,13 +324,29 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
       toast({ title: 'No fields selected', description: 'Tick the Tally values you want to copy into the ERP head.' });
       return;
     }
+    if (!branchId) {
+      toast({ variant: 'destructive', title: 'Branch required', description: 'Select an active branch before enriching chart heads.' });
+      return;
+    }
     const updated = applyEnrichmentToAccount(account, ledger, fields);
-    const next = accounts.map(item => (item.id === account.id ? updated : item));
-    saveStoredAccounts(next);
-    toast({ title: 'Head enriched', description: `${fields.length} field(s) updated on “${account.name}”.` });
+    const token = currentUser ? await currentUser.getIdToken() : null;
+    const result = await saveServerChartAccounts([updated], { branchId, token });
+    if (!result.ok) {
+      toast({
+        variant: 'destructive',
+        title: 'Server refused the enrichment',
+        description: `${result.error} The ERP head was not changed locally either.`,
+      });
+      return;
+    }
+    // Mirror the server result locally for the ledger and local-only screens.
+    saveStoredAccounts(accounts.map(item => (item.id === account.id ? updated : item)));
+    toast({ title: 'Head enriched on the server', description: `${fields.length} field(s) updated on “${account.name}”.` });
     onAccountsChanged();
     setDiffRows(buildAccountEnrichmentDiff(updated, ledger));
   };
+
+  const selectedCount = rows.filter(row => selected[row.key]).length;
 
   return (
     <div className="space-y-5">
@@ -142,15 +356,16 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
             <Upload className="h-4 w-4 text-indigo-600" /> Import Tally ledger master
           </CardTitle>
           <CardDescription className="text-[11px]">
-            Paste the Tally ledger list (one per line, or <code>name, group, code, opening balance</code> columns) or upload a
-            CSV/TSV export. Nothing is created until you review and confirm below.
+            Paste the Tally ledger list or upload a CSV/TSV export. Recognised columns: name, group, code, opening
+            balance, GSTIN, PAN, phone, email, address, IFSC, account number, asset tag, location, sanction reference,
+            category. Nothing is created until you review and confirm below.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Textarea
             value={rawText}
             onChange={event => setRawText(event.target.value)}
-            placeholder={'Electricity Charges\tIndirect Expenses\tELEC-01\t12500 Dr\nSchool Fees\tDirect Income\t\t\nRamesh Kumar\tSundry Creditors\t\t45000 Cr'}
+            placeholder={'Electricity Charges\tIndirect Expenses\tELEC-01\t12500 Dr\nRamesh Kumar\tSundry Creditors\t\t45000 Cr\t03AAAPZ1234C1ZV\t\t9876543210\nTata Truck\tVehicles\tTRK-01\t1850000 Dr'}
             className="min-h-[110px] text-[11px] font-mono rounded-xl"
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -178,56 +393,72 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
       <Card className="rounded-2xl border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
-            <PlusCircle className="h-4 w-4 text-emerald-600" /> Create missing ERP heads
+            <PlusCircle className="h-4 w-4 text-emerald-600" /> Create ERP records from Tally
           </CardTitle>
           <CardDescription className="text-[11px]">
-            A ledger with no matching ERP head can be created with all its data — name, code, group, opening balance —
-            instead of being matched by name. Existing heads are detected and left untouched.
+            A ledger with no matching ERP record can be created with all the data the import carries — name, code,
+            group, amount and contact/identity fields. Existing records are detected by name, code, GSTIN, PAN, asset tag
+            or account number and are never duplicated.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {proposals.length === 0 ? (
-            <p className="text-[11px] text-slate-500">Import a ledger list to see proposed heads.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-[9px] font-black uppercase text-slate-400">Create as</label>
+            <select
+              value={createAs}
+              onChange={event => setCreateAs(event.target.value as CreateTarget)}
+              className="h-8 rounded-lg border text-[11px] px-2 bg-white min-w-[210px]"
+            >
+              {CREATE_TARGETS.map(target => (
+                <option key={target.value} value={target.value}>
+                  {target.label}
+                </option>
+              ))}
+            </select>
+            {createAs !== 'account' && (
+              <span className="text-[10px] text-slate-500">
+                Created in the ERP master for this branch, with the mapping matrix refreshed afterwards.
+              </span>
+            )}
+          </div>
+
+          {rows.length === 0 ? (
+            <p className="text-[11px] text-slate-500">Import a ledger list to see proposed records.</p>
           ) : (
             <>
-              <div className="rounded-xl border overflow-hidden max-h-[280px] overflow-y-auto">
+              <div className="rounded-xl border overflow-hidden max-h-[300px] overflow-y-auto">
                 <table className="w-full text-left">
                   <thead className="bg-slate-50 sticky top-0">
                     <tr className="text-[9px] font-black uppercase text-slate-500">
                       <th className="px-3 py-2 w-8"></th>
-                      <th className="px-3 py-2">Proposed head</th>
-                      <th className="px-3 py-2">Code</th>
-                      <th className="px-3 py-2">Category</th>
-                      <th className="px-3 py-2">Group</th>
-                      <th className="px-3 py-2">Opening</th>
+                      <th className="px-3 py-2">Proposed record</th>
+                      <th className="px-3 py-2">Code / tag</th>
+                      <th className="px-3 py-2">Details</th>
+                      <th className="px-3 py-2">Amount</th>
                       <th className="px-3 py-2">State</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {proposals.map(proposal => (
-                      <tr key={proposal.key} className="border-t border-slate-100">
+                    {rows.map(row => (
+                      <tr key={row.key} className="border-t border-slate-100">
                         <td className="px-3 py-2">
                           <input
                             type="checkbox"
-                            checked={Boolean(selectedProposals[proposal.key])}
-                            onChange={event =>
-                              setSelectedProposals(prev => ({ ...prev, [proposal.key]: event.target.checked }))
-                            }
+                            checked={Boolean(selected[row.key])}
+                            disabled={row.duplicate || row.issues.length > 0}
+                            onChange={event => setSelected(prev => ({ ...prev, [row.key]: event.target.checked }))}
                             className="h-3.5 w-3.5"
                           />
                         </td>
-                        <td className="px-3 py-2 text-[11px] font-bold text-slate-800">{proposal.account.name}</td>
-                        <td className="px-3 py-2 font-mono text-[10px] text-slate-600">{proposal.account.code}</td>
-                        <td className="px-3 py-2 text-[10px] text-slate-600">{proposal.account.category}</td>
-                        <td className="px-3 py-2 text-[10px] text-slate-500">{proposal.account.subCategory}</td>
-                        <td className="px-3 py-2 text-[10px] text-slate-600">
-                          {proposal.account.openingBalance
-                            ? `₹${proposal.account.openingBalance.toFixed(2)} ${proposal.account.openingBalanceType || ''}`
-                            : '—'}
-                        </td>
+                        <td className="px-3 py-2 text-[11px] font-bold text-slate-800">{row.name}</td>
+                        <td className="px-3 py-2 font-mono text-[10px] text-slate-600">{row.code}</td>
+                        <td className="px-3 py-2 text-[10px] text-slate-500 max-w-[260px]">{row.meta}</td>
+                        <td className="px-3 py-2 text-[10px] text-slate-600">{row.amount}</td>
                         <td className="px-3 py-2 text-[9px] font-black uppercase">
-                          {proposal.duplicateOf ? (
-                            <span className="text-amber-700">Exists — will enrich</span>
+                          {row.duplicate ? (
+                            <span className="text-amber-700">Exists — will not duplicate</span>
+                          ) : row.issues.length ? (
+                            <span className="text-rose-700">{row.issues[0]}</span>
                           ) : (
                             <span className="text-emerald-700">New</span>
                           )}
@@ -239,14 +470,16 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] font-semibold text-slate-500">
-                  {Object.values(selectedProposals).filter(Boolean).length} of {proposals.length} selected
+                  {selectedCount} of {rows.length} selected
                 </span>
                 <Button
                   size="sm"
-                  onClick={handleCreate}
+                  onClick={() => void handleCreate()}
+                  disabled={isCreating || selectedCount === 0}
                   className="h-8 rounded-lg text-[10px] font-black uppercase gap-1.5 bg-emerald-600 hover:bg-emerald-500"
                 >
-                  <CheckCircle2 className="h-3 w-3" /> Create selected heads
+                  {isCreating ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                  Create selected
                 </Button>
               </div>
             </>
@@ -334,7 +567,7 @@ export function TallyMasterSyncPanel({ ledgers, onLedgersChange, accounts, onAcc
                 <span className="text-[10px] text-slate-500">
                   {diffRows.some(row => row.locked) ? 'This head is locked — enrichment is disabled.' : 'Blank Tally values are never applied.'}
                 </span>
-                <Button size="sm" onClick={handleApplyEnrichment} className="h-8 rounded-lg text-[10px] font-black uppercase">
+                <Button size="sm" onClick={() => void handleApplyEnrichment()} className="h-8 rounded-lg text-[10px] font-black uppercase">
                   Apply to ERP head
                 </Button>
               </div>

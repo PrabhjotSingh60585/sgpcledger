@@ -100,36 +100,6 @@ test('same-category filter excludes heads in another category', () => {
   assert.strictEqual(result.candidate.key, 'expense');
 });
 
-test('splits must balance in amounts or total 100 percent', () => {
-  const uneven = engine.validateSplitAllocation(1000, [
-    { targetId: 'a', amount: 600 },
-    { targetId: 'b', amount: 300 },
-  ]);
-  assert.strictEqual(uneven.ok, false);
-  assert.match(uneven.error, /total/i);
-
-  const balanced = engine.validateSplitAllocation(1000, [
-    { targetId: 'a', amount: 600 },
-    { targetId: 'b', amount: 400 },
-  ]);
-  assert.strictEqual(balanced.ok, true);
-
-  const badPercent = engine.validateSplitAllocation(1000, [
-    { targetId: 'a', percent: 60 },
-    { targetId: 'b', percent: 30 },
-  ]);
-  assert.strictEqual(badPercent.ok, false);
-
-  const goodPercent = engine.validateSplitAllocation(1000, [
-    { targetId: 'a', percent: 60 },
-    { targetId: 'b', percent: 40 },
-  ]);
-  assert.strictEqual(goodPercent.ok, true);
-
-  const single = engine.validateSplitAllocation(1000, [{ targetId: 'a', percent: 100 }]);
-  assert.strictEqual(single.ok, false, 'a split needs at least two targets');
-});
-
 // ---------------------------------------------------------------------------
 // Phases 2 & 4 — Tally master import
 // ---------------------------------------------------------------------------
@@ -262,8 +232,335 @@ test('applying enrichment keeps unselected ERP values', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Phase 2 (extended) — create parties, grants, assets and banks
+// ---------------------------------------------------------------------------
+
+const partyBase = extra => ({
+  id: `party-${Math.random().toString(36).slice(2)}`,
+  userId: 'u1',
+  branchId: 'b1',
+  type: 'Vendor',
+  status: 'Approved',
+  ...extra,
+});
+
+test('header-driven parsing keeps contact and identity columns', () => {
+  const parsed = sync.parseTallyLedgerInput(
+    'Party Name\tGroup\tCode\tOpening Balance\tGSTIN\tMobile\tIFSC\tAccount No\tLocation\n' +
+      'Ramesh Kumar\tSundry Creditors\tV-01\t45000 Cr\t03AAAPZ1234C1ZV\t9876543210\tSBIN0001234\t123456789\tAmritsar'
+  );
+  assert.strictEqual(parsed.length, 1);
+  assert.strictEqual(parsed[0].name, 'Ramesh Kumar');
+  assert.strictEqual(parsed[0].gstin, '03AAAPZ1234C1ZV');
+  assert.strictEqual(parsed[0].phone, '9876543210');
+  assert.strictEqual(parsed[0].ifscCode, 'SBIN0001234');
+  assert.strictEqual(parsed[0].accountNumber, '123456789');
+  assert.strictEqual(parsed[0].location, 'Amritsar');
+  assert.strictEqual(parsed[0].openingType, 'Cr');
+});
+
+test('a grant proposal carries sanction amount, reference and contact data', () => {
+  const [proposal] = sync.proposePartiesFromTallyLedgers(
+    [{ name: 'Punjab Sports Grant', group: 'Grants', code: 'GR-7', openingBalance: 250000, openingType: 'Cr', gstin: '03AAAPZ1234C1ZV', phone: '9876543210' }],
+    [],
+    'Grant'
+  );
+  assert.strictEqual(proposal.party.type, 'Grant');
+  assert.strictEqual(proposal.party.sanctionedAmount, 250000);
+  assert.strictEqual(proposal.party.sanctionRef, 'GR-7');
+  assert.strictEqual(proposal.party.gstin, '03AAAPZ1234C1ZV');
+  assert.strictEqual(proposal.party.phoneNumber, '9876543210');
+  assert.strictEqual(proposal.party.nature, 'Income');
+  assert.deepStrictEqual(proposal.issues, []);
+});
+
+test('a budget head proposal keeps its pre-approved amount and gets a sr. no.', () => {
+  const [proposal] = sync.proposePartiesFromTallyLedgers(
+    [{ name: 'Electricity Charges', group: 'Indirect Expenses', openingBalance: 75000 }],
+    [],
+    'Budget Head'
+  );
+  assert.strictEqual(proposal.party.type, 'Budget Head');
+  assert.strictEqual(proposal.party.preapprovedAmount, 75000);
+  assert.strictEqual(proposal.party.nature, 'Expense');
+  assert.strictEqual(proposal.party.srNo, 1);
+
+  // A Tally code carries the sr. no.; otherwise it continues after existing heads.
+  const existing = [
+    partyBase({ name: 'Existing Head', type: 'Budget Head', srNo: 7 }),
+  ];
+  const proposals = sync.proposePartiesFromTallyLedgers(
+    [
+      { name: 'Coded Head', code: 'BH-12', group: 'Expenses' },
+      { name: 'Uncoded Head', group: 'Expenses' },
+      { name: 'Second Uncoded Head', group: 'Expenses' },
+    ],
+    existing,
+    'Budget Head'
+  );
+  assert.strictEqual(proposals[0].party.srNo, 12);
+  assert.strictEqual(proposals[1].party.srNo, 8);
+  assert.strictEqual(proposals[2].party.srNo, 9);
+});
+
+test('a created grant is active and staff/department beneficiaries keep their type', () => {
+  const [grant] = sync.proposePartiesFromTallyLedgers([{ name: 'Sports Grant', openingBalance: 100000 }], [], 'Grant');
+  assert.strictEqual(grant.party.grantStatus, 'Active');
+
+  const [staff] = sync.proposePartiesFromTallyLedgers([{ name: 'Harpreet Singh' }], [], 'Staff');
+  assert.strictEqual(staff.party.type, 'Staff');
+  assert.strictEqual(staff.party.nature, 'Expense');
+
+  const [department] = sync.proposePartiesFromTallyLedgers([{ name: 'Langar Department' }], [], 'Department');
+  assert.strictEqual(department.party.type, 'Department');
+});
+
+test('existing parties are detected by name, GSTIN or PAN and never duplicated', () => {
+  const existing = [partyBase({ name: 'Ramesh Kumar', gstin: '03AAAPZ1234C1ZV', pan: 'AAAPZ1234C' })];
+  const proposals = sync.proposePartiesFromTallyLedgers(
+    [
+      { name: 'ramesh  kumar', group: 'Creditors' },
+      { name: 'Ramesh K.', gstin: '03aaapz1234c1zv' },
+      { name: 'Ramesh Ji', pan: 'aaapz1234c' },
+      { name: 'New Vendor', group: 'Creditors' },
+    ],
+    existing,
+    'Vendor'
+  );
+  assert.strictEqual(proposals[0].duplicateOf?.id, existing[0].id);
+  assert.strictEqual(proposals[1].duplicateOf?.id, existing[0].id);
+  assert.strictEqual(proposals[2].duplicateOf?.id, existing[0].id);
+  assert.strictEqual(proposals[3].duplicateOf, undefined);
+});
+
+test('duplicate ledgers inside one import are flagged', () => {
+  const proposals = sync.proposePartiesFromTallyLedgers(
+    [{ name: 'Same Party' }, { name: 'same party' }],
+    [],
+    'Vendor'
+  );
+  assert.ok(proposals[1].issues.length > 0);
+});
+
+test('a fixed asset proposal derives tag, category and cost', () => {
+  const [proposal] = sync.proposeAssetsFromTallyLedgers(
+    [{ name: 'Tata Truck', group: 'Vehicles', code: 'TRK-01', openingBalance: 1850000, location: 'Amritsar' }],
+    []
+  );
+  assert.strictEqual(proposal.asset.assetTag, 'TRK-01');
+  assert.strictEqual(proposal.asset.category, 'Vehicles & Fleet');
+  assert.strictEqual(proposal.asset.purchaseCost, 1850000);
+  assert.strictEqual(proposal.asset.location, 'Amritsar');
+  assert.strictEqual(proposal.asset.status, 'Active / In Use');
+  assert.deepStrictEqual(proposal.issues, []);
+});
+
+test('a fixed asset without a cost or tag is blocked or reused safely', () => {
+  const [proposal] = sync.proposeAssetsFromTallyLedgers([{ name: 'Mystery Machine' }], []);
+  assert.ok(proposal.issues.some(issue => /cost/i.test(issue)));
+  assert.match(proposal.asset.assetTag, /^SGPC-AST-/);
+
+  const existing = [{ id: 'a1', name: 'Mystery Machine', assetTag: 'SGPC-AST-1' }];
+  const [duplicate] = sync.proposeAssetsFromTallyLedgers(
+    [{ name: 'Mystery Machine', code: 'SGPC-AST-1' }],
+    existing
+  );
+  assert.strictEqual(duplicate.duplicateOf?.id, 'a1');
+});
+
+test('bank proposals need an account number and dedupe on it', () => {
+  const [blocked] = sync.proposeBanksFromTallyLedgers([{ name: 'SBI Branch Account' }], []);
+  assert.ok(blocked.issues.some(issue => /account number/i.test(issue)));
+
+  const existing = [
+    { id: 'bank-1', bankName: 'SBI', accountNumber: '00123456789', ifscCode: 'SBIN0001234' },
+  ];
+  const [duplicate, fresh] = sync.proposeBanksFromTallyLedgers(
+    [
+      { name: 'SBI', group: 'Bank Accounts', accountNumber: '00123456789', ifscCode: 'SBIN0001234', openingBalance: 90000 },
+      { name: 'HDFC', group: 'Bank Accounts', accountNumber: '55667788990', ifscCode: 'HDFC0000123' },
+    ],
+    existing
+  );
+  assert.strictEqual(duplicate.duplicateOf?.id, 'bank-1');
+  assert.strictEqual(fresh.duplicateOf, undefined);
+  assert.strictEqual(fresh.bank.bankName, 'HDFC', 'the generic Bank Accounts group is not a bank name');
+  assert.strictEqual(fresh.bank.accountPurpose, 'Management Account');
+  assert.strictEqual(fresh.bank.accountHolderName, 'HDFC');
+
+  const [fdr] = sync.proposeBanksFromTallyLedgers(
+    [{ name: 'SBI FDR 2027', group: 'Fixed Deposit', accountNumber: '7788' }],
+    []
+  );
+  assert.strictEqual(fdr.bank.accountPurpose, 'FDR');
+
+  const [petty] = sync.proposeBanksFromTallyLedgers(
+    [{ name: 'Petty Cash Bank', group: 'Daily Expenses', accountNumber: '4455' }],
+    []
+  );
+  assert.strictEqual(petty.bank.accountPurpose, 'Daily Expenses');
+
+  const [named] = sync.proposeBanksFromTallyLedgers(
+    [{ name: 'Current A/c 9988', group: 'State Bank of India', accountNumber: '9988' }],
+    []
+  );
+  assert.strictEqual(named.bank.bankName, 'State Bank of India');
+});
+
+test('creation partition skips duplicates and incomplete rows', () => {
+  const proposals = sync.proposeBanksFromTallyLedgers(
+    [
+      { name: 'SBI', accountNumber: '111' },
+      { name: 'No Number' },
+      { name: 'HDFC', accountNumber: '999' },
+    ],
+    [{ id: 'b1', bankName: 'SBI', accountNumber: '111', ifscCode: '' }]
+  );
+  const selected = Object.fromEntries(proposals.map(proposal => [proposal.key, true]));
+  const result = sync.partitionProposals(proposals, selected);
+  assert.strictEqual(result.toCreate.length, 1);
+  assert.strictEqual(result.toCreate[0].bank.accountNumber, '999');
+  assert.strictEqual(result.skippedExisting, 1);
+  assert.strictEqual(result.skippedIssues, 1);
+});
+
+// ---------------------------------------------------------------------------
 // Phases 5 & 6 — reconciliation and governance wiring
 // ---------------------------------------------------------------------------
+
+const reconMath = require(path.join(root, 'src/lib/tally-reconciliation-math.ts'));
+const chartRegistry = require(path.join(root, 'src/lib/chart-of-accounts-registry.ts'));
+
+const chartAccount = (id, code, name) => ({
+  id,
+  code,
+  name,
+  category: 'Asset',
+  subCategory: 'Cash-in-Hand',
+  openingBalance: 0,
+  balanceType: 'Dr',
+  currentBalance: 0,
+  isActive: true,
+  createdAt: '2025-04-01T00:00:00.000Z',
+});
+
+test('server chart heads win over local copies with the same code or name', () => {
+  const merged = chartRegistry.mergeChartAccounts(
+    [chartAccount('local-1', '1010', 'Cash'), chartAccount('local-2', '1020', 'Bank')],
+    [chartAccount('server-1', '1010', 'Cash'), chartAccount('server-2', '1030', 'Stationery')]
+  );
+  assert.deepStrictEqual(merged.map(account => account.code), ['1010', '1020', '1030']);
+  assert.strictEqual(merged.find(account => account.code === '1010').id, 'server-1');
+  assert.strictEqual(merged.filter(account => account.code === '1010').length, 1, 'the same head must not appear twice');
+});
+
+test('local-only heads stay visible until the server has them', () => {
+  const merged = chartRegistry.mergeChartAccounts(
+    [chartAccount('local-1', '9000', 'Unsynced Head')],
+    [chartAccount('server-1', '1010', 'Cash')]
+  );
+  assert.deepStrictEqual(merged.map(account => account.code), ['1010', '9000']);
+});
+
+test('the chart-of-accounts API is server-side, guarded and duplicate-safe', () => {
+  const source = readSource('src/app/api/accounting/chart-of-accounts/route.ts');
+  assert.match(source, /collection\('chartOfAccounts'\)/);
+  assert.match(source, /hasCompletedAccountingTwoFactor/);
+  assert.match(source, /can only manage your own branch/);
+  assert.match(source, /A chart head with this code or name already exists/);
+  assert.match(source, /chart_of_accounts_upsert/);
+  assert.match(source, /Cache-Control': 'no-store'/);
+  assert.match(source, /validateAccount/);
+});
+
+test('the sync panel writes heads to the server before mirroring locally', () => {
+  const source = readSource('src/components/accounting/tally-master-sync-panel.tsx');
+  assert.match(source, /saveServerChartAccounts/);
+  assert.match(source, /Nothing was saved locally/);
+  assert.match(source, /await saveServerChartAccounts\(/);
+  assert.match(source, /selectedProposals\.map\(proposal => proposal\.account\)/);
+  assert.match(source, /if \(!branchId\)/);
+  assert.match(source, /applyAccountProposals\(selectedProposals, accounts\)/);
+});
+
+test('Tally rows with no ERP head are counted as a difference and surfaced', () => {
+  const summary = reconMath.buildReconciliationRows({
+    tallyBalances: [
+      { name: 'Electricity Charges', code: '1101', openingBalance: 1200, openingType: 'Dr' },
+      { name: 'Unmapped Suspense', openingBalance: 5000, openingType: 'Cr' },
+    ],
+    totals: [{ accountId: 'acc-1', net: 1200 }],
+    accounts: [{ id: 'acc-1', code: '1101', name: 'Electricity Charges' }],
+  });
+
+  assert.strictEqual(summary.rows.length, 2);
+  const unmatched = summary.rows.find(row => row.source === 'tally-only');
+  assert.ok(unmatched, 'the unmatched Tally ledger must stay in the rows');
+  assert.strictEqual(unmatched.tallyNet, -5000);
+  assert.strictEqual(unmatched.difference, -5000, 'the whole Tally balance is unreconciled');
+  assert.strictEqual(summary.unmatchedTallyCount, 1);
+  assert.strictEqual(summary.unmatchedTallyAmount, 5000);
+  assert.strictEqual(summary.totalAbsDifference, 5000, 'a matched row contributes zero; the unmatched one cannot be hidden');
+});
+
+test('ERP balances missing from the Tally list also remain a difference', () => {
+  const summary = reconMath.buildReconciliationRows({
+    tallyBalances: [],
+    totals: [{ accountId: 'acc-9', net: -700 }],
+    accounts: [{ id: 'acc-9', code: '2001', name: 'Grant Payable' }],
+  });
+  assert.strictEqual(summary.rows.length, 1);
+  assert.strictEqual(summary.rows[0].source, 'erp-only');
+  assert.strictEqual(summary.rows[0].difference, 700);
+  assert.strictEqual(summary.totalAbsDifference, 700);
+  assert.strictEqual(summary.unmatchedTallyCount, 0);
+});
+
+test('matching by code or normalised name nets to zero', () => {
+  const summary = reconMath.buildReconciliationRows({
+    tallyBalances: [
+      { name: 'electricity charges a/c', code: '', openingBalance: 1200, openingType: 'Dr' },
+      { name: 'Stationery', code: '1201', openingBalance: 300, openingType: 'Cr' },
+    ],
+    totals: [
+      { accountId: 'acc-1', net: 1200 },
+      { accountId: 'acc-2', net: -300 },
+    ],
+    accounts: [
+      { id: 'acc-1', code: '1101', name: 'Electricity Charges' },
+      { id: 'acc-2', code: '1201', name: 'Printing and Stationery' },
+    ],
+  });
+  assert.strictEqual(summary.rows.filter(row => row.source === 'both').length, 2);
+  assert.strictEqual(summary.unmatchedTallyCount, 0);
+  assert.strictEqual(summary.totalAbsDifference, 0);
+});
+
+test('the panel signs off unmatched Tally rows instead of filtering them out', () => {
+  const source = readSource('src/components/accounting/tally-reconciliation-panel.tsx');
+  assert.doesNotMatch(source, /row\.source !== 'tally-only'/);
+  assert.match(source, /rows: reconRows/);
+  assert.match(source, /unmatchedTallyCount/);
+});
+
+test('the server counts unmatched Tally rows in the total it stores', () => {
+  const source = readSource('src/app/api/accounting/tally-reconciliation/route.ts');
+  assert.match(source, /unmatchedTallyRows/);
+  assert.match(source, /unmatchedTallyAmount/);
+  assert.match(source, /source === 'tally-only' \? 0 : paise\(row\.erpNet\)/);
+  assert.match(source, /no ERP head/);
+  assert.match(source, /unmatchedTallyCount: unmatchedTallyRows\.length/);
+});
+
+test('unmatched Tally rows need acknowledgement even inside tolerance', () => {
+  const server = readSource('src/app/api/accounting/tally-reconciliation/route.ts');
+  assert.match(server, /const requiresAcknowledgement = totalAbsDifference > tolerance \|\| unmatchedTallyRows\.length > 0;/);
+  assert.match(server, /must be acknowledged before sign-off/);
+
+  const panel = readSource('src/components/accounting/tally-reconciliation-panel.tsx');
+  assert.match(panel, /needsAcknowledgement = totalAbsDifference > toleranceValue \|\| unmatchedTallyCount > 0/);
+  assert.match(panel, /!needsAcknowledgement \|\| acknowledge/);
+});
 
 test('reconciliation route aggregates posted entries and limits branch roles', () => {
   const source = readSource('src/app/api/accounting/tally-reconciliation/route.ts');
@@ -304,6 +601,17 @@ test('mapping matrix wires every phase to the screen', () => {
   assert.match(source, /fetchServerTallyMappings/);
   assert.match(source, /budget_head/);
   assert.match(source, /fixed_asset/);
+});
+
+test('sync panel creates every ERP master, not just heads', () => {
+  const source = readSource('src/components/accounting/tally-master-sync-panel.tsx');
+  assert.match(source, /proposePartiesFromTallyLedgers/);
+  assert.match(source, /proposeAssetsFromTallyLedgers/);
+  assert.match(source, /proposeBanksFromTallyLedgers/);
+  assert.match(source, /addParty\(/);
+  assert.match(source, /addFixedAsset\(/);
+  assert.match(source, /addBankDetail\(/);
+  assert.match(source, /partitionProposals/);
 });
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 import { getStoredAccounts, saveStoredAccounts } from './accounts-store';
 import { normalizeLedgerName, roundToPaise } from './tally-matching-engine';
-import type { AccountCategory, AccountHead } from './types';
+import type { AccountCategory, AccountHead, BankDetail, FixedAsset, Party } from './types';
 
 /**
  * Tally master ingestion (Phases 2 and 4 of the mapping plan).
@@ -18,9 +18,70 @@ export type TallyLedgerInput = {
   code?: string;
   openingBalance?: number;
   openingType?: 'Dr' | 'Cr';
+  gstin?: string;
+  pan?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  ifscCode?: string;
+  accountNumber?: string;
+  assetTag?: string;
+  location?: string;
+  sanctionRef?: string;
+  category?: string;
 };
 
-const HEADER_HINTS = ['ledger', 'name', 'group', 'opening', 'balance', 'code', 'debit', 'credit'];
+type ColumnMatcher = { field: keyof TallyLedgerInput | 'balance'; test: RegExp };
+
+/** Header-driven column mapping, so an export with extra columns keeps its data. */
+const COLUMN_MATCHERS: ColumnMatcher[] = [
+  { field: 'name', test: /^(ledger|ledger name|name|party|party name|beneficiary|account holder|account name|asset|asset name|particulars?|description)$/ },
+  { field: 'assetTag', test: /(asset tag|tag no|tag)$/ },
+  { field: 'accountNumber', test: /(account no|account number|a\/c no|a\/c|acct no|acct)$/ },
+  { field: 'ifscCode', test: /ifsc/ },
+  { field: 'gstin', test: /gst/ },
+  { field: 'pan', test: /^pan\b/ },
+  { field: 'phone', test: /(phone|mobile|contact)/ },
+  { field: 'email', test: /e-?mail/ },
+  { field: 'address', test: /address/ },
+  { field: 'location', test: /(location|place|site|building)/ },
+  { field: 'sanctionRef', test: /(sanction|ref no|reference|order no)/ },
+  { field: 'category', test: /(category|sub ?group|classification)/ },
+  { field: 'group', test: /(group|under|parent)/ },
+  { field: 'code', test: /(code|sr no|sr\.? no|alias|short code)/ },
+  { field: 'balance', test: /(opening|closing|balance|amount|value|cost)/ },
+];
+
+function mapHeader(header: string[]): Partial<Record<ColumnMatcher['field'], number>> {
+  const map: Partial<Record<ColumnMatcher['field'], number>> = {};
+  const claimed = new Set<number>();
+  header.forEach((cell, index) => {
+    const normalized = normalizeLedgerName(cell);
+    if (!normalized) return;
+    for (const matcher of COLUMN_MATCHERS) {
+      if (map[matcher.field] !== undefined || claimed.has(index)) continue;
+      if (matcher.test.test(normalized)) {
+        map[matcher.field] = index;
+        claimed.add(index);
+        break;
+      }
+    }
+  });
+  return map;
+}
+
+function parseBalanceCell(cell: string): { openingBalance?: number; openingType?: 'Dr' | 'Cr' } {
+  const raw = String(cell || '').trim();
+  if (!raw) return {};
+  const isCredit = /cr\b|credit/i.test(raw);
+  const isDebit = /dr\b|debit/i.test(raw);
+  const numeric = Number(raw.replace(/[^0-9.-]+/g, ''));
+  if (!Number.isFinite(numeric) || numeric === 0) return {};
+  return {
+    openingBalance: Math.abs(roundToPaise(numeric)),
+    openingType: isCredit ? 'Cr' : isDebit ? 'Dr' : numeric < 0 ? 'Cr' : 'Dr',
+  };
+}
 
 function splitCells(line: string, delimiter: string): string[] {
   return line.split(delimiter).map(cell => cell.trim().replace(/^"|"$/g, ''));
@@ -52,36 +113,42 @@ export function parseTallyLedgerInput(text: string): TallyLedgerInput[] {
     delimiter ? splitCells(line, delimiter) : [line]
   );
 
-  const firstRowLooksLikeHeader = rows[0].some(cell => HEADER_HINTS.includes(normalizeLedgerName(cell).split(' ')[0]));
-  const body = firstRowLooksLikeHeader ? rows.slice(1) : rows;
+  const headerMap = mapHeader(rows[0]);
+  const hasNamedHeader = Object.keys(headerMap).length >= 2 && headerMap.name !== undefined;
+  const body = hasNamedHeader ? rows.slice(1) : rows;
+
+  const cellAt = (cells: string[], field: ColumnMatcher['field'], fallbackIndex?: number): string => {
+    const index = hasNamedHeader ? headerMap[field] : fallbackIndex;
+    if (index === undefined || index === null || index < 0) return '';
+    return String(cells[index] || '').trim();
+  };
 
   const results: TallyLedgerInput[] = [];
   for (const cells of body) {
-    const name = String(cells[0] || '').trim();
+    const name = cellAt(cells, 'name', 0) || String(cells[0] || '').trim();
     if (!name || /^(total|grand total|sub total)$/i.test(name)) continue;
 
-    const group = delimiter ? String(cells[1] || '').trim() : '';
-    const code = delimiter ? String(cells[2] || '').trim() : '';
-    const balanceCell = delimiter ? String(cells[3] || '').trim() : '';
-
-    let openingBalance: number | undefined;
-    let openingType: 'Dr' | 'Cr' | undefined;
-    if (balanceCell) {
-      const isCredit = /cr\b|credit/i.test(balanceCell);
-      const isDebit = /dr\b|debit/i.test(balanceCell);
-      const numeric = Number(balanceCell.replace(/[^0-9.-]+/g, ''));
-      if (Number.isFinite(numeric) && numeric !== 0) {
-        openingBalance = Math.abs(roundToPaise(numeric));
-        openingType = isCredit ? 'Cr' : isDebit ? 'Dr' : numeric < 0 ? 'Cr' : 'Dr';
-      }
-    }
+    const group = cellAt(cells, 'group', 1);
+    const code = cellAt(cells, 'code', 2);
+    const balance = parseBalanceCell(cellAt(cells, 'balance', 3));
 
     results.push({
       name,
       group: group || undefined,
-      code: code && /^[A-Za-z0-9/-]+$/.test(code) ? code : undefined,
-      openingBalance,
-      openingType,
+      code: code && /^[A-Za-z0-9/_.-]+$/.test(code) ? code : undefined,
+      openingBalance: balance.openingBalance,
+      openingType: balance.openingType,
+      gstin: cellAt(cells, 'gstin') || undefined,
+      pan: cellAt(cells, 'pan') || undefined,
+      phone: cellAt(cells, 'phone') || undefined,
+      email: cellAt(cells, 'email') || undefined,
+      address: cellAt(cells, 'address') || undefined,
+      ifscCode: cellAt(cells, 'ifscCode') || undefined,
+      accountNumber: cellAt(cells, 'accountNumber') || undefined,
+      assetTag: cellAt(cells, 'assetTag') || undefined,
+      location: cellAt(cells, 'location') || undefined,
+      sanctionRef: cellAt(cells, 'sanctionRef') || undefined,
+      category: cellAt(cells, 'category') || undefined,
     });
   }
   return results;
@@ -270,6 +337,241 @@ export function buildAccountEnrichmentDiff(
     ...row,
     apply: Boolean(row.tallyValue) && row.tallyValue !== row.erpValue && !row.locked,
   }));
+}
+
+// ============================================================
+// Phase 2 (extended): create beneficiaries, grants, assets and banks
+// ============================================================
+
+export type PartyCreateKind = 'Vendor' | 'Staff' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
+
+export type PartyProposal = {
+  key: string;
+  tally: TallyLedgerInput;
+  party: Omit<Party, 'id' | 'userId' | 'branchId'>;
+  duplicateOf?: Party;
+  issues: string[];
+};
+
+export type AssetProposal = {
+  key: string;
+  tally: TallyLedgerInput;
+  asset: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'>;
+  duplicateOf?: FixedAsset;
+  issues: string[];
+};
+
+export type BankProposal = {
+  key: string;
+  tally: TallyLedgerInput;
+  bank: Omit<BankDetail, 'id' | 'userId' | 'branchId'>;
+  duplicateOf?: BankDetail;
+  issues: string[];
+};
+
+const ASSET_CATEGORY_HINTS: Array<{ test: RegExp; category: string }> = [
+  { test: /(land|building|gurdwara|room|hall|construction)/, category: 'Land & Buildings' },
+  { test: /(gold|silver|artifact|sacred|manuscript)/, category: 'Gold, Silver & Sacred Artifacts' },
+  { test: /(vehicle|truck|car|bus|tractor|fleet)/, category: 'Vehicles & Fleet' },
+  { test: /(langar|kitchen|cooking|oven|fridge|freezer)/, category: 'Langar & Kitchen Machinery' },
+  { test: /(computer|laptop|printer|server|sound|speaker|cctv|camera|security|it )/, category: 'IT, Sound & Security Systems' },
+  { test: /(furniture|table|chair|almirah|cupboard|desk)/, category: 'Furniture & Fixtures' },
+  { test: /(electric|generator|inverter|motor|wiring|transformer)/, category: 'Electrical & Generator Systems' },
+  { test: /(book|library)/, category: 'Books & Historical Manuscripts' },
+];
+
+export function inferAssetCategory(text: string): string {
+  const value = normalizeLedgerName(text);
+  const hint = ASSET_CATEGORY_HINTS.find(entry => entry.test.test(value));
+  return hint?.category || 'General Equipment';
+}
+
+/** Budget heads carry a running sr. no.; use the Tally code's number when it has one. */
+function numericCode(value?: string): number | undefined {
+  const digits = String(value || '').replace(/[^0-9]/g, '');
+  if (!digits) return undefined;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function nextSrNo(existing: Party[]): number {
+  return existing.reduce((highest, party) => Math.max(highest, Number(party.srNo) || 0), 0) + 1;
+}
+
+export function proposePartiesFromTallyLedgers(
+  ledgers: TallyLedgerInput[],
+  existingParties: Party[],
+  kind: PartyCreateKind,
+  options: { fiscalYear?: string } = {}
+): PartyProposal[] {
+  const sameKind = (existingParties || []).filter(party => party.type === kind);
+  let nextBudgetHeadSrNo = nextSrNo(sameKind);
+  const byName = new Map(sameKind.map(party => [normalizeLedgerName(party.name), party]));
+  const byGstin = new Map(
+    sameKind.filter(party => party.gstin).map(party => [String(party.gstin).toUpperCase(), party])
+  );
+  const byPan = new Map(sameKind.filter(party => party.pan).map(party => [String(party.pan).toUpperCase(), party]));
+  const seen = new Set<string>();
+
+  return ledgers.map(ledger => {
+    const nameKey = normalizeLedgerName(ledger.name);
+    const duplicate =
+      byName.get(nameKey) ||
+      (ledger.gstin ? byGstin.get(String(ledger.gstin).toUpperCase()) : undefined) ||
+      (ledger.pan ? byPan.get(String(ledger.pan).toUpperCase()) : undefined);
+
+    const issues: string[] = [];
+    if (seen.has(nameKey)) issues.push('Repeated ledger name in this import.');
+    seen.add(nameKey);
+
+    const amount = roundToPaise(ledger.openingBalance || 0);
+    const budgetHeadSrNo = kind === 'Budget Head' ? numericCode(ledger.code) || nextBudgetHeadSrNo++ : undefined;
+    const party: Omit<Party, 'id' | 'userId' | 'branchId'> = {
+      name: ledger.name.trim(),
+      type: kind,
+      category: ledger.category || ledger.group || undefined,
+      nature: kind === 'Grant' ? 'Income' : 'Expense',
+      email: ledger.email || undefined,
+      phoneNumber: ledger.phone || undefined,
+      address: ledger.address || undefined,
+      gstin: ledger.gstin || undefined,
+      pan: ledger.pan || undefined,
+      status: 'Approved',
+      isActive: true,
+      ...(kind === 'Budget Head'
+        ? { preapprovedAmount: amount, utilizedAmount: 0, srNo: budgetHeadSrNo }
+        : {}),
+      ...(kind === 'Grant'
+        ? {
+            sanctionedAmount: amount,
+            receivedAmount: 0,
+            allocatedAmount: 0,
+            committedAmount: 0,
+            sanctionRef: ledger.sanctionRef || ledger.code || undefined,
+            fiscalYear: options.fiscalYear || undefined,
+            grantStatus: 'Active' as const,
+          }
+        : {}),
+    };
+
+    return { key: `${kind}:${nameKey}`, tally: ledger, party, duplicateOf: duplicate, issues };
+  });
+}
+
+export function proposeAssetsFromTallyLedgers(
+  ledgers: TallyLedgerInput[],
+  existingAssets: FixedAsset[],
+  defaults: { category?: string; location?: string } = {}
+): AssetProposal[] {
+  const byName = new Map((existingAssets || []).map(asset => [normalizeLedgerName(asset.name), asset]));
+  const byTag = new Map(
+    (existingAssets || []).filter(asset => asset.assetTag).map(asset => [String(asset.assetTag).toUpperCase(), asset])
+  );
+  const seen = new Set<string>();
+  const year = new Date().getFullYear();
+
+  return ledgers.map((ledger, index) => {
+    const nameKey = normalizeLedgerName(ledger.name);
+    const assetTag = (ledger.assetTag || ledger.code || `SGPC-AST-${year}-${String(index + 1).padStart(3, '0')}`).toUpperCase();
+    const duplicate = byName.get(nameKey) || byTag.get(assetTag);
+
+    const issues: string[] = [];
+    if (seen.has(nameKey)) issues.push('Repeated asset name in this import.');
+    seen.add(nameKey);
+    if (!ledger.openingBalance) issues.push('Purchase cost is missing — add an amount column to the import.');
+
+    const asset: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'> = {
+      assetTag,
+      name: ledger.name.trim(),
+      category: ledger.category || inferAssetCategory(`${ledger.group || ''} ${ledger.name}`),
+      description: ledger.group || undefined,
+      location: ledger.location || defaults.location || 'Head Office',
+      purchaseDate: new Date().toISOString().slice(0, 10),
+      purchaseCost: roundToPaise(ledger.openingBalance || 0),
+      salvageValue: 0,
+      usefulLifeYears: defaults.category === 'Land & Buildings' ? 0 : 10,
+      depreciationMethod: 'Straight Line (SLM)',
+      status: 'Active / In Use',
+    };
+
+    return { key: `fixed_asset:${nameKey}`, tally: ledger, asset, duplicateOf: duplicate, issues };
+  });
+}
+
+export function proposeBanksFromTallyLedgers(
+  ledgers: TallyLedgerInput[],
+  existingBanks: BankDetail[]
+): BankProposal[] {
+  const byNumber = new Map(
+    (existingBanks || [])
+      .filter(bank => bank.accountNumber)
+      .map(bank => [String(bank.accountNumber).replace(/\s+/g, ''), bank])
+  );
+  const byNameAndIfsc = new Map(
+    (existingBanks || []).map(bank => [`${normalizeLedgerName(bank.bankName)}|${String(bank.ifscCode || '').toUpperCase()}`, bank])
+  );
+  const seen = new Set<string>();
+
+  return ledgers.map(ledger => {
+    const accountNumber = String(ledger.accountNumber || ledger.code || '').replace(/\s+/g, '');
+    const purposeText = normalizeLedgerName(`${ledger.category || ''} ${ledger.group || ''} ${ledger.name}`);
+    const accountPurpose: BankDetail['accountPurpose'] = /(fdr|fixed deposit|term deposit)/.test(purposeText)
+      ? 'FDR'
+      : /(daily|petty|imprest|expense)/.test(purposeText)
+        ? 'Daily Expenses'
+        : 'Management Account';
+    // A Tally group naming the bank ("State Bank of India") is better than the
+    // ledger caption; the generic "Bank Accounts" group is not.
+    const groupLikeBank = [ledger.category, ledger.group].find(
+      value => value && /bank/i.test(value) && !/^bank accounts?$/.test(normalizeLedgerName(value))
+    );
+    const bankName = groupLikeBank || ledger.name.trim();
+    const ifscCode = String(ledger.ifscCode || '').toUpperCase();
+    const duplicate =
+      (accountNumber ? byNumber.get(accountNumber) : undefined) ||
+      byNameAndIfsc.get(`${normalizeLedgerName(bankName)}|${ifscCode}`);
+
+    const issues: string[] = [];
+    if (!accountNumber) issues.push('Account number is missing — add an account-number column to the import.');
+    if (seen.has(accountNumber || `${bankName}|${ifscCode}`)) issues.push('Repeated bank account in this import.');
+    seen.add(accountNumber || `${bankName}|${ifscCode}`);
+
+    const bank: Omit<BankDetail, 'id' | 'userId' | 'branchId'> = {
+      bankName,
+      accountHolderName: ledger.name.trim(),
+      accountNumber,
+      ifscCode,
+      accountPurpose,
+      openingBalance: roundToPaise(ledger.openingBalance || 0),
+    };
+
+    return { key: `bank:${accountNumber || normalizeLedgerName(bankName)}`, tally: ledger, bank, duplicateOf: duplicate, issues };
+  });
+}
+
+export type CreatableProposal = { key: string; duplicateOf?: unknown; issues?: string[] };
+
+/** Selected, non-duplicate, issue-free proposals — the only ones safe to create. */
+export function partitionProposals<T extends CreatableProposal>(
+  proposals: T[],
+  selected: Record<string, boolean>
+): { toCreate: T[]; skippedExisting: number; skippedIssues: number } {
+  let skippedExisting = 0;
+  let skippedIssues = 0;
+  const toCreate: T[] = [];
+  proposals.forEach(proposal => {
+    if (!selected[proposal.key]) return;
+    if (proposal.duplicateOf) {
+      skippedExisting += 1;
+      return;
+    }
+    if (proposal.issues && proposal.issues.length) {
+      skippedIssues += 1;
+      return;
+    }
+    toCreate.push(proposal);
+  });
+  return { toCreate, skippedExisting, skippedIssues };
 }
 
 export function applyEnrichmentToAccount(

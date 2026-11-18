@@ -222,26 +222,43 @@ export async function POST(request: Request) {
   }
 
   const rows = (Array.isArray(body.rows) ? body.rows : [])
-    .map((row: any) => ({
-      accountId: String(row.accountId || '').trim(),
-      code: String(row.code || '').trim(),
-      name: String(row.name || '').trim().slice(0, 200),
-      erpNet: paise(row.erpNet),
-      tallyNet: paise(row.tallyNet),
-      difference: paise(row.difference || paise(row.tallyNet) - paise(row.erpNet)),
-    }))
+    .map((row: any) => {
+      const source = ['both', 'tally-only', 'erp-only'].includes(row.source) ? row.source : 'both';
+      // A Tally line with no ERP head has no ERP side at all: the whole balance is the difference.
+      const erpNet = source === 'tally-only' ? 0 : paise(row.erpNet);
+      const tallyNet = paise(row.tallyNet);
+      return {
+        accountId: String(row.accountId || '').trim(),
+        code: String(row.code || '').trim(),
+        name: String(row.name || '').trim().slice(0, 200),
+        erpNet,
+        tallyNet,
+        difference: paise(tallyNet - erpNet),
+        source,
+      };
+    })
     .filter((row: any) => row.accountId);
 
   if (!rows.length) return jsonError('No reconciled rows were supplied.', 400);
 
+  const unmatchedTallyRows = rows.filter((row: any) => row.source === 'tally-only');
+  const unmatchedTallyAmount = paise(
+    unmatchedTallyRows.reduce((sum: number, row: any) => sum + Math.abs(row.difference), 0)
+  );
   const totalAbsDifference = paise(rows.reduce((sum: number, row: any) => sum + Math.abs(row.difference), 0));
   const tolerance = Math.max(0, paise(body.tolerance ?? 1));
   const acknowledge = body.acknowledgeDifferences === true;
-  if (totalAbsDifference > tolerance && !acknowledge) {
-    return jsonError(
-      `Unreconciled difference of ₹${totalAbsDifference.toFixed(2)} exceeds the ₹${tolerance.toFixed(2)} tolerance. Acknowledge the differences to sign off.`,
-      409
-    );
+  // Unmatched Tally ledgers require an explicit acknowledgement on their own, so a
+  // small or zero balance cannot slip past the tolerance and get locked silently.
+  const requiresAcknowledgement = totalAbsDifference > tolerance || unmatchedTallyRows.length > 0;
+  if (requiresAcknowledgement && !acknowledge) {
+    const unmatchedNote = unmatchedTallyRows.length
+      ? ` ₹${unmatchedTallyAmount.toFixed(2)} of it sits in ${unmatchedTallyRows.length} Tally ledger${unmatchedTallyRows.length === 1 ? '' : 's'} with no ERP head.`
+      : '';
+    const message = totalAbsDifference > tolerance
+      ? `Unreconciled difference of ₹${totalAbsDifference.toFixed(2)} exceeds the ₹${tolerance.toFixed(2)} tolerance.${unmatchedNote} Acknowledge the differences to sign off.`
+      : `${unmatchedTallyRows.length} Tally ledger${unmatchedTallyRows.length === 1 ? '' : 's'} with no matching ERP head (₹${unmatchedTallyAmount.toFixed(2)}) must be acknowledged before sign-off.`;
+    return jsonError(message, 409);
   }
 
   const financialYear = String(body.financialYear || '').trim().slice(0, 20) || 'ALL';
@@ -261,13 +278,15 @@ export async function POST(request: Request) {
       rows,
       rowCount: rows.length,
       totalAbsDifference,
+      unmatchedTallyCount: unmatchedTallyRows.length,
+      unmatchedTallyAmount,
       tolerance,
       digest,
       locked: true,
       signedOffBy: actor,
       signedOffByUid: String(auth.principal.uid || ''),
       signedOffAt: new Date().toISOString(),
-      acknowledgedDifferences: acknowledge && totalAbsDifference > tolerance,
+      acknowledgedDifferences: acknowledge && requiresAcknowledgement,
     });
     await db.collection('tally_reconciliation_locks').doc(`${branchId}_${financialYear}`.replace(/[/\s]+/g, '-')).set({
       branchId,
@@ -290,6 +309,8 @@ export async function POST(request: Request) {
       to,
       rowCount: rows.length,
       totalAbsDifference,
+      unmatchedTallyCount: unmatchedTallyRows.length,
+      unmatchedTallyAmount,
       digest,
       createdAt: new Date().toISOString(),
     });
