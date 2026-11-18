@@ -64,7 +64,7 @@ If the database is on the same private office computer as XAMPP but SGPC Ledger 
 2. Download the Python bridge from the SQL connector section and copy it to the Windows PC that runs XAMPP/Realtime Log Client.
 3. Install Python 3.10 or later on that PC if it is not already installed. Run the downloaded `.py` file from Command Prompt or PowerShell. The bridge installs its small MySQL connector dependency on first run.
 4. Follow the first-run wizard. It checks the local MySQL service, lists available databases and tables, and suggests matching employee/date/time columns. Confirm the table and mappings against a known punch; do not select a payroll summary or staff master table.
-5. The bridge stores its connection settings and a local retry checkpoint under `%APPDATA%\\SGPC Ledger\\Biometric Bridge`. It reads the selected MySQL table only; it does not write to or modify the Realtime database.
+5. The bridge stores the selected database/table, column mapping, branch key, and a local retry checkpoint under `%APPDATA%\\SGPC Ledger\\Biometric Bridge`. The MySQL password is not stored; it is requested when the bridge starts. It reads the selected MySQL table only; it does not write to or modify the Realtime database.
 6. Leave the bridge running on the trusted PC. It polls the newest 1,000 source rows every minute and sends unseen punches to `/api/biometric/sync` over HTTPS. It marks a batch as sent only after the cloud API accepts it, so temporary network failures are retried. The cloud endpoint also deduplicates repeated punches.
 7. Verify a known test punch in the SGPC Ledger attendance matrix before relying on the bridge for payroll.
 
