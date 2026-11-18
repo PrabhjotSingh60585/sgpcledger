@@ -670,7 +670,7 @@ from datetime import datetime
 SERVER_URL = ${JSON.stringify((typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org') + '/api/biometric/sync')}
 BRANCH_ID = ${JSON.stringify(activeBranchId)}
 EMBEDDED_API_KEY = ""
-POLL_SECONDS = 60
+POLL_SECONDS = 15
 BATCH_SIZE = 200
 APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "SGPC Ledger" / "Biometric Bridge"
 CONFIG_FILE = APP_DIR / "bridge-config.json"
