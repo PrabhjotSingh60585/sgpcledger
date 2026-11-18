@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { isAssetLocked, selectPurgeableAssets } from '@/lib/fixed-asset-purge';
 import {
   Building2,
   PlusCircle,
@@ -50,6 +51,8 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   Trash2,
+  Lock,
+  Unlock,
   Edit,
   ExternalLink,
   History,
@@ -365,6 +368,17 @@ export function FixedAssetsTab() {
   const [description, setDescription] = React.useState('');
   const [status, setStatus] = React.useState<AssetStatus>('Active / In Use');
 
+  // Delete-all (unlocked) with an optional purchase-date range.
+  const [isPurgeDialogOpen, setIsPurgeDialogOpen] = React.useState(false);
+  const [purgeFrom, setPurgeFrom] = React.useState('');
+  const [purgeTo, setPurgeTo] = React.useState('');
+  const [purgePhrase, setPurgePhrase] = React.useState('');
+  const [isPurging, setIsPurging] = React.useState(false);
+  const purgeSelection = React.useMemo(
+    () => selectPurgeableAssets(fixedAssets, { from: purgeFrom, to: purgeTo }),
+    [fixedAssets, purgeFrom, purgeTo]
+  );
+
   // Enhanced Maintenance & Repair Tracking State (Outward / Inward / Bills / Accounts)
   const [maintType, setMaintType] = React.useState<'Preventive' | 'Repair' | 'Overhaul' | 'Inspection'>('Repair');
   const [repairStatus, setRepairStatus] = React.useState<'Outward for Repair' | 'Inward Completed' | 'In Repair'>('Outward for Repair');
@@ -611,7 +625,78 @@ export function FixedAssetsTab() {
     }
   };
 
+  const handleToggleAssetLock = async (asset: FixedAsset) => {
+    const nextLocked = !isAssetLocked(asset);
+    try {
+      await updateFixedAsset(asset.id, { isLocked: nextLocked });
+      toast({
+        title: nextLocked ? 'Asset Locked' : 'Asset Unlocked',
+        description: nextLocked
+          ? `${asset.name} is now protected from deletion and from delete-all.`
+          : `${asset.name} can be deleted again.`,
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Lock Change Failed', description: e.message || 'Could not change the lock.' });
+    }
+  };
+
+  const handlePurgeUnlocked = async () => {
+    if (purgePhrase.trim().toUpperCase() !== 'DELETE') {
+      toast({ variant: 'destructive', title: 'Confirmation Required', description: 'Type DELETE to confirm the purge.' });
+      return;
+    }
+    if (!purgeSelection.purgeable.length) return;
+
+    setIsPurging(true);
+    let deleted = 0;
+    const failed: string[] = [];
+    try {
+      for (const asset of purgeSelection.purgeable) {
+        try {
+          await deleteFixedAsset(asset.id);
+          deleted += 1;
+        } catch (error) {
+          console.error('[Fixed assets] Purge failed for', asset.assetTag, error);
+          failed.push(asset.assetTag);
+        }
+      }
+
+      // A purged register starts again: clear the edit target and the locked
+      // purchase date so the next asset is not dated by the deleted record.
+      setEditingAssetId(null);
+      setLinkedBillId('none');
+      setPurchaseDate(format(new Date(), 'yyyy-MM-dd'));
+      setActiveAssetSheet(null);
+      setIsAddDialogOpen(false);
+      setIsPurgeDialogOpen(false);
+      setPurgePhrase('');
+
+      toast({
+        title: `${deleted} asset${deleted === 1 ? '' : 's'} deleted`,
+        description: [
+          purgeSelection.locked.length
+            ? `${purgeSelection.locked.length} locked asset${purgeSelection.locked.length === 1 ? '' : 's'} kept and still dated as registered.`
+            : 'No locked assets were in this range.',
+          failed.length ? `${failed.length} failed: ${failed.join(', ')}.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      });
+    } finally {
+      setIsPurging(false);
+    }
+  };
+
   const handleDeleteAsset = async (assetId: string, assetName: string) => {
+    const target = fixedAssets.find(asset => asset.id === assetId);
+    if (target && isAssetLocked(target)) {
+      toast({
+        variant: 'destructive',
+        title: 'Asset Is Locked',
+        description: `Unlock ${assetName} before deleting it. Locked assets keep their purchase date.`,
+      });
+      return;
+    }
     if (!confirm(`Are you sure you want to permanently delete "${assetName}" from the asset register?`)) return;
     try {
       await deleteFixedAsset(assetId);
@@ -915,6 +1000,80 @@ export function FixedAssetsTab() {
               Register New Asset
             </Button>
           )}
+
+          {canManageStock && (
+            <Dialog
+              open={isPurgeDialogOpen}
+              onOpenChange={(open) => {
+                setIsPurgeDialogOpen(open);
+                if (!open) setPurgePhrase('');
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="h-10 px-4 rounded-xl border border-rose-300 text-rose-600 font-bold text-xs uppercase tracking-wider bg-white hover:bg-rose-50"
+                >
+                  <Trash2 className="h-4 w-4 mr-1.5" />
+                  Delete All (Unlocked)
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-lg rounded-2xl">
+                <DialogHeader>
+                  <DialogTitle>Delete unlocked fixed assets</DialogTitle>
+                  <DialogDescription>
+                    Permanently removes assets that are not locked. Locked assets stay in the register with the purchase
+                    date they were registered with.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label>From purchase date</Label>
+                      <Input type="date" value={purgeFrom} onChange={(e) => setPurgeFrom(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>To purchase date</Label>
+                      <Input type="date" value={purgeTo} onChange={(e) => setPurgeTo(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="rounded-xl border bg-muted/40 p-3 text-xs space-y-1">
+                    <p>
+                      <b>{purgeSelection.purgeable.length}</b> unlocked asset(s) will be deleted.
+                    </p>
+                    <p>
+                      <b>{purgeSelection.locked.length}</b> locked asset(s) in this range will be kept.
+                    </p>
+                    {purgeSelection.outOfRange.length > 0 && (
+                      <p className="text-muted-foreground">
+                        {purgeSelection.outOfRange.length} asset(s) fall outside the selected range.
+                      </p>
+                    )}
+                    <p className="text-muted-foreground">
+                      Leave the dates empty to clear the whole unlocked register. The purchase date resets to today for
+                      new assets after a purge.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Type DELETE to confirm</Label>
+                    <Input value={purgePhrase} onChange={(e) => setPurgePhrase(e.target.value)} placeholder="DELETE" />
+                  </div>
+                </div>
+                <DialogFooter className="gap-2">
+                  <Button variant="outline" onClick={() => setIsPurgeDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={purgePhrase.trim().toUpperCase() !== 'DELETE' || purgeSelection.purgeable.length === 0 || isPurging}
+                    onClick={() => void handlePurgeUnlocked()}
+                    className="bg-rose-600 hover:bg-rose-500 text-white font-black"
+                  >
+                    {isPurging ? 'Deleting…' : `Delete ${purgeSelection.purgeable.length} asset(s)`}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       </div>
 
@@ -1077,6 +1236,11 @@ export function FixedAssetsTab() {
                           <div>
                             <div className="font-mono font-black text-xs text-primary flex items-center gap-1.5">
                               <span>{asset.assetTag}</span>
+                              {isAssetLocked(asset) && (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-600 uppercase">
+                                  <Lock className="h-3 w-3" /> Locked
+                                </span>
+                              )}
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -1164,6 +1328,16 @@ export function FixedAssetsTab() {
                               <Button
                                 size="icon"
                                 variant="ghost"
+                                className="h-8 w-8 text-slate-500 hover:text-amber-600 hover:bg-amber-500/10 rounded-xl"
+                                onClick={() => void handleToggleAssetLock(asset)}
+                                title={isAssetLocked(asset) ? 'Unlock asset' : 'Lock asset (protects it from deletion and delete-all)'}
+                              >
+                                {isAssetLocked(asset) ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                              </Button>
+
+                              <Button
+                                size="icon"
+                                variant="ghost"
                                 className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-xl"
                                 onClick={() => handleOpenEditDialog(asset)}
                                 title="Edit Asset"
@@ -1174,9 +1348,10 @@ export function FixedAssetsTab() {
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                className="h-8 w-8 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-xl"
+                                className="h-8 w-8 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-xl disabled:opacity-40"
                                 onClick={() => handleDeleteAsset(asset.id, asset.name)}
-                                title="Delete Asset"
+                                disabled={isAssetLocked(asset)}
+                                title={isAssetLocked(asset) ? 'Unlock this asset before deleting it' : 'Delete Asset'}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>

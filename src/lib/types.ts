@@ -1267,6 +1267,8 @@ export interface FixedAsset {
   vendorName?: string;
   invoiceNumber?: string;
   status: AssetStatus;
+  /** Locked assets keep their purchase date and are never removed by delete-all. */
+  isLocked?: boolean;
   serialNumber?: string;
   qrCodeData?: string;
   maintenanceRecords?: AssetMaintenanceRecord[];
