@@ -662,6 +662,140 @@ export async function POST(req: Request) {
       }
     }
 
+    // ─── ACTION: DISCOVER THE LOCAL MYSQL ALREADY RUNNING ON THIS COMPUTER ──
+    // The attendance software → phpMyAdmin link is local to that PC, so the operator
+    // should not have to re-type it: the server probes standard local credentials and
+    // reports the attendance database/table it finds.
+    if (action === 'discover_sql_connection') {
+      const requestedHost = String(body.host || '').trim() || '127.0.0.1';
+      const requestedPort = Number(body.port) || 3306;
+      if (requestedHost !== 'localhost' && !isPrivateIpv4(requestedHost)) {
+        return NextResponse.json({ success: false, error: 'Auto-detect only runs against localhost or a private LAN address.' }, { status: 400 });
+      }
+
+      let mysql: any = null;
+      try {
+        mysql = require('mysql2/promise');
+      } catch (_) {}
+      if (!mysql) {
+        return NextResponse.json({ success: false, error: 'MySQL driver is not available in this environment.' });
+      }
+
+      const stored = await getResolvedSqlConfig(body.branchId);
+      const attempts: Array<{ user: string; password: string }> = [];
+      const pushAttempt = (user: string, password: string) => {
+        if (!attempts.some(item => item.user === user && item.password === password)) attempts.push({ user, password });
+      };
+      if (stored?.user) pushAttempt(String(stored.user), String(stored.password || ''));
+      if (body.user) pushAttempt(String(body.user), String(body.password || ''));
+      pushAttempt('root', '');
+      pushAttempt('root', 'root');
+      pushAttempt('root', 'password');
+
+      let connection: any = null;
+      let connectedUser = '';
+      let passwordRejected = false;
+      let lastError = '';
+      for (const attempt of attempts) {
+        try {
+          connection = await mysql.createConnection({
+            host: requestedHost,
+            port: requestedPort,
+            user: attempt.user,
+            password: attempt.password,
+            connectTimeout: 2500,
+          });
+          connectedUser = attempt.user;
+          break;
+        } catch (err: any) {
+          lastError = String(err?.message || '');
+          if (/access denied/i.test(lastError)) passwordRejected = true;
+        }
+      }
+
+      if (!connection) {
+        const hostedHint = /EHOSTUNREACH|ETIMEDOUT|EADDRNOTAVAIL|ECONNREFUSED/i.test(lastError)
+          ? ' No MySQL answered on this address. A hosted website cannot reach 127.0.0.1 on your PC — run the downloaded Local Sync Bridge on the attendance computer instead.'
+          : '';
+        return NextResponse.json({
+          success: false,
+          error: `${passwordRejected ? 'MySQL is running but rejected the known usernames/passwords. Open phpMyAdmin and enter the user it logged you in as.' : lastError || 'No local MySQL server could be reached.'}${hostedHint}`,
+        });
+      }
+
+      try {
+        const [databaseRows] = await connection.query('SHOW DATABASES');
+        const systemSchemas = new Set(['information_schema', 'performance_schema', 'mysql', 'sys', 'phpmyadmin']);
+        const databases = (Array.isArray(databaseRows) ? databaseRows : [])
+          .map((row: any) => String(row.Database || row.database || ''))
+          .filter((name: string) => name && !systemSchemas.has(name.toLowerCase()))
+          .slice(0, 25);
+
+        const tableScore = (name: string) => {
+          const value = name.toLowerCase();
+          if (/attend/.test(value)) return 100;
+          if (/punch/.test(value)) return 80;
+          if (/transaction|checkin|check_in/.test(value)) return 60;
+          if (/log/.test(value)) return 40;
+          if (/record|time/.test(value)) return 20;
+          return 0;
+        };
+
+        const candidates: Array<Record<string, any>> = [];
+        for (const database of databases) {
+          let tableNames: string[] = [];
+          try {
+            const [tableRows] = await connection.query(`SHOW TABLES FROM ${quoteMysqlIdentifier(database)}`);
+            tableNames = (Array.isArray(tableRows) ? tableRows : []).map((row: any) => String(Object.values(row)[0] ?? ''));
+          } catch {
+            continue;
+          }
+          const attendanceTables = tableNames
+            .filter(name => tableScore(name) > 0)
+            .sort((a, b) => tableScore(b) - tableScore(a));
+          if (!attendanceTables.length) continue;
+
+          const tableName = attendanceTables[0];
+          let columns: string[] = [];
+          try {
+            const [columnRows] = await connection.query(
+              `SHOW COLUMNS FROM ${quoteMysqlIdentifier(database)}.${quoteMysqlIdentifier(tableName)}`
+            );
+            columns = (Array.isArray(columnRows) ? columnRows : []).map((row: any) => String(row.Field ?? ''));
+          } catch {}
+
+          candidates.push({
+            database,
+            table: tableName,
+            columns,
+            employeeColumn: columns.find(c => /pin|emp|enroll|biometric|staff|user|card/i.test(c)) || '',
+            dateColumn: columns.find(c => /^(log_?date|att_?date|punch_?date|date|attendance_?date)$/i.test(c)) || '',
+            timeColumn: columns.find(c => /^(log_?time|att_?time|punch_?time|time|attendance_?time)$/i.test(c)) || '',
+            otherTables: attendanceTables.slice(1, 4),
+          });
+          if (candidates.length >= 5) break;
+        }
+
+        const best = candidates[0];
+        return NextResponse.json({
+          success: Boolean(best),
+          found: Boolean(best),
+          connection: best
+            ? { host: requestedHost, port: requestedPort, user: connectedUser, database: best.database, table: best.table }
+            : null,
+          candidates,
+          message: best
+            ? `Already running on this computer: MySQL at ${requestedHost}:${requestedPort}, database '${best.database}', table '${best.table}'${best.employeeColumn ? ` (employee column ${best.employeeColumn})` : ''}. Settings filled in — nothing else to configure.`
+            : `MySQL answered at ${requestedHost}:${requestedPort}, but no attendance table was found. Check in phpMyAdmin which database your attendance software writes to.`,
+          error: best ? undefined : 'No attendance table was found in the local MySQL databases.',
+        });
+      } catch (err: any) {
+        return NextResponse.json({ success: false, error: `MySQL discovery failed: ${err.message}` }, { status: 400 });
+      } finally {
+        try { await connection.end(); } catch {}
+      }
+    }
+
     // ─── ACTION: RESILIENT INDEPENDENT MULTI-SOURCE LIVE PULL ───────────────
     // Supports MySQL, local TCP/IP devices, ADMS cloud push, and the local vault.
     // Every method operates independently: if MySQL is absent or offline,

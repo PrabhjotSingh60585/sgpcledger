@@ -212,6 +212,7 @@ export function UnifiedBiometricSetupHub({
   const [colDirection, setColDirection] = useState<string>('Direction');
   const [colDeviceNo, setColDeviceNo] = useState<string>('DeviceId');
   const [sqlStatus, setSqlStatus] = useState<'standby' | 'testing' | 'connected' | 'offline'>('standby');
+  const [isDiscoveringSql, setIsDiscoveringSql] = useState(false);
   const [sqlMessage, setSqlMessage] = useState<string>('');
   const [isSavingSql, setIsSavingSql] = useState<boolean>(false);
 
@@ -610,6 +611,49 @@ export function UnifiedBiometricSetupHub({
     } catch (e: any) {
       setSqlStatus('offline');
       setSqlMessage(e.message || 'Connection error.');
+    }
+  };
+
+  // The attendance software and phpMyAdmin already share one local MySQL server.
+  // This finds it with the credentials the machine already uses, so the operator
+  // does not have to retype host/user/database/table by hand.
+  const handleAutoDetectSql = async () => {
+    setIsDiscoveringSql(true);
+    setSqlStatus('testing');
+    setSqlMessage('Looking for the MySQL server already running on this computer...');
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          action: 'discover_sql_connection',
+          branchId: activeBranchId,
+          host: sqlHost.trim() || '127.0.0.1',
+          port: Number(sqlPort) || 3306,
+          user: sqlUser.trim() || undefined,
+          password: sqlPassword || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data?.success && data.connection) {
+        setSqlHost(data.connection.host);
+        setSqlPort(String(data.connection.port));
+        setSqlUser(data.connection.user);
+        setSqlDatabase(data.connection.database);
+        setSqlTable(data.connection.table);
+        setSqlStatus('connected');
+        setSqlMessage(data.message || 'Already connected — settings detected automatically.');
+        toast({ title: 'Already connected — nothing to configure', description: data.message });
+      } else {
+        setSqlStatus('offline');
+        setSqlMessage(data?.error || data?.message || 'No local MySQL attendance database was found.');
+        toast({ variant: 'destructive', title: 'Auto-detect needs one detail', description: data?.error || 'No attendance table found in the local MySQL databases.' });
+      }
+    } catch (e: any) {
+      setSqlStatus('offline');
+      setSqlMessage(e.message || 'Could not reach the local MySQL server.');
+    } finally {
+      setIsDiscoveringSql(false);
     }
   };
 
@@ -1999,7 +2043,7 @@ if __name__ == "__main__":
             <CardContent className="p-6 space-y-6">
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
                 <div className="font-black text-blue-900">Existing XAMPP computer – recommended settings</div>
-                <p className="text-xs leading-relaxed text-blue-900">Because XAMPP and the biometric machine are on this same computer/LAN, use <b>127.0.0.1</b> and <b>3306</b> for the local database connection. Select <b>Existing XAMPP</b> below to fill only those two fields. Keep your configured database, table and column names unchanged. Do not expose port 3306 to the internet.</p>
+                <p className="text-xs leading-relaxed text-blue-900">Your attendance software and phpMyAdmin already share one MySQL/MariaDB server on this computer, so nothing new needs installing here — pressed <b>Auto-detect Local MySQL</b> and the app fills the address, user, database and attendance table it finds on its own. Because XAMPP and the biometric machine are on the same computer/LAN, the detected values are <b>127.0.0.1</b> and <b>3306</b>. Do not expose port 3306 to the internet.</p>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="font-bold text-emerald-900 flex items-center gap-1.5">
                     <Database className="h-4 w-4 text-emerald-700" />
@@ -2228,8 +2272,29 @@ if __name__ == "__main__":
                 </div>
               )}
 
+              {/* Already-connected summary — no repeated configuration */}
+              {sqlStatus === 'connected' && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="flex items-center gap-1.5 font-black uppercase tracking-wide text-[10px] text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Connected — no further setup needed
+                  </span>
+                  <span className="font-mono text-[11px]">
+                    {sqlUser || 'user'}@{sqlHost || '127.0.0.1'}:{sqlPort} / {sqlDatabase}.{sqlTable}
+                  </span>
+                  {sqlPasswordConfigured && <span className="text-[10px] font-bold text-emerald-800">saved credential in use</span>}
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button
+                  onClick={handleAutoDetectSql}
+                  disabled={isDiscoveringSql || sqlStatus === 'testing'}
+                  className="h-10 font-bold text-xs rounded-xl gap-2 px-5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {isDiscoveringSql ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {isDiscoveringSql ? 'Detecting...' : 'Auto-detect Local MySQL'}
+                </Button>
                 <Button
                   onClick={handleTestSql}
                   disabled={sqlStatus === 'testing' || !sqlHost.trim()}
