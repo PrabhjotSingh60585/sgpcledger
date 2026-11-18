@@ -669,7 +669,7 @@ from datetime import datetime
 
 SERVER_URL = ${JSON.stringify((typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org') + '/api/biometric/sync')}
 BRANCH_ID = ${JSON.stringify(activeBranchId)}
-EMBEDDED_API_KEY = ${JSON.stringify(apiKey || '')}
+EMBEDDED_API_KEY = ""
 POLL_SECONDS = 60
 BATCH_SIZE = 200
 APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "SGPC Ledger" / "Biometric Bridge"
@@ -773,11 +773,14 @@ def load_config():
             cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             if cfg.get("branchId") == BRANCH_ID and cfg.get("apiKey") and cfg.get("columns"):
                 print("Using saved local setup for " + cfg.get("database","") + "." + cfg.get("table",""))
+                cfg["password"] = getpass.getpass("MySQL password (not stored by the bridge): ")
                 return cfg
         except Exception:
             pass
     cfg = discover_config()
-    CONFIG_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    safe_cfg = dict(cfg)
+    safe_cfg["password"] = ""
+    CONFIG_FILE.write_text(json.dumps(safe_cfg, indent=2), encoding="utf-8")
     try: os.chmod(CONFIG_FILE, 0o600)
     except Exception: pass
     print("Setup saved in " + str(CONFIG_FILE))
