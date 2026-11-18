@@ -58,7 +58,17 @@ Use this when the attendance logs are in a MySQL database reachable from the ser
 6. Select **Save SQL Settings**, then **Pull SQL Punches**.
 7. Confirm a known punch and its employee/date/time in the attendance sheet.
 
-If the database is on a private office computer but SGPC Ledger is cloud-hosted, the cloud server usually cannot connect to it directly. The screen offers **Download Python Daemon** for an administrator-approved local sync setup. Have your IT administrator review and install that helper on a trusted always-on computer; do not publish database ports or credentials to the internet.
+If the database is on the same private office computer as XAMPP but SGPC Ledger is cloud-hosted, the cloud server cannot connect to `127.0.0.1` on that computer. Use **Download Local Bridge** in the setup screen instead:
+
+1. Generate an active branch biometric API key in the **Biometric Server API** section. Keep the key private; the downloaded bridge uses it to authenticate this branch.
+2. Download the Python bridge from the SQL connector section and copy it to the Windows PC that runs XAMPP/Realtime Log Client.
+3. Install Python 3.10 or later on that PC if it is not already installed. Run the downloaded `.py` file from Command Prompt or PowerShell. The bridge installs its small MySQL connector dependency on first run.
+4. Follow the first-run wizard. It checks the local MySQL service, lists available databases and tables, and suggests matching employee/date/time columns. Confirm the table and mappings against a known punch; do not select a payroll summary or staff master table.
+5. The bridge stores its connection settings and a local retry checkpoint under `%APPDATA%\\SGPC Ledger\\Biometric Bridge`. It reads the selected MySQL table only; it does not write to or modify the Realtime database.
+6. Leave the bridge running on the trusted PC. It polls the newest 1,000 source rows every minute and sends unseen punches to `/api/biometric/sync` over HTTPS. It marks a batch as sent only after the cloud API accepts it, so temporary network failures are retried. The cloud endpoint also deduplicates repeated punches.
+7. Verify a known test punch in the SGPC Ledger attendance matrix before relying on the bridge for payroll.
+
+The bridge is a foreground process in this release; keep its console open. It does not yet install itself as a Windows service or automatically start after reboot. Do not expose MySQL or the biometric terminal to the public internet, and prefer a dedicated read-only MySQL account instead of the XAMPP root account.
 
 ## Method 4: USB / Offline File Import (Realtime Log Client)
 
