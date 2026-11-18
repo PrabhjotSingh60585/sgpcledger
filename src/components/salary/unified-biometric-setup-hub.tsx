@@ -653,118 +653,240 @@ export function UnifiedBiometricSetupHub({
     }
   };
 
-  // Download Python Sync Daemon Script
+  // Download a guided local bridge. It discovers the XAMPP/MySQL schema on the
+  // attendance PC, keeps a local retry checkpoint, and only reads source rows.
   const handleDownloadDaemonScript = () => {
     const daemonScript = `#!/usr/bin/env python3
 """
-=============================================================================
-SGPC LEDGER LINK - INDEPENDENT BIOMETRIC AUTO-SYNC DAEMON
-=============================================================================
-Runs locally on Windows/Linux to poll local biometric database or machine,
-then independently pushes punches directly to SGPC Cloud Portal via REST API.
-Does not require public static IP or router port forwarding.
-=============================================================================
+SGPC Ledger Local Biometric Bridge
+- Runs on the same Windows PC/LAN as XAMPP and the Realtime attendance software.
+- Discovers MySQL databases/tables/columns; no guessed table or primary-key name.
+- Read-only source access, local SQLite retry checkpoint, HTTPS-only cloud push.
 """
+import os, sys, json, time, hashlib, sqlite3, getpass, urllib.request, urllib.error
+from pathlib import Path
+from datetime import datetime
 
-import time
-import json
-import urllib.request
-import urllib.error
-import datetime
-
-# --- CONFIGURATION (EDIT IF NEEDED) ---
-SERVER_URL = "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync"
+SERVER_URL = ${JSON.stringify((typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org') + '/api/biometric/sync')}
 BRANCH_ID = ${JSON.stringify(activeBranchId)}
-API_KEY = ${JSON.stringify(apiKey || 'YOUR_BRANCH_API_KEY')}
-MYSQL_HOST = ${JSON.stringify(sqlHost)}
-MYSQL_PORT = ${sqlPort || 3306}
-MYSQL_USER = ${JSON.stringify(sqlUser)}
-MYSQL_PASSWORD = ${JSON.stringify(sqlPassword)}
-MYSQL_DATABASE = ${JSON.stringify(sqlDatabase)}
-MYSQL_TABLE = ${JSON.stringify(sqlTable)}
-POLL_INTERVAL_SECONDS = 300  # Poll every 5 minutes
+EMBEDDED_API_KEY = ${JSON.stringify(apiKey || '')}
+POLL_SECONDS = 60
+BATCH_SIZE = 200
+APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "SGPC Ledger" / "Biometric Bridge"
+CONFIG_FILE = APP_DIR / "bridge-config.json"
+STATE_FILE = APP_DIR / "bridge-state.sqlite3"
 
-def query_local_punches():
-    conn = None
+def ask(label, default=""):
+    suffix = " [" + str(default) + "]" if default else ""
+    value = input(label + suffix + ": ").strip()
+    return value or str(default)
+
+def quote_ident(value):
+    if not value or any(ch in value for ch in "\\0"):
+        raise ValueError("Invalid SQL identifier.")
+    return "`" + value.replace("`", "``") + "`"
+
+def connect_mysql(cfg):
     try:
         import pymysql
-        conn = pymysql.connect(
-            host=MYSQL_HOST,
-            port=MYSQL_PORT,
-            user=MYSQL_USER,
-            password=MYSQL_PASSWORD,
-            database=MYSQL_DATABASE,
-            cursorclass=pymysql.cursors.DictCursor
-        )
-        with conn.cursor() as cursor:
-            # Query the most recent records
-            sql = f"SELECT * FROM \`{MYSQL_TABLE}\` ORDER BY id DESC LIMIT 200"
-            cursor.execute(sql)
-            rows = cursor.fetchall()
-            punches = []
-            for r in rows:
-                punches.append({
-                    "EmployeeCode": str(r.get(${JSON.stringify(colBiometricId)}, "")).strip(),
-                    "EmployeeName": str(r.get(${JSON.stringify(colStaffName)}, "")).strip(),
-                    "LogDate": str(r.get(${JSON.stringify(colLogDate)}, "")).strip(),
-                    "LogTime": str(r.get(${JSON.stringify(colLogTime)}, "")).strip(),
-                    "Direction": str(r.get(${JSON.stringify(colDirection)}, "In")).strip(),
-                    "DeviceId": str(r.get(${JSON.stringify(colDeviceNo)}, "Local_SQL")).strip(),
-                })
-            return punches
-    except Exception as e:
-        print(f"[DAEMON] SQL read notice: {e}")
-        return []
-    finally:
-        if conn:
-            conn.close()
-
-def push_punches(punches):
-    if not punches:
-        print("[DAEMON] No punches to push.")
-        return
-    payload = {
-        "branchId": BRANCH_ID,
-        "punches": punches,
-        "source": "PYTHON_LOCAL_DAEMON"
-    }
-    req = urllib.request.Request(
-        SERVER_URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "X-API-Key": API_KEY}
+    except ImportError:
+        print("Installing the MySQL connector (PyMySQL) ...")
+        import subprocess
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", "pymysql"])
+        import pymysql
+    return pymysql.connect(
+        host=cfg["host"], port=int(cfg["port"]), user=cfg["user"],
+        password=cfg.get("password", ""), database=cfg.get("database") or None,
+        connect_timeout=5, read_timeout=15, write_timeout=15,
+        charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor,
+        autocommit=True
     )
+
+def discover_config():
+    print("\\n=== SGPC Ledger Biometric Bridge setup ===")
+    print("This wizard runs on the PC where XAMPP/MySQL and Realtime attendance logs are available.")
+    cfg = {
+        "host": ask("MySQL host", "127.0.0.1"),
+        "port": int(ask("MySQL port", "3306")),
+        "user": ask("MySQL username", "root"),
+        "password": getpass.getpass("MySQL password (blank is allowed for local XAMPP): "),
+        "database": "", "table": "", "columns": {}
+    }
+    conn = connect_mysql(cfg)
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode())
-            print(f"[DAEMON] Successfully synced {len(punches)} punches: {data.get('message', 'OK')}")
-    except Exception as err:
-        print(f"[DAEMON] Push error: {err}")
+        with conn.cursor() as cur:
+            cur.execute("SHOW DATABASES")
+            dbs = [str(row.get("Database")) for row in cur.fetchall()
+                   if row.get("Database") and row.get("Database") not in ("information_schema", "performance_schema", "mysql", "sys")]
+        if not dbs:
+            raise RuntimeError("No attendance database found. Confirm XAMPP MySQL is running.")
+        print("\\nDatabases found:")
+        for i, name in enumerate(dbs, 1): print(str(i) + ". " + name)
+        choice = ask("Choose database number", "1")
+        cfg["database"] = dbs[int(choice)-1]
+        with conn.cursor() as cur:
+            cur.execute("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY TABLE_NAME", (cfg["database"],))
+            tables = [str(row["TABLE_NAME"]) for row in cur.fetchall()]
+        if not tables:
+            raise RuntimeError("No tables found in " + cfg["database"])
+        print("\\nTables found:")
+        preferred = ("attendancelogs", "attendance_logs", "checkinout", "att_log", "attendance")
+        tables.sort(key=lambda x: (0 if x.lower() in preferred else 1, x.lower()))
+        for i, name in enumerate(tables, 1): print(str(i) + ". " + name)
+        choice = ask("Choose the table containing actual punch logs", "1")
+        cfg["table"] = tables[int(choice)-1]
+        with conn.cursor() as cur:
+            cur.execute("SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=%s AND table_name=%s ORDER BY ORDINAL_POSITION", (cfg["database"], cfg["table"]))
+            columns = [str(row["COLUMN_NAME"]) for row in cur.fetchall()]
+        if not columns: raise RuntimeError("Could not inspect table columns.")
+        print("\\nColumns found: " + ", ".join(columns))
+        lower = {c.lower(): c for c in columns}
+        candidates = {
+            "biometricId": ["employeecode","empcode","biometricid","userid","user_id","pin","badgenumber","enrollmentid","cardno","empid"],
+            "staffName": ["employeename","staffname","name","empname","username"],
+            "logDate": ["logdate","punchdate","attdate","checktime","datetime","punchdatetime","logdatetime","date"],
+            "logTime": ["logtime","punchtime","atttime","time"],
+            "direction": ["direction","punchmode","punchstatus","status","verifytype","checktype"],
+            "deviceNo": ["deviceid","devicesid","deviceno","machineno","terminalid","serialno"]
+        }
+        mapping = {}
+        for key, options in candidates.items():
+            match = next((lower[x] for x in options if x in lower), "")
+            mapping[key] = ask("Column for " + key + " (blank if unavailable)", match)
+            if mapping[key] and mapping[key] not in columns:
+                raise RuntimeError("Column " + mapping[key] + " does not exist in selected table.")
+        if not mapping["biometricId"] or not mapping["logDate"]:
+            raise RuntimeError("A biometric employee ID and a date/datetime column are required.")
+        cfg["columns"] = mapping
+        cfg["apiKey"] = EMBEDDED_API_KEY or getpass.getpass("Branch biometric API key (copy from SGPC Ledger): ")
+        if not cfg["apiKey"]: raise RuntimeError("API key is required.")
+        cfg["serverUrl"] = SERVER_URL
+        cfg["branchId"] = BRANCH_ID
+        return cfg
+    finally:
+        conn.close()
+
+def load_config():
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    if CONFIG_FILE.exists():
+        try:
+            cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if cfg.get("branchId") == BRANCH_ID and cfg.get("apiKey") and cfg.get("columns"):
+                print("Using saved local setup for " + cfg.get("database","") + "." + cfg.get("table",""))
+                return cfg
+        except Exception:
+            pass
+    cfg = discover_config()
+    CONFIG_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try: os.chmod(CONFIG_FILE, 0o600)
+    except Exception: pass
+    print("Setup saved in " + str(CONFIG_FILE))
+    return cfg
+
+def value_text(value):
+    if value is None: return ""
+    if hasattr(value, "strftime"):
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    return str(value).strip()
+
+def build_punch(row, cfg):
+    m = cfg["columns"]
+    emp = value_text(row.get(m["biometricId"]))
+    raw_date = value_text(row.get(m["logDate"]))
+    raw_time = value_text(row.get(m["logTime"])) if m.get("logTime") else ""
+    if " " in raw_date and not raw_time:
+        raw_date, raw_time = raw_date.split(" ", 1)
+    if "T" in raw_date and not raw_time:
+        raw_date, raw_time = raw_date.split("T", 1)
+    if not emp or not raw_date or not raw_time: return None
+    punch = {
+        "EmployeeCode": emp,
+        "LogDate": raw_date[:10],
+        "LogTime": raw_time[:8],
+        "Direction": value_text(row.get(m["direction"])) if m.get("direction") else "In",
+        "DeviceId": value_text(row.get(m["deviceNo"])) if m.get("deviceNo") else "XAMPP_LOCAL"
+    }
+    if m.get("staffName"): punch["EmployeeName"] = value_text(row.get(m["staffName"]))
+    return punch
+
+def row_fingerprint(row, punch):
+    # Hash the complete source row as well as normalized punch fields. This
+    # distinguishes separate source records while making retries deterministic.
+    raw = json.dumps({"row": {k: value_text(v) for k,v in row.items()}, "punch": punch}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+def sync_once(cfg, state):
+    conn = connect_mysql(cfg)
+    try:
+        m = cfg["columns"]
+        sql = "SELECT * FROM " + quote_ident(cfg["database"]) + "." + quote_ident(cfg["table"]) + " LIMIT 1000"
+        with conn.cursor() as cur:
+            cur.execute(sql)
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    pending = []
+    for row in rows:
+        punch = build_punch(row, cfg)
+        if not punch: continue
+        fingerprint = row_fingerprint(row, punch)
+        exists = state.execute("SELECT 1 FROM sent WHERE fingerprint=?", (fingerprint,)).fetchone()
+        if not exists: pending.append((fingerprint, punch))
+    if not pending:
+        print(datetime.now().strftime("%H:%M:%S") + " - No new punches.")
+        return
+    for offset in range(0, len(pending), BATCH_SIZE):
+        batch = pending[offset:offset+BATCH_SIZE]
+        payload = json.dumps({"branchId": cfg["branchId"], "source": "SGPC_LOCAL_BRIDGE", "punches": [x[1] for x in batch]}).encode("utf-8")
+        request = urllib.request.Request(cfg["serverUrl"], data=payload, headers={
+            "Content-Type": "application/json", "X-API-Key": cfg["apiKey"]
+        }, method="POST")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+            if not response.status == 200 or not result.get("success"):
+                raise RuntimeError(result.get("error", "Cloud sync was not accepted."))
+        state.executemany("INSERT OR IGNORE INTO sent(fingerprint, sent_at) VALUES (?, ?)",
+                          [(x[0], datetime.now().isoformat()) for x in batch])
+        state.commit()
+        print(datetime.now().strftime("%H:%M:%S") + " - Synced " + str(len(batch)) + " punch(es). " + result.get("message",""))
 
 def main():
-    print(f"[*] SGPC Biometric Local Sync Daemon started for Branch: {BRANCH_ID}")
-    print(f"[*] Pushing to {SERVER_URL} every {POLL_INTERVAL_SECONDS}s")
+    print("SGPC Ledger Local Biometric Bridge")
+    cfg = load_config()
+    state = sqlite3.connect(str(STATE_FILE))
+    state.execute("CREATE TABLE IF NOT EXISTS sent (fingerprint TEXT PRIMARY KEY, sent_at TEXT NOT NULL)")
+    state.commit()
+    print("Branch: " + cfg["branchId"] + " | Source: " + cfg["database"] + "." + cfg["table"])
+    print("Read-only MySQL polling every " + str(POLL_SECONDS) + " seconds. Press Ctrl+C to stop.")
     while True:
-        p = query_local_punches()
-        if p:
-            push_punches(p)
-        time.sleep(POLL_INTERVAL_SECONDS)
+        try: sync_once(cfg, state)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="replace")[:500]
+            print("Cloud rejected sync (" + str(e.code) + "): " + detail)
+        except Exception as e:
+            print("Connection/sync notice: " + str(e))
+        time.sleep(POLL_SECONDS)
 
 if __name__ == "__main__":
-    main()
+    try: main()
+    except KeyboardInterrupt: print("\\nBridge stopped.")
+    except Exception as exc:
+        print("Setup failed: " + str(exc))
+        input("Press Enter to close...")
 `;
 
     const blob = new Blob([daemonScript], { type: 'text/x-python;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sgpc_biometric_sync_daemon_${activeBranchId}.py`;
+    link.download = `sgpc_biometric_local_bridge_${activeBranchId}.py`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     toast({
-      title: 'Sync Daemon Downloaded',
-      description: 'Run `python sgpc_biometric_sync_daemon.py` on your local attendance computer.',
+      title: 'Local Bridge Downloaded',
+      description: 'Run it on the XAMPP/Realtime PC with Python 3.10+. First run discovers MySQL databases, tables and columns; the bridge saves a retry checkpoint locally.',
     });
   };
 
