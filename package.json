@@ -21,6 +21,7 @@
     "test:phase11": "node --test scripts/phase11-integrations.test.js",
     "test:rbac": "node --test scripts/rbac-migration.test.js",
     "test:biometric": "node --test scripts/biometric-adms.test.js",
+    "test:bridge-kit": "node --test scripts/biometric-bridge-kit.test.mjs",
     "test:accounting": "node --test scripts/accounting-integration.test.js",
     "test:control-engine": "node --test scripts/financial-control-engine.test.js",
     "test:workflow": "node --test scripts/workflow-permissions.test.js",

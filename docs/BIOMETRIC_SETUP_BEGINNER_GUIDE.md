@@ -8,7 +8,8 @@ This guide walks through every attendance source available in **Biometric Setup 
 2. Open **Salary → Attendance → Biometric Setup & Devices**.
 3. Select the correct branch. If the screen asks you to choose a branch, select one before configuring a source.
 4. Ask the attendance/device administrator for the terminal model, serial number, employee IDs, and approved network/database details needed for your chosen method.
-5. Decide how the punches will arrive:
+5. The screen opens with two modes. **Offline mode** covers a pen drive, Excel/PDF export or a terminal on the same local network. **Online mode** covers the three automatic sources: **ADMS cloud push**, **Server API** or **SQL database**. Pick the mode first, then one source inside it.
+6. Decide how the punches will arrive:
    - Device pushes directly to SGPC Ledger: **ADMS Cloud Push**.
    - SGPC Ledger can reach the device on the same local network: **Direct LAN Socket**.
    - Attendance is stored in a reachable MySQL database: **MySQL Database Connector**.
@@ -50,6 +51,21 @@ Do not expose a biometric terminal directly to the public internet or forward it
 
 Use this when the attendance logs are in a MySQL database reachable from the service that performs the pull.
 
+### Plug and play (recommended for a new branch computer)
+
+Nothing has to be installed on a new branch computer. XAMPP, which the attendance software already uses, includes everything the bridge needs.
+
+1. Open **3. MySQL Database Connector** and select the correct branch.
+2. Select **Auto-detect Local MySQL** (or one 1-Click Preset). The screen fills the host, port, database, attendance table and all six column names by itself.
+3. Select **Download Plug & Play Installer**. The file is already filled in with this branch, its biometric API key, the database, the table and the column mapping; a branch key is created automatically the first time.
+4. Copy that single `.cmd` file to the attendance computer (the one running XAMPP/Realtime) and double-click it once. If Windows shows a protection prompt for a downloaded file, choose **More info → Run anyway**.
+5. The installer finds the XAMPP `php.exe`, reads the attendance table read-only, and uploads punches. Keep its window open: it checks the newest 1,000 source rows every 15 seconds, retries failed uploads, and stores its retry checkpoint in `%APPDATA%\SGPC Ledger\Biometric Bridge`.
+6. Confirm a known punch in the attendance matrix before relying on it for payroll.
+
+No Python, no Command Prompt typing and no administrator rights are needed. If XAMPP is not installed the installer says so instead of failing silently. Do not expose MySQL or the biometric terminal to the public internet.
+
+### Manual connector (advanced)
+
 1. Ask the database administrator for the database host, port, database name, attendance table, and a dedicated least-privilege account. Do not use a database administrator account if a read-only account will work.
 2. Open **3. MySQL Database Connector**.
 3. Enter the host, port, database name, table name, and username. Enter the password only in the password field; never put it in a URL or share it in a screenshot.
@@ -58,7 +74,7 @@ Use this when the attendance logs are in a MySQL database reachable from the ser
 6. Select **Save SQL Settings**, then **Pull SQL Punches**.
 7. Confirm a known punch and its employee/date/time in the attendance sheet.
 
-If the database is on the same private office computer as XAMPP but SGPC Ledger is cloud-hosted, the cloud server cannot connect to `127.0.0.1` on that computer. Use **Download Local Bridge** in the setup screen instead:
+If the database is on the same private office computer as XAMPP but SGPC Ledger is cloud-hosted, the cloud server cannot connect to `127.0.0.1` on that computer. Use the plug and play installer above. The older **Python fallback** download stays available for computers that already have Python and could not run the installer:
 
 1. Generate an active branch biometric API key in the **Biometric Server API** section. Keep the key private; the downloaded bridge uses it to authenticate this branch.
 2. Download the Python bridge from the SQL connector section and copy it to the Windows PC that runs XAMPP/Realtime Log Client.
@@ -86,6 +102,8 @@ Treat exported files as confidential staff data. Use an approved device and dele
 ## Method 5: Biometric Server API
 
 Use this when an authorized external system, terminal gateway, or sync service sends punches to SGPC Ledger.
+
+You can prove the connection works without any external system: choose a staff member, date, time and direction in **Send a punch from this browser** and press **Send test punch**. The app calls the same server API with this branch's key and reports the result, so a green message confirms the API path is working. The test creates one real attendance record for the chosen staff member, and the optional IP allowlist is not evaluated for this in-app test.
 
 1. Open **5. Server API** and confirm the selected branch is correct.
 2. Select **Generate Key**. This creates a branch API secret. Copy it once to the approved integration administrator and store it in that system's secret store. Do not put it in source code, email, chat, or a public ticket.

@@ -147,6 +147,15 @@ export function UnifiedBiometricSetupHub({
 
   // Navigation / active section on the single setup page (Method 1: Offline Upload as default)
   const [activeMethod, setActiveMethod] = useState<string>('usb');
+  // Two top-level modes: offline (files / LAN) and online (ADMS, Server API, SQL).
+  const [setupMode, setSetupMode] = useState<'offline' | 'online'>('offline');
+
+  const handleModeChange = (mode: 'offline' | 'online') => {
+    setSetupMode(mode);
+    const isOnlineMethod = activeMethod === 'adms' || activeMethod === 'server' || activeMethod === 'sql';
+    if (mode === 'online' && !isOnlineMethod) setActiveMethod('adms');
+    if (mode === 'offline' && isOnlineMethod) setActiveMethod('usb');
+  };
 
   // Dates for universal & individual pulls
   const today = new Date();
@@ -215,6 +224,7 @@ export function UnifiedBiometricSetupHub({
   const [isDiscoveringSql, setIsDiscoveringSql] = useState(false);
   const [sqlMessage, setSqlMessage] = useState<string>('');
   const [isSavingSql, setIsSavingSql] = useState<boolean>(false);
+  const [isBuildingKit, setIsBuildingKit] = useState<boolean>(false);
 
   // -------------------------------------------------------------
   // METHOD 4: Offline File / USB Pen-Drive Import State
@@ -240,6 +250,19 @@ export function UnifiedBiometricSetupHub({
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedCurl, setCopiedCurl] = useState<boolean>(false);
   const [isGeneratingKey, setIsGeneratingKey] = useState<boolean>(false);
+  // Server API browser tester: sends one punch through the real ingestion route.
+  const [testPunchEmployee, setTestPunchEmployee] = useState<string>('');
+  const [testPunchDirection, setTestPunchDirection] = useState<string>('In');
+  const [isSendingTestPunch, setIsSendingTestPunch] = useState(false);
+  const [testPunchResult, setTestPunchResult] = useState<string>('');
+  const [testPunchDate, setTestPunchDate] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
+  const [testPunchTime, setTestPunchTime] = useState<string>(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
 
   // -------------------------------------------------------------
   // METHOD 6: Realtime Biometrics FK Server integration
@@ -937,6 +960,114 @@ if __name__ == "__main__":
     });
   };
 
+  // One-double-click installer. The server bakes this branch's API key, database
+  // and column mapping into a single file, so a new branch computer needs no
+  // Python, no terminal wizard and no typing at all.
+  const handleDownloadPlugAndPlayKit = async () => {
+    if (!activeBranchId) {
+      toast({
+        variant: 'destructive',
+        title: 'Select a branch',
+        description: 'Choose the branch this attendance computer belongs to.',
+      });
+      return;
+    }
+    setIsBuildingKit(true);
+    try {
+      const res = await fetch('/api/biometric/bridge-kit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          branchId: activeBranchId,
+          serverUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
+          mysql: {
+            host: sqlHost.trim() || undefined,
+            port: Number(sqlPort) || undefined,
+            user: sqlUser.trim() || undefined,
+            password: sqlPassword || undefined,
+            database: sqlDatabase.trim() || undefined,
+            table: sqlTable.trim() || undefined,
+          },
+          columnMapping: {
+            biometricId: colBiometricId,
+            staffName: colStaffName,
+            logDate: colLogDate,
+            logTime: colLogTime,
+            direction: colDirection,
+            deviceNo: colDeviceNo,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || !data?.content) {
+        throw new Error(data?.error || 'Could not build the installer.');
+      }
+
+      const blob = new Blob([data.content], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = data.filename || 'SGPC_Attendance_Bridge.cmd';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setSqlMessage(`${data.filename} is ready. Copy it to the attendance computer and double-click it once - nothing else to install.`);
+      toast({
+        title: 'Installer downloaded',
+        description: 'Double-click it on the attendance computer. It reads the database by itself and keeps sending punches.',
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Installer not created',
+        description: e?.message || 'Could not build the installer.',
+      });
+    } finally {
+      setIsBuildingKit(false);
+    }
+  };
+
+  // Send one punch through the real /api/biometric/sync route from this browser,
+  // so the Server API option can be proven without any external system.
+  const handleSendBrowserTestPunch = async () => {
+    if (!activeBranchId) {
+      toast({ variant: 'destructive', title: 'Select a branch', description: 'Choose the branch before testing the API.' });
+      return;
+    }
+    if (!testPunchEmployee) {
+      toast({ variant: 'destructive', title: 'Choose a staff member', description: 'Select the staff member this test punch belongs to.' });
+      return;
+    }
+    setIsSendingTestPunch(true);
+    setTestPunchResult('');
+    try {
+      const res = await fetch('/api/biometric/server-api-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          branchId: activeBranchId,
+          employeeCode: testPunchEmployee,
+          logDate: testPunchDate,
+          logTime: testPunchTime,
+          direction: testPunchDirection,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || 'The server API rejected the test punch.');
+      }
+      setTestPunchResult(data.message || 'Test punch accepted by the server API.');
+      toast({ title: 'Server API working', description: data.message });
+    } catch (e: any) {
+      setTestPunchResult(e?.message || 'Could not send the test punch.');
+      toast({ variant: 'destructive', title: 'Server API test failed', description: e?.message });
+    } finally {
+      setIsSendingTestPunch(false);
+    }
+  };
+
   // -------------------------------------------------------------
   // METHOD 4 ACTIONS: Offline File & USB Import
   // -------------------------------------------------------------
@@ -1383,13 +1514,67 @@ if __name__ == "__main__":
           </div>
         </div>
 
-        {/* ─── 5 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
+        {/* ─── MODE SELECTOR: OFFLINE vs ONLINE ───────────────── */}
+        <div className="mt-6 pt-6 border-t border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => handleModeChange('offline')}
+              aria-pressed={setupMode === 'offline'}
+              className={`text-left p-4 rounded-2xl border transition-all ${
+                setupMode === 'offline'
+                  ? 'bg-emerald-950/60 border-emerald-500 ring-1 ring-emerald-400 shadow-md'
+                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-white">
+                  <HardDrive className="h-4 w-4 text-emerald-300" /> Offline mode
+                </span>
+                <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700 text-[9px] font-bold uppercase tracking-wider">
+                  No internet needed
+                </Badge>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
+                Import a pen-drive, Excel or PDF export, or pull directly from a terminal on the same local network.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleModeChange('online')}
+              aria-pressed={setupMode === 'online'}
+              className={`text-left p-4 rounded-2xl border transition-all ${
+                setupMode === 'online'
+                  ? 'bg-indigo-950/70 border-indigo-500 ring-1 ring-indigo-400 shadow-md'
+                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-white">
+                  <Radio className="h-4 w-4 text-indigo-300" /> Online mode
+                </span>
+                <Badge className="bg-indigo-900/50 text-indigo-200 border-indigo-700 text-[9px] font-bold uppercase tracking-wider">
+                  Automatic
+                </Badge>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
+                Punches arrive on their own. Choose one of three online sources: ADMS cloud push, Server API or SQL database.
+              </p>
+            </button>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            {setupMode === 'offline' ? 'Offline sources' : 'Online sources — choose one of the three'}
+          </div>
+        </div>
+
+        {/* ─── SOURCE CARDS FOR THE SELECTED MODE ─────────────── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
             onClick={() => setActiveMethod('usb')}
-            className={`order-1 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`${setupMode === 'offline' ? '' : 'hidden'} order-1 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'usb'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1406,7 +1591,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">1. Offline Upload</div>
+            <div className="text-[11px] font-black uppercase text-white">Offline Upload</div>
             <div className="text-[10px] text-slate-300 font-bold">EASIEST · USB / Excel / PDF</div>
             <div className="text-[10px] text-slate-400 font-mono">.dat, .xlsx, .pdf, .txt</div>
           </button>
@@ -1415,7 +1600,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('adms')}
-            className={`order-2 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`${setupMode === 'online' ? '' : 'hidden'} order-2 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'adms'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1438,7 +1623,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">2. ADMS Cloud Push</div>
+            <div className="text-[11px] font-black uppercase text-white">ADMS Cloud Push</div>
             <div className="text-[10px] text-indigo-300 font-bold">AUTOMATIC · device push</div>
             <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
           </button>
@@ -1447,7 +1632,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('sql')}
-            className={`order-3 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`${setupMode === 'online' ? '' : 'hidden'} order-3 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'sql'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1470,7 +1655,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">3. SQL Database Sync</div>
+            <div className="text-[11px] font-black uppercase text-white">SQL Database Sync</div>
             <div className="text-[10px] text-violet-300 font-bold">ADVANCED · local MySQL/DB</div>
             <div className="text-[10px] text-slate-400 font-mono">MySQL / ODBC</div>
           </button>
@@ -1479,7 +1664,7 @@ if __name__ == "__main__":
           {directLanPullAvailable && <button
             type="button"
             onClick={() => setActiveMethod('lan')}
-            className={`order-4 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`${setupMode === 'offline' ? '' : 'hidden'} order-4 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'lan'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1502,7 +1687,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">4. Direct LAN Socket</div>
+            <div className="text-[11px] font-black uppercase text-white">Direct LAN Socket</div>
             <div className="text-[10px] text-sky-300 font-bold">TECHNICAL · LAN pull</div>
             <div className="text-[10px] text-slate-400 font-mono">{lanIp || '192.168.x.x'}</div>
           </button>}
@@ -1511,7 +1696,7 @@ if __name__ == "__main__":
           <button
             type="button"
             onClick={() => setActiveMethod('server')}
-            className={`order-5 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`${setupMode === 'online' ? '' : 'hidden'} order-5 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'server'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1528,7 +1713,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">5. Server API</div>
+            <div className="text-[11px] font-black uppercase text-white">Server API</div>
             <div className="text-[10px] text-amber-300 font-bold">API / Webhook / Daemon</div>
             <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
           </button>
@@ -1683,7 +1868,7 @@ if __name__ == "__main__":
 
               <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
                 <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Illustrations are explanatory diagrams, not photographs of your specific terminal or screenshots of a particular firmware version. Menu names vary by manufacturer and model.</p>
-                <Button type="button" onClick={() => setActiveMethod('usb')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start with Offline Upload <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
+                <Button type="button" onClick={() => handleModeChange('offline')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start with Offline Upload <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
               </div>
             </CardContent>
           </Card>
@@ -1964,7 +2149,7 @@ if __name__ == "__main__":
                 </div>
                 <p>
                   If this app is deployed on cloud (Vercel / Firebase), private LAN IPs (such as 192.168.x.x) cannot be reached directly from the cloud.
-                  In that scenario, use <strong>Option 2 (ADMS Cloud Push)</strong> or run the <strong>Python Auto-Sync Daemon</strong> from Option 3 on a local computer.
+                  In that scenario, use <strong>Option 2 (ADMS Cloud Push)</strong> or download the <strong>Plug &amp; Play Installer</strong> from Option 3 and double-click it once on the attendance computer.
                   Neither requires public static IP or router port forwarding.
                 </p>
               </div>
@@ -2030,17 +2215,36 @@ if __name__ == "__main__":
                     <ExternalLink className="h-3.5 w-3.5" /> Download XAMPP
                   </Button>
                   <Button
+                    onClick={handleDownloadPlugAndPlayKit}
+                    disabled={isBuildingKit}
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    {isBuildingKit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    {isBuildingKit ? 'Building installer...' : 'Download Plug & Play Installer'}
+                  </Button>
+                  <Button
                     onClick={handleDownloadDaemonScript}
                     variant="outline"
-                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-purple-200 text-purple-800 hover:bg-purple-50"
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-slate-300 text-slate-600 hover:bg-slate-50"
                   >
-                    <Download className="h-3.5 w-3.5" /> Download Local Sync Bridge
+                    <Code2 className="h-3.5 w-3.5" /> Python fallback
                   </Button>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent className="p-6 space-y-6">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 space-y-2">
+                <div className="font-black">Plug and play setup for a new branch computer</div>
+                <ol className="text-xs leading-relaxed list-decimal list-inside space-y-1">
+                  <li>Press <b>Auto-detect Local MySQL</b> (or one 1-Click Preset). No host, port, table or column typing is needed.</li>
+                  <li>Press <b>Download Plug &amp; Play Installer</b>. One file, already filled in with this branch, database and column names.</li>
+                  <li>Copy that file to the attendance computer and double-click it once. It uses the PHP that XAMPP already installed - no Python, no commands, no wizard questions.</li>
+                </ol>
+                <p className="text-[11px] text-emerald-800">
+                  It reads the attendance table read-only and pushes new punches to SGPC Ledger every 15 seconds. Nothing is exposed to the internet and no admin rights are required.
+                </p>
+              </div>
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
                 <div className="font-black text-blue-900">Existing XAMPP computer – recommended settings</div>
                 <p className="text-xs leading-relaxed text-blue-900">Your attendance software and phpMyAdmin already share one MySQL/MariaDB server on this computer, so nothing new needs installing here — pressed <b>Auto-detect Local MySQL</b> and the app fills the address, user, database and attendance table it finds on its own. Because XAMPP and the biometric machine are on the same computer/LAN, the detected values are <b>127.0.0.1</b> and <b>3306</b>. Do not expose port 3306 to the internet.</p>
@@ -2543,6 +2747,82 @@ if __name__ == "__main__":
                   <Button type="button" size="sm" onClick={handleSaveApiPolicy} disabled={isSavingApiPolicy}>{isSavingApiPolicy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldCheck className="mr-2 h-4 w-4"/>}Save IP Policy</Button>
                 </div>
                 <p className="text-[10px] text-amber-800">The branch API key is still required when IP filtering is disabled.</p>
+              </div>
+
+              {/* Browser tester: prove the API works without any external system */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wide text-emerald-950">Send a punch from this browser</p>
+                  <p className="mt-1 text-xs text-emerald-900">
+                    No daemon, terminal or third-party system needed. This sends one punch through the same server API an external source would use. A green result means the connection is working.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="sm:col-span-2 lg:col-span-1">
+                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Staff member</Label>
+                    <Select value={testPunchEmployee} onValueChange={setTestPunchEmployee}>
+                      <SelectTrigger className="mt-1 h-9 text-xs" aria-label="Staff member for the test punch">
+                        <SelectValue placeholder="Choose staff" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {employees.map((employee) => (
+                          <SelectItem key={employee.id} value={String(employee.biometricId || employee.employeeId || employee.id)}>
+                            {employee.name}{employee.biometricId ? ` - Bio ID ${employee.biometricId}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Punch date</Label>
+                    <input
+                      type="date"
+                      value={testPunchDate}
+                      onChange={(event) => setTestPunchDate(event.target.value)}
+                      aria-label="Test punch date"
+                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-mono text-slate-900 focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Punch time</Label>
+                    <input
+                      type="time"
+                      value={testPunchTime}
+                      onChange={(event) => setTestPunchTime(event.target.value)}
+                      aria-label="Test punch time"
+                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-mono text-slate-900 focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Direction</Label>
+                    <Select value={testPunchDirection} onValueChange={setTestPunchDirection}>
+                      <SelectTrigger className="mt-1 h-9 text-xs" aria-label="Test punch direction">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="In">In</SelectItem>
+                        <SelectItem value="Out">Out</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={handleSendBrowserTestPunch}
+                    disabled={isSendingTestPunch || !testPunchEmployee}
+                    className="h-9 rounded-xl bg-emerald-700 text-xs font-bold text-white hover:bg-emerald-800 gap-2"
+                  >
+                    {isSendingTestPunch ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                    {isSendingTestPunch ? 'Sending...' : 'Send test punch'}
+                  </Button>
+                  <span className="text-[11px] text-emerald-800">This creates one real attendance record for the chosen staff member.</span>
+                </div>
+                {testPunchResult && (
+                  <div className="rounded-xl border border-emerald-300 bg-white p-3 text-xs font-semibold text-emerald-900">
+                    {testPunchResult}
+                  </div>
+                )}
               </div>
 
               {/* cURL Sample Box */}
