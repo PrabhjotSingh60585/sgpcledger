@@ -682,7 +682,7 @@ def ask(label, default=""):
     return value or str(default)
 
 def quote_ident(value):
-    if not value or any(ch in value for ch in "\\0"):
+    if not value:
         raise ValueError("Invalid SQL identifier.")
     return "`" + value.replace("`", "``") + "`"
 
