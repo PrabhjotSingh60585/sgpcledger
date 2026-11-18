@@ -317,26 +317,34 @@ export default function JournalVouchersPage() {
     saveStoredJournalVouchers(onlyLocal);
   };
 
+  const toPaise = (value: unknown) => Math.round((Number(value) || 0) * 100);
+  const fromPaise = (paise: number) => paise / 100;
+
   const applyVoucherToBalances = (source: typeof accounts, voucher: JournalVoucher, direction: 1 | -1) =>
     source.map(account => {
       const debitNormal = account.category === 'Asset' || account.category === 'Expense';
       const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
-      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      // Balances are compared in paise so a missing or fractional balance can never
+      // poison the chart with NaN or drift by floating-point fractions of a rupee.
+      const storedBalance = toPaise(account.currentBalance);
+      const currentNormalBalance = account.balanceType === normalSide ? storedBalance : -storedBalance;
       const delta = voucher.entries
         .filter(entry => entry.accountId === account.id)
         .reduce((sum, entry) => sum + (debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit), 0);
       if (!delta) return account;
-      const nextNormalBalance = currentNormalBalance + delta * direction;
+      const nextNormalBalance = currentNormalBalance + toPaise(delta) * direction;
       return {
         ...account,
-        currentBalance: Math.abs(nextNormalBalance),
+        currentBalance: fromPaise(Math.abs(nextNormalBalance)),
         balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
       };
     });
 
   const totalDebit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0), [lines]);
   const totalCredit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0), [lines]);
-  const isBalanced = totalDebit > 0 && totalDebit === totalCredit;
+  // Compare in paise: raw float equality rejects vouchers that are balanced to the
+  // paisa but differ by a floating-point fraction (e.g. 1234.56 + 1.10 vs 1235.66).
+  const isBalanced = toPaise(totalDebit) > 0 && toPaise(totalDebit) === toPaise(totalCredit);
 
   const handleAddLine = () => {
     setLines([
@@ -408,7 +416,26 @@ export default function JournalVouchersPage() {
       return;
     }
 
-    const nextVchNumber = `JV-${new Date().getFullYear()}-${String(vouchers.length + 1).padStart(4, '0')}`;
+    // Serial numbers follow the highest voucher already recorded for the year, so
+    // deleting an older voucher can never make the next one reuse its number.
+    const voucherYear = new Date().getFullYear();
+    const voucherPrefix = `JV-${voucherYear}-`;
+    const highestSequence = vouchers.reduce((highest, voucher) => {
+      const number = String(voucher.voucherNumber || '');
+      if (!number.startsWith(voucherPrefix)) return highest;
+      const parsed = Number(number.slice(voucherPrefix.length));
+      return Number.isFinite(parsed) && parsed > highest ? parsed : highest;
+    }, 0);
+    const nextVchNumber = `${voucherPrefix}${String(highestSequence + 1).padStart(4, '0')}`;
+
+    // Store every line at paise precision so ledger totals reconcile exactly.
+    const roundedLines = lines.map(line => ({
+      ...line,
+      debit: fromPaise(toPaise(line.debit)),
+      credit: fromPaise(toPaise(line.credit)),
+    }));
+    const roundedTotalDebit = fromPaise(toPaise(totalDebit));
+    const roundedTotalCredit = fromPaise(toPaise(totalCredit));
 
     const newVoucher: JournalVoucher = {
       id: `jv-${Date.now()}`,
@@ -416,9 +443,9 @@ export default function JournalVouchersPage() {
       date: formDate,
       referenceNumber: formRef.trim() || undefined,
       narration: formNarration.trim(),
-      entries: lines,
-      totalDebit,
-      totalCredit,
+      entries: roundedLines,
+      totalDebit: roundedTotalDebit,
+      totalCredit: roundedTotalCredit,
       status: 'Posted',
       preparedBy: 'Chief Accountant',
       createdAt: new Date().toISOString(),

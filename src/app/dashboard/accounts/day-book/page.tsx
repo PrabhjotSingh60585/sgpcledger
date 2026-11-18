@@ -669,7 +669,9 @@ export default function DayBookPage() {
       toast({ variant: 'destructive', title: 'Day book is locked', description: 'Unlock this date before posting a voucher.' });
       return;
     }
-    const amt = parseFloat(formData.amount);
+    const rawAmount = parseFloat(formData.amount);
+    // Post at paise precision so day-book totals always reconcile with the ledger.
+    const amt = Math.round((Number(rawAmount) || 0) * 100) / 100;
     const debitAccount = accounts.find(account => account.name === formData.debitAccount);
     const creditAccount = accounts.find(account => account.name === formData.creditAccount);
     if (!amt || amt <= 0 || !formData.particulars.trim() || !debitAccount || !creditAccount) {
@@ -677,6 +679,14 @@ export default function DayBookPage() {
         variant: 'destructive',
         title: 'Invalid or Unmapped Entry',
         description: 'Amount, particulars, and valid debit and credit accounts selected from the Chart of Accounts are required.',
+      });
+      return;
+    }
+    if (debitAccount.id === creditAccount.id) {
+      toast({
+        variant: 'destructive',
+        title: 'Same Account on Both Sides',
+        description: 'Debit and credit must be two different account heads; a voucher cannot post an account against itself.',
       });
       return;
     }
@@ -707,15 +717,17 @@ export default function DayBookPage() {
     const updatedAccounts = accounts.map(account => {
       const debitNormal = account.category === 'Asset' || account.category === 'Expense';
       const normalSide: 'Dr' | 'Cr' = debitNormal ? 'Dr' : 'Cr';
-      const currentNormalBalance = account.balanceType === normalSide ? account.currentBalance : -account.currentBalance;
+      // Work in paise: an unset balance must not become NaN and corrupt the chart.
+      const storedBalance = Math.round((Number(account.currentBalance) || 0) * 100);
+      const currentNormalBalance = account.balanceType === normalSide ? storedBalance : -storedBalance;
       const debit = account.id === debitAccount.id ? amt : 0;
       const credit = account.id === creditAccount.id ? amt : 0;
-      const delta = debitNormal ? debit - credit : credit - debit;
+      const delta = Math.round((debitNormal ? debit - credit : credit - debit) * 100);
       if (!delta) return account;
       const nextNormalBalance = currentNormalBalance + delta;
       return {
         ...account,
-        currentBalance: Math.abs(nextNormalBalance),
+        currentBalance: Math.abs(nextNormalBalance) / 100,
         balanceType: nextNormalBalance >= 0 ? normalSide : (normalSide === 'Dr' ? 'Cr' : 'Dr'),
       };
     });
