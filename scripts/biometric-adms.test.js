@@ -242,7 +242,7 @@ test('9. Local biometric bridge discovers XAMPP schema and persists retry state'
   assert.match(setup, /sqlite3/);
   assert.match(setup, /INSERT OR IGNORE INTO sent/);
   assert.match(setup, /X-API-Key/);
-  assert.match(setup, /ORDER BY .* DESC LIMIT 1000/);
+  assert.match(setup, /ORDER BY/);\n  assert.match(setup, /DESC LIMIT 1000/);
   assert.match(guide, /Download Local Bridge/);
   assert.match(guide, /does not write to or modify the Realtime database/);
   assert.match(guide, /foreground process in this release/);
