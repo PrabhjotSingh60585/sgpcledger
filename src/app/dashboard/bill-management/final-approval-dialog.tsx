@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ShieldCheck, CheckSquare, XCircle } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 import { sendPOFinalExecutiveSanctionNotificationAction } from '@/app/actions';
+import { approveRepairBillAndIssueInward } from '@/lib/asset-repair-challan';
 
 const approvalFormSchema = z.object({
   remarks: z.string().optional(),
@@ -22,7 +23,7 @@ const approvalFormSchema = z.object({
 type FormValues = z.infer<typeof approvalFormSchema>;
 
 export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, currentUser, currentUserProfile, currentUserRole, isSuperAdmin, executeSecureAction } = useData();
+  const { updatePurchaseOrder, currentUser, currentUserProfile, currentUserRole, isSuperAdmin, executeSecureAction, addAssetMaintenanceLog } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -62,6 +63,32 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
                 remarks: form.getValues('remarks') || '',
               },
             });
+            // A repair order carries its outward challan: approving the repair bill
+            // closes the loop by issuing the inward challan and logging the asset back.
+            if (po.repairChallanId) {
+              try {
+                const inward = approveRepairBillAndIssueInward(po.repairChallanId, {
+                  billNumber: po.purchaseDetails?.billNumber || po.branchTaxDetails?.billNumber,
+                  billAmount: Number(po.purchaseDetails?.totalBillAmount || total),
+                });
+                if (inward) {
+                  await addAssetMaintenanceLog(inward.assetId, {
+                    date: inward.inwardDate || new Date().toISOString().slice(0, 10),
+                    type: 'Repair',
+                    cost: Number(inward.billAmount || 0),
+                    performedBy: inward.vendorName || 'Repair vendor',
+                    notes: `Repair bill approved. Inward challan ${inward.inwardChallanNumber} issued against outward challan ${inward.outwardChallanNumber}${inward.billNumber ? ` (bill ${inward.billNumber})` : ''}.`,
+                    invoiceNumber: inward.billNumber,
+                    repairStatus: 'Inward Completed',
+                    outwardDate: inward.outwardDate,
+                    inwardDate: inward.inwardDate,
+                    gatePassNo: inward.gatePassNumber,
+                  } as any);
+                }
+              } catch (challanErr) {
+                console.warn('[Repair Challan] Could not issue the inward challan:', challanErr);
+              }
+            }
             sendPOFinalExecutiveSanctionNotificationAction({
               poNumber: `PO-${po.id.slice(0, 8).toUpperCase()}`,
               vendorName: po.purpose || 'Institutional Vendor',

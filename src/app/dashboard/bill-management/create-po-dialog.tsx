@@ -29,6 +29,7 @@ import { getVerifiedStudentCount, getBranchPurchaseLimit, validatePurchaseAmount
 import { VerifiedPermissionSelectorDialog, VerifiedPermissionLetter } from '@/components/bill-management/verified-permission-selector-dialog';
 import { ComposeEmailDialog } from '@/components/communication/compose-email-dialog';
 import { SGPC_BUDGET_HEADS } from '@/lib/sgpc-budget-heads';
+import { AssetRepairChallan, linkRepairChallanToPurchaseOrder } from '@/lib/asset-repair-challan';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -79,10 +80,13 @@ export function CreatePurchaseOrderDialog({
   trigger, 
   preselectedBudgetHeadId,
   preselectedBudgetName,
+  repairChallan,
 }: { 
   trigger?: React.ReactNode;
   preselectedBudgetHeadId?: string;
   preselectedBudgetName?: string;
+  /** Outward repair challan raised in Fixed Assets; pre-fills this order and links it back. */
+  repairChallan?: AssetRepairChallan | null;
 }) {
   const { addPurchaseOrder, currentUser, currentBranchId, parties, fiscalBudgets, students = [] } = useData();
   const { toast } = useToast();
@@ -106,6 +110,35 @@ export function CreatePurchaseOrderDialog({
   }, [verifiedStudentsCount]);
 
   
+  // A repair challan raised in Fixed Assets opens this dialog pre-filled with the
+  // asset (and the store item issued with it) so the repair order is one step.
+  React.useEffect(() => {
+    if (!repairChallan) return;
+    setOpen(true);
+    const repairItems = [
+      {
+        id: uuidv4(),
+        name: `${repairChallan.repairType} — ${repairChallan.assetName} (${repairChallan.assetTag})`,
+        quantity: 1,
+        weight: '',
+        length: '',
+        estimatedAmount: Number(repairChallan.estimatedCost) || 0,
+      },
+    ];
+    if (repairChallan.storeItemName) {
+      repairItems.push({
+        id: uuidv4(),
+        name: repairChallan.storeItemName,
+        quantity: Number(repairChallan.quantity) || 1,
+        weight: '',
+        length: '',
+        estimatedAmount: 0,
+      });
+    }
+    form.setValue('purpose', `Repair of fixed asset ${repairChallan.assetTag} — outward challan ${repairChallan.outwardChallanNumber}${repairChallan.vendorName ? ` (${repairChallan.vendorName})` : ''}`);
+    form.setValue('items', repairItems);
+  }, [repairChallan?.id]);
+
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
@@ -337,6 +370,15 @@ export function CreatePurchaseOrderDialog({
         purpose: data.purpose,
         items: data.items,
         documents: allDocs,
+        ...(repairChallan
+          ? {
+              repairChallanId: repairChallan.id,
+              outwardChallanNumber: repairChallan.outwardChallanNumber,
+              outwardChallanDate: repairChallan.outwardDate,
+              fixedAssetId: repairChallan.assetId,
+              fixedAssetTag: repairChallan.assetTag,
+            }
+          : {}),
         studentCappedDetails: {
           verifiedStudentCount: verifiedStudentsCount,
           categoryTier: purchaseLimitStatus.tier,
@@ -350,6 +392,9 @@ export function CreatePurchaseOrderDialog({
           permissionLetterUrl: linkedPermissionLetter?.url,
         },
       }, status === 'Submitted' ? 'With Branch Manager' : 'Draft', data.budgetHeadId);
+      if (repairChallan && res?.id) {
+        linkRepairChallanToPurchaseOrder(repairChallan.id, res.id);
+      }
       const generatedKey = res?.physicalVerificationKey;
       if (status !== 'Draft') {
         const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);

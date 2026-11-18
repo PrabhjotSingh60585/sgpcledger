@@ -67,6 +67,14 @@ import {
   DollarSign,
 } from 'lucide-react';
 import { getStoredAccounts, getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
+import {
+  AssetRepairChallan,
+  REPAIR_CHALLAN_EVENT,
+  createOutwardRepairChallan,
+  getRepairChallans,
+  issueInwardChallan,
+} from '@/lib/asset-repair-challan';
+import { useRouter } from 'next/navigation';
 import { format, differenceInDays, differenceInMonths, parseISO, isValid } from 'date-fns';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
@@ -247,6 +255,18 @@ export function FixedAssetsTab() {
   const [activeAssetSheet, setActiveAssetSheet] = React.useState<FixedAsset | null>(null);
   const [activeAssetTagDialog, setActiveAssetTagDialog] = React.useState<FixedAsset | null>(null);
   const [activeMaintenanceDialog, setActiveMaintenanceDialog] = React.useState<FixedAsset | null>(null);
+  const router = useRouter();
+  const [repairChallans, setRepairChallans] = React.useState<AssetRepairChallan[]>([]);
+  React.useEffect(() => {
+    const sync = () => setRepairChallans(getRepairChallans());
+    sync();
+    window.addEventListener(REPAIR_CHALLAN_EVENT, sync);
+    return () => window.removeEventListener(REPAIR_CHALLAN_EVENT, sync);
+  }, []);
+  const assetChallans = React.useMemo(
+    () => repairChallans.filter(challan => challan.assetId === activeMaintenanceDialog?.id),
+    [repairChallans, activeMaintenanceDialog?.id]
+  );
   const [activeDisposalDialog, setActiveDisposalDialog] = React.useState<FixedAsset | null>(null);
 
   // Custom Categories & Asset Names Store
@@ -329,6 +349,11 @@ export function FixedAssetsTab() {
   const [location, setLocation] = React.useState('');
   const [custodianEmployeeId, setCustodianEmployeeId] = React.useState('');
   const [purchaseDate, setPurchaseDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+  const [linkedBillId, setLinkedBillId] = React.useState('none');
+
+  // The purchase date is the voucher / bill entry date: it is locked as soon as a
+  // bill is auto-filled, and stays locked for an asset that is already registered.
+  const purchaseDateLocked = Boolean(editingAssetId) || linkedBillId !== 'none';
   const [purchaseCost, setPurchaseCost] = React.useState<number>(0);
   const [salvageValue, setSalvageValue] = React.useState<number>(0);
   const [usefulLifeYears, setUsefulLifeYears] = React.useState<number>(10);
@@ -381,6 +406,7 @@ export function FixedAssetsTab() {
     setLocation('Main Gurdwara Complex');
     setCustodianEmployeeId('');
     setPurchaseDate(format(new Date(), 'yyyy-MM-dd'));
+    setLinkedBillId('none');
     setPurchaseCost(50000);
     setSalvageValue(2500);
     setUsefulLifeYears(10);
@@ -401,6 +427,7 @@ export function FixedAssetsTab() {
     setLocation(asset.location);
     setCustodianEmployeeId(asset.custodianEmployeeId || '');
     setPurchaseDate(asset.purchaseDate);
+    setLinkedBillId('none');
     setPurchaseCost(asset.purchaseCost);
     setSalvageValue(asset.salvageValue);
     setUsefulLifeYears(asset.usefulLifeYears);
@@ -428,6 +455,12 @@ export function FixedAssetsTab() {
     const custodianObj = employees.find((e) => e.id === custodianEmployeeId) || teamMembers.find((m) => m.id === custodianEmployeeId);
     const custodianLabel = custodianObj ? custodianObj.name : undefined;
 
+    // The purchase date is the voucher/bill entry date and is locked once saved,
+    // so an existing asset always keeps the date it was registered with.
+    const registeredPurchaseDate = editingAssetId
+      ? fixedAssets.find((asset) => asset.id === editingAssetId)?.purchaseDate || purchaseDate
+      : purchaseDate;
+
     try {
       if (editingAssetId) {
         await updateFixedAsset(editingAssetId, {
@@ -436,7 +469,7 @@ export function FixedAssetsTab() {
           location: location.trim(),
           custodianEmployeeId: custodianEmployeeId || undefined,
           custodianName: custodianLabel,
-          purchaseDate,
+          purchaseDate: registeredPurchaseDate,
           purchaseCost: Number(purchaseCost),
           salvageValue: Number(salvageValue),
           usefulLifeYears: Number(usefulLifeYears),
@@ -460,7 +493,7 @@ export function FixedAssetsTab() {
           location: location.trim(),
           custodianEmployeeId: custodianEmployeeId || undefined,
           custodianName: custodianLabel,
-          purchaseDate,
+          purchaseDate: registeredPurchaseDate,
           purchaseCost: Number(purchaseCost),
           salvageValue: Number(salvageValue),
           usefulLifeYears: Number(usefulLifeYears),
@@ -478,6 +511,103 @@ export function FixedAssetsTab() {
       setIsAddDialogOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not persist asset record.' });
+    }
+  };
+
+  // Outward challan: the asset (plus any store item issued with it) leaves on an
+  // official challan and the repair purchase order is raised in Bill Management.
+  const handleRaiseRepairChallan = async () => {
+    if (!activeMaintenanceDialog) return;
+    const linkedStore = storeItems.find(s => s.id === selectedStoreItemId);
+    const linkedStock = stockItems.find(s => s.id === selectedStoreItemId);
+    const challan = createOutwardRepairChallan({
+      assetId: activeMaintenanceDialog.id,
+      assetTag: activeMaintenanceDialog.assetTag,
+      assetName: activeMaintenanceDialog.name,
+      location: activeMaintenanceDialog.location,
+      storeItemId: selectedStoreItemId || undefined,
+      storeItemName: linkedStore?.name || linkedStock?.name || undefined,
+      quantity: storeQuantity,
+      vendorName: maintPerformedBy.trim() || undefined,
+      repairType: maintType,
+      notes: maintNotes.trim() || undefined,
+      estimatedCost: maintCost,
+      outwardDate: repairOutwardDate,
+      gatePassNumber: gatePassNo.trim() || undefined,
+      branchId: currentBranchId || undefined,
+    });
+    // The linked store item leaves the store with the asset, so its ledger moves too.
+    if (selectedStoreItemId && storeQuantity > 0) {
+      try {
+        const store = storeItems.find(s => s.id === selectedStoreItemId);
+        const stock = stockItems.find(s => s.id === selectedStoreItemId);
+        const movementNote = `[Outward Repair Challan ${challan.outwardChallanNumber}] ${challan.assetName} (${challan.assetTag}) sent for repair. Gate Pass: ${challan.gatePassNumber || 'N/A'}`;
+        if (store && addStoreLedgerEntry) {
+          await addStoreLedgerEntry(store, 'out', storeQuantity, movementNote);
+        } else if (stock && addStockLedgerEntry) {
+          await addStockLedgerEntry(stock, 'out', storeQuantity, movementNote);
+        }
+      } catch (stockErr) {
+        console.warn('[Repair Challan] Store outward movement failed:', stockErr);
+      }
+    }
+
+    await addAssetMaintenanceLog(activeMaintenanceDialog.id, {
+      date: challan.outwardDate,
+      type: maintType,
+      cost: 0,
+      performedBy: challan.vendorName || 'Repair vendor',
+      notes: `Outward challan ${challan.outwardChallanNumber} raised for repair procurement${challan.storeItemName ? ` with store item ${challan.storeItemName}` : ''}. Repair purchase order pending in Bill Management.`,
+      repairStatus: 'Outward for Repair',
+      outwardDate: challan.outwardDate,
+      gatePassNo: challan.gatePassNumber,
+    } as any).catch((logErr: any) => console.warn('[Repair Challan] Outward log failed:', logErr));
+    // The asset is no longer in service while it is with the repair vendor.
+    try {
+      await updateFixedAsset(activeMaintenanceDialog.id, { status: 'Under Maintenance' } as any);
+    } catch (statusErr) {
+      console.warn('[Repair Challan] Asset status update failed:', statusErr);
+    }
+    setActiveMaintenanceDialog(null);
+    toast({
+      title: 'Outward Challan Issued',
+      description: `${challan.outwardChallanNumber} created for ${challan.assetTag}. Opening Bill Management to raise the repair purchase order.`,
+    });
+    router.push(`/dashboard/bill-management?repairChallan=${challan.id}`);
+  };
+
+  // Inward challan: issued when the asset comes back, after the repair bill is approved.
+  const handleIssueInwardChallan = async (challan: AssetRepairChallan) => {
+    const inward = issueInwardChallan(challan.id, { inwardDate: repairInwardDate || undefined });
+    if (!inward) {
+      toast({ variant: 'destructive', title: 'Inward Challan Failed', description: 'This repair challan could not be updated. Please retry.' });
+      return;
+    }
+    try {
+      await addAssetMaintenanceLog(inward.assetId, {
+        date: inward.inwardDate || format(new Date(), 'yyyy-MM-dd'),
+        type: inward.repairType as any,
+        cost: Number(inward.billAmount || 0),
+        performedBy: inward.vendorName || 'Repair vendor',
+        notes: `Asset received back from repair. Inward challan ${inward.inwardChallanNumber} against outward challan ${inward.outwardChallanNumber}${inward.billNumber ? ` (repair bill ${inward.billNumber})` : ''}.`,
+        invoiceNumber: inward.billNumber,
+        repairStatus: 'Inward Completed',
+        outwardDate: inward.outwardDate,
+        inwardDate: inward.inwardDate,
+        gatePassNo: inward.gatePassNumber,
+      } as any);
+      try {
+        await updateFixedAsset(inward.assetId, { status: 'Active / In Use' } as any);
+      } catch (statusErr) {
+        console.warn('[Repair Challan] Asset status restore failed:', statusErr);
+      }
+      toast({ title: 'Inward Challan Issued', description: `${inward.inwardChallanNumber} logged for ${inward.assetTag}.` });
+    } catch (logErr: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Maintenance Log Failed',
+        description: logErr?.message || 'The inward challan was saved but its maintenance log could not be written.',
+      });
     }
   };
 
@@ -526,9 +656,14 @@ export function FixedAssetsTab() {
           const currentDayBook = getStoredDayBook();
           const vNo = `REP-${format(new Date(), 'yyyyMMdd')}-${Math.floor(1000 + Math.random() * 9000)}`;
           accountsVoucherNo = vNo;
+          // The voucher carries the repair transaction's own date (outward or inward),
+          // not the day the record happened to be saved, so the ledger period is right.
+          const repairVoucherDate =
+            (repairStatus === 'Outward for Repair' ? repairOutwardDate : repairInwardDate || repairOutwardDate) ||
+            format(new Date(), 'yyyy-MM-dd');
           const newEntry: any = {
             id: `rep-${Date.now()}`,
-            date: format(new Date(), 'yyyy-MM-dd'),
+            date: repairVoucherDate,
             time: new Date().toISOString().slice(11, 19),
             voucherNumber: vNo,
             voucherNo: vNo,
@@ -540,7 +675,7 @@ export function FixedAssetsTab() {
             particulars: `[Asset Maintenance] ${maintType} on ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) - ${maintNotes || 'Service Done'}`,
             paymentMode: 'Bank',
             chequeOrRefNo: maintInvoiceNo || selectedBill?.billNumber || gatePassNo || 'REPAIR-LOG',
-            amount: Number(maintCost),
+            amount: Math.round(Number(maintCost) * 100) / 100,
             sourceType: 'manual',
             branchId: currentBranchId || undefined,
           };
@@ -1383,14 +1518,28 @@ export function FixedAssetsTab() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Purchase / Acquisition Date*</Label>
+                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  Purchase / Acquisition Date*
+                  {purchaseDateLocked && <span className="ml-1.5 text-[9px] font-black text-amber-700">• LOCKED</span>}
+                </Label>
                 <Input
                   type="date"
                   required
+                  readOnly={purchaseDateLocked}
                   value={purchaseDate}
                   onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="h-11 rounded-xl bg-muted/40 border-none font-medium text-xs shadow-inner"
+                  className={cn(
+                    "h-11 rounded-xl border-none font-medium text-xs shadow-inner",
+                    purchaseDateLocked ? "bg-amber-50/70 dark:bg-slate-800/60 text-slate-600 cursor-not-allowed" : "bg-muted/40"
+                  )}
                 />
+                <p className="text-[9px] font-semibold text-muted-foreground">
+                  {purchaseDateLocked
+                    ? (editingAssetId
+                        ? 'Locked — this is the voucher entry date the asset was registered with; it cannot be changed after saving.'
+                        : 'Locked to the linked voucher / bill entry date.')
+                    : 'Taken from the purchase voucher entry date. It locks as soon as the asset is saved.'}
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -1453,8 +1602,9 @@ export function FixedAssetsTab() {
                   <span className="text-[9px] font-bold text-amber-700/80 uppercase">Optional integration</span>
                 </div>
                 <Select
-                  value="none"
+                  value={linkedBillId}
                   onValueChange={(val) => {
+                    setLinkedBillId(val);
                     if (val === 'none') return;
                     const b = bills.find(item => item.id === val);
                     if (b) {
@@ -1895,6 +2045,76 @@ export function FixedAssetsTab() {
                 onChange={(e) => setMaintNextDate(e.target.value)}
                 className="h-10 rounded-xl bg-muted/40 border-none text-xs shadow-inner"
               />
+            </div>
+
+            {/* Repair procurement: outward challan -> Bill Management PO -> inward challan */}
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3 dark:border-amber-900/40 dark:bg-slate-800/50">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                    <FileCheck className="h-3.5 w-3.5 text-amber-600" /> Repair Procurement — Outward Challan
+                  </p>
+                  <p className="mt-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                    Sends this asset{selectedStoreItemId ? ' and the linked store item' : ''} out on an official challan and opens Bill Management to raise the repair purchase order.
+                  </p>
+                </div>
+                <Badge className="bg-amber-500 text-slate-950 text-[8px] font-black uppercase whitespace-nowrap">
+                  {assetChallans.length} challan{assetChallans.length === 1 ? '' : 's'}
+                </Badge>
+              </div>
+
+              {assetChallans.length > 0 && (
+                <div className="space-y-1.5">
+                  {assetChallans.slice(0, 4).map(challan => (
+                    <div key={challan.id} className="rounded-xl bg-white dark:bg-slate-900 border border-amber-200/70 dark:border-slate-700 p-2 text-[10px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-slate-800 dark:text-slate-100">{challan.outwardChallanNumber}</span>
+                        <Badge className={cn(
+                          "text-[8px] font-black uppercase border-none",
+                          challan.status === 'Inward Challan Issued'
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            : challan.status === 'Repair Bill Approved'
+                              ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                        )}>
+                          {challan.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 text-slate-500 dark:text-slate-400">
+                        Outward {format(parseISO(challan.outwardDate), 'dd MMM yyyy')}
+                        {challan.storeItemName ? ` • ${challan.storeItemName} ×${challan.quantity || 1}` : ''}
+                        {challan.inwardChallanNumber ? ` • Inward ${challan.inwardChallanNumber}` : ''}
+                      </p>
+                      {challan.status !== 'Inward Challan Issued' && (
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <Input
+                            type="date"
+                            value={repairInwardDate || format(new Date(), 'yyyy-MM-dd')}
+                            onChange={(e) => setRepairInwardDate(e.target.value)}
+                            className="h-7 w-[130px] rounded-lg bg-muted/40 border-none text-[10px] shadow-inner"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleIssueInwardChallan(challan)}
+                            className="h-7 rounded-lg text-[9px] font-black uppercase bg-emerald-600 hover:bg-emerald-500 text-white gap-1"
+                          >
+                            <ArrowRightLeft className="h-3 w-3" /> Issue Inward
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Button
+                type="button"
+                onClick={handleRaiseRepairChallan}
+                className="w-full h-9 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider gap-1.5"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Create Repair PO + Outward Challan
+              </Button>
             </div>
 
             <DialogFooter className="pt-2">

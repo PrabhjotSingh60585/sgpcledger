@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
 import { hasPermission } from '@/lib/permission-presets';
+import { AssetRepairChallan, getRepairChallan } from '@/lib/asset-repair-challan';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -36,6 +37,21 @@ export function BillManagementClient() {
   const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole } = useData();
   const { toast } = useToast();
   
+  // Fixed Assets hands over a repair challan through ?repairChallan=<id> so the
+  // repair purchase order opens pre-filled for that asset.
+  const [repairChallan, setRepairChallan] = React.useState<AssetRepairChallan | null>(null);
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const challanId = params.get('repairChallan');
+    if (!challanId) return;
+    const challan = getRepairChallan(challanId);
+    if (challan) setRepairChallan(challan);
+    params.delete('repairChallan');
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }, []);
+
   const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
 
@@ -214,6 +230,7 @@ export function BillManagementClient() {
 
           {!isAdmin && canCreatePurchaseOrders && (
             <CreatePurchaseOrderDialog
+              repairChallan={repairChallan}
               trigger={
                 <Button
                   size="sm"
