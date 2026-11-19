@@ -139,7 +139,14 @@ function sgpc_connect() {
     mysqli_report(MYSQLI_REPORT_OFF);
     $conn = @new mysqli($mysql['host'], $mysql['user'], (string) $mysql['password'], $mysql['database'], (int) $mysql['port']);
     if ($conn->connect_errno) {
-        return array(null, 'Cannot reach the attendance database at ' . $mysql['host'] . ':' . $mysql['port'] . ' (' . $conn->connect_error . '). Open XAMPP Control Panel, press Start next to MySQL, then try again.');
+        $reason = (string) $conn->connect_error;
+        if ((int) $conn->connect_errno === 1045) {
+            return array(null, 'MySQL authentication failed for the configured attendance user. Open phpMyAdmin and verify the user exists, its password matches the bridge configuration, and it has SELECT access to the attendance table. Then download a new bridge with the corrected credentials. Password prompts are not required.');
+        }
+        if ((int) $conn->connect_errno === 1049) {
+            return array(null, 'Attendance database does not exist. Check the database name in phpMyAdmin and download a corrected bridge.');
+        }
+        return array(null, 'Cannot connect to MySQL at ' . $mysql['host'] . ':' . $mysql['port'] . ' (' . $reason . '). Check XAMPP MySQL status and connection settings.');
     }
     @$conn->set_charset('utf8mb4');
     return array($conn, '');
@@ -455,6 +462,10 @@ if not defined PHPEXE if exist "%ProgramFiles%\\xampp\\php\\php.exe" set "PHPEXE
 if not defined PHPEXE for /f "delims=" %%P in ('where php 2^>nul') do if not defined PHPEXE set "PHPEXE=%%P"
 if not defined PHPEXE goto :php_missing
 echo Using PHP: %PHPEXE%
+echo Opening local phpMyAdmin for database inspection...
+start "" "http://localhost/phpmyadmin/"
+echo If phpMyAdmin does not open, start Apache and MySQL in XAMPP Control Panel.
+echo The bridge never changes database users or passwords automatically.
 echo.
 "%PHPEXE%" "%PHPFILE%"
 echo.
