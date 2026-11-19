@@ -110,6 +110,35 @@ export async function POST(request: Request) {
   const action = String(body.action || 'link').toLowerCase();
   if (!['link', 'unlink'].includes(action)) return errorResponse('Action must be link or unlink.', 400);
 
+  // Validate both sides against authoritative stored transactions. A caller cannot
+  // establish financial equivalence by supplying arbitrary IDs or client totals.
+  // Unlink remains possible for historical mappings whose source was archived.
+  if (action === 'link') {
+    const [tallySnap, erpSnap] = await Promise.all([
+      db.collection('tally_import_staging').doc(tallyTransactionId).get(),
+      db.collection('accounting_source_events').doc(erpTransactionId).get(),
+    ]);
+    if (!tallySnap.exists || !erpSnap.exists) {
+      return errorResponse('Both Tally staging voucher and ERP source event must exist before linking.', 404);
+    }
+    const tally = tallySnap.data() || {};
+    const erp = erpSnap.data() || {};
+    if (String(tally.branchId || '') !== branchId || String(erp.branchId || '') !== branchId) {
+      return errorResponse('Both reconciliation records must belong to the selected branch.', 403);
+    }
+    const tallyAmount = Number(tally.amount);
+    const erpAmount = Number(erp.amount);
+    if (!Number.isFinite(tallyAmount) || !Number.isFinite(erpAmount) ||
+        tallyAmount <= 0 || Math.abs(tallyAmount - Math.abs(erpAmount)) > 0.005) {
+      return errorResponse('Tally and ERP transaction amounts do not agree.', 409);
+    }
+    const tallyDate = String(tally.date || tally.voucherDate || '');
+    const erpDate = String(erp.accountingDate || '');
+    if (!tallyDate || !erpDate || tallyDate !== erpDate) {
+      return errorResponse('Tally and ERP accounting dates do not agree.', 409);
+    }
+  }
+
   const mappingId = digest(`${branchId}|tally|${tallyTransactionId}|erp|${erpTransactionId}`);
   const tallyLockId = digest(`${branchId}|tally|${tallyTransactionId}`);
   const erpLockId = digest(`${branchId}|erp|${erpTransactionId}`);

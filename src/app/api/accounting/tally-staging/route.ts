@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
-import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 
 export const dynamic = 'force-dynamic';
@@ -50,19 +50,9 @@ export async function POST(request: Request) {
   if (String(principal.profile?.status || 'active').toLowerCase() !== 'active') {
     return jsonError('Your account is not active.', 403);
   }
-  if (principal.profile?.twoFactorEnabled) {
-    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
-    const auth = getAdminAuth();
-    if (auth && token) {
-      try {
-        const claims = await auth.verifyIdToken(token);
-        const verifiedAt = Number((claims as any).twoFactorVerifiedAt || 0);
-        const authTime = Number((claims as any).auth_time || 0);
-        if (verifiedAt && authTime && verifiedAt < authTime - 5) {
-          return jsonError('Complete two-factor verification before staging Tally data.', 403);
-        }
-      } catch (_) {}
-    }
+  // Do not permit a missing/invalid second-factor claim to bypass finance controls.
+  if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
+    return jsonError('Complete two-factor verification before staging Tally data.', 403);
   }
 
   const db = getAdminDb();
