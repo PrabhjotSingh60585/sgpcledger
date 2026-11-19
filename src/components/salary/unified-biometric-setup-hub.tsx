@@ -817,15 +817,6 @@ def query_local_punches():
             conn = connect(MYSQL_DATABASE)
 
         with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_name=%s LIMIT 1",
-                (MYSQL_DATABASE, MYSQL_TABLE),
-            )
-            if not cursor.fetchone():
-                # The configured table is absent; create it only once. When it
-                # already exists, the daemon never issues schema/write queries.
-                create_table(cursor)
-
             employee_aliases = [COL_BIOMETRIC_ID, "EmployeeCode", "EmpCode", "BiometricID", "UserId", "EnrollmentId", "Badgenumber", "PIN", "CardNo"]
             date_aliases = [COL_LOG_DATE, "LogDate", "LogDate2", "PunchDate", "AttDate", "CheckDate", "WorkDate", "Date"]
             time_aliases = [COL_LOG_TIME, "LogTime", "LogTime2", "PunchTime", "AttTime", "CheckTime", "Time"]
@@ -860,49 +851,76 @@ def query_local_punches():
                 found_rows = cursor.fetchall()
                 return found_rows, employee_field, date_field, time_field
 
-            cursor.execute(f"SHOW COLUMNS FROM {quote_identifier(MYSQL_TABLE)}")
-            selected_columns = [row.get("Field", "") for row in cursor.fetchall()]
-            selected_fields = resolve_fields(selected_columns)
-            if not selected_fields:
-                selected_fields = None
-            rows = []
-            source_table = MYSQL_TABLE
-            if selected_fields:
-                rows, employee_field, date_field, time_field = read_table(MYSQL_TABLE, selected_fields)
+            cursor.execute(
+                "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY TABLE_NAME",
+                (MYSQL_DATABASE,),
+            )
+            table_names = [str(row.get("TABLE_NAME", "")) for row in cursor.fetchall()]
+            normalized_target = "".join(char for char in MYSQL_TABLE.lower() if char.isalnum())
+            exact_table = next((name for name in table_names if name.lower() == MYSQL_TABLE.lower()), None)
+            # Treat case and underscores as equivalent to avoid creating both
+            # AttendanceLogs and attendance_logs in the same XAMPP database.
+            equivalent_table = next((
+                name for name in table_names
+                if "".join(char for char in name.lower() if char.isalnum()) == normalized_target
+            ), None)
+            preferred_table = exact_table or equivalent_table
 
-            # A newly created default table may still be empty while attendance
-            # software writes to its own table. Search the selected XAMPP schema
-            # for populated tables with recognizable punch columns.
+            rows = []
+            source_table = preferred_table
+            employee_field = date_field = time_field = None
+            empty_matching_table = None
+
+            def inspect_table(candidate_table):
+                cursor.execute(f"SHOW COLUMNS FROM {quote_identifier(candidate_table)}")
+                candidate_columns = [row.get("Field", "") for row in cursor.fetchall()]
+                candidate_fields = resolve_fields(candidate_columns)
+                if not candidate_fields:
+                    return None, None
+                candidate_rows, candidate_employee, candidate_date, candidate_time = read_table(candidate_table, candidate_fields)
+                return candidate_rows, (candidate_employee, candidate_date, candidate_time)
+
+            # First use a table with the configured name (or its underscore/case
+            # variant). If it is empty, look for a populated attendance table
+            # before creating anything new.
+            if preferred_table:
+                rows, preferred_fields = inspect_table(preferred_table)
+                if preferred_fields:
+                    employee_field, date_field, time_field = preferred_fields
+                    if not rows:
+                        empty_matching_table = preferred_table
+
+            matching_tables = []
             if not rows:
-                cursor.execute(
-                    "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY TABLE_NAME",
-                    (MYSQL_DATABASE,),
-                )
-                table_names = [str(row.get("TABLE_NAME", "")) for row in cursor.fetchall()]
-                matching_tables = []
                 for candidate_table in table_names:
-                    if not candidate_table or candidate_table.lower() == MYSQL_TABLE.lower():
+                    if not candidate_table or candidate_table == preferred_table:
                         continue
-                    cursor.execute(
-                        "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=%s AND table_name=%s",
-                        (MYSQL_DATABASE, candidate_table),
-                    )
-                    candidate_columns = [row.get("COLUMN_NAME", "") for row in cursor.fetchall()]
-                    candidate_fields = resolve_fields(candidate_columns)
+                    candidate_rows, candidate_fields = inspect_table(candidate_table)
                     if not candidate_fields:
                         continue
-                    candidate_rows, candidate_employee, candidate_date, candidate_time = read_table(candidate_table, candidate_fields)
                     matching_tables.append(candidate_table)
                     if candidate_rows:
                         rows = candidate_rows
-                        employee_field, date_field, time_field = candidate_employee, candidate_date, candidate_time
+                        employee_field, date_field, time_field = candidate_fields
                         source_table = candidate_table
-                        print(f"[DAEMON] Found {len(rows)} punch row(s) in detected table {MYSQL_DATABASE}.{source_table}.")
+                        print(f"[DAEMON] Reusing existing punch table {MYSQL_DATABASE}.{source_table}; no duplicate table was created.")
                         break
-                if not rows:
-                    summary = ", ".join(matching_tables[:10]) or ", ".join(table_names[:10]) or "no tables"
-                    print(f"[DAEMON] No punches in {MYSQL_DATABASE}.{MYSQL_TABLE}. Tables checked: {summary}.")
+                    if empty_matching_table is None:
+                        empty_matching_table = candidate_table
+
+            if not rows:
+                if empty_matching_table:
+                    print(f"[DAEMON] Reusing existing empty punch table {MYSQL_DATABASE}.{empty_matching_table}; no duplicate table was created.")
                     return []
+                if preferred_table:
+                    print(f"[DAEMON] Existing table {MYSQL_DATABASE}.{preferred_table} was kept; no duplicate was created. Its employee/date/time columns do not match the configured mapping.")
+                    return []
+                # No existing table has a recognized attendance schema. Create
+                # the configured standard table only in this case.
+                create_table(cursor)
+                source_table = MYSQL_TABLE
+                print(f"[DAEMON] Created missing table {MYSQL_DATABASE}.{source_table}.")
+                return []
 
             punches = []
             for r in rows:
