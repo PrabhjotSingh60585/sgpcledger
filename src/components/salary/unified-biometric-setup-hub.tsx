@@ -668,7 +668,53 @@ export function UnifiedBiometricSetupHub({
   };
 
   // Download Python Sync Daemon Script
-  const handleDownloadDaemonScript = () => {
+  const handleDownloadDaemonScript = async () => {
+    let daemonConfig: { apiKey: string; mysqlPassword: string };
+    try {
+      if (!activeBranchId || activeBranchId === 'ALL' || activeBranchId === 'central') {
+        throw new Error('Select a specific branch before downloading its local sync bridge.');
+      }
+      const response = await fetch('/api/biometric/bridge-kit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          branchId: activeBranchId,
+          serverUrl: window.location.origin,
+          mysql: {
+            host: sqlHost,
+            port: Number(sqlPort) || 3306,
+            user: sqlUser,
+            password: sqlPassword,
+            database: sqlDatabase,
+            table: sqlTable,
+          },
+          columnMapping: {
+            biometricId: colBiometricId,
+            staffName: colStaffName,
+            logDate: colLogDate,
+            logTime: colLogTime,
+            direction: colDirection,
+            deviceNo: colDeviceNo,
+          },
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success || !result?.daemonConfig?.apiKey) {
+        throw new Error(result?.error || 'Could not prepare the branch API key and saved database credentials for the bridge.');
+      }
+      daemonConfig = result.daemonConfig;
+      setApiKeyConfigured(true);
+      setSqlPasswordConfigured(Boolean(daemonConfig.mysqlPassword) || sqlPasswordConfigured);
+      setSqlPassword('');
+    } catch (error: any) {
+      toast({
+        title: 'Local Sync Bridge Not Ready',
+        description: error?.message || 'Could not prepare the local attendance bridge.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     const daemonScript = `#!/usr/bin/env python3
 """
 =============================================================================
@@ -689,11 +735,11 @@ import datetime
 # --- CONFIGURATION (EDIT IF NEEDED) ---
 SERVER_URL = "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync"
 BRANCH_ID = ${JSON.stringify(activeBranchId)}
-API_KEY = ${JSON.stringify(apiKey || 'YOUR_BRANCH_API_KEY')}
+API_KEY = ${JSON.stringify(daemonConfig.apiKey)}
 MYSQL_HOST = ${JSON.stringify(sqlHost)}
 MYSQL_PORT = ${sqlPort || 3306}
 MYSQL_USER = ${JSON.stringify(sqlUser)}
-MYSQL_PASSWORD = ${JSON.stringify(sqlPassword)}
+MYSQL_PASSWORD = ${JSON.stringify(daemonConfig.mysqlPassword)}
 MYSQL_DATABASE = ${JSON.stringify(sqlDatabase)}
 MYSQL_TABLE = ${JSON.stringify(sqlTable)}
 COL_BIOMETRIC_ID = ${JSON.stringify(colBiometricId || 'EmployeeCode')}

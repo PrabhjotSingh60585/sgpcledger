@@ -241,6 +241,12 @@ export async function POST(req: Request) {
       content: kit.content,
       warnings: kit.warnings,
       apiKeyCreated: apiKeyState.created,
+      // The authenticated local-daemon download needs the active key and saved
+      // SQL password embedded into a file on the operator's own attendance PC.
+      daemonConfig: {
+        apiKey: apiKeyState.key,
+        mysqlPassword: mysql.password,
+      },
       summary: {
         branchId,
         serverUrl,
@@ -250,7 +256,7 @@ export async function POST(req: Request) {
         table: mysql.table,
         passwordIncluded: Boolean(mysql.password),
       },
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: any) {
     console.error('[Bridge Kit] Build failed:', error);
     return NextResponse.json({ success: false, error: error?.message || 'Could not build the installer.' }, { status: 500 });
