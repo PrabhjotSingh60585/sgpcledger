@@ -1302,83 +1302,24 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
 /**
  * 4. Intelligent Ledger Mapping Engine
  */
+/**
+ * Tally account connections are established only from reviewed historical
+ * transactions. Import preview may show ledger names, but must not silently
+ * link ERP heads by a matching name, code, group or budget classification.
+ */
 export function autoMapTallyLedgers(
   tallyLedgers: ParsedTallyLedger[],
-  existingAccounts: AccountHead[]
+  _existingAccounts: AccountHead[]
 ): ParsedTallyLedger[] {
-  const normalize = (s: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const storedMappings = getStoredTallyAccountMappings();
-
-  return tallyLedgers.map(ledger => {
-    const tallyName = ledger.tallyName.trim();
-
-    // 1. Exact, normalized or code match against the live ERP chart.
-    // Ambiguous names/codes must be reviewed; never pick the first match.
-    const directCandidates = existingAccounts.filter(a =>
-      a.name.trim().toLowerCase() === tallyName.toLowerCase() ||
-      (normalize(tallyName).length >= 4 && normalize(a.name) === normalize(tallyName)) ||
-      (normalize(a.code) && normalize(a.code) === normalize(tallyName))
-    );
-    const direct = directCandidates.length === 1 ? directCandidates[0] : undefined;
-    if (directCandidates.length > 1) {
-      return { ...ledger, mappedAccountId: undefined, mappedAccountName: undefined,
-        mappedAccountCode: undefined, confidence: 0, matchType: 'unmapped',
-        isNewAccountProposed: false };
-    }
-    if (direct) {
-      const exactName = direct.name.trim().toLowerCase() === tallyName.toLowerCase();
-      return {
-        ...ledger,
-        mappedAccountId: direct.id,
-        mappedAccountName: direct.name,
-        mappedAccountCode: direct.code,
-        confidence: exactName ? 100 : 95,
-        matchType: exactName ? 'exact' : 'normalized',
-        isNewAccountProposed: false,
-      };
-    }
-
-    // 2. Shared identity engine: approved mapping/alias → approved budget head →
-    //    category-compatible alias. Only trusted (approved) identities are used.
-    const match = matchTallyLedgerToErpAccount(tallyName, ledger.tallyParent, existingAccounts, storedMappings);
-    const matchedAccount = match.erpAccountId
-      ? existingAccounts.find(a => a.id === match.erpAccountId)
-      : undefined;
-    if (matchedAccount && (match.status === 'approved' || match.status === 'auto_approved')) {
-      return {
-        ...ledger,
-        mappedAccountId: matchedAccount.id,
-        mappedAccountName: matchedAccount.name,
-        mappedAccountCode: matchedAccount.code,
-        confidence: Math.round((match.confidence || 0.9) * 100),
-        matchType: match.matchType === 'manual' ? 'manual' : match.matchType === 'category' ? 'category' : 'normalized',
-        isNewAccountProposed: false,
-      };
-    }
-
-    // 3. No trusted account: keep the approved budget head's identity. The
-    //    importer may create that head, but never renames an approved one.
-    const budgetHead = findApprovedBudgetHeadForLedger(tallyName);
-    if (budgetHead) {
-      return {
-        ...ledger,
-        mappedAccountId: match.erpAccountId || undefined,
-        mappedAccountName: budgetHead.englishName,
-        mappedAccountCode: budgetHead.headCode,
-        confidence: 90,
-        matchType: 'normalized',
-        isNewAccountProposed: !match.erpAccountId,
-      };
-    }
-
-    // 4. Genuinely new Tally ledger — proposed for review as a new head.
-    return {
-      ...ledger,
-      confidence: 0,
-      matchType: 'unmapped',
-      isNewAccountProposed: true,
-    };
-  });
+  return tallyLedgers.map(ledger => ({
+    ...ledger,
+    mappedAccountId: undefined,
+    mappedAccountName: undefined,
+    mappedAccountCode: undefined,
+    confidence: 0,
+    matchType: 'unmapped' as const,
+    isNewAccountProposed: false,
+  }));
 }
 
 /**
@@ -1606,8 +1547,16 @@ export async function commitTallyImportBatch({
   let currentDayBook = getStoredDayBook();
   let currentJVs = getStoredJournalVouchers();
   const incomingKeys = new Set<string>();
-  const isMasterOnly = vouchers.length === 0 && ledgers.length > 0;
-  const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
+  // No Chart of Accounts connection or account creation without imported
+  // historical Tally vouchers. Master-only and opening-only imports remain
+  // previews until the branch's transaction history is imported and reviewed.
+  if (vouchers.length === 0 || importMode === 'OPENING_BALANCES_ONLY') {
+    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0,
+      postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0,
+      message: 'Historical Tally transactions must be imported before Chart of Accounts connections can be created. Ledger masters and opening balances alone cannot establish mappings.',
+      targetModulesSummary: '' };
+  }
+  const effectiveImportMode = importMode;
   const candidateVouchers = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
   // Revalidate at commit time: the preview can be stale after a mapping change.
   // Refuse partial posting when any voucher remains unresolved or unbalanced.
