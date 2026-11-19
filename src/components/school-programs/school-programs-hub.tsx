@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,7 +39,9 @@ const fields: Record<Module, {key:string;label:string}[]> = {
 export function SchoolProgramsHub() {
  const {currentUser,currentBranchId,currentUserProfile,currentUserRole}=useData();
  const {toast}=useToast();
+ const searchParams=useSearchParams();
  const [module,setModule]=React.useState<Module>('laboratory');
+ React.useEffect(()=>{const requested=searchParams.get('module');if(modules.some(m=>m[0]===requested))setModule(requested as Module);},[searchParams]);
  const [branchId,setBranchId]=React.useState(String(currentBranchId||currentUserProfile?.branchId||''));
  const [records,setRecords]=React.useState<RecordItem[]>([]);
  const [loading,setLoading]=React.useState(false);
