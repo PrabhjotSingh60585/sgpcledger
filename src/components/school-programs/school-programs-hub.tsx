@@ -43,6 +43,7 @@ export function SchoolProgramsHub() {
  const [records,setRecords]=React.useState<RecordItem[]>([]);
  const [loading,setLoading]=React.useState(false);
  const [saving,setSaving]=React.useState(false);
+ const canApprove=['principal','branch_head','branch_admin','admin','executive','secretary_education','assistant_director','superadmin','developer'].includes(String(currentUserRole||'').toLowerCase());
  const [details,setDetails]=React.useState<Record<string,string>>({});
  const [title,setTitle]=React.useState(''),[description,setDescription]=React.useState(''),[category,setCategory]=React.useState(''),[owner,setOwner]=React.useState(''),[date,setDate]=React.useState(''),[reason,setReason]=React.useState('');
  const central=['admin','auditor','executive','secretary_education','assistant_director','head_office','superadmin','super-admin','developer'].includes(String(currentUserRole||'').toLowerCase());
@@ -61,10 +62,11 @@ export function SchoolProgramsHub() {
   const t=await token();const r=await fetch('/api/school-programs',{method:'PATCH',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({module,id:item.id,status,reason})});const j=await r.json();if(!r.ok)throw new Error(j.error);setReason('');await load();
  }catch(e:any){toast({title:'Update failed',description:e.message,variant:'destructive'});}}
  const selected=modules.find(x=>x[0]===module)!;
+ const counts={total:records.length,pending:records.filter(r=>r.status==='pending_approval').length,completed:records.filter(r=>r.status==='completed').length};
  return <div className="mx-auto max-w-[1800px] space-y-5 p-4 md:p-8">
   <div><h1 className="text-3xl font-bold">School Programs & Services</h1><p className="text-muted-foreground">Eleven new branch-scoped school registers. Hostel excluded.</p></div>
   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{modules.map(m=><button key={m[0]} onClick={()=>{setModule(m[0]);setDetails({});}} className={'rounded-xl border p-4 text-left '+(module===m[0]?'border-primary bg-primary/10':'hover:bg-muted')}><div className="font-semibold">{m[1]}</div><div className="mt-1 text-xs text-muted-foreground">{m[2]}</div></button>)}</div>
-  <Card><CardHeader><CardTitle>{selected[1]}</CardTitle></CardHeader><CardContent className="space-y-4">
+  <Card><CardHeader><CardTitle>{selected[1]}</CardTitle><p className="text-sm text-muted-foreground">Total {counts.total} · Pending approval {counts.pending} · Completed {counts.completed}</p></CardHeader><CardContent className="space-y-4">
    {central&&<label className="block text-sm">Branch ID<Input value={branchId} onChange={e=>setBranchId(e.target.value)} placeholder="Select branch ID"/></label>}
    <form onSubmit={create} className="grid gap-3 md:grid-cols-2">
     <Input required minLength={3} maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Record title"/>
@@ -76,7 +78,7 @@ export function SchoolProgramsHub() {
     <Button disabled={saving||!branchId} type="submit">{saving?'Saving…':'Create record'}</Button>
    </form>
    <div className="border-t pt-4"><Input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason for changing a record status (minimum 8 characters)"/></div>
-   {loading?<p>Loading records…</p>:records.length===0?<p className="text-muted-foreground">No records for this branch and module.</p>:<div className="space-y-2">{records.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><div className="font-semibold">{item.title}</div><p className="text-sm text-muted-foreground">{item.category} · {item.status} {item.date&&'· '+item.date}</p><p className="text-sm">{item.description}</p>{item.details&&<div className="mt-2 flex flex-wrap gap-2">{Object.entries(item.details).map(([k,v])=><span key={k} className="rounded bg-muted px-2 py-1 text-xs">{fields[module].find(f=>f.key===k)?.label||k}: {v}</span>)}</div>}</div>{!['completed','cancelled'].includes(item.status)&&<div className="flex gap-2"><Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'in_progress')}>In progress</Button><Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'completed')}>Complete</Button></div>}</div>)}</div>}
+   {loading?<p>Loading records…</p>:records.length===0?<p className="text-muted-foreground">No records for this branch and module.</p>:<div className="space-y-2">{records.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><div className="font-semibold">{item.title}</div><p className="text-sm text-muted-foreground">{item.category} · {item.status} {item.date&&'· '+item.date}</p><p className="text-sm">{item.description}</p>{item.details&&<div className="mt-2 flex flex-wrap gap-2">{Object.entries(item.details).map(([k,v])=><span key={k} className="rounded bg-muted px-2 py-1 text-xs">{fields[module].find(f=>f.key===k)?.label||k}: {v}</span>)}</div>}</div>{!['completed','cancelled','rejected'].includes(item.status)&&<div className="flex gap-2">{item.status==='pending_approval'?canApprove&&<><Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'rejected')}>Reject</Button><Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'approved')}>Approve</Button></>:<Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'in_progress')}>In progress</Button>}{item.status!=='pending_approval'&&<Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'completed')}>Complete</Button>}</div>}</div>)}</div>}
   </CardContent></Card>
  </div>;
 }
