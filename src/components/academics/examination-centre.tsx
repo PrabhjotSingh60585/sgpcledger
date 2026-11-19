@@ -6,6 +6,7 @@ import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { addDoc, collection, onSnapshot, query, serverTimestamp, updateDoc, doc, where, writeBatch } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useData } from '@/context/data-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +40,9 @@ export function ExaminationCentre() {
   const [resultSnapshots, setResultSnapshots] = React.useState<ResultSnapshot[]>([]);
   const [questions, setQuestions] = React.useState<any[]>([]);
   const [paperDrafts, setPaperDrafts] = React.useState<any[]>([]);
+  const [resourceBusy, setResourceBusy] = React.useState(false);
+  const [resourceText, setResourceText] = React.useState('');
+  const [resourcePage, setResourcePage] = React.useState(1);
   const [timetableRows, setTimetableRows] = React.useState<any[]>([]);
   const [rooms, setRooms] = React.useState<any[]>([]);
   const [seatingPlans, setSeatingPlans] = React.useState<any[]>([]);
@@ -213,6 +217,56 @@ export function ExaminationCentre() {
     finally { setBusy(false); }
   };
 
+
+  const uploadExamResource = async (file: File | undefined) => {
+    if (!file || !db || !uid) return;
+    if (file.type !== 'application/pdf' || file.size > 20 * 1024 * 1024) { setError('Choose a PDF smaller than 20 MB.'); return; }
+    setResourceBusy(true); setError('');
+    try {
+      const storage = getStorage(db.app);
+      const path = 'exam-resources/' + encodeURIComponent(branchId) + '/' + uid + '/' + crypto.randomUUID() + '.pdf';
+      const uploaded = await uploadBytes(storageRef(storage, path), file, { contentType: 'application/pdf', customMetadata: { branchId, uploadedBy: uid } });
+      const url = await getDownloadURL(uploaded.ref);
+      setQuestionForm(f => ({ ...f, sourceTitle: file.name, sourcePdfUrl: url }));
+      // Text extraction is a teacher-reviewed suggestion, never an automatically approved question.
+      const pdfjs = await import('pdfjs-dist');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const page = await pdf.getPage(1);
+      const textContent = await page.getTextContent();
+      const extracted = textContent.items.map((item: any) => String(item.str || '')).join(' ').slice(0, 8000);
+      setResourceText(extracted);
+      setResourcePage(1);
+      setNotice('PDF uploaded. Review the extracted text and write or adapt questions before saving.');
+    } catch (e: any) { setError(e?.message || 'PDF upload or extraction failed. Check storage permissions and PDF worker deployment.'); }
+    finally { setResourceBusy(false); }
+  };
+
+  const updatePaperStatus = async (paper: any, action: 'submit' | 'approve') => {
+    if (!db || !uid) return;
+    const approver = ['principal', 'admin', 'executive', 'assistant_director'].includes(role);
+    if (action === 'approve' && (!approver || paper.createdBy === uid || paper.status !== 'submitted')) { setError('Approval requires an authorized officer other than the paper author.'); return; }
+    if (action === 'submit' && (paper.status !== 'draft' || paper.createdBy !== uid)) { setError('Only the author can submit a draft paper.'); return; }
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, 'examination_question_papers', paper.id), {
+        status: action === 'submit' ? 'submitted' : 'approved',
+        [action === 'submit' ? 'submittedBy' : 'approvedBy']: uid,
+        [action === 'submit' ? 'submittedAt' : 'approvedAt']: serverTimestamp(),
+      });
+      setNotice(action === 'submit' ? 'Paper submitted for moderation.' : 'Paper approved.');
+    } catch (e: any) { setError(e?.message || 'Paper approval action failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const printDateSheet = () => {
+    const rows = [...timetableRows].sort((a,b) => String(a.date).localeCompare(String(b.date)));
+    if (!rows.length) { setError('Schedule exams before printing a date sheet.'); return; }
+    const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+    const html = '<!doctype html><html><head><title>Examination Date Sheet</title><style>body{font-family:Arial;padding:28px}h1{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #888;padding:9px;text-align:left}</style></head><body><h1>SGPC Examination Date Sheet</h1><table><thead><tr><th>Date</th><th>Class</th><th>Subject</th><th>Examination</th><th>Time</th><th>Room</th></tr></thead><tbody>' + rows.map(r => '<tr>' + [r.date,r.className,r.subject,r.examName,String(r.startTime || '') + '–' + String(r.endTime || ''),r.room || '—'].map(v => '<td>' + escape(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>';
+    const win = window.open('', '_blank'); if (!win) { setError('Allow popups to print the date sheet.'); return; }
+    win.document.write(html); win.document.close(); win.print();
+  };
 
   const saveQuestion = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -455,6 +509,7 @@ export function ExaminationCentre() {
             <label className="text-xs font-semibold">Invigilator<Input value={timetableForm.invigilator} onChange={e=>setTimetableForm({...timetableForm,invigilator:e.target.value})}/></label>
             <Button type="submit" disabled={busy || !activeExam} className="self-end">Save timetable</Button>
           </form>
+          <Button type="button" variant="outline" disabled={!timetableRows.length} onClick={printDateSheet}><Printer className="mr-2 h-4 w-4"/>Print / Save date sheet as PDF</Button>
           <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left"><th className="p-2">Date</th><th className="p-2">Class</th><th className="p-2">Subject / Exam</th><th className="p-2">Time</th><th className="p-2">Room</th></tr></thead><tbody>{[...timetableRows].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(r=><tr key={r.id} className="border-b"><td className="p-2">{r.date}</td><td className="p-2">{r.className}</td><td className="p-2">{r.subject}<span className="block text-xs text-muted-foreground">{r.examName}</span></td><td className="p-2">{r.startTime}–{r.endTime}</td><td className="p-2">{r.room || '—'}</td></tr>)}</tbody></table>{!timetableRows.length&&<p className="p-5 text-center text-sm text-muted-foreground">No timetable entries yet.</p>}</div>
         </CardContent></Card>
       </TabsContent>
@@ -468,6 +523,7 @@ export function ExaminationCentre() {
       <TabsContent value="papers" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-2">
           <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question bank</CardTitle><CardDescription>Store reusable questions by class, subject, chapter, type and difficulty.</CardDescription></CardHeader><CardContent className="space-y-3">
+            <div className="space-y-2 rounded-xl border p-3"><label className="block text-sm font-semibold">Upload teacher resource or textbook PDF (20 MB max)</label><Input type="file" accept="application/pdf,.pdf" disabled={resourceBusy} onChange={e=>void uploadExamResource(e.target.files?.[0])}/><p className="text-xs text-muted-foreground">Text from page 1 is extracted as a drafting reference; teachers must verify questions against the book.</p>{resourceBusy && <p className="text-xs">Uploading and reading PDF…</p>}{resourceText && <><textarea readOnly className="min-h-32 w-full rounded border p-2 text-xs" value={resourceText}/><Button size="sm" variant="outline" type="button" onClick={()=>setQuestionForm(f=>({...f,question:resourceText.slice(0,1800),sourcePage:String(resourcePage)}))}>Use excerpt as question draft</Button></>}</div>
             <form onSubmit={saveQuestion} className="grid gap-2 sm:grid-cols-2">
               <Input required placeholder="Class / Section" value={questionForm.className} onChange={e=>setQuestionForm({...questionForm,className:e.target.value})}/>
               <Input required placeholder="Subject" value={questionForm.subject} onChange={e=>setQuestionForm({...questionForm,subject:e.target.value})}/>
@@ -485,7 +541,7 @@ export function ExaminationCentre() {
             </form>
             <div className="max-h-72 space-y-2 overflow-y-auto">{questions.filter(q=>!activeExam || (normalizeClassLabel(q.className)===normalizeClassLabel(activeExam.className) && String(q.subject||'').trim().toLowerCase()===activeExam.subject.trim().toLowerCase())).map(q=><label key={q.id} className="flex gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={questionSelection.includes(q.id)} onChange={e=>setQuestionSelection(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className="min-w-0 flex-1"><b>{q.subject}</b> · {q.className} · {q.chapter || 'General'}<span className="block">{q.question}</span><span className="text-xs text-muted-foreground">{q.type} · {q.difficulty} · {q.marks} marks</span></span></label>)}{!questions.length&&<p className="text-xs text-muted-foreground">No questions in this branch bank.</p>}</div>
           </CardContent></Card>
-          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question paper designer</CardTitle><CardDescription>Compose a paper from selected bank questions. Answer keys are stored separately in the restricted paper draft.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className} · {e.subject}</option>)}</select><Input placeholder="Paper title" value={paperForm.title} onChange={e=>setPaperForm({...paperForm,title:e.target.value})}/><Input placeholder="Duration in minutes" type="number" min="1" value={paperForm.duration} onChange={e=>setPaperForm({...paperForm,duration:e.target.value})}/><textarea className="min-h-16 w-full rounded-lg border bg-background p-2 text-sm" value={paperForm.instructions} onChange={e=>setPaperForm({...paperForm,instructions:e.target.value})}/><p className="text-xs text-muted-foreground">{questionSelection.length} questions selected · {questions.filter(q=>questionSelection.includes(q.id)).reduce((sum,q)=>sum+Number(q.marks||0),0)} total marks</p><Button disabled={busy || !activeExam || !questionSelection.length} onClick={createQuestionPaper}>Save paper draft</Button><div className="space-y-2 border-t pt-3">{paperDrafts.map(p=><div key={p.id} className="rounded-lg border p-3 text-sm"><b>{p.title}</b><span className="block text-xs text-muted-foreground">{p.className} · {p.subject} · {p.totalMarks} marks · {p.status}</span><Button size="sm" variant="outline" className="mt-2" onClick={()=>{const w=window.open('','_blank');if(w){w.document.write('<html><body style="font-family:Arial;padding:32px"><h2>'+String(p.title).replace(/</g,'&lt;')+'</h2><p>'+String(p.instructions||'').replace(/</g,'&lt;')+'</p>'+(p.questions||[]).map((q:any)=>'<p><b>'+q.number+'. ('+q.marks+' marks)</b> '+String(q.question).replace(/</g,'&lt;')+'</p>').join('')+'</body></html>');w.document.close();w.print();}}}>Print question paper</Button></div>)}</div></CardContent></Card>
+          <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">Question paper designer</CardTitle><CardDescription>Compose a paper from selected bank questions. Answer keys are stored separately in the restricted paper draft.</CardDescription></CardHeader><CardContent className="space-y-3"><select className="w-full rounded-lg border bg-background p-2 text-sm" value={activeExam?.id || ''} onChange={e=>setSelectedExam(e.target.value)}><option value="">Select examination</option>{exams.map(e=><option key={e.id} value={e.id}>{e.name} · {e.className} · {e.subject}</option>)}</select><Input placeholder="Paper title" value={paperForm.title} onChange={e=>setPaperForm({...paperForm,title:e.target.value})}/><Input placeholder="Duration in minutes" type="number" min="1" value={paperForm.duration} onChange={e=>setPaperForm({...paperForm,duration:e.target.value})}/><textarea className="min-h-16 w-full rounded-lg border bg-background p-2 text-sm" value={paperForm.instructions} onChange={e=>setPaperForm({...paperForm,instructions:e.target.value})}/><p className="text-xs text-muted-foreground">{questionSelection.length} questions selected · {questions.filter(q=>questionSelection.includes(q.id)).reduce((sum,q)=>sum+Number(q.marks||0),0)} total marks</p><Button disabled={busy || !activeExam || !questionSelection.length} onClick={createQuestionPaper}>Save paper draft</Button><div className="space-y-2 border-t pt-3">{paperDrafts.map(p=><div key={p.id} className="rounded-lg border p-3 text-sm"><b>{p.title}</b><span className="block text-xs text-muted-foreground">{p.className} · {p.subject} · {p.totalMarks} marks · {p.status}</span>{p.status === 'draft' && p.createdBy === uid && <Button size="sm" variant="outline" className="mt-2 mr-2" disabled={busy} onClick={()=>void updatePaperStatus(p,'submit')}>Submit for moderation</Button>}{p.status === 'submitted' && ['principal','admin','executive','assistant_director'].includes(role) && p.createdBy !== uid && <Button size="sm" className="mt-2 mr-2" disabled={busy} onClick={()=>void updatePaperStatus(p,'approve')}>Approve paper</Button>}<Button size="sm" variant="outline" className="mt-2" disabled={p.status !== 'approved'} onClick={()=>{const w=window.open('','_blank');if(w){w.document.write('<html><body style="font-family:Arial;padding:32px"><h2>'+String(p.title).replace(/</g,'&lt;')+'</h2><p>'+String(p.instructions||'').replace(/</g,'&lt;')+'</p>'+(p.questions||[]).map((q:any)=>'<p><b>'+q.number+'. ('+q.marks+' marks)</b> '+String(q.question).replace(/</g,'&lt;')+'</p>').join('')+'</body></html>');w.document.close();w.print();}}}>Print question paper</Button></div>)}</div></CardContent></Card>
         </div>
       </TabsContent>
       <TabsContent value="admit" className="space-y-4">
