@@ -62,50 +62,20 @@ export function matchEntryToBudgetHead(
 
   const candidateStrings = [entryLedger, entryNarration, ...extraFields].filter(Boolean);
 
-  // 1. Direct match with any candidate string
-  for (const text of candidateStrings) {
-    const normText = normalizeName(text);
-    if (!normText) continue;
-    if (normText === normHead || normText.includes(normHead) || normHead.includes(normText)) {
-      return true;
-    }
-  }
-
-  // 2. Check saved budget mappings
-  for (const text of candidateStrings) {
+  // Only exact identities or explicitly saved budget mappings can affect
+  // financial utilisation. Narration/substring/token matches are not proof.
+  const ledger = normalizeName(entryLedger);
+  if (ledger && ledger === normHead) return true;
+  for (const text of [entryLedger, ...extraFields].filter(Boolean)) {
     const resolved = resolveTallyLedgerToBudgetHead(text, mappings);
-    if (resolved) {
-      if (budgetHeadId && (resolved.budgetHeadId === budgetHeadId || resolved.headCode === budgetHeadId)) {
-        return true;
-      }
-      const normResolvedCoa = normalizeName(resolved.coaName);
-      if (normResolvedCoa && (normResolvedCoa === normHead || normResolvedCoa.includes(normHead) || normHead.includes(normResolvedCoa))) {
-        return true;
-      }
+    if (!resolved) continue;
+    if (budgetHeadId) {
+      if (resolved.budgetHeadId === budgetHeadId || resolved.headCode === budgetHeadId) return true;
+      continue;
     }
+    if (normalizeName(resolved.coaName) === normHead) return true;
   }
-
-  // 3. Significant Token Matching:
-  // e.g., "Diesel / Fuel Expenses" -> matches "Fuel" or "Diesel"
-  // "Printing & Stationery" -> matches "Stationery" or "Printing"
-  const ignoredTokens = new Set(['account', 'acc', 'a/c', 'expense', 'expenses', 'exp', 'charges', 'cost', 'fee', 'fund', 'general', 'direct', 'indirect', 'misc', 'miscellaneous']);
-  const headTokens = budgetHeadName
-    .toLowerCase()
-    .split(/[\s&/,\-_()]+/)
-    .map(t => t.trim())
-    .filter(t => t.length >= 3 && !ignoredTokens.has(t));
-
-  if (headTokens.length > 0) {
-    for (const text of candidateStrings) {
-      const lower = text.toLowerCase();
-      // If any distinctive token (length >= 4) matches exactly as word or substring
-      for (const token of headTokens) {
-        if (token.length >= 4 && lower.includes(token)) {
-          return true;
-        }
-      }
-    }
-  }
+  // Narration remains available for manual review, never automatic allocation.
 
   return false;
 }

@@ -407,6 +407,13 @@ export function proposePartiesFromTallyLedgers(
   const sameKind = (existingParties || []).filter(party => party.type === kind);
   let nextBudgetHeadSrNo = nextSrNo(sameKind);
   const byName = new Map(sameKind.map(party => [normalizeLedgerName(party.name), party]));
+  // Beneficiary names may already exist under a different ERP party type.
+  // Never create a second identity for the same PAN/GSTIN/name without review.
+  const allByName = new Map((existingParties || []).map(party => [normalizeLedgerName(party.name), party]));
+  const allByGstin = new Map((existingParties || []).filter(party => party.gstin)
+    .map(party => [String(party.gstin).toUpperCase(), party]));
+  const allByPan = new Map((existingParties || []).filter(party => party.pan)
+    .map(party => [String(party.pan).toUpperCase(), party]));
   const byGstin = new Map(
     sameKind.filter(party => party.gstin).map(party => [String(party.gstin).toUpperCase(), party])
   );
@@ -418,7 +425,10 @@ export function proposePartiesFromTallyLedgers(
     const duplicate =
       byName.get(nameKey) ||
       (ledger.gstin ? byGstin.get(String(ledger.gstin).toUpperCase()) : undefined) ||
-      (ledger.pan ? byPan.get(String(ledger.pan).toUpperCase()) : undefined);
+      (ledger.pan ? byPan.get(String(ledger.pan).toUpperCase()) : undefined) ||
+      allByName.get(nameKey) ||
+      (ledger.gstin ? allByGstin.get(String(ledger.gstin).toUpperCase()) : undefined) ||
+      (ledger.pan ? allByPan.get(String(ledger.pan).toUpperCase()) : undefined);
 
     const issues: string[] = [];
     if (seen.has(nameKey)) issues.push('Repeated ledger name in this import.');

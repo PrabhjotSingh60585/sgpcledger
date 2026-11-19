@@ -65,6 +65,7 @@ export function getAutomaticTallyErpMatches(transactions: FinancialTransaction[]
   );
   const erpRows = transactions.filter(t => t.source !== 'day_book');
   const usedErpIds = new Set<string>();
+  const usedTallyIds = new Set<string>();
   const matches: Array<{ tallyTransactionId: string; erpTransactionId: string }> = [];
 
   for (const tally of tallyRows) {
@@ -81,7 +82,16 @@ export function getAutomaticTallyErpMatches(transactions: FinancialTransaction[]
     });
 
     // Ambiguous identical references are left for manual reconciliation.
-    if (candidates.length === 1) {
+    if (candidates.length === 1 && !usedTallyIds.has(tally.id)) {
+      // Also reject a many-to-one ambiguity: another Tally row must not
+      // silently suppress the same ERP transaction.
+      const otherTallyRows = tallyRows.filter(other => other.id !== tally.id &&
+        other.branchId === tally.branchId && other.date === tally.date &&
+        other.type === tally.type && Math.abs(Number(other.amount) - Number(tally.amount)) <= 0.01 &&
+        [other.referenceNo, other.voucherNumber].map(normalizedReference)
+          .some(ref => ref && tallyRefs.has(ref)));
+      if (otherTallyRows.length) continue;
+      usedTallyIds.add(tally.id);
       usedErpIds.add(candidates[0].id);
       matches.push({ tallyTransactionId: tally.id, erpTransactionId: candidates[0].id });
     }
@@ -104,6 +114,9 @@ export function getActiveTallyErpMappings(
     if (!tally || !erp || tally.source !== 'day_book' || tally.accountingSource !== 'TALLY' ||
         erp.source === 'day_book' || tally.branchId !== erp.branchId ||
         tally.branchId !== mapping.branchId || tally.type !== erp.type ||
+        tally.date !== erp.date ||
+        !Number.isFinite(Number(tally.amount)) || !Number.isFinite(Number(erp.amount)) ||
+        Math.abs(Number(tally.amount) - Number(erp.amount)) > 0.01 ||
         usedTallyIds.has(tally.id) || usedErpIds.has(erp.id)) return false;
     usedTallyIds.add(tally.id);
     usedErpIds.add(erp.id);
