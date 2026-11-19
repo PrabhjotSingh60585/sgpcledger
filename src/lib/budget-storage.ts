@@ -252,6 +252,23 @@ export async function saveBudgetDocument(budget: BudgetDocument): Promise<Budget
   updated.proposedTotal = proposedTotal;
   updated.approvedTotal = approvedTotal;
 
+  // Approved-budget voiding is an authoritative financial-control operation.
+  // Never report success from a local cache/outbox if the central write failed.
+  // Keep local and remote state unchanged on failure so another branch cannot
+  // continue using an incorrect budget while this browser shows it as voided.
+  if (updated.status === 'VOIDED') {
+    if (!firestore) {
+      throw new Error('Cannot void an approved budget without a live Firestore connection.');
+    }
+    await setDoc(doc(firestore, 'budget_documents', updated.id), updated, { merge: true });
+    const current = getLocalBudgets();
+    const index = current.findIndex(b => b.id === updated.id);
+    if (index >= 0) current[index] = updated;
+    else current.unshift(updated);
+    saveLocalBudgets(current);
+    return updated;
+  }
+
   // Local storage update
   const current = getLocalBudgets();
   const existingIdx = current.findIndex(b => b.id === updated.id);
