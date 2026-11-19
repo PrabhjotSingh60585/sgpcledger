@@ -44,7 +44,12 @@ async function getAcademicRecordsContext(request: Request): Promise<AdminRequest
     const decoded = await adminAuth.verifyIdToken(token);
     const snapshot = await db.collection('users').doc(decoded.uid).get();
     const profile = snapshot.data() as AdminRequestContext['profile'] | undefined;
-    if (!profile || String(profile.role || '').toLowerCase() !== 'principal') return null;
+    const roleLower = String(profile?.role || '').toLowerCase().replace(/[\s-]+/g, '_');
+    const isPrincipal = roleLower === 'principal';
+    const isBranchRole = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(roleLower);
+    const hasTimetableDuty = profile?.assignedDuties?.canManageTimetable === true;
+
+    if (!profile || (!isPrincipal && !isBranchRole && !hasTimetableDuty)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted' || !profile.branchId) return null;
     if (profile.twoFactorEnabled) {
       const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
@@ -76,8 +81,9 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const moduleName = searchParams.get('module'); // 'timetable' | 'diary' | 'id_cards' | 'bus_pass' | 'certificates'
     const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
-    if (authContext.profile.role === 'principal' && !principalModules.has(moduleName || '')) {
-      return NextResponse.json({ success: false, error: 'Principals can manage timetable records for their own branch only.' }, { status: 403 });
+    const isPrincipalOrStaff = authContext.profile.role === 'principal' || authContext.profile.assignedDuties?.canManageTimetable === true;
+    if (isPrincipalOrStaff && !principalModules.has(moduleName || '')) {
+      return NextResponse.json({ success: false, error: 'Staff can manage timetable records for their own branch only.' }, { status: 403 });
     }
     const requestedBranchId = searchParams.get('branchId');
     const branchId = authContext.isBranch
@@ -135,8 +141,9 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { module: moduleName, action = 'save', recordId, recordData } = body;
     const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
-    if (authContext.profile.role === 'principal' && !principalModules.has(moduleName)) {
-      return NextResponse.json({ success: false, error: 'Principals can manage timetable records for their own branch only.' }, { status: 403 });
+    const isPrincipalOrStaff = authContext.profile.role === 'principal' || authContext.profile.assignedDuties?.canManageTimetable === true;
+    if (isPrincipalOrStaff && !principalModules.has(moduleName)) {
+      return NextResponse.json({ success: false, error: 'Staff can manage timetable records for their own branch only.' }, { status: 403 });
     }
 
     const targetCollection = ACADEMIC_COLLECTION_MAP[moduleName];
