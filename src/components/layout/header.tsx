@@ -114,7 +114,9 @@ export function Header() {
         merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
 
         (safeNonAdminUsers || []).forEach(account => {
-            const id = String(account.uid || account.id || account.branchId || '').trim();
+            const role = String(account.role || '').toLowerCase();
+            if (!['branch', 'branch_manager', 'principal'].includes(role)) return;
+            const id = String(account.branchId || account.uid || account.id || '').trim();
             if (!id) return;
             merged.set(id, account.displayName || account.name || account.email || id);
         });
