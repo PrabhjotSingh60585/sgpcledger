@@ -1719,11 +1719,718 @@ const BASE_REPORTS: ReportDefinition[] = [
   },
 ];
 
+// Additional editable report layouts. These definitions do not create or alter
+// accounting data, salary calculations, or operational report exporters.
+const EXTENDED_REPORTS: ReportDefinition[] = [
+  {
+    "id": "accounting_tally_group_summary",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Group Summary",
+    "category": "Financial Statements",
+    "description": "Ledger group, opening, debit, credit and closing balance totals",
+    "fields": [
+      {
+        "id": "group",
+        "label": "Ledger Group",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "openingDr",
+        "label": "Opening Dr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "openingCr",
+        "label": "Opening Cr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "debit",
+        "label": "Debit",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "credit",
+        "label": "Credit",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "closingDr",
+        "label": "Closing Dr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "closingCr",
+        "label": "Closing Cr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_ledger_balances",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Ledger Balances",
+    "category": "Financial Statements",
+    "description": "Account-wise Tally-style opening and closing balances",
+    "fields": [
+      {
+        "id": "code",
+        "label": "Code",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "ledger",
+        "label": "Ledger Name",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "group",
+        "label": "Group",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "openingDr",
+        "label": "Opening Dr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "openingCr",
+        "label": "Opening Cr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "periodDr",
+        "label": "Period Dr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "periodCr",
+        "label": "Period Cr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "closingDr",
+        "label": "Closing Dr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "closingCr",
+        "label": "Closing Cr",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_profit_loss",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Profit and Loss",
+    "category": "Financial Statements",
+    "description": "Income and expenditure with period surplus or deficit",
+    "fields": [
+      {
+        "id": "group",
+        "label": "Group",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "ledger",
+        "label": "Ledger",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "income",
+        "label": "Income",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "expense",
+        "label": "Expense",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "net",
+        "label": "Surplus / Deficit",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_voucher_register",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Voucher Register",
+    "category": "Core Ledger",
+    "description": "Imported Tally voucher register with audit identity",
+    "fields": [
+      {
+        "id": "date",
+        "label": "Date",
+        "type": "date",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "voucherNumber",
+        "label": "Voucher Number",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "voucherType",
+        "label": "Voucher Type",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "ledger",
+        "label": "Ledger",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "narration",
+        "label": "Narration",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "debit",
+        "label": "Debit",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "credit",
+        "label": "Credit",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "status",
+        "label": "Reconciliation Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_opening_reconciliation",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Opening Balance Reconciliation",
+    "category": "Audit Report",
+    "description": "Opening balance differences between source Tally and mapped ERP accounts",
+    "fields": [
+      {
+        "id": "ledger",
+        "label": "Tally Ledger",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "erpAccount",
+        "label": "ERP Account",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "tallyOpening",
+        "label": "Tally Opening",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "erpOpening",
+        "label": "ERP Opening",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "variance",
+        "label": "Difference",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "status",
+        "label": "Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_closing_reconciliation",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Closing Balance Reconciliation",
+    "category": "Audit Report",
+    "description": "Closing balance differences between source Tally and ERP statements",
+    "fields": [
+      {
+        "id": "ledger",
+        "label": "Tally Ledger",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "erpAccount",
+        "label": "ERP Account",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "tallyClosing",
+        "label": "Tally Closing",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "erpClosing",
+        "label": "ERP Closing",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "variance",
+        "label": "Difference",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "status",
+        "label": "Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "accounting_tally_mapping_exceptions",
+    "moduleId": "accounting",
+    "moduleName": "Accounting",
+    "modulePunjabi": "ਲੇਖਾ-ਜੋਖਾ",
+    "title": "Tally Mapping Exceptions",
+    "category": "Audit Report",
+    "description": "Unmapped, conflicting and pending-review account identities",
+    "fields": [
+      {
+        "id": "ledger",
+        "label": "Tally Ledger",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "group",
+        "label": "Tally Group",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "erpAccount",
+        "label": "Proposed ERP Account",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "confidence",
+        "label": "Match Confidence",
+        "type": "percentage",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "status",
+        "label": "Approval Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "reason",
+        "label": "Exception Reason",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "salary_existing_bill_layout",
+    "moduleId": "salary_payroll",
+    "moduleName": "Salary & Payroll",
+    "modulePunjabi": "ਤਨਖਾਹ",
+    "title": "Salary Bill — Existing Approved Format",
+    "category": "Salary & Payroll",
+    "description": "Customize the presentation of the existing salary bill without changing salary calculations or approvals",
+    "fields": [
+      {
+        "id": "employeeId",
+        "label": "Employee ID",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "employeeName",
+        "label": "Employee Name",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "basic",
+        "label": "Basic Pay",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "allowances",
+        "label": "Allowances",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "deductions",
+        "label": "Deductions",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "netSalary",
+        "label": "Net Salary",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "status",
+        "label": "Approval Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  },
+  {
+    "id": "salary_existing_advance_summary",
+    "moduleId": "salary_payroll",
+    "moduleName": "Salary & Payroll",
+    "modulePunjabi": "ਤਨਖਾਹ",
+    "title": "Advance Summary — Existing Approved Format",
+    "category": "Salary & Payroll",
+    "description": "Customize the existing advance summary layout without changing beneficiary balances or approvals",
+    "fields": [
+      {
+        "id": "beneficiary",
+        "label": "Beneficiary",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "advanceType",
+        "label": "Advance / Loan Type",
+        "type": "text",
+        "defaultVisible": true,
+        "defaultWidth": 22,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      },
+      {
+        "id": "opening",
+        "label": "Opening",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "issued",
+        "label": "Issued",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "recovered",
+        "label": "Recovered",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "closing",
+        "label": "Closing",
+        "type": "currency",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "right",
+        "isSummarizable": true
+      },
+      {
+        "id": "status",
+        "label": "Approval Status",
+        "type": "badge",
+        "defaultVisible": true,
+        "defaultWidth": 16,
+        "defaultAlign": "left",
+        "isSummarizable": false
+      }
+    ],
+    "supportedFormats": [
+      "excel",
+      "pdf"
+    ],
+    "sampleData": [],
+    "notes": "Presentation template only. The original report's approved calculations and workflow remain authoritative."
+  }
+];
+
 // Dynamic In-Memory Registry (auto-extensible)
-export const REPORT_REGISTRY: ReportDefinition[] = BASE_REPORTS;
+export const REPORT_REGISTRY: ReportDefinition[] = [...BASE_REPORTS, ...EXTENDED_REPORTS];
 
 const dynamicRegistry = new Map<string, ReportDefinition>(
-  BASE_REPORTS.map((r) => [r.id, r])
+  REPORT_REGISTRY.map((r) => [r.id, r])
 );
 
 export function getAllReportModules(): ReportModuleInfo[] {
@@ -1878,7 +2585,7 @@ export function createDefaultTemplateForReport(
 export function findReportDefinitionByTitle(title: string): ReportDefinition | undefined {
   if (!title) return undefined;
   const clean = title.trim().toLowerCase();
-  return BASE_REPORTS.find(
+  return REPORT_REGISTRY.find(
     (r: ReportDefinition) =>
       r.title.toLowerCase() === clean ||
       clean.includes(r.title.toLowerCase()) ||
@@ -1891,6 +2598,6 @@ export function findReportDefinitionByTitle(title: string): ReportDefinition | u
  * Get all available report definitions
  */
 export function getAllReportDefinitions(): ReportDefinition[] {
-  return BASE_REPORTS;
+  return REPORT_REGISTRY;
 }
 
