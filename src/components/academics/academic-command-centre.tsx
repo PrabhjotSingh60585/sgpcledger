@@ -38,6 +38,7 @@ import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { AcademicPromotionsCredentialsView } from './academic-promotions-credentials-view';
+import { AcademicPerformanceDashboard } from './academic-performance-dashboard';
 import { buildAbsentStaffIds, getHolidayForDate } from '@/lib/attendance-academic-bridge';
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog, AcademicSubject } from '@/lib/types';
 
@@ -164,6 +165,7 @@ export function AcademicCommandCentre() {
               { value: 'classes', label: 'Classes & Sections', icon: Layers, color: 'blue' },
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
+              { value: 'performance', label: 'Performance & Learning Gaps', icon: BarChart3, color: 'indigo' },
             ].map(tab => (
               <TabsTrigger
                 key={tab.value}
@@ -343,6 +345,8 @@ export function AcademicCommandCentre() {
             </Card>
           </div>
         </TabsContent>
+
+        <TabsContent value="performance" className="space-y-6 m-0"><AcademicPerformanceDashboard branchId={selectedBranchId} /></TabsContent>
 
         {/* 2. STUDENTS & ADMISSIONS TAB */}
         <TabsContent value="students" className="space-y-6 m-0">
