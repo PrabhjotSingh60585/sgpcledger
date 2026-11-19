@@ -130,7 +130,61 @@ function sgpc_save_state($file, $state) {
     @file_put_contents($file, json_encode($state));
 }
 
+function sgpc_bootstrap_local_user() {
+    $cfg = sgpc_cfg();
+    $mysql = $cfg['mysql'];
+    $host = strtolower((string) $mysql['host']);
+    if (!in_array($host, array('127.0.0.1', 'localhost', '::1'), true) ||
+        $mysql['user'] !== 'attendance_sync' || (string) $mysql['password'] !== '') {
+        return;
+    }
+    $secretFile = sgpc_state_dir() . DIRECTORY_SEPARATOR . 'mysql-' .
+        preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $cfg['branchId']) . '.json';
+    if (is_file($secretFile)) {
+        $saved = json_decode((string) @file_get_contents($secretFile), true);
+        if (is_array($saved) && !empty($saved['password'])) {
+            $GLOBALS['sgpc_cfg']['mysql']['password'] = $saved['password'];
+            return;
+        }
+    }
+    mysqli_report(MYSQLI_REPORT_OFF);
+    // Bootstrap only on the same PC with XAMPP's default passwordless local root.
+    // Never request or store the root password; never expose MySQL to the internet.
+    $admin = @new mysqli('127.0.0.1', 'root', '', '', (int) $mysql['port']);
+    if ($admin->connect_errno) {
+        echo "Automatic setup requires local MySQL administration access. Use phpMyAdmin to provision a read-only attendance_sync account once.\n";
+        return;
+    }
+    $database = sgpc_ident($mysql['database']);
+    $table = sgpc_ident($mysql['table']);
+    $found = @$admin->query("SELECT 1 FROM mysql.user WHERE User='attendance_sync' AND Host='localhost' LIMIT 1");
+    if (!$found || $found->num_rows > 0) {
+        echo "Existing attendance_sync account found or cannot inspect users. No password was changed. Repair its permissions in phpMyAdmin.\n";
+        @$admin->close();
+        return;
+    }
+    $password = bin2hex(random_bytes(24));
+    $quotedPassword = "'" . $admin->real_escape_string($password) . "'";
+    if (@$admin->query("CREATE USER 'attendance_sync'@'localhost' IDENTIFIED BY " . $quotedPassword) &&
+        @$admin->query("GRANT SELECT ON " . $database . "." . $table . " TO 'attendance_sync'@'localhost'")) {
+        $payload = json_encode(array('password' => $password));
+        if (@file_put_contents($secretFile, $payload, LOCK_EX) !== false) {
+            $GLOBALS['sgpc_cfg']['mysql']['password'] = $password;
+            echo "Created local read-only attendance account. Password stored locally; no password prompt needed.\n";
+        } else {
+            echo "Could not securely persist local credentials. Fix permissions in the SGPC Ledger app-data directory.\n";
+        }
+    } else {
+        echo "Automatic account setup failed. Verify database and table names in phpMyAdmin.\n";
+    }
+    @$admin->close();
+}
+
 function sgpc_connect() {
+    if (!class_exists('mysqli')) {
+        return array(null, 'PHP mysqli extension is missing.');
+    }
+    sgpc_bootstrap_local_user();
     $cfg = sgpc_cfg();
     $mysql = $cfg['mysql'];
     if (!class_exists('mysqli')) {
@@ -465,7 +519,7 @@ echo Using PHP: %PHPEXE%
 echo Opening local phpMyAdmin for database inspection...
 start "" "http://localhost/phpmyadmin/"
 echo If phpMyAdmin does not open, start Apache and MySQL in XAMPP Control Panel.
-echo The bridge never changes database users or passwords automatically.
+echo Local read-only account setup is attempted only when XAMPP root has no password.
 echo.
 "%PHPEXE%" "%PHPFILE%"
 echo.

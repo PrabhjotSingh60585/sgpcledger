@@ -147,13 +147,13 @@ export function UnifiedBiometricSetupHub({
 
   // Navigation / active section on the single setup page (Method 1: Offline Upload as default)
   const [activeMethod, setActiveMethod] = useState<string>('usb');
-  // Two top-level modes: offline (files / LAN) and online (ADMS, Server API, SQL).
+  // Two top-level modes: offline (files / LAN) and online (Server API, SQL).
   const [setupMode, setSetupMode] = useState<'offline' | 'online'>('offline');
 
   const handleModeChange = (mode: 'offline' | 'online') => {
     setSetupMode(mode);
-    const isOnlineMethod = activeMethod === 'adms' || activeMethod === 'server' || activeMethod === 'sql';
-    if (mode === 'online' && !isOnlineMethod) setActiveMethod('adms');
+    const isOnlineMethod = activeMethod === 'server' || activeMethod === 'sql';
+    if (mode === 'online' && !isOnlineMethod) setActiveMethod('sql');
     if (mode === 'offline' && isOnlineMethod) setActiveMethod('usb');
   };
 
@@ -1428,7 +1428,7 @@ if __name__ == "__main__":
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['1', 'Select branch', 'Confirm the branch scope above before making changes.'],
-              ['2', 'Choose connection', 'Start with Offline Upload, then ADMS, SQL Database Sync, or Direct LAN as needed.'],
+              ['2', 'Choose connection', 'Start with Offline Upload, then SQL Database Sync, Server API, or Direct LAN as needed.'],
               ['3', 'Authorize & test', 'Register the exact terminal serial number, then test the connection before syncing.'],
               ['4', 'Pull & verify', 'Run a date-limited pull and confirm mapped staff and punch times in Live Logs.'],
             ].map(([step, title, description]) => (
@@ -1559,7 +1559,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
               <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                Punches arrive on their own. Choose one of three online sources: ADMS cloud push, Server API or SQL database.
+                Punches arrive on their own. Choose one of three online sources: Server API or SQL database.
               </p>
             </button>
           </div>
@@ -1594,38 +1594,6 @@ if __name__ == "__main__":
             <div className="text-[11px] font-black uppercase text-white">Offline Upload</div>
             <div className="text-[10px] text-slate-300 font-bold">EASIEST · USB / Excel / PDF</div>
             <div className="text-[10px] text-slate-400 font-mono">.dat, .xlsx, .pdf, .txt</div>
-          </button>
-
-          {/* Method 2: ADMS Cloud Push */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('adms')}
-            className={`${setupMode === 'online' ? '' : 'hidden'} order-2 text-left p-3.5 rounded-2xl border transition-all ${
-              activeMethod === 'adms'
-                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-indigo-900/60 text-indigo-300">
-                <Radio className="h-4 w-4" />
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
-                <Badge
-                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                    devices.length > 0
-                      ? 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Connected'}
-                </Badge>
-              </div>
-            </div>
-            <div className="text-[11px] font-black uppercase text-white">ADMS Cloud Push</div>
-            <div className="text-[10px] text-indigo-300 font-bold">AUTOMATIC · device push</div>
-            <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
           </button>
 
           {/* Method 3: Local SQL Database */}
@@ -1788,7 +1756,7 @@ if __name__ == "__main__":
                       <rect x="54" y="8" width="72" height="89" rx="9" fill="#312e81"/><rect x="62" y="17" width="56" height="13" rx="3" fill="#c7d2fe"/><rect x="62" y="38" width="56" height="9" rx="3" fill="#818cf8"/><rect x="62" y="54" width="56" height="9" rx="3" fill="#a5b4fc"/><rect x="62" y="70" width="56" height="9" rx="3" fill="#c7d2fe"/><circle cx="90" cy="87" r="3" fill="#34d399"/>
                     </svg>
                     <p className="mt-2 text-xs font-black text-slate-800">Integration source</p>
-                    <p className="text-[10px] text-slate-500">ADMS, local sync, USB or API</p>
+                    <p className="text-[10px] text-slate-500">Local SQL sync, USB or API</p>
                   </div>
                   <div className="hidden text-emerald-600 md:block"><svg viewBox="0 0 40 24" className="h-6 w-10"><path d="M2 12h32m-8-8 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
@@ -1813,14 +1781,6 @@ if __name__ == "__main__":
                     </svg>
                     <p className="text-[10px] text-slate-500">Example only: machine IDs must match the staff Biometric ID stored in SGPC Ledger.</p>
                   </div>
-                </div>
-
-                <div className="rounded-2xl border border-cyan-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-cyan-50 p-2"><Radio className="h-5 w-5 text-cyan-700"/></span><h3 className="font-black text-slate-900">Option 2 – ADMS Cloud Push</h3></div>
-                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
-                    <li>Register the terminal serial number and a clear device name in the ADMS panel.</li><li>Open the terminal's Communication / Cloud Server / ADMS settings.</li><li>Enter the server host, port and endpoint exactly as displayed by the deployed SGPC Ledger configuration.</li><li>Enable ADMS, save the terminal settings and reconnect the machine to the network.</li><li>Refresh Registered Cloud Terminals and confirm a recent heartbeat before relying on automatic pushes.</li>
-                  </ol>
-                  <div className="mt-4 rounded-xl bg-cyan-50 p-3 text-xs text-cyan-950"><b>Network note:</b> use the exact host, port and path shown in this hub. Do not assume port 80/443 or a device protocol path unless the deployed server and model documentation confirm it. Never expose the machine's admin port directly to the public internet.</div>
                 </div>
 
                 <div className="rounded-2xl border border-violet-200 p-5">
@@ -1874,317 +1834,6 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
-        {/* Option 2: ADMS Cloud Protocol */}
-        <TabsContent value="adms" className="space-y-6 mt-0">
-          <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="p-2 rounded-xl bg-cyan-100 text-cyan-800">
-                      <Radio className="h-5 w-5" />
-                    </span>
-                    <CardTitle className="text-lg font-black text-slate-900">
-                      Option 2: ADMS Cloud Push Protocol (ZKTeco / eSSL / Realtime)
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-xs text-slate-500">
-                    Direct machine-to-cloud wire push via standard port 80/443. Machines push punches automatically upon scan.
-                  </CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => handleUniversalPull('adms')}
-                    disabled={isPulling}
-                    variant="outline"
-                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-cyan-200 text-cyan-800 hover:bg-cyan-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Pull ADMS Punches
-                  </Button>
-                  <Button
-                    onClick={loadDevices}
-                    disabled={isLoadingDevices}
-                    variant="outline"
-                    className="h-9 rounded-xl text-xs font-bold gap-1.5"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${isLoadingDevices ? 'animate-spin' : ''}`} /> Refresh Terminals
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-6 space-y-6">
-              {/* Machine Configuration Instructions Box */}
-              <div className="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-5 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-900">
-                  <Info className="h-4 w-4 text-cyan-600" />
-                  Terminal Screen Setup Instructions (ZKTeco / eSSL Menu &gt; Comm &gt; Cloud Server / ADMS):
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Server Host / IP</div>
-                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">{admsServerHost}</div>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Server Port</div>
-                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">80 (or 443 HTTPS)</div>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Server URL / Path</div>
-                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">/iclock/cdata</div>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Push Protocol</div>
-                    <div className="font-mono font-black text-emerald-700 text-sm mt-0.5">Realtime Push (1)</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Add New Terminal Bar */}
-              <div className="flex flex-col sm:flex-row items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <div className="flex-1 w-full sm:w-auto">
-                  <Label className="text-[10px] font-bold uppercase text-slate-500">Device Serial Number (from sticker / system info)</Label>
-                  <Input
-                    placeholder="e.g. CJ9T220860012"
-                    value={newDeviceSn}
-                    onChange={(e) => setNewDeviceSn(e.target.value)}
-                    className="h-9 mt-1 text-xs font-mono uppercase bg-white"
-                  />
-                </div>
-                <div className="flex-1 w-full sm:w-auto">
-                  <Label className="text-[10px] font-bold uppercase text-slate-500">Device Friendly Name</Label>
-                  <Input
-                    placeholder="e.g. Main Gate Terminal"
-                    value={newDeviceName}
-                    onChange={(e) => setNewDeviceName(e.target.value)}
-                    className="h-9 mt-1 text-xs bg-white"
-                  />
-                </div>
-                <Button
-                  onClick={handleAddDevice}
-                  disabled={isAddingDevice || !newDeviceSn.trim()}
-                  className="w-full sm:w-auto h-9 mt-auto font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white rounded-xl gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Authorize Terminal
-                </Button>
-              </div>
-
-              {/* Registered Devices Table */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
-                  Registered Cloud Terminals ({devices.length})
-                </h3>
-                {devices.length === 0 ? (
-                  <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                    <Radio className="h-8 w-8 text-slate-400 mx-auto mb-2 animate-pulse" />
-                    <p className="text-xs font-bold text-slate-600">No Terminals Registered Yet</p>
-                    <p className="text-[11px] text-slate-400 mt-1 max-w-sm mx-auto">
-                      Configure your machine with the server settings above, or enter the serial number above to pre-authorize it.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="border rounded-2xl overflow-hidden bg-white">
-                    <Table>
-                      <TableHeader className="bg-slate-50">
-                        <TableRow>
-                          <TableHead className="text-[10px] font-black uppercase">Device</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase">Serial Number</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase">IP Address</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase">Status</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase">Last Heartbeat</TableHead>
-                          <TableHead className="text-[10px] font-black uppercase text-right">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {devices.map((d) => (
-                          <TableRow key={d.serialNumber}>
-                            <TableCell className="font-bold text-xs text-slate-900">{d.name}</TableCell>
-                            <TableCell className="font-mono text-xs font-bold text-cyan-800">{d.serialNumber}</TableCell>
-                            <TableCell className="font-mono text-xs text-slate-500">{d.ipAddress || 'Dynamic IP'}</TableCell>
-                            <TableCell>
-                              <Badge
-                                className={`text-[9px] font-bold uppercase tracking-wider ${
-                                  d.status === 'online'
-                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                                    : 'bg-slate-100 text-slate-600 border-slate-200'
-                                }`}
-                              >
-                                {d.status === 'online' ? 'Online' : 'Offline'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-500">
-                              {d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : 'Pending connection'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleSyncTime(d.serialNumber)}
-                                  disabled={deviceActionLoading === d.serialNumber}
-                                  className="h-7 px-2 text-[10px] rounded-lg gap-1"
-                                >
-                                  <Clock className="h-3 w-3" /> Sync Time
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleSimulatePunch(d.serialNumber)}
-                                  disabled={deviceActionLoading === d.serialNumber}
-                                  className="h-7 px-2 text-[10px] rounded-lg gap-1 border-cyan-200 text-cyan-800 hover:bg-cyan-50"
-                                >
-                                  <Play className="h-3 w-3" /> Test Punch
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant={d.allowlisted ? 'ghost' : 'outline'}
-                                  onClick={() => handleToggleAllowlist(d)}
-                                  className={`h-7 px-2 text-[10px] rounded-lg ${
-                                    d.allowlisted ? 'text-amber-700 hover:bg-amber-50' : 'text-emerald-700 hover:bg-emerald-50'
-                                  }`}
-                                >
-                                  {d.allowlisted ? 'Pause' : 'Authorize'}
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Option 4: Direct LAN Socket (Port 4370) */}
-        {directLanPullAvailable && <TabsContent value="lan" className="space-y-6 mt-0">
-          <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="p-2 rounded-xl bg-blue-100 text-blue-800">
-                      <Wifi className="h-5 w-5" />
-                    </span>
-                    <CardTitle className="text-lg font-black text-slate-900">
-                      Option 4: Direct LAN Socket (TCP/IP Port 4370)
-                    </CardTitle>
-                  </div>
-                  <CardDescription className="text-xs text-slate-500">
-                    Connect directly to local network biometric machines without intermediary software.
-                  </CardDescription>
-                </div>
-                <Badge
-                  className={`text-[10px] font-bold uppercase tracking-wider ${
-                    lanStatus === 'online'
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                      : lanStatus === 'offline'
-                      ? 'bg-rose-100 text-rose-800 border-rose-200'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  {lanStatus === 'online' ? 'Socket Active' : lanStatus === 'offline' ? 'Offline' : 'Ready to Test'}
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-6 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <Label className="text-xs font-bold text-slate-700 uppercase">Machine IP Address (Local LAN)</Label>
-                  <Input
-                    placeholder="192.168.1.201"
-                    value={lanIp}
-                    onChange={(e) => setLanIp(e.target.value)}
-                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Default ZKTeco IP is usually 192.168.1.201</p>
-                </div>
-                <div>
-                  <Label className="text-xs font-bold text-slate-700 uppercase">TCP Port</Label>
-                  <Input
-                    placeholder="4370"
-                    value={lanPort}
-                    onChange={(e) => setLanPort(e.target.value)}
-                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Standard port 4370 for ZKTeco and compatible hardware</p>
-                </div>
-                <div>
-                  <Label className="text-xs font-bold text-slate-700 uppercase">Timeout (ms)</Label>
-                  <Input
-                    placeholder="5000"
-                    value={lanTimeout}
-                    onChange={(e) => setLanTimeout(e.target.value)}
-                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Connection socket timeout in milliseconds</p>
-                </div>
-              </div>
-
-              {/* Status & Feedback */}
-              {lanMessage && (
-                <div
-                  className={`p-4 rounded-2xl border text-xs flex items-center gap-2 ${
-                    lanStatus === 'online'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-amber-50 border-amber-200 text-amber-800'
-                  }`}
-                >
-                  {lanStatus === 'online' ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  ) : (
-                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                  )}
-                  <span>{lanMessage}</span>
-                </div>
-              )}
-
-              {/* Note on Cloud vs Local */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-2">
-                <div className="font-bold text-slate-800 flex items-center gap-2">
-                  <Info className="h-4 w-4 text-cyan-600" /> Note on Cloud Hosted Deployments:
-                </div>
-                <p>
-                  If this app is deployed on cloud (Vercel / Firebase), private LAN IPs (such as 192.168.x.x) cannot be reached directly from the cloud.
-                  In that scenario, use <strong>Option 2 (ADMS Cloud Push)</strong> or download the <strong>Plug &amp; Play Installer</strong> from Option 3 and double-click it once on the attendance computer.
-                  Neither requires public static IP or router port forwarding.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3 pt-2">
-                <Button
-                  onClick={handleTestLanSocket}
-                  disabled={lanStatus === 'testing' || !lanIp.trim()}
-                  className="h-10 font-bold text-xs bg-blue-700 hover:bg-blue-800 text-white rounded-xl gap-2 px-5"
-                >
-                  <Play className={`h-3.5 w-3.5 ${lanStatus === 'testing' ? 'animate-spin' : ''}`} />
-                  {lanStatus === 'testing' ? 'Testing Socket...' : 'Test LAN Socket Connection'}
-                </Button>
-                <Button
-                  onClick={handleSaveLanConfig}
-                  disabled={isSavingLan || !lanIp.trim()}
-                  variant="outline"
-                  className="h-10 font-bold text-xs rounded-xl gap-2"
-                >
-                  {isSavingLan ? 'Saving...' : 'Save Terminal Settings'}
-                </Button>
-                <Button
-                  onClick={() => handleUniversalPull('device')}
-                  disabled={isPulling}
-                  variant="outline"
-                  className="h-10 font-bold text-xs rounded-xl gap-2"
-                >
-                  <Download className="h-3.5 w-3.5" /> Pull LAN Machine Punches
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>}
-
-        {/* Option 3: Local SQL Database Connector */}
         <TabsContent value="sql" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">

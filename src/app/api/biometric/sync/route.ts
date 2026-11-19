@@ -60,6 +60,10 @@ export async function POST(req: Request) {
       if (!found) records = [body];
     }
 
+    if (records.length > 1000) {
+      return NextResponse.json({ success: false, error: 'Maximum 1000 punches per request. Send smaller batches.' }, { status: 413 });
+    }
+
     if (records.length === 0) {
       return NextResponse.json({ success: true, message: 'No records to process.', saved: 0, duplicates: 0 });
     }
@@ -241,7 +245,7 @@ export async function POST(req: Request) {
             },
           };
 
-          batch.set(docRef, logData);
+          if (!alreadyStored) batch.set(docRef, logData);
 
           if (/^\d{4}-\d{2}$/.test(monthKey)) {
             affectedPeriods.add(monthKey);
