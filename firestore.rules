@@ -1102,7 +1102,7 @@ service cloud.firestore {
         ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
     }
     match /examination_question_bank/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update, delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status != 'locked';
     }
@@ -1112,7 +1112,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /examination_question_papers/{id} {
-      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update: if canManageAcademicBranch(resource.data.branchId) &&
         resource.data.status == 'draft' && request.resource.data.status == 'draft' &&
