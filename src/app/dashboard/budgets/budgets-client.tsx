@@ -1043,7 +1043,7 @@ export function BudgetsClient() {
                   <p className="text-sm font-bold text-amber-950">Administrator: Review approved budget replacement</p>
                   <p className="text-xs text-amber-900">Enter the budget document ID from a pending request and your six-digit Google Authenticator passkey. The requester cannot approve their own request.</p>
                   <Input placeholder="Budget document ID" value={replacementBudgetId} onChange={event => setReplacementBudgetId(event.target.value)} />
-                  <Input type="password" inputMode="numeric" maxLength={6} placeholder="6-digit administrator passkey" value={replacementPasskey} onChange={event => setReplacementPasskey(event.target.value.replace(/\\D/g, ''))} />
+                  <Input type="password" inputMode="numeric" maxLength={6} placeholder="6-digit administrator passkey" value={replacementPasskey} onChange={event => setReplacementPasskey(event.target.value.replace(/\D/g, ''))} />
                   <div className="flex gap-2">
                     <Button disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('approve')}>Approve replacement</Button>
                     <Button variant="outline" disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('reject')}>Reject request</Button>
