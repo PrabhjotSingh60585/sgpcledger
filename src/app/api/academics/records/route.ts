@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import type { AdminRequestContext } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,16 +27,62 @@ const ACADEMIC_COLLECTION_MAP: Record<string, string> = {
   remedial_classes: 'academic_remedial_classes',
 };
 
+/** Principals can manage their own branch timetable, but are intentionally not
+ * elevated to the shared admin context used by unrelated sensitive APIs. */
+async function getAcademicRecordsContext(request: Request): Promise<AdminRequestContext | null> {
+  const standardContext = await getAdminRequestContext(request);
+  if (standardContext) return standardContext;
+
+  const authorization = request.headers.get('authorization');
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!token) return null;
+
+  try {
+    const adminAuth = getAdminAuth();
+    const db = getAdminDb();
+    if (!adminAuth || !db) return null;
+    const decoded = await adminAuth.verifyIdToken(token);
+    const snapshot = await db.collection('users').doc(decoded.uid).get();
+    const profile = snapshot.data() as AdminRequestContext['profile'] | undefined;
+    if (!profile || String(profile.role || '').toLowerCase() !== 'principal') return null;
+    if (profile.status === 'suspended' || profile.status === 'deleted' || !profile.branchId) return null;
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
+    }
+
+    return {
+      uid: decoded.uid,
+      profile,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isExecutive: false,
+      isBranch: true,
+      authEmail: decoded.email?.toLowerCase() || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   try {
-    const authContext = await getAdminRequestContext(request);
+    const authContext = await getAcademicRecordsContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const moduleName = searchParams.get('module'); // 'timetable' | 'diary' | 'id_cards' | 'bus_pass' | 'certificates'
-    const branchId = searchParams.get('branchId') || (authContext.isBranch ? authContext.profile.branchId : undefined);
+    const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
+    if (authContext.profile.role === 'principal' && !principalModules.has(moduleName || '')) {
+      return NextResponse.json({ success: false, error: 'Principals can manage timetable records for their own branch only.' }, { status: 403 });
+    }
+    const requestedBranchId = searchParams.get('branchId');
+    const branchId = authContext.isBranch
+      ? authContext.profile.branchId
+      : (requestedBranchId || undefined);
 
     if (!moduleName) {
       return NextResponse.json({ success: false, error: 'Module parameter is required' }, { status: 400 });
@@ -80,13 +127,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const authContext = await getAdminRequestContext(request);
+    const authContext = await getAcademicRecordsContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
 
     const body = await request.json();
     const { module: moduleName, action = 'save', recordId, recordData } = body;
+    const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
+    if (authContext.profile.role === 'principal' && !principalModules.has(moduleName)) {
+      return NextResponse.json({ success: false, error: 'Principals can manage timetable records for their own branch only.' }, { status: 403 });
+    }
 
     const targetCollection = ACADEMIC_COLLECTION_MAP[moduleName];
     if (!targetCollection) {
@@ -99,7 +150,9 @@ export async function POST(request: Request) {
     }
 
     const now = new Date().toISOString();
-    const targetBranch = recordData?.branchId || (authContext.isBranch ? authContext.profile.branchId : 'main_branch');
+    const targetBranch = authContext.isBranch
+      ? authContext.profile.branchId!
+      : (recordData?.branchId || 'main_branch');
 
     // 1. DELETE ACTION
     if (action === 'delete') {

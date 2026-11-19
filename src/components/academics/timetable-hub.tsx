@@ -143,14 +143,23 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [subReason, setSubReason] = React.useState('Teacher on Casual Leave (CL)');
 
   const getAuthToken = React.useCallback(async () => {
+    // Wait for Firebase to restore a real online session before falling back to
+    // the app context, which may contain a synthetic offline user.
+    try {
+      await (auth as any)?.authStateReady?.();
+    } catch {}
     const signedInUser = auth?.currentUser || currentUser;
     if (!signedInUser) {
       throw new Error('Your sign-in session is not ready. Refresh the page and sign in again before changing the timetable.');
     }
     try {
-      return await signedInUser.getIdToken(true);
+      const token = await signedInUser.getIdToken(true);
+      if (!token || token === 'offline-token') {
+        throw new Error('');
+      }
+      return token;
     } catch {
-      throw new Error('Could not refresh your sign-in session. Please sign in again before changing the timetable.');
+      throw new Error('Timetable changes need an online sign-in. Reconnect to the internet and sign in again, then retry.');
     }
   }, [auth, currentUser]);
 

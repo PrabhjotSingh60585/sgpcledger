@@ -646,8 +646,7 @@ export function CreatePurchaseOrderDialog({
                                                     <div className="p-2 border-b border-slate-100 dark:border-slate-800">
                                                         <button
                                                             type="button"
-                                                            onMouseDown={(e) => {
-                                                                e.preventDefault();
+                                                            onClick={() => {
                                                                 const val = search.trim();
                                                                 field.onChange(val);
                                                                 setIsManualBudget(true);
@@ -676,12 +675,7 @@ export function CreatePurchaseOrderDialog({
                                                                 onSelect={() => {
                                                                     field.onChange(b.id);
                                                                     setIsManualBudget(false);
-                                                                    setPopoverOpen(false);
-                                                                }}
-                                                                onMouseDown={(e) => {
-                                                                    e.preventDefault();
-                                                                    field.onChange(b.id);
-                                                                    setIsManualBudget(false);
+                                                                    setSearch('');
                                                                     setPopoverOpen(false);
                                                                 }}
                                                                 className="font-bold cursor-pointer flex items-center justify-between"
@@ -698,8 +692,7 @@ export function CreatePurchaseOrderDialog({
                                                 <div className="p-2 border-t border-slate-100 dark:border-slate-800">
                                                     <button
                                                         type="button"
-                                                        onMouseDown={(e) => {
-                                                            e.preventDefault();
+                                                        onClick={() => {
                                                             setIsManualBudget(true);
                                                             if (search.trim()) field.onChange(search.trim());
                                                             setPopoverOpen(false);
