@@ -69,7 +69,7 @@ export const SUBJECT_CATEGORIES: SubjectCategory[] = [
 export const INITIAL_SUBJECTS: AcademicSubject[] = DEFAULT_ACADEMIC_SUBJECTS;
 
 export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) {
-  const { employees, classFees, branches, currentUserRole, currentUserProfile, holidays, biometricData, leaveRequests } = useData();
+  const { employees, classFees, branches, currentUser, currentUserRole, currentUserProfile, holidays, biometricData, leaveRequests } = useData();
   const { toast } = useToast();
   const auth = useAuth();
 
@@ -143,11 +143,16 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [subReason, setSubReason] = React.useState('Teacher on Casual Leave (CL)');
 
   const getAuthToken = React.useCallback(async () => {
+    const signedInUser = auth?.currentUser || currentUser;
+    if (!signedInUser) {
+      throw new Error('Your sign-in session is not ready. Refresh the page and sign in again before changing the timetable.');
+    }
     try {
-      if (auth?.currentUser) return await auth.currentUser.getIdToken();
-    } catch {}
-    return '';
-  }, [auth]);
+      return await signedInUser.getIdToken(true);
+    } catch {
+      throw new Error('Could not refresh your sign-in session. Please sign in again before changing the timetable.');
+    }
+  }, [auth, currentUser]);
 
   // Load cloud timetable periods, mappings, availabilities and substitutions
   const loadCloudTimetable = React.useCallback(async () => {

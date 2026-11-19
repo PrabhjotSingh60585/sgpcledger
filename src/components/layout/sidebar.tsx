@@ -976,6 +976,13 @@ export function AppSidebar() {
 
   const renderItem = ({ href, label: initialLabel, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     const label = customSlideNames[href] || initialLabel;
+    // Central Admins need the finance slides available for cross-branch review
+    // even when an older profile snapshot explicitly denied its operational duty.
+    const isCentralAdminRole = [currentUserRole, currentUserProfile?.role]
+      .some((role) => String(role || '').trim().toLowerCase() === 'admin');
+    const isAdminFinanceSlide = isCentralAdminRole && [
+      'accounts', 'fee', 'budgets', 'grant', 'advance', 'procurement', 'inventory', 'salary',
+    ].includes(String(featureId || ''));
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
@@ -1017,7 +1024,7 @@ export function AppSidebar() {
 
     // 1. Explicit per-user override takes precedence if configured, but cannot breach Admin branch boundary
     // Keep Users & Access visible in the Branch portal; other explicitly revoked slides remain hidden.
-    if (override === false && !(isBranch && featureId === 'user_permissions')) return null;
+    if (override === false && !(isBranch && featureId === 'user_permissions') && !isAdminFinanceSlide) return null;
 
     // Check if slide visibility is turned off via Keyboard Command Center switch
     const matchingShortcut = (keyboardShortcuts || []).find((sc: any) => sc.path === href || (href.split('?')[0] && sc.path === href.split('?')[0]));
@@ -1026,7 +1033,8 @@ export function AppSidebar() {
     if (
       matchingShortcut &&
       matchingShortcut.disabled &&
-      !(featureId === 'user_permissions' && isBranch)
+      !(featureId === 'user_permissions' && isBranch) &&
+      !isAdminFinanceSlide
     ) {
       return null;
     }
@@ -1068,7 +1076,7 @@ export function AppSidebar() {
       // This keeps newly created Branch IDs functional without erasing legacy grants.
     }
 
-    if (override === true) {
+    if (override === true || isAdminFinanceSlide) {
       // Explicitly enabled by branch manager or admin for this user
     } else {
       // 2. Compute whether the user has duty access or role-level clearance for this feature
