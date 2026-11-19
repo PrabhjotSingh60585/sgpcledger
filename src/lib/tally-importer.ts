@@ -1547,16 +1547,10 @@ export async function commitTallyImportBatch({
   let currentDayBook = getStoredDayBook();
   let currentJVs = getStoredJournalVouchers();
   const incomingKeys = new Set<string>();
-  // No Chart of Accounts connection or account creation without imported
-  // historical Tally vouchers. Master-only and opening-only imports remain
-  // previews until the branch's transaction history is imported and reviewed.
-  if (vouchers.length === 0 || importMode === 'OPENING_BALANCES_ONLY') {
-    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0,
-      postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0,
-      message: 'Historical Tally transactions must be imported before Chart of Accounts connections can be created. Ledger masters and opening balances alone cannot establish mappings.',
-      targetModulesSummary: '' };
-  }
-  const effectiveImportMode = importMode;
+  // Tally masters are imported first. They may create standalone Tally
+  // ledger heads, but cannot establish ERP account identity connections.
+  const isMasterOnly = vouchers.length === 0 && ledgers.length > 0;
+  const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
   const candidateVouchers = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
   // Revalidate at commit time: the preview can be stale after a mapping change.
   // Refuse partial posting when any voucher remains unresolved or unbalanced.
@@ -1882,6 +1876,22 @@ export async function commitTallyImportBatch({
   // create a head only for what is genuinely missing.
   const storedIdentityMappings = getStoredTallyAccountMappings();
   const resolvedLedgers = ledgers.map(ledger => {
+    if (isMasterOnly) {
+      // Re-importing masters must not duplicate existing Tally master heads.
+      // This is source-master registration, NOT ERP account mapping.
+      const existingMaster = updatedAccounts.find(account =>
+        account.branchId === currentBranchId &&
+        account.description?.includes('imported from Tally company ') &&
+        normalizeLedgerName(account.name) === normalizeLedgerName(ledger.tallyName)
+      );
+      if (existingMaster) return { ...ledger, mappedAccountId: existingMaster.id,
+        mappedAccountName: existingMaster.name, mappedAccountCode: existingMaster.code };
+      // Masters must not be connected by similar names or approved budget heads.
+      // New Tally-only heads are created below without inheriting ERP identities.
+      ledger = { ...ledger, mappedAccountId: undefined,
+        mappedAccountName: undefined, mappedAccountCode: undefined,
+        matchType: 'unmapped', isNewAccountProposed: true };
+    } else {
     if (ledger.mappedAccountId) {
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
       if (account) return { ...ledger, mappedAccountId: account.id, mappedAccountName: account.name, mappedAccountCode: account.code };
@@ -1899,11 +1909,13 @@ export async function commitTallyImportBatch({
     const sameName = updatedAccounts.find(item => normalizeLedgerName(item.name) === normalizeLedgerName(ledger.tallyName));
     if (sameName) return { ...ledger, mappedAccountId: sameName.id, mappedAccountName: sameName.name, mappedAccountCode: sameName.code };
 
+    }
+
     // An explicit "unmapped" choice by the accountant blocks posting instead of
     // silently creating or guessing an account.
     if (ledger.matchType === 'unmapped' && !ledger.isNewAccountProposed) return ledger;
 
-    const budgetHead = findApprovedBudgetHeadForLedger(ledger.tallyName);
+    const budgetHead = isMasterOnly ? undefined : findApprovedBudgetHeadForLedger(ledger.tallyName);
     const budgetHeadAccount = budgetHead ? resolveAccountForBudgetHead(budgetHead, updatedAccounts) : undefined;
     if (budgetHeadAccount) {
       return { ...ledger, mappedAccountId: budgetHeadAccount.id, mappedAccountName: budgetHeadAccount.name, mappedAccountCode: budgetHeadAccount.code };
@@ -2303,7 +2315,7 @@ export async function commitTallyImportBatch({
 
   // Persist the resolved identity of every imported ledger so later imports,
   // reports and the Account Identity Centre see the same approved head.
-  if (shouldPostAccounts && resolvedLedgers.length) {
+  if (shouldPostAccounts && resolvedLedgers.length && !isMasterOnly) {
     try {
       const mappings = getStoredTallyAccountMappings().map(mapping => ({ ...mapping }));
       const byLedger = new Map(mappings.map(mapping => [normalizeLedgerName(mapping.tallyLedgerName), mapping]));
