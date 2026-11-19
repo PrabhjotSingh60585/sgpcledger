@@ -534,23 +534,36 @@ export default function AccountsReportsPage() {
   const handleExportExcel = async () => {
     try {
       if (activeTab === 'trial-balance') {
+        // Export the same opening / movement / closing values displayed in the
+        // Tally-style Trial Balance, rather than mislabelling movements as balances.
         const columns: ReportColumn[] = [
-          { id: 'code', header: 'Account Code', align: 'center' },
-          { id: 'name', header: 'Account Head Name', align: 'left' },
-          { id: 'category', header: 'Category', align: 'left' },
-          { id: 'subCategory', header: 'Sub-Category / Group', align: 'left' },
-          { id: 'debit', header: 'Debit Balance (INR)', align: 'right', type: 'currency' },
-          { id: 'credit', header: 'Credit Balance (INR)', align: 'right', type: 'currency' },
+          { id: 'code', header: 'Code', align: 'center' },
+          { id: 'name', header: 'Ledger / Particulars', align: 'left' },
+          { id: 'subCategory', header: 'Group', align: 'left' },
+          { id: 'openingDr', header: 'Opening Dr', align: 'right', type: 'currency' },
+          { id: 'openingCr', header: 'Opening Cr', align: 'right', type: 'currency' },
+          { id: 'debit', header: 'Period Dr', align: 'right', type: 'currency' },
+          { id: 'credit', header: 'Period Cr', align: 'right', type: 'currency' },
+          { id: 'closingDr', header: 'Closing Dr', align: 'right', type: 'currency' },
+          { id: 'closingCr', header: 'Closing Cr', align: 'right', type: 'currency' },
         ];
-
         const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
-          category: r.category,
           subCategory: r.subCategory || 'Ungrouped',
+          openingDr: r.openingBalanceType === 'Dr' ? r.openingBalance : 0,
+          openingCr: r.openingBalanceType === 'Cr' ? r.openingBalance : 0,
           debit: r.debit || 0,
           credit: r.credit || 0,
+          closingDr: r.closingBalanceType === 'Dr' ? r.closingBalance : 0,
+          closingCr: r.closingBalanceType === 'Cr' ? r.closingBalance : 0,
         }));
+        const reportTotals = {
+          openingDr: rows.reduce((sum, r) => sum + r.openingDr, 0),
+          openingCr: rows.reduce((sum, r) => sum + r.openingCr, 0),
+          closingDr: rows.reduce((sum, r) => sum + r.closingDr, 0),
+          closingCr: rows.reduce((sum, r) => sum + r.closingCr, 0),
+        };
 
         const isBalanced = Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.01;
 
@@ -587,6 +600,7 @@ export default function AccountsReportsPage() {
               name: 'GRAND TOTAL',
               category: '',
               subCategory: '',
+              ...reportTotals,
               debit: filteredTrialDebit,
               credit: filteredTrialCredit,
             },
@@ -718,22 +732,36 @@ export default function AccountsReportsPage() {
   const handleExportPdf = async () => {
     try {
       if (activeTab === 'trial-balance') {
+        // Export the same opening / movement / closing values displayed in the
+        // Tally-style Trial Balance, rather than mislabelling movements as balances.
         const columns: ReportColumn[] = [
-          { id: 'code', header: 'Code', align: 'center', width: 12 },
-          { id: 'name', header: 'Particulars', align: 'left', width: 45 },
-          { id: 'subCategory', header: 'Group Head', align: 'left', width: 26 },
-          { id: 'debit', header: 'Debit (Rs.)', align: 'right', type: 'currency', width: 25 },
-          { id: 'credit', header: 'Credit (Rs.)', align: 'right', type: 'currency', width: 25 },
+          { id: 'code', header: 'Code', align: 'center' },
+          { id: 'name', header: 'Ledger / Particulars', align: 'left' },
+          { id: 'subCategory', header: 'Group', align: 'left' },
+          { id: 'openingDr', header: 'Opening Dr', align: 'right', type: 'currency' },
+          { id: 'openingCr', header: 'Opening Cr', align: 'right', type: 'currency' },
+          { id: 'debit', header: 'Period Dr', align: 'right', type: 'currency' },
+          { id: 'credit', header: 'Period Cr', align: 'right', type: 'currency' },
+          { id: 'closingDr', header: 'Closing Dr', align: 'right', type: 'currency' },
+          { id: 'closingCr', header: 'Closing Cr', align: 'right', type: 'currency' },
         ];
-
         const rows = filteredTrialBalanceRows.map(r => ({
           code: r.code,
           name: r.name,
-          category: r.category,
           subCategory: r.subCategory || 'Ungrouped',
+          openingDr: r.openingBalanceType === 'Dr' ? r.openingBalance : 0,
+          openingCr: r.openingBalanceType === 'Cr' ? r.openingBalance : 0,
           debit: r.debit || 0,
           credit: r.credit || 0,
+          closingDr: r.closingBalanceType === 'Dr' ? r.closingBalance : 0,
+          closingCr: r.closingBalanceType === 'Cr' ? r.closingBalance : 0,
         }));
+        const reportTotals = {
+          openingDr: rows.reduce((sum, r) => sum + r.openingDr, 0),
+          openingCr: rows.reduce((sum, r) => sum + r.openingCr, 0),
+          closingDr: rows.reduce((sum, r) => sum + r.closingDr, 0),
+          closingCr: rows.reduce((sum, r) => sum + r.closingCr, 0),
+        };
 
         const isBalanced = Math.abs(filteredTrialDebit - filteredTrialCredit) < 0.01;
 
@@ -770,6 +798,7 @@ export default function AccountsReportsPage() {
               name: 'GRAND TOTAL',
               category: '',
               subCategory: '',
+              ...reportTotals,
               debit: filteredTrialDebit,
               credit: filteredTrialCredit,
             },
