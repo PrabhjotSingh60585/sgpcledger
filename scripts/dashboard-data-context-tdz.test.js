@@ -17,6 +17,6 @@ test('branch scope uses the initialized branches collection', () => {
   const root = source.indexOf('  const branchRootId =');
   const scope = source.indexOf('  const scopedBranchIds =');
   assert.ok(root > 0 && scope > root);
-  assert.ok(source.slice(root, scope).includes('(branches || [])'));
+  assert.equal(source.slice(root, scope).includes('(branches || [])'), false);
   assert.ok(source.slice(scope, source.indexOf('  const { data: roles }', scope)).includes('(branches || [])'));
 });

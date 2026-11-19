@@ -709,20 +709,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
     }
 
-    // The user directory is declared later; referencing it here caused
-    // a temporal-dead-zone ReferenceError immediately after login.
-    // Use the already initialized branch records for scope resolution.
-    if (selectedUserIdForAdmin && (isAdmin || isExecutive || isHeadOffice || isSuperAdmin)) {
-      const selected = String(candidate).trim().toLowerCase();
-      const branch = (branches || []).find((item: any) =>
-        [item.id, item.branchId, item.branchCode, item.code, item.contactEmail].some(value =>
-          String(value || '').trim().toLowerCase() === selected
-        )
-      );
-      if (branch) return String(branch.branchId || branch.id || candidate);
-    }
+    // Both user and branch directories are initialized later in this
+    // provider. Keep the selected identifier as-is here; scopedBranchIds
+    // resolves aliases after the branches collection is initialized.
     return candidate;
-  }, [isAdmin, isBranch, isExecutive, isHeadOffice, isSuperAdmin, selectedUserIdForAdmin, currentUserProfile, user, branches]);
+  }, [isAdmin, isBranch, isExecutive, isHeadOffice, isSuperAdmin, selectedUserIdForAdmin, currentUserProfile, user]);
 
   const [masterAccountsState, setMasterAccountsState] = React.useState<AccountHead[]>(() => getAllMasterAccounts());
   const refreshAccounts = React.useCallback(() => {
