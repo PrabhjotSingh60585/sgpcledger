@@ -646,12 +646,15 @@ export function BudgetsClient() {
   const [replacementPasskey, setReplacementPasskey] = React.useState('');
   const [replacementBudgetId, setReplacementBudgetId] = React.useState('');
   const [replacementBusy, setReplacementBusy] = React.useState(false);
-  const callReplacementApproval = async (action: 'request' | 'approve' | 'reject', budgetId: string, reason?: string) => {
+  const [issuedReplacementCode, setIssuedReplacementCode] = React.useState('');
+  const [redeemBudgetId, setRedeemBudgetId] = React.useState('');
+  const [redeemCode, setRedeemCode] = React.useState('');
+  const callReplacementApproval = async (action: 'request' | 'approve' | 'reject' | 'redeem', budgetId: string, reason?: string) => {
     const token = await currentUser?.getIdToken(true);
     if (!token) throw new Error('Please sign in again.');
     const response = await fetch('/api/budgets/replacement-approval', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action, budgetId, reason, passkey: replacementPasskey }),
+      body: JSON.stringify({ action, budgetId, reason, passkey: action === 'redeem' ? redeemCode : replacementPasskey }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Replacement approval failed.');
@@ -670,13 +673,27 @@ export function BudgetsClient() {
     if (!replacementBudgetId) return;
     setReplacementBusy(true);
     try {
-      await callReplacementApproval(action, replacementBudgetId);
+      const result = await callReplacementApproval(action, replacementBudgetId);
+      setIssuedReplacementCode(result.oneTimePasskey || '');
       setReplacementPasskey('');
       const list = await fetchAllBudgets();
       setBudgets(list);
-      toast({ title: action === 'approve' ? 'Replacement authorized' : 'Request rejected', description: action === 'approve' ? 'The original budget is archived with its audit history. Upload a replacement budget.' : 'The original approved budget remains active.' });
+      toast({ title: action === 'approve' ? 'Replacement authorized' : 'Request rejected', description: action === 'approve' ? 'One-time permission generated. Give the code securely to the original requester; it expires in five minutes.' : 'The original approved budget remains active.' });
     } catch (error) {
       toast({ variant: 'destructive', title: 'Approval failed', description: error instanceof Error ? error.message : 'Please retry.' });
+    } finally { setReplacementBusy(false); }
+  };
+
+  const redeemReplacement = async () => {
+    setReplacementBusy(true);
+    try {
+      await callReplacementApproval('redeem', redeemBudgetId);
+      setRedeemCode('');
+      const list = await fetchAllBudgets();
+      setBudgets(list);
+      toast({ title: 'Permission consumed', description: 'Only the selected approved budget was archived. This permission cannot be reused.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Permission denied', description: error instanceof Error ? error.message : 'Invalid or expired code.' });
     } finally { setReplacementBusy(false); }
   };
 
@@ -1050,6 +1067,21 @@ export function BudgetsClient() {
                   </div>
                 </div>
               )}
+              {issuedReplacementCode && (
+                <div className="rounded-lg border border-amber-400 p-3 space-y-2">
+                  <p className="text-sm font-bold">One-time budget replacement permission (expires in 5 minutes)</p>
+                  <p className="text-xs">For budget document: {replacementBudgetId}. Share only with the original requester. Never share your authenticator code.</p>
+                  <code className="break-all select-all font-mono">{issuedReplacementCode}</code>
+                  <Button variant="outline" size="sm" onClick={() => setIssuedReplacementCode('')}>Hide code</Button>
+                </div>
+              )}
+              <div className="rounded-xl border p-4 space-y-2">
+                <p className="text-sm font-bold">Redeem one-time replacement permission</p>
+                <p className="text-xs">Only the original requester can redeem the code for this specific budget. Other slides and records cannot use it.</p>
+                <Input placeholder="Approved budget document ID" value={redeemBudgetId} onChange={event => setRedeemBudgetId(event.target.value)} />
+                <Input placeholder="One-time 32-character permission code" value={redeemCode} onChange={event => setRedeemCode(event.target.value.toUpperCase())} />
+                <Button disabled={replacementBusy || !redeemBudgetId || !/^[A-F0-9]{32}$/.test(redeemCode)} onClick={redeemReplacement}>Redeem permission for this budget only</Button>
+              </div>
               <ApprovedBudgetRegisterView
                 budgets={budgets}
                 registryEntries={registryEntries}
