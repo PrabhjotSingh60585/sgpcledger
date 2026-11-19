@@ -316,16 +316,18 @@ export async function saveBudgetDocument(budget: BudgetDocument): Promise<Budget
 }
 
 export async function deleteBudgetDocument(id: string): Promise<void> {
-  const current = getLocalBudgets().filter(b => b.id !== id);
-  saveLocalBudgets(current);
-
-  if (firestore) {
-    try {
-      await deleteDoc(doc(firestore, 'budget_documents', id));
-    } catch (e) {
-      console.warn('Firestore delete error:', e);
-    }
+  // Approved financial records are immutable: use the audited void/replacement
+  // workflow, never a destructive delete. Check the authoritative record first.
+  if (!firestore) throw new Error('Budget deletion requires a live database connection.');
+  const remote = await getDoc(doc(firestore, 'budget_documents', id));
+  const existing = remote.exists() ? remote.data() as BudgetDocument : getLocalBudgets().find(b => b.id === id);
+  if (!existing) throw new Error('Budget not found; refusing an unverified deletion.');
+  if (existing.status !== 'DRAFT') {
+    throw new Error('Only draft budgets may be deleted. Approved, mapped, registered and voided budgets must be retained for audit.');
   }
+  // Delete remotely first; never hide a failed deletion behind a local update.
+  await deleteDoc(doc(firestore, 'budget_documents', id));
+  saveLocalBudgets(getLocalBudgets().filter(b => b.id !== id));
 }
 
 // -------------------------------------------------------------
