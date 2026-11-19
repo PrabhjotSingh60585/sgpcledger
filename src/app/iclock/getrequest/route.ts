@@ -21,6 +21,9 @@ function getClientIp(req: Request): string {
  * ---------------------------------------------------------------------------
  */
 export async function GET(req: Request) {
+  return new Response('ADMS disabled. Use XAMPP/MySQL or /api/biometric/sync.\n', { status: 410 });
+  /* legacy ADMS handler retained below for source compatibility */
+  /*
   try {
     const url = new URL(req.url);
     const sn = (
@@ -64,4 +67,5 @@ export async function GET(req: Request) {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
+  */
 }

@@ -416,7 +416,7 @@ export async function POST(req: Request) {
 
     const { action = 'webhook_push' } = body;
     if (action !== 'webhook_push') {
-      const pullActions = new Set(['live_pull_sql', 'live_pull_universal', 'live_pull_adms', 'live_pull_vault', 'live_pull_device']);
+      const pullActions = new Set(['live_pull_sql', 'live_pull_universal']);
       const authorization = pullActions.has(action)
         ? await authorizeBiometricPullRequest(req, body.branchId)
         : await authorizeBiometricSetupRequest(req, body.branchId);
@@ -800,8 +800,11 @@ export async function POST(req: Request) {
     // Supports MySQL, local TCP/IP devices, ADMS cloud push, and the local vault.
     // Every method operates independently: if MySQL is absent or offline,
     // ADMS and Vault logs are retrieved seamlessly without error.
-    if (action === 'live_pull_sql' || action === 'live_pull_universal' || action === 'live_pull_adms' || action === 'live_pull_vault' || action === 'live_pull_device') {
-      const { startDate, endDate, table, branchId, sourceMode = 'all' } = body;
+    if (action === 'live_pull_sql' || action === 'live_pull_universal') {
+      const { startDate, endDate, table, branchId } = body;
+      // This endpoint is intentionally XAMPP/MySQL-only. API uploads use
+      // /api/biometric/sync and are not read back as another source here.
+      const sourceMode = 'sql';
       const limit = Math.min(5000, Math.max(1, Math.trunc(Number(body.limit) || 2000)));
       const branchSqlConfig = await getResolvedSqlConfig(branchId);
 
@@ -809,8 +812,8 @@ export async function POST(req: Request) {
       const punchIdSet = new Set<string>();
       let mysqlCount = 0;
       let deviceCount = 0;
-      let admsCount = 0;
-      let vaultCount = 0;
+      const admsCount = 0;
+      const vaultCount = 0;
       const hostedRuntime = isHostedBiometricServer();
       let deviceStatus: 'connected' | 'offline' | 'unconfigured' | 'unavailable' = 'unconfigured';
       let deviceErrorMessage = '';
