@@ -678,7 +678,7 @@ export function BudgetsClient() {
       setReplacementPasskey('');
       const list = await fetchAllBudgets();
       setBudgets(list);
-      toast({ title: action === 'approve' ? 'Replacement authorized' : 'Request rejected', description: action === 'approve' ? 'One-time permission generated. Give the code securely to the original requester; it expires in five minutes.' : 'The original approved budget remains active.' });
+      toast({ title: action === 'approve' ? 'Replacement authorized' : 'Request rejected', description: action === 'approve' ? 'One-time permission generated. Give the code securely to the original requester; it expires in six hours.' : 'The original approved budget remains active.' });
     } catch (error) {
       toast({ variant: 'destructive', title: 'Approval failed', description: error instanceof Error ? error.message : 'Please retry.' });
     } finally { setReplacementBusy(false); }
@@ -1069,7 +1069,7 @@ export function BudgetsClient() {
               )}
               {issuedReplacementCode && (
                 <div className="rounded-lg border border-amber-400 p-3 space-y-2">
-                  <p className="text-sm font-bold">One-time budget replacement permission (expires in 5 minutes)</p>
+                  <p className="text-sm font-bold">One-time budget replacement permission (expires in 6 hours)</p>
                   <p className="text-xs">For budget document: {replacementBudgetId}. Share only with the original requester. Never share your authenticator code.</p>
                   <code className="break-all select-all font-mono">{issuedReplacementCode}</code>
                   <Button variant="outline" size="sm" onClick={() => setIssuedReplacementCode('')}>Hide code</Button>
