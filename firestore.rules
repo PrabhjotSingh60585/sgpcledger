@@ -1115,7 +1115,9 @@ service cloud.firestore {
       allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update: if canManageAcademicBranch(resource.data.branchId) &&
-        resource.data.status == 'draft' && request.resource.data.status in ['draft', 'submitted', 'moderated'];
+        resource.data.status == 'draft' && request.resource.data.status == 'draft' &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if canManageAcademicBranch(resource.data.branchId) && resource.data.status == 'draft';
     }
     match /examination_timetable/{id} {

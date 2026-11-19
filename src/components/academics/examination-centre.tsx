@@ -230,7 +230,7 @@ export function ExaminationCentre() {
       setQuestionForm(f => ({ ...f, sourceTitle: file.name, sourcePdfUrl: url }));
       // Text extraction is a teacher-reviewed suggestion, never an automatically approved question.
       const pdfjs = await import('pdfjs-dist');
-      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs';
       const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
       const page = await pdf.getPage(1);
       const textContent = await page.getTextContent();
@@ -243,18 +243,14 @@ export function ExaminationCentre() {
   };
 
   const updatePaperStatus = async (paper: any, action: 'submit' | 'approve') => {
-    if (!db || !uid) return;
-    const approver = ['principal', 'admin', 'executive', 'assistant_director'].includes(role);
-    if (action === 'approve' && (!approver || paper.createdBy === uid || paper.status !== 'submitted')) { setError('Approval requires an authorized officer other than the paper author.'); return; }
-    if (action === 'submit' && (paper.status !== 'draft' || paper.createdBy !== uid)) { setError('Only the author can submit a draft paper.'); return; }
+    if (!data.currentUser) return;
     setBusy(true);
     try {
-      await updateDoc(doc(db, 'examination_question_papers', paper.id), {
-        status: action === 'submit' ? 'submitted' : 'approved',
-        [action === 'submit' ? 'submittedBy' : 'approvedBy']: uid,
-        [action === 'submit' ? 'submittedAt' : 'approvedAt']: serverTimestamp(),
-      });
-      setNotice(action === 'submit' ? 'Paper submitted for moderation.' : 'Paper approved.');
+      const token = await data.currentUser.getIdToken();
+      const response = await fetch('/api/academics/exam-papers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ paperId: paper.id, action }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Paper transition denied.');
+      setNotice(action === 'submit' ? 'Paper submitted for moderation.' : 'Paper approved and locked for printing.');
     } catch (e: any) { setError(e?.message || 'Paper approval action failed.'); }
     finally { setBusy(false); }
   };
