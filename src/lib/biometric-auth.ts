@@ -125,26 +125,35 @@ export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[
 export async function isClientIpAllowed(clientIp: string, branchId = ''): Promise<boolean> {
   if (!clientIp || clientIp === 'unknown') return true; // Cannot evaluate an unknown client.
   let policy = getIpWhitelistPolicy();
-  try {
-    const db = getAdminDb();
-    if (db) {
-      let cloudConfig: any = null;
-      if (branchId) {
-        const branchConfig = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
-        if (branchConfig.exists) cloudConfig = branchConfig.data();
+  // A deployment allowlist is the operator's server-wide override. Do not let
+  // an older branch setting silently replace it, otherwise adding a source IP
+  // to BIOMETRIC_ALLOWED_IPS has no effect for branches with saved policies.
+  const hasDeploymentPolicy = Boolean(
+    process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST
+  );
+
+  if (!hasDeploymentPolicy) {
+    try {
+      const db = getAdminDb();
+      if (db) {
+        let cloudConfig: any = null;
+        if (branchId) {
+          const branchConfig = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+          if (branchConfig.exists) cloudConfig = branchConfig.data();
+        }
+        if (!cloudConfig) {
+          const globalConfig = await db.collection('system_settings').doc('biometric_config').get();
+          if (globalConfig.exists) cloudConfig = globalConfig.data();
+        }
+        if (cloudConfig && Array.isArray(cloudConfig.allowedIPs) && typeof cloudConfig.enforceIpWhitelist === 'boolean') {
+          const allowedIPs = cloudConfig.allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean);
+          const allowAll = allowedIPs.includes('*');
+          policy = { enforced: cloudConfig.enforceIpWhitelist && !allowAll, allowedIPs };
+        }
       }
-      if (!cloudConfig) {
-        const globalConfig = await db.collection('system_settings').doc('biometric_config').get();
-        if (globalConfig.exists) cloudConfig = globalConfig.data();
-      }
-      if (cloudConfig && Array.isArray(cloudConfig.allowedIPs) && typeof cloudConfig.enforceIpWhitelist === 'boolean') {
-        const allowedIPs = cloudConfig.allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean);
-        const allowAll = allowedIPs.includes('*');
-        policy = { enforced: cloudConfig.enforceIpWhitelist && !allowAll, allowedIPs };
-      }
+    } catch (error) {
+      console.warn('[Biometric Auth] Could not read branch IP policy:', error);
     }
-  } catch (error) {
-    console.warn('[Biometric Auth] Could not read branch IP policy:', error);
   }
   if (!policy.enforced) return true;
   return policy.allowedIPs.some((prefix) => clientIp.startsWith(prefix));
