@@ -709,19 +709,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
     }
 
-    // Global selector can supply a branch document ID, branch code or account UID.
-    // Resolve to the owning branch account for nested financial collections.
+    // The user directory is declared later; referencing it here caused
+    // a temporal-dead-zone ReferenceError immediately after login.
+    // Use the already initialized branch records for scope resolution.
     if (selectedUserIdForAdmin && (isAdmin || isExecutive || isHeadOffice || isSuperAdmin)) {
       const selected = String(candidate).trim().toLowerCase();
-      const account = (safeNonAdminUsers || []).find((a: any) =>
-        [a.uid, a.id, a.branchId, a.branchCode, a.email].some(value =>
+      const branch = (branches || []).find((item: any) =>
+        [item.id, item.branchId, item.branchCode, item.code, item.contactEmail].some(value =>
           String(value || '').trim().toLowerCase() === selected
-        ) && ['branch', 'branch_manager'].includes(String(a.role || '').toLowerCase())
+        )
       );
-      if (account) return String(account.uid || account.id || candidate);
+      if (branch) return String(branch.branchId || branch.id || candidate);
     }
     return candidate;
-  }, [isAdmin, isBranch, isExecutive, isHeadOffice, isSuperAdmin, selectedUserIdForAdmin, currentUserProfile, user, safeNonAdminUsers]);
+  }, [isAdmin, isBranch, isExecutive, isHeadOffice, isSuperAdmin, selectedUserIdForAdmin, currentUserProfile, user, branches]);
 
   const [masterAccountsState, setMasterAccountsState] = React.useState<AccountHead[]>(() => getAllMasterAccounts());
   const refreshAccounts = React.useCallback(() => {
@@ -873,14 +874,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (currentUserProfile?.branchId) ids.add(currentUserProfile.branchId);
       if (currentUserProfile?.branchCode) ids.add(currentUserProfile.branchCode);
     }
-    (safeNonAdminUsers || []).forEach((account: any) => {
-      if (!['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())) return;
-      const keys = [account.uid, account.id, account.branchId, account.branchCode]
-        .map(value => String(value || '').trim()).filter(Boolean);
-      if (keys.includes(branchRootId) || keys.some(key => ids.has(key))) {
-        keys.forEach(key => ids.add(key));
-      }
-    });
 
     const lower = branchRootId.toLowerCase().trim();
     if (
@@ -913,7 +906,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
 
     return Array.from(ids).slice(0, 10);
-  }, [branchRootId, isBranch, currentUserProfile?.branchId, currentUserProfile?.branchCode, branches, safeNonAdminUsers]);
+  }, [branchRootId, isBranch, currentUserProfile?.branchId, currentUserProfile?.branchCode, branches]);
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'roles');
