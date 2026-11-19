@@ -124,39 +124,59 @@ export function getIpWhitelistPolicy(): { enforced: boolean; allowedIPs: string[
 
 export async function isClientIpAllowed(clientIp: string, branchId = ''): Promise<boolean> {
   if (!clientIp || clientIp === 'unknown') return true; // Cannot evaluate an unknown client.
-  let policy = getIpWhitelistPolicy();
-  // A deployment allowlist is the operator's server-wide override. Do not let
-  // an older branch setting silently replace it, otherwise adding a source IP
-  // to BIOMETRIC_ALLOWED_IPS has no effect for branches with saved policies.
-  const hasDeploymentPolicy = Boolean(
-    process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST
-  );
+  const matches = (allowedIPs: string[]) => allowedIPs.some((entry) => {
+    const value = entry.trim();
+    if (!value) return false;
+    if (value === '*') return true;
+    // Accept exact addresses, explicit prefixes, and CIDR /32 entries.
+    const [address, mask] = value.split('/');
+    if (mask === '32') return clientIp === address;
+    return clientIp.startsWith(value);
+  });
 
-  if (!hasDeploymentPolicy) {
-    try {
-      const db = getAdminDb();
-      if (db) {
-        let cloudConfig: any = null;
-        if (branchId) {
-          const branchConfig = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
-          if (branchConfig.exists) cloudConfig = branchConfig.data();
-        }
-        if (!cloudConfig) {
-          const globalConfig = await db.collection('system_settings').doc('biometric_config').get();
-          if (globalConfig.exists) cloudConfig = globalConfig.data();
-        }
-        if (cloudConfig && Array.isArray(cloudConfig.allowedIPs) && typeof cloudConfig.enforceIpWhitelist === 'boolean') {
-          const allowedIPs = cloudConfig.allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean);
-          const allowAll = allowedIPs.includes('*');
-          policy = { enforced: cloudConfig.enforceIpWhitelist && !allowAll, allowedIPs };
-        }
+  const deploymentList = process.env.BIOMETRIC_ALLOWED_IPS || process.env.BIOMETRIC_IP_WHITELIST;
+  const deploymentPolicy = deploymentList
+    ? deploymentList.split(',').map((entry) => entry.trim()).filter(Boolean)
+    : null;
+  let branchPolicy: { enforced: boolean; allowedIPs: string[] } | null = null;
+
+  try {
+    const db = getAdminDb();
+    if (db) {
+      let cloudConfig: any = null;
+      if (branchId) {
+        const branchConfig = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+        if (branchConfig.exists) cloudConfig = branchConfig.data();
       }
-    } catch (error) {
-      console.warn('[Biometric Auth] Could not read branch IP policy:', error);
+      if (!cloudConfig) {
+        const globalConfig = await db.collection('system_settings').doc('biometric_config').get();
+        if (globalConfig.exists) cloudConfig = globalConfig.data();
+      }
+      if (cloudConfig && Array.isArray(cloudConfig.allowedIPs) && typeof cloudConfig.enforceIpWhitelist === 'boolean') {
+        const allowedIPs = cloudConfig.allowedIPs.map((value: unknown) => String(value).trim()).filter(Boolean);
+        branchPolicy = {
+          enforced: cloudConfig.enforceIpWhitelist && !allowedIPs.includes('*'),
+          allowedIPs,
+        };
+      }
     }
+  } catch (error) {
+    console.warn('[Biometric Auth] Could not read branch IP policy:', error);
   }
-  if (!policy.enforced) return true;
-  return policy.allowedIPs.some((prefix) => clientIp.startsWith(prefix));
+
+  // The API's setup guidance permits either source to authorize an address.
+  // Evaluate both so a saved branch allowlist entry is not defeated by a
+  // separate deployment list (and vice versa).
+  if (deploymentPolicy?.includes('*') || branchPolicy?.allowedIPs.includes('*')) return true;
+  if (deploymentPolicy && matches(deploymentPolicy)) return true;
+  if (branchPolicy?.enforced) return matches(branchPolicy.allowedIPs);
+
+  if (deploymentPolicy || branchPolicy) {
+    return !deploymentPolicy && !branchPolicy?.enforced;
+  }
+
+  const fallbackPolicy = getIpWhitelistPolicy();
+  return !fallbackPolicy.enforced || matches(fallbackPolicy.allowedIPs);
 }
 
 /**
