@@ -74,10 +74,10 @@ export async function POST(req: Request) {
           status: action === 'approve' ? 'APPROVED' : 'REJECTED',
           scope: 'budgets:replace', budgetId, reviewedBy: actor.uid,
           reviewedAt: now, updatedAt: now,
-          ...(oneTimePasskey ? { passkeyHash: createHash('sha256').update(oneTimePasskey).digest('hex'), expiresAt: Date.now() + 5 * 60 * 1000 } : {}),
+          ...(oneTimePasskey ? { passkeyHash: createHash('sha256').update(oneTimePasskey).digest('hex'), expiresAt: Date.now() + 6 * 60 * 60 * 1000 } : {}),
         });
       });
-      return NextResponse.json({ success: true, status: action === 'approve' ? 'APPROVED' : 'REJECTED', ...(oneTimePasskey ? { oneTimePasskey, expiresInSeconds: 300 } : {}) });
+      return NextResponse.json({ success: true, status: action === 'approve' ? 'APPROVED' : 'REJECTED', ...(oneTimePasskey ? { oneTimePasskey, expiresInSeconds: 21600 } : {}) });
     }
     return NextResponse.json({ error: 'Unsupported approval action.' }, { status: 400 });
   } catch (error) {
