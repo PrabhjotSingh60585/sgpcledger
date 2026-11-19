@@ -118,15 +118,22 @@ export function Header() {
             if (!['branch', 'branch_manager', 'principal'].includes(role)) return;
             const id = String(account.branchId || account.uid || account.id || '').trim();
             if (!id) return;
-            merged.set(id, account.displayName || account.name || account.email || id);
+            if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+                merged.set(id, account.displayName || account.name || account.email || id);
+            }
         });
         (branches || []).forEach((branch: any) => {
             const email = String(branch?.contactEmail || '').toLowerCase().trim();
             const resolvedUid = emailToUid.get(email) || String(branch?.branchId || branch?.id || '').trim();
             const id = resolvedUid || email;
             if (!id) return;
-            merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
+            if (id !== 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+                merged.set(id, branch?.branchName || branch?.name || branch?.contactEmail || id);
+            }
         });
+        // Preserve the designated branch even when account lists are delayed or
+        // the stored profile has an unexpected role or incomplete name.
+        merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'Baba Ajapal Singh Khalsa Public School, Nabha');
         return Array.from(merged.entries())
             .map(([uid, label]) => ({ uid, label }))
             .sort((a, b) => a.label.localeCompare(b.label));
