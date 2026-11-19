@@ -357,6 +357,22 @@ export function matchTallyLedgerToErpAccount(
         (m.tallyAliases || []).some(alias => normalizeName(alias) === normalizedLedger))
   );
   if (exactExisting) {
+    // An approved mapping must still resolve to a real ERP account.
+    // Stale IDs cannot be reused to authorize voucher posting.
+    const approvedAccount = erpAccounts.find(account => account.id === exactExisting.erpAccountId);
+    if (!approvedAccount) {
+      return {
+        tallyLedgerName, tallyGroup,
+        erpAccountId: '',
+        erpAccountName: exactExisting.erpAccountName,
+        erpAccountCode: exactExisting.erpAccountCode,
+        erpBudgetHeadId: exactExisting.erpBudgetHeadId,
+        erpBudgetHeadName: exactExisting.erpBudgetHeadName,
+        confidence: 0,
+        matchType: 'manual',
+        status: 'pending_review',
+      };
+    }
     return {
       tallyLedgerName,
       tallyGroup,
@@ -432,23 +448,25 @@ export function matchTallyLedgerToErpAccount(
     };
   }
 
-  // ── Step 3b: normalized substring match (same category only) ─
-  const substringHit = erpAccounts.find(a =>
-    (!expectedCategory || a.category === expectedCategory) &&
-    (normalizeName(a.name).includes(normalizedLedger) ||
-      normalizedLedger.includes(normalizeName(a.name)))
-  );
-  if (substringHit) {
+  // Partial names are suggestions only. Never silently approve a ledger
+  // based on substring containment: e.g. Staff Advance vs Staff Loan.
+  const substringCandidates = erpAccounts.filter(a => {
+    const accountName = normalizeName(a.name);
+    return normalizedLedger.length >= 5 && accountName.length >= 5 &&
+      (!expectedCategory || a.category === expectedCategory) &&
+      (accountName.includes(normalizedLedger) || normalizedLedger.includes(accountName));
+  });
+  if (substringCandidates.length === 1) {
+    const account = substringCandidates[0];
     return {
       tallyLedgerName,
       tallyGroup,
-      erpAccountId:    substringHit.id,
-      erpAccountName:  substringHit.name,
-      erpAccountCode:  substringHit.code,
-      erpBudgetHeadName: substringHit.name,
-      confidence: 0.85,
+      erpAccountId: account.id,
+      erpAccountName: account.name,
+      erpAccountCode: account.code,
+      confidence: 0.75,
       matchType: 'normalized',
-      status: 'auto_approved',
+      status: 'pending_review',
     };
   }
 

@@ -436,10 +436,11 @@ export function proposePartiesFromTallyLedgers(
       address: ledger.address || undefined,
       gstin: ledger.gstin || undefined,
       pan: ledger.pan || undefined,
-      status: 'Approved',
-      isActive: true,
+      // Tally is evidence of a ledger, not institutional budget sanction.
+      status: kind === 'Budget Head' ? 'Pending' : 'Approved',
+      isActive: kind !== 'Budget Head',
       ...(kind === 'Budget Head'
-        ? { preapprovedAmount: amount, utilizedAmount: 0, srNo: budgetHeadSrNo }
+        ? { preapprovedAmount: 0, utilizedAmount: 0, srNo: budgetHeadSrNo }
         : {}),
       ...(kind === 'Grant'
         ? {
