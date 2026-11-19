@@ -33,6 +33,7 @@ import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
 import { normalizePortalRole } from '@/lib/portal-access';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
+import { initServerAccountingSync } from '@/lib/server-accounting-sync';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -44,6 +45,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     branchPermissionBoundaries,
     isProfileLoading,
     isSuperAdmin,
+    currentBranchId,
+    selectedUserIdForAdmin,
   } = useData();
   const db = useFirestore();
   const router = useRouter();
@@ -53,6 +56,15 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const [isHelperOpen, setIsHelperOpen] = useState(false);
   const auth = useAuth();
   const [session2FaChallengeOpen, setSession2FaChallengeOpen] = useState(false);
+
+  // Real-Time Server-Side Accounting Sync across all connected computers
+  useEffect(() => {
+    if (!db || isProfileLoading) return;
+    const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'central';
+    const email = currentUser?.email || currentUserProfile?.email || '';
+    const cleanup = initServerAccountingSync(db, branchId, email);
+    return () => cleanup();
+  }, [db, isProfileLoading, selectedUserIdForAdmin, currentBranchId, currentUserProfile?.branchId, currentUser?.email]);
 
   // Mandatory Session 2FA Verification:
   // Even if device is trusted or remembered, user MUST enter the 2FA code to access the dashboard.

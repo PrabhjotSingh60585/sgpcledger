@@ -153,18 +153,6 @@ export function AcademicCommandCentre() {
             >
               <CalendarDays className="mr-2 h-4 w-4" /> Open Timetable Editor
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleTabChange('substitution')}
-              className="rounded-2xl border-white/20 bg-white/10 text-white hover:bg-white/20 text-xs font-bold h-10 px-4"
-            >
-              <Sparkles className="mr-2 h-4 w-4 text-amber-300" /> Substitution Desk
-              {absentTeachersToday.length > 0 && (
-                <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                  {absentTeachersToday.length} Absent
-                </span>
-              )}
-            </Button>
           </div>
         </div>
       </div>
@@ -172,7 +160,7 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-2 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
               { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
@@ -180,7 +168,6 @@ export function AcademicCommandCentre() {
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
               { value: 'teacher-availability', label: 'Teacher Availability', icon: Clock, color: 'rose' },
-              { value: 'substitution', label: 'Substitution & Relief', icon: Sparkles, color: 'cyan' },
               { value: 'workload-reports', label: 'Workload Reports', icon: Target, color: 'orange' },
             ].map(tab => (
               <TabsTrigger
@@ -407,26 +394,6 @@ export function AcademicCommandCentre() {
               <Button
                 onClick={() => handleTabChange('studio')}
                 className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-6"
-              >
-                Open in Timetable Studio
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* SUBSTITUTION & RELIEF TAB - redirects to Timetable Studio */}
-        <TabsContent value="substitution" className="space-y-6 m-0">
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center max-w-lg">
-              <Sparkles className="h-12 w-12 text-cyan-500 mx-auto mb-4" />
-              <h3 className="text-xl font-black text-slate-900 mb-2">Substitution & Relief Management</h3>
-              <p className="text-sm text-slate-600 mb-6">
-                Assign relief teachers for absent staff and manage substitution logs.
-              </p>
-              <Button
-                onClick={() => handleTabChange('studio')}
-                className="rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold px-6"
               >
                 Open in Timetable Studio
                 <ArrowRight className="ml-2 h-4 w-4" />

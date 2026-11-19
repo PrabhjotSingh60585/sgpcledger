@@ -78,6 +78,9 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     currentUserRole === 'superadmin' ||
     (currentUserRole as string) === 'super-admin' ||
     currentUserRole === 'admin';
+  const canEditClassTimetable = isExecutiveOrAdmin ||
+    currentUserRole === 'branch' || currentUserRole === 'branch_manager' || currentUserRole === 'principal' ||
+    currentUserProfile?.assignedDuties?.['canManageTimetable'] === true;
 
   const defaultBranchId = currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
   const [selectedBranchId, setSelectedBranchId] = React.useState<string>(isExecutiveOrAdmin ? 'ALL' : defaultBranchId);
@@ -200,25 +203,25 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
   // Persistence helpers
   const persistPeriods = async (newPeriods: TimetablePeriod[], affectedPeriod?: TimetablePeriod) => {
-    setPeriods(newPeriods);
-    try {
+    if (affectedPeriod) {
       const token = await getAuthToken();
-      if (affectedPeriod) {
-        await fetch('/api/academics/records', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            module: 'timetable',
-            action: 'save',
-            recordId: affectedPeriod.id,
-            recordData: affectedPeriod,
-          }),
-        });
-      }
-    } catch (_) {}
+      const response = await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          module: 'timetable',
+          action: 'save',
+          recordId: affectedPeriod.id,
+          recordData: affectedPeriod,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success === false) throw new Error(result.error || 'Timetable slot could not be saved.');
+    }
+    setPeriods(newPeriods);
   };
 
   // Teacher-Subject Mapping handlers
@@ -526,6 +529,13 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     const fromPeriods = periods.map(p => p.className).filter(Boolean);
     return getOrderedClassList(classFees, fromPeriods);
   }, [classFees, periods]);
+
+  const selectedClassInChargeStaffIds = React.useMemo(() => {
+    return Array.from(new Set((classFees || [])
+      .filter(item => (item.name || item.className) === selectedClass &&
+        (selectedBranchId === 'ALL' || item.branchId === selectedBranchId))
+      .flatMap(item => item.inChargeStaffIds || [])));
+  }, [classFees, selectedClass, selectedBranchId]);
 
   // Default selectedClass to the first ordered class so timetable builder is immediately active
   React.useEffect(() => {
@@ -1199,11 +1209,12 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
               employees={employees}
               subjects={subjects}
               officialClasses={officialClasses}
+              classInChargeStaffIds={selectedClassInChargeStaffIds}
               selectedClass={selectedClass}
               selectedBranchId={selectedBranchId}
               onSaveSlot={handleSaveVisualSlot}
               onDeleteSlot={handleDeleteVisualSlot}
-              isReadOnly={!isExecutiveOrAdmin}
+              isReadOnly={!canEditClassTimetable}
             />
           ) : (
             <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900 flex items-center justify-between">

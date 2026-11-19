@@ -210,7 +210,6 @@ export async function POST(request: Request) {
           attendance: 'student_attendance',
           id_card: 'generated_id_cards',
           bus_pass: 'academic_bus_passes',
-          certificate: 'issued_certificates',
         };
         const collectionName = serviceCollections[service];
         if (!collectionName) return NextResponse.json({ error: 'Unsupported student dashboard service.' }, { status: 400 });
@@ -236,7 +235,6 @@ export async function POST(request: Request) {
             const admissions = [record.admissionNo, record.recipientAdmissionNo]
               .map((value: unknown) => String(value || '').trim().toLowerCase());
             if (!ids.includes(studentId) && (!admissionNo || !admissions.includes(admissionNo))) return [];
-            if (service === 'certificate' && String(record.recipientType || 'student').toLowerCase() !== 'student') return [];
           }
           return [{ id: recordDoc.id, ...record }];
         }).sort((a: any, b: any) => String(b.date || b.issuedAt || b.createdAt || '').localeCompare(String(a.date || a.issuedAt || a.createdAt || '')));

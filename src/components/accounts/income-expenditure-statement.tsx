@@ -32,7 +32,8 @@ import {
   ShieldCheck,
   RefreshCw,
   ExternalLink,
-  ChevronDown
+  ChevronDown,
+  FileText
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
@@ -311,6 +312,21 @@ export function IncomeExpenditureStatement() {
     });
   }, [statement.transactions, auditTypeFilter, auditSourceFilter, auditSearchQuery]);
 
+  const getTransactionEvidence = (transaction: FinancialTransaction) => {
+    if (transaction.source !== 'expense') return [];
+    const linkedBillIds = new Set<string>(Array.isArray(transaction.rawEntity?.billIds) ? transaction.rawEntity.billIds : []);
+    const linkedBills = (bills || []).filter(bill => bill.expenseId === transaction.linkedEntityId || linkedBillIds.has(bill.id));
+    const directEvidence = ['billProofUrl', 'proofUrl', 'receiptUrl']
+      .map(key => transaction.rawEntity?.[key])
+      .filter((url): url is string => typeof url === 'string' && url.length > 0)
+      .map((url, index) => ({ id: url, url, fileName: `Expense evidence ${index + 1}` }));
+    const billEvidence = linkedBills.flatMap(bill => [
+      bill,
+      ...(Array.isArray(bill.supportingDocuments) ? bill.supportingDocuments : []),
+    ]);
+    return Array.from(new Map([...billEvidence, ...directEvidence].map(document => [document.url, document])).values());
+  };
+
   const resolvedBranch = useMemo(() => {
     return resolveAuthenticatedBranchName(
       currentUserProfile,
@@ -357,6 +373,7 @@ export function IncomeExpenditureStatement() {
         { id: 'particulars', header: 'Description / Narration', align: 'left' },
         { id: 'head', header: 'Budget Head / Category', align: 'left' },
         { id: 'paymentMode', header: 'Mode', align: 'center' },
+        { id: 'evidence', header: 'Bill Evidence URLs', align: 'left' },
         { id: 'amount', header: 'Amount (INR)', align: 'right', type: 'currency' },
         { id: 'status', header: 'Status', align: 'center' },
       ];
@@ -369,6 +386,7 @@ export function IncomeExpenditureStatement() {
         t.particulars,
         t.budgetHeadName || t.category,
         t.paymentMode,
+        getTransactionEvidence(t).map(document => document.url).join(' | ') || (t.source === 'expense' ? 'No evidence attached' : ''),
         t.amount,
         t.status,
       ]);
@@ -1093,18 +1111,21 @@ export function IncomeExpenditureStatement() {
                       <TableHead>Particulars</TableHead>
                       <TableHead>Category / Budget Head</TableHead>
                       <TableHead>Mode</TableHead>
+                      <TableHead>Bill Evidence</TableHead>
                       <TableHead className="text-right pr-6">Amount (INR)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredAuditTransactions.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="h-32 text-center text-xs text-muted-foreground font-medium">
+                        <TableCell colSpan={9} className="h-32 text-center text-xs text-muted-foreground font-medium">
                           No matching underlying transactions found.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredAuditTransactions.map((t, idx) => (
+                      filteredAuditTransactions.map((t, idx) => {
+                        const evidence = getTransactionEvidence(t);
+                        return (
                         <TableRow key={idx} className="hover:bg-slate-50/60 font-medium text-xs">
                           <TableCell className="pl-6 font-bold text-slate-700 whitespace-nowrap">
                             {t.date}
@@ -1137,6 +1158,18 @@ export function IncomeExpenditureStatement() {
                           <TableCell className="font-bold text-slate-600 whitespace-nowrap">
                             {t.paymentMode}
                           </TableCell>
+                          <TableCell>
+                            {evidence.length ? (
+                              <div className="flex min-w-32 flex-col gap-1">
+                                {evidence.map((document, documentIndex) => (
+                                  <a key={document.id || documentIndex} href={document.url} target="_blank" rel="noreferrer" className="inline-flex max-w-48 items-center gap-1 truncate text-[10px] font-bold text-blue-700 underline underline-offset-2" title={document.fileName || `Evidence page ${documentIndex + 1}`}>
+                                    <FileText className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">{document.fileName || `Evidence ${documentIndex + 1}`}</span>
+                                  </a>
+                                ))}
+                              </div>
+                            ) : t.source === 'expense' ? <Badge variant="outline" className="text-[9px] text-amber-700">No evidence</Badge> : <span className="text-muted-foreground">—</span>}
+                          </TableCell>
                           <TableCell
                             className={`text-right pr-6 font-black whitespace-nowrap ${
                               t.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
@@ -1145,7 +1178,8 @@ export function IncomeExpenditureStatement() {
                             {currencyFormatter.format(t.amount)}
                           </TableCell>
                         </TableRow>
-                      ))
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>

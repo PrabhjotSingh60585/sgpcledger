@@ -34,7 +34,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Camera, PlusCircle, Trash2, Upload, Sparkles, Receipt, Landmark, Calculator, Loader2, UserPlus } from 'lucide-react';
+import { Camera, PlusCircle, Trash2, Upload, Sparkles, Receipt, Landmark, Calculator, Loader2, UserPlus, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { AddPartyDialog } from '../parties/add-party-dialog';
@@ -47,6 +47,7 @@ import { X } from 'lucide-react';
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { scanBillImage, nearestTaxSlab } from '@/lib/ai/document-scan';
 import { SGPC_BUDGET_HEADS } from '@/lib/sgpc-budget-heads';
+import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 
 const TAX_OPTIONS = [
   { id: 'NONE', label: 'No Tax (0%)', rate: 0, isTds: false },
@@ -99,7 +100,7 @@ type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
 export function AddExpenseDialog() {
   const { user: currentUser } = useUser();
-  const { addExpense, addCheque, parties, addParty, currentUserRole, bankDetails, advances, allUsers } = useData();
+  const { addExpense, addCheque, parties, addParty, currentUserRole, bankDetails, advances, allUsers, currentBranchId, currentUserProfile } = useData();
   const { toast } = useToast();
   
   const [open, setOpen] = React.useState(false);
@@ -559,23 +560,23 @@ export function AddExpenseDialog() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>, index: number) => {
     const files = event.target.files;
     if (files && files.length > 0) {
-      const currentItemValues = form.getValues(`items.${index}`);
-      Array.from(files).forEach((file, fIdx) => {
+      const allowedFiles = Array.from(files).filter(file => ['application/pdf', 'image/jpeg', 'image/png'].includes(file.type));
+      if (allowedFiles.length !== files.length) toast({ variant: 'destructive', title: 'Unsupported evidence file', description: 'Upload PDF, JPEG, or PNG files.' });
+      allowedFiles.forEach((file, fIdx) => {
         const reader = new FileReader();
         reader.onload = (e) => {
           const dataUrl = e.target?.result as string;
-          const newBills = [
-            ...(currentItemValues.bills || []),
-            { dataUrl, fileType: file.type, fileName: file.name, status: 'Pending' as const }
-          ];
+          const currentItemValues = form.getValues(`items.${index}`);
+          const newBills = [...(currentItemValues.bills || []), { dataUrl, fileType: file.type, fileName: file.name, status: 'Pending' as const }];
           update(index, { ...currentItemValues, bills: newBills });
           if (fIdx === 0) {
             autoDetectBillData(file.name, index);
-            void runAiBillScan(file, index);
+            if (file.type.startsWith('image/')) void runAiBillScan(file, index);
           }
         };
         reader.readAsDataURL(file);
       });
+      event.target.value = '';
     }
   };
   
@@ -642,8 +643,21 @@ export function AddExpenseDialog() {
     
     let totalAmount = 0;
     let totalTaxAmount = 0;
+
+    let uploadedEvidence: Array<Array<{ url: string; fileType: string; fileName: string; status: 'Pending' | 'Passed' | 'Rejected' }>>;
+    try {
+      uploadedEvidence = await Promise.all(data.items.map(item => Promise.all((item.bills || []).map(async bill => ({
+        url: await uploadPurchaseDocument(bill.dataUrl, bill.fileType, currentBranchId && currentBranchId !== 'ALL' ? currentBranchId : currentUserProfile?.branchId || currentUser.uid, currentUser.uid),
+        fileType: bill.fileType,
+        fileName: bill.fileName || 'Expense evidence',
+        status: bill.status,
+      })))));
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Evidence upload failed', description: error?.message || 'Could not upload all bill pages. No expense was posted.' });
+      return;
+    }
     
-    for (const item of data.items) {
+    for (const [itemIndex, item] of data.items.entries()) {
       const party = relevantParties.find(p => p.id === item.partyId) || parties.find(p => p.id === item.partyId);
       const budgetHeadObj = budgetHeads.find(b => b.id === item.budgetHeadId);
       const dateWithTime = `${item.date}T00:00:00`;
@@ -658,7 +672,7 @@ export function AddExpenseDialog() {
         taxRate: item.taxRate,
         taxAmount: item.taxAmount,
         description: item.description,
-        billIds: item.bills as any,
+        billIds: uploadedEvidence[itemIndex] as any,
         paymentMode: (data.paymentMode === 'Cheque' || data.paymentMode === 'Advance') ? 'Bank' : data.paymentMode,
         billStatus: data.billStatus,
         bankAccountId: data.bankAccountId || null,
@@ -1051,7 +1065,7 @@ export function AddExpenseDialog() {
                   <div className="space-y-3 pt-1">
                     <div className="flex items-center justify-between">
                       <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Evidence Archive (Bills &amp; Invoices)</FormLabel>
-                      <span className="text-[10px] text-muted-foreground font-medium">Auto-reads invoice text &amp; totals</span>
+                      <span className="text-[10px] text-muted-foreground font-medium">Attach one multi-page PDF or multiple evidence files</span>
                     </div>
 
                     <div className="flex gap-2">
@@ -1062,7 +1076,7 @@ export function AddExpenseDialog() {
                         className="h-9 rounded-xl font-bold bg-white dark:bg-slate-800 shadow-sm gap-1.5"
                         onClick={() => { setActiveItemIndex(index); fileInputRef.current?.click(); }}
                       >
-                        <Upload className="h-3.5 w-3.5 text-primary" /> Upload Invoice / Bill
+                        <Upload className="h-3.5 w-3.5 text-primary" /> Upload Evidence
                       </Button>
                       <Button
                         type="button"
@@ -1078,7 +1092,12 @@ export function AddExpenseDialog() {
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                       {(fields[index].bills || []).map((bill, bIdx) => (
                         <div key={bIdx} className="relative group aspect-square rounded-2xl overflow-hidden border-2 border-primary/20 shadow-sm bg-black/5">
-                          <Image src={bill.dataUrl} alt="Bill" fill className="object-cover" />
+                          {bill.fileType === 'application/pdf' ? (
+                            <a href={bill.dataUrl} target="_blank" rel="noreferrer" className="flex h-full flex-col items-center justify-center gap-2 bg-rose-50 p-2 text-center text-rose-700">
+                              <FileText className="h-8 w-8" />
+                              <span className="line-clamp-2 text-[10px] font-semibold">{bill.fileName || 'PDF evidence'}</span>
+                            </a>
+                          ) : <Image src={bill.dataUrl} alt={bill.fileName || 'Expense evidence'} fill className="object-cover" />}
                           <Button
                             type="button"
                             variant="destructive"
@@ -1156,7 +1175,7 @@ export function AddExpenseDialog() {
               <Button type="button" variant="ghost" className="rounded-2xl font-bold px-8 h-12" onClick={() => { setOpen(false); }}>
                 Discard
               </Button>
-              <Button type="submit" className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white hover:bg-primary/95">
+              <Button type="submit" disabled={form.formState.isSubmitting} className="rounded-2xl font-black px-12 h-12 shadow-xl bg-primary text-white hover:bg-primary/95">
                 Record to Ledger (₹{grandPayableTotal.toLocaleString('en-IN')})
               </Button>
             </DialogFooter>
@@ -1191,7 +1210,7 @@ export function AddExpenseDialog() {
         ref={fileInputRef}
         className="hidden"
         multiple
-        accept="image/*,.pdf"
+        accept="image/jpeg,image/png,application/pdf"
         onChange={(e) => activeItemIndex !== null && handleFileChange(e, activeItemIndex)}
       />
 

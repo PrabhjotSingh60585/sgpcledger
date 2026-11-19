@@ -334,6 +334,17 @@ export default function GrantManagementPage() {
       );
     }, [grants, purchasePermissions, purchaseOrders, expenses, approvalRequests, periodFilter]);
 
+    // Count receipts from bank-backed advance/credit entries, linked to their grant head.
+    const bankReceivedTotal = React.useMemo(() => {
+      const grantIds = new Set(grants.map(grant => grant.id));
+      return (advances || []).reduce((total, advance) => {
+        const grantId = (advance as any).grantId || advance.budgetHeadId || (advance.isGrantAdvance ? advance.partyId : '');
+        const isBankReceipt = Boolean(advance.bankAccountId) || String(advance.paymentMode || '').toLowerCase() === 'bank';
+        if (!grantIds.has(grantId) || !isBankReceipt || ['Draft', 'Rejected'].includes(advance.status)) return total;
+        return total + Number(advance.amount || advance.approvedAmount || 0);
+      }, 0);
+    }, [grants, advances]);
+
     const selectedItem = React.useMemo(() => {
         if (!selectedItemId) return grants.length > 0 ? grants[0] : null;
         return grants.find(g => g.id === selectedItemId) || null;
@@ -427,7 +438,7 @@ export default function GrantManagementPage() {
             </p>
 
             {/* Top 10 Calculated Indicators */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">1. Total Corpus</div>
                     <div className="text-xl font-black text-slate-900 dark:text-slate-100 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalSanctioned)}</div>
@@ -436,14 +447,8 @@ export default function GrantManagementPage() {
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
                     <div className="text-[9px] font-black uppercase tracking-wider text-blue-600">2. Total Received</div>
-                    <div className="text-xl font-black text-blue-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalReceived)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Actual funds in hand (lifetime)</div>
-                </Card>
-
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-amber-600">4. Commitments</div>
-                    <div className="text-xl font-black text-amber-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalCommitted)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Approved POs/Perms</div>
+                    <div className="text-xl font-black text-blue-600 mt-1 font-mono">{currencyFormatter.format(bankReceivedTotal)}</div>
+                    <div className="text-[9px] text-muted-foreground mt-0.5">Received in bank by grant head (lifetime)</div>
                 </Card>
 
                 <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">

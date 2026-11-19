@@ -22,6 +22,7 @@ import { useData } from '@/context/data-context';
 import type { Expense, Bill, StoreReceiptRecord, BillSupportingDocument } from '@/lib/types';
 import { Upload, FileText, PackageCheck, Plus, Trash2, CheckCircle2, Paperclip, Camera, Loader2 } from 'lucide-react';
 import Image from 'next/image';
+import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 
 interface AttachBillAndDocumentsDialogProps {
   expense: Expense;
@@ -34,7 +35,7 @@ export function AttachBillAndDocumentsDialog({
   trigger,
   onSuccess,
 }: AttachBillAndDocumentsDialogProps) {
-  const { attachBillToExpense, updateBillSupportingDocuments, addStoreReceiptToBill, bills = [], parties = [] } = useData();
+  const { attachBillToExpense, updateBillSupportingDocuments, addStoreReceiptToBill, bills = [], parties = [], currentUser, currentUserProfile, currentBranchId } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -85,38 +86,44 @@ export function AttachBillAndDocumentsDialog({
     }
   }, [expense.partyId, parties, vendorName]);
 
-  const handleInvoiceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const readEvidenceFile = (file: File) => new Promise<{ dataUrl: string; fileType: string; fileName: string }>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      setPrimaryInvoiceFile({
-        dataUrl: reader.result as string,
-        fileType: file.type || 'image/jpeg',
-        fileName: file.name,
-      });
+      if (typeof reader.result === 'string') resolve({ dataUrl: reader.result, fileType: file.type || 'application/pdf', fileName: file.name });
+      else reject(new Error(`Could not read ${file.name}.`));
     };
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
     reader.readAsDataURL(file);
+  });
+
+  const handleInvoiceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+      toast({ variant: 'destructive', title: 'Unsupported file', description: 'Upload a PDF, JPG, or PNG invoice.' });
+      return;
+    }
+    try { setPrimaryInvoiceFile(await readEvidenceFile(file)); }
+    catch (error: any) { toast({ variant: 'destructive', title: 'File could not be read', description: error.message }); }
   };
 
-  const handleSupportingDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSupportingDocs(prev => [
-        ...prev,
-        {
-          type: selectedDocType,
-          label: selectedDocType.replace('_', ' ').toUpperCase(),
-          dataUrl: reader.result as string,
-          fileType: file.type || 'application/pdf',
-          fileName: file.name,
-        }
-      ]);
-    };
-    reader.readAsDataURL(file);
+  const handleSupportingDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
+    if (!files.length) return;
+    const allowed = files.filter(file => ['application/pdf', 'image/jpeg', 'image/png'].includes(file.type));
+    if (allowed.length !== files.length) toast({ variant: 'destructive', title: 'Some files were skipped', description: 'Only PDF, JPG, and PNG evidence files are supported.' });
+    try {
+      const readFiles = await Promise.all(allowed.map(readEvidenceFile));
+      setSupportingDocs(prev => [...prev, ...readFiles.map(file => ({
+        ...file,
+        type: selectedDocType,
+        label: selectedDocType.replace('_', ' ').toUpperCase(),
+      }))]);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'File could not be read', description: error.message });
+    }
   };
 
   const handleAddItem = () => {
@@ -132,7 +139,11 @@ export function AttachBillAndDocumentsDialog({
       setIsSubmitting(true);
 
       // Validate invoice existence
-      const invoiceUrl = primaryInvoiceFile?.dataUrl || existingBill?.url;
+      const branchId = currentBranchId && currentBranchId !== 'ALL' ? currentBranchId : currentUserProfile?.branchId || currentUser?.uid;
+      if ((primaryInvoiceFile || supportingDocs.length) && (!currentUser?.uid || !branchId)) throw new Error('A signed-in user and branch are required to upload evidence.');
+      const invoiceUrl = primaryInvoiceFile
+        ? await uploadPurchaseDocument(primaryInvoiceFile.dataUrl, primaryInvoiceFile.fileType, branchId!, currentUser!.uid)
+        : existingBill?.url;
       const invoiceType = primaryInvoiceFile?.fileType || existingBill?.fileType || 'image/jpeg';
       const invoiceName = primaryInvoiceFile?.fileName || 'Invoice.pdf';
 
@@ -166,16 +177,28 @@ export function AttachBillAndDocumentsDialog({
       }
 
       // Convert supporting documents
-      const docsPayload: BillSupportingDocument[] = supportingDocs.map((doc, idx) => ({
+      const docsPayload: BillSupportingDocument[] = await Promise.all(supportingDocs.map(async (doc, idx) => ({
         id: `doc-${Date.now()}-${idx}`,
         type: doc.type,
         label: doc.label,
-        url: doc.dataUrl,
+        url: await uploadPurchaseDocument(doc.dataUrl, doc.fileType, branchId!, currentUser!.uid),
         fileType: doc.fileType,
         fileName: doc.fileName,
         uploadedBy: 'user',
         uploadedAt: new Date().toISOString(),
-      }));
+      })));
+      if (existingBill && primaryInvoiceFile && invoiceUrl) {
+        docsPayload.unshift({
+          id: `invoice-${Date.now()}`,
+          type: 'invoice',
+          label: 'Replacement invoice',
+          url: invoiceUrl,
+          fileType: invoiceType,
+          fileName: primaryInvoiceFile.fileName,
+          uploadedBy: currentUser!.uid,
+          uploadedAt: new Date().toISOString(),
+        });
+      }
 
       if (existingBill) {
         // Append additional supporting documents or store receipts to existing bill
@@ -338,7 +361,7 @@ export function AttachBillAndDocumentsDialog({
                 <>
                   <Upload className="h-8 w-8 text-muted-foreground mx-auto opacity-50" />
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-300">Upload Original Supplier Bill / Invoice</p>
-                  <p className="text-[10px] text-muted-foreground">Supported formats: JPG, PNG, WEBP, or PDF</p>
+                  <p className="text-[10px] text-muted-foreground">Supported formats: JPG, PNG, or PDF. A multi-page PDF can contain the full invoice.</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -353,7 +376,7 @@ export function AttachBillAndDocumentsDialog({
               <input
                 ref={invoiceFileInputRef}
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/jpeg,image/png,application/pdf"
                 className="hidden"
                 onChange={handleInvoiceUpload}
               />
@@ -492,13 +515,14 @@ export function AttachBillAndDocumentsDialog({
                   onClick={() => supportDocFileInputRef.current?.click()}
                   className="rounded-xl h-9 text-xs font-bold gap-1"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Attach Document
+                  <Plus className="h-3.5 w-3.5" /> Attach Pages / Files
                 </Button>
               </div>
               <input
                 ref={supportDocFileInputRef}
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/jpeg,image/png,application/pdf"
+                multiple
                 className="hidden"
                 onChange={handleSupportingDocUpload}
               />

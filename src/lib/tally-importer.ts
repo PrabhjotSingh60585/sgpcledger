@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import type { DayBookEntry, JournalVoucher, JournalVoucherEntry, AccountHead } from '@/lib/types';
 import { getStoredAccounts, saveStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers, saveStoredJournalVouchers } from '@/lib/accounts-store';
+import { pushTallyBatchesToServer } from '@/lib/server-accounting-sync';
 import {
   DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
   applyPreflightDecisions,
@@ -311,23 +312,26 @@ export function getStoredTallyBatches(): TallyImportBatch[] {
   }
 }
 
-export function saveStoredTallyBatches(batches: TallyImportBatch[]): void {
+export function saveStoredTallyBatches(batches: TallyImportBatch[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     // Keep a full practical audit trail so branch-level rollback remains possible.
     const bounded = (batches || []).slice(-500);
     localStorage.setItem(TALLY_BATCHES_STORAGE_KEY, JSON.stringify(bounded));
+    window.dispatchEvent(new Event('sgpc:tally-batches-updated'));
+    pushTallyBatchesToServer(bounded, branchId);
   } catch (e) {
     console.error('Failed to save tally batches', e);
   }
 }
 
-export function clearStoredTallyBatches(): void {
+export function clearStoredTallyBatches(branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem(TALLY_BATCHES_STORAGE_KEY);
     localStorage.removeItem(TALLY_COMPANY_STORAGE_KEY);
     window.dispatchEvent(new Event('sgpc:tally-batches-updated'));
+    pushTallyBatchesToServer([], branchId);
   } catch (e) {
     console.error('Failed to clear tally batches', e);
   }

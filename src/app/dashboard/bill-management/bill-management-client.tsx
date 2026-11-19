@@ -21,6 +21,7 @@ import Image from 'next/image';
 import { SignatureMatrixTab } from './signature-matrix-tab';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 import { hasPermission } from '@/lib/permission-presets';
@@ -34,7 +35,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function BillManagementClient() {
-  const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole } = useData();
+  const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
   const { toast } = useToast();
   
   // Fixed Assets hands over a repair challan through ?repairChallan=<id> so the
@@ -107,6 +108,10 @@ export function BillManagementClient() {
   }, [purchaseOrders, expenses, dateInterval, vendorParties]);
 
   const expenseColumns = React.useMemo(() => [
+    { accessorKey: 'branchId', header: 'Branch / ID', cell: ({ row }: any) => {
+      const branch = branches.find((item: any) => item.id === row.original.branchId || item.branchId === row.original.branchId);
+      return <div><div className="font-semibold">{branch?.name || branch?.branchName || 'Branch'}</div><div className="font-mono text-[10px] text-muted-foreground">{row.original.branchId || '—'}</div></div>;
+    } },
     { accessorKey: 'date', header: 'Date', cell: ({ row }: any) => format(new Date(row.original.date), 'dd MMM, yyyy') },
     { accessorKey: 'partyId', header: 'Expense For', cell: ({ row }: any) => getEntityName(row.original.partyId) },
     { accessorKey: 'description', header: 'Description' },
@@ -211,6 +216,15 @@ export function BillManagementClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {isAdmin && (
+            <Select value={selectedUserIdForAdmin || 'all-branches'} onValueChange={(value) => setSelectedUserIdForAdmin(value === 'all-branches' ? null : value)}>
+              <SelectTrigger className="h-9 w-[260px] rounded-xl text-xs font-bold"><SelectValue placeholder="All Branches" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all-branches">All branches</SelectItem>
+                {safeNonAdminUsers.map((branch: any) => <SelectItem key={branch.uid} value={branch.uid}>{branch.displayName || branch.email} · {branch.uid}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
             <CalendarDays className="h-3.5 w-3.5 text-primary ml-1.5" />
             <Input 

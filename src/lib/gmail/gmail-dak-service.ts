@@ -225,7 +225,7 @@ export async function syncGmailDak(params: {
             try { pdfOcr = await startPdfOcr(bucketName, storagePath, recordId); }
             catch (error) { console.warn('[Gmail Dak PDF OCR]', error); pdfOcr = { status: 'FAILED' }; }
           }
-          attachmentRecords.push({ filename: safeName, mimeType: part.mimeType, size: bytes.length, storagePath: stored ? storagePath : null, storageStatus: stored ? 'STORED' : 'FAILED', recordId, operationName: pdfOcr?.operationName, ocrStatus: pdfOcr?.status || (stored ? (ocrText ? 'COMPLETED' : 'NOT_CONFIGURED') : 'STORAGE_UNAVAILABLE'), ocrText: ocrText.slice(0, 20000) });
+          attachmentRecords.push({ filename: safeName, mimeType: part.mimeType, size: bytes.length, attachmentId: part.body.attachmentId, storagePath: stored ? storagePath : null, storageStatus: stored ? 'STORED' : 'FAILED', recordId, operationName: pdfOcr?.operationName, ocrStatus: pdfOcr?.status || (stored ? (ocrText ? 'COMPLETED' : 'NOT_CONFIGURED') : 'STORAGE_UNAVAILABLE'), ocrText: ocrText.slice(0, 20000) });
         }
         for (const child of part?.parts || []) await walk(child);
       };

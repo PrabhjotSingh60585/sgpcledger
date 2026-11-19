@@ -348,6 +348,7 @@ export function FinancialManagementCentre() {
   const { toast } = useToast();
   const { selectedFinancialYear, setSelectedFinancialYear, isDateInSelectedFinancialYear } = useFinancialYear();
   const {
+    currentUserRole,
     currentUserProfile,
     currentBranchId,
     selectedUserIdForAdmin,
@@ -355,6 +356,7 @@ export function FinancialManagementCentre() {
     safeNonAdminUsers = [],
     branches = []
   } = useData();
+  const isAdminReadOnly = currentUserRole === 'admin';
 
   const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
 
@@ -570,16 +572,17 @@ export function FinancialManagementCentre() {
 
   // Selected slide details (auto-fallback if current slide is disabled)
   const activeSlide = useMemo(() => {
-    const found = orderedAllSlides.find((s) => s.id === selectedSlideId && !disabledSlideIds.includes(s.id));
+    const activeDisabledIds = isAdminReadOnly ? [] : disabledSlideIds;
+    const found = orderedAllSlides.find((s) => s.id === selectedSlideId && !activeDisabledIds.includes(s.id));
     if (found) return found;
-    const firstActive = orderedAllSlides.find((s) => !disabledSlideIds.includes(s.id));
+    const firstActive = orderedAllSlides.find((s) => !activeDisabledIds.includes(s.id));
     return firstActive || orderedAllSlides[0] || FINANCIAL_SLIDES[0];
-  }, [selectedSlideId, disabledSlideIds, orderedAllSlides]);
+  }, [selectedSlideId, disabledSlideIds, orderedAllSlides, isAdminReadOnly]);
 
   // Slide filtering (excludes disabled slides and respects custom sequence)
   const visibleSlides = useMemo(() => {
     return orderedAllSlides.filter((s) => {
-      if (disabledSlideIds.includes(s.id)) return false;
+      if (!isAdminReadOnly && disabledSlideIds.includes(s.id)) return false;
       if (activeCategoryFilter !== 'ALL' && s.category !== activeCategoryFilter) return false;
       if (searchQuery.trim()) {
         const needle = searchQuery.toLowerCase();
@@ -592,7 +595,7 @@ export function FinancialManagementCentre() {
       }
       return true;
     });
-  }, [orderedAllSlides, disabledSlideIds, activeCategoryFilter, searchQuery]);
+  }, [orderedAllSlides, disabledSlideIds, activeCategoryFilter, searchQuery, isAdminReadOnly]);
 
   // Relevant accounts for active slide
   const slideAccounts = useMemo(() => {
@@ -690,6 +693,10 @@ export function FinancialManagementCentre() {
   // Handle Account Status Change
   const handleConfirmStatusChange = () => {
     if (!statusDialogAccount) return;
+    if (isAdminReadOnly && !['Active', 'Locked'].includes(statusDialogNewStatus)) {
+      toast({ variant: 'destructive', title: 'Read-only finance access', description: 'Admin review can lock or unlock accounts, but cannot change other account statuses here.' });
+      return;
+    }
     const res = setAccountStatus(
       statusDialogAccount.id,
       statusDialogNewStatus,
@@ -712,8 +719,25 @@ export function FinancialManagementCentre() {
     }
   };
 
+  const toggleMasterAccountLock = (account: AccountHead) => {
+    const nextStatus = account.status === 'Locked' ? 'Active' : 'Locked';
+    const result = setAccountStatus(
+      account.id,
+      nextStatus,
+      currentUserProfile?.name || 'Administrator',
+      `Direct ${nextStatus === 'Locked' ? 'lock' : 'unlock'} by Admin in Slide ${activeSlide.sequence}`,
+    );
+    if (result.success) {
+      toast({ title: nextStatus === 'Locked' ? 'Account locked' : 'Account unlocked', description: `${account.name} (${account.code}) is now ${nextStatus.toLowerCase()}.` });
+      refreshAllRecords();
+    } else {
+      toast({ variant: 'destructive', title: 'Account status not changed', description: result.message });
+    }
+  };
+
   // Handle Recording New Unified Transaction
   const handleRecordTransaction = async () => {
+    if (isAdminReadOnly) return;
     const amt = parseFloat(newTxAmount);
     if (!amt || amt <= 0) {
       toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please enter a positive amount.' });
@@ -766,6 +790,7 @@ export function FinancialManagementCentre() {
 
   // Handle Reversal
   const handleExecuteReversal = async () => {
+    if (isAdminReadOnly) return;
     if (!reversalTargetTx) return;
     setIsReversing(true);
     try {
@@ -818,6 +843,7 @@ export function FinancialManagementCentre() {
 
   // Handle Advance Settlement (Slide 07 <-> 06/12)
   const handleExecuteAdvanceSettlement = async () => {
+    if (isAdminReadOnly) return;
     const amt = parseFloat(settleAmount);
     if (!amt || amt <= 0) {
       toast({ variant: 'destructive', title: 'Invalid Settlement Amount', description: 'Enter a valid amount.' });
@@ -850,6 +876,7 @@ export function FinancialManagementCentre() {
 
   // Handle Salary Disbursement (Slide 09 <-> 10/12)
   const handleDisbursePayroll = async () => {
+    if (isAdminReadOnly) return;
     const gross = parseFloat(salaryGross);
     const epf = parseFloat(salaryEpf) || 0;
     const tds = parseFloat(salaryTds) || 0;
@@ -989,12 +1016,12 @@ export function FinancialManagementCentre() {
   const featureSearchResults = useMemo(() => {
     if (!featureSearchQuery.trim()) return [];
     const q = featureSearchQuery.toLowerCase();
-    return FEATURE_CATALOG.filter((f) =>
+    return FEATURE_CATALOG.filter((f) => (!isAdminReadOnly || f.id !== 'record_entry_modal') && (
       f.name.toLowerCase().includes(q) ||
       f.keywords.some((k) => k.includes(q)) ||
       f.category.toLowerCase().includes(q)
-    );
-  }, [featureSearchQuery, FEATURE_CATALOG]);
+    ));
+  }, [featureSearchQuery, FEATURE_CATALOG, isAdminReadOnly]);
 
   const inr = (n: number) =>
     `Rs. ${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -1143,7 +1170,7 @@ export function FinancialManagementCentre() {
         <div className="flex items-end">
           <Button
             onClick={handleExecuteAdvanceSettlement}
-            disabled={isSettlingAdvance}
+            disabled={isSettlingAdvance || isAdminReadOnly}
             className="h-9 w-full rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white"
           >
             Execute Settlement JV
@@ -1208,7 +1235,7 @@ export function FinancialManagementCentre() {
         <div className="flex items-end">
           <Button
             onClick={handleDisbursePayroll}
-            disabled={isDisbursingPayroll}
+            disabled={isDisbursingPayroll || isAdminReadOnly}
             className="h-9 w-full rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
           >
             Post Payroll JV
@@ -1437,14 +1464,14 @@ export function FinancialManagementCentre() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Link
+                {!isAdminReadOnly && <Link
                   href="/dashboard/accounts/tally-integration"
                   className="h-9 px-3.5 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-sm flex items-center gap-1.5 shrink-0"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-amber-200" /> Tally Import &amp; Sync Desk
-                </Link>
+                </Link>}
 
-                <Button
+                {!isAdminReadOnly && <Button
                   onClick={() => {
                     setNewTxModule(
                       activeSlide.id === '04'
@@ -1460,7 +1487,7 @@ export function FinancialManagementCentre() {
                   className="h-9 px-3.5 rounded-xl font-black text-xs uppercase bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm flex items-center gap-1.5 shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" /> Record Entry
-                </Button>
+                </Button>}
 
                 <Button
                   variant="outline"
@@ -1944,7 +1971,7 @@ export function FinancialManagementCentre() {
                             )}
                           </td>
                           <td className="p-3 text-right">
-                            {!tx.isReversed && (
+                  {!isAdminReadOnly && !tx.isReversed && (
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -1987,7 +2014,7 @@ export function FinancialManagementCentre() {
                   </h2>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Click any workspace to open its focused module. All 15 slides share the Central Accounting Engine as the master posting authority.
+                  {isAdminReadOnly ? 'All 15 finance workspaces are available for read-only review across branches.' : 'Click any workspace to open its focused module. All 15 slides share the Central Accounting Engine as the master posting authority.'}
                 </p>
               </div>
 
@@ -2028,12 +2055,18 @@ export function FinancialManagementCentre() {
                       <SelectItem value="all-branches" className="font-bold text-primary">All Branches</SelectItem>
                       {safeNonAdminUsers.map((u) => (
                         <SelectItem key={u.uid} value={u.uid} className="font-bold">
-                          {u.displayName || u.schoolName || u.name || u.email}
+                          {u.displayName || u.schoolName || u.name || u.email} · {u.uid}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {isAdminReadOnly && (
+                  <Badge variant="outline" className="h-7 border-blue-200 bg-blue-50 px-2.5 text-[10px] font-black uppercase tracking-wide text-blue-800">
+                    Admin read-only · account lock controls enabled
+                  </Badge>
+                )}
 
                 {/* Category Filter Pills & Slide Manager */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -2049,7 +2082,7 @@ export function FinancialManagementCentre() {
                       {cat}
                     </button>
                   ))}
-                  <Button
+                  {!isAdminReadOnly && <Button
                     type="button"
                     variant="outline"
                     size="sm"
@@ -2057,8 +2090,8 @@ export function FinancialManagementCentre() {
                     className="h-7 rounded-xl border-slate-300 text-xs font-bold gap-1 bg-white hover:bg-slate-50 shrink-0 shadow-2xs"
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                    <span>Slides ({FINANCIAL_SLIDES.length - disabledSlideIds.length}/15)</span>
-                  </Button>
+                    <span>Slides ({isAdminReadOnly ? 15 : FINANCIAL_SLIDES.length - disabledSlideIds.length}/15)</span>
+                  </Button>}
                 </div>
               </div>
             </div>
@@ -2138,6 +2171,7 @@ export function FinancialManagementCentre() {
 
                 {/* Slide Action Controls */}
                 <div className="flex items-center gap-2 flex-wrap">
+                  {!isAdminReadOnly && <>
                   <Button
                     onClick={() => {
                       setNewTxModule(
@@ -2164,6 +2198,7 @@ export function FinancialManagementCentre() {
                       <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open Full Slide
                     </Button>
                   </Link>
+                  </>}
                 </div>
               </div>
 
@@ -2275,12 +2310,6 @@ export function FinancialManagementCentre() {
                       className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
                     >
                       <ClipboardCheck className="h-3.5 w-3.5 text-amber-600" /> View Originating Bill
-                    </Link>
-                    <Link
-                      href="/dashboard/bills-approval"
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold shrink-0 flex items-center gap-1.5"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5 text-rose-600" /> View Approval History (₹5,000 Rule)
                     </Link>
                   </div>
 
@@ -2445,7 +2474,7 @@ export function FinancialManagementCentre() {
                         onClick={() => {
                           if (slideAccounts.length === 0) return;
                           slideAccounts.forEach(acc => {
-                            setAccountStatus(acc.id, 'Inactive', currentUserProfile?.name || 'Administrator', `Batch disabled via Slide ${activeSlide.sequence} Master Control`);
+                            setAccountStatus(acc.id, isAdminReadOnly ? 'Locked' : 'Inactive', currentUserProfile?.name || 'Administrator', `Batch ${isAdminReadOnly ? 'locked' : 'disabled'} via Slide ${activeSlide.sequence} Master Control`);
                           });
                           refreshAllRecords();
                           toast({
@@ -2456,7 +2485,7 @@ export function FinancialManagementCentre() {
                         className="h-8 px-3 rounded-xl border-red-200 bg-red-50 hover:bg-red-100 text-red-800 font-black text-xs flex items-center gap-1.5 shadow-sm"
                       >
                         <Lock className="h-3.5 w-3.5 text-red-600" />
-                        <span>Disable All in Slide</span>
+                        <span>{isAdminReadOnly ? 'Lock All in Slide' : 'Disable All in Slide'}</span>
                       </Button>
                       <Button
                         type="button"
@@ -2465,7 +2494,7 @@ export function FinancialManagementCentre() {
                         onClick={() => {
                           if (slideAccounts.length === 0) return;
                           slideAccounts.forEach(acc => {
-                            setAccountStatus(acc.id, 'Active', currentUserProfile?.name || 'Administrator', `Batch enabled via Slide ${activeSlide.sequence} Master Control`);
+                            setAccountStatus(acc.id, 'Active', currentUserProfile?.name || 'Administrator', `Batch ${isAdminReadOnly ? 'unlocked' : 'enabled'} via Slide ${activeSlide.sequence} Master Control`);
                           });
                           refreshAllRecords();
                           toast({
@@ -2476,7 +2505,7 @@ export function FinancialManagementCentre() {
                         className="h-8 px-3 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-black text-xs flex items-center gap-1.5 shadow-sm"
                       >
                         <Unlock className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Enable All in Slide</span>
+                        <span>{isAdminReadOnly ? 'Unlock All in Slide' : 'Enable All in Slide'}</span>
                       </Button>
                       <Link href="/dashboard/accounts/chart-of-accounts">
                         <Button variant="ghost" size="sm" className="text-xs font-bold text-orange-600">
@@ -2556,7 +2585,15 @@ export function FinancialManagementCentre() {
                                     )}
                                   </td>
                                   <td className="p-3 text-right">
-                                    <Button
+                                    {isAdminReadOnly ? <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => toggleMasterAccountLock(acc)}
+                                      className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase"
+                                    >
+                                      {isLocked ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
+                                      {isLocked ? 'Unlock Account' : 'Lock Account'}
+                                    </Button> : <Button
                                       size="sm"
                                       variant="outline"
                                       onClick={() => {
@@ -2567,7 +2604,7 @@ export function FinancialManagementCentre() {
                                     >
                                       {isInactive || isLocked ? <Unlock className="h-3 w-3 mr-1" /> : <Lock className="h-3 w-3 mr-1" />}
                                       Set Status
-                                    </Button>
+                                    </Button>}
                                   </td>
                                 </tr>
                               );
@@ -2669,7 +2706,7 @@ export function FinancialManagementCentre() {
                                   )}
                                 </td>
                                 <td className="p-3 text-right">
-                                  {!tx.isReversed && (
+                  {!isAdminReadOnly && !tx.isReversed && (
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -2801,7 +2838,7 @@ export function FinancialManagementCentre() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Active">🟢 Active (Permit Transactions)</SelectItem>
-                  <SelectItem value="Inactive">⛔ Disabled / Inactive (Block Transactions)</SelectItem>
+                  {!isAdminReadOnly && <SelectItem value="Inactive">⛔ Disabled / Inactive (Block Transactions)</SelectItem>}
                   <SelectItem value="Locked">🔒 Locked (Audit Freeze)</SelectItem>
                 </SelectContent>
               </Select>

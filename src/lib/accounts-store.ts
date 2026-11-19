@@ -1,6 +1,11 @@
 'use client';
 
 import { AccountHead, JournalVoucher, DayBookEntry, ArchivedDayBookEntry, EventPlan } from './types';
+import {
+  pushAccountsToServer,
+  pushDayBookToServer,
+  pushJournalVouchersToServer,
+} from './server-accounting-sync';
 
 // ==========================================
 // DEFAULT CHART OF ACCOUNTS (SGPC INSTITUTIONAL) - HEADS ONLY, ALL BALANCES ZEROED
@@ -181,21 +186,23 @@ export function getPersistedAccounts(): AccountHead[] {
   }
 }
 
-export function saveStoredAccounts(accounts: AccountHead[]): void {
+export function saveStoredAccounts(accounts: AccountHead[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
     window.dispatchEvent(new Event('sgpc:accounts-updated'));
+    pushAccountsToServer(accounts, branchId);
   } catch (err) {
     console.error('Error saving accounts', err);
   }
 }
 
-export function clearStoredAccounts(): void {
+export function clearStoredAccounts(branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify([]));
     window.dispatchEvent(new Event('sgpc:accounts-updated'));
+    pushAccountsToServer([], branchId);
   } catch (err) {
     console.error('Error clearing accounts', err);
   }
@@ -215,10 +222,12 @@ export function getStoredJournalVouchers(): JournalVoucher[] {
   return DEFAULT_JOURNAL_VOUCHERS;
 }
 
-export function saveStoredJournalVouchers(vouchers: JournalVoucher[]): void {
+export function saveStoredJournalVouchers(vouchers: JournalVoucher[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(JV_STORAGE_KEY, JSON.stringify(vouchers));
+    window.dispatchEvent(new CustomEvent('sgpc:vouchers-updated'));
+    pushJournalVouchersToServer(vouchers, branchId);
   } catch (err) {
     console.error('Error saving JVs', err);
   }
@@ -238,12 +247,13 @@ export function getStoredDayBook(): DayBookEntry[] {
   return DEFAULT_DAY_BOOK_ENTRIES;
 }
 
-export function saveStoredDayBook(entries: DayBookEntry[]): void {
+export function saveStoredDayBook(entries: DayBookEntry[], branchId?: string): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
     // Notify mounted reports immediately after an import or day-book edit.
     window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+    pushDayBookToServer(entries, branchId);
   } catch (err) {
     console.error('Error saving day book', err);
   }

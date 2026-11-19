@@ -22,6 +22,12 @@ const UserNameCell = ({ userId }: { userId: string }) => {
     return <>{getUserName(userId)}</>;
 };
 
+const BranchCell = ({ branchId }: { branchId: string }) => {
+  const { branches = [], getUserName } = useData();
+  const branch = branches.find((item: any) => item.id === branchId || item.branchId === branchId);
+  return <div className="min-w-36"><div className="font-semibold">{branch?.name || branch?.branchName || getUserName(branchId) || 'Branch'}</div><div className="font-mono text-[10px] text-muted-foreground">{branchId || 'No branch ID'}</div></div>;
+};
+
 const AttachmentsCell = ({ expense }: { expense: Expense }) => {
   const { bills } = useData();
   const expenseBills = (bills || []).filter(b => expense.billIds.includes(b.id));
@@ -198,6 +204,11 @@ const ActionsCell = ({ expense }: { expense: Expense }) => {
 
 
 export const getBillApprovalColumns = (): ColumnDef<Expense>[] => [
+  {
+    accessorKey: 'branchId',
+    header: 'Branch / ID',
+    cell: ({ row }) => <BranchCell branchId={row.original.branchId} />,
+  },
   {
     accessorKey: 'description',
     header: 'Description',

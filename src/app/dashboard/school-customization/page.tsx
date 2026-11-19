@@ -373,18 +373,9 @@ export default function SchoolCustomizationPage() {
 
       {/* Main Tabs Container */}
       <Tabs defaultValue="report_designer" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-4 md:w-auto md:inline-flex">
+        <TabsList className="inline-flex w-full sm:w-auto">
           <TabsTrigger value="report_designer" className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-primary" /> Report Designer & Export Settings
-          </TabsTrigger>
-          <TabsTrigger value="school_identity" className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-violet-600" /> School Identity & Branding
-          </TabsTrigger>
-          <TabsTrigger value="document_customization" className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" /> ID Cards & Certificates
-          </TabsTrigger>
-          <TabsTrigger value="directory_portal" className="flex items-center gap-2">
-            <School className="h-4 w-4 text-amber-600" /> Public Directory & Portal
           </TabsTrigger>
         </TabsList>
 

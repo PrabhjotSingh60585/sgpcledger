@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { google } from 'googleapis';
 import { getStorage } from 'firebase-admin/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getAdminDb, initFirebaseAdmin } from '@/lib/firebase-admin';
 import { authorizeGmailBranch, canManageGmail } from '@/lib/gmail/gmail-api-auth';
 import { createDakAttachmentReadUrl, getStorageBucketName, listGmailDak, syncGmailDak, type DakDirection } from '@/lib/gmail/gmail-dak-service';
 import { sendGmailMessage } from '@/lib/gmail/gmail-communication-service';
-import { getBranchGmailConnections } from '@/lib/gmail/gmail-oauth-service';
+import { getBranchGmailConnections, getValidAccessToken } from '@/lib/gmail/gmail-oauth-service';
 import { dispatchRealLiveEmail } from '@/lib/smtp';
 
 const MAX_FORWARD_ATTACHMENT_BYTES = 15 * 1024 * 1024;
@@ -77,6 +78,37 @@ export async function POST(request: NextRequest) {
       if (!storagePath) return NextResponse.json({ success: false, error: 'storagePath is required.' }, { status: 400 });
       const url = await createDakAttachmentReadUrl(branchId, storagePath);
       return NextResponse.json({ success: true, url });
+    }
+    if (action === 'attachment-content') {
+      const db = getAdminDb();
+      if (!db || !recordId) return NextResponse.json({ success: false, error: 'recordId is required.' }, { status: 400 });
+      const recordSnap = await db.collection('gmail_dak_documents').doc(String(recordId)).get();
+      const record = recordSnap.data() as any;
+      if (!recordSnap.exists || record?.branchId !== branchId) return NextResponse.json({ success: false, error: 'Dak record not found.' }, { status: 404 });
+      const attachment = (record.attachments || []).find((item: any) => item.attachmentId === body.attachmentId || (!body.attachmentId && item.filename === body.filename));
+      if (!attachment || !record.gmailMessageId || !record.connectionId) return NextResponse.json({ success: false, error: 'Attachment source is unavailable.' }, { status: 404 });
+      const tokenResult = await getValidAccessToken(record.connectionId);
+      if (!tokenResult.accessToken) return NextResponse.json({ success: false, error: tokenResult.error || 'Gmail connection expired.' }, { status: 401 });
+      const auth = new google.auth.OAuth2();
+      auth.setCredentials({ access_token: tokenResult.accessToken });
+      const gmail = google.gmail({ version: 'v1', auth });
+      let attachmentId = attachment.attachmentId || '';
+      if (!attachmentId) {
+        const message = await gmail.users.messages.get({ userId: 'me', id: record.gmailMessageId, format: 'full' });
+        const pending = [message.data.payload];
+        while (pending.length && !attachmentId) {
+          const part: any = pending.pop();
+          if (part?.filename && part.body?.attachmentId && String(part.filename).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) === attachment.filename) attachmentId = part.body.attachmentId;
+          pending.push(...(part?.parts || []));
+        }
+      }
+      if (!attachmentId) return NextResponse.json({ success: false, error: 'Could not find this file in the original Gmail message.' }, { status: 404 });
+      const result = await gmail.users.messages.attachments.get({ userId: 'me', messageId: record.gmailMessageId, id: attachmentId });
+      const encoded = result.data.data || '';
+      if (!encoded) return NextResponse.json({ success: false, error: 'Gmail returned an empty attachment.' }, { status: 404 });
+      const bytes = Buffer.from(encoded.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+      if (bytes.length > MAX_FORWARD_ATTACHMENT_BYTES) return NextResponse.json({ success: false, error: 'This attachment is too large to preview here.' }, { status: 413 });
+      return NextResponse.json({ success: true, attachmentId, dataUrl: `data:${attachment.mimeType || 'application/octet-stream'};base64,${bytes.toString('base64')}`, mimeType: attachment.mimeType || 'application/octet-stream' });
     }
     if (action === 'forward') {
       if (!canManageGmail(principal.role)) return NextResponse.json({ success: false, error: 'Your role can read Dak but cannot dispatch official correspondence. Ask an institution manager to forward this letter.' }, { status: 403 });

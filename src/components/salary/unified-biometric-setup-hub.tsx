@@ -147,27 +147,6 @@ export function UnifiedBiometricSetupHub({
 
   // Navigation / active section on the single setup page (Method 1: Offline Upload as default)
   const [activeMethod, setActiveMethod] = useState<string>('usb');
-  // Two top-level modes: offline (files / LAN) and online (Server API, SQL).
-  const [setupMode, setSetupMode] = useState<'offline' | 'online'>('offline');
-  const [lastOnlineMethod, setLastOnlineMethod] = useState<'sql' | 'server'>('sql');
-
-  const handleModeChange = (mode: 'offline' | 'online') => {
-    setSetupMode(mode);
-    const isOnlineMethod = activeMethod === 'server' || activeMethod === 'sql';
-    if (mode === 'online' && !isOnlineMethod) setActiveMethod(lastOnlineMethod);
-    if (mode === 'offline' && isOnlineMethod) setActiveMethod('usb');
-  };
-
-  const handleMethodChange = (method: string) => {
-    if (method === 'guide') { setActiveMethod(method); return; }
-    if (method === 'sql' || method === 'server') {
-      setSetupMode('online');
-      setLastOnlineMethod(method);
-    } else if (method === 'usb') {
-      setSetupMode('offline');
-    }
-    setActiveMethod(method);
-  };
 
   // Dates for universal & individual pulls
   const today = new Date();
@@ -219,12 +198,12 @@ export function UnifiedBiometricSetupHub({
   // -------------------------------------------------------------
   // METHOD 3: Local SQL Database Connector State
   // -------------------------------------------------------------
-  const [sqlHost, setSqlHost] = useState<string>('');
+  const [sqlHost, setSqlHost] = useState<string>('127.0.0.1');
   const [sqlPort, setSqlPort] = useState<string>('3306');
-  const [sqlUser, setSqlUser] = useState<string>('');
+  const [sqlUser, setSqlUser] = useState<string>('root');
   const [sqlPassword, setSqlPassword] = useState<string>('');
   const [sqlPasswordConfigured, setSqlPasswordConfigured] = useState(false);
-  const [sqlDatabase, setSqlDatabase] = useState<string>('Attendance_DB');
+  const [sqlDatabase, setSqlDatabase] = useState<string>('attndalog');
   const [sqlTable, setSqlTable] = useState<string>('AttendanceLogs');
   const [colBiometricId, setColBiometricId] = useState<string>('EmployeeCode');
   const [colStaffName, setColStaffName] = useState<string>('EmployeeName');
@@ -233,10 +212,8 @@ export function UnifiedBiometricSetupHub({
   const [colDirection, setColDirection] = useState<string>('Direction');
   const [colDeviceNo, setColDeviceNo] = useState<string>('DeviceId');
   const [sqlStatus, setSqlStatus] = useState<'standby' | 'testing' | 'connected' | 'offline'>('standby');
-  const [isDiscoveringSql, setIsDiscoveringSql] = useState(false);
   const [sqlMessage, setSqlMessage] = useState<string>('');
   const [isSavingSql, setIsSavingSql] = useState<boolean>(false);
-  const [isBuildingKit, setIsBuildingKit] = useState<boolean>(false);
 
   // -------------------------------------------------------------
   // METHOD 4: Offline File / USB Pen-Drive Import State
@@ -262,19 +239,6 @@ export function UnifiedBiometricSetupHub({
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedCurl, setCopiedCurl] = useState<boolean>(false);
   const [isGeneratingKey, setIsGeneratingKey] = useState<boolean>(false);
-  // Server API browser tester: sends one punch through the real ingestion route.
-  const [testPunchEmployee, setTestPunchEmployee] = useState<string>('');
-  const [testPunchDirection, setTestPunchDirection] = useState<string>('In');
-  const [isSendingTestPunch, setIsSendingTestPunch] = useState(false);
-  const [testPunchResult, setTestPunchResult] = useState<string>('');
-  const [testPunchDate, setTestPunchDate] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  });
-  const [testPunchTime, setTestPunchTime] = useState<string>(() => {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  });
 
   // -------------------------------------------------------------
   // METHOD 6: Realtime Biometrics FK Server integration
@@ -649,49 +613,6 @@ export function UnifiedBiometricSetupHub({
     }
   };
 
-  // The attendance software and phpMyAdmin already share one local MySQL server.
-  // This finds it with the credentials the machine already uses, so the operator
-  // does not have to retype host/user/database/table by hand.
-  const handleAutoDetectSql = async () => {
-    setIsDiscoveringSql(true);
-    setSqlStatus('testing');
-    setSqlMessage('Looking for the MySQL server already running on this computer...');
-    try {
-      const res = await fetch('/api/biometric/sql-webhook', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-        body: JSON.stringify({
-          action: 'discover_sql_connection',
-          branchId: activeBranchId,
-          host: sqlHost.trim() || '127.0.0.1',
-          port: Number(sqlPort) || 3306,
-          user: sqlUser.trim() || undefined,
-          password: sqlPassword || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (data?.success && data.connection) {
-        setSqlHost(data.connection.host);
-        setSqlPort(String(data.connection.port));
-        setSqlUser(data.connection.user);
-        setSqlDatabase(data.connection.database);
-        setSqlTable(data.connection.table);
-        setSqlStatus('connected');
-        setSqlMessage(data.message || 'Already connected — settings detected automatically.');
-        toast({ title: 'Already connected — nothing to configure', description: data.message });
-      } else {
-        setSqlStatus('offline');
-        setSqlMessage(data?.error || data?.message || 'No local MySQL attendance database was found.');
-        toast({ variant: 'destructive', title: 'Auto-detect needs one detail', description: data?.error || 'No attendance table found in the local MySQL databases.' });
-      }
-    } catch (e: any) {
-      setSqlStatus('offline');
-      setSqlMessage(e.message || 'Could not reach the local MySQL server.');
-    } finally {
-      setIsDiscoveringSql(false);
-    }
-  };
-
   const handleSaveSqlConfig = async () => {
     setIsSavingSql(true);
     try {
@@ -732,352 +653,136 @@ export function UnifiedBiometricSetupHub({
     }
   };
 
-  // Download a guided local bridge. It discovers the XAMPP/MySQL schema on the
-  // attendance PC, keeps a local retry checkpoint, and only reads source rows.
+  // Download Python Sync Daemon Script
   const handleDownloadDaemonScript = () => {
     const daemonScript = `#!/usr/bin/env python3
 """
-SGPC Ledger Local Biometric Bridge
-- Runs on the same Windows PC/LAN as XAMPP and the Realtime attendance software.
-- Discovers MySQL databases/tables/columns; no guessed table or primary-key name.
-- Read-only source access, local SQLite retry checkpoint, HTTPS-only cloud push.
+=============================================================================
+SGPC LEDGER LINK - INDEPENDENT BIOMETRIC AUTO-SYNC DAEMON
+=============================================================================
+Runs locally on Windows/Linux to poll local biometric database or machine,
+then independently pushes punches directly to SGPC Cloud Portal via REST API.
+Does not require public static IP or router port forwarding.
+=============================================================================
 """
-import os, sys, json, time, hashlib, sqlite3, getpass, urllib.request, urllib.error
-from pathlib import Path
-from datetime import datetime
 
-SERVER_URL = ${JSON.stringify((typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org') + '/api/biometric/sync')}
+import time
+import json
+import urllib.request
+import urllib.error
+import datetime
+import re
+
+# --- CONFIGURATION (EDIT IF NEEDED) ---
+SERVER_URL = "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync"
 BRANCH_ID = ${JSON.stringify(activeBranchId)}
-EMBEDDED_API_KEY = ""
-POLL_SECONDS = 15
-BATCH_SIZE = 200
-APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "SGPC Ledger" / "Biometric Bridge"
-CONFIG_FILE = APP_DIR / "bridge-config.json"
-STATE_FILE = APP_DIR / "bridge-state.sqlite3"
+API_KEY = ${JSON.stringify(apiKey || 'YOUR_BRANCH_API_KEY')}
+MYSQL_HOST = ${JSON.stringify(sqlHost)}
+MYSQL_PORT = ${sqlPort || 3306}
+MYSQL_USER = ${JSON.stringify(sqlUser)}
+MYSQL_PASSWORD = ${JSON.stringify(sqlPassword)}
+MYSQL_DATABASE = ${JSON.stringify(sqlDatabase)}
+MYSQL_TABLE = ${JSON.stringify(sqlTable)}
+POLL_INTERVAL_SECONDS = 15  # Poll every 15 seconds
 
-def ask(label, default=""):
-    suffix = " [" + str(default) + "]" if default else ""
-    value = input(label + suffix + ": ").strip()
-    return value or str(default)
-
-def quote_ident(value):
-    if not value:
-        raise ValueError("Invalid SQL identifier.")
-    return "\`" + value.replace("\`", "\`\`") + "\`"
-
-def connect_mysql(cfg):
+def query_local_punches():
+    conn = None
     try:
         import pymysql
-    except ImportError:
-        print("Installing the MySQL connector (PyMySQL) ...")
-        import subprocess
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", "pymysql"])
-        import pymysql
-    return pymysql.connect(
-        host=cfg["host"], port=int(cfg["port"]), user=cfg["user"],
-        password=cfg.get("password", ""), database=cfg.get("database") or None,
-        connect_timeout=5, read_timeout=15, write_timeout=15,
-        charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor,
-        autocommit=True
-    )
-
-def discover_config():
-    print("\\n=== SGPC Ledger Biometric Bridge setup ===")
-    print("This wizard runs on the PC where XAMPP/MySQL and Realtime attendance logs are available.")
-    cfg = {
-        "host": ask("MySQL host", "127.0.0.1"),
-        "port": int(ask("MySQL port", "3306")),
-        "user": ask("MySQL username", "root"),
-        "password": getpass.getpass("MySQL password (blank is allowed for local XAMPP): "),
-        "database": "", "table": "", "columns": {}
-    }
-    conn = connect_mysql(cfg)
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SHOW DATABASES")
-            dbs = [str(row.get("Database")) for row in cur.fetchall()
-                   if row.get("Database") and row.get("Database") not in ("information_schema", "performance_schema", "mysql", "sys")]
-        if not dbs:
-            raise RuntimeError("No attendance database found. Confirm XAMPP MySQL is running.")
-        print("\\nDatabases found:")
-        for i, name in enumerate(dbs, 1): print(str(i) + ". " + name)
-        choice = ask("Choose database number", "1")
-        cfg["database"] = dbs[int(choice)-1]
-        with conn.cursor() as cur:
-            cur.execute("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY TABLE_NAME", (cfg["database"],))
-            tables = [str(row["TABLE_NAME"]) for row in cur.fetchall()]
-        if not tables:
-            raise RuntimeError("No tables found in " + cfg["database"])
-        print("\\nTables found:")
-        preferred = ("attendancelogs", "attendance_logs", "checkinout", "att_log", "attendance")
-        tables.sort(key=lambda x: (0 if x.lower() in preferred else 1, x.lower()))
-        for i, name in enumerate(tables, 1): print(str(i) + ". " + name)
-        choice = ask("Choose the table containing actual punch logs", "1")
-        cfg["table"] = tables[int(choice)-1]
-        with conn.cursor() as cur:
-            cur.execute("SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=%s AND table_name=%s ORDER BY ORDINAL_POSITION", (cfg["database"], cfg["table"]))
-            columns = [str(row["COLUMN_NAME"]) for row in cur.fetchall()]
-        if not columns: raise RuntimeError("Could not inspect table columns.")
-        print("\\nColumns found: " + ", ".join(columns))
-        lower = {c.lower(): c for c in columns}
-        candidates = {
-            "biometricId": ["employeecode","empcode","biometricid","userid","user_id","pin","badgenumber","enrollmentid","cardno","empid"],
-            "staffName": ["employeename","staffname","name","empname","username"],
-            "logDate": ["logdate","punchdate","attdate","checktime","datetime","punchdatetime","logdatetime","date"],
-            "logTime": ["logtime","punchtime","atttime","time"],
-            "direction": ["direction","punchmode","punchstatus","status","verifytype","checktype"],
-            "deviceNo": ["deviceid","devicesid","deviceno","machineno","terminalid","serialno"]
-        }
-        mapping = {}
-        for key, options in candidates.items():
-            match = next((lower[x] for x in options if x in lower), "")
-            mapping[key] = ask("Column for " + key + " (blank if unavailable)", match)
-            if mapping[key] and mapping[key] not in columns:
-                raise RuntimeError("Column " + mapping[key] + " does not exist in selected table.")
-        if not mapping["biometricId"] or not mapping["logDate"]:
-            raise RuntimeError("A biometric employee ID and a date/datetime column are required.")
-        cfg["columns"] = mapping
-        cfg["apiKey"] = EMBEDDED_API_KEY or getpass.getpass("Branch biometric API key (copy from SGPC Ledger): ")
-        if not cfg["apiKey"]: raise RuntimeError("API key is required.")
-        cfg["serverUrl"] = SERVER_URL
-        cfg["branchId"] = BRANCH_ID
-        return cfg
+        # Provision the bridge database/table on first run. The MySQL account must
+        # have CREATE DATABASE and CREATE TABLE privileges (default XAMPP root does).
+        identifiers = [MYSQL_DATABASE, MYSQL_TABLE, ${JSON.stringify(colBiometricId)}, ${JSON.stringify(colStaffName)}, ${JSON.stringify(colLogDate)}, ${JSON.stringify(colLogTime)}, ${JSON.stringify(colDirection)}, ${JSON.stringify(colDeviceNo)}]
+        if any(not re.fullmatch(r"[A-Za-z0-9_]+", str(name)) for name in identifiers):
+            raise ValueError("Database, table, and column names may contain only letters, numbers, and underscores.")
+        conn = pymysql.connect(
+            host=MYSQL_HOST,
+            port=MYSQL_PORT,
+            user=MYSQL_USER,
+            password=MYSQL_PASSWORD,
+            cursorclass=pymysql.cursors.DictCursor
+        )
+        with conn.cursor() as cursor:
+            cursor.execute(f"CREATE DATABASE IF NOT EXISTS \`{MYSQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+            cursor.execute(f"USE \`{MYSQL_DATABASE}\`")
+            cursor.execute(f'''CREATE TABLE IF NOT EXISTS \`{MYSQL_TABLE}\` (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                \`${${JSON.stringify(colBiometricId)}}\` VARCHAR(100) NOT NULL,
+                \`${${JSON.stringify(colStaffName)}}\` VARCHAR(255) NULL,
+                \`${${JSON.stringify(colLogDate)}}\` DATE NOT NULL,
+                \`${${JSON.stringify(colLogTime)}}\` TIME NOT NULL,
+                \`${${JSON.stringify(colDirection)}}\` VARCHAR(20) DEFAULT 'In',
+                \`${${JSON.stringify(colDeviceNo)}}\` VARCHAR(100) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4''')
+            # Query the most recent records
+            sql = f"SELECT * FROM \`{MYSQL_TABLE}\` ORDER BY id DESC LIMIT 200"
+            cursor.execute(sql)
+            rows = cursor.fetchall()
+            punches = []
+            for r in rows:
+                punches.append({
+                    "EmployeeCode": str(r.get(${JSON.stringify(colBiometricId)}, "")).strip(),
+                    "EmployeeName": str(r.get(${JSON.stringify(colStaffName)}, "")).strip(),
+                    "LogDate": str(r.get(${JSON.stringify(colLogDate)}, "")).strip(),
+                    "LogTime": str(r.get(${JSON.stringify(colLogTime)}, "")).strip(),
+                    "Direction": str(r.get(${JSON.stringify(colDirection)}, "In")).strip(),
+                    "DeviceId": str(r.get(${JSON.stringify(colDeviceNo)}, "Local_SQL")).strip(),
+                })
+            return punches
+    except Exception as e:
+        print(f"[DAEMON] SQL read notice: {e}")
+        return []
     finally:
-        conn.close()
+        if conn:
+            conn.close()
 
-def load_config():
-    APP_DIR.mkdir(parents=True, exist_ok=True)
-    if CONFIG_FILE.exists():
-        try:
-            cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-            if cfg.get("branchId") == BRANCH_ID and cfg.get("apiKey") and cfg.get("columns"):
-                print("Using saved local setup for " + cfg.get("database","") + "." + cfg.get("table",""))
-                cfg["password"] = getpass.getpass("MySQL password (not stored by the bridge): ")
-                return cfg
-        except Exception:
-            pass
-    cfg = discover_config()
-    safe_cfg = dict(cfg)
-    safe_cfg["password"] = ""
-    CONFIG_FILE.write_text(json.dumps(safe_cfg, indent=2), encoding="utf-8")
-    try: os.chmod(CONFIG_FILE, 0o600)
-    except Exception: pass
-    print("Setup saved in " + str(CONFIG_FILE))
-    return cfg
-
-def value_text(value):
-    if value is None: return ""
-    if hasattr(value, "strftime"):
-        return value.strftime("%Y-%m-%d %H:%M:%S")
-    return str(value).strip()
-
-def build_punch(row, cfg):
-    m = cfg["columns"]
-    emp = value_text(row.get(m["biometricId"]))
-    raw_date = value_text(row.get(m["logDate"]))
-    raw_time = value_text(row.get(m["logTime"])) if m.get("logTime") else ""
-    if " " in raw_date and not raw_time:
-        raw_date, raw_time = raw_date.split(" ", 1)
-    if "T" in raw_date and not raw_time:
-        raw_date, raw_time = raw_date.split("T", 1)
-    if not emp or not raw_date or not raw_time: return None
-    punch = {
-        "EmployeeCode": emp,
-        "LogDate": raw_date[:10],
-        "LogTime": raw_time[:8],
-        "Direction": value_text(row.get(m["direction"])) if m.get("direction") else "In",
-        "DeviceId": value_text(row.get(m["deviceNo"])) if m.get("deviceNo") else "XAMPP_LOCAL"
-    }
-    if m.get("staffName"): punch["EmployeeName"] = value_text(row.get(m["staffName"]))
-    return punch
-
-def row_fingerprint(row, punch):
-    # Hash the complete source row as well as normalized punch fields. This
-    # distinguishes separate source records while making retries deterministic.
-    raw = json.dumps({"row": {k: value_text(v) for k,v in row.items()}, "punch": punch}, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-def sync_once(cfg, state):
-    conn = connect_mysql(cfg)
-    try:
-        m = cfg["columns"]
-        sql = "SELECT * FROM " + quote_ident(cfg["database"]) + "." + quote_ident(cfg["table"]) + " ORDER BY " + quote_ident(m["logDate"]) + " DESC LIMIT 1000"
-        with conn.cursor() as cur:
-            cur.execute(sql)
-            rows = cur.fetchall()
-    finally:
-        conn.close()
-    pending = []
-    for row in rows:
-        punch = build_punch(row, cfg)
-        if not punch: continue
-        fingerprint = row_fingerprint(row, punch)
-        exists = state.execute("SELECT 1 FROM sent WHERE fingerprint=?", (fingerprint,)).fetchone()
-        if not exists: pending.append((fingerprint, punch))
-    if not pending:
-        print(datetime.now().strftime("%H:%M:%S") + " - No new punches.")
+def push_punches(punches):
+    if not punches:
+        print("[DAEMON] No punches to push.")
         return
-    for offset in range(0, len(pending), BATCH_SIZE):
-        batch = pending[offset:offset+BATCH_SIZE]
-        payload = json.dumps({"branchId": cfg["branchId"], "source": "SGPC_LOCAL_BRIDGE", "punches": [x[1] for x in batch]}).encode("utf-8")
-        request = urllib.request.Request(cfg["serverUrl"], data=payload, headers={
-            "Content-Type": "application/json", "X-API-Key": cfg["apiKey"]
-        }, method="POST")
-        with urllib.request.urlopen(request, timeout=30) as response:
-            result = json.loads(response.read().decode("utf-8"))
-            if not response.status == 200 or not result.get("success"):
-                raise RuntimeError(result.get("error", "Cloud sync was not accepted."))
-        state.executemany("INSERT OR IGNORE INTO sent(fingerprint, sent_at) VALUES (?, ?)",
-                          [(x[0], datetime.now().isoformat()) for x in batch])
-        state.commit()
-        print(datetime.now().strftime("%H:%M:%S") + " - Synced " + str(len(batch)) + " punch(es). " + result.get("message",""))
+    payload = {
+        "branchId": BRANCH_ID,
+        "punches": punches,
+        "source": "PYTHON_LOCAL_DAEMON"
+    }
+    req = urllib.request.Request(
+        SERVER_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-API-Key": API_KEY}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode())
+            print(f"[DAEMON] Successfully synced {len(punches)} punches: {data.get('message', 'OK')}")
+    except Exception as err:
+        print(f"[DAEMON] Push error: {err}")
 
 def main():
-    print("SGPC Ledger Local Biometric Bridge")
-    cfg = load_config()
-    state = sqlite3.connect(str(STATE_FILE))
-    state.execute("CREATE TABLE IF NOT EXISTS sent (fingerprint TEXT PRIMARY KEY, sent_at TEXT NOT NULL)")
-    state.commit()
-    print("Branch: " + cfg["branchId"] + " | Source: " + cfg["database"] + "." + cfg["table"])
-    print("Read-only MySQL polling every " + str(POLL_SECONDS) + " seconds. Press Ctrl+C to stop.")
+    print(f"[*] SGPC Biometric Local Sync Daemon started for Branch: {BRANCH_ID}")
+    print(f"[*] Pushing to {SERVER_URL} every {POLL_INTERVAL_SECONDS}s")
     while True:
-        try: sync_once(cfg, state)
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", errors="replace")[:500]
-            print("Cloud rejected sync (" + str(e.code) + "): " + detail)
-        except Exception as e:
-            print("Connection/sync notice: " + str(e))
-        time.sleep(POLL_SECONDS)
+        p = query_local_punches()
+        if p:
+            push_punches(p)
+        time.sleep(POLL_INTERVAL_SECONDS)
 
 if __name__ == "__main__":
-    try: main()
-    except KeyboardInterrupt: print("\\nBridge stopped.")
-    except Exception as exc:
-        print("Setup failed: " + str(exc))
-        input("Press Enter to close...")
+    main()
 `;
 
     const blob = new Blob([daemonScript], { type: 'text/x-python;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sgpc_biometric_local_bridge_${activeBranchId}.py`;
+    link.download = `sgpc_biometric_sync_daemon_${activeBranchId}.py`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     toast({
-      title: 'Local Bridge Downloaded',
-      description: 'Run it on the XAMPP/Realtime PC with Python 3.10+. First run discovers MySQL databases, tables and columns; the bridge saves a retry checkpoint locally.',
+      title: 'Sync Daemon Downloaded',
+      description: 'Run `python sgpc_biometric_sync_daemon.py` on your local attendance computer.',
     });
-  };
-
-  // One-double-click installer. The server bakes this branch's API key, database
-  // and column mapping into a single file, so a new branch computer needs no
-  // Python, no terminal wizard and no typing at all.
-  const handleDownloadPlugAndPlayKit = async () => {
-    if (!activeBranchId) {
-      toast({
-        variant: 'destructive',
-        title: 'Select a branch',
-        description: 'Choose the branch this attendance computer belongs to.',
-      });
-      return;
-    }
-    setIsBuildingKit(true);
-    try {
-      const res = await fetch('/api/biometric/bridge-kit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-        body: JSON.stringify({
-          branchId: activeBranchId,
-          serverUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
-          mysql: {
-            host: sqlHost.trim() || undefined,
-            port: Number(sqlPort) || undefined,
-            user: sqlUser.trim() || undefined,
-            password: sqlPassword || undefined,
-            database: sqlDatabase.trim() || undefined,
-            table: sqlTable.trim() || undefined,
-          },
-          columnMapping: {
-            biometricId: colBiometricId,
-            staffName: colStaffName,
-            logDate: colLogDate,
-            logTime: colLogTime,
-            direction: colDirection,
-            deviceNo: colDeviceNo,
-          },
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success || !data?.content) {
-        throw new Error(data?.error || 'Could not build the installer.');
-      }
-
-      const blob = new Blob([data.content], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = data.filename || 'SGPC_Attendance_Bridge.cmd';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      setSqlMessage(`${data.filename} is ready. Copy it to the attendance computer and double-click it once - nothing else to install.`);
-      toast({
-        title: 'Installer downloaded',
-        description: 'Double-click it on the attendance computer. It reads the database by itself and keeps sending punches.',
-      });
-    } catch (e: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Installer not created',
-        description: e?.message || 'Could not build the installer.',
-      });
-    } finally {
-      setIsBuildingKit(false);
-    }
-  };
-
-  // Send one punch through the real /api/biometric/sync route from this browser,
-  // so the Server API option can be proven without any external system.
-  const handleSendBrowserTestPunch = async () => {
-    if (!activeBranchId) {
-      toast({ variant: 'destructive', title: 'Select a branch', description: 'Choose the branch before testing the API.' });
-      return;
-    }
-    if (!testPunchEmployee) {
-      toast({ variant: 'destructive', title: 'Choose a staff member', description: 'Select the staff member this test punch belongs to.' });
-      return;
-    }
-    setIsSendingTestPunch(true);
-    setTestPunchResult('');
-    try {
-      const res = await fetch('/api/biometric/server-api-test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-        body: JSON.stringify({
-          branchId: activeBranchId,
-          employeeCode: testPunchEmployee,
-          logDate: testPunchDate,
-          logTime: testPunchTime,
-          direction: testPunchDirection,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success) {
-        throw new Error(data?.error || 'The server API rejected the test punch.');
-      }
-      setTestPunchResult(data.message || 'Test punch accepted by the server API.');
-      toast({ title: 'Server API working', description: data.message });
-    } catch (e: any) {
-      setTestPunchResult(e?.message || 'Could not send the test punch.');
-      toast({ variant: 'destructive', title: 'Server API test failed', description: e?.message });
-    } finally {
-      setIsSendingTestPunch(false);
-    }
   };
 
   // -------------------------------------------------------------
@@ -1393,7 +1098,7 @@ if __name__ == "__main__":
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex-1">
             <p className="text-xs font-black uppercase tracking-wider text-slate-800">Setup scope</p>
-            <p className="text-xs leading-relaxed text-slate-200">Choose one branch; terminal settings and API keys are isolated by branch.</p>
+            <p className="text-xs text-slate-500">Choose one branch; terminal settings and API keys are isolated by branch.</p>
           </div>
           <Select value={activeBranchId || undefined} onValueChange={setSelectedBranchId}>
             <SelectTrigger className="w-full sm:w-80">
@@ -1440,7 +1145,7 @@ if __name__ == "__main__":
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ['1', 'Select branch', 'Confirm the branch scope above before making changes.'],
-              ['2', 'Choose connection', 'Start with Offline Upload, then SQL Database Sync, Server API, or Direct LAN as needed.'],
+              ['2', 'Choose connection', 'Start with Offline Upload, then ADMS, SQL Database Sync, or Direct LAN as needed.'],
               ['3', 'Authorize & test', 'Register the exact terminal serial number, then test the connection before syncing.'],
               ['4', 'Pull & verify', 'Run a date-limited pull and confirm mapped staff and punch times in Live Logs.'],
             ].map(([step, title, description]) => (
@@ -1526,67 +1231,13 @@ if __name__ == "__main__":
           </div>
         </div>
 
-        {/* ─── MODE SELECTOR: OFFLINE vs ONLINE ───────────────── */}
-        <div className="mt-6 pt-6 border-t border-slate-800">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => handleModeChange('offline')}
-              aria-pressed={setupMode === 'offline'}
-              className={`text-left p-4 rounded-2xl border transition-all ${
-                setupMode === 'offline'
-                  ? 'bg-emerald-950/60 border-emerald-500 ring-1 ring-emerald-400 shadow-md'
-                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-white">
-                  <HardDrive className="h-4 w-4 text-emerald-300" /> Offline mode
-                </span>
-                <Badge className="bg-emerald-900/50 text-emerald-200 border-emerald-700 text-[9px] font-bold uppercase tracking-wider">
-                  No internet needed
-                </Badge>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                Import attendance from pen drive, Excel, CSV or PDF. Works independently of online synchronization.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleModeChange('online')}
-              aria-pressed={setupMode === 'online'}
-              className={`text-left p-4 rounded-2xl border transition-all ${
-                setupMode === 'online'
-                  ? 'bg-indigo-950/70 border-indigo-500 ring-1 ring-indigo-400 shadow-md'
-                  : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-white">
-                  <Radio className="h-4 w-4 text-indigo-300" /> Online mode
-                </span>
-                <Badge className="bg-indigo-900/50 text-indigo-200 border-indigo-700 text-[9px] font-bold uppercase tracking-wider">
-                  Automatic
-                </Badge>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                Automatically synchronize through XAMPP MySQL or a compatible Server API / Webhook. Each connection works independently.
-              </p>
-            </button>
-          </div>
-          <div className="mt-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-            {setupMode === 'offline' ? 'Offline file import · Manual, independent of internet' : 'Online connections · Select SQL or Server API'}
-          </div>
-        </div>
-
-        {/* ─── SOURCE CARDS FOR THE SELECTED MODE ─────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+        {/* ─── 5 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
-            onClick={() => handleMethodChange('usb')}
-            className={`${setupMode === 'offline' ? '' : 'hidden'} order-1 text-left p-3.5 rounded-2xl border transition-all ${
+            onClick={() => setActiveMethod('usb')}
+            className={`order-1 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'usb'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1603,16 +1254,48 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">Offline Upload</div>
+            <div className="text-[11px] font-black uppercase text-white">1. Offline Upload</div>
             <div className="text-[10px] text-slate-300 font-bold">EASIEST · USB / Excel / PDF</div>
             <div className="text-[10px] text-slate-400 font-mono">.dat, .xlsx, .pdf, .txt</div>
+          </button>
+
+          {/* Method 2: ADMS Cloud Push */}
+          <button
+            type="button"
+            onClick={() => setActiveMethod('adms')}
+            className={`order-2 text-left p-3.5 rounded-2xl border transition-all ${
+              activeMethod === 'adms'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-indigo-900/60 text-indigo-300">
+                <Radio className="h-4 w-4" />
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
+                <Badge
+                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                    devices.length > 0
+                      ? 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Connected'}
+                </Badge>
+              </div>
+            </div>
+            <div className="text-[11px] font-black uppercase text-white">2. ADMS Cloud Push</div>
+            <div className="text-[10px] text-indigo-300 font-bold">AUTOMATIC · device push</div>
+            <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
           </button>
 
           {/* Method 3: Local SQL Database */}
           <button
             type="button"
-            onClick={() => handleMethodChange('sql')}
-            className={`${setupMode === 'online' ? '' : 'hidden'} order-3 text-left p-3.5 rounded-2xl border transition-all ${
+            onClick={() => setActiveMethod('sql')}
+            className={`order-3 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'sql'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1635,7 +1318,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">SQL Database Sync</div>
+            <div className="text-[11px] font-black uppercase text-white">3. SQL Database Sync</div>
             <div className="text-[10px] text-violet-300 font-bold">ADVANCED · local MySQL/DB</div>
             <div className="text-[10px] text-slate-400 font-mono">MySQL / ODBC</div>
           </button>
@@ -1644,7 +1327,7 @@ if __name__ == "__main__":
           {directLanPullAvailable && <button
             type="button"
             onClick={() => setActiveMethod('lan')}
-            className={`${setupMode === 'offline' ? '' : 'hidden'} order-4 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`order-4 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'lan'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1667,7 +1350,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">Direct LAN Socket</div>
+            <div className="text-[11px] font-black uppercase text-white">4. Direct LAN Socket</div>
             <div className="text-[10px] text-sky-300 font-bold">TECHNICAL · LAN pull</div>
             <div className="text-[10px] text-slate-400 font-mono">{lanIp || '192.168.x.x'}</div>
           </button>}
@@ -1675,8 +1358,8 @@ if __name__ == "__main__":
           {/* Method 5: Biometric API Server */}
           <button
             type="button"
-            onClick={() => handleMethodChange('server')}
-            className={`${setupMode === 'online' ? '' : 'hidden'} order-5 text-left p-3.5 rounded-2xl border transition-all ${
+            onClick={() => setActiveMethod('server')}
+            className={`order-5 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'server'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
@@ -1689,11 +1372,11 @@ if __name__ == "__main__":
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
                 <Badge className="bg-amber-950/60 text-amber-200 border-amber-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                  {apiKeyConfigured ? "Key configured" : "Setup required"}
+                  Connected
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">Server API</div>
+            <div className="text-[11px] font-black uppercase text-white">5. Server API</div>
             <div className="text-[10px] text-amber-300 font-bold">API / Webhook / Daemon</div>
             <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
           </button>
@@ -1720,7 +1403,7 @@ if __name__ == "__main__":
       </div>
 
       {/* ─── UNIFIED METHOD PANELS ON ONE PAGE ────────────────── */}
-      <Tabs value={activeMethod} onValueChange={handleMethodChange} className="w-full">
+      <Tabs value={activeMethod} onValueChange={setActiveMethod} className="w-full">
         {/* Illustrated installation and operating guide */}
         <TabsContent value="guide" className="space-y-6 mt-0">
           <Card className="overflow-hidden rounded-3xl border-indigo-200 shadow-sm">
@@ -1768,7 +1451,7 @@ if __name__ == "__main__":
                       <rect x="54" y="8" width="72" height="89" rx="9" fill="#312e81"/><rect x="62" y="17" width="56" height="13" rx="3" fill="#c7d2fe"/><rect x="62" y="38" width="56" height="9" rx="3" fill="#818cf8"/><rect x="62" y="54" width="56" height="9" rx="3" fill="#a5b4fc"/><rect x="62" y="70" width="56" height="9" rx="3" fill="#c7d2fe"/><circle cx="90" cy="87" r="3" fill="#34d399"/>
                     </svg>
                     <p className="mt-2 text-xs font-black text-slate-800">Integration source</p>
-                    <p className="text-[10px] text-slate-500">Local SQL sync, USB or API</p>
+                    <p className="text-[10px] text-slate-500">ADMS, local sync, USB or API</p>
                   </div>
                   <div className="hidden text-emerald-600 md:block"><svg viewBox="0 0 40 24" className="h-6 w-10"><path d="M2 12h32m-8-8 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
@@ -1795,8 +1478,16 @@ if __name__ == "__main__":
                   </div>
                 </div>
 
+                <div className="rounded-2xl border border-cyan-200 p-5">
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-cyan-50 p-2"><Radio className="h-5 w-5 text-cyan-700"/></span><h3 className="font-black text-slate-900">Option 2 – ADMS Cloud Push</h3></div>
+                  <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
+                    <li>Register the terminal serial number and a clear device name in the ADMS panel.</li><li>Open the terminal's Communication / Cloud Server / ADMS settings.</li><li>Enter the server host, port and endpoint exactly as displayed by the deployed SGPC Ledger configuration.</li><li>Enable ADMS, save the terminal settings and reconnect the machine to the network.</li><li>Refresh Registered Cloud Terminals and confirm a recent heartbeat before relying on automatic pushes.</li>
+                  </ol>
+                  <div className="mt-4 rounded-xl bg-cyan-50 p-3 text-xs text-cyan-950"><b>Network note:</b> use the exact host, port and path shown in this hub. Do not assume port 80/443 or a device protocol path unless the deployed server and model documentation confirm it. Never expose the machine's admin port directly to the public internet.</div>
+                </div>
+
                 <div className="rounded-2xl border border-violet-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">XAMPP MySQL Connection</h3></div>
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">Option 3 – SQL Database Sync</h3></div>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
                     <li>On the computer running the attendance software, identify the database host, port, database, punch table and column names.</li><li>Create a dedicated read-only database account; do not use the database administrator login.</li><li>Enter the connection details and map Employee ID, staff name, punch date, punch time, direction and device ID.</li><li>Click Test SQL Connection, review the result and then Save SQL Settings.</li><li>For a hosted SGPC Ledger deployment, run the local Python sync daemon on the school's LAN computer if the cloud server cannot reach the private database IP.</li>
                   </ol>
@@ -1840,28 +1531,339 @@ if __name__ == "__main__":
 
               <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
                 <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Illustrations are explanatory diagrams, not photographs of your specific terminal or screenshots of a particular firmware version. Menu names vary by manufacturer and model.</p>
-                <Button type="button" onClick={() => handleModeChange('offline')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start with Offline Upload <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
+                <Button type="button" onClick={() => setActiveMethod('usb')} className="rounded-xl bg-indigo-700 font-bold text-xs text-white hover:bg-indigo-800">Start with Offline Upload <ExternalLink className="ml-2 h-3.5 w-3.5"/></Button>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
+        {/* Option 2: ADMS Cloud Protocol */}
+        <TabsContent value="adms" className="space-y-6 mt-0">
+          <Card className="rounded-3xl border shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 rounded-xl bg-cyan-100 text-cyan-800">
+                      <Radio className="h-5 w-5" />
+                    </span>
+                    <CardTitle className="text-lg font-black text-slate-900">
+                      Option 2: ADMS Cloud Push Protocol (ZKTeco / eSSL / Realtime)
+                    </CardTitle>
+                  </div>
+                  <CardDescription className="text-xs text-slate-500">
+                    Direct machine-to-cloud wire push via standard port 80/443. Machines push punches automatically upon scan.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    onClick={() => handleUniversalPull('adms')}
+                    disabled={isPulling}
+                    variant="outline"
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-cyan-200 text-cyan-800 hover:bg-cyan-50"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Pull ADMS Punches
+                  </Button>
+                  <Button
+                    onClick={loadDevices}
+                    disabled={isLoadingDevices}
+                    variant="outline"
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${isLoadingDevices ? 'animate-spin' : ''}`} /> Refresh Terminals
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-6 space-y-6">
+              {/* Machine Configuration Instructions Box */}
+              <div className="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-900">
+                  <Info className="h-4 w-4 text-cyan-600" />
+                  Terminal Screen Setup Instructions (ZKTeco / eSSL Menu &gt; Comm &gt; Cloud Server / ADMS):
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Server Host / IP</div>
+                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">{admsServerHost}</div>
+                  </div>
+                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Server Port</div>
+                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">80 (or 443 HTTPS)</div>
+                  </div>
+                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Server URL / Path</div>
+                    <div className="font-mono font-black text-slate-800 text-sm mt-0.5">/iclock/cdata</div>
+                  </div>
+                  <div className="p-3 bg-white rounded-xl border border-cyan-100 shadow-xs">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Push Protocol</div>
+                    <div className="font-mono font-black text-emerald-700 text-sm mt-0.5">Realtime Push (1)</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Add New Terminal Bar */}
+              <div className="flex flex-col sm:flex-row items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="flex-1 w-full sm:w-auto">
+                  <Label className="text-[10px] font-bold uppercase text-slate-500">Device Serial Number (from sticker / system info)</Label>
+                  <Input
+                    placeholder="e.g. CJ9T220860012"
+                    value={newDeviceSn}
+                    onChange={(e) => setNewDeviceSn(e.target.value)}
+                    className="h-9 mt-1 text-xs font-mono uppercase bg-white"
+                  />
+                </div>
+                <div className="flex-1 w-full sm:w-auto">
+                  <Label className="text-[10px] font-bold uppercase text-slate-500">Device Friendly Name</Label>
+                  <Input
+                    placeholder="e.g. Main Gate Terminal"
+                    value={newDeviceName}
+                    onChange={(e) => setNewDeviceName(e.target.value)}
+                    className="h-9 mt-1 text-xs bg-white"
+                  />
+                </div>
+                <Button
+                  onClick={handleAddDevice}
+                  disabled={isAddingDevice || !newDeviceSn.trim()}
+                  className="w-full sm:w-auto h-9 mt-auto font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white rounded-xl gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Authorize Terminal
+                </Button>
+              </div>
+
+              {/* Registered Devices Table */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Registered Cloud Terminals ({devices.length})
+                </h3>
+                {devices.length === 0 ? (
+                  <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                    <Radio className="h-8 w-8 text-slate-400 mx-auto mb-2 animate-pulse" />
+                    <p className="text-xs font-bold text-slate-600">No Terminals Registered Yet</p>
+                    <p className="text-[11px] text-slate-400 mt-1 max-w-sm mx-auto">
+                      Configure your machine with the server settings above, or enter the serial number above to pre-authorize it.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="border rounded-2xl overflow-hidden bg-white">
+                    <Table>
+                      <TableHeader className="bg-slate-50">
+                        <TableRow>
+                          <TableHead className="text-[10px] font-black uppercase">Device</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase">Serial Number</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase">IP Address</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase">Status</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase">Last Heartbeat</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {devices.map((d) => (
+                          <TableRow key={d.serialNumber}>
+                            <TableCell className="font-bold text-xs text-slate-900">{d.name}</TableCell>
+                            <TableCell className="font-mono text-xs font-bold text-cyan-800">{d.serialNumber}</TableCell>
+                            <TableCell className="font-mono text-xs text-slate-500">{d.ipAddress || 'Dynamic IP'}</TableCell>
+                            <TableCell>
+                              <Badge
+                                className={`text-[9px] font-bold uppercase tracking-wider ${
+                                  d.status === 'online'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {d.status === 'online' ? 'Online' : 'Offline'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-500">
+                              {d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : 'Pending connection'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleSyncTime(d.serialNumber)}
+                                  disabled={deviceActionLoading === d.serialNumber}
+                                  className="h-7 px-2 text-[10px] rounded-lg gap-1"
+                                >
+                                  <Clock className="h-3 w-3" /> Sync Time
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleSimulatePunch(d.serialNumber)}
+                                  disabled={deviceActionLoading === d.serialNumber}
+                                  className="h-7 px-2 text-[10px] rounded-lg gap-1 border-cyan-200 text-cyan-800 hover:bg-cyan-50"
+                                >
+                                  <Play className="h-3 w-3" /> Test Punch
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant={d.allowlisted ? 'ghost' : 'outline'}
+                                  onClick={() => handleToggleAllowlist(d)}
+                                  className={`h-7 px-2 text-[10px] rounded-lg ${
+                                    d.allowlisted ? 'text-amber-700 hover:bg-amber-50' : 'text-emerald-700 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  {d.allowlisted ? 'Pause' : 'Authorize'}
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Option 4: Direct LAN Socket (Port 4370) */}
+        {directLanPullAvailable && <TabsContent value="lan" className="space-y-6 mt-0">
+          <Card className="rounded-3xl border shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 rounded-xl bg-blue-100 text-blue-800">
+                      <Wifi className="h-5 w-5" />
+                    </span>
+                    <CardTitle className="text-lg font-black text-slate-900">
+                      Option 4: Direct LAN Socket (TCP/IP Port 4370)
+                    </CardTitle>
+                  </div>
+                  <CardDescription className="text-xs text-slate-500">
+                    Connect directly to local network biometric machines without intermediary software.
+                  </CardDescription>
+                </div>
+                <Badge
+                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                    lanStatus === 'online'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : lanStatus === 'offline'
+                      ? 'bg-rose-100 text-rose-800 border-rose-200'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {lanStatus === 'online' ? 'Socket Active' : lanStatus === 'offline' ? 'Offline' : 'Ready to Test'}
+                </Badge>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <Label className="text-xs font-bold text-slate-700 uppercase">Machine IP Address (Local LAN)</Label>
+                  <Input
+                    placeholder="192.168.1.201"
+                    value={lanIp}
+                    onChange={(e) => setLanIp(e.target.value)}
+                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Default ZKTeco IP is usually 192.168.1.201</p>
+                </div>
+                <div>
+                  <Label className="text-xs font-bold text-slate-700 uppercase">TCP Port</Label>
+                  <Input
+                    placeholder="4370"
+                    value={lanPort}
+                    onChange={(e) => setLanPort(e.target.value)}
+                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Standard port 4370 for ZKTeco and compatible hardware</p>
+                </div>
+                <div>
+                  <Label className="text-xs font-bold text-slate-700 uppercase">Timeout (ms)</Label>
+                  <Input
+                    placeholder="5000"
+                    value={lanTimeout}
+                    onChange={(e) => setLanTimeout(e.target.value)}
+                    className="h-10 mt-1 font-mono text-sm bg-slate-50 focus:bg-white"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Connection socket timeout in milliseconds</p>
+                </div>
+              </div>
+
+              {/* Status & Feedback */}
+              {lanMessage && (
+                <div
+                  className={`p-4 rounded-2xl border text-xs flex items-center gap-2 ${
+                    lanStatus === 'online'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  {lanStatus === 'online' ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                  )}
+                  <span>{lanMessage}</span>
+                </div>
+              )}
+
+              {/* Note on Cloud vs Local */}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 space-y-2">
+                <div className="font-bold text-slate-800 flex items-center gap-2">
+                  <Info className="h-4 w-4 text-cyan-600" /> Note on Cloud Hosted Deployments:
+                </div>
+                <p>
+                  If this app is deployed on cloud (Vercel / Firebase), private LAN IPs (such as 192.168.x.x) cannot be reached directly from the cloud.
+                  In that scenario, use <strong>Option 2 (ADMS Cloud Push)</strong> or run the <strong>Python Auto-Sync Daemon</strong> from Option 3 on a local computer.
+                  Neither requires public static IP or router port forwarding.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <Button
+                  onClick={handleTestLanSocket}
+                  disabled={lanStatus === 'testing' || !lanIp.trim()}
+                  className="h-10 font-bold text-xs bg-blue-700 hover:bg-blue-800 text-white rounded-xl gap-2 px-5"
+                >
+                  <Play className={`h-3.5 w-3.5 ${lanStatus === 'testing' ? 'animate-spin' : ''}`} />
+                  {lanStatus === 'testing' ? 'Testing Socket...' : 'Test LAN Socket Connection'}
+                </Button>
+                <Button
+                  onClick={handleSaveLanConfig}
+                  disabled={isSavingLan || !lanIp.trim()}
+                  variant="outline"
+                  className="h-10 font-bold text-xs rounded-xl gap-2"
+                >
+                  {isSavingLan ? 'Saving...' : 'Save Terminal Settings'}
+                </Button>
+                <Button
+                  onClick={() => handleUniversalPull('device')}
+                  disabled={isPulling}
+                  variant="outline"
+                  className="h-10 font-bold text-xs rounded-xl gap-2"
+                >
+                  <Download className="h-3.5 w-3.5" /> Pull LAN Machine Punches
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>}
+
+        {/* Option 3: Local SQL Database Connector */}
         <TabsContent value="sql" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 border-b border-indigo-900 p-5 sm:p-7">
+            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="p-2 rounded-xl bg-purple-100 text-purple-800">
                       <Database className="h-5 w-5" />
                     </span>
-                    <CardTitle className="text-xl font-black text-white">
-                      XAMPP Attendance Connection
+                    <CardTitle className="text-lg font-black text-slate-900">
+                      Option 3: MySQL Database Connector
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
                     This setup is for the XAMPP computer connected to your biometric LAN. XAMPP's MySQL-compatible MariaDB is read locally by the downloaded bridge, which sends punches securely outbound to SGPC Ledger. Your existing Firebase project and attendance records remain in place.
-                    <span className="block mt-2 text-indigo-200 font-semibold">
+                    <span className="text-purple-700 font-semibold ml-1">
                       A hosted website cannot connect to 127.0.0.1 on your PC; run the local bridge on this same computer.
                     </span>
                   </CardDescription>
@@ -1876,33 +1878,20 @@ if __name__ == "__main__":
                     <ExternalLink className="h-3.5 w-3.5" /> Download XAMPP
                   </Button>
                   <Button
-                    onClick={handleDownloadPlugAndPlayKit}
-                    disabled={isBuildingKit}
-                    className="h-9 rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={handleDownloadDaemonScript}
+                    variant="outline"
+                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-purple-200 text-purple-800 hover:bg-purple-50"
                   >
-                    {isBuildingKit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                    {isBuildingKit ? 'Building installer...' : 'Download Plug & Play Installer'}
+                    <Download className="h-3.5 w-3.5" /> Download Local Sync Bridge
                   </Button>
-
                 </div>
               </div>
             </CardHeader>
 
-            <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 space-y-2">
-                <div className="font-black">Quick setup · 3 steps</div>
-                <ol className="text-xs leading-relaxed list-decimal list-inside space-y-1">
-                  <li>Press <b>Auto-detect Local MySQL</b> (or one 1-Click Preset). No host, port, table or column typing is needed.</li>
-                  <li>Press <b>Download Plug &amp; Play Installer</b>. One file, already filled in with this branch, database and column names.</li>
-                  <li>Copy that file to the attendance computer and double-click it once. It uses the PHP that XAMPP already installed - no Python, no commands, no wizard questions.</li>
-                </ol>
-                <p className="text-[11px] text-emerald-800">
-                  It reads the attendance table read-only and pushes new punches to SGPC Ledger every 15 seconds. Nothing is exposed to the internet and no admin rights are required.
-                </p>
-              </div>
+            <CardContent className="p-6 space-y-6">
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
-                <div className="font-black text-blue-900">Connection settings · Existing XAMPP</div>
-                <p className="text-xs leading-relaxed text-blue-900">Your attendance software and phpMyAdmin already share one MySQL/MariaDB server on this computer, so nothing new needs installing here — pressed <b>Auto-detect Local MySQL</b> and the app fills the address, user, database and attendance table it finds on its own. Because XAMPP and the biometric machine are on the same computer/LAN, the detected values are <b>127.0.0.1</b> and <b>3306</b>. Do not expose port 3306 to the internet.</p>
+                <div className="font-black text-blue-900">Existing XAMPP computer – recommended settings</div>
+                <p className="text-xs leading-relaxed text-blue-900">Because XAMPP and the biometric machine are on this same computer/LAN, use <b>127.0.0.1</b> and <b>3306</b> for the local database connection. Select <b>Existing XAMPP</b> below to fill only those two fields. Keep your configured database, table and column names unchanged. Do not expose port 3306 to the internet.</p>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="font-bold text-emerald-900 flex items-center gap-1.5">
                     <Database className="h-4 w-4 text-emerald-700" />
@@ -1992,7 +1981,7 @@ if __name__ == "__main__":
                   </div>
                 </div>
                 <p className="text-xs text-emerald-800">
-                  The local sync bridge runs on this same Windows computer, reads XAMPP MariaDB/MySQL using the credentials and column mappings entered below, and sends new punch logs to the SGPC Ledger cloud endpoint over HTTPS. XAMPP does not need a public IP or inbound router port.
+                  The bridge creates the configured database and AttendanceLogs table on first run, then reads new punch logs and sends them to SGPC Ledger over HTTPS. Configure your attendance software to save punches to that database/table. The MySQL account needs CREATE DATABASE/TABLE access; XAMPP does not need a public IP or inbound router port.
                 </p>
               </div>
               {/* Connection Parameters */}
@@ -2131,29 +2120,8 @@ if __name__ == "__main__":
                 </div>
               )}
 
-              {/* Already-connected summary — no repeated configuration */}
-              {sqlStatus === 'connected' && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="flex items-center gap-1.5 font-black uppercase tracking-wide text-[10px] text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Connected — no further setup needed
-                  </span>
-                  <span className="font-mono text-[11px]">
-                    {sqlUser || 'user'}@{sqlHost || '127.0.0.1'}:{sqlPort} / {sqlDatabase}.{sqlTable}
-                  </span>
-                  {sqlPasswordConfigured && <span className="text-[10px] font-bold text-emerald-800">saved credential in use</span>}
-                </div>
-              )}
-
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button
-                  onClick={handleAutoDetectSql}
-                  disabled={isDiscoveringSql || sqlStatus === 'testing'}
-                  className="h-10 font-bold text-xs rounded-xl gap-2 px-5 bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  {isDiscoveringSql ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  {isDiscoveringSql ? 'Detecting...' : 'Auto-detect Local MySQL'}
-                </Button>
                 <Button
                   onClick={handleTestSql}
                   disabled={sqlStatus === 'testing' || !sqlHost.trim()}
@@ -2402,82 +2370,6 @@ if __name__ == "__main__":
                   <Button type="button" size="sm" onClick={handleSaveApiPolicy} disabled={isSavingApiPolicy}>{isSavingApiPolicy ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ShieldCheck className="mr-2 h-4 w-4"/>}Save IP Policy</Button>
                 </div>
                 <p className="text-[10px] text-amber-800">The branch API key is still required when IP filtering is disabled.</p>
-              </div>
-
-              {/* Browser tester: prove the API works without any external system */}
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-emerald-950">Send a punch from this browser</p>
-                  <p className="mt-1 text-xs text-emerald-900">
-                    No daemon, terminal or third-party system needed. This sends one punch through the same server API an external source would use. A green result means the connection is working.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="sm:col-span-2 lg:col-span-1">
-                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Staff member</Label>
-                    <Select value={testPunchEmployee} onValueChange={setTestPunchEmployee}>
-                      <SelectTrigger className="mt-1 h-9 text-xs" aria-label="Staff member for the test punch">
-                        <SelectValue placeholder="Choose staff" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {employees.map((employee) => (
-                          <SelectItem key={employee.id} value={String(employee.biometricId || employee.employeeId || employee.id)}>
-                            {employee.name}{employee.biometricId ? ` - Bio ID ${employee.biometricId}` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Punch date</Label>
-                    <input
-                      type="date"
-                      value={testPunchDate}
-                      onChange={(event) => setTestPunchDate(event.target.value)}
-                      aria-label="Test punch date"
-                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-mono text-slate-900 focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Punch time</Label>
-                    <input
-                      type="time"
-                      value={testPunchTime}
-                      onChange={(event) => setTestPunchTime(event.target.value)}
-                      aria-label="Test punch time"
-                      className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-mono text-slate-900 focus:outline-hidden focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[10px] font-bold uppercase text-emerald-900">Direction</Label>
-                    <Select value={testPunchDirection} onValueChange={setTestPunchDirection}>
-                      <SelectTrigger className="mt-1 h-9 text-xs" aria-label="Test punch direction">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="In">In</SelectItem>
-                        <SelectItem value="Out">Out</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    onClick={handleSendBrowserTestPunch}
-                    disabled={isSendingTestPunch || !testPunchEmployee}
-                    className="h-9 rounded-xl bg-emerald-700 text-xs font-bold text-white hover:bg-emerald-800 gap-2"
-                  >
-                    {isSendingTestPunch ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                    {isSendingTestPunch ? 'Sending...' : 'Send test punch'}
-                  </Button>
-                  <span className="text-[11px] text-emerald-800">This creates one real attendance record for the chosen staff member.</span>
-                </div>
-                {testPunchResult && (
-                  <div className="rounded-xl border border-emerald-300 bg-white p-3 text-xs font-semibold text-emerald-900">
-                    {testPunchResult}
-                  </div>
-                )}
               </div>
 
               {/* cURL Sample Box */}

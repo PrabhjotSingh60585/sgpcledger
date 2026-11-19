@@ -10,13 +10,14 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
-import { RefreshCw, FileText, Download, CheckCircle2, Inbox, Send, Loader2, ExternalLink } from 'lucide-react';
+import { RefreshCw, FileText, CheckCircle2, Send, Loader2, ExternalLink, Copy, HardDrive } from 'lucide-react';
 import { ForwardDakToOfficeDialog } from '@/components/communication/forward-dak-to-office-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type DakRecord = {
-  id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string; gmailMessageId?: string;
+  id: string; branchId: string; direction: 'INWARD' | 'OUTWARD'; sender: string; recipient: string; gmailMessageId?: string; connectionId?: string;
   subject: string; emailReceivedAt: string; threadId?: string; extractedText?: string; letterDate?: string | null; letterNumber?: string | null;
-  category: string; suggestedPurpose: string; urgency: string; status: string; attachments: Array<{filename:string;mimeType:string;size:number;storagePath?:string | null;storageStatus?:string;ocrStatus:string}>;
+  category: string; suggestedPurpose: string; urgency: string; status: string; attachments: Array<{filename:string;mimeType:string;size:number;attachmentId?:string;storagePath?:string | null;storageStatus?:string;ocrStatus:string}>;
 };
 
 export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDirection = false }: { initialDirection?: 'INWARD' | 'OUTWARD'; lockDirection?: boolean }) {
@@ -42,6 +43,11 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
   const [senderConfigs, setSenderConfigs] = React.useState<any[]>([]);
   const [senderValue, setSenderValue] = React.useState('');
   const [senderLabel, setSenderLabel] = React.useState('');
+  const [preview, setPreview] = React.useState<{ record: DakRecord; attachment: DakRecord['attachments'][number] } | null>(null);
+  const [previewUrl, setPreviewUrl] = React.useState('');
+  const [previewAttachmentId, setPreviewAttachmentId] = React.useState('');
+  const [previewLoading, setPreviewLoading] = React.useState(false);
+  const [savingPreviewToDrive, setSavingPreviewToDrive] = React.useState(false);
 
   // Dispatching official correspondence is limited to the manager roles the Dak
   // API accepts; every other role may read and register Dak only.
@@ -125,19 +131,47 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
     } finally { setSyncing(false); }
   };
 
-  const openAttachment = async (storagePath: string) => {
-    const previewWindow = window.open('about:blank', '_blank');
+  const showAttachment = async (record: DakRecord, attachment: DakRecord['attachments'][number]) => {
+    setPreview({ record, attachment });
+    setPreviewUrl('');
+    setPreviewAttachmentId(attachment.attachmentId || '');
+    setPreviewLoading(true);
     try {
       const authHeaders = await headers();
-      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'attachment-url', branchId, storagePath }) });
+      const response = await fetch('/api/gmail/dak', { method: 'POST', headers: authHeaders, body: JSON.stringify({ action: 'attachment-content', branchId, recordId: record.id, attachmentId: attachment.attachmentId, filename: attachment.filename }) });
       const json = await response.json();
-      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to open attachment.');
-      if (previewWindow) previewWindow.location.href = json.url;
-      else window.location.href = json.url;
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to preview this attachment.');
+      setPreviewUrl(json.dataUrl);
+      setPreviewAttachmentId(json.attachmentId || attachment.attachmentId || '');
     } catch (error: any) {
-      previewWindow?.close();
       toast({ title: 'Attachment unavailable', description: error.message, variant: 'destructive' });
-    }
+    } finally { setPreviewLoading(false); }
+  };
+
+  const copyLetterReference = async () => {
+    if (!preview) return;
+    const text = `Letter No.: ${preview.record.letterNumber || '—'} | Letter Date: ${preview.record.letterDate || '—'}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: 'Letter reference copied', description: text });
+    } catch { toast({ title: 'Copy failed', description: 'Clipboard access is unavailable.', variant: 'destructive' }); }
+  };
+
+  const savePreviewToDrive = async () => {
+    if (!preview || !previewAttachmentId || !preview.record.gmailMessageId || !preview.record.connectionId) return;
+    setSavingPreviewToDrive(true);
+    try {
+      const authHeaders = await headers();
+      const response = await fetch('/api/gmail/attachment/save-drive', { method: 'POST', headers: authHeaders, body: JSON.stringify({
+        connectionId: preview.record.connectionId, messageId: preview.record.gmailMessageId, attachmentId: previewAttachmentId,
+        filename: preview.attachment.filename, mimeType: preview.attachment.mimeType, category: preview.record.category,
+        notes: `Letter No.: ${preview.record.letterNumber || '—'} | Letter Date: ${preview.record.letterDate || '—'}`,
+      }) });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.error || 'Unable to save this letter to Drive.');
+      toast({ title: 'Saved to Google Drive', description: preview.attachment.filename });
+    } catch (error: any) { toast({ title: 'Save to Drive failed', description: error.message, variant: 'destructive' }); }
+    finally { setSavingPreviewToDrive(false); }
   };
 
   const register = async (record: DakRecord) => {
@@ -290,12 +324,10 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
                   <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{record.extractedText}</p>
                 </details>}
                 <div className="flex flex-wrap gap-2">
-                  {record.attachments.map((attachment, index) => attachment.storagePath ? (
-                    <Button key={attachment.storagePath} size="sm" variant="outline" onClick={() => openAttachment(attachment.storagePath!)}><Download className="mr-1 h-3.5 w-3.5"/>{attachment.filename}</Button>
-                  ) : (
-                    <Badge key={`${record.id}-attachment-${index}`} variant="outline" className="border-amber-300 bg-amber-50 text-amber-800" title="The email was imported, but this file could not be saved to Firebase Storage.">
-                      {attachment.filename} · file not stored
-                    </Badge>
+                  {record.attachments.map((attachment, index) => (
+                    <Button key={attachment.storagePath || `${record.id}-attachment-${index}`} size="sm" variant="outline" onClick={() => showAttachment(record, attachment)}>
+                      <FileText className="mr-1 h-3.5 w-3.5"/>{attachment.filename}{!attachment.storagePath && <span className="ml-1 text-amber-700">· open from Gmail</span>}
+                    </Button>
                   ))}
                   {record.gmailMessageId && <Button asChild size="sm" variant="outline"><a href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(record.gmailMessageId)}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-1 h-3.5 w-3.5"/>Open in Gmail</a></Button>}
                 </div>
@@ -322,6 +354,30 @@ export function GmailDakIntelligenceDesk({ initialDirection = 'INWARD', lockDire
           branchId={branchId}
           onForwarded={load}
         />
+        <Dialog open={preview !== null} onOpenChange={(open) => { if (!open) { setPreview(null); setPreviewUrl(''); } }}>
+          <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{preview?.attachment.filename || 'Letter preview'}</DialogTitle>
+              <DialogDescription>
+                Letter No.: {preview?.record.letterNumber || 'Not detected'} · Letter Date: {preview?.record.letterDate || 'Not detected'}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={copyLetterReference} disabled={!preview}><Copy className="mr-2 h-4 w-4"/>Copy letter reference</Button>
+              <Button type="button" size="sm" onClick={savePreviewToDrive} disabled={!previewAttachmentId || savingPreviewToDrive || !preview?.record.connectionId}>
+                {savingPreviewToDrive ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <HardDrive className="mr-2 h-4 w-4"/>}Save to Drive
+              </Button>
+              {preview?.record.gmailMessageId && <Button asChild size="sm" variant="outline"><a href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(preview.record.gmailMessageId)}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4"/>Open in Gmail</a></Button>}
+            </div>
+            <div className="flex min-h-[45vh] items-center justify-center rounded-lg border bg-muted/20 p-3">
+              {previewLoading ? <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/> : previewUrl ? (
+                preview?.attachment.mimeType.startsWith('image/') ? <img src={previewUrl} alt={preview.attachment.filename} className="max-h-[68vh] max-w-full object-contain"/> :
+                preview?.attachment.mimeType === 'application/pdf' ? <iframe src={previewUrl} title={preview.attachment.filename} className="h-[68vh] w-full rounded-md"/> :
+                <a className="text-sm font-semibold underline" href={previewUrl} download={preview?.attachment.filename}>Download {preview?.attachment.filename}</a>
+              ) : <p className="text-sm text-muted-foreground">Could not load the original attachment from Gmail.</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
         <p className="text-xs text-muted-foreground">OCR is attempted for image attachments when GOOGLE_CLOUD_VISION_API_KEY is configured. PDFs are retained as originals and marked for PDF OCR; no extracted or inferred values are treated as approved facts.</p>
       </CardContent>
     </Card>

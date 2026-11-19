@@ -152,7 +152,12 @@ export function CreatePurchaseOrderDialog({
 
     if (parties) {
       parties
-        .filter(p => (p.type === 'Budget Head' || p.type === 'Grant' || p.nature === 'Expense') && (p.isActive !== false))
+        .filter(p => {
+          const type = String(p.type || '').trim().toLowerCase();
+          const isVendor = type === 'vendor' || type === 'supplier';
+          const isBudgetSource = type === 'budget head' || type === 'grant' || p.nature === 'Expense';
+          return isBudgetSource && !isVendor && p.isActive !== false;
+        })
         .forEach(p => {
           const key = p.name.toLowerCase().trim();
           if (!seenNames.has(key)) {
@@ -616,6 +621,7 @@ export function CreatePurchaseOrderDialog({
                                     <PopoverTrigger asChild>
                                         <FormControl>
                                             <Button
+                                                type="button"
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn(
@@ -668,6 +674,12 @@ export function CreatePurchaseOrderDialog({
                                                                 key={b.id}
                                                                 value={b.name}
                                                                 onSelect={() => {
+                                                                    field.onChange(b.id);
+                                                                    setIsManualBudget(false);
+                                                                    setPopoverOpen(false);
+                                                                }}
+                                                                onMouseDown={(e) => {
+                                                                    e.preventDefault();
                                                                     field.onChange(b.id);
                                                                     setIsManualBudget(false);
                                                                     setPopoverOpen(false);

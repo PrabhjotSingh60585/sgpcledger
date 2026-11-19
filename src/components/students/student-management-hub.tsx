@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Users, 
@@ -64,6 +65,188 @@ type StudentPortalCredential = {
   section: string; admissionNo: string; branchName: string; accessCode: string;
 };
 
+type StudentPdfGroup = 'Admission' | 'Guardian' | 'Logistics' | 'Additional';
+type StudentPdfField = { key: string; label: string; group: StudentPdfGroup };
+
+const STUDENT_ADMISSION_PDF_FIELDS: StudentPdfField[] = [
+  { key: 'admissionNo', label: 'Admission number', group: 'Admission' },
+  { key: 'name', label: 'Student name', group: 'Admission' },
+  { key: 'className', label: 'Class', group: 'Admission' },
+  { key: 'section', label: 'Section', group: 'Admission' },
+  { key: 'rollNo', label: 'Roll number', group: 'Admission' },
+  { key: 'gender', label: 'Gender', group: 'Admission' },
+  { key: 'dateOfBirth', label: 'Date of birth', group: 'Admission' },
+  { key: 'admissionDate', label: 'Admission date', group: 'Admission' },
+  { key: 'academicYear', label: 'Academic year', group: 'Admission' },
+  { key: 'admissionCategory', label: 'Admission category', group: 'Admission' },
+  { key: 'studentType', label: 'Enrollment type', group: 'Admission' },
+  { key: 'stream', label: 'Stream', group: 'Admission' },
+  { key: 'status', label: 'Enrollment status', group: 'Admission' },
+  { key: 'fatherName', label: 'Father / guardian name', group: 'Guardian' },
+  { key: 'fatherPhone', label: 'Father / guardian phone', group: 'Guardian' },
+  { key: 'fatherEmail', label: 'Father / guardian email', group: 'Guardian' },
+  { key: 'fatherOccupation', label: 'Father / guardian occupation', group: 'Guardian' },
+  { key: 'motherName', label: 'Mother name', group: 'Guardian' },
+  { key: 'motherPhone', label: 'Mother phone', group: 'Guardian' },
+  { key: 'motherOccupation', label: 'Mother occupation', group: 'Guardian' },
+  { key: 'guardianName', label: 'Primary guardian', group: 'Guardian' },
+  { key: 'parentEmail', label: 'Parent email', group: 'Guardian' },
+  { key: 'parentPhone', label: 'Parent phone', group: 'Guardian' },
+  { key: 'emergencyContact', label: 'Emergency contact', group: 'Guardian' },
+  { key: 'phoneNumber', label: 'Student contact', group: 'Guardian' },
+  { key: 'address', label: 'Home address', group: 'Logistics' },
+  { key: 'city', label: 'City', group: 'Logistics' },
+  { key: 'state', label: 'State', group: 'Logistics' },
+  { key: 'pincode', label: 'PIN code', group: 'Logistics' },
+  { key: 'transportEnrolled', label: 'School transport', group: 'Logistics' },
+  { key: 'transportRouteName', label: 'Route', group: 'Logistics' },
+  { key: 'transportRouteNumber', label: 'Route number', group: 'Logistics' },
+  { key: 'transportTripType', label: 'Trip type', group: 'Logistics' },
+  { key: 'transportPickupPoint', label: 'Pickup point', group: 'Logistics' },
+  { key: 'transportVehicleNo', label: 'Vehicle number', group: 'Logistics' },
+  { key: 'transportDriverContact', label: 'Driver contact', group: 'Logistics' },
+  { key: 'privateVanMobile', label: 'Private van contact', group: 'Logistics' },
+  { key: 'transportFare', label: 'Monthly transport fare', group: 'Logistics' },
+  { key: 'religion', label: 'Religion', group: 'Additional' },
+  { key: 'caste', label: 'Caste', group: 'Additional' },
+  { key: 'community', label: 'Community', group: 'Additional' },
+  { key: 'email', label: 'Student email', group: 'Additional' },
+  { key: 'motherTongue', label: 'Mother tongue', group: 'Additional' },
+  { key: 'aadharNumber', label: 'Aadhaar number', group: 'Additional' },
+  { key: 'passportNo', label: 'Passport number', group: 'Additional' },
+  { key: 'bloodGroup', label: 'Blood group', group: 'Additional' },
+  { key: 'medicalHistory', label: 'Medical history', group: 'Additional' },
+  { key: 'allergies', label: 'Allergies', group: 'Additional' },
+  { key: 'bankName', label: 'Bank name', group: 'Additional' },
+  { key: 'accountNumber', label: 'Bank account number', group: 'Additional' },
+  { key: 'ifscCode', label: 'Bank IFSC', group: 'Additional' },
+  { key: 'previousSchoolName', label: 'Previous school', group: 'Additional' },
+  { key: 'lastGradePoint', label: 'Previous grade / result', group: 'Additional' },
+  { key: 'udiseStudentNationalCode', label: 'UDISE+ PEN', group: 'Additional' },
+  { key: 'udiseNameAsPerAadhaar', label: 'Name as per Aadhaar', group: 'Additional' },
+  { key: 'udiseSocialCategory', label: 'Social category', group: 'Additional' },
+  { key: 'udiseMinorityGroup', label: 'Minority group', group: 'Additional' },
+  { key: 'bplBeneficiary', label: 'BPL beneficiary', group: 'Additional' },
+  { key: 'aayBeneficiary', label: 'AAY beneficiary', group: 'Additional' },
+  { key: 'ewsDisadvantagedGroup', label: 'EWS / disadvantaged group', group: 'Additional' },
+  { key: 'cwsn', label: 'CWSN', group: 'Additional' },
+  { key: 'cwsnImpairmentType', label: 'CWSN impairment', group: 'Additional' },
+  { key: 'disabilityCertificate', label: 'Disability certificate', group: 'Additional' },
+  { key: 'disabilityPercentage', label: 'Disability percentage', group: 'Additional' },
+  { key: 'indianNational', label: 'Indian national', group: 'Additional' },
+  { key: 'outOfSchoolChild', label: 'Out of school child', group: 'Additional' },
+  { key: 'mainstreamingYear', label: 'Mainstreaming year', group: 'Additional' },
+  { key: 'udiseBloodGroup', label: 'UDISE blood group', group: 'Additional' },
+  { key: 'previousClassResult', label: 'Previous class result', group: 'Additional' },
+  { key: 'previousClassName', label: 'Previous class', group: 'Additional' },
+  { key: 'previousClassMarksPercentage', label: 'Previous marks percentage', group: 'Additional' },
+  { key: 'previousYearAttendanceDays', label: 'Previous attendance days', group: 'Additional' },
+  { key: 'rteAdmission', label: 'RTE admission', group: 'Additional' },
+  { key: 'rteReimbursementAmount', label: 'RTE reimbursement', group: 'Additional' },
+  { key: 'scholarshipReceived', label: 'Scholarship', group: 'Additional' },
+  { key: 'freeTextbook', label: 'Free textbook', group: 'Additional' },
+  { key: 'freeUniform', label: 'Free uniform', group: 'Additional' },
+  { key: 'freeTransport', label: 'Free transport', group: 'Additional' },
+  { key: 'freeBicycle', label: 'Free bicycle', group: 'Additional' },
+  { key: 'freeHostel', label: 'Free hostel', group: 'Additional' },
+  { key: 'freeEscort', label: 'Free escort', group: 'Additional' },
+  { key: 'freeDevice', label: 'Free device', group: 'Additional' },
+  { key: 'cwsnFacilities', label: 'CWSN facilities', group: 'Additional' },
+  { key: 'screenedSpecificLearningDisability', label: 'Learning disability screening', group: 'Additional' },
+  { key: 'specificLearningDisabilityType', label: 'Learning disability type', group: 'Additional' },
+  { key: 'screenedAutismSpectrumDisorder', label: 'Autism screening', group: 'Additional' },
+  { key: 'vocationalSubject', label: 'Vocational subject', group: 'Additional' },
+  { key: 'udiseMediumOfInstruction', label: 'Medium of instruction', group: 'Additional' },
+  { key: 'udiseAdmissionDateCurrentClass', label: 'Current class admission date', group: 'Additional' },
+  { key: 'udisePreviousSchoolName', label: 'UDISE previous school', group: 'Additional' },
+  { key: 'udisePreviousSchoolCode', label: 'Previous school UDISE code', group: 'Additional' },
+  { key: 'feeStructureName', label: 'Fee structure', group: 'Additional' },
+  { key: 'discountName', label: 'Fee concession', group: 'Additional' },
+  { key: 'discountType', label: 'Concession type', group: 'Additional' },
+  { key: 'discountValue', label: 'Concession value', group: 'Additional' },
+  { key: 'deactivationReason', label: 'Deactivation / TC reason', group: 'Additional' },
+  { key: 'deactivationDate', label: 'Deactivation date', group: 'Additional' },
+  { key: 'siblingGroupVerified', label: 'Verified sibling link', group: 'Additional' },
+  { key: 'houseName', label: 'House', group: 'Additional' },
+];
+
+function studentPdfValue(student: Student, field: StudentPdfField, classFees: any[] = []): string {
+  const record = student as any;
+  if (field.key === 'className') return String(student.className || classFees.find(item => item.id === student.classId)?.name || '—');
+  if (field.key === 'transportEnrolled') return student.transportEnrolled ? 'Enrolled' : 'Not enrolled';
+  if (field.key === 'studentType') return student.studentType === 'New' ? 'New admission' : 'Returning';
+  if (field.key === 'siblingGroupVerified') return student.siblingGroupVerified ? 'Yes' : 'No';
+  if (field.key === 'transportFare') return student.transportEnrolled ? `₹${Number(student.transportFare || 0).toLocaleString('en-IN')}` : '—';
+  const value = record[field.key];
+  if (value === undefined || value === null || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'object') return Object.entries(value).map(([key, item]) => `${key}: ${item}`).join(', ') || '—';
+  return String(value);
+}
+
+function downloadStudentAdmissionPdf(students: Student[], fields: StudentPdfField[], classFees: any[] = []) {
+  if (!students.length || !fields.length) return;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 12;
+  const groupTitles: Record<StudentPdfGroup, string> = {
+    Admission: 'ADMISSION & STUDENT DETAILS', Guardian: 'GUARDIAN & FAMILY DETAILS',
+    Logistics: 'ADDRESS & TRANSPORT LOGISTICS', Additional: 'ADDITIONAL STUDENT DETAILS',
+  };
+
+  students.forEach((student, studentIndex) => {
+    if (studentIndex > 0) pdf.addPage();
+    pdf.setFillColor(18, 67, 112); pdf.rect(0, 0, pageWidth, 27, 'F');
+    pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14);
+    pdf.text('STUDENT ADMISSION RECORD', margin, 11);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8);
+    pdf.text(`Admission No. ${student.admissionNo || '—'}  |  ${student.name || 'Student'}  |  ${student.className || classFees.find(item => item.id === student.classId)?.name || 'Class N/A'}${student.section ? ` - ${student.section}` : ''}`, margin, 19, { maxWidth: pageWidth - margin * 2 });
+
+    let y = 31;
+    const addContinuationPage = () => {
+      pdf.addPage();
+      pdf.setFillColor(18, 67, 112); pdf.rect(0, 0, pageWidth, 20, 'F');
+      pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10);
+      pdf.text('STUDENT ADMISSION DETAILS - CONTINUED', margin, 9);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7);
+      pdf.text(`${student.admissionNo || '—'}  |  ${student.name || 'Student'}`, margin, 15);
+      y = 27;
+    };
+    const drawGroup = (group: StudentPdfGroup) => {
+      const groupFields = fields.filter(field => field.group === group);
+      if (!groupFields.length) return;
+      if (y > pageHeight - 24) addContinuationPage();
+      pdf.setFillColor(235, 243, 250); pdf.roundedRect(margin, y, pageWidth - margin * 2, 7, 1.5, 1.5, 'F');
+      pdf.setTextColor(30, 76, 117); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5);
+      pdf.text(groupTitles[group], margin + 3, y + 4.8);
+      y += 9;
+      const columnWidth = (pageWidth - margin * 2 - 8) / 2;
+      for (let index = 0; index < groupFields.length; index += 2) {
+        if (y > pageHeight - 15) addContinuationPage();
+        [groupFields[index], groupFields[index + 1]].forEach((field, column) => {
+          if (!field) return;
+          const x = margin + column * (columnWidth + 8);
+          pdf.setFont('helvetica', 'bold'); pdf.setFontSize(6.4); pdf.setTextColor(105, 118, 132);
+          pdf.text(field.label.toUpperCase(), x, y + 2.5, { maxWidth: columnWidth });
+          pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.2); pdf.setTextColor(28, 38, 50);
+          const valueLines = pdf.splitTextToSize(studentPdfValue(student, field, classFees), columnWidth).slice(0, 2);
+          pdf.text(valueLines, x, y + 5.1, { maxWidth: columnWidth });
+        });
+        pdf.setDrawColor(230, 235, 240); pdf.line(margin, y + 9.8, pageWidth - margin, y + 9.8);
+        y += 10.8;
+      }
+      y += 2;
+    };
+
+    // Keep these three groups together at the beginning of every student record.
+    drawGroup('Admission'); drawGroup('Guardian'); drawGroup('Logistics'); drawGroup('Additional');
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(125, 135, 145);
+    pdf.text(`Generated ${new Date().toLocaleDateString('en-IN')}  •  Student ${studentIndex + 1} of ${students.length}`, margin, pageHeight - 7);
+  });
+  pdf.save(`Student_Admission_Details_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
 function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
   if (!records.length) return;
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -113,6 +296,8 @@ export function StudentManagementHub() {
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
   const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
+  const [pdfExportOpen, setPdfExportOpen] = React.useState(false);
+  const [selectedPdfFields, setSelectedPdfFields] = React.useState<string[]>(() => STUDENT_ADMISSION_PDF_FIELDS.map(field => field.key));
   const [issuedCredentials, setIssuedCredentials] = React.useState<StudentPortalCredential[]>([]);
   const [accessCodeClassFilter, setAccessCodeClassFilter] = React.useState('all');
   const [accessCodeGroupFilter, setAccessCodeGroupFilter] = React.useState('all');
@@ -186,12 +371,13 @@ export function StudentManagementHub() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      list = list.filter(s => 
-        (s.name || '').toLowerCase().includes(q) || 
-        (s.admissionNo || '').toLowerCase().includes(q) ||
-        (s.fatherName && s.fatherName.toLowerCase().includes(q)) ||
-        (s.phoneNumber && s.phoneNumber.includes(q))
-      );
+      list = list.filter(s => [
+        s.name, s.admissionNo, s.fatherName, s.motherName, s.guardianName,
+        s.phoneNumber, s.fatherPhone, s.parentPhone, s.alternateMobile,
+        s.parentEmail, s.fatherEmail, s.email, s.transportRouteName,
+        s.transportRouteNumber, s.transportVehicleNo, s.transportPickupPoint,
+        s.address, s.city, s.udiseStudentNationalCode, s.rollNo,
+      ].some(value => String(value || '').toLowerCase().includes(q)));
     }
     return list.sort((a, b) => {
       const itemA = classFees?.find(item => item.id === a.classId);
@@ -642,23 +828,29 @@ export function StudentManagementHub() {
         {/* Tab 1: Student Matrix Roster Table */}
         <TabsContent value="matrix" className="m-0 focus-visible:ring-0 space-y-5">
           {/* Filters & Search Toolbar */}
-          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-4">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="relative w-full md:w-96">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-5 md:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Find and filter students</h3>
+                <p className="text-xs text-slate-500">Search the roster or narrow it by class, section, enrollment, and status.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 items-end gap-3">
+              <div className="relative w-full xl:col-span-4">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input 
-                  placeholder="Search student by name, admission no, father..." 
-                  className="pl-10 h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-medium text-slate-900 focus:border-sky-500"
+                  placeholder="Search name, admission no, guardian, phone, route..."
+                  className="pl-10 h-11 w-full rounded-xl bg-slate-50 border-slate-200 text-xs font-medium text-slate-900 focus:border-sky-500"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+              <div className="min-w-0 xl:col-span-2">
                 <div className="flex items-center gap-2">
                   <GraduationCap className="h-4 w-4 text-slate-400" />
                   <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[150px]">
+                    <SelectTrigger className="h-11 flex-1 min-w-0 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700">
                       <SelectValue placeholder="All Classes" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -672,10 +864,13 @@ export function StudentManagementHub() {
                   </Select>
                 </div>
 
+              </div>
+
+              <div className="min-w-0 xl:col-span-2">
                 <div className="flex items-center gap-2">
                   <Layers className="h-4 w-4 text-slate-400" />
                   <Select value={selectedSection} onValueChange={setSelectedSection}>
-                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[130px]">
+                    <SelectTrigger className="h-11 flex-1 min-w-0 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700">
                       <SelectValue placeholder="All Sections" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -685,8 +880,11 @@ export function StudentManagementHub() {
                   </Select>
                 </div>
 
+              </div>
+
+              <div className="min-w-0 xl:col-span-2">
                 <Select value={selectedStudentType} onValueChange={setSelectedStudentType}>
-                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[130px]">
+                  <SelectTrigger className="h-11 w-full rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700">
                     <SelectValue placeholder="All Types" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -696,8 +894,11 @@ export function StudentManagementHub() {
                   </SelectContent>
                 </Select>
 
+              </div>
+
+              <div className="min-w-0 xl:col-span-2">
                 <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[140px]">
+                  <SelectTrigger className="h-11 w-full rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700">
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl">
@@ -707,8 +908,10 @@ export function StudentManagementHub() {
                   </SelectContent>
                 </Select>
 
-                <BulkOperationsDialog />
               </div>
+            </div>
+            <div className="flex justify-end border-t border-slate-100 pt-3">
+              <BulkOperationsDialog />
             </div>
           </Card>
 
@@ -722,6 +925,15 @@ export function StudentManagementHub() {
                 </CardDescription>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPdfExportOpen(true)}
+                  disabled={filteredStudents.length === 0}
+                  className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-sky-200 text-sky-700 hover:bg-sky-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Admission PDF
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1325,6 +1537,61 @@ export function StudentManagementHub() {
             >
               {isUpdatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <UserX className="h-4 w-4 mr-1" />}
               Confirm Deactivation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={pdfExportOpen} onOpenChange={setPdfExportOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black text-slate-900">Download Student Admission PDF</DialogTitle>
+            <DialogDescription>
+              Export the {filteredStudents.length} students currently matching your directory search and filters. Each student gets an admission record page with guardian and logistics sections near the top.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <p className="text-xs font-bold text-slate-600">Choose the details to include</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setSelectedPdfFields(STUDENT_ADMISSION_PDF_FIELDS.map(field => field.key))}>Select all</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedPdfFields([])}>Clear</Button>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(['Admission', 'Guardian', 'Logistics', 'Additional'] as StudentPdfGroup[]).map(group => {
+              const groupFields = STUDENT_ADMISSION_PDF_FIELDS.filter(field => field.group === group);
+              const groupTitle: Record<StudentPdfGroup, string> = {
+                Admission: 'Admission & student', Guardian: 'Guardian & family',
+                Logistics: 'Address & logistics', Additional: 'Additional / UDISE+',
+              };
+              return <section key={group} className="rounded-2xl border border-slate-200 p-3">
+                <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">{groupTitle[group]}</h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {groupFields.map(field => <label key={field.key} className="flex min-w-0 items-start gap-2 text-xs text-slate-700">
+                    <Checkbox
+                      checked={selectedPdfFields.includes(field.key)}
+                      onCheckedChange={checked => setSelectedPdfFields(current => checked === true ? [...new Set([...current, field.key])] : current.filter(key => key !== field.key))}
+                    />
+                    <span>{field.label}</span>
+                  </label>)}
+                </div>
+              </section>;
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500">Guardian and transport details are placed on each student’s first page when selected. Long records may continue onto a second page.</p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPdfExportOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              disabled={!selectedPdfFields.length || !filteredStudents.length}
+              onClick={() => {
+                const chosenFields = STUDENT_ADMISSION_PDF_FIELDS.filter(field => selectedPdfFields.includes(field.key));
+                downloadStudentAdmissionPdf(filteredStudents, chosenFields, classFees || []);
+                setPdfExportOpen(false);
+                toast({ title: 'Student admission PDF downloaded', description: `${filteredStudents.length} student record(s) exported with ${chosenFields.length} selected fields.` });
+              }}
+            >
+              <Download className="mr-2 h-4 w-4" /> Download {filteredStudents.length} student(s)
             </Button>
           </DialogFooter>
         </DialogContent>

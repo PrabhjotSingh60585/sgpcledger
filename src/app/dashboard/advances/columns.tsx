@@ -192,6 +192,13 @@ const UserNameCell = React.memo(({ userId }: { userId: string }) => {
 });
 UserNameCell.displayName = 'UserNameCell';
 
+const BranchNameCell = React.memo(({ branchId }: { branchId: string }) => {
+    const { branches = [] } = useData();
+    const branch = branches.find((item: any) => item.id === branchId || item.branchId === branchId);
+    return <div><div className="font-semibold">{branch?.name || branch?.branchName || 'Branch'}</div><div className="font-mono text-[10px] text-muted-foreground">{branchId || 'No branch ID'}</div></div>;
+});
+BranchNameCell.displayName = 'BranchNameCell';
+
 const AmountCell = React.memo(({ row }: { row: { original: Advance }}) => {
     const advance = row.original;
     const { parties, currentUserRole } = useData();
@@ -347,6 +354,11 @@ const baseLedgerColumns: ColumnDef<Advance>[] = [
 
 export const adminLedgerColumns: ColumnDef<Advance>[] = [
     {
+        accessorKey: 'branchId',
+        header: 'Branch / ID',
+        cell: ({ row }) => <BranchNameCell branchId={row.original.branchId} />,
+    },
+    {
         accessorKey: 'userId',
         header: 'User',
         cell: ({ row }) => <UserNameCell userId={row.original.userId} />,
@@ -370,6 +382,11 @@ export const userAdvanceLedgerColumns = ({ handleDelete, onViewInSummary }: { ha
 
 
 export const adminAdvanceRequestColumns: ColumnDef<Advance>[] = [
+    {
+        accessorKey: 'branchId',
+        header: 'Branch / ID',
+        cell: ({ row }) => <BranchNameCell branchId={row.original.branchId} />,
+    },
     {
         accessorKey: 'userId',
         header: 'User',

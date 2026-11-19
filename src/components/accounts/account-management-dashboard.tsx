@@ -65,6 +65,8 @@ import {
 import { useData } from '@/context/data-context';
 import { useFinancialYear, getFinancialYearBounds } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import { forceSyncFromServer } from '@/lib/server-accounting-sync';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
 import { buildIntegratedFinancialLedger, isFiscalYearMatch } from '@/lib/financial-integration';
@@ -112,6 +114,7 @@ export function AccountManagementDashboard({
   } = useData();
 
   const { toast } = useToast();
+  const db = useFirestore();
   const [mounted, setMounted] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
@@ -191,6 +194,9 @@ export function AccountManagementDashboard({
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
+      if (db) {
+        await forceSyncFromServer(db, selectedBranchId !== 'ALL' ? selectedBranchId : currentBranchId || 'central');
+      }
       if (onRefreshData) {
         await onRefreshData();
       }
@@ -201,8 +207,8 @@ export function AccountManagementDashboard({
         now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
       );
       toast({
-        title: 'Ledger Refreshed',
-        description: 'Synchronized live financial journals, balances and approvals.',
+        title: 'Server Accounts Synced ☁️',
+        description: 'Synchronized latest cloud accounts, day book, and vouchers across all stations.',
       });
     } catch {
       toast({
@@ -883,8 +889,8 @@ export function AccountManagementDashboard({
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
                 Last Updated: {lastUpdated}
               </span>
-              <span className="text-[11px] font-bold text-emerald-600 flex items-center justify-end gap-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Live Data
+              <span className="text-[11px] font-bold text-emerald-600 flex items-center justify-end gap-1" title="Real-time Cloud Firestore Server Synchronization active across all connected computers">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Cloud Server Synced
               </span>
             </div>
 
@@ -894,9 +900,10 @@ export function AccountManagementDashboard({
               onClick={handleRefresh}
               disabled={isRefreshing}
               className="h-9 px-3 rounded-xl border-slate-300 font-bold text-xs gap-1.5 hover:bg-slate-100"
+              title="Force sync latest accounting data from server"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span>Sync Cloud</span>
             </Button>
           </div>
         </div>

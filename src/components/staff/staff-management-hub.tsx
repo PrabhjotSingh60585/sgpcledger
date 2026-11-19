@@ -40,6 +40,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -102,6 +103,7 @@ export function StaffManagementHub() {
   const {
     employees = [],
     branches = [],
+    classFees = [],
     staffDocuments = [],
     leaveRequests = [],
     salaries = [],
@@ -116,6 +118,33 @@ export function StaffManagementHub() {
   const [hubCompletionDate, setHubCompletionDate] = React.useState('');
   const [hubStatusRemarks, setHubStatusRemarks] = React.useState('');
   const [hubEmpToDelete, setHubEmpToDelete] = React.useState<Employee | null>(null);
+  const [classAssignmentEmployee, setClassAssignmentEmployee] = React.useState<Employee | null>(null);
+  const [selectedTeachingClasses, setSelectedTeachingClasses] = React.useState<string[]>([]);
+  const [isSavingTeachingClasses, setIsSavingTeachingClasses] = React.useState(false);
+
+  const teachingClassOptions = React.useMemo(() => Array.from(new Set(
+    (classFees || [])
+      .filter(item => !classAssignmentEmployee?.branchId || item.branchId === classAssignmentEmployee.branchId)
+      .map(item => String(item.name || item.className || '').trim())
+      .filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [classFees, classAssignmentEmployee?.branchId]);
+
+  const openTeachingClassAssignment = (employee: Employee) => {
+    setClassAssignmentEmployee(employee);
+    setSelectedTeachingClasses(employee.teachingClasses || []);
+  };
+
+  const saveTeachingClassAssignment = async () => {
+    if (!classAssignmentEmployee) return;
+    setIsSavingTeachingClasses(true);
+    try {
+      await updateEmployee(classAssignmentEmployee.id, { teachingClasses: selectedTeachingClasses });
+      toast({ title: 'Teaching classes saved', description: `${classAssignmentEmployee.name} is assigned to ${selectedTeachingClasses.length} class(es).` });
+      setClassAssignmentEmployee(null);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Class assignment failed', description: error?.message || 'Could not save class assignments.' });
+    } finally { setIsSavingTeachingClasses(false); }
+  };
 
   const handleHubUpdateStatus = async () => {
     if (!hubStatusEmp) return;
@@ -987,6 +1016,8 @@ export function StaffManagementHub() {
                   ) : (
                     filteredEmployees.map(emp => {
                       const isTeaching = teachingStaff.some(t => t.id === emp.id);
+                      const isClassInCharge = (classFees || []).some(item => (item.inChargeStaffIds || []).some(id => [emp.id, emp.userId, emp.employeeId, emp.staffId].filter(Boolean).includes(id)));
+                      const hasTimetableRole = isTeaching || isClassInCharge;
                       return (
                         <TableRow key={emp.id} className="hover:bg-slate-50/60 transition-colors">
                           <TableCell className="pl-6 py-3.5">
@@ -1037,8 +1068,18 @@ export function StaffManagementHub() {
 
                           {/* Contextual Academic Management Shortcut */}
                           <TableCell>
-                            {isTeaching ? (
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openTeachingClassAssignment(emp)}
+                                className="h-7 rounded-lg border-indigo-200 bg-indigo-50 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"
+                                title="Choose which Class Management classes this staff member teaches"
+                              >
+                                <Layers className="mr-1 h-3 w-3" />Classes ({emp.teachingClasses?.length || 0})
+                              </Button>
+                              {hasTimetableRole ? <>
                                 <Link
                                   href={`/dashboard/academics?tab=workload&teacherId=${encodeURIComponent(emp.id)}`}
                                   className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded-lg transition-colors"
@@ -1051,10 +1092,8 @@ export function StaffManagementHub() {
                                 >
                                   <CalendarDays className="h-3 w-3" /> Timetable
                                 </Link>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 italic">Non-teaching staff</span>
-                            )}
+                              </> : <span className="text-[11px] text-slate-400 italic">Non-teaching staff</span>}
+                            </div>
                           </TableCell>
 
                           <TableCell className="text-right pr-6">
@@ -1765,6 +1804,41 @@ export function StaffManagementHub() {
 
 
       </Tabs>
+
+      <Dialog open={classAssignmentEmployee !== null} onOpenChange={(open) => { if (!open) setClassAssignmentEmployee(null); }}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <Layers className="h-5 w-5 text-indigo-600" /> Teaching Class Assignment
+            </DialogTitle>
+            <DialogDescription>
+              Select the classes {classAssignmentEmployee?.name} teaches. Classes come from Class Management; this assignment controls which faculty appear in that class’s timetable palette.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            {teachingClassOptions.length ? teachingClassOptions.map(className => (
+              <label key={className} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 hover:bg-indigo-50/50">
+                <Checkbox
+                  checked={selectedTeachingClasses.includes(className)}
+                  onCheckedChange={checked => setSelectedTeachingClasses(current => checked === true
+                    ? [...new Set([...current, className])]
+                    : current.filter(item => item !== className))}
+                />
+                <span className="text-sm font-semibold text-slate-800">{className}</span>
+                <span className="ml-auto text-[10px] text-slate-400">
+                  {(classFees || []).filter(item => (item.name || item.className) === className).length} section(s)
+                </span>
+              </label>
+            )) : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">No classes found for this staff member’s branch in Class Management.</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setClassAssignmentEmployee(null)}>Cancel</Button>
+            <Button type="button" onClick={saveTeachingClassAssignment} disabled={isSavingTeachingClasses || teachingClassOptions.length === 0}>
+              {isSavingTeachingClasses ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save class assignment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Staff Lifecycle Status & Service Completion Date Dialog */}
       <Dialog open={!!hubStatusEmp} onOpenChange={(open) => { if (!open) setHubStatusEmp(null); }}>

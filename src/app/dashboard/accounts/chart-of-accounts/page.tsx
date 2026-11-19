@@ -99,6 +99,12 @@ export default function ChartOfAccountsPage() {
   useEffect(() => {
     setAccounts(getStoredAccounts());
     setIsChartLocked(localStorage.getItem(CHART_LOCK_KEY) === 'true');
+
+    const handleRemoteAccountsUpdate = () => {
+      setAccounts(getStoredAccounts());
+    };
+    window.addEventListener('sgpc:accounts-updated', handleRemoteAccountsUpdate);
+    return () => window.removeEventListener('sgpc:accounts-updated', handleRemoteAccountsUpdate);
   }, []);
 
   // Check if active branch has a custom unlock key configured
@@ -111,7 +117,7 @@ export default function ChartOfAccountsPage() {
 
   const handleSaveAccounts = (updated: AccountHead[]) => {
     setAccounts(updated);
-    saveStoredAccounts(updated);
+    saveStoredAccounts(updated, activeBranchId);
   };
 
   const setChartLock = (locked: boolean) => {
@@ -213,8 +219,8 @@ export default function ChartOfAccountsPage() {
       });
       return;
     }
-    clearStoredAccounts();
-    clearStoredTallyBatches();
+    clearStoredAccounts(activeBranchId);
+    clearStoredTallyBatches(activeBranchId);
     setAccounts([]);
     setClearDataDialogOpen(false);
     toast({

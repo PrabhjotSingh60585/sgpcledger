@@ -9,9 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getBillApprovalColumns } from './columns';
 import { Landmark, ArrowLeft, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function BillsApprovalPage() {
-  const { expenses = [], currentUserRole, currentUserProfile, isSuperAdmin } = useData();
+  const { expenses = [], currentUserRole, currentUserProfile, isSuperAdmin, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [] } = useData();
   const [filter, setFilter] = React.useState<'pending' | 'all'>('pending');
 
   const role = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
@@ -64,6 +65,15 @@ export default function BillsApprovalPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {currentUserRole === 'admin' && (
+            <Select value={selectedUserIdForAdmin || 'all-branches'} onValueChange={(value) => setSelectedUserIdForAdmin(value === 'all-branches' ? null : value)}>
+              <SelectTrigger className="w-[260px] text-xs font-bold"><SelectValue placeholder="All Branches" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all-branches">All branches</SelectItem>
+                {safeNonAdminUsers.map((branch: any) => <SelectItem key={branch.uid} value={branch.uid}>{branch.displayName || branch.email} · {branch.uid}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <Button
             variant={filter === 'pending' ? 'default' : 'outline'}
             size="sm"

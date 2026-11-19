@@ -45,6 +45,7 @@ interface VisualTimetableBuilderProps {
   employees: Employee[];
   subjects: AcademicSubject[];
   officialClasses: string[];
+  classInChargeStaffIds?: string[];
   selectedClass: string;
   selectedBranchId: string;
   onSaveSlot: (slot: TimetablePeriod) => Promise<void>;
@@ -59,6 +60,7 @@ export function VisualTimetableBuilder({
   employees,
   subjects,
   officialClasses,
+  classInChargeStaffIds = [],
   selectedClass,
   selectedBranchId,
   onSaveSlot,
@@ -97,9 +99,19 @@ export function VisualTimetableBuilder({
   // Teaching staff
   const teachingStaff = React.useMemo(() => {
     return (employees || [])
-      .filter(e => e.facultyType === 'Teaching' || !e.facultyType)
+      .filter(e => {
+        const identifiers = [e.id, e.userId, e.employeeId, e.staffId].filter(Boolean);
+        const isClassInCharge = classInChargeStaffIds.some(id => identifiers.includes(id));
+        const type = String(e.facultyType || e.employeeCategory || e.category || e.staffCategory || '').trim().toLowerCase();
+        const explicitlyNonTeaching = ['non-teaching', 'administrative', 'support', 'driver'].includes(type) || e.isTeacher === false || e.isDriver === true;
+        const isTeacher = e.isTeacher === true || type === 'teaching' || Boolean(e.primarySubject) || Boolean(e.subjects?.length) ||
+          /teacher|lecturer|professor|instructor|headmaster|principal|educator|faculty/i.test(String(e.designation || ''));
+        const assignedToClass = (e.teachingClasses || []).some(name => name.trim().toLowerCase() === selectedClass.trim().toLowerCase());
+        const inBranch = selectedBranchId === 'ALL' || !e.branchId || e.branchId === selectedBranchId;
+        return inBranch && isClassInCharge || inBranch && !explicitlyNonTeaching && isTeacher && assignedToClass;
+      })
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  }, [employees]);
+  }, [employees, classInChargeStaffIds, selectedClass, selectedBranchId]);
 
   // Combined Teacher-Subject Cards for upper drawer
   const teacherCards = React.useMemo(() => {
@@ -114,15 +126,18 @@ export function VisualTimetableBuilder({
 
     // First add from official mappings
     mappings.forEach(m => {
+      const assignedTeacher = teachingStaff.find(teacher => teacher.id === m.teacherId ||
+        (teacher.name || '').trim().toLowerCase() === (m.teacherName || '').trim().toLowerCase());
+      if (!assignedTeacher) return;
       const allSubjs = [...(m.primarySubjects || []), ...(m.secondarySubjects || [])];
       allSubjs.forEach(subj => {
         const count = periods.filter(
-          p => (p.teacherId === m.teacherId || p.teacherName === m.teacherName) && p.subject === subj
+          p => (p.teacherId === assignedTeacher.id || p.teacherName === assignedTeacher.name) && p.subject === subj
         ).length;
         list.push({
-          teacherId: m.teacherId,
-          teacherName: m.teacherName,
-          designation: 'Faculty',
+          teacherId: assignedTeacher.id,
+          teacherName: assignedTeacher.name || m.teacherName,
+          designation: assignedTeacher.designation || 'Faculty',
           subject: subj,
           isMapped: true,
           periodsScheduled: count,
@@ -216,6 +231,7 @@ export function VisualTimetableBuilder({
     setDraggedTeacherSubject(item);
     setDraggedPeriod(null);
     e.dataTransfer.setData('application/json', JSON.stringify(item));
+    e.dataTransfer.setData('text/plain', JSON.stringify(item));
     e.dataTransfer.effectAllowed = 'copyMove';
   };
 
@@ -237,8 +253,22 @@ export function VisualTimetableBuilder({
     setDragOverTarget(null);
     if (isReadOnly) return;
 
+    let droppedTeacherSubject = draggedTeacherSubject;
+    let droppedPeriod = draggedPeriod;
+    const transferredText = e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
+    if (!droppedTeacherSubject) {
+      try {
+        const candidate = JSON.parse(transferredText);
+        if (candidate?.teacherId && candidate?.teacherName && candidate?.subject) droppedTeacherSubject = candidate;
+      } catch { /* Existing timetable periods use a plain ID and are handled below. */ }
+    }
+    if (!droppedPeriod && transferredText) {
+      const periodId = transferredText.startsWith('{') ? '' : transferredText;
+      if (periodId) droppedPeriod = periods.find(period => period.id === periodId) || null;
+    }
+
     // SCENARIO 1: Dropping Teacher + Subject Card from Upper Drawer
-    if (draggedTeacherSubject) {
+    if (droppedTeacherSubject) {
       const peer = periods.find(p => p.periodNumber === targetPeriodNum);
       const existingInSlot = periods.find(
         p =>
@@ -253,9 +283,9 @@ export function VisualTimetableBuilder({
           day: targetDay,
           periodNumber: targetPeriodNum,
           className: selectedClass,
-          subject: draggedTeacherSubject.subject,
-          teacherName: draggedTeacherSubject.teacherName,
-          teacherId: draggedTeacherSubject.teacherId,
+          subject: droppedTeacherSubject.subject,
+          teacherName: droppedTeacherSubject.teacherName,
+          teacherId: droppedTeacherSubject.teacherId,
           roomNumber: existingInSlot?.roomNumber || 'Room 101',
           branchId: selectedBranchId !== 'ALL' ? selectedBranchId : 'main_branch',
         },
@@ -286,9 +316,9 @@ export function VisualTimetableBuilder({
         day: targetDay,
         classId: `cls_${selectedClass.toLowerCase().replace(/\s+/g, '_')}`,
         className: selectedClass,
-        subject: draggedTeacherSubject.subject,
-        teacherId: draggedTeacherSubject.teacherId,
-        teacherName: draggedTeacherSubject.teacherName,
+        subject: droppedTeacherSubject.subject,
+        teacherId: droppedTeacherSubject.teacherId,
+        teacherName: droppedTeacherSubject.teacherName,
         roomNumber: existingInSlot?.roomNumber || 'Room 101',
       };
 
@@ -296,7 +326,7 @@ export function VisualTimetableBuilder({
         await onSaveSlot(slotPayload);
         toast({
           title: 'Teacher & Subject Allocated 🎯',
-          description: `${draggedTeacherSubject.teacherName} allocated for ${draggedTeacherSubject.subject} in ${selectedClass} (${targetDay}, P${targetPeriodNum}).`,
+          description: `${droppedTeacherSubject.teacherName} allocated for ${droppedTeacherSubject.subject} in ${selectedClass} (${targetDay}, P${targetPeriodNum}).`,
         });
       } catch (err: any) {
         toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
@@ -307,8 +337,8 @@ export function VisualTimetableBuilder({
     }
 
     // SCENARIO 2: Rescheduling an existing slot within grid
-    if (draggedPeriod) {
-      if (draggedPeriod.day === targetDay && draggedPeriod.periodNumber === targetPeriodNum) {
+    if (droppedPeriod) {
+      if (droppedPeriod.day === targetDay && droppedPeriod.periodNumber === targetPeriodNum) {
         setDraggedPeriod(null);
         return;
       }
@@ -317,17 +347,17 @@ export function VisualTimetableBuilder({
         candidate: {
           day: targetDay,
           periodNumber: targetPeriodNum,
-          className: draggedPeriod.className,
-          subject: draggedPeriod.subject,
-          teacherName: draggedPeriod.teacherName,
-          teacherId: draggedPeriod.teacherId,
-          roomNumber: draggedPeriod.roomNumber,
-          branchId: draggedPeriod.branchId,
+          className: droppedPeriod.className,
+          subject: droppedPeriod.subject,
+          teacherName: droppedPeriod.teacherName,
+          teacherId: droppedPeriod.teacherId,
+          roomNumber: droppedPeriod.roomNumber,
+          branchId: droppedPeriod.branchId,
         },
         existingPeriods: periods,
         mappings,
         availabilities,
-        excludePeriodId: draggedPeriod.id,
+        excludePeriodId: droppedPeriod.id,
         allowSubjectOverride: false,
       });
 
@@ -343,18 +373,18 @@ export function VisualTimetableBuilder({
 
       const peer = periods.find(p => p.periodNumber === targetPeriodNum);
       const updatedSlot: TimetablePeriod = {
-        ...draggedPeriod,
+        ...droppedPeriod,
         day: targetDay,
         periodNumber: targetPeriodNum,
-        startTime: peer?.startTime || draggedPeriod.startTime,
-        endTime: peer?.endTime || draggedPeriod.endTime,
+        startTime: peer?.startTime || droppedPeriod.startTime,
+        endTime: peer?.endTime || droppedPeriod.endTime,
       };
 
       try {
         await onSaveSlot(updatedSlot);
         toast({
           title: 'Period Moved Successfully',
-          description: `${draggedPeriod.subject} moved to ${targetDay}, Period ${targetPeriodNum}.`,
+          description: `${droppedPeriod.subject} moved to ${targetDay}, Period ${targetPeriodNum}.`,
         });
       } catch (err: any) {
         toast({ title: 'Move Failed', description: err.message, variant: 'destructive' });

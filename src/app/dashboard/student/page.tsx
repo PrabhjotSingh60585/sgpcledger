@@ -75,8 +75,10 @@ export default function StudentParentPortalPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'academic'>('overview');
-  const [activeService, setActiveService] = useState<'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'attendance' | 'learning' | 'academic' | 'certificate' | null>(null);
+  const [activeService, setActiveService] = useState<'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'attendance' | 'learning' | 'academic' | null>(null);
+  const [serviceRefreshKey, setServiceRefreshKey] = useState(0);
   const [studentServiceData, setStudentServiceData] = useState<{ loading: boolean; error: string; records: any[] }>({ loading: false, error: '', records: [] });
+  const servicePanelRef = React.useRef<HTMLDivElement | null>(null);
   const [academicRecords, setAcademicRecords] = useState<{ results: any[]; progression: any[]; loading: boolean; error: string }>({ results: [], progression: [], loading: false, error: '' });
   const [feeDateFrom, setFeeDateFrom] = useState('');
   const [feeDateTo, setFeeDateTo] = useState('');
@@ -277,7 +279,13 @@ export default function StudentParentPortalPage() {
     };
     loadService();
     return () => { cancelled = true; };
-  }, [activeService, currentStudent?.id, user]);
+  }, [activeService, currentStudent?.id, user, serviceRefreshKey]);
+
+  useEffect(() => {
+    if (activeService && activeService !== 'academic') {
+      servicePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeService]);
   // Class fee info for current student
   const studentClass = useMemo(() => {
     if (!currentStudent || !classFees) return null;
@@ -800,7 +808,7 @@ export default function StudentParentPortalPage() {
                   Academic Services & Credentials
                 </h2>
                 <p className="text-[11px] text-muted-foreground font-medium">
-                  Class schedule, daily homework diary, digital ID badges, bus passes &amp; verified certificates
+                  Class schedule, daily homework, digital ID badges, bus passes, attendance and learning resources
                 </p>
               </div>
             </div>
@@ -915,35 +923,21 @@ export default function StudentParentPortalPage() {
                   <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600"><span>View Class Academics</span><ChevronRight className="h-3.5 w-3.5" /></div>
                 </Card>
               </button>
-              {/* Certificates */}
-              <Link href="/dashboard/certificates?tab=manage" onClick={(event) => { event.preventDefault(); setActiveService('certificate'); }} className="block group">
-                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="h-10 w-10 rounded-xl bg-purple-500/15 border border-purple-500/25 flex items-center justify-center text-purple-600">
-                      <Award className="h-5 w-5" />
-                    </div>
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-purple-600 transition-colors">
-                      Certificates
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      Bonafide, Character, and Transfer Certificate records.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-purple-600">
-                    <span>Download Docs</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </div>
-                </Card>
-              </Link>
             </div>
             {activeService && activeService !== 'academic' && (
+              <div ref={servicePanelRef} className="scroll-mt-6">
               <Card className="rounded-2xl border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 overflow-hidden">
                 <CardHeader className="flex flex-row items-center justify-between gap-3 border-b bg-indigo-50/70 dark:bg-indigo-950/30">
                   <div>
-                    <CardTitle className="text-base">{{ timetable: 'Class Timetable', diary: 'Digital Diary & Homework', id_card: 'Student ID Card', bus_pass: 'Transit Bus Pass', attendance: 'Attendance', learning: 'E-learning Resources', certificate: 'Certificates' }[activeService]}</CardTitle>
+                    <CardTitle className="text-base">{{ timetable: 'Class Timetable', diary: 'Digital Diary & Homework', id_card: 'Student ID Card', bus_pass: 'Transit Bus Pass', attendance: 'Attendance', learning: 'E-learning Resources' }[activeService]}</CardTitle>
                     <CardDescription>Student records for {currentStudent.name} · {currentStudent.className || currentStudent.currentClass || 'Class not assigned'} {currentStudent.section || ''}</CardDescription>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => setActiveService(null)}>Close</Button>
+                  <div className="flex shrink-0 gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setServiceRefreshKey((key) => key + 1)} disabled={studentServiceData.loading}>
+                      {studentServiceData.loading ? 'Loading…' : 'Refresh'}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setActiveService(null)}>Close</Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3 p-4 md:p-6">
                   {studentServiceData.loading && <p className="text-sm text-muted-foreground">Loading your records…</p>}
@@ -970,12 +964,13 @@ export default function StudentParentPortalPage() {
                       ) : activeService === 'learning' ? (
                         <div><div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{record.title || record.name || record.chapterTitle || (record._kind === 'material' ? 'Learning material' : 'Assignment')}</p><Badge variant="outline">{record._kind === 'material' ? 'Material' : 'Assignment'}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{record.instructions || record.description || record.subjectName || ''}</p>{record.dueAt && <p className="mt-2 text-xs">Due {formatDateStr(record.dueAt)}</p>}{record.url && <a className="mt-2 inline-flex text-sm font-semibold text-indigo-600 underline" href={record.url} target="_blank" rel="noreferrer">Open learning resource</a>}</div>
                       ) : (
-                        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{record.certificateType || record.cardType || record.passType || record.title || 'Official student record'}</p><p className="text-sm text-muted-foreground">{record.certificateNumber || record.cardNumber || record.routeName || record.issuedAt || record.createdAt || ''}</p></div>{(record.url || record.fileUrl || record.downloadUrl) && <Button asChild size="sm" variant="outline"><a href={record.url || record.fileUrl || record.downloadUrl} target="_blank" rel="noreferrer"><Download className="mr-2 h-4 w-4" />Open / Download</a></Button>}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-bold">{record.cardType || record.passType || record.title || (activeService === 'bus_pass' ? 'Student Bus Pass' : 'Student ID Card')}</p><p className="text-sm text-muted-foreground">{record.cardNumber || record.passNumber || record.routeName || record.issuedAt || record.createdAt || ''}</p></div>{(record.url || record.fileUrl || record.downloadUrl) && <Button asChild size="sm" variant="outline"><a href={record.url || record.fileUrl || record.downloadUrl} target="_blank" rel="noreferrer"><Download className="mr-2 h-4 w-4" />Open / Download</a></Button>}</div>
                       )}
                     </div>
                   ))}
                 </CardContent>
               </Card>
+              </div>
             )}
           </div>
 

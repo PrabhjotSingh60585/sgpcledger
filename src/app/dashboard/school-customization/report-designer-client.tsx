@@ -141,10 +141,8 @@ export function ReportDesignerClient({
           if (schoolIdentity?.email) {
             loaded.pdf.email = schoolIdentity.email;
           }
-          if (schoolIdentity?.logoUrl) {
-            loaded.pdf.logoUrl = schoolIdentity.logoUrl;
-            loaded.pdf.showLogo = true;
-          }
+          loaded.pdf.logoUrl = schoolIdentity?.logoUrl || '';
+          if (schoolIdentity?.logoUrl) loaded.pdf.showLogo = true;
 
           setTemplate(loaded);
           setIsDirty(false);
@@ -169,7 +167,7 @@ export function ReportDesignerClient({
     const sAddr = schoolIdentity?.address || template.pdf.address || '';
     const sPhone = schoolIdentity?.phone || template.pdf.phone || '';
     const sEmail = schoolIdentity?.email || template.pdf.email || '';
-    const sLogo = schoolIdentity?.logoUrl || template.pdf.logoUrl || '';
+    const sLogo = schoolIdentity?.logoUrl || '';
 
     setTemplate({
       ...template,
@@ -664,10 +662,10 @@ export function ReportDesignerClient({
               <div className="flex items-center justify-between gap-4">
                 {/* Logo + School Identity */}
                 <div className="flex items-center gap-3">
-                  {template.pdf.showLogo && (template.pdf.logoUrl || schoolIdentity?.logoUrl) && (
+                  {template.pdf.showLogo && schoolIdentity?.logoUrl && (
                     <div className="shrink-0 bg-white/10 p-1 rounded-lg backdrop-blur-xs">
                       <img
-                        src={template.pdf.logoUrl || schoolIdentity?.logoUrl}
+                        src={schoolIdentity.logoUrl}
                         alt="School Logo"
                         className="object-contain rounded"
                         style={{
@@ -1241,14 +1239,12 @@ export function ReportDesignerClient({
                         <div className="col-span-2 space-y-1">
                           <Label className="text-[10px] text-muted-foreground">Logo URL</Label>
                           <Input
-                            value={template.pdf.logoUrl || schoolIdentity?.logoUrl || ''}
-                            placeholder="https://... or /logo.png"
-                            onChange={(e) => {
-                              setTemplate({ ...template, pdf: { ...template.pdf, logoUrl: e.target.value } });
-                              setIsDirty(true);
-                            }}
-                            className="h-7 text-xs"
+                            value={schoolIdentity?.logoUrl || ''}
+                            placeholder="No logo set in school profile"
+                            readOnly
+                            className="h-7 bg-muted text-xs"
                           />
+                          <p className="text-[10px] text-muted-foreground">Fetched from the branch school profile settings.</p>
                         </div>
                         <div className="space-y-1">
                           <Label className="text-[10px] text-muted-foreground">Width (px)</Label>

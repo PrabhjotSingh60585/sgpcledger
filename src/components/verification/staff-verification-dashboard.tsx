@@ -36,15 +36,51 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { format } from 'date-fns';
-import type { Employee } from '@/lib/types';
+import type { Employee, StaffDocument } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
+
+const STAFF_PROFILE_REVIEW_FIELDS: Array<{ keys: Array<keyof Employee>; label: string }> = [
+  { keys: ['name', 'fullName'], label: 'Full name' }, { keys: ['title'], label: 'Title' }, { keys: ['dateOfBirth'], label: 'Date of birth' }, { keys: ['gender'], label: 'Gender' },
+  { keys: ['fatherOrHusbandName'], label: 'Father / husband name' }, { keys: ['phoneNumber', 'mobileNumber', 'phone'], label: 'Phone number' },
+  { keys: ['officialEmail', 'personalEmail', 'email'], label: 'Email address' }, { keys: ['permanentAddress', 'currentAddress'], label: 'Address' },
+  { keys: ['designation'], label: 'Designation' }, { keys: ['department', 'category', 'staffCategory'], label: 'Department / category' },
+  { keys: ['joiningDate', 'appointmentDate'], label: 'Joining date' }, { keys: ['appointmentType', 'contractType'], label: 'Appointment / contract type' },
+  { keys: ['highestQualification', 'qualificationDetails'], label: 'Highest qualification' }, { keys: ['aadhaarNumber'], label: 'Aadhaar / identity number' },
+  { keys: ['panNumber'], label: 'PAN number' }, { keys: ['bankName'], label: 'Bank name' }, { keys: ['accountNumber'], label: 'Bank account number' },
+  { keys: ['ifscCode'], label: 'IFSC code' }, { keys: ['emergencyContact'], label: 'Emergency contact name' },
+  { keys: ['emergencyPhone'], label: 'Emergency contact phone' }, { keys: ['branchId'], label: 'Institution / branch' }, { keys: ['staffId', 'employeeId'], label: 'Staff ID' },
+];
+
+const REQUIRED_STAFF_DOCUMENTS = [
+  'DMC / Academic Transcript', 'Joining Report / Joining Letter', 'Appointment / Offer Letter',
+  'Degree / Diploma Certificate', 'Identity Proof (Aadhaar / Voter ID)', 'PAN Card',
+  'Bank Passbook / Cancelled Cheque', 'Experience / Relieving Certificate', 'Police Verification / Medical Clearance',
+];
+
+function getEmployeeDocuments(employee: Employee, documents: StaffDocument[]) {
+  return documents.filter(document => document.employeeId === employee.id ||
+    (employee.userId && document.staffUserId === employee.userId) ||
+    Boolean(document.staffName && employee.name && document.staffName.trim().toLowerCase() === employee.name.trim().toLowerCase()));
+}
+
+function getStaffDataReview(employee: Employee, documents: StaffDocument[]) {
+  const missingProfileFields = STAFF_PROFILE_REVIEW_FIELDS
+    .filter(({ keys }) => !keys.some(key => String(employee[key] ?? '').trim()))
+    .map(({ label }) => label);
+  const employeeDocuments = getEmployeeDocuments(employee, documents);
+  const missingDocuments = REQUIRED_STAFF_DOCUMENTS.filter(type => !employeeDocuments.some(document => document.documentType === type && document.status === 'Verified'));
+  const pendingDocuments = employeeDocuments.filter(document => document.status === 'Pending').length;
+  const rejectedDocuments = employeeDocuments.filter(document => document.status === 'Rejected').length;
+  return { missingProfileFields, missingDocuments, pendingDocuments, rejectedDocuments, documents: employeeDocuments, complete: missingProfileFields.length === 0 && missingDocuments.length === 0 && pendingDocuments === 0 && rejectedDocuments === 0 };
+}
 
 export function StaffVerificationDashboard() {
   const {
     employees = [],
     branches = [],
     safeNonAdminUsers = [],
+    staffDocuments = [],
     currentUser,
     currentUserProfile,
     currentUserRole,
@@ -124,6 +160,7 @@ export function StaffVerificationDashboard() {
     const returnedByBranch = list.filter((e) => e.effectiveStatus === 'Returned by Branch').length;
     const fullyVerified = list.filter((e) => e.effectiveStatus === 'Fully Verified').length;
     const rejected = list.filter((e) => e.effectiveStatus === 'Rejected').length;
+    const needsDataReview = list.filter(e => !getStaffDataReview(e, staffDocuments).complete).length;
 
     return {
       total,
@@ -136,8 +173,9 @@ export function StaffVerificationDashboard() {
       returnedByBranch,
       fullyVerified,
       rejected,
+      needsDataReview,
     };
-  }, [normalizedEmployees, selectedBranchId]);
+  }, [normalizedEmployees, selectedBranchId, staffDocuments]);
 
   // Filtered List
   const filteredEmployees = React.useMemo(() => {
@@ -151,8 +189,11 @@ export function StaffVerificationDashboard() {
 
       // Status filter
       if (statusFilter !== 'all') {
-        if (statusFilter === 'without_id' && emp.canonicalStaffId) return false;
-        if (statusFilter !== 'without_id' && emp.effectiveStatus !== statusFilter) return false;
+        if (statusFilter === 'without_id') {
+          if (emp.canonicalStaffId) return false;
+        } else if (statusFilter === 'needs_data_review') {
+          if (getStaffDataReview(emp, staffDocuments).complete) return false;
+        } else if (emp.effectiveStatus !== statusFilter) return false;
       }
 
       // Date Range Filter (based on updated / joining date)
@@ -173,7 +214,7 @@ export function StaffVerificationDashboard() {
 
       return true;
     });
-  }, [normalizedEmployees, selectedBranchId, statusFilter, dateFrom, dateTo, searchQuery]);
+  }, [normalizedEmployees, selectedBranchId, statusFilter, dateFrom, dateTo, searchQuery, staffDocuments]);
 
   // 1. Assign Staff ID
   const handleAssignStaffId = async () => {
@@ -277,6 +318,20 @@ export function StaffVerificationDashboard() {
   const handleProcessVerification = async () => {
     if (!actionEmp) return;
 
+    if (actionDecision === 'approve') {
+      const review = getStaffDataReview(actionEmp, staffDocuments);
+      if (!review.complete) {
+        const issues = [
+          review.missingProfileFields.length ? `${review.missingProfileFields.length} profile field(s) missing` : '',
+          review.missingDocuments.length ? `${review.missingDocuments.length} required document(s) not verified` : '',
+          review.pendingDocuments ? `${review.pendingDocuments} document(s) awaiting review` : '',
+          review.rejectedDocuments ? `${review.rejectedDocuments} rejected document(s)` : '',
+        ].filter(Boolean).join('; ');
+        toast({ variant: 'destructive', title: 'Complete staff data review first', description: `${issues}. Open the staff dossier, complete the profile, and inspect/verify documents before approving.` });
+        return;
+      }
+    }
+
     try {
       let newStatus: string = actionEmp.verificationStatus || 'Unverified';
       let newStage: string = actionEmp.verificationStage || 'Roster';
@@ -349,6 +404,7 @@ export function StaffVerificationDashboard() {
     }
   };
 
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'Fully Verified':
@@ -381,7 +437,7 @@ export function StaffVerificationDashboard() {
             Institutional Governance &amp; Compliance
           </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900">
-            Staff Roster Verification Workflow
+            Staff Profile &amp; Document Verification Desk
           </h1>
           <p className="text-muted-foreground font-medium text-xs md:text-sm">
             End-to-end verification pipeline: Staff ID Assignment → Stage 1 HR Review → Stage 2 Branch Verification Desk → Final Activation.
@@ -411,7 +467,7 @@ export function StaffVerificationDashboard() {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
         <Card className="rounded-2xl border-slate-200 p-4 bg-white shadow-xs">
           <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Total Staff Records</div>
           <div className="text-2xl font-black text-slate-900">{metrics.total}</div>
@@ -447,6 +503,11 @@ export function StaffVerificationDashboard() {
           <div className="text-2xl font-black text-emerald-700">{metrics.fullyVerified}</div>
           <div className="text-[11px] text-emerald-600 font-medium mt-0.5">Unlocked workflows</div>
         </Card>
+        <Card className="rounded-2xl border-orange-200 p-4 bg-orange-50/50 shadow-xs">
+          <div className="text-[10px] font-black uppercase tracking-wider text-orange-700 mb-1">Data Review Required</div>
+          <div className="text-2xl font-black text-orange-700">{metrics.needsDataReview}</div>
+          <div className="text-[11px] text-orange-700 font-medium mt-0.5">Profile gaps or documents</div>
+        </Card>
       </div>
 
       {/* Main Roster Verification Table Card */}
@@ -458,7 +519,7 @@ export function StaffVerificationDashboard() {
                 Staff Verification Roster ({filteredEmployees.length} Records)
               </CardTitle>
               <CardDescription className="text-sm">
-                Inspect verification stages, assign Staff IDs, dispatch portal invites, and complete HR/Branch reviews.
+                Review profile details and required documents alongside Staff ID, HR, and Branch verification stages.
               </CardDescription>
             </div>
 
@@ -482,6 +543,7 @@ export function StaffVerificationDashboard() {
                 <SelectContent>
                   <SelectItem value="all">All Records</SelectItem>
                   <SelectItem value="without_id">Without Staff ID</SelectItem>
+                  <SelectItem value="needs_data_review">Needs profile/document review</SelectItem>
                   <SelectItem value="Unverified">Unverified</SelectItem>
                   <SelectItem value="Invitation Sent">Invitation Sent</SelectItem>
                   <SelectItem value="Pending HR Verification">Pending HR</SelectItem>
@@ -497,7 +559,7 @@ export function StaffVerificationDashboard() {
         </CardHeader>
 
         <CardContent className="p-0 overflow-x-auto">
-          <Table className="min-w-[1200px]">
+          <Table className="min-w-[1380px]">
             <TableHeader className="bg-slate-100/70">
               <TableRow>
                 <TableHead className="w-12 text-center font-bold text-sm">Sr.</TableHead>
@@ -507,6 +569,7 @@ export function StaffVerificationDashboard() {
                 <TableHead className="font-bold text-sm">Staff ID</TableHead>
                 <TableHead className="font-bold text-sm">Branch / Institution</TableHead>
                 <TableHead className="font-bold text-sm">Designation</TableHead>
+                <TableHead className="font-bold text-sm">Profile &amp; Documents</TableHead>
                 <TableHead className="font-bold text-sm">Stage</TableHead>
                 <TableHead className="font-bold text-sm">Status</TableHead>
                 <TableHead className="text-center font-bold text-sm">Actions</TableHead>
@@ -515,7 +578,7 @@ export function StaffVerificationDashboard() {
             <TableBody>
               {filteredEmployees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-32 text-center text-slate-400 font-bold">
+                  <TableCell colSpan={11} className="h-32 text-center text-slate-400 font-bold">
                     No matching staff records found.
                   </TableCell>
                 </TableRow>
@@ -562,6 +625,33 @@ export function StaffVerificationDashboard() {
                     </TableCell>
                     <TableCell className="text-slate-700 text-xs">
                       {emp.designation}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {(() => {
+                        const review = getStaffDataReview(emp, staffDocuments);
+                        const completedFields = STAFF_PROFILE_REVIEW_FIELDS.length - review.missingProfileFields.length;
+                        return <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={review.missingProfileFields.length ? 'outline' : 'default'} className={review.missingProfileFields.length ? 'border-amber-300 bg-amber-50 text-amber-800' : 'bg-emerald-600'}>
+                              Profile {completedFields}/{STAFF_PROFILE_REVIEW_FIELDS.length}
+                            </Badge>
+                            <Badge variant={review.missingDocuments.length || review.pendingDocuments || review.rejectedDocuments ? 'outline' : 'default'} className={review.missingDocuments.length || review.pendingDocuments || review.rejectedDocuments ? 'border-amber-300 bg-amber-50 text-amber-800' : 'bg-emerald-600'}>
+                              Docs {REQUIRED_STAFF_DOCUMENTS.filter(type => review.documents.some(document => document.documentType === type && document.status === 'Verified')).length}/{REQUIRED_STAFF_DOCUMENTS.length}
+                            </Badge>
+                          </div>
+                          <div className={cn('text-[10px] font-semibold', review.complete ? 'text-emerald-700' : 'text-amber-700')}>
+                            {review.complete ? 'Ready for verification' : [
+                              review.missingProfileFields.length ? `${review.missingProfileFields.length} profile gaps` : '',
+                              review.missingDocuments.length ? `${review.missingDocuments.length} required docs missing/unverified` : '',
+                              review.pendingDocuments ? `${review.pendingDocuments} pending` : '',
+                              review.rejectedDocuments ? `${review.rejectedDocuments} rejected` : '',
+                            ].filter(Boolean).join(' · ')}
+                          </div>
+                          {!review.complete && <div className="max-w-[250px] text-[9px] text-muted-foreground" title={`Profile gaps: ${review.missingProfileFields.join(', ') || 'none'}; required documents: ${review.missingDocuments.join(', ') || 'none'}`}>
+                            {review.missingProfileFields.length ? `Profile: ${review.missingProfileFields.slice(0, 2).join(', ')}${review.missingProfileFields.length > 2 ? '…' : ''}` : `Docs: ${review.missingDocuments.slice(0, 2).join(', ')}${review.missingDocuments.length > 2 ? '…' : ''}`}
+                          </div>}
+                        </div>;
+                      })()}
                     </TableCell>
                     <TableCell className="text-xs">
                       <span className="font-semibold text-slate-600 text-[11px]">
@@ -635,6 +725,7 @@ export function StaffVerificationDashboard() {
                         {/* 5. View Full Dossier */}
                         <StaffDossierDialog
                           employee={emp}
+                          defaultTab="documents"
                           trigger={
                             <Button
                               variant="ghost"

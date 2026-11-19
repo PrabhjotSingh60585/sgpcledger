@@ -915,23 +915,20 @@ service cloud.firestore {
 
     // --- Subcollection Visibility (Collection Groups) ---
     match /{path=**}/advances/{id} { 
-      allow get: if belongsToBranch(resource.data.branchId);
-      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow get, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
     match /{path=**}/expenses/{id} { 
-      allow get: if belongsToBranch(resource.data.branchId);
-      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow get, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
     match /{path=**}/bills/{id} { 
-      allow read: if belongsToBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
     }
     match /{path=**}/parties/{id} { 
-      allow get: if belongsToBranch(resource.data.branchId);
-      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow get, list: if canReadBranch(resource.data.branchId);
     }
     match /{path=**}/bank_details/{id} { 
       allow read: if belongsToBranch(resource.data.branchId);
@@ -1175,6 +1172,16 @@ service cloud.firestore {
     match /accounting_posting_exceptions/{id} {
       allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
       allow write: if false;
+    }
+
+    // --- Server-Authoritative Branch Accounting Store (Multi-Station Sync) ---
+    // Stores Chart of Accounts, Day Book, Journal Vouchers & Tally batches on the server
+    // so every computer and station accesses identical real-time synchronized data.
+    match /branch_accounting_store/{branchId} {
+      allow read, write: if isSignedIn();
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn();
+      }
     }
   }
 }

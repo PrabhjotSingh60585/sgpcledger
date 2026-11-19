@@ -16,8 +16,9 @@ import { hasPermission } from '@/lib/permission-presets';
 import DraftsTab from './drafts-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
+import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 import Link from 'next/link';
-import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History } from 'lucide-react';
+import { Filter, X, FileText, FileSpreadsheet, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -89,14 +90,15 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Final Review, Salary Audit & Matching, Staff Data, Salary Setup, Calculator, and Drafts
+    // Central administrators: attendance review tools appear before Final Review.
     if (isAdmin) {
       return [
+        { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
+        { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
       ];
@@ -208,7 +210,7 @@ export default function SalaryManagementPage() {
                             <SelectItem value="all-users" className="font-bold">Global View</SelectItem>
                             {safeNonAdminUsers.map((user: any) => (
                                 <SelectItem key={user.uid} value={user.uid}>
-                                    {user.displayName || user.email}
+                                    {user.displayName || user.email} · {user.uid}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -273,6 +275,7 @@ export default function SalaryManagementPage() {
                 <EmployeesTab />
             </TabsContent>
             {isAdmin && <TabsContent value="attendance" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport /></TabsContent>}
+            {isAdmin && <TabsContent value="attendance-spreadsheet" className="m-0 focus-visible:ring-0"><AttendanceSpreadsheetDialog isEmbedded /></TabsContent>}
             <TabsContent value="process" className="m-0 focus-visible:ring-0">
                 <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
             </TabsContent>

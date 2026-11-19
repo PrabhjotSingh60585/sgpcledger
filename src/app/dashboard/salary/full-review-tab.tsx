@@ -783,7 +783,7 @@ export const SalaryTable = ({
 
                     return (
                         <TableRow key={salary.id} onClick={() => onRowClick?.(salary.id)} className={cn("border-muted/50 transition-all cursor-pointer hover:bg-muted/10", selectedRowId === salary.id && "bg-primary/5")}>
-                        {showCreatedBy && <TableCell className="pl-6"><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary bg-primary/5 px-2">{getUserName ? getUserName(salary.branchId || salary.createdBy) : ''}</Badge></TableCell>}
+                        {showCreatedBy && <TableCell className="pl-6"><div className="flex flex-col items-start gap-1"><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary bg-primary/5 px-2">{getUserName ? getUserName(salary.branchId || salary.createdBy) : ''}</Badge><span className="font-mono text-[9px] text-muted-foreground">{salary.branchId || 'No branch ID'}</span></div></TableCell>}
                         <TableCell className={cn("font-black text-xs text-muted-foreground", !showCreatedBy && "pl-6")}>{index + 1}</TableCell>
                         <TableCell>
                             <div className="font-black uppercase tracking-tight text-sm text-slate-900">{employee?.name || 'Unknown'}</div>

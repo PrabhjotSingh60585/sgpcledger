@@ -20,25 +20,23 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
 } from '@/components/ui/dialog';
 import { getOrderedClassList } from '@/lib/class-order-helper';
 import {
   BookOpen,
   CalendarDays,
-  Target,  ClipboardList,
+  Target,
   Plus,
   CheckCircle2,
-  Clock,
-  ArrowRight,
   UserCheck,
   Search,
-  Filter,
-  BarChart3,  Sparkles,
-  FileText,
+  BarChart3,
+  Sparkles,
+  ListChecks,
 } from 'lucide-react';
 import { AcademicChapter, LessonPlanEntry } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 // Clean production state - entries created by staff/teachers
 const INITIAL_CHAPTERS: AcademicChapter[] = [];
@@ -48,12 +46,15 @@ const INITIAL_LESSON_PLANS: LessonPlanEntry[] = [];
 export function AcademicPlannerHub() {
   const { isPunjabi } = useLanguage();
   const { currentUserProfile, currentBranchId, employees, classFees } = useData();
+  const { toast } = useToast();
 
   const [chapters, setChapters] = useState<AcademicChapter[]>(INITIAL_CHAPTERS);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanEntry[]>(INITIAL_LESSON_PLANS);
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [diaryClassFilter, setDiaryClassFilter] = useState('all');
+  const [diaryStatusFilter, setDiaryStatusFilter] = useState('all');
 
   // Derive genuine classes from classFees / Section registry respecting master srNo sequence
   const availableClasses = useMemo(() => {
@@ -74,6 +75,11 @@ export function AcademicPlannerHub() {
       'Physical Education & Gatka'
     ];
   }, []);
+  const plannerTeachers = useMemo(() => (employees || []).filter(employee => {
+    const category = String(employee.employeeCategory || employee.facultyType || '').toLowerCase();
+    return employee.isTeacher === true || category === 'teaching' ||
+      /teacher|lecturer|professor|instructor|educator/i.test(String(employee.designation || ''));
+  }).sort((a, b) => (a.name || '').localeCompare(b.name || '')), [employees]);
 
   // Dialog State
   const [isNewChapterOpen, setIsNewChapterOpen] = useState(false);
@@ -90,25 +96,42 @@ export function AcademicPlannerHub() {
   }, [availableClasses, newClass]);
   const [newPlannedHours, setNewPlannedHours] = useState('10');
   const [newOutcomes, setNewOutcomes] = useState('');
+  const [planClass, setPlanClass] = useState(availableClasses[0] || '');
+  const [planSection, setPlanSection] = useState('');
+  const [planTeacherId, setPlanTeacherId] = useState('');
+  const [planChapterId, setPlanChapterId] = useState('');
+  const [planDate, setPlanDate] = useState(new Date().toISOString().slice(0, 10));
+  const [planTopics, setPlanTopics] = useState('');
+  const [planHomework, setPlanHomework] = useState('');
+
+  React.useEffect(() => {
+    if (!planClass && availableClasses[0]) setPlanClass(availableClasses[0]);
+  }, [availableClasses, planClass]);
+  React.useEffect(() => {
+    if (!planTeacherId && plannerTeachers.length) {
+      const currentTeacher = plannerTeachers.find(employee => employee.userId === currentUserProfile?.uid || employee.id === currentUserProfile?.uid);
+      setPlanTeacherId(currentTeacher?.id || plannerTeachers[0].id);
+    }
+  }, [plannerTeachers, currentUserProfile?.uid, planTeacherId]);
 
   // Fetch persisted chapters from academic records API
   React.useEffect(() => {
     let isMounted = true;
     const fetchChapters = async () => {
       try {
-        setIsLoading(true);
         const branchParam = currentBranchId ? `&branchId=${currentBranchId}` : currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
-        const res = await fetch(`/api/academics/records?module=chapters${branchParam}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && Array.isArray(data.records) && data.records.length > 0) {
-            setChapters(data.records);
-          }
-        }
+        const [chapterRes, planRes] = await Promise.all([
+          fetch(`/api/academics/records?module=chapters${branchParam}`),
+          fetch(`/api/academics/records?module=lesson_plans${branchParam}`),
+        ]);
+        const [chapterData, planData] = await Promise.all([
+          chapterRes.ok ? chapterRes.json() : Promise.resolve({ records: [] }),
+          planRes.ok ? planRes.json() : Promise.resolve({ records: [] }),
+        ]);
+        if (isMounted && Array.isArray(chapterData.records)) setChapters(chapterData.records);
+        if (isMounted && Array.isArray(planData.records)) setLessonPlans(planData.records);
       } catch (err) {
         console.warn('Could not fetch cloud chapters:', err);
-      } finally {
-        if (isMounted) setIsLoading(false);
       }
     };
     fetchChapters();
@@ -132,6 +155,63 @@ export function AcademicPlannerHub() {
   const totalPlannedHours = chapters.reduce((acc, c) => acc + c.plannedHours, 0);
   const totalCompletedHours = chapters.reduce((acc, c) => acc + (c.completedHours || 0), 0);
   const syllabusProgress = totalPlannedHours > 0 ? Math.round((totalCompletedHours / totalPlannedHours) * 100) : 0;
+
+  const planSections = useMemo(() => Array.from(new Set((classFees || [])
+    .filter(item => (item.name || item.className) === planClass)
+    .map(item => item.section).filter(Boolean))), [classFees, planClass]);
+  const planChapters = useMemo(() => chapters.filter(chapter => chapter.className === planClass), [chapters, planClass]);
+  const filteredLessonPlans = useMemo(() => lessonPlans.filter(plan =>
+    (diaryClassFilter === 'all' || plan.className === diaryClassFilter) &&
+    (diaryStatusFilter === 'all' || plan.status === diaryStatusFilter)
+  ).sort((a, b) => b.planDate.localeCompare(a.planDate)), [lessonPlans, diaryClassFilter, diaryStatusFilter]);
+
+  const handleAddLessonPlan = async () => {
+    const chapter = chapters.find(item => item.id === planChapterId);
+    const teacher = plannerTeachers.find(item => item.id === planTeacherId);
+    if (!chapter || !teacher || !planDate || !planTopics.trim()) {
+      toast({ title: 'Complete the lesson plan', description: 'Choose a teacher, chapter, date, and at least one planned topic.', variant: 'destructive' });
+      return;
+    }
+    const branchId = currentBranchId || currentUserProfile?.branchId || 'main_branch';
+    const item: LessonPlanEntry = {
+      id: `lesson-${Date.now()}`,
+      teacherId: teacher.id,
+      teacherName: teacher.name,
+      classId: chapter.classId,
+      className: chapter.className || planClass,
+      section: planSection || 'General',
+      subjectId: chapter.subjectId,
+      subjectName: chapter.subjectName || 'Subject',
+      chapterId: chapter.id,
+      chapterTitle: chapter.title,
+      planDate,
+      topicsPlanned: planTopics.split('\n').map(topic => topic.trim()).filter(Boolean),
+      topicsTaught: [],
+      homeworkAssigned: planHomework.trim() || undefined,
+      status: 'Submitted',
+      branchId,
+      createdAt: new Date().toISOString(),
+    };
+    setIsSavingPlan(true);
+    try {
+      const response = await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ module: 'lesson_plans', action: 'save', recordId: item.id, recordData: item }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success === false) throw new Error(result.error || 'Lesson plan could not be saved.');
+      setLessonPlans(current => [result.record || item, ...current]);
+      setPlanTopics('');
+      setPlanHomework('');
+      setIsNewPlanOpen(false);
+      toast({ title: 'Lesson plan saved', description: `${item.className} ${item.section} · ${item.subjectName} · ${item.planDate}` });
+    } catch (error: any) {
+      toast({ title: 'Could not save lesson plan', description: error?.message || 'Please try again.', variant: 'destructive' });
+    } finally {
+      setIsSavingPlan(false);
+    }
+  };
 
   const handleAddChapter = async () => {
     if (!newTitle.trim()) return;
@@ -198,6 +278,13 @@ export function AcademicPlannerHub() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            onClick={() => setIsNewPlanOpen(true)}
+            className="rounded-2xl border-blue-200 bg-white text-blue-700 font-bold text-xs"
+          >
+            <CalendarDays className="h-4 w-4 mr-1.5" /> Plan a Lesson
+          </Button>
           <Button
             onClick={() => setIsNewChapterOpen(true)}
             className="rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-blue-500/20"
@@ -295,6 +382,12 @@ export function AcademicPlannerHub() {
           >
             <CalendarDays className="h-4 w-4 mr-1.5" />
             {isPunjabi ? 'ਅਧਿਆਪਕ ਪਾਠ ਡਾਇਰੀ' : 'Teacher Lesson Diary'}
+          </TabsTrigger>
+          <TabsTrigger
+            value="outcomes"
+            className="rounded-xl data-[state=active]:bg-blue-600 data-[state=active]:text-white font-bold text-xs"
+          >
+            <ListChecks className="h-4 w-4 mr-1.5" /> Learning Outcomes
           </TabsTrigger>
           <TabsTrigger
             value="handover"
@@ -417,9 +510,25 @@ export function AcademicPlannerHub() {
         {/* Tab 2: Teacher Lesson Diary */}
         <TabsContent value="diary" className="space-y-4 mt-4">
           <div className="p-4 rounded-3xl bg-white border border-slate-200 backdrop-blur-md">
-            <h3 className="text-base font-bold text-slate-900 mb-3">Logged Daily Lesson Plans</h3>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Lesson Plan Calendar & Diary</h3>
+                <p className="text-xs text-slate-500">Review planned topics, homework and delivery status by class.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={diaryClassFilter} onChange={event => setDiaryClassFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                  <option value="all">All classes</option>
+                  {availableClasses.map(className => <option key={className} value={className}>{className}</option>)}
+                </select>
+                <select value={diaryStatusFilter} onChange={event => setDiaryStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                  <option value="all">All statuses</option>
+                  {['Draft', 'Submitted', 'Approved', 'Completed', 'Handed Over'].map(status => <option key={status} value={status}>{status}</option>)}
+                </select>
+                <Button size="sm" onClick={() => setIsNewPlanOpen(true)} className="rounded-xl bg-blue-600 text-xs font-bold text-white"><Plus className="mr-1 h-3.5 w-3.5" />Plan lesson</Button>
+              </div>
+            </div>
             <div className="divide-y divide-slate-200">
-              {lessonPlans.map((lp) => (
+              {filteredLessonPlans.map((lp) => (
                 <div key={lp.id} className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -457,8 +566,30 @@ export function AcademicPlannerHub() {
                   </div>
                 </div>
               ))}
+              {!filteredLessonPlans.length && <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No lesson plans match these filters. Create a lesson plan to start the diary.</div>}
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="outcomes" className="space-y-4 mt-4">
+          <Card className="rounded-3xl border-slate-200 bg-white p-5 shadow-sm">
+            <CardHeader className="p-0 pb-4">
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900"><ListChecks className="h-5 w-5 text-blue-600" />Learning Outcomes by Chapter</CardTitle>
+              <CardDescription>Track the intended learning goals across your class curriculum.</CardDescription>
+            </CardHeader>
+            <div className="space-y-3">
+              {chapters.filter(chapter => selectedClass === 'all' || chapter.className === selectedClass).map(chapter => (
+                <div key={chapter.id} className="rounded-2xl border border-slate-200 p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div><p className="text-sm font-bold text-slate-900">{chapter.title}</p><p className="text-xs text-slate-500">{chapter.className} · {chapter.subjectName || 'Subject'}</p></div>
+                    <Badge variant="outline">{chapter.learningOutcomes.length} outcomes</Badge>
+                  </div>
+                  {chapter.learningOutcomes.length ? <ul className="grid gap-2 sm:grid-cols-2">{chapter.learningOutcomes.map((outcome, index) => <li key={`${chapter.id}-${index}`} className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />{outcome}</li>)}</ul> : <p className="text-xs text-slate-500">No learning outcomes added to this chapter.</p>}
+                </div>
+              ))}
+              {!chapters.length && <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">Add syllabus chapters to build your learning outcomes map.</p>}
+            </div>
+          </Card>
         </TabsContent>
 
         {/* Tab 3: Substitute Handover Desk */}
@@ -510,10 +641,65 @@ export function AcademicPlannerHub() {
                     </div>
                   </div>
                 ))}
+              {!lessonPlans.some(plan => plan.status === 'Handed Over') && (
+                <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 p-8 text-center">
+                  <UserCheck className="mx-auto mb-2 h-7 w-7 text-amber-600" />
+                  <p className="text-sm font-bold text-slate-800">No lesson handovers right now</p>
+                  <p className="mt-1 text-xs text-slate-500">Lesson plans marked for handover will appear here with their topics and substitute details.</p>
+                </div>
+              )}
             </div>
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isNewPlanOpen} onOpenChange={setIsNewPlanOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white text-slate-900 sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black">Plan a Lesson</DialogTitle>
+            <DialogDescription>Choose the class, syllabus chapter and teacher, then record the topics and homework for the lesson.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-2 text-xs sm:grid-cols-2">
+            <label className="space-y-1 font-semibold text-slate-600">Class
+              <select value={planClass} onChange={event => { setPlanClass(event.target.value); setPlanSection(''); setPlanChapterId(''); }} className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900">
+                {availableClasses.map(className => <option key={className} value={className}>{className}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600">Section
+              <select value={planSection} onChange={event => setPlanSection(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900">
+                <option value="">General / not specified</option>
+                {planSections.map(section => <option key={section} value={section}>{section}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600">Teacher
+              <select value={planTeacherId} onChange={event => setPlanTeacherId(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900" disabled={!plannerTeachers.length}>
+                {!plannerTeachers.length && <option value="">No teaching staff found</option>}
+                {plannerTeachers.map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600">Lesson date
+              <Input type="date" value={planDate} onChange={event => setPlanDate(event.target.value)} className="rounded-xl border-slate-200" />
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600 sm:col-span-2">Syllabus chapter
+              <select value={planChapterId} onChange={event => setPlanChapterId(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900">
+                <option value="">Choose a chapter</option>
+                {planChapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title} · {chapter.subjectName || 'Subject'}</option>)}
+              </select>
+              {!planChapters.length && <span className="block font-normal text-amber-700">Add a syllabus chapter for this class before planning the lesson.</span>}
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600 sm:col-span-2">Topics planned (one per line)
+              <textarea rows={3} value={planTopics} onChange={event => setPlanTopics(event.target.value)} placeholder="Lesson focus or topics to teach" className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 outline-none" />
+            </label>
+            <label className="space-y-1 font-semibold text-slate-600 sm:col-span-2">Homework / follow-up
+              <textarea rows={2} value={planHomework} onChange={event => setPlanHomework(event.target.value)} placeholder="Optional homework or follow-up task" className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 outline-none" />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsNewPlanOpen(false)} className="rounded-xl">Cancel</Button>
+            <Button onClick={handleAddLessonPlan} disabled={isSavingPlan || !plannerTeachers.length || !planChapters.length} className="rounded-xl bg-blue-600 font-bold text-white">{isSavingPlan ? 'Saving…' : 'Save lesson plan'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog: Add New Chapter */}
       <Dialog open={isNewChapterOpen} onOpenChange={setIsNewChapterOpen}>

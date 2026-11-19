@@ -497,6 +497,7 @@ export type Bill = {
   branchId: string;
   url: string;
   fileType: string;
+  fileName?: string;
   uploadDate: string;
   uploadedBy: string;
   uploadedByName?: string;
@@ -827,6 +828,8 @@ export type Employee = {
   employmentNature?: 'Permanent' | 'Probation' | 'Temporary' | 'Contractual' | 'Tenure';
   subjects?: string[];
   primarySubject?: string;
+  /** Class names assigned to this teacher from the Class Management roster. */
+  teachingClasses?: string[];
   isDriver?: boolean;
   drivingLicenseNumber?: string;
   assignedVehicleId?: string;

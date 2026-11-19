@@ -101,7 +101,7 @@ export function AdvancesClient() {
     }, [parties]);
 
     const pendingAdminAdvances = React.useMemo(() => {
-        return (advances || []).filter(a => a.status === 'IN_SUMMARY').sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        return (advances || []).filter(a => a.status === 'IN_SUMMARY' || a.status === 'Pending').sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [advances]);
 
     // Immutable, downloadable archive of approved advance summaries grouped by owner and approval month.
@@ -363,7 +363,7 @@ export function AdvancesClient() {
                                 <SelectContent className="rounded-xl shadow-2xl border-primary/10">
                                     <SelectItem value="all-users" className="font-bold">All Branches</SelectItem>
                                     {safeNonAdminUsers.map(user => (
-                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email} · {user.uid}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
