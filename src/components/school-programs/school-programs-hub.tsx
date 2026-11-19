@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { FileDown, FileSpreadsheet, Search, GraduationCap, ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import { DEFAULT_ACADEMIC_SUBJECTS } from '@/lib/academic-subjects';
 
 const modules = [
  ['laboratory','Laboratory Management','Experiments, equipment and practical schedules'],
@@ -39,7 +40,10 @@ const fields: Record<Module, {key:string;label:string}[]> = {
  volunteering:[{key:'activity',label:'Activity'},{key:'participant',label:'Participant'},{key:'hours',label:'Hours'},{key:'location',label:'Location'},{key:'certificateRef',label:'Certificate reference'}]
 };
 export function SchoolProgramsHub() {
- const {currentUser,currentBranchId,currentUserProfile,currentUserRole}=useData();
+ const {currentUser,currentBranchId,currentUserProfile,currentUserRole,classFees,employees,students}=useData();
+ const classes=React.useMemo(()=>[...new Set((classFees||[]).map(c=>String(c.className||c.name||'').trim()).filter(Boolean))].sort(),[classFees]);
+ const teachers=React.useMemo(()=>(employees||[]).filter(e=>e.isTeacher===true||/teacher|lecturer|professor|instructor/i.test(String(e.designation||''))||String(e.employeeCategory||e.facultyType||'').toLowerCase()==='teaching').map(e=>({id:String(e.id),name:String(e.name||e.id)})).sort((a,b)=>a.name.localeCompare(b.name)),[employees]);
+ const subjects=React.useMemo(()=>[...new Set(DEFAULT_ACADEMIC_SUBJECTS.map(s=>s.name))].sort(),[]);
  const {toast}=useToast();
  const searchParams=useSearchParams();
  const pathname=usePathname();
@@ -106,7 +110,9 @@ export function SchoolProgramsHub() {
     <Input value={category} onChange={e=>setCategory(e.target.value)} placeholder="Category / activity type"/>
     <Input value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Coordinator / responsible person"/>
     <Input type="date" value={date} onChange={e=>setDate(e.target.value)}/>
-    {fields[module].map(f=><Input key={f.key} maxLength={300} value={details[f.key]||''} onChange={e=>setDetails(prev=>({...prev,[f.key]:e.target.value}))} placeholder={f.label}/>)}
+    {fields[module].map(f=>f.key==='className'?<select key={f.key} aria-label={f.label} className="h-10 rounded-md border bg-background px-3 text-sm" value={details[f.key]||''} onChange={e=>setDetails(prev=>({...prev,[f.key]:e.target.value}))}><option value="">Select class from Academic Management</option>{classes.map(name=><option key={name} value={name}>{name}</option>)}</select>:f.key==='studentId'?<div key={f.key} className="space-y-1"><Input list={`school-program-students-${module}`} maxLength={300} value={details[f.key]||''} onChange={e=>setDetails(prev=>({...prev,[f.key]:e.target.value}))} placeholder="Student ID (select existing)"/><datalist id={`school-program-students-${module}`}>{(students||[]).slice(0,1000).map(student=><option key={String(student.id)} value={String(student.id)}>{String(student.name||'')}</option>)}</datalist></div>:<Input key={f.key} maxLength={300} value={details[f.key]||''} onChange={e=>setDetails(prev=>({...prev,[f.key]:e.target.value}))} placeholder={f.label}/>)}
+    <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Subject / activity category</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={subjects.includes(category)?category:''} onChange={e=>setCategory(e.target.value)}><option value="">Choose a subject</option>{subjects.map(name=><option key={name} value={name}>{name}</option>)}</select></div>
+    <div className="space-y-1"><label className="text-xs font-medium text-muted-foreground">Teacher / coordinator (shared staff list)</label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={teachers.some(t=>t.name===owner)?owner:''} onChange={e=>setOwner(e.target.value)}><option value="">Choose teacher</option>{teachers.map(t=><option key={t.id} value={t.name}>{t.name}</option>)}</select></div>
     <div className="md:col-span-2"><Textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Details and notes" maxLength={2000}/></div>
     <Button disabled={saving||!branchId} type="submit">{saving?'Saving…':'Create record'}</Button>
    </form>}
