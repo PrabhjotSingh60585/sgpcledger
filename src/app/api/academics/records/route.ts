@@ -154,6 +154,24 @@ export async function POST(request: Request) {
       ? authContext.profile.branchId!
       : (recordData?.branchId || 'main_branch');
 
+    // Reject cross-branch edits and deletions before any Admin SDK mutation.
+    // Admin SDK bypasses Firestore client rules, so this check is mandatory.
+    if (recordId) {
+      if (typeof recordId !== 'string' || !recordId.trim() || recordId.includes('/')) {
+        return NextResponse.json({ success: false, error: 'Invalid record ID.' }, { status: 400 });
+      }
+      const existing = await db.collection(targetCollection).doc(recordId).get();
+      if (!existing.exists) {
+        return NextResponse.json({ success: false, error: 'Record not found.' }, { status: 404 });
+      }
+      if (authContext.isBranch && String(existing.data()?.branchId || '') !== String(authContext.profile.branchId || '')) {
+        return NextResponse.json({ success: false, error: 'Cross-branch modification denied.' }, { status: 403 });
+      }
+    }
+    if (action !== 'save' && action !== 'delete') {
+      return NextResponse.json({ success: false, error: 'Invalid action.' }, { status: 400 });
+    }
+
     // 1. DELETE ACTION
     if (action === 'delete') {
       if (!recordId) return NextResponse.json({ success: false, error: 'Record ID required' }, { status: 400 });
@@ -190,7 +208,7 @@ export async function POST(request: Request) {
       try {
         const studentDocRef = db.collection('students').doc(String(recordData.recipientId));
         const studentSnap = await studentDocRef.get();
-        if (studentSnap.exists) {
+        if (studentSnap.exists && (!authContext.isBranch || String(studentSnap.data()?.branchId || '') === String(authContext.profile.branchId || ''))) {
           await studentDocRef.update({
             status: 'Transferred',
             tcNumber: recordData.certificateNumber,

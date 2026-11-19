@@ -1178,9 +1178,11 @@ service cloud.firestore {
     // Stores Chart of Accounts, Day Book, Journal Vouchers & Tally batches on the server
     // so every computer and station accesses identical real-time synchronized data.
     match /branch_accounting_store/{branchId} {
-      allow read, write: if isSignedIn();
+      allow read: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
+      allow write: if isSignedIn() && hasCompletedTwoFactor() && canAccessBranch(branchId);
       match /{allSubcollections=**} {
-        allow read, write: if isSignedIn();
+        allow read: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
+        allow write: if isSignedIn() && hasCompletedTwoFactor() && canAccessBranch(branchId);
       }
     }
   }

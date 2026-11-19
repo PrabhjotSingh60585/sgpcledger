@@ -191,35 +191,14 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
     const adminAuth = getAdminAuth();
     const adminDb = getAdminDb();
 
+    // A JWT payload is never an authenticated principal until Firebase verifies its signature.
+    // Fail closed if Firebase Admin is unavailable or the token is invalid/revoked.
+    if (!adminAuth || !adminDb) return null;
     let decodedToken: { uid: string; email?: string | null; name?: string; role?: string; [key: string]: any } | null = null;
-    if (adminAuth) {
-      try {
-        decodedToken = (await adminAuth.verifyIdToken(token)) as any;
-      } catch (e: any) {
-        console.warn('[getRequestPrincipal] verifyIdToken failed, checking token claims fallback:', e?.message || e);
-      }
-    }
-
-    // Fallback: parse unverified JWT claims if token payload is well-formed
-    if (!decodedToken) {
-      try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-          if (payload && (payload.user_id || payload.sub)) {
-            // Check token expiration (allow 10-minute clock drift)
-            const now = Math.floor(Date.now() / 1000);
-            if (!payload.exp || payload.exp > now - 600) {
-              decodedToken = {
-                uid: String(payload.user_id || payload.sub),
-                email: payload.email || null,
-                name: payload.name || '',
-                ...payload,
-              };
-            }
-          }
-        }
-      } catch (_) {}
+    try {
+      decodedToken = (await adminAuth.verifyIdToken(token, true)) as any;
+    } catch {
+      return null;
     }
 
     if (!decodedToken || !decodedToken.uid) return null;
