@@ -678,6 +678,29 @@ export function UnifiedBiometricSetupHub({
     }
   };
 
+  const handleDownloadRealTimeBridge = async () => {
+    try {
+      const response = await fetch('/api/biometric/realtime-bridge-installer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({ branchId: activeBranchId }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Download failed');
+      const blob = await response.blob();
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = 'SGPC-RealTime-API-Bridge-Setup.ps1';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(href);
+      toast({ title: 'RealTime API bridge downloaded', description: 'Run on the RealTime Attendance computer. Requires Node.js 20+ and the actual attendance JSON endpoint.' });
+    } catch (error: any) {
+      toast({ title: 'Bridge download failed', description: error?.message || 'Try again', variant: 'destructive' });
+    }
+  };
+
   // Download Python Sync Daemon Script
   const handleDownloadDaemonScript = async () => {
     let daemonConfig: { apiKey: string; mysqlPassword: string };
@@ -2594,6 +2617,15 @@ if __name__ == "__main__":
             </CardHeader>
 
             <CardContent className="p-6 space-y-6">
+              <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 space-y-3">
+                <div className="text-sm font-black text-cyan-950">Recommended: RealTime API Server (online sync)</div>
+                <p className="text-xs text-cyan-900">Install the local bridge on the Windows PC running RealTime Attendance. It reads the localhost attendance JSON API and securely sends punches to SGPC Ledger. SQL is optional. This pilot requires Node.js 20+ and the verified RealTime API endpoint.</p>
+                <Button type="button" size="sm" onClick={handleDownloadRealTimeBridge} disabled={!activeBranchId || activeBranchId === 'ALL'}>
+                  <Download className="h-4 w-4 mr-2" /> Download RealTime API Bridge Setup
+                </Button>
+                <p className="text-xs text-cyan-900">The RealTime vendor API key and SGPC API key are different credentials.</p>
+              </div>
+
               {/* Ingestion URL & API Key */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
