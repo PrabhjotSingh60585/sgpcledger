@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       const index = STATES.indexOf(current as State);
       const expected = STATES[index+1];
       if (next[action] !== expected) return {status:409,error:'Invalid publication transition'};
+      if (action === 'approve' && String(snap.data()?.publicationUpdatedBy || '') === decoded.uid) return {status:403,error:'The verifier cannot approve their own verification.'};
       if (action === 'verify') {
         const marks = await tx.get(db.collection('academic_exam_results').where('examId','==',examId).where('branchId','==',branchId));
         if (marks.empty) return {status:409,error:'Cannot verify an exam without marks'};

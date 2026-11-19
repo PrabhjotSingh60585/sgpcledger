@@ -879,20 +879,34 @@ service cloud.firestore {
       allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
     }
 
+    // Publication transitions are server-only; clients may edit draft exam metadata.
     match /academic_exams/{examId} {
       allow read: if canReadBranch(resource.data.branchId);
-      allow create: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.get('publicationStatus', 'draft') == 'draft';
       allow update: if belongsToBranch(resource.data.branchId) &&
-        request.resource.data.branchId == resource.data.branchId;
-      allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
+        request.resource.data.branchId == resource.data.branchId &&
+        resource.data.get('publicationStatus', 'draft') == 'draft' &&
+        request.resource.data.get('publicationStatus', 'draft') == 'draft' &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'publicationStatus', 'publicationVersion', 'publicationUpdatedAt', 'publicationUpdatedBy'
+        ]);
+      allow delete: if belongsToBranch(resource.data.branchId) &&
+        resource.data.get('publicationStatus', 'draft') == 'draft';
     }
 
     match /academic_exam_results/{resultId} {
       allow read: if canReadBranch(resource.data.branchId);
-      allow create: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        exists(/databases/$(database)/documents/academic_exams/$(request.resource.data.examId)) &&
+        get(/databases/$(database)/documents/academic_exams/$(request.resource.data.examId)).data.branchId == request.resource.data.branchId &&
+        get(/databases/$(database)/documents/academic_exams/$(request.resource.data.examId)).data.get('publicationStatus', 'draft') == 'draft';
       allow update: if belongsToBranch(resource.data.branchId) &&
-        request.resource.data.branchId == resource.data.branchId;
-      allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.examId == resource.data.examId &&
+        get(/databases/$(database)/documents/academic_exams/$(resource.data.examId)).data.get('publicationStatus', 'draft') == 'draft';
+      allow delete: if belongsToBranch(resource.data.branchId) &&
+        get(/databases/$(database)/documents/academic_exams/$(resource.data.examId)).data.get('publicationStatus', 'draft') == 'draft';
     }
 
     // --- Hardware & Utility Hubs ---

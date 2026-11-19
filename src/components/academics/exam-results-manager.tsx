@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Download, Loader2, Save } from 'lucide-react';
 
-type Exam = { id: string; examName: string; classId: string; className?: string; subject: string; examDate: string; maxMarks: number; passingMarks: number; branchId: string; academicYear?: string; term?: string; };
+type Exam = { id: string; examName: string; classId: string; className?: string; subject: string; examDate: string; maxMarks: number; passingMarks: number; branchId: string; academicYear?: string; term?: string; publicationStatus?: string; };
 type Result = { id: string; examId: string; branchId: string; studentId: string; studentName: string; admissionNo: string; classId: string; examDate: string; subject: string; examName: string; marksObtained: number; maxMarks: number; passingMarks: number; result: 'Pass' | 'Fail'; remarks?: string; };
 
 export function ExamResultsManager() {
@@ -57,7 +57,29 @@ export function ExamResultsManager() {
     setRemarks(Object.fromEntries(saved.map(result => [result.studentId, result.remarks || ''])));
   }, [selectedExamId, results]);
 
+  const isDraft = !selectedExam?.publicationStatus || selectedExam.publicationStatus === 'draft';
+  const [publishing, setPublishing] = React.useState(false);
+  const advancePublication = async () => {
+    if (!selectedExam || !currentUser) return;
+    const transitions: Record<string, string> = { draft: 'submit', submitted: 'verify', verified: 'approve', approved: 'publish', published: 'lock' };
+    const action = transitions[selectedExam.publicationStatus || 'draft'];
+    if (!action) return;
+    setPublishing(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/academics/exam-publication', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ examId: selectedExam.id, branchId: selectedExam.branchId, action }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Publication action denied.');
+      setMessage(`Examination moved to ${payload.publicationStatus}.`);
+    } catch (error: any) { setMessage(error?.message || 'Publication action failed.'); }
+    finally { setPublishing(false); }
+  };
+
   const save = async () => {
+    if (!isDraft) { setMessage('Marks are locked after submission.'); return; }
     if (!db || !branchId || !selectedExam || !classStudents.length || (!isInstitutionAdmin && selectedExam.branchId !== branchId)) {
       setMessage('Select an exam with students before saving results.');
       return;
@@ -118,6 +140,11 @@ export function ExamResultsManager() {
         <CardDescription>Enter student marks, automatically calculate pass/fail, and export a marksheet report.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {selectedExam && <div className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+          <Badge variant="outline">Publication: {selectedExam.publicationStatus || 'draft'}</Badge>
+          {isDraft ? <span className="text-xs text-muted-foreground">Save marks before submitting for verification.</span> : <span className="text-xs text-muted-foreground">Marks are read-only after submission.</span>}
+          {selectedExam.publicationStatus !== 'locked' && <Button type="button" variant="outline" size="sm" disabled={publishing || saving} onClick={advancePublication}>{publishing ? 'Processing…' : 'Advance publication approval'}</Button>}
+        </div>}
         <div className="max-w-xl space-y-1">
           <Label>Exam to enter marks for</Label>
           <Select value={selectedExamId} onValueChange={setSelectedExamId}>
