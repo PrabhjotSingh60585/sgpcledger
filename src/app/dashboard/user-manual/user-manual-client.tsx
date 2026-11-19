@@ -48,6 +48,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/context/language-context';
+import { BeginnerLearning } from './beginner-learning';
 
 interface ManualChapter {
   id: string;
@@ -491,6 +492,17 @@ export function UserManualClient() {
           </div>
         </div>
       </div>
+
+      <BeginnerLearning
+        isPunjabi={isPunjabi}
+        chapters={CHAPTERS.map(ch => ({
+          id: ch.id,
+          title: isPunjabi ? ch.titlePa : ch.titleEn,
+          route: ch.route,
+          summary: isPunjabi ? ch.summaryPa : ch.summaryEn,
+          steps: ch.operationalSteps.map(item => ({ title: item.title, desc: item.desc })),
+        }))}
+      />
 
       {/* Search and Category Filter Toolbar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-card p-4 rounded-xl border shadow-sm">
