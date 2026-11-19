@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
-const approvers = new Set(['principal', 'admin', 'executive', 'assistant_director']);
+const approvers = new Set(['principal', 'admin', 'executive', 'assistant_director', 'secretary_education', 'superadmin']);
 export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -22,10 +22,27 @@ export async function POST(request: Request) {
       const paper = snap.data() || {};
       const branch = String(paper.branchId || '');
       const ownBranch = String(principal.branchId || principal.profile?.branchId || '');
-      const central = ['admin', 'executive', 'assistant_director', 'head_office', 'auditor'].includes(role);
+      const central = principal.isSuperAdmin || principal.isAdmin || principal.isExecutive || ['assistant_director', 'head_office', 'auditor', 'secretary_education'].includes(role);
       if (!branch || (!central && (!ownBranch || branch !== ownBranch))) return { code: 403, error: 'Branch access denied.' };
       if (action === 'submit' && (paper.status !== 'draft' || paper.createdBy !== principal.uid)) return { code: 403, error: 'Only the author can submit their draft.' };
       if (action === 'approve' && (paper.status !== 'submitted' || !approvers.has(role) || paper.createdBy === principal.uid)) return { code: 403, error: 'Independent authorized approval required.' };
+      // Enforce paper integrity on the server, not only in the teacher's browser.
+      const questions = Array.isArray(paper.questions) ? paper.questions : [];
+      const ids = Array.isArray(paper.questionIds) ? paper.questionIds : [];
+      const marks = questions.reduce((sum: number, q: any) => sum + Number(q?.marks || 0), 0);
+      const duration = Number(paper.durationMinutes);
+      if (!questions.length || !Number.isFinite(marks) || questions.some((q: any) => !Number.isFinite(Number(q?.marks)) || Number(q.marks) <= 0 || !String(q?.question || '').trim()) ||
+          marks !== Number(paper.totalMarks) || !Number.isInteger(duration) || duration < 1 || duration > 480 ||
+          ids.length !== questions.length || new Set(ids).size !== ids.length) {
+        return { code: 422, error: 'Paper questions, marks, duration or question references are invalid.' };
+      }
+      const assessment = await tx.get(db.collection('examination_assessments').doc(String(paper.examId || '')));
+      if (!assessment.exists || assessment.data()?.branchId !== branch ||
+          Number(assessment.data()?.maxMarks) !== marks ||
+          String(assessment.data()?.subject || '').trim().toLowerCase() !== String(paper.subject || '').trim().toLowerCase() ||
+          String(assessment.data()?.className || '').trim().toLowerCase() !== String(paper.className || '').trim().toLowerCase()) {
+        return { code: 422, error: 'Paper does not match its examination, class, subject or maximum marks.' };
+      }
       const status = action === 'submit' ? 'submitted' : 'approved';
       const now = new Date().toISOString();
       tx.update(ref, { status, [action === 'submit' ? 'submittedBy' : 'approvedBy']: principal.uid, [action === 'submit' ? 'submittedAt' : 'approvedAt']: now });
