@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyTotpToken } from '@/lib/totp';
+import { randomBytes, createHash } from 'node:crypto';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,12 +35,34 @@ export async function POST(req: Request) {
       });
       return NextResponse.json({ success: true, status: 'PENDING' });
     }
+    if (action === 'redeem') {
+      // Branch receives an event-bound one-time code, not an administrator's
+      // authenticator code. Never accept the code for a different record/action.
+      const passkey = String(body.passkey || '').trim().toUpperCase();
+      if (!/^[A-F0-9]{32}$/.test(passkey)) return NextResponse.json({ error: 'Invalid one-time permission code.' }, { status: 403 });
+      await db.runTransaction(async tx => {
+        const approval = await tx.get(approvalRef);
+        const budget = await tx.get(budgetRef);
+        const record = approval.data();
+        if (!approval.exists || record?.status !== 'APPROVED' || record?.scope !== 'budgets:replace' || record?.budgetId !== budgetId) throw new Error('Permission does not apply to this budget and action.');
+        if (record?.redeemedAt || Number(record?.expiresAt || 0) < Date.now()) throw new Error('Permission expired or already used.');
+        if (record?.requestedBy !== actor.uid) throw new Error('Permission belongs to another requester.');
+        const digest = createHash('sha256').update(passkey).digest('hex');
+        if (record?.passkeyHash !== digest) throw new Error('Invalid permission code.');
+        if (!budget.exists || !['APPROVED', 'ACTIVE', 'REGISTERED'].includes(String(budget.data()?.status))) throw new Error('Budget is no longer eligible for replacement.');
+        const now = new Date().toISOString();
+        tx.update(approvalRef, { status: 'REDEEMED', redeemedAt: now, redeemedBy: actor.uid, passkeyHash: null });
+        tx.update(budgetRef, { status: 'VOIDED', voidedAt: now, voidedBy: actor.uid, voidReason: record?.reason, replacementApprovalId: approvalRef.id });
+      });
+      return NextResponse.json({ success: true, status: 'REDEEMED' });
+    }
     if (action === 'approve' || action === 'reject') {
       if (!actor.isAdmin && !actor.isSuperAdmin) return NextResponse.json({ error: 'Administrator permission required.' }, { status: 403 });
       if (!actor.profile.twoFactorEnabled || actor.profile.twoFactorMethod !== 'google_authenticator') return NextResponse.json({ error: 'Google Authenticator must be enabled for budget replacement approval.' }, { status: 403 });
       const code = String(body.passkey || '').replace(/[\s-]/g, '');
       const secret = String((actor.profile as any).twoFactorSecret || '');
       if (!/^\d{6}$/.test(code) || !secret || !verifyTotpToken(secret, code, 1)) return NextResponse.json({ error: 'Invalid administrator authenticator passkey.' }, { status: 403 });
+      const oneTimePasskey = action === 'approve' ? randomBytes(16).toString('hex').toUpperCase() : null;
       await db.runTransaction(async tx => {
         const approval = await tx.get(approvalRef);
         const budget = await tx.get(budgetRef);
@@ -47,12 +70,14 @@ export async function POST(req: Request) {
         if (!budget.exists || !['APPROVED', 'ACTIVE', 'REGISTERED'].includes(String(budget.data()?.status))) throw new Error('Budget status changed; review again.');
         if (approval.data()?.requestedBy === actor.uid) throw new Error('Requester cannot approve their own replacement.');
         const now = new Date().toISOString();
-        tx.update(approvalRef, { status: action === 'approve' ? 'APPROVED' : 'REJECTED', reviewedBy: actor.uid, reviewedAt: now, updatedAt: now });
-        if (action === 'approve') {
-          tx.update(budgetRef, { status: 'VOIDED', voidedAt: now, voidedBy: actor.uid, voidReason: approval.data()?.reason, replacementApprovalId: approvalRef.id });
-        }
+        tx.update(approvalRef, {
+          status: action === 'approve' ? 'APPROVED' : 'REJECTED',
+          scope: 'budgets:replace', budgetId, reviewedBy: actor.uid,
+          reviewedAt: now, updatedAt: now,
+          ...(oneTimePasskey ? { passkeyHash: createHash('sha256').update(oneTimePasskey).digest('hex'), expiresAt: Date.now() + 5 * 60 * 1000 } : {}),
+        });
       });
-      return NextResponse.json({ success: true, status: action === 'approve' ? 'APPROVED' : 'REJECTED' });
+      return NextResponse.json({ success: true, status: action === 'approve' ? 'APPROVED' : 'REJECTED', ...(oneTimePasskey ? { oneTimePasskey, expiresInSeconds: 300 } : {}) });
     }
     return NextResponse.json({ error: 'Unsupported approval action.' }, { status: 400 });
   } catch (error) {
@@ -72,5 +97,7 @@ export async function GET(req: Request) {
   if (!budget.exists) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (!actor.isAdmin && !actor.isSuperAdmin && budget.data()?.branchId !== actor.profile.branchId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const approval = await db.collection('budget_replacement_requests').doc(budgetId).get();
-  return NextResponse.json({ status: approval.exists ? approval.data()?.status : 'NONE', request: approval.exists ? approval.data() : null });
+  const record = approval.exists ? approval.data() : null;
+  if (record) { delete record.passkeyHash; }
+  return NextResponse.json({ status: record?.status || 'NONE', request: record });
 }
