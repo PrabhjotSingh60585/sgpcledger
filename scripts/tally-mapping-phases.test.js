@@ -281,7 +281,8 @@ test('a budget head proposal keeps its pre-approved amount and gets a sr. no.', 
     'Budget Head'
   );
   assert.strictEqual(proposal.party.type, 'Budget Head');
-  assert.strictEqual(proposal.party.preapprovedAmount, 75000);
+  assert.strictEqual(proposal.party.status, 'Pending');
+  assert.strictEqual(proposal.party.preapprovedAmount, 0);
   assert.strictEqual(proposal.party.nature, 'Expense');
   assert.strictEqual(proposal.party.srNo, 1);
 

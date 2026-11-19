@@ -520,6 +520,7 @@ export function TallyAccountIdentityCentre({
   const handleClearAllMappings = () => {
     saveTallyAccountMappings([]);
     setMappings([]);
+    onMappingComplete?.([]);
     toast({
       title: 'Mappings Cleared',
       description: 'All sample and stored ledger mappings have been removed. You have a fresh slate.',
@@ -531,6 +532,7 @@ export function TallyAccountIdentityCentre({
     const updated = mappings.filter(m => m.id !== id);
     saveTallyAccountMappings(updated);
     setMappings(updated);
+    onMappingComplete?.(updated);
     toast({
       title: 'Mapping Removed',
       description: 'The selected ledger mapping has been deleted.',
@@ -555,6 +557,7 @@ export function TallyAccountIdentityCentre({
     });
     saveTallyAccountMappings(updated);
     setMappings(updated);
+    onMappingComplete?.(updated);
     toast({ title: 'Mapping Updated', description: `Mapped to ${account?.name || newHeadName}.` });
   };
 
