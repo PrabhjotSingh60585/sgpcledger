@@ -768,31 +768,100 @@ def query_local_punches():
                 # already exists, the daemon never issues schema/write queries.
                 create_table(cursor)
 
-            cursor.execute(f"SHOW COLUMNS FROM {quote_identifier(MYSQL_TABLE)}")
-            available_columns = {str(row.get("Field", "")).lower() for row in cursor.fetchall()}
-            required_columns = [COL_BIOMETRIC_ID, COL_LOG_DATE, COL_LOG_TIME]
-            missing_columns = [name for name in required_columns if name.lower() not in available_columns]
-            if missing_columns:
-                raise ValueError(
-                    "Mapped column(s) not found in " + MYSQL_DATABASE + "." + MYSQL_TABLE + ": "
-                    + ", ".join(missing_columns) + ". Check the column mapping in Biometric Setup."
-                )
+            employee_aliases = [COL_BIOMETRIC_ID, "EmployeeCode", "EmpCode", "BiometricID", "UserId", "EnrollmentId", "Badgenumber", "PIN", "CardNo"]
+            date_aliases = [COL_LOG_DATE, "LogDate", "PunchDate", "AttDate", "CheckDate", "WorkDate", "Date"]
+            time_aliases = [COL_LOG_TIME, "LogTime", "PunchTime", "AttTime", "CheckTime", "Time"]
+            datetime_aliases = ["PunchDateTime", "LogDateTime", "DateTime", "CheckTime", "PunchTime"]
 
-            order_columns = [name for name in (COL_LOG_DATE, COL_LOG_TIME) if name.lower() in available_columns]
-            order_sql = " ORDER BY " + ", ".join(quote_identifier(name) + " DESC" for name in order_columns) if order_columns else ""
-            sql = f"SELECT * FROM {quote_identifier(MYSQL_TABLE)}{order_sql} LIMIT 200"
-            cursor.execute(sql)
-            rows = cursor.fetchall()
+            def resolve_fields(column_names):
+                actual = {str(name).lower(): str(name) for name in column_names}
+                def choose(candidates):
+                    for candidate in candidates:
+                        if candidate and candidate.lower() in actual:
+                            return actual[candidate.lower()]
+                    return None
+                employee_field = choose(employee_aliases)
+                date_field = choose(date_aliases)
+                time_field = choose(time_aliases)
+                if not date_field:
+                    combined_datetime_field = choose(datetime_aliases)
+                    if combined_datetime_field:
+                        date_field = combined_datetime_field
+                        time_field = None
+                if employee_field and date_field and time_field:
+                    return employee_field, date_field, time_field
+                if employee_field and date_field and date_field in [choose([name]) for name in datetime_aliases]:
+                    return employee_field, date_field, None
+                return None
+
+            def read_table(table_name, fields):
+                employee_field, date_field, time_field = fields
+                order_columns = [name for name in (date_field, time_field) if name]
+                order_sql = " ORDER BY " + ", ".join(quote_identifier(name) + " DESC" for name in order_columns) if order_columns else ""
+                cursor.execute(f"SELECT * FROM {quote_identifier(table_name)}{order_sql} LIMIT 200")
+                found_rows = cursor.fetchall()
+                return found_rows, employee_field, date_field, time_field
+
+            cursor.execute(f"SHOW COLUMNS FROM {quote_identifier(MYSQL_TABLE)}")
+            selected_columns = [row.get("Field", "") for row in cursor.fetchall()]
+            selected_fields = resolve_fields(selected_columns)
+            if not selected_fields:
+                selected_fields = None
+            rows = []
+            source_table = MYSQL_TABLE
+            if selected_fields:
+                rows, employee_field, date_field, time_field = read_table(MYSQL_TABLE, selected_fields)
+
+            # A newly created default table may still be empty while attendance
+            # software writes to its own table. Search the selected XAMPP schema
+            # for populated tables with recognizable punch columns.
+            if not rows:
+                cursor.execute(
+                    "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE' ORDER BY TABLE_NAME",
+                    (MYSQL_DATABASE,),
+                )
+                table_names = [str(row.get("TABLE_NAME", "")) for row in cursor.fetchall()]
+                matching_tables = []
+                for candidate_table in table_names:
+                    if not candidate_table or candidate_table.lower() == MYSQL_TABLE.lower():
+                        continue
+                    cursor.execute(
+                        "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema=%s AND table_name=%s",
+                        (MYSQL_DATABASE, candidate_table),
+                    )
+                    candidate_columns = [row.get("COLUMN_NAME", "") for row in cursor.fetchall()]
+                    candidate_fields = resolve_fields(candidate_columns)
+                    if not candidate_fields:
+                        continue
+                    candidate_rows, candidate_employee, candidate_date, candidate_time = read_table(candidate_table, candidate_fields)
+                    matching_tables.append(candidate_table)
+                    if candidate_rows:
+                        rows = candidate_rows
+                        employee_field, date_field, time_field = candidate_employee, candidate_date, candidate_time
+                        source_table = candidate_table
+                        print(f"[DAEMON] Found {len(rows)} punch row(s) in detected table {MYSQL_DATABASE}.{source_table}.")
+                        break
+                if not rows:
+                    summary = ", ".join(matching_tables[:10]) or ", ".join(table_names[:10]) or "no tables"
+                    print(f"[DAEMON] No punches in {MYSQL_DATABASE}.{MYSQL_TABLE}. Tables checked: {summary}.")
+                    return []
+
             punches = []
             for r in rows:
-                punches.append({
-                    "EmployeeCode": str(r.get(COL_BIOMETRIC_ID, "")).strip(),
-                    "EmployeeName": str(r.get(COL_STAFF_NAME, "")).strip(),
-                    "LogDate": str(r.get(COL_LOG_DATE, "")).strip(),
-                    "LogTime": str(r.get(COL_LOG_TIME, "")).strip(),
+                punch = {
+                    "EmployeeCode": str(r.get(employee_field, "") or "").strip(),
+                    "EmployeeName": str(r.get(COL_STAFF_NAME, "") or "").strip(),
                     "Direction": str(r.get(COL_DIRECTION, "In") or "In").strip(),
                     "DeviceId": str(r.get(COL_DEVICE_NO, "Local_SQL") or "Local_SQL").strip(),
-                })
+                }
+                date_value = str(r.get(date_field, "") or "").strip()
+                time_value = str(r.get(time_field, "") or "").strip() if time_field else ""
+                if not time_value:
+                    punch["PunchDateTime"] = date_value
+                else:
+                    punch["LogDate"] = date_value
+                    punch["LogTime"] = time_value
+                punches.append(punch)
             return punches
     except Exception as e:
         print(f"[DAEMON] SQL read notice: {e}")
@@ -803,7 +872,7 @@ def query_local_punches():
 
 def push_punches(punches):
     if not punches:
-        print(f"[DAEMON] Connected to {MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DATABASE}.{MYSQL_TABLE}; no punch rows found.")
+        print(f"[DAEMON] No punch records were read. Verify the attendance software is writing to {MYSQL_DATABASE} and check the table/column mapping above.")
         return
     if not API_KEY or API_KEY == "YOUR_BRANCH_API_KEY":
         print("[DAEMON] Push skipped: download the bridge again after generating a branch API key in SGPC Ledger.")
