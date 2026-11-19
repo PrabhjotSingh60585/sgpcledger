@@ -641,24 +641,43 @@ export function BudgetsClient() {
     }
   };
 
-  // Preserve incorrect sanctioned budgets as auditable VOIDED records.
+  // Replacement requests are stored and approved on the server, not by editing
+  // the budget document directly in the browser.
+  const [replacementPasskey, setReplacementPasskey] = React.useState('');
+  const [replacementBudgetId, setReplacementBudgetId] = React.useState('');
+  const [replacementBusy, setReplacementBusy] = React.useState(false);
+  const callReplacementApproval = async (action: 'request' | 'approve' | 'reject', budgetId: string, reason?: string) => {
+    const token = await currentUser?.getIdToken(true);
+    if (!token) throw new Error('Please sign in again.');
+    const response = await fetch('/api/budgets/replacement-approval', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, budgetId, reason, passkey: replacementPasskey }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Replacement approval failed.');
+    return result;
+  };
   const handleVoidApprovedBudget = async (budget: BudgetDocument, reason: string) => {
-    const authorized = ['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && currentUserProfile?.twoFactorEnabled === true && twoFactorPassedForBudget;
-    if (!authorized || reason.trim().length < 10) {
-      toast({ variant: 'destructive', title: 'Not authorized', description: 'Developer/Admin access, verified 2FA and a detailed reason are required.' });
-      throw new Error('Budget archive authorization failed');
+    try {
+      await callReplacementApproval('request', budget.id, reason);
+      toast({ title: 'Permission requested', description: 'The approved budget remains locked until an administrator approves with an authenticator passkey.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Request failed', description: error instanceof Error ? error.message : 'Unable to request permission.' });
+      throw error;
     }
-    const updated: BudgetDocument = {
-      ...budget, status: 'VOIDED', voidedAt: new Date().toISOString(),
-      voidedBy: currentUser?.uid || currentUserProfile?.email || 'unknown', voidReason: reason.trim(),
-    };
-    await saveBudgetDocument(updated);
-    setBudgets(prev => prev.map(b => b.id === budget.id ? updated : b));
-    if (selectedBudgetId === budget.budgetId) {
-      const next = budgets.find(b => b.id !== budget.id && b.status !== 'VOIDED');
-      if (next) setSelectedBudgetId(next.budgetId);
-    }
-    toast({ title: 'Approved budget archived', description: 'Original approval retained. Upload the corrected budget from Excel Import.' });
+  };
+  const reviewReplacement = async (action: 'approve' | 'reject') => {
+    if (!replacementBudgetId) return;
+    setReplacementBusy(true);
+    try {
+      await callReplacementApproval(action, replacementBudgetId);
+      setReplacementPasskey('');
+      const list = await fetchAllBudgets();
+      setBudgets(list);
+      toast({ title: action === 'approve' ? 'Replacement authorized' : 'Request rejected', description: action === 'approve' ? 'The original budget is archived with its audit history. Upload a replacement budget.' : 'The original approved budget remains active.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Approval failed', description: error instanceof Error ? error.message : 'Please retry.' });
+    } finally { setReplacementBusy(false); }
   };
 
   // Handle Excel Import
@@ -1019,6 +1038,18 @@ export function BudgetsClient() {
             </TabsContent>
 
             <TabsContent value="register" className="space-y-4 mt-0">
+              {['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                  <p className="text-sm font-bold text-amber-950">Administrator: Review approved budget replacement</p>
+                  <p className="text-xs text-amber-900">Enter the budget document ID from a pending request and your six-digit Google Authenticator passkey. The requester cannot approve their own request.</p>
+                  <Input placeholder="Budget document ID" value={replacementBudgetId} onChange={event => setReplacementBudgetId(event.target.value)} />
+                  <Input type="password" inputMode="numeric" maxLength={6} placeholder="6-digit administrator passkey" value={replacementPasskey} onChange={event => setReplacementPasskey(event.target.value.replace(/\\D/g, ''))} />
+                  <div className="flex gap-2">
+                    <Button disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('approve')}>Approve replacement</Button>
+                    <Button variant="outline" disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('reject')}>Reject request</Button>
+                  </div>
+                </div>
+              )}
               <ApprovedBudgetRegisterView
                 budgets={budgets}
                 registryEntries={registryEntries}
@@ -1026,7 +1057,7 @@ export function BudgetsClient() {
                 onSelectBudget={setSelectedBudgetId}
                 onNavigateToReport={() => {}}
                 onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
-                canVoidBudget={['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && currentUserProfile?.twoFactorEnabled === true && twoFactorPassedForBudget}
+                canVoidBudget={Boolean(currentUser)}
                 onVoidBudget={handleVoidApprovedBudget}
               />
             </TabsContent>
