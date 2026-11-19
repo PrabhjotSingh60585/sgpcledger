@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,8 +40,12 @@ export function SchoolProgramsHub() {
  const {currentUser,currentBranchId,currentUserProfile,currentUserRole}=useData();
  const {toast}=useToast();
  const searchParams=useSearchParams();
+ const pathname=usePathname();
+ const routeModule=pathname?.match(/^\/dashboard\/school-programs\/([a-z_]+)$/)?.[1];
+ const standalone=Boolean(routeModule && modules.some(m=>m[0]===routeModule));
+ const [activeTab,setActiveTab]=React.useState('overview');
  const [module,setModule]=React.useState<Module>('laboratory');
- React.useEffect(()=>{const requested=searchParams.get('module');if(modules.some(m=>m[0]===requested))setModule(requested as Module);},[searchParams]);
+ React.useEffect(()=>{const requested=searchParams.get('module');const target=routeModule||requested;if(modules.some(m=>m[0]===target))setModule(target as Module);},[searchParams,routeModule]);
  const [branchId,setBranchId]=React.useState(String(currentBranchId||currentUserProfile?.branchId||''));
  const [records,setRecords]=React.useState<RecordItem[]>([]);
  const [loading,setLoading]=React.useState(false);
@@ -67,11 +71,12 @@ export function SchoolProgramsHub() {
  const selected=modules.find(x=>x[0]===module)!;
  const counts={total:records.length,pending:records.filter(r=>r.status==='pending_approval').length,completed:records.filter(r=>r.status==='completed').length};
  return <div className="mx-auto max-w-[1800px] space-y-5 p-4 md:p-8">
-  <div><h1 className="text-3xl font-bold">School Programs & Services</h1><p className="text-muted-foreground">Eleven new branch-scoped school registers. Hostel excluded.</p></div>
-  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{modules.map(m=><button key={m[0]} onClick={()=>{setModule(m[0]);setDetails({});}} className={'rounded-xl border p-4 text-left '+(module===m[0]?'border-primary bg-primary/10':'hover:bg-muted')}><div className="font-semibold">{m[1]}</div><div className="mt-1 text-xs text-muted-foreground">{m[2]}</div></button>)}</div>
+  <div><h1 className="text-3xl font-bold">{standalone?selected[1]:'School Programs & Services'}</h1><p className="text-muted-foreground">{standalone?selected[2]:'Choose a school service to open its dedicated slide.'}</p></div>
+  {!standalone&&<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{modules.map(m=><button key={m[0]} onClick={()=>{setModule(m[0]);setDetails({});}} className={'rounded-xl border p-4 text-left '+(module===m[0]?'border-primary bg-primary/10':'hover:bg-muted')}><div className="font-semibold">{m[1]}</div><div className="mt-1 text-xs text-muted-foreground">{m[2]}</div></button>)}</div>}
+  {standalone&&<div className="flex flex-wrap gap-2 border-b pb-3">{[['overview','Overview'],['create','New Entry'],['register','Register'],['approvals','Approvals'],['reports','Reports']].map(([id,label])=><Button key={id} size="sm" variant={activeTab===id?'default':'outline'} onClick={()=>setActiveTab(id)}>{label}</Button>)}</div>}
   <Card><CardHeader><CardTitle>{selected[1]}</CardTitle><p className="text-sm text-muted-foreground">Total {counts.total} · Pending approval {counts.pending} · Completed {counts.completed}</p></CardHeader><CardContent className="space-y-4">
    {central&&<label className="block text-sm">Branch ID<Input value={branchId} onChange={e=>setBranchId(e.target.value)} placeholder="Select branch ID"/></label>}
-   <form onSubmit={create} className="grid gap-3 md:grid-cols-2">
+   {(!standalone||activeTab==='create')&&<form onSubmit={create} className="grid gap-3 md:grid-cols-2">
     <Input required minLength={3} maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Record title"/>
     <Input value={category} onChange={e=>setCategory(e.target.value)} placeholder="Category / activity type"/>
     <Input value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Coordinator / responsible person"/>
@@ -79,9 +84,11 @@ export function SchoolProgramsHub() {
     {fields[module].map(f=><Input key={f.key} maxLength={300} value={details[f.key]||''} onChange={e=>setDetails(prev=>({...prev,[f.key]:e.target.value}))} placeholder={f.label}/>)}
     <div className="md:col-span-2"><Textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Details and notes" maxLength={2000}/></div>
     <Button disabled={saving||!branchId} type="submit">{saving?'Saving…':'Create record'}</Button>
-   </form>
-   <div className="border-t pt-4"><Input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason for changing a record status (minimum 8 characters)"/></div>
-   {loading?<p>Loading records…</p>:records.length===0?<p className="text-muted-foreground">No records for this branch and module.</p>:<div className="space-y-2">{records.map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><div className="font-semibold">{item.title}</div><p className="text-sm text-muted-foreground">{item.category} · {item.status} {item.date&&'· '+item.date}</p><p className="text-sm">{item.description}</p>{item.details&&<div className="mt-2 flex flex-wrap gap-2">{Object.entries(item.details).map(([k,v])=><span key={k} className="rounded bg-muted px-2 py-1 text-xs">{fields[module].find(f=>f.key===k)?.label||k}: {v}</span>)}</div>}</div>{!['completed','cancelled','rejected'].includes(item.status)&&<div className="flex gap-2">{item.status==='pending_approval'?canApprove&&<><Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'rejected')}>Reject</Button><Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'approved')}>Approve</Button></>:<Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'in_progress')}>In progress</Button>}{item.status!=='pending_approval'&&<Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'completed')}>Complete</Button>}</div>}</div>)}</div>}
+   </form>}
+   {(!standalone||activeTab==='register'||activeTab==='approvals')&&<div className="border-t pt-4"><Input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason for changing a record status (minimum 8 characters)"/></div>}
+   {(!standalone||activeTab==='register'||activeTab==='approvals')&&(loading?<p>Loading records…</p>:records.length===0?<p className="text-muted-foreground">No records for this branch and module.</p>:<div className="space-y-2">{records.filter(item=>activeTab!=='approvals'||item.status==='pending_approval').map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div><div className="font-semibold">{item.title}</div><p className="text-sm text-muted-foreground">{item.category} · {item.status} {item.date&&'· '+item.date}</p><p className="text-sm">{item.description}</p>{item.details&&<div className="mt-2 flex flex-wrap gap-2">{Object.entries(item.details).map(([k,v])=><span key={k} className="rounded bg-muted px-2 py-1 text-xs">{fields[module].find(f=>f.key===k)?.label||k}: {v}</span>)}</div>}</div>{!['completed','cancelled','rejected'].includes(item.status)&&<div className="flex gap-2">{item.status==='pending_approval'?canApprove&&<><Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'rejected')}>Reject</Button><Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'approved')}>Approve</Button></>:<Button variant="outline" size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'in_progress')}>In progress</Button>}{item.status!=='pending_approval'&&<Button size="sm" disabled={reason.trim().length<8} onClick={()=>update(item,'completed')}>Complete</Button>}</div>}</div>)}</div>)}
+  {standalone&&activeTab==='overview'&&<div className="grid gap-3 sm:grid-cols-3">{[['Total records',counts.total],['Pending approval',counts.pending],['Completed',counts.completed]].map(([label,value])=><div key={label} className="rounded-lg border p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="text-3xl font-semibold">{value}</p></div>)}</div>}
+  {standalone&&activeTab==='reports'&&<div className="space-y-3"><p className="text-sm text-muted-foreground">Branch-specific module summary</p><p>Total: {counts.total} · Pending: {counts.pending} · Completed: {counts.completed}</p><Button variant="outline" onClick={()=>window.print()}>Print report</Button></div>}
   </CardContent></Card>
  </div>;
 }
