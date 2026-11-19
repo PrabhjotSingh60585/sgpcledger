@@ -207,7 +207,7 @@ export default function AccountsReportsPage() {
       const matchesSearch = !needle || `${row.code} ${row.name} ${row.punjabiName || ''} ${row.category}`.toLocaleLowerCase().includes(needle);
       const matchesCategory = trialBalanceCategory === 'ALL' || row.category === trialBalanceCategory ||
         (trialBalanceCategory === 'BANK_ACCOUNTS' && row.category === 'Asset' && row.subCategory.trim().toLowerCase() === 'bank accounts');
-      const isZero = Math.abs(row.debit) < 0.005 && Math.abs(row.credit) < 0.005;
+      const isZero = Math.abs(row.debit) < 0.005 && Math.abs(row.credit) < 0.005 && Math.abs(row.openingBalance) < 0.005 && Math.abs(row.closingBalance) < 0.005;
       return matchesSearch && matchesCategory && (showZeroBalance || !isZero);
     });
   }, [trialBalanceRows, trialBalanceSearchTerm, trialBalanceCategory, showZeroBalance]);
@@ -533,6 +533,34 @@ export default function AccountsReportsPage() {
 
   const handleExportExcel = async () => {
     try {
+      if (activeTab === 'tally-ledger-balances') {
+        const columns: ReportColumn[] = [
+          { id: 'code', header: 'Code' }, { id: 'name', header: 'Ledger' },
+          { id: 'subCategory', header: 'Group' },
+          ...['openingDr','openingCr','debit','credit','closingDr','closingCr'].map(id => ({
+            id, header: ({ openingDr:'Opening Dr', openingCr:'Opening Cr', debit:'Period Dr',
+              credit:'Period Cr', closingDr:'Closing Dr', closingCr:'Closing Cr' } as Record<string,string>)[id],
+            type: 'currency' as const, align: 'right' as const,
+          })),
+        ];
+        const rows = trialBalanceRows.map(row => ({
+          code: row.code, name: row.name, subCategory: row.subCategory,
+          openingDr: row.openingBalanceType === 'Dr' ? row.openingBalance : 0,
+          openingCr: row.openingBalanceType === 'Cr' ? row.openingBalance : 0,
+          debit: row.debit, credit: row.credit,
+          closingDr: row.closingBalanceType === 'Dr' ? row.closingBalance : 0,
+          closingCr: row.closingBalanceType === 'Cr' ? row.closingBalance : 0,
+        }));
+        await exportExcel({
+          metadata: { title: 'Tally Ledger Balances',
+            reportTemplateId: 'accounting_tally_ledger_balances',
+            sessionOrPeriod: reportPeriod.label },
+          tableData: { columns, rows },
+          filename: 'Tally_Ledger_Balances_' + reportPeriod.endDate,
+          orientation: 'landscape',
+        });
+        return;
+      }
       if (activeTab === 'trial-balance') {
         // Export the same opening / movement / closing values displayed in the
         // Tally-style Trial Balance, rather than mislabelling movements as balances.
@@ -731,6 +759,34 @@ export default function AccountsReportsPage() {
 
   const handleExportPdf = async () => {
     try {
+      if (activeTab === 'tally-ledger-balances') {
+        const columns: ReportColumn[] = [
+          { id: 'code', header: 'Code' }, { id: 'name', header: 'Ledger' },
+          { id: 'subCategory', header: 'Group' },
+          ...['openingDr','openingCr','debit','credit','closingDr','closingCr'].map(id => ({
+            id, header: ({ openingDr:'Opening Dr', openingCr:'Opening Cr', debit:'Period Dr',
+              credit:'Period Cr', closingDr:'Closing Dr', closingCr:'Closing Cr' } as Record<string,string>)[id],
+            type: 'currency' as const, align: 'right' as const,
+          })),
+        ];
+        const rows = trialBalanceRows.map(row => ({
+          code: row.code, name: row.name, subCategory: row.subCategory,
+          openingDr: row.openingBalanceType === 'Dr' ? row.openingBalance : 0,
+          openingCr: row.openingBalanceType === 'Cr' ? row.openingBalance : 0,
+          debit: row.debit, credit: row.credit,
+          closingDr: row.closingBalanceType === 'Dr' ? row.closingBalance : 0,
+          closingCr: row.closingBalanceType === 'Cr' ? row.closingBalance : 0,
+        }));
+        await exportPdf({
+          metadata: { title: 'Tally Ledger Balances',
+            reportTemplateId: 'accounting_tally_ledger_balances',
+            sessionOrPeriod: reportPeriod.label },
+          tableData: { columns, rows },
+          filename: 'Tally_Ledger_Balances_' + reportPeriod.endDate,
+          orientation: 'landscape',
+        });
+        return;
+      }
       if (activeTab === 'trial-balance') {
         // Export the same opening / movement / closing values displayed in the
         // Tally-style Trial Balance, rather than mislabelling movements as balances.
@@ -1037,11 +1093,40 @@ export default function AccountsReportsPage() {
           <TabsTrigger value="group-summary" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <BarChart3 className="h-3.5 w-3.5 mr-2 text-slate-600" /> Group Summary (ਸਮੂਹ ਸਾਰ)
           </TabsTrigger>
+          <TabsTrigger value="tally-ledger-balances" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <BookOpen className="h-3.5 w-3.5 mr-2" /> Tally Ledger Balances
+          </TabsTrigger>
           <TabsTrigger value="entry-reconciliation" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <ArrowLeftRight className="h-3.5 w-3.5 mr-2 text-indigo-600" /> Tally ⇄ ERP Entries
           </TabsTrigger>
 
         </TabsList>
+
+        <TabsContent value="tally-ledger-balances" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tally-style Ledger Balances</CardTitle>
+              <CardDescription>Opening, period movement and closing debit/credit, calculated from the same source as the Trial Balance. Export using the buttons above.</CardDescription>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <Table>
+                <TableHeader><TableRow>
+                  {['Code','Ledger','Group','Opening Dr','Opening Cr','Period Dr','Period Cr','Closing Dr','Closing Cr'].map(label => <TableHead key={label}>{label}</TableHead>)}
+                </TableRow></TableHeader>
+                <TableBody>
+                  {trialBalanceRows.map(row => <TableRow key={row.id}>
+                    <TableCell>{row.code}</TableCell><TableCell>{row.name}</TableCell><TableCell>{row.subCategory}</TableCell>
+                    <TableCell>{row.openingBalanceType === 'Dr' ? currencyFormatter.format(row.openingBalance) : '—'}</TableCell>
+                    <TableCell>{row.openingBalanceType === 'Cr' ? currencyFormatter.format(row.openingBalance) : '—'}</TableCell>
+                    <TableCell>{currencyFormatter.format(row.debit)}</TableCell><TableCell>{currencyFormatter.format(row.credit)}</TableCell>
+                    <TableCell>{row.closingBalanceType === 'Dr' ? currencyFormatter.format(row.closingBalance) : '—'}</TableCell>
+                    <TableCell>{row.closingBalanceType === 'Cr' ? currencyFormatter.format(row.closingBalance) : '—'}</TableCell>
+                  </TableRow>)}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* TAB 1: TRIAL BALANCE */}
         <TabsContent value="trial-balance" className="space-y-4">
