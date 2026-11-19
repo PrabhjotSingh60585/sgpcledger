@@ -203,7 +203,7 @@ export function UnifiedBiometricSetupHub({
   const [sqlUser, setSqlUser] = useState<string>('root');
   const [sqlPassword, setSqlPassword] = useState<string>('');
   const [sqlPasswordConfigured, setSqlPasswordConfigured] = useState(false);
-  const [sqlDatabase, setSqlDatabase] = useState<string>('attndalog');
+  const [sqlDatabase, setSqlDatabase] = useState<string>('sgpc_attendance');
   const [sqlTable, setSqlTable] = useState<string>('AttendanceLogs');
   const [colBiometricId, setColBiometricId] = useState<string>('EmployeeCode');
   const [colStaffName, setColStaffName] = useState<string>('EmployeeName');
@@ -744,20 +744,52 @@ def query_local_punches():
             if not COL_BIOMETRIC_ID or not COL_LOG_DATE or not COL_LOG_TIME:
                 raise ValueError("Set Employee ID, Punch Date, and Punch Time columns in Biometric Setup.")
             definitions = [
-                f"{quote_identifier(COL_BIOMETRIC_ID)} VARCHAR(100) NOT NULL",
-                f"{quote_identifier(COL_LOG_DATE)} VARCHAR(32) NOT NULL",
-                f"{quote_identifier(COL_LOG_TIME)} VARCHAR(32) NOT NULL",
+                "id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY",
+                "source_record_id VARCHAR(255) NULL",
+                "EmployeeCode VARCHAR(100) NULL",
+                "EmployeeName VARCHAR(255) NULL",
+                "LogDate DATE NULL",
+                "LogTime TIME NULL",
+                "Direction VARCHAR(32) DEFAULT 'In'",
+                "DeviceId VARCHAR(100) NULL",
+                "DeviceName VARCHAR(255) NULL",
+                "verification_type VARCHAR(100) NULL",
+                "attendance_status VARCHAR(100) NULL",
+                "DeviceIpAddress VARCHAR(64) NULL",
+                "raw_data LONGTEXT NULL",
+                "sync_status VARCHAR(32) DEFAULT 'pending'",
+                "sync_reference VARCHAR(255) NULL",
+                "sync_error TEXT NULL",
+                "received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+                "synced_at DATETIME NULL",
+                "BiometricId VARCHAR(100) NULL",
+                "LogDateTime DATETIME NULL",
+                "LogDateTime2 DATETIME NULL",
+                "LogDate2 DATE NULL",
+                "LogTime2 TIME NULL",
+                "DownloadDateTime DATETIME NULL",
+                "DeviceSerialNumber VARCHAR(100) NULL",
+                "DeviceLocation VARCHAR(255) NULL",
             ]
+            known_columns = {
+                "id", "source_record_id", "employeecode", "employeename", "logdate", "logtime", "direction",
+                "deviceid", "devicename", "verification_type", "attendance_status", "deviceipaddress", "raw_data",
+                "sync_status", "sync_reference", "sync_error", "received_at", "synced_at", "biometricid",
+                "logdatetime", "logdatetime2", "logdate2", "logtime2", "downloaddatetime", "deviceserialnumber", "devicelocation",
+            }
             for name, definition in [
                 (COL_STAFF_NAME, "VARCHAR(255) NULL"),
                 (COL_DIRECTION, "VARCHAR(32) NULL"),
                 (COL_DEVICE_NO, "VARCHAR(100) NULL"),
+                (COL_BIOMETRIC_ID, "VARCHAR(100) NULL"),
+                (COL_LOG_DATE, "VARCHAR(32) NULL"),
+                (COL_LOG_TIME, "VARCHAR(32) NULL"),
             ]:
-                if name and name not in (COL_BIOMETRIC_ID, COL_LOG_DATE, COL_LOG_TIME):
+                if name and name.lower() not in known_columns:
                     definitions.append(f"{quote_identifier(name)} {definition}")
+                    known_columns.add(name.lower())
             cursor.execute(
                 f"CREATE TABLE {quote_identifier(MYSQL_TABLE)} ("
-                + quote_identifier("__sgpc_bridge_row_id") + " BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, "
                 + ", ".join(definitions)
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             )
@@ -788,9 +820,9 @@ def query_local_punches():
                 create_table(cursor)
 
             employee_aliases = [COL_BIOMETRIC_ID, "EmployeeCode", "EmpCode", "BiometricID", "UserId", "EnrollmentId", "Badgenumber", "PIN", "CardNo"]
-            date_aliases = [COL_LOG_DATE, "LogDate", "PunchDate", "AttDate", "CheckDate", "WorkDate", "Date"]
-            time_aliases = [COL_LOG_TIME, "LogTime", "PunchTime", "AttTime", "CheckTime", "Time"]
-            datetime_aliases = ["PunchDateTime", "LogDateTime", "DateTime", "CheckTime", "PunchTime"]
+            date_aliases = [COL_LOG_DATE, "LogDate", "LogDate2", "PunchDate", "AttDate", "CheckDate", "WorkDate", "Date"]
+            time_aliases = [COL_LOG_TIME, "LogTime", "LogTime2", "PunchTime", "AttTime", "CheckTime", "Time"]
+            datetime_aliases = ["PunchDateTime", "LogDateTime", "LogDateTime2", "DownloadDateTime", "DateTime", "CheckTime", "PunchTime"]
 
             def resolve_fields(column_names):
                 actual = {str(name).lower(): str(name) for name in column_names}
@@ -867,15 +899,27 @@ def query_local_punches():
 
             punches = []
             for r in rows:
+                def first_value(field_names):
+                    for field_name in field_names:
+                        if not field_name:
+                            continue
+                        value = r.get(field_name)
+                        if value is not None and str(value).strip():
+                            return str(value).strip()
+                    return ""
+
                 punch = {
-                    "EmployeeCode": str(r.get(employee_field, "") or "").strip(),
-                    "EmployeeName": str(r.get(COL_STAFF_NAME, "") or "").strip(),
-                    "Direction": str(r.get(COL_DIRECTION, "In") or "In").strip(),
-                    "DeviceId": str(r.get(COL_DEVICE_NO, "Local_SQL") or "Local_SQL").strip(),
+                    "EmployeeCode": first_value([employee_field, COL_BIOMETRIC_ID, "EmployeeCode", "BiometricId", "UserId", "Badgenumber", "PIN"]),
+                    "EmployeeName": first_value([COL_STAFF_NAME, "EmployeeName", "StaffName", "UserName"]),
+                    "Direction": first_value([COL_DIRECTION, "Direction", "PunchMode", "PunchType"]) or "In",
+                    "DeviceId": first_value([COL_DEVICE_NO, "DeviceId", "DeviceSerialNumber", "DeviceIpAddress", "DeviceName"]) or "Local_SQL",
                 }
-                date_value = str(r.get(date_field, "") or "").strip()
-                time_value = str(r.get(time_field, "") or "").strip() if time_field else ""
-                if not time_value:
+                date_value = first_value([date_field, COL_LOG_DATE, "LogDate", "LogDate2", "PunchDate", "AttDate", "CheckDate"])
+                time_value = first_value([time_field, COL_LOG_TIME, "LogTime", "LogTime2", "PunchTime", "AttTime", "CheckTime"])
+                combined_value = first_value(["LogDateTime", "LogDateTime2", "DownloadDateTime", "PunchDateTime", "DateTime"])
+                if combined_value and (not date_value or not time_value):
+                    punch["PunchDateTime"] = combined_value
+                elif not time_value:
                     punch["PunchDateTime"] = date_value
                 else:
                     punch["LogDate"] = date_value
@@ -2124,7 +2168,7 @@ if __name__ == "__main__":
                       onClick={() => {
                         setSqlHost('127.0.0.1');
                         setSqlPort('3306');
-                        setSqlDatabase('Attendance_DB');
+                        setSqlDatabase('sgpc_attendance');
                         setSqlTable('AttendanceLogs');
                         setSqlUser('root');
                         setColBiometricId('EmployeeCode');
@@ -2168,7 +2212,7 @@ if __name__ == "__main__":
                 <div>
                   <Label className="text-xs font-bold text-slate-700 uppercase">Database Name</Label>
                   <Input
-                    placeholder="Attendance_DB"
+                    placeholder="sgpc_attendance"
                     value={sqlDatabase}
                     onChange={(e) => setSqlDatabase(e.target.value)}
                     className="h-9 mt-1 font-mono text-xs bg-slate-50 focus:bg-white"
