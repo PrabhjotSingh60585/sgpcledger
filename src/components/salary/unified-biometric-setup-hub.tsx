@@ -1381,7 +1381,7 @@ if __name__ == "__main__":
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex-1">
             <p className="text-xs font-black uppercase tracking-wider text-slate-800">Setup scope</p>
-            <p className="text-xs text-slate-500">Choose one branch; terminal settings and API keys are isolated by branch.</p>
+            <p className="text-xs leading-relaxed text-slate-200">Choose one branch; terminal settings and API keys are isolated by branch.</p>
           </div>
           <Select value={activeBranchId || undefined} onValueChange={setSelectedBranchId}>
             <SelectTrigger className="w-full sm:w-80">
@@ -1784,7 +1784,7 @@ if __name__ == "__main__":
                 </div>
 
                 <div className="rounded-2xl border border-violet-200 p-5">
-                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">Option 3 – SQL Database Sync</h3></div>
+                  <div className="flex items-center gap-2"><span className="rounded-lg bg-violet-50 p-2"><Database className="h-5 w-5 text-violet-700"/></span><h3 className="font-black text-slate-900">XAMPP MySQL Connection</h3></div>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-600">
                     <li>On the computer running the attendance software, identify the database host, port, database, punch table and column names.</li><li>Create a dedicated read-only database account; do not use the database administrator login.</li><li>Enter the connection details and map Employee ID, staff name, punch date, punch time, direction and device ID.</li><li>Click Test SQL Connection, review the result and then Save SQL Settings.</li><li>For a hosted SGPC Ledger deployment, run the local Python sync daemon on the school's LAN computer if the cloud server cannot reach the private database IP.</li>
                   </ol>
@@ -1836,20 +1836,20 @@ if __name__ == "__main__":
 
         <TabsContent value="sql" className="space-y-6 mt-0">
           <Card className="rounded-3xl border shadow-sm overflow-hidden">
-            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
+            <CardHeader className="bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 border-b border-indigo-900 p-5 sm:p-7">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="p-2 rounded-xl bg-purple-100 text-purple-800">
                       <Database className="h-5 w-5" />
                     </span>
-                    <CardTitle className="text-lg font-black text-slate-900">
-                      Option 3: MySQL Database Connector
+                    <CardTitle className="text-xl font-black text-white">
+                      XAMPP Attendance Connection
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
                     This setup is for the XAMPP computer connected to your biometric LAN. XAMPP's MySQL-compatible MariaDB is read locally by the downloaded bridge, which sends punches securely outbound to SGPC Ledger. Your existing Firebase project and attendance records remain in place.
-                    <span className="text-purple-700 font-semibold ml-1">
+                    <span className="block mt-2 text-indigo-200 font-semibold">
                       A hosted website cannot connect to 127.0.0.1 on your PC; run the local bridge on this same computer.
                     </span>
                   </CardDescription>
@@ -1871,20 +1871,14 @@ if __name__ == "__main__":
                     {isBuildingKit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                     {isBuildingKit ? 'Building installer...' : 'Download Plug & Play Installer'}
                   </Button>
-                  <Button
-                    onClick={handleDownloadDaemonScript}
-                    variant="outline"
-                    className="h-9 rounded-xl text-xs font-bold gap-1.5 border-slate-300 text-slate-600 hover:bg-slate-50"
-                  >
-                    <Code2 className="h-3.5 w-3.5" /> Python fallback
-                  </Button>
+
                 </div>
               </div>
             </CardHeader>
 
-            <CardContent className="p-6 space-y-6">
+            <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 space-y-2">
-                <div className="font-black">Plug and play setup for a new branch computer</div>
+                <div className="font-black">Quick setup · 3 steps</div>
                 <ol className="text-xs leading-relaxed list-decimal list-inside space-y-1">
                   <li>Press <b>Auto-detect Local MySQL</b> (or one 1-Click Preset). No host, port, table or column typing is needed.</li>
                   <li>Press <b>Download Plug &amp; Play Installer</b>. One file, already filled in with this branch, database and column names.</li>
@@ -1895,7 +1889,7 @@ if __name__ == "__main__":
                 </p>
               </div>
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 space-y-2">
-                <div className="font-black text-blue-900">Existing XAMPP computer – recommended settings</div>
+                <div className="font-black text-blue-900">Connection settings · Existing XAMPP</div>
                 <p className="text-xs leading-relaxed text-blue-900">Your attendance software and phpMyAdmin already share one MySQL/MariaDB server on this computer, so nothing new needs installing here — pressed <b>Auto-detect Local MySQL</b> and the app fills the address, user, database and attendance table it finds on its own. Because XAMPP and the biometric machine are on the same computer/LAN, the detected values are <b>127.0.0.1</b> and <b>3306</b>. Do not expose port 3306 to the internet.</p>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="font-bold text-emerald-900 flex items-center gap-1.5">
