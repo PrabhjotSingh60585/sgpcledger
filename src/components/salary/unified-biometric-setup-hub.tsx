@@ -327,7 +327,11 @@ export function UnifiedBiometricSetupHub({
             if (c.columnMapping.direction) setColDirection(c.columnMapping.direction);
             if (c.columnMapping.deviceNo) setColDeviceNo(c.columnMapping.deviceNo);
           }
-          if (c.host) setSqlMessage('Configuration loaded. Test the connection to verify availability.');
+          if (c.host) {
+            setSqlMessage(sqlData?.runtimeCapabilities?.directLanPull === true
+              ? 'Configuration loaded. Test the connection to verify availability.'
+              : 'Configuration loaded. The local sync bridge tests MySQL from the XAMPP computer.');
+          }
         }
       } else {
         setDirectLanPullAvailable(false);
@@ -590,6 +594,13 @@ export function UnifiedBiometricSetupHub({
   // METHOD 3 ACTIONS: Local SQL Database Connector
   // -------------------------------------------------------------
   const handleTestSql = async () => {
+    if (!directLanPullAvailable) {
+      const message = 'This hosted portal cannot connect to 127.0.0.1 on your XAMPP computer. Download and run the Local Sync Bridge there; it will test MySQL and report connection errors in its window.';
+      setSqlStatus('offline');
+      setSqlMessage(message);
+      toast({ title: 'Test from the XAMPP Computer', description: message });
+      return;
+    }
     setSqlStatus('testing');
     setSqlMessage('Connecting to MySQL...');
     try {
@@ -2405,14 +2416,20 @@ if __name__ == "__main__":
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button
-                  onClick={handleTestSql}
-                  disabled={sqlStatus === 'testing' || !sqlHost.trim()}
-                  className="h-10 font-bold text-xs bg-purple-700 hover:bg-purple-800 text-white rounded-xl gap-2 px-5"
-                >
-                  <Play className={`h-3.5 w-3.5 ${sqlStatus === 'testing' ? 'animate-spin' : ''}`} />
-                  {sqlStatus === 'testing' ? 'Testing...' : 'Test SQL Connection'}
-                </Button>
+                {directLanPullAvailable ? (
+                  <Button
+                    onClick={handleTestSql}
+                    disabled={sqlStatus === 'testing' || !sqlHost.trim()}
+                    className="h-10 font-bold text-xs bg-purple-700 hover:bg-purple-800 text-white rounded-xl gap-2 px-5"
+                  >
+                    <Play className={`h-3.5 w-3.5 ${sqlStatus === 'testing' ? 'animate-spin' : ''}`} />
+                    {sqlStatus === 'testing' ? 'Testing...' : 'Test SQL Connection'}
+                  </Button>
+                ) : (
+                  <div className="h-10 inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 text-xs font-semibold text-purple-800">
+                    <Info className="h-3.5 w-3.5" /> SQL connection test runs in the local bridge
+                  </div>
+                )}
                 <Button
                   onClick={handleSaveSqlConfig}
                   disabled={isSavingSql}
