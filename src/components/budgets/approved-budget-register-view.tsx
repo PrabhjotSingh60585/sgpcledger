@@ -18,7 +18,8 @@ import {
   Building2,
   Layers,
   ArrowRight,
-  TrendingUp
+  TrendingUp,
+  Trash2
 } from 'lucide-react';
 import type { BudgetDocument, BudgetRegistryEntry } from '@/types/budget-builder';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
@@ -31,6 +32,8 @@ interface ApprovedBudgetRegisterViewProps {
   onSelectBudget: (budgetId: string) => void;
   onNavigateToReport: () => void;
   onNavigateToActuals: () => void;
+  canVoidBudget?: boolean;
+  onVoidBudget?: (budget: BudgetDocument, reason: string) => Promise<void>;
 }
 
 export function ApprovedBudgetRegisterView({
@@ -40,9 +43,14 @@ export function ApprovedBudgetRegisterView({
   onSelectBudget,
   onNavigateToReport,
   onNavigateToActuals,
+  canVoidBudget = false,
+  onVoidBudget,
 }: ApprovedBudgetRegisterViewProps) {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [voidTarget, setVoidTarget] = React.useState<BudgetDocument | null>(null);
+  const [voidReason, setVoidReason] = React.useState('');
+  const [voiding, setVoiding] = React.useState(false);
 
   const inr = (val: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -54,7 +62,7 @@ export function ApprovedBudgetRegisterView({
   // Filter approved or active budgets
   const approvedBudgets = React.useMemo(() => {
     return budgets
-      .filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED'].includes(b.status))
+      .filter(b => ['APPROVED', 'REGISTERED', 'ACTIVE', 'SUPERSEDED', 'CLOSED', 'VOIDED'].includes(b.status))
       .sort((a, b) => (b.approvedAt || b.updatedAt || '').localeCompare(a.approvedAt || a.updatedAt || ''));
   }, [budgets]);
 
@@ -121,7 +129,7 @@ export function ApprovedBudgetRegisterView({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-slate-900">{budget.budgetName}</span>
-                      <Badge className="bg-emerald-600 text-white text-[10px] font-black">
+                      <Badge className={budget.status === 'VOIDED' ? 'bg-slate-600 text-white text-[10px] font-black' : 'bg-emerald-600 text-white text-[10px] font-black'}>
                         {budget.status} • v{budget.version}
                       </Badge>
                       <Badge variant="outline" className="font-mono text-[10px] text-slate-700">
@@ -196,6 +204,11 @@ export function ApprovedBudgetRegisterView({
                       <span>Excel</span>
                     </Button>
 
+                    {canVoidBudget && onVoidBudget && budget.status !== "VOIDED" && (
+                      <Button size="sm" variant="outline" className="h-8 text-xs font-bold text-rose-700 border-rose-200" onClick={() => { setVoidTarget(budget); setVoidReason(""); }}>
+                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete & Replace
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       onClick={async () => {
@@ -214,6 +227,17 @@ export function ApprovedBudgetRegisterView({
           </div>
         )}
       </CardContent>
+      {voidTarget && (
+        <div className="border-t border-rose-200 bg-rose-50 p-5 space-y-3" role="region" aria-label="Void approved budget">
+          <p className="text-sm font-bold text-rose-900">Archive incorrect approved budget: {voidTarget.budgetName}</p>
+          <p className="text-xs text-rose-800">Original approval history remains available as VOIDED. Accounting transactions are not deleted. Upload the replacement separately.</p>
+          <Input value={voidReason} onChange={e => setVoidReason(e.target.value)} placeholder="Mandatory reason (at least 10 characters)" aria-label="Reason for voiding budget" />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="destructive" size="sm" disabled={voiding || voidReason.trim().length < 10} onClick={async () => { if (!onVoidBudget || !voidTarget) return; setVoiding(true); try { await onVoidBudget(voidTarget, voidReason.trim()); setVoidTarget(null); setVoidReason(''); } catch (error) { console.error('Unable to archive approved budget', error); } finally { setVoiding(false); } }}>Confirm archive & replace</Button>
+            <Button variant="outline" size="sm" disabled={voiding} onClick={() => setVoidTarget(null)}>Cancel</Button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
