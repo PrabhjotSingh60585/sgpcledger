@@ -706,12 +706,12 @@ def query_local_punches():
             cursor.execute(f"USE \`{MYSQL_DATABASE}\`")
             cursor.execute(f'''CREATE TABLE IF NOT EXISTS \`{MYSQL_TABLE}\` (
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                \`${${JSON.stringify(colBiometricId)}}\` VARCHAR(100) NOT NULL,
-                \`${${JSON.stringify(colStaffName)}}\` VARCHAR(255) NULL,
-                \`${${JSON.stringify(colLogDate)}}\` DATE NOT NULL,
-                \`${${JSON.stringify(colLogTime)}}\` TIME NOT NULL,
-                \`${${JSON.stringify(colDirection)}}\` VARCHAR(20) DEFAULT 'In',
-                \`${${JSON.stringify(colDeviceNo)}}\` VARCHAR(100) NULL,
+                \`{${JSON.stringify(colBiometricId)}}\` VARCHAR(100) NOT NULL,
+                \`{${JSON.stringify(colStaffName)}}\` VARCHAR(255) NULL,
+                \`{${JSON.stringify(colLogDate)}}\` DATE NOT NULL,
+                \`{${JSON.stringify(colLogTime)}}\` TIME NOT NULL,
+                \`{${JSON.stringify(colDirection)}}\` VARCHAR(20) DEFAULT 'In',
+                \`{${JSON.stringify(colDeviceNo)}}\` VARCHAR(100) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4''')
             # Query the most recent records

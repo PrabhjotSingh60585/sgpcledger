@@ -7,7 +7,7 @@ import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
-import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
+import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
 import { buildFeeTotalsById, isFeeMoneyColumn } from '@/lib/fee-report-totals';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
@@ -69,10 +69,10 @@ export const FEE_REPORT_DEFINITIONS: FeeReportMetadata[] = [
   },
   {
     id: 'student-register',
-    title: 'Student Fee Register & Collection Log',
-    shortTitle: 'Fee Register',
+    title: 'Student Register & Structure-Wise Fee Breakdown',
+    shortTitle: 'Student Register',
     sourceFile: 'Student Fee Register.xlsx',
-    description: 'Itemized transaction-by-transaction receipt register detailing payment mode, student details, and arrears.',
+    description: 'Student roster with assigned fee structure and per-head demand, received amount, and balance for the selected session.',
     badge: 'Audit Register',
     accentColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
   },
@@ -388,13 +388,30 @@ export function generateLiveDatabaseReport(
     }
     case 'sgpc-session-2024-25':
     case 'student-register': {
-      // General Fee Report must still show live students when no receipts have been posted yet.
-      headers = ['S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Fee Demand', 'Paid Amount', 'Outstanding Balance', 'Latest Receipt Date', 'Receipt No.', 'Payment Mode'];
       const sortedStudents = [...studentList].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      const feeHeadNames: string[] = [];
+      const feeHeadKeys = new Set<string>();
+      sortedStudents.forEach((student) => getSummary(student).heads.forEach((head) => {
+        const name = String(head.headName || '').trim();
+        const key = name.toLocaleLowerCase();
+        if (name && !feeHeadKeys.has(key)) {
+          feeHeadKeys.add(key);
+          feeHeadNames.push(name);
+        }
+      }));
+      const structureBreakdownHeaders = feeHeadNames.flatMap((name) => [`${name} Due`, `${name} Received`, `${name} Balance`]);
+      headers = [
+        'S.No', 'Admission No.', 'Student Name', 'Parent Name', 'Class & Section', 'Fee Structure',
+        'Fee Demand', 'Paid Amount', 'Outstanding Balance', 'Latest Receipt Date', 'Receipt No.', 'Payment Mode',
+        ...structureBreakdownHeaders,
+      ];
       rows = sortedStudents.map((student, index) => {
         const demand = getStudentDemand(student);
         const studentReceipts = studentReceiptsFor(student.id);
         const paid = getStudentPaid(student);
+        const summary = getSummary(student);
+        const structure = resolveStudentFeeStructure(student, structureList);
+        const headsByName = new Map(summary.heads.map((head) => [String(head.headName || '').trim().toLocaleLowerCase(), head]));
         const latestReceipt = studentReceipts[0];
         const balance = Math.max(0, demand - paid);
         totalDemand += demand;
@@ -402,10 +419,14 @@ export function generateLiveDatabaseReport(
         totalOutstanding += balance;
         return [
           index + 1, student.admissionNo || '—', student.name || '—', student.fatherName || '—',
-          getClassLabel(student),
+          getClassLabel(student), student.feeStructureName || structure?.name || (summary.hasFeeStructure ? 'Assigned structure' : 'Not assigned'),
           demand, paid, balance,
           latestReceipt?.transactionDate ? new Date(latestReceipt.transactionDate).toLocaleDateString('en-IN') : '—',
-          latestReceipt?.receiptNo || '—', latestReceipt?.mode || '—'
+          latestReceipt?.receiptNo || '—', latestReceipt?.mode || '—',
+          ...feeHeadNames.flatMap((name) => {
+            const head = headsByName.get(name.toLocaleLowerCase());
+            return [head?.dueAmount || 0, head?.paidAmount || 0, head?.balanceAmount || 0];
+          }),
         ];
       });
       // Keep receipt-only records visible too if a receipt exists for a student no longer in the roster.
@@ -414,9 +435,10 @@ export function generateLiveDatabaseReport(
         const paid = Number(receipt.amount) || 0;
         totalCollected += paid;
         rows.push([
-          rows.length + 1, '—', 'Record unavailable', '—', '—', 0, paid, 0,
+          rows.length + 1, '—', 'Record unavailable', '—', '—', 'Unavailable', 0, paid, 0,
           receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—',
-          receipt.receiptNo || '—', receipt.mode || '—'
+          receipt.receiptNo || '—', receipt.mode || '—',
+          ...feeHeadNames.flatMap(() => [0, 0, 0]),
         ]);
       });
       break;
@@ -1135,7 +1157,7 @@ export async function exportReportToPdf(
           title: sig.title, name: sig.name, designation: sig.designation,
         }));
         const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
-        if (configuredColumns.length && payload.tableData.columns.length) {
+        if (configuredColumns.length && payload.tableData.columns.length && reportData.reportId !== 'student-register') {
           const sourceColumns = payload.tableData.columns;
           const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
           const mappedColumns: ReportColumn[] = [];
