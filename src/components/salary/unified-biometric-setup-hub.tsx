@@ -671,7 +671,6 @@ import json
 import urllib.request
 import urllib.error
 import datetime
-import re
 
 # --- CONFIGURATION (EDIT IF NEEDED) ---
 SERVER_URL = "${typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org'}/api/biometric/sync"
@@ -683,7 +682,20 @@ MYSQL_USER = ${JSON.stringify(sqlUser)}
 MYSQL_PASSWORD = ${JSON.stringify(sqlPassword)}
 MYSQL_DATABASE = ${JSON.stringify(sqlDatabase)}
 MYSQL_TABLE = ${JSON.stringify(sqlTable)}
+COL_BIOMETRIC_ID = ${JSON.stringify(colBiometricId || 'EmployeeCode')}
+COL_STAFF_NAME = ${JSON.stringify(colStaffName || 'EmployeeName')}
+COL_LOG_DATE = ${JSON.stringify(colLogDate || 'LogDate')}
+COL_LOG_TIME = ${JSON.stringify(colLogTime || 'LogTime')}
+COL_DIRECTION = ${JSON.stringify(colDirection || 'Direction')}
+COL_DEVICE_NO = ${JSON.stringify(colDeviceNo || 'DeviceId')}
 POLL_INTERVAL_SECONDS = 15  # Poll every 15 seconds
+
+def quote_identifier(value):
+    identifier = str(value or "")
+    if not identifier.strip() or any(ord(char) < 32 for char in identifier):
+        raise ValueError("Database, table, and column names must not be empty or contain control characters.")
+    tick = chr(96)
+    return tick + identifier.replace(tick, tick + tick) + tick
 
 def query_local_punches():
     conn = None
@@ -691,9 +703,12 @@ def query_local_punches():
         import pymysql
         # Provision the bridge database/table on first run. The MySQL account must
         # have CREATE DATABASE and CREATE TABLE privileges (default XAMPP root does).
-        identifiers = [MYSQL_DATABASE, MYSQL_TABLE, ${JSON.stringify(colBiometricId)}, ${JSON.stringify(colStaffName)}, ${JSON.stringify(colLogDate)}, ${JSON.stringify(colLogTime)}, ${JSON.stringify(colDirection)}, ${JSON.stringify(colDeviceNo)}]
-        if any(not re.fullmatch(r"[A-Za-z0-9_]+", str(name)) for name in identifiers):
-            raise ValueError("Database, table, and column names may contain only letters, numbers, and underscores.")
+        identifiers = [MYSQL_DATABASE, MYSQL_TABLE, COL_BIOMETRIC_ID, COL_STAFF_NAME, COL_LOG_DATE, COL_LOG_TIME, COL_DIRECTION, COL_DEVICE_NO]
+        for name in identifiers:
+            quote_identifier(name)
+        bridge_id_column = "__sgpc_bridge_row_id"
+        while bridge_id_column.lower() in {str(name).lower() for name in identifiers}:
+            bridge_id_column += "_"
         conn = pymysql.connect(
             host=MYSQL_HOST,
             port=MYSQL_PORT,
@@ -702,31 +717,31 @@ def query_local_punches():
             cursorclass=pymysql.cursors.DictCursor
         )
         with conn.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE IF NOT EXISTS \`{MYSQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-            cursor.execute(f"USE \`{MYSQL_DATABASE}\`")
-            cursor.execute(f'''CREATE TABLE IF NOT EXISTS \`{MYSQL_TABLE}\` (
-                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                \`{${JSON.stringify(colBiometricId)}}\` VARCHAR(100) NOT NULL,
-                \`{${JSON.stringify(colStaffName)}}\` VARCHAR(255) NULL,
-                \`{${JSON.stringify(colLogDate)}}\` DATE NOT NULL,
-                \`{${JSON.stringify(colLogTime)}}\` TIME NOT NULL,
-                \`{${JSON.stringify(colDirection)}}\` VARCHAR(20) DEFAULT 'In',
-                \`{${JSON.stringify(colDeviceNo)}}\` VARCHAR(100) NULL,
+            cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quote_identifier(MYSQL_DATABASE)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+            cursor.execute(f"USE {quote_identifier(MYSQL_DATABASE)}")
+            cursor.execute(f'''CREATE TABLE IF NOT EXISTS {quote_identifier(MYSQL_TABLE)} (
+                {quote_identifier(bridge_id_column)} BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                {quote_identifier(COL_BIOMETRIC_ID)} VARCHAR(100) NOT NULL,
+                {quote_identifier(COL_STAFF_NAME)} VARCHAR(255) NULL,
+                {quote_identifier(COL_LOG_DATE)} DATE NOT NULL,
+                {quote_identifier(COL_LOG_TIME)} TIME NOT NULL,
+                {quote_identifier(COL_DIRECTION)} VARCHAR(20) DEFAULT 'In',
+                {quote_identifier(COL_DEVICE_NO)} VARCHAR(100) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4''')
             # Query the most recent records
-            sql = f"SELECT * FROM \`{MYSQL_TABLE}\` ORDER BY id DESC LIMIT 200"
+            sql = f"SELECT * FROM {quote_identifier(MYSQL_TABLE)} ORDER BY {quote_identifier(bridge_id_column)} DESC LIMIT 200"
             cursor.execute(sql)
             rows = cursor.fetchall()
             punches = []
             for r in rows:
                 punches.append({
-                    "EmployeeCode": str(r.get(${JSON.stringify(colBiometricId)}, "")).strip(),
-                    "EmployeeName": str(r.get(${JSON.stringify(colStaffName)}, "")).strip(),
-                    "LogDate": str(r.get(${JSON.stringify(colLogDate)}, "")).strip(),
-                    "LogTime": str(r.get(${JSON.stringify(colLogTime)}, "")).strip(),
-                    "Direction": str(r.get(${JSON.stringify(colDirection)}, "In")).strip(),
-                    "DeviceId": str(r.get(${JSON.stringify(colDeviceNo)}, "Local_SQL")).strip(),
+                    "EmployeeCode": str(r.get(COL_BIOMETRIC_ID, "")).strip(),
+                    "EmployeeName": str(r.get(COL_STAFF_NAME, "")).strip(),
+                    "LogDate": str(r.get(COL_LOG_DATE, "")).strip(),
+                    "LogTime": str(r.get(COL_LOG_TIME, "")).strip(),
+                    "Direction": str(r.get(COL_DIRECTION, "In")).strip(),
+                    "DeviceId": str(r.get(COL_DEVICE_NO, "Local_SQL")).strip(),
                 })
             return punches
     except Exception as e:
