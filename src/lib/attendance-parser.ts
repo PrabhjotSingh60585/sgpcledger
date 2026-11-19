@@ -665,6 +665,156 @@ export function extractTextFromPdfBuffer(buffer: ArrayBuffer): string {
   return plainWords.join(' ');
 }
 
+type PdfTextRow = { tokens: string[]; text: string };
+
+/** Extracts positioned text rows from a PDF in the browser using PDF.js. */
+async function extractPdfTextRows(buffer: ArrayBuffer): Promise<PdfTextRow[]> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const workerUrl = typeof window === 'undefined'
+    ? new URL('../../node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url)
+    : new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url);
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.toString();
+
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    useSystemFonts: true,
+  });
+  const document = await loadingTask.promise;
+  const rows: PdfTextRow[] = [];
+
+  try {
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const positioned = content.items
+        .filter((item: any) => typeof item.str === 'string' && item.str.trim() && Array.isArray(item.transform))
+        .map((item: any) => ({
+          x: Number(item.transform[4]),
+          y: Number(item.transform[5]),
+          text: String(item.str).trim(),
+        }))
+        .sort((a: any, b: any) => b.y - a.y || a.x - b.x);
+
+      const lineGroups: Array<{ y: number; items: Array<{ x: number; text: string }> }> = [];
+      for (const item of positioned) {
+        let group = lineGroups[lineGroups.length - 1];
+        if (!group || Math.abs(group.y - item.y) > 2.5) {
+          group = { y: item.y, items: [] };
+          lineGroups.push(group);
+        }
+        group.items.push({ x: item.x, text: item.text });
+      }
+
+      for (const group of lineGroups) {
+        const tokens = group.items.sort((a, b) => a.x - b.x).map((item) => item.text);
+        rows.push({ tokens, text: tokens.join(' ') });
+      }
+    }
+  } finally {
+    await loadingTask.destroy();
+  }
+  return rows;
+}
+
+function normalizedPdfLabel(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function parseMnPerformancePdf(
+  rows: PdfTextRow[],
+  employees: Employee[],
+  options: AttendanceParseOptions,
+): BiometricRecord[] {
+  const allText = rows.map((row) => row.text).join(' ');
+  const fromDate = allText.match(/Report\s*Date\s*From\s*:?\s*(\d{1,2})[/-](\d{1,2})[/-](\d{4})/i);
+  const reportMonth = fromDate ? Number(fromDate[2]) : options.month;
+  const reportYear = fromDate ? Number(fromDate[3]) : options.year;
+  const headerIndexes = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => {
+      const labels = row.tokens.map(normalizedPdfLabel);
+      return labels.includes('empcode') && labels.includes('name') && labels.includes('designation');
+    })
+    .map(({ index }) => index);
+  const records: BiometricRecord[] = [];
+
+  for (let headerIndex = 0; headerIndex < headerIndexes.length; headerIndex++) {
+    const start = headerIndexes[headerIndex];
+    const end = headerIndexes[headerIndex + 1] ?? rows.length;
+    const employeeRow = rows[start + 1]?.tokens || [];
+    const biometricId = String(employeeRow[0] || '').trim();
+    const reportName = String(employeeRow[1] || '').trim();
+    if (!/^\d+[a-z0-9_-]*$/i.test(biometricId) || !reportName) continue;
+
+    const employee = matchEmployee(biometricId, reportName, employees);
+    const daysRow = rows.slice(start + 2, end).find((row) => {
+      const days = row.tokens.map((token) => Number(token));
+      return days.length >= 2 && days.every((day, index) =>
+        Number.isInteger(day) && day >= 1 && day <= 31 && (index === 0 || day === days[index - 1] + 1)
+      );
+    });
+    if (!daysRow) continue;
+    const days = daysRow.tokens.map((token) => Number(token));
+    const employeeRows = rows.slice(start + 2, end);
+    const valuesFor = (labels: string[]) => {
+      const line = employeeRows.find((row) => row.tokens.some((token) => labels.includes(normalizedPdfLabel(token))));
+      if (!line) return [];
+      const labelIndex = line.tokens.findIndex((token) => labels.includes(normalizedPdfLabel(token)));
+      return line.tokens.slice(labelIndex + 1);
+    };
+
+    const arrivalTimes = valuesFor(['arrivedtime', 'arrivaltime']);
+    const departureTimes = valuesFor(['depttime', 'departuretime']);
+    const workHours = valuesFor(['workinghrs', 'workinghours']);
+    const statuses = valuesFor(['status']);
+    for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
+      const day = days[dayIndex];
+      const rawStatus = String(statuses[dayIndex] || '').trim().toUpperCase();
+      const normalizeTime = (value: string | undefined) => {
+        const time = String(value || '').trim();
+        return /^([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time) && time !== '00:00' && time !== '00:00:00'
+          ? time
+          : undefined;
+      };
+      const inTime = normalizeTime(arrivalTimes[dayIndex]);
+      const outTime = normalizeTime(departureTimes[dayIndex]);
+      const statusCode = rawStatus || (inTime || outTime ? 'P' : '');
+      if (!statusCode) continue;
+
+      let status = 'P';
+      if (statusCode === 'A') status = 'A';
+      else if (statusCode === 'WO' || statusCode === 'OFF') status = 'WO';
+      else if (statusCode === 'HD' || statusCode === 'HL' || statusCode === 'H/L') status = 'HD';
+      else if (statusCode === 'OD' || statusCode === 'DL') status = 'OD';
+      else if (statusCode === 'CL') status = 'CL';
+      else if (statusCode === 'ML' || statusCode === 'SL' || statusCode === 'EL') status = 'ML';
+      else if (statusCode === 'LWP') status = 'LWP';
+      else if (statusCode === 'H') status = 'H';
+      else if (statusCode.startsWith('P')) status = 'P';
+
+      const rawWorkHours = String(workHours[dayIndex] || '').trim();
+      const duration = rawWorkHours.match(/^(\d{1,3}):([0-5]\d)(?::[0-5]\d)?$/);
+      const durationMinutes = duration ? Number(duration[1]) * 60 + Number(duration[2]) : undefined;
+      const date = `${reportYear}-${String(reportMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      records.push({
+        employeeId: employee?.id || biometricId,
+        name: employee?.name || reportName,
+        date,
+        sourceBiometricId: biometricId,
+        inTime,
+        outTime,
+        workHours: /^\d{1,3}:[0-5]\d(?::[0-5]\d)?$/.test(rawWorkHours) ? rawWorkHours : undefined,
+        durationMinutes,
+        status,
+        isHalfDay: status === 'HD',
+        isOnDuty: status === 'OD',
+        remarks: `MnPerformance PDF: ${rawStatus || status}`,
+      });
+    }
+  }
+  return records;
+}
+
 /**
  * Evaluates full institutional attendance rules (Half-Day, On-Duty, Sundays, Predefined Holidays, CL, ML, LWP)
  * and generates monthly summaries for every employee in the branch.
@@ -1099,8 +1249,12 @@ export async function parseUniversalAttendanceFile(
   } else if (fileName.endsWith('.pdf')) {
     fileType = 'pdf';
     const buffer = await file.arrayBuffer();
-    const pdfText = extractTextFromPdfBuffer(buffer);
-    records = parsePdfTextToRecords(pdfText, options.employees, options);
+    const pdfRows = await extractPdfTextRows(buffer);
+    records = parseMnPerformancePdf(pdfRows, options.employees, options);
+    if (records.length === 0) {
+      const pdfText = extractTextFromPdfBuffer(buffer);
+      records = parsePdfTextToRecords(pdfText, options.employees, options);
+    }
 
   } else {
     // Machine logs (.dat, .txt, .log, .tsv)
