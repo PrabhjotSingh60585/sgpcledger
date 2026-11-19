@@ -7,7 +7,8 @@ export type BudgetStatus =
   | 'REGISTERED'
   | 'ACTIVE'
   | 'SUPERSEDED'
-  | 'CLOSED';
+  | 'CLOSED'
+  | 'VOIDED';
 
 export type BudgetType =
   | 'Annual Budget'
@@ -98,6 +99,9 @@ export interface BudgetDocument {
   approvedBy?: string;
   approvedAt?: string;
   registeredAt?: string;
+  voidedAt?: string;
+  voidedBy?: string;
+  voidReason?: string;
   instructionId?: string;
 
   // Historical Year Headers in grid
