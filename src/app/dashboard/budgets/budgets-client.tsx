@@ -641,6 +641,26 @@ export function BudgetsClient() {
     }
   };
 
+  // Preserve incorrect sanctioned budgets as auditable VOIDED records.
+  const handleVoidApprovedBudget = async (budget: BudgetDocument, reason: string) => {
+    const authorized = ['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && currentUserProfile?.twoFactorEnabled === true && twoFactorPassedForBudget;
+    if (!authorized || reason.trim().length < 10) {
+      toast({ variant: 'destructive', title: 'Not authorized', description: 'Developer/Admin access, verified 2FA and a detailed reason are required.' });
+      throw new Error('Budget archive authorization failed');
+    }
+    const updated: BudgetDocument = {
+      ...budget, status: 'VOIDED', voidedAt: new Date().toISOString(),
+      voidedBy: currentUser?.uid || currentUserProfile?.email || 'unknown', voidReason: reason.trim(),
+    };
+    await saveBudgetDocument(updated);
+    setBudgets(prev => prev.map(b => b.id === budget.id ? updated : b));
+    if (selectedBudgetId === budget.budgetId) {
+      const next = budgets.find(b => b.id !== budget.id && b.status !== 'VOIDED');
+      if (next) setSelectedBudgetId(next.budgetId);
+    }
+    toast({ title: 'Approved budget archived', description: 'Original approval retained. Upload the corrected budget from Excel Import.' });
+  };
+
   // Handle Excel Import
   const handleExecuteExcelImport = async () => {
     if (!importFile) {
@@ -1006,6 +1026,8 @@ export function BudgetsClient() {
                 onSelectBudget={setSelectedBudgetId}
                 onNavigateToReport={() => {}}
                 onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
+                canVoidBudget={['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && currentUserProfile?.twoFactorEnabled === true && twoFactorPassedForBudget}
+                onVoidBudget={handleVoidApprovedBudget}
               />
             </TabsContent>
           </Tabs>
