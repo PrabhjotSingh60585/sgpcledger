@@ -36,6 +36,19 @@ service firebase.storage {
         );
     }
 
+    // Exam source documents are confidential teacher-only materials.
+    // A Firebase download token must never be distributed to students or parents.
+    match /exam-resources/{branchId}/{uploaderId}/{fileName} {
+      allow read: if canReadBranch(branchId) &&
+        userProfile().get('role', '') in ['admin', 'executive', 'assistant_director', 'principal', 'branch', 'branch_manager'];
+      allow create: if request.auth != null && request.auth.uid == uploaderId &&
+        canWriteBranch(branchId) &&
+        userProfile().get('role', '') in ['admin', 'executive', 'assistant_director', 'principal', 'branch', 'branch_manager'] &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
+      allow update, delete: if false;
+    }
+
     // Gmail Dak attachments are private server-managed originals. Clients must request a short-lived signed URL through the authenticated Dak API.
     match /gmail-dak/{branchId}/{allPaths=**} {
       allow read, write: if false;
