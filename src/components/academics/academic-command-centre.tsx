@@ -35,7 +35,6 @@ import { TimetableHub } from './timetable-hub';
 import { ClassManagementHub } from '@/components/classes/class-management-hub';
 import { StudentManagementHub } from '@/components/students/student-management-hub';
 import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
-import { TeacherAvailabilityView } from './teacher-availability-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { AcademicPromotionsCredentialsView } from './academic-promotions-credentials-view';
@@ -70,12 +69,12 @@ export function AcademicCommandCentre() {
   // own view selector. It used to be mounted from five separate outer tabs,
   // which stacked two navigation bars and produced duplicate entries, so any
   // other entry point now resolves into that single studio tab.
-  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'workload-reports', 'substitution', 'reports', 'settings'];
+  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'workload-reports', 'substitution', 'reports', 'settings', 'teacher-availability'];
   const activeTopTab = TIMETABLE_STUDIO_TABS.includes(activeTab) ? 'studio' : activeTab;
   const studioInitialTab =
     activeTab === 'mapping' ? 'mapping'
       : activeTab === 'substitution' ? 'substitution'
-        : activeTab === 'settings' ? 'availability'
+        : activeTab === 'settings' || activeTab === 'teacher-availability' ? 'availability'
           : activeTab === 'workload' || activeTab === 'workload-reports' || activeTab === 'reports' ? 'class'
             : 'class';
 
@@ -158,14 +157,13 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
               { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
               { value: 'classes', label: 'Classes & Sections', icon: Layers, color: 'blue' },
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
-              { value: 'teacher-availability', label: 'Teacher Availability', icon: Clock, color: 'rose' },
             ].map(tab => (
               <TabsTrigger
                 key={tab.value}
@@ -364,26 +362,6 @@ export function AcademicCommandCentre() {
         {/* TIMETABLE, MAPPING, WORKLOAD, SUBSTITUTION & REPORTS — ONE STUDIO */}
         <TabsContent value="studio" className="space-y-6 m-0">
           <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
-        </TabsContent>
-
-        {/* TEACHER AVAILABILITY TAB - redirects to Timetable Studio */}
-        <TabsContent value="teacher-availability" className="space-y-6 m-0">
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center max-w-lg">
-              <Clock className="h-12 w-12 text-rose-500 mx-auto mb-4" />
-              <h3 className="text-xl font-black text-slate-900 mb-2">Teacher Availability Management</h3>
-              <p className="text-sm text-slate-600 mb-6">
-                Configure teacher working days, period blocks, and availability rules.
-              </p>
-              <Button
-                onClick={() => handleTabChange('studio')}
-                className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-6"
-              >
-                Open in Timetable Studio
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </div>
         </TabsContent>
 
       </Tabs>
