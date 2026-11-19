@@ -350,6 +350,17 @@ export function matchTallyLedgerToErpAccount(
   const expectedCategory = inferCategoryFromTallyGroup(tallyGroup);
 
   // ── Step 1: an approved mapping for this ledger name or one of its aliases
+  // A single ledger alias must not point to multiple approved ERP identities.
+  const conflictingApproved = existingMappings.filter(m =>
+    (m.status === 'approved' || m.status === 'auto_approved') &&
+    (normalizeName(m.tallyLedgerName) === normalizedLedger ||
+      (m.tallyAliases || []).some(alias => normalizeName(alias) === normalizedLedger))
+  );
+  if (new Set(conflictingApproved.map(m => m.erpAccountId)).size > 1) {
+    return { tallyLedgerName, tallyGroup, erpAccountId: '',
+      erpAccountName: '', erpAccountCode: '', confidence: 0,
+      matchType: 'manual', status: 'pending_review' };
+  }
   const exactExisting = existingMappings.find(
     m =>
       (m.status === 'approved' || m.status === 'auto_approved') &&

@@ -1313,10 +1313,18 @@ export function autoMapTallyLedgers(
     const tallyName = ledger.tallyName.trim();
 
     // 1. Exact, normalized or code match against the live ERP chart.
-    const direct =
-      existingAccounts.find(a => a.name.trim().toLowerCase() === tallyName.toLowerCase()) ||
-      existingAccounts.find(a => normalize(a.name) === normalize(tallyName)) ||
-      existingAccounts.find(a => normalize(a.code) === normalize(tallyName));
+    // Ambiguous names/codes must be reviewed; never pick the first match.
+    const directCandidates = existingAccounts.filter(a =>
+      a.name.trim().toLowerCase() === tallyName.toLowerCase() ||
+      (normalize(tallyName).length >= 4 && normalize(a.name) === normalize(tallyName)) ||
+      (normalize(a.code) && normalize(a.code) === normalize(tallyName))
+    );
+    const direct = directCandidates.length === 1 ? directCandidates[0] : undefined;
+    if (directCandidates.length > 1) {
+      return { ...ledger, mappedAccountId: undefined, mappedAccountName: undefined,
+        mappedAccountCode: undefined, confidence: 0, matchType: 'unmapped',
+        isNewAccountProposed: false };
+    }
     if (direct) {
       const exactName = direct.name.trim().toLowerCase() === tallyName.toLowerCase();
       return {
@@ -1601,6 +1609,18 @@ export async function commitTallyImportBatch({
   const isMasterOnly = vouchers.length === 0 && ledgers.length > 0;
   const effectiveImportMode = isMasterOnly ? 'BOTH' : importMode;
   const candidateVouchers = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] : vouchers.filter(v => v.validationStatus === 'Valid');
+  // Revalidate at commit time: the preview can be stale after a mapping change.
+  // Refuse partial posting when any voucher remains unresolved or unbalanced.
+  const unsafeVouchers = effectiveImportMode === 'OPENING_BALANCES_ONLY' ? [] :
+    vouchers.filter(v => v.validationStatus !== 'Valid' && v.validationStatus !== 'Duplicate');
+  if (unsafeVouchers.length > 0) {
+    return { success: false, batchId: '', postedCount: 0, postedDayBookCount: 0,
+      postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0,
+      message: 'Import blocked: ' + unsafeVouchers.length +
+        ' voucher(s) require mapping, balancing or period review before posting.',
+      targetModulesSummary: '' };
+  }
+
 
   const selectedTargets = (!targetModules || targetModules.length === 0 || targetModules.includes('ALL_MODULES'))
     ? ['DAY_BOOK', 'CASH_BOOK', 'JOURNAL_VOUCHERS', 'CHART_OF_ACCOUNTS']
@@ -1666,6 +1686,14 @@ export async function commitTallyImportBatch({
       };
     }
     incomingKeys.add(key);
+    if (!voucher.date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(voucher.date) ||
+        !Number.isFinite(voucher.totalDebit) || !Number.isFinite(voucher.totalCredit) ||
+        voucher.entries.some(entry => !entry.ledgerName?.trim() || !Number.isFinite(entry.amount))) {
+      return { success: false, batchId, postedCount: 0, postedDayBookCount: 0,
+        postedCashBookCount: 0, postedJournalCount: 0, createdAccountsCount: 0,
+        message: 'Import stopped: invalid date, ledger or amount in voucher ' + voucher.voucherNumber,
+        targetModulesSummary: selectedTargets.join(', ') };
+    }
     if (!voucher.isBalanced || Math.abs(voucher.totalDebit - voucher.totalCredit) >= 0.05 || voucher.entries.length < 2 || voucher.totalDebit <= 0) {
       return {
         success: false,
