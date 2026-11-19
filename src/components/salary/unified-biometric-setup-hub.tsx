@@ -149,12 +149,24 @@ export function UnifiedBiometricSetupHub({
   const [activeMethod, setActiveMethod] = useState<string>('usb');
   // Two top-level modes: offline (files / LAN) and online (Server API, SQL).
   const [setupMode, setSetupMode] = useState<'offline' | 'online'>('offline');
+  const [lastOnlineMethod, setLastOnlineMethod] = useState<'sql' | 'server'>('sql');
 
   const handleModeChange = (mode: 'offline' | 'online') => {
     setSetupMode(mode);
     const isOnlineMethod = activeMethod === 'server' || activeMethod === 'sql';
-    if (mode === 'online' && !isOnlineMethod) setActiveMethod('sql');
+    if (mode === 'online' && !isOnlineMethod) setActiveMethod(lastOnlineMethod);
     if (mode === 'offline' && isOnlineMethod) setActiveMethod('usb');
+  };
+
+  const handleMethodChange = (method: string) => {
+    if (method === 'guide') { setActiveMethod(method); return; }
+    if (method === 'sql' || method === 'server') {
+      setSetupMode('online');
+      setLastOnlineMethod(method);
+    } else if (method === 'usb') {
+      setSetupMode('offline');
+    }
+    setActiveMethod(method);
   };
 
   // Dates for universal & individual pulls
@@ -1536,7 +1548,7 @@ if __name__ == "__main__":
                 </Badge>
               </div>
               <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                Import a pen-drive, Excel or PDF export, or pull directly from a terminal on the same local network.
+                Import attendance from pen drive, Excel, CSV or PDF. Works independently of online synchronization.
               </p>
             </button>
 
@@ -1559,12 +1571,12 @@ if __name__ == "__main__":
                 </Badge>
               </div>
               <p className="mt-1 text-[11px] text-slate-300 leading-relaxed">
-                Punches arrive on their own. Choose one of three online sources: Server API or SQL database.
+                Automatically synchronize through XAMPP MySQL or a compatible Server API / Webhook. Each connection works independently.
               </p>
             </button>
           </div>
           <div className="mt-4 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-            {setupMode === 'offline' ? 'Offline sources' : 'Online sources — choose one of the three'}
+            {setupMode === 'offline' ? 'Offline file import · Manual, independent of internet' : 'Online connections · Select SQL or Server API'}
           </div>
         </div>
 
@@ -1573,7 +1585,7 @@ if __name__ == "__main__":
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
-            onClick={() => setActiveMethod('usb')}
+            onClick={() => handleMethodChange('usb')}
             className={`${setupMode === 'offline' ? '' : 'hidden'} order-1 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'usb'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
@@ -1599,7 +1611,7 @@ if __name__ == "__main__":
           {/* Method 3: Local SQL Database */}
           <button
             type="button"
-            onClick={() => setActiveMethod('sql')}
+            onClick={() => handleMethodChange('sql')}
             className={`${setupMode === 'online' ? '' : 'hidden'} order-3 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'sql'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
@@ -1663,7 +1675,7 @@ if __name__ == "__main__":
           {/* Method 5: Biometric API Server */}
           <button
             type="button"
-            onClick={() => setActiveMethod('server')}
+            onClick={() => handleMethodChange('server')}
             className={`${setupMode === 'online' ? '' : 'hidden'} order-5 text-left p-3.5 rounded-2xl border transition-all ${
               activeMethod === 'server'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
@@ -1677,7 +1689,7 @@ if __name__ == "__main__":
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
                 <Badge className="bg-amber-950/60 text-amber-200 border-amber-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                  Connected
+                  {apiKeyConfigured ? "Key configured" : "Setup required"}
                 </Badge>
               </div>
             </div>
@@ -1708,7 +1720,7 @@ if __name__ == "__main__":
       </div>
 
       {/* ─── UNIFIED METHOD PANELS ON ONE PAGE ────────────────── */}
-      <Tabs value={activeMethod} onValueChange={setActiveMethod} className="w-full">
+      <Tabs value={activeMethod} onValueChange={handleMethodChange} className="w-full">
         {/* Illustrated installation and operating guide */}
         <TabsContent value="guide" className="space-y-6 mt-0">
           <Card className="overflow-hidden rounded-3xl border-indigo-200 shadow-sm">
