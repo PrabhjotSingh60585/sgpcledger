@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import type { AccountingPeriod } from '@/lib/accounting-integration';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return jsonError('Authentication required.', 401);
 
+  if (!(await hasCompletedAccountingTwoFactor(request, principal))) return jsonError('Complete accounting two-factor verification before changing period locks.', 403);
   const role = String(principal.role || '').toLowerCase();
   if (principal.isSuperAdmin || !['admin', 'auditor', 'executive', 'secretary_education'].includes(role)) {
     return jsonError('Only authorized central finance roles may lock or unlock accounting periods.', 403);

@@ -48,7 +48,7 @@ export function ExamResultsManager() {
 
   const selectedExam = exams.find(exam => exam.id === selectedExamId) || null;
   const classStudents = React.useMemo(() => selectedExam
-    ? students.filter((student: any) => student.classId === selectedExam.classId).slice().sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
+    ? students.filter((student: any) => student.classId === selectedExam.classId && String(student.branchId || '') === String(selectedExam.branchId || '') && (!selectedExam.academicYear || !student.academicYear || student.academicYear === selectedExam.academicYear)).slice().sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
     : [], [students, selectedExam]);
 
   React.useEffect(() => {
@@ -58,7 +58,7 @@ export function ExamResultsManager() {
   }, [selectedExamId, results]);
 
   const save = async () => {
-    if (!db || !branchId || !selectedExam || !classStudents.length) {
+    if (!db || !branchId || !selectedExam || !classStudents.length || (!isInstitutionAdmin && selectedExam.branchId !== branchId)) {
       setMessage('Select an exam with students before saving results.');
       return;
     }
