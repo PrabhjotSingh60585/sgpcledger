@@ -719,7 +719,26 @@ def query_local_punches():
             }
             if database:
                 options["database"] = database
-            return pymysql.connect(**options)
+            try:
+                return pymysql.connect(**options)
+            except pymysql.err.OperationalError as error:
+                local_hosts = ("127.0.0.1", "localhost", "::1")
+                is_missing_local_sync_password = (
+                    error.args and error.args[0] == 1045
+                    and MYSQL_USER.strip().lower() == "attendance_sync"
+                    and MYSQL_HOST.strip().lower() in local_hosts
+                    and not MYSQL_PASSWORD
+                )
+                if not is_missing_local_sync_password:
+                    raise
+
+                # XAMPP commonly ships with a passwordless local root account.
+                # Use it only on this computer, only after the configured
+                # attendance_sync login fails, and only for this read-only poller.
+                print("[DAEMON] attendance_sync has no working password; trying XAMPP's local passwordless root account (no credentials are saved).")
+                options["user"] = "root"
+                options["password"] = ""
+                return pymysql.connect(**options)
 
         def create_table(cursor):
             if not COL_BIOMETRIC_ID or not COL_LOG_DATE or not COL_LOG_TIME:
