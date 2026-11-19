@@ -1996,7 +1996,7 @@ export async function commitTallyImportBatch({
   const touchedAccountIds = new Set<string>();
   if (effectiveImportMode === 'OPENING_BALANCES_ONLY' || effectiveImportMode === 'BOTH') {
     for (const ledger of resolvedLedgers) {
-      if (!ledger.mappedAccountId || !(ledger.openingBalance > 0)) continue;
+      if (!ledger.mappedAccountId || !Number.isFinite(Number(ledger.openingBalance))) continue;
       const account = updatedAccounts.find(item => item.id === ledger.mappedAccountId);
       if (!account) return {
         success: false,
@@ -2025,15 +2025,34 @@ export async function commitTallyImportBatch({
         }
         if (differs) touchedAccountIds.add(before.id);
       }
-      account.openingBalance = Math.abs(ledger.openingBalance);
-      account.openingBalanceType = ledger.balanceType;
+      // Tally opening is a baseline, not a closing balance. Recompute the
+      // current balance from the imported baseline and existing movements.
+      // Never preserve a stale currentBalance after changing opening balances.
+      const opening = Math.abs(Number(ledger.openingBalance));
+      const openingSide = ledger.openingBalanceType || ledger.balanceType;
+      const signedOpening = openingSide === 'Dr' ? opening : -opening;
+      let existingMovement = 0;
       if (before && hasActivity) {
-        account.balanceType = before.balanceType;
-        account.currentBalance = before.currentBalance;
-      } else {
-        account.balanceType = ledger.balanceType;
-        account.currentBalance = Math.abs(ledger.openingBalance);
+        for (const jv of currentJVs) {
+          for (const line of jv.entries) {
+            if (line.accountId !== before.id) continue;
+            existingMovement += Number(line.debit || 0) - Number(line.credit || 0);
+          }
+        }
+        // Day Book entries also represent vouchers in some import modes.
+        // Avoid double counting when the corresponding JV already exists.
+        const jvKeys = new Set(currentJVs.map(jv => String(jv.voucherNumber || '').toLowerCase() + '|' + jv.date));
+        for (const entry of currentDayBook) {
+          if (jvKeys.has(String(entry.voucherNumber || '').toLowerCase() + '|' + entry.date)) continue;
+          if (entry.debitAccount.trim().toLowerCase() === before.name.trim().toLowerCase()) existingMovement += Number(entry.amount || 0);
+          if (entry.creditAccount.trim().toLowerCase() === before.name.trim().toLowerCase()) existingMovement -= Number(entry.amount || 0);
+        }
       }
+      const signedClosing = Math.round((signedOpening + existingMovement) * 100) / 100;
+      account.openingBalance = opening;
+      account.openingBalanceType = openingSide;
+      account.balanceType = signedClosing >= 0 ? 'Dr' : 'Cr';
+      account.currentBalance = Math.abs(signedClosing);
     }
   }
 
@@ -2366,9 +2385,10 @@ export async function commitTallyImportBatch({
               : ledger.matchType === 'exact'
                 ? 'exact'
                 : 'normalized',
+          // Import success never constitutes an approval of a new mapping.
           status: prior?.status === 'approved' || prior?.status === 'auto_approved'
             ? prior.status
-            : confidence >= 0.9 ? 'auto_approved' : 'pending_review',
+            : 'pending_review',
           approvedBy: prior?.approvedBy,
           approvedAt: prior?.approvedAt,
           branchId: currentBranchId || prior?.branchId || 'main',
