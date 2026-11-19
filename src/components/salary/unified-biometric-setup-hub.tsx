@@ -352,6 +352,13 @@ export function UnifiedBiometricSetupHub({
   // UNIVERSAL LIVE PULL (Fault-Tolerant across all independent methods)
   // -------------------------------------------------------------
   const handleUniversalPull = async (specificSource: 'all' | 'sql' | 'device' | 'adms' | 'vault' = 'all') => {
+    if (specificSource === 'sql' && !directLanPullAvailable) {
+      const message = 'This SGPC Ledger portal is hosted online and cannot reach XAMPP at 127.0.0.1. Use Download Local Sync Bridge, then run the downloaded daemon on the XAMPP computer. The CMD window will show how many punches it reads and sends.';
+      setLastPullSummary(message);
+      toast({ title: 'Use the Local Sync Bridge', description: message });
+      return;
+    }
+
     setIsPulling(true);
     setLastPullSummary(null);
     try {
@@ -2350,9 +2357,14 @@ if __name__ == "__main__":
                   variant="outline"
                   className="h-10 font-bold text-xs rounded-xl gap-2 border-purple-200 text-purple-800 hover:bg-purple-50"
                 >
-                  <Download className="h-3.5 w-3.5" /> Pull SQL Punches
+                  <Download className="h-3.5 w-3.5" /> {directLanPullAvailable ? 'Pull SQL Punches' : 'Local SQL Sync Instructions'}
                 </Button>
               </div>
+              {!directLanPullAvailable && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                  This portal is hosted online and cannot pull directly from local XAMPP. Use <b>Download Local Sync Bridge</b> above and run it on the computer that has XAMPP. The bridge sends new punches to this portal automatically.
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
