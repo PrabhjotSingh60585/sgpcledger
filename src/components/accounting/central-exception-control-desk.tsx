@@ -43,7 +43,34 @@ export interface AccountingExceptionItem {
 export function CentralExceptionControlDesk() {
   const { toast } = useToast();
   const { selectedFinancialYear } = useFinancialYear();
-  const { branches = [] } = useData();
+  const { branches = [], currentUser, currentUserProfile } = useData();
+  const [liveSummary, setLiveSummary] = useState<any>(null);
+  const [liveExceptions, setLiveExceptions] = useState<AccountingExceptionItem[]>([]);
+  const [liveError, setLiveError] = useState('');
+  const [loadingLive, setLoadingLive] = useState(false);
+  const loadLiveIntegrity = React.useCallback(async () => {
+    if (!currentUser) return;
+    setLoadingLive(true);
+    setLiveError('');
+    try {
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/accounting/engine?limit=100', {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load accounting engine.');
+      setLiveSummary(data.summary || null);
+      setLiveExceptions((data.exceptions || []).map((item: any) => ({
+        id: String(item.id || item.eventId), eventId: String(item.eventId || item.id),
+        branchId: String(item.branchId || ''), sourceModule: String(item.sourceModule || ''),
+        sourceRecordId: String(item.sourceRecordId || ''), amount: Number(item.expectedAmount || 0),
+        reason: String(item.reason || 'Review required'), timestamp: String(item.updatedAt || ''),
+        status: 'Quarantined' as const,
+      })));
+    } catch (error: any) { setLiveError(error?.message || 'Unable to load live integrity data.'); }
+    finally { setLoadingLive(false); }
+  }, [currentUser]);
+  React.useEffect(() => { void loadLiveIntegrity(); }, [loadLiveIntegrity]);
 
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -72,7 +99,7 @@ export function CentralExceptionControlDesk() {
   };
 
   const filteredExceptions = useMemo(() => {
-    return exceptions.filter((ex) => {
+    return [...liveExceptions, ...exceptions].filter((ex) => {
       if (filterStatus !== 'ALL' && ex.status !== filterStatus) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -85,14 +112,16 @@ export function CentralExceptionControlDesk() {
       }
       return true;
     });
-  }, [exceptions, filterStatus, searchQuery]);
+  }, [exceptions, liveExceptions, filterStatus, searchQuery]);
 
   const handleRetryPost = async (ex: AccountingExceptionItem) => {
     setIsRetrying(ex.id);
     try {
+      if (!currentUser) throw new Error('Sign in before retrying accounting posting.');
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/accounting/post', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ eventId: ex.eventId }),
       });
       const data = await res.json();
@@ -102,6 +131,7 @@ export function CentralExceptionControlDesk() {
           description: `Transaction ${ex.eventId} has been successfully validated and posted to the General Ledger.`,
         });
         setExceptions(prev => prev.map(item => item.id === ex.id ? { ...item, status: 'Resolved' } : item));
+        await loadLiveIntegrity();
       } else {
         toast({
           variant: 'destructive',
@@ -136,7 +166,7 @@ export function CentralExceptionControlDesk() {
 
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="font-mono text-xs font-bold text-rose-600 border-rose-300 bg-rose-50/50">
-              {exceptions.filter(e => e.status === 'Quarantined').length} Quarantined
+              {liveExceptions.length + exceptions.filter(e => e.status === 'Quarantined').length} Quarantined
             </Badge>
             <Badge variant="secondary" className="font-mono text-xs">
               FY {selectedFinancialYear}
@@ -184,6 +214,23 @@ export function CentralExceptionControlDesk() {
         </div>
       </CardHeader>
 
+      <div className="px-6 pb-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div><h3 className="font-bold text-sm">Financial Integrity Control Centre</h3><p className="text-xs text-muted-foreground">Live, read-only accounting engine totals; historical demo exceptions remain separate.</p></div>
+          <Button type="button" size="sm" variant="outline" disabled={loadingLive} onClick={() => void loadLiveIntegrity()}>{loadingLive ? 'Loading…' : 'Refresh live data'}</Button>
+        </div>
+        {liveError && <p role="alert" className="text-xs text-rose-600">{liveError}</p>}
+        {liveSummary && <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {[
+            ['Source events', liveSummary.eventsReceived], ['Posted journals', liveSummary.postedJournals],
+            ['Open exceptions', liveSummary.openExceptions], ['Awaiting mapping', liveSummary.awaitingMapping],
+            ['Debit total', '₹' + Number(liveSummary.debitTotal || 0).toLocaleString('en-IN')],
+            ['Credit total', '₹' + Number(liveSummary.creditTotal || 0).toLocaleString('en-IN')],
+            ['Difference', '₹' + Math.abs(Number(liveSummary.debitTotal || 0) - Number(liveSummary.creditTotal || 0)).toLocaleString('en-IN')],
+            ['Pending', liveSummary.pending],
+          ].map(([label, value]) => <div key={String(label)} className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="text-lg font-bold">{value}</div></div>)}
+        </div>}
+      </div>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
