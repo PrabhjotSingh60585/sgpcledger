@@ -811,13 +811,16 @@ export async function POST(req: Request) {
       let deviceCount = 0;
       let admsCount = 0;
       let vaultCount = 0;
+      const hostedRuntime = isHostedBiometricServer();
       let deviceStatus: 'connected' | 'offline' | 'unconfigured' | 'unavailable' = 'unconfigured';
       let deviceErrorMessage = '';
-      let sqlStatus: 'connected' | 'offline' | 'unconfigured' | 'empty' = 'unconfigured';
+      let sqlStatus: 'connected' | 'offline' | 'unconfigured' | 'empty' | 'unavailable' = 'unconfigured';
       let sqlErrorMessage = '';
 
       // 1. Independent Method: Local / Remote MySQL Database
-      if (sourceMode === 'all' || sourceMode === 'sql' || action === 'live_pull_sql') {
+      const explicitSqlPull = sourceMode === 'sql' || action === 'live_pull_sql';
+      const shouldPullSql = !hostedRuntime && (sourceMode === 'all' || explicitSqlPull);
+      if (shouldPullSql) {
         const hasSqlHost = !!(branchSqlConfig.host && branchSqlConfig.user && branchSqlConfig.database);
         if (hasSqlHost) {
           try {
@@ -860,10 +863,14 @@ export async function POST(req: Request) {
           sqlStatus = 'unconfigured';
           sqlErrorMessage = 'MySQL host, user, and database must all be configured.';
         }
+      } else if (hostedRuntime && (sourceMode === 'all' || explicitSqlPull)) {
+        sqlStatus = 'unavailable';
       }
 
       // 2. Independent Method: Direct TCP/IP biometric terminal
-      if (sourceMode === 'all' || sourceMode === 'device' || action === 'live_pull_device') {
+      const explicitDevicePull = sourceMode === 'device' || action === 'live_pull_device';
+      const shouldPullDevice = !hostedRuntime && (sourceMode === 'all' || explicitDevicePull);
+      if (shouldPullDevice) {
         if (!branchSqlConfig.machineIp) {
           deviceStatus = 'unconfigured';
           deviceErrorMessage = 'No TCP/IP device address is configured for this branch.';
@@ -900,6 +907,8 @@ export async function POST(req: Request) {
             }
           }
         }
+      } else if (hostedRuntime && (sourceMode === 'all' || explicitDevicePull)) {
+        deviceStatus = 'unavailable';
       }
 
       // 3. Independent Method: ADMS Cloud Protocol & Webhook Push (Firestore attendance_logs)
@@ -1075,7 +1084,9 @@ export async function POST(req: Request) {
         },
         message: punches.length > 0
           ? `Successfully pulled ${punches.length} punches via ${sourceSummary}. Independent fallback operational.`
-          : `No biometric punches found in this date range across selected sources.${warnings.length ? ` ${warnings.join(' ')}` : ''}`,
+          : hostedRuntime && (sourceMode === 'all' || explicitSqlPull || explicitDevicePull)
+            ? `No cloud-pushed punches found in this date range. Local XAMPP and TCP/IP pulls are unavailable from the hosted portal; run the Local Sync Bridge on the attendance computer or configure ADMS/API push.${warnings.length ? ` ${warnings.join(' ')}` : ''}`
+            : `No biometric punches found in this date range across selected sources.${warnings.length ? ` ${warnings.join(' ')}` : ''}`,
       });
     }
 

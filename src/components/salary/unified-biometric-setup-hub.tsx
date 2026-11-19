@@ -394,10 +394,17 @@ export function UnifiedBiometricSetupHub({
         onPunchesPulled(punches, dataTable);
       }
 
+      const hostedLocalSourcesUnavailable = punches.length === 0 &&
+        !directLanPullAvailable &&
+        (specificSource === 'all' || specificSource === 'sql' || specificSource === 'device');
       toast({
-        title: punches.length > 0 ? 'Punches Pulled Successfully' : 'No Punches in Date Range',
+        title: punches.length > 0
+          ? 'Punches Pulled Successfully'
+          : hostedLocalSourcesUnavailable
+            ? 'No Cloud Punches Yet'
+            : 'No Punches in Date Range',
         description: data.message || `Found ${punches.length} records.`,
-        variant: punches.length > 0 ? 'default' : 'destructive',
+        variant: punches.length > 0 || hostedLocalSourcesUnavailable ? 'default' : 'destructive',
       });
     } catch (err: any) {
       toast({
