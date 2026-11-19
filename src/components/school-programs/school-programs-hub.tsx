@@ -41,11 +41,18 @@ export function SchoolProgramsHub() {
  const {toast}=useToast();
  const searchParams=useSearchParams();
  const pathname=usePathname();
- const routeModule=pathname?.match(/^\/dashboard\/school-programs\/([a-z_]+)$/)?.[1];
- const standalone=Boolean(routeModule && modules.some(m=>m[0]===routeModule));
+ const routeGroup=pathname?.match(/^\/dashboard\/school-programs\/([a-z-]+)$/)?.[1];
+ const groups: Record<string, {title:string; tabs:Module[]}> = {
+  'academic-enrichment':{title:'Academic Enrichment',tabs:['laboratory','sports','career','clubs']},
+  'student-services':{title:'Student Services',tabs:['scholarships','discipline','lost_found']},
+  'campus-events':{title:'Campus & Events',tabs:['events','canteen','volunteering']},
+  'alumni-relations':{title:'Alumni Relations',tabs:['alumni']}
+ };
+ const group=routeGroup?groups[routeGroup]:undefined;
+ const standalone=Boolean(group);
  const [activeTab,setActiveTab]=React.useState('overview');
  const [module,setModule]=React.useState<Module>('laboratory');
- React.useEffect(()=>{const requested=searchParams.get('module');const target=routeModule||requested;if(modules.some(m=>m[0]===target))setModule(target as Module);},[searchParams,routeModule]);
+ React.useEffect(()=>{const requested=searchParams.get('module');const target=requested&&group?.tabs.includes(requested as Module)?requested:group?.tabs[0];if(target&&modules.some(m=>m[0]===target))setModule(target as Module);},[searchParams,routeGroup]);
  const [branchId,setBranchId]=React.useState(String(currentBranchId||currentUserProfile?.branchId||''));
  const [records,setRecords]=React.useState<RecordItem[]>([]);
  const [loading,setLoading]=React.useState(false);
@@ -71,8 +78,9 @@ export function SchoolProgramsHub() {
  const selected=modules.find(x=>x[0]===module)!;
  const counts={total:records.length,pending:records.filter(r=>r.status==='pending_approval').length,completed:records.filter(r=>r.status==='completed').length};
  return <div className="mx-auto max-w-[1800px] space-y-5 p-4 md:p-8">
-  <div><h1 className="text-3xl font-bold">{standalone?selected[1]:'School Programs & Services'}</h1><p className="text-muted-foreground">{standalone?selected[2]:'Choose a school service to open its dedicated slide.'}</p></div>
+  <div><h1 className="text-3xl font-bold">{standalone?group?.title:'School Programs & Services'}</h1><p className="text-muted-foreground">{standalone?selected[2]:'Choose a school service to open its dedicated slide.'}</p></div>
   {!standalone&&<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{modules.map(m=><button key={m[0]} onClick={()=>{setModule(m[0]);setDetails({});}} className={'rounded-xl border p-4 text-left '+(module===m[0]?'border-primary bg-primary/10':'hover:bg-muted')}><div className="font-semibold">{m[1]}</div><div className="mt-1 text-xs text-muted-foreground">{m[2]}</div></button>)}</div>}
+  {standalone&&<div className="flex flex-wrap gap-2">{group?.tabs.map(k=><Button key={k} size="sm" variant={module===k?'default':'outline'} onClick={()=>{setModule(k);setDetails({});setActiveTab('overview');}}>{modules.find(m=>m[0]===k)?.[1]}</Button>)}</div>}
   {standalone&&<div className="flex flex-wrap gap-2 border-b pb-3">{[['overview','Overview'],['create','New Entry'],['register','Register'],['approvals','Approvals'],['reports','Reports']].map(([id,label])=><Button key={id} size="sm" variant={activeTab===id?'default':'outline'} onClick={()=>setActiveTab(id)}>{label}</Button>)}</div>}
   <Card><CardHeader><CardTitle>{selected[1]}</CardTitle><p className="text-sm text-muted-foreground">Total {counts.total} · Pending approval {counts.pending} · Completed {counts.completed}</p></CardHeader><CardContent className="space-y-4">
    {central&&<label className="block text-sm">Branch ID<Input value={branchId} onChange={e=>setBranchId(e.target.value)} placeholder="Select branch ID"/></label>}
