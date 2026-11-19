@@ -246,6 +246,15 @@ export async function saveBudgetDocument(budget: BudgetDocument): Promise<Budget
     updatedAt: new Date().toISOString()
   };
 
+  // Do not let normal edits silently reactivate an archived budget.
+  // A VOIDED document may only be persisted by the dedicated archive path.
+  if (updated.status !== 'VOIDED') {
+    const existing = getLocalBudgets().find(item => item.id === updated.id);
+    if (existing?.status === 'VOIDED') {
+      throw new Error('Cannot overwrite a voided budget. Create a replacement.');
+    }
+  }
+
   // Recalculate totals
   const proposedTotal = updated.heads.reduce((sum, h) => sum + (Number(h.proposedAmount) || 0), 0);
   const approvedTotal = updated.heads.reduce((sum, h) => sum + (Number(h.approvedAmount) || 0), 0);
@@ -333,6 +342,14 @@ export async function updateBudgetStatus(
   const target = budgets.find(b => b.id === budgetId || b.budgetId === budgetId);
   if (!target) return null;
 
+  // Never resurrect an archived sanctioned budget through a stale UI or import.
+  if (target.status === 'VOIDED' && newStatus !== 'VOIDED') {
+    throw new Error('Voided budgets are immutable. Create a replacement budget instead.');
+  }
+  // The archive operation has its own authenticated flow and mandatory audit metadata.
+  if (newStatus === 'VOIDED') {
+    throw new Error('Use the approved-budget archive workflow with a reason and verified authorization.');
+  }
   target.status = newStatus;
   target.updatedAt = new Date().toISOString();
 
