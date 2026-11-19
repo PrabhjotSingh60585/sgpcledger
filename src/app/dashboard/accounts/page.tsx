@@ -527,7 +527,7 @@ export default function AccountsHubPage() {
     };
   }, [accounts, serverJournals]);
 
-  // Operational Bank & Cash Statistics
+  // Operational Bank Statistics
   const bankAndCashStats = useMemo(() => {
     const eligibleBankAccounts = accounts.filter(isEligibleFeeBankAccount);
     const totalBankBalance = eligibleBankAccounts.reduce((sum, a) => {
@@ -682,7 +682,7 @@ export default function AccountsHubPage() {
     { id: 'cheque_register', label: 'Cheque Register', icon: FileText, count: null },
     { id: 'brs', label: 'BRS Reconciliation', icon: Scale, count: null },
     { id: 'reports_audit', label: 'Financial Reports & Audit', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
-    { id: 'bank_accounts', label: 'Bank & Cash Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
+    { id: 'bank_accounts', label: 'Bank Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
   ];
 
   return (

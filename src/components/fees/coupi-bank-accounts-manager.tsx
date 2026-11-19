@@ -357,16 +357,30 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
         return true;
       });
 
-      // If no account is active yet, set the first account with confirmed details or fee entries as default
-      if (feeEligibleAccounts.length > 0 && !feeEligibleAccounts.some(a => a.isActive)) {
-        const priorityIndex = feeEligibleAccounts.findIndex(a => 
-          (a.accountNumber && a.ifscCode) || feeVoucherBankIds.has(a.id)
-        );
-        if (priorityIndex !== -1) {
-          feeEligibleAccounts[priorityIndex].isActive = true;
-        } else {
-          feeEligibleAccounts[0].isActive = true;
-        }
+      // Select a fee-bank candidate from the last 90 days of actual receipts.
+      // A recommendation is not an activation: UPI ownership must be verified
+      // by the server before a receiving account can become active.
+      const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
+      const feeTotals = new Map<string, number>();
+      for (const receipt of studentReceipts || []) {
+        if (receipt.status === 'Cancelled' || !receipt.bankAccountId) continue;
+        const date = new Date(receipt.receiptDate || receipt.transactionDate || receipt.receivedOn || (receipt as any).createdAt || 0).getTime();
+        const amount = Number(receipt.amount);
+        if (!Number.isFinite(date) || date < ninetyDaysAgo || !Number.isFinite(amount) || amount <= 0) continue;
+        const key = String(receipt.bankAccountId).trim();
+        feeTotals.set(key, (feeTotals.get(key) || 0) + amount);
+      }
+      const ranked = [...feeEligibleAccounts].sort((left, right) =>
+        (feeTotals.get(right.id) || feeTotals.get(right.tallyAccountId || '') || 0) -
+        (feeTotals.get(left.id) || feeTotals.get(left.tallyAccountId || '') || 0)
+      );
+      const leader = ranked[0];
+      const leaderAmount = leader ? (feeTotals.get(leader.id) || feeTotals.get(leader.tallyAccountId || '') || 0) : 0;
+      if (leader && leaderAmount > 0) {
+        feeEligibleAccounts.forEach(account => {
+          (account as any).feeDefaultRecommendation = account.id === leader.id;
+          (account as any).feeCollection90DayTotal = feeTotals.get(account.id) || feeTotals.get(account.tallyAccountId || '') || 0;
+        });
       }
 
       setAccounts(feeEligibleAccounts);
@@ -609,47 +623,20 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
     try {
       const token = await getAuthToken();
 
-      // 1. Attempt provider-backed verification
-      if (token && token !== 'offline-token') {
-        try {
-          await fetch('/api/banking/upi-ownership', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({
-              accountId: account.id,
-              upiId,
-            }),
-          });
-        } catch {
-          // Provider check fallback
-        }
-
-        // 2. Ensure account is marked active and primary fee collection bank in Coupi
-        await fetch('/api/coupi/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            action: 'confirmBankDetails',
-            accountId: account.id,
-            branchId: effectiveBranchId,
-            accountData: {
-              upiId,
-              isActive: true,
-              accountPurpose: 'Management Account',
-              bankAccountType: 'Management Account',
-            },
-          }),
-        }).catch(() => {});
-
-        await fetch('/api/coupi/accounts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            action: 'activate',
-            accountId: account.id,
-            branchId: effectiveBranchId,
-          }),
-        }).catch(() => {});
+      if (!token || token === 'offline-token') {
+        throw new Error('Online RazorpayX UPI ownership verification is required before activation.');
+      }
+      const verificationResponse = await fetch('/api/banking/upi-ownership', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ accountId: account.id, upiId }),
+      });
+      const verification = await verificationResponse.json();
+      if (!verificationResponse.ok || verification.status !== 'verified') {
+        throw new Error(verification.message || verification.error || 'UPI ownership is not verified yet. Bank remains inactive.');
+      }
+      if (!window.confirm(`Confirm verified fee collection UPI address: ${upiId}\nBank: ${account.bankName || account.payeeName}\nAccount: ••••${String(account.accountNumber || '').slice(-4)}\n\nUse this verified address for fee collection?`)) {
+        throw new Error('UPI address confirmation cancelled.');
       }
 
       // 3. Update local master store with confirmed UPI ID and active state
@@ -707,7 +694,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                 <Landmark className="h-5 w-5 text-emerald-600" /> Fee Collection Bank Accounts
               </CardTitle>
               <CardDescription className="mt-1 text-xs text-slate-600">
-                All institutional bank accounts from Chart of Accounts, bank heads, and fee receipts appear below. 
+                Bank balances and account types come from the imported ledger. The highest verified fee-collection history over 90 days is recommended automatically; UPI activation still requires ownership verification. 
                 Upload an official bank statement to auto-fetch and confirm account number &amp; IFSC code, then enter UPI ID to activate fee collection.
               </CardDescription>
             </div>
@@ -747,8 +734,13 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
             accounts.map((account) => {
               const hasConfirmedDetails = Boolean(account.accountNumber && account.ifscCode);
               const hasFeeActivity = feeActiveAccountIds.has(account.id) || Boolean(account.tallyAccountId && feeActiveAccountIds.has(account.tallyAccountId));
+              const recommendation = Boolean((account as any).feeDefaultRecommendation);
               const currentUpi = upiValues[account.id] ?? (account.upiId || '');
               const isDirty = currentUpi !== (account.upiId || '');
+              const ledgerBalance = Number(account.ledgerBalance || 0);
+              const balanceLabel = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(
+                account.ledgerBalanceType === 'Cr' ? -ledgerBalance : ledgerBalance
+              );
               const currentPurpose = account.accountPurpose || (account as any).bankAccountType || 'Management Account';
               const isManagementAccount = 
                 currentPurpose === 'Management Account' || 
@@ -756,6 +748,7 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                 /\b(management|managing|fee)\b/i.test(account.payeeName) ||
                 /\b(management|managing|fee)\b/i.test(account.bankName || '');
 
+              // The balance comes from the imported ledger, not a bank API.
               return (
                 <div 
                   key={account.id} 
@@ -765,6 +758,11 @@ export function CoupiBankAccountsManager({ branchId }: CoupiBankAccountsManagerP
                       : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
+                  <div className="col-span-full flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
+                    <span>Ledger balance: {balanceLabel}</span>
+                    <span>Type: {currentPurpose}</span>
+                    {recommendation && <Badge variant="outline">Highest fee collections · last 90 days</Badge>}
+                  </div>
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-extrabold text-slate-900">{account.payeeName}</p>
