@@ -701,36 +701,86 @@ def query_local_punches():
     conn = None
     try:
         import pymysql
-        # Provision the bridge database/table on first run. The MySQL account must
-        # have CREATE DATABASE and CREATE TABLE privileges (default XAMPP root does).
-        identifiers = [MYSQL_DATABASE, MYSQL_TABLE, COL_BIOMETRIC_ID, COL_STAFF_NAME, COL_LOG_DATE, COL_LOG_TIME, COL_DIRECTION, COL_DEVICE_NO]
+        identifiers = [MYSQL_DATABASE, MYSQL_TABLE, COL_BIOMETRIC_ID, COL_LOG_DATE, COL_LOG_TIME]
+        identifiers += [name for name in (COL_STAFF_NAME, COL_DIRECTION, COL_DEVICE_NO) if name]
         for name in identifiers:
             quote_identifier(name)
-        bridge_id_column = "__sgpc_bridge_row_id"
-        while bridge_id_column.lower() in {str(name).lower() for name in identifiers}:
-            bridge_id_column += "_"
-        conn = pymysql.connect(
-            host=MYSQL_HOST,
-            port=MYSQL_PORT,
-            user=MYSQL_USER,
-            password=MYSQL_PASSWORD,
-            cursorclass=pymysql.cursors.DictCursor
-        )
+
+        def connect(database=None):
+            options = {
+                "host": MYSQL_HOST,
+                "port": MYSQL_PORT,
+                "user": MYSQL_USER,
+                "password": MYSQL_PASSWORD,
+                "cursorclass": pymysql.cursors.DictCursor,
+                "connect_timeout": 8,
+                "read_timeout": 15,
+                "write_timeout": 15,
+            }
+            if database:
+                options["database"] = database
+            return pymysql.connect(**options)
+
+        def create_table(cursor):
+            if not COL_BIOMETRIC_ID or not COL_LOG_DATE or not COL_LOG_TIME:
+                raise ValueError("Set Employee ID, Punch Date, and Punch Time columns in Biometric Setup.")
+            definitions = [
+                f"{quote_identifier(COL_BIOMETRIC_ID)} VARCHAR(100) NOT NULL",
+                f"{quote_identifier(COL_LOG_DATE)} VARCHAR(32) NOT NULL",
+                f"{quote_identifier(COL_LOG_TIME)} VARCHAR(32) NOT NULL",
+            ]
+            for name, definition in [
+                (COL_STAFF_NAME, "VARCHAR(255) NULL"),
+                (COL_DIRECTION, "VARCHAR(32) NULL"),
+                (COL_DEVICE_NO, "VARCHAR(100) NULL"),
+            ]:
+                if name and name not in (COL_BIOMETRIC_ID, COL_LOG_DATE, COL_LOG_TIME):
+                    definitions.append(f"{quote_identifier(name)} {definition}")
+            cursor.execute(
+                f"CREATE TABLE {quote_identifier(MYSQL_TABLE)} ("
+                + quote_identifier("__sgpc_bridge_row_id") + " BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+                + ", ".join(definitions)
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+
+        try:
+            conn = connect(MYSQL_DATABASE)
+        except pymysql.err.OperationalError as error:
+            # A missing database can be provisioned on first run by XAMPP root;
+            # existing databases remain read-only during normal sync cycles.
+            if not error.args or error.args[0] != 1049:
+                raise
+            conn = connect()
+            with conn.cursor() as cursor:
+                cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quote_identifier(MYSQL_DATABASE)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+                cursor.execute(f"USE {quote_identifier(MYSQL_DATABASE)}")
+                create_table(cursor)
+            conn.close()
+            conn = connect(MYSQL_DATABASE)
+
         with conn.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE IF NOT EXISTS {quote_identifier(MYSQL_DATABASE)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-            cursor.execute(f"USE {quote_identifier(MYSQL_DATABASE)}")
-            cursor.execute(f'''CREATE TABLE IF NOT EXISTS {quote_identifier(MYSQL_TABLE)} (
-                {quote_identifier(bridge_id_column)} BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                {quote_identifier(COL_BIOMETRIC_ID)} VARCHAR(100) NOT NULL,
-                {quote_identifier(COL_STAFF_NAME)} VARCHAR(255) NULL,
-                {quote_identifier(COL_LOG_DATE)} DATE NOT NULL,
-                {quote_identifier(COL_LOG_TIME)} TIME NOT NULL,
-                {quote_identifier(COL_DIRECTION)} VARCHAR(20) DEFAULT 'In',
-                {quote_identifier(COL_DEVICE_NO)} VARCHAR(100) NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4''')
-            # Query the most recent records
-            sql = f"SELECT * FROM {quote_identifier(MYSQL_TABLE)} ORDER BY {quote_identifier(bridge_id_column)} DESC LIMIT 200"
+            cursor.execute(
+                "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=%s AND table_name=%s LIMIT 1",
+                (MYSQL_DATABASE, MYSQL_TABLE),
+            )
+            if not cursor.fetchone():
+                # The configured table is absent; create it only once. When it
+                # already exists, the daemon never issues schema/write queries.
+                create_table(cursor)
+
+            cursor.execute(f"SHOW COLUMNS FROM {quote_identifier(MYSQL_TABLE)}")
+            available_columns = {str(row.get("Field", "")).lower() for row in cursor.fetchall()}
+            required_columns = [COL_BIOMETRIC_ID, COL_LOG_DATE, COL_LOG_TIME]
+            missing_columns = [name for name in required_columns if name.lower() not in available_columns]
+            if missing_columns:
+                raise ValueError(
+                    "Mapped column(s) not found in " + MYSQL_DATABASE + "." + MYSQL_TABLE + ": "
+                    + ", ".join(missing_columns) + ". Check the column mapping in Biometric Setup."
+                )
+
+            order_columns = [name for name in (COL_LOG_DATE, COL_LOG_TIME) if name.lower() in available_columns]
+            order_sql = " ORDER BY " + ", ".join(quote_identifier(name) + " DESC" for name in order_columns) if order_columns else ""
+            sql = f"SELECT * FROM {quote_identifier(MYSQL_TABLE)}{order_sql} LIMIT 200"
             cursor.execute(sql)
             rows = cursor.fetchall()
             punches = []
@@ -740,8 +790,8 @@ def query_local_punches():
                     "EmployeeName": str(r.get(COL_STAFF_NAME, "")).strip(),
                     "LogDate": str(r.get(COL_LOG_DATE, "")).strip(),
                     "LogTime": str(r.get(COL_LOG_TIME, "")).strip(),
-                    "Direction": str(r.get(COL_DIRECTION, "In")).strip(),
-                    "DeviceId": str(r.get(COL_DEVICE_NO, "Local_SQL")).strip(),
+                    "Direction": str(r.get(COL_DIRECTION, "In") or "In").strip(),
+                    "DeviceId": str(r.get(COL_DEVICE_NO, "Local_SQL") or "Local_SQL").strip(),
                 })
             return punches
     except Exception as e:
@@ -753,7 +803,10 @@ def query_local_punches():
 
 def push_punches(punches):
     if not punches:
-        print("[DAEMON] No punches to push.")
+        print(f"[DAEMON] Connected to {MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DATABASE}.{MYSQL_TABLE}; no punch rows found.")
+        return
+    if not API_KEY or API_KEY == "YOUR_BRANCH_API_KEY":
+        print("[DAEMON] Push skipped: download the bridge again after generating a branch API key in SGPC Ledger.")
         return
     payload = {
         "branchId": BRANCH_ID,
@@ -769,14 +822,19 @@ def push_punches(punches):
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode())
             print(f"[DAEMON] Successfully synced {len(punches)} punches: {data.get('message', 'OK')}")
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="replace")
+        print(f"[DAEMON] Push rejected (HTTP {err.code}): {detail or err.reason}")
     except Exception as err:
         print(f"[DAEMON] Push error: {err}")
 
 def main():
     print(f"[*] SGPC Biometric Local Sync Daemon started for Branch: {BRANCH_ID}")
-    print(f"[*] Pushing to {SERVER_URL} every {POLL_INTERVAL_SECONDS}s")
+    print(f"[*] Reading {MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DATABASE}.{MYSQL_TABLE} every {POLL_INTERVAL_SECONDS}s")
+    print(f"[*] Pushing accepted punches to {SERVER_URL}")
     while True:
         p = query_local_punches()
+        print(f"[DAEMON] Read {len(p)} punch row(s) from XAMPP attendance table.")
         if p:
             push_punches(p)
         time.sleep(POLL_INTERVAL_SECONDS)
@@ -1996,7 +2054,7 @@ if __name__ == "__main__":
                   </div>
                 </div>
                 <p className="text-xs text-emerald-800">
-                  The bridge creates the configured database and AttendanceLogs table on first run, then reads new punch logs and sends them to SGPC Ledger over HTTPS. Configure your attendance software to save punches to that database/table. The MySQL account needs CREATE DATABASE/TABLE access; XAMPP does not need a public IP or inbound router port.
+                  The bridge reads your existing XAMPP attendance database/table and sends punches to SGPC Ledger over HTTPS. If the configured database or table is missing, it creates the standard table once when the MySQL account has permission. Keep the attendance software pointed at this database/table; port 3306 does not need to be exposed to the internet.
                 </p>
               </div>
               {/* Connection Parameters */}

@@ -76,6 +76,11 @@ export function VisualTimetableBuilder({
     teacherName: string;
     subject: string;
   } | null>(null);
+  const draggedItemRef = React.useRef<
+    | { type: 'teacher'; item: { teacherId: string; teacherName: string; subject: string } }
+    | { type: 'period'; item: TimetablePeriod }
+    | null
+  >(null);
   const [dragOverTarget, setDragOverTarget] = React.useState<{ day: DayOfWeek; periodNumber: number } | null>(null);
 
   // Filter state for upper teacher drawer
@@ -218,7 +223,9 @@ export function VisualTimetableBuilder({
     if (isReadOnly) return;
     setDraggedPeriod(period);
     setDraggedTeacherSubject(null);
+    draggedItemRef.current = { type: 'period', item: period };
     e.dataTransfer.setData('text/plain', period.id);
+    e.dataTransfer.setData('application/x-sgpc-timetable-item', JSON.stringify({ type: 'period', item: period }));
     e.dataTransfer.effectAllowed = 'move';
   };
 
@@ -230,8 +237,11 @@ export function VisualTimetableBuilder({
     if (isReadOnly) return;
     setDraggedTeacherSubject(item);
     setDraggedPeriod(null);
+    draggedItemRef.current = { type: 'teacher', item };
+    const serialized = JSON.stringify({ type: 'teacher', item });
+    e.dataTransfer.setData('application/x-sgpc-timetable-item', serialized);
     e.dataTransfer.setData('application/json', JSON.stringify(item));
-    e.dataTransfer.setData('text/plain', JSON.stringify(item));
+    e.dataTransfer.setData('text/plain', serialized);
     e.dataTransfer.effectAllowed = 'copyMove';
   };
 
@@ -253,18 +263,29 @@ export function VisualTimetableBuilder({
     setDragOverTarget(null);
     if (isReadOnly) return;
 
-    let droppedTeacherSubject = draggedTeacherSubject;
-    let droppedPeriod = draggedPeriod;
-    const transferredText = e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
+    let droppedTeacherSubject = draggedItemRef.current?.type === 'teacher'
+      ? draggedItemRef.current.item
+      : draggedTeacherSubject;
+    let droppedPeriod = draggedItemRef.current?.type === 'period'
+      ? draggedItemRef.current.item
+      : draggedPeriod;
+    const transferredText = e.dataTransfer.getData('application/x-sgpc-timetable-item') ||
+      e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
     if (!droppedTeacherSubject) {
       try {
         const candidate = JSON.parse(transferredText);
-        if (candidate?.teacherId && candidate?.teacherName && candidate?.subject) droppedTeacherSubject = candidate;
+        const teacher = candidate?.type === 'teacher' ? candidate.item : candidate;
+        if (teacher?.teacherId && teacher?.teacherName && teacher?.subject) droppedTeacherSubject = teacher;
       } catch { /* Existing timetable periods use a plain ID and are handled below. */ }
     }
     if (!droppedPeriod && transferredText) {
-      const periodId = transferredText.startsWith('{') ? '' : transferredText;
-      if (periodId) droppedPeriod = periods.find(period => period.id === periodId) || null;
+      try {
+        const candidate = JSON.parse(transferredText);
+        if (candidate?.type === 'period' && candidate.item?.id) droppedPeriod = candidate.item;
+      } catch {
+        const periodId = transferredText.startsWith('{') ? '' : transferredText;
+        if (periodId) droppedPeriod = periods.find(period => period.id === periodId) || null;
+      }
     }
 
     // SCENARIO 1: Dropping Teacher + Subject Card from Upper Drawer
@@ -286,7 +307,7 @@ export function VisualTimetableBuilder({
           subject: droppedTeacherSubject.subject,
           teacherName: droppedTeacherSubject.teacherName,
           teacherId: droppedTeacherSubject.teacherId,
-          roomNumber: existingInSlot?.roomNumber || 'Room 101',
+          roomNumber: existingInSlot?.roomNumber || 'TBA',
           branchId: selectedBranchId !== 'ALL' ? selectedBranchId : 'main_branch',
         },
         existingPeriods: periods,
@@ -303,6 +324,7 @@ export function VisualTimetableBuilder({
           variant: 'destructive',
         });
         setDraggedTeacherSubject(null);
+        draggedItemRef.current = null;
         return;
       }
 
@@ -319,7 +341,7 @@ export function VisualTimetableBuilder({
         subject: droppedTeacherSubject.subject,
         teacherId: droppedTeacherSubject.teacherId,
         teacherName: droppedTeacherSubject.teacherName,
-        roomNumber: existingInSlot?.roomNumber || 'Room 101',
+        roomNumber: existingInSlot?.roomNumber || 'TBA',
       };
 
       try {
@@ -332,6 +354,7 @@ export function VisualTimetableBuilder({
         toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
       } finally {
         setDraggedTeacherSubject(null);
+        draggedItemRef.current = null;
       }
       return;
     }
@@ -390,6 +413,7 @@ export function VisualTimetableBuilder({
         toast({ title: 'Move Failed', description: err.message, variant: 'destructive' });
       } finally {
         setDraggedPeriod(null);
+        draggedItemRef.current = null;
       }
     }
   };
@@ -517,6 +541,7 @@ export function VisualTimetableBuilder({
               key={`${item.teacherId}-${item.subject}-${idx}`}
               draggable={!isReadOnly}
               onDragStart={e => handleDragStartTeacher(e, item)}
+              onDragEnd={() => { draggedItemRef.current = null; }}
               className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 cursor-grab active:cursor-grabbing transition-all hover:scale-[1.02] shadow-sm select-none"
               title="Drag this faculty & subject into any timetable cell below"
             >
@@ -617,6 +642,7 @@ export function VisualTimetableBuilder({
                           <div
                             draggable={!isReadOnly}
                             onDragStart={e => handleDragStartPeriod(e, period)}
+                            onDragEnd={() => { draggedItemRef.current = null; }}
                             onClick={() => handleOpenSlot(day, periodNum, period)}
                             className={`group relative p-2.5 rounded-2xl border text-xs cursor-pointer shadow-xs transition-all hover:shadow-md ${
                               period.isSubstitution

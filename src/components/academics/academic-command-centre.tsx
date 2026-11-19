@@ -13,7 +13,6 @@ import {
   Sparkles,
   Layers,
   Settings,
-  Target,
   FileText,
   BarChart3,
   ArrowRight,
@@ -37,7 +36,6 @@ import { ClassManagementHub } from '@/components/classes/class-management-hub';
 import { StudentManagementHub } from '@/components/students/student-management-hub';
 import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { TeacherAvailabilityView } from './teacher-availability-view';
-import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { AcademicPromotionsCredentialsView } from './academic-promotions-credentials-view';
@@ -68,17 +66,17 @@ export function AcademicCommandCentre() {
   };
 
   // The Timetable Studio (Class / Teacher / Mapping / Availability / Suggestions /
-  // Substitution / Workload / Subjects) is ONE workspace that already owns its
+  // Substitution / Subjects) is ONE workspace that already owns its
   // own view selector. It used to be mounted from five separate outer tabs,
   // which stacked two navigation bars and produced duplicate entries, so any
   // other entry point now resolves into that single studio tab.
-  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'substitution', 'reports', 'settings'];
+  const TIMETABLE_STUDIO_TABS = ['timetable-editor', 'mapping', 'workload', 'workload-reports', 'substitution', 'reports', 'settings'];
   const activeTopTab = TIMETABLE_STUDIO_TABS.includes(activeTab) ? 'studio' : activeTab;
   const studioInitialTab =
     activeTab === 'mapping' ? 'mapping'
       : activeTab === 'substitution' ? 'substitution'
         : activeTab === 'settings' ? 'availability'
-          : activeTab === 'workload' || activeTab === 'reports' ? 'workload'
+          : activeTab === 'workload' || activeTab === 'workload-reports' || activeTab === 'reports' ? 'class'
             : 'class';
 
   // Branch filter
@@ -139,10 +137,10 @@ export function AcademicCommandCentre() {
               </Badge>
             </div>
             <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
-              Academic Scheduling, Workload & Curriculum
+              Academic Scheduling & Curriculum
             </h1>
             <p className="max-w-3xl text-xs md:text-sm text-slate-300 leading-relaxed">
-              Integrated rule-based academic operations: classes, sections, teacher-subject mapping, weekly period allocations, workload analytics, and relief substitutions.
+              Manage classes, sections, teacher-subject mappings, weekly period allocations, and timetable substitutions.
             </p>
           </div>
 
@@ -168,7 +166,6 @@ export function AcademicCommandCentre() {
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
               { value: 'teacher-availability', label: 'Teacher Availability', icon: Clock, color: 'rose' },
-              { value: 'workload-reports', label: 'Workload Reports', icon: Target, color: 'orange' },
             ].map(tab => (
               <TabsTrigger
                 key={tab.value}
@@ -265,19 +262,6 @@ export function AcademicCommandCentre() {
                     Assign teachers to primary, secondary and elective subjects across classes and sections.
                   </p>
                   <span className="text-[11px] font-bold text-fuchsia-700">Open Mapping Matrix →</span>
-                </div>
-
-                <div
-                  onClick={() => handleTabChange('workload')}
-                  className="p-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 hover:bg-emerald-50 cursor-pointer transition-colors space-y-2"
-                >
-                  <div className="flex items-center gap-2 text-emerald-900 font-black text-sm">
-                    <Target className="h-4 w-4 text-emerald-600" /> Teaching Workload & Limits
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    Monitor teacher periods per week, weekly teaching hours, free periods, and overloaded warnings.
-                  </p>
-                  <span className="text-[11px] font-bold text-emerald-700">View Workload Roster →</span>
                 </div>
 
                 <div
@@ -402,25 +386,6 @@ export function AcademicCommandCentre() {
           </div>
         </TabsContent>
 
-        {/* WORKLOAD REPORTS TAB - redirects to Timetable Studio */}
-        <TabsContent value="workload-reports" className="space-y-6 m-0">
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center max-w-lg">
-              <Target className="h-12 w-12 text-orange-500 mx-auto mb-4" />
-              <h3 className="text-xl font-black text-slate-900 mb-2">Workload Reports & Analytics</h3>
-              <p className="text-sm text-slate-600 mb-6">
-                View teaching workload distribution, period allocations, and staff load reports.
-              </p>
-              <Button
-                onClick={() => handleTabChange('studio')}
-                className="rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-bold px-6"
-              >
-                Open in Timetable Studio
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </TabsContent>
       </Tabs>
     </div>
   );

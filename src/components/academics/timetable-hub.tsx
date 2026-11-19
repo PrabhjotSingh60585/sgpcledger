@@ -27,7 +27,6 @@ import {
   Filter,
   CheckCircle2,
   AlertCircle,
-  Target,
   Layers,
   ArrowRight,
   Download,
@@ -47,7 +46,6 @@ import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { TeacherAvailabilityView } from './teacher-availability-view';
 import { AutomaticSlotSuggestionsView } from './automatic-slot-suggestions-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
-import { WorkloadAndReportsView } from './workload-and-reports-view';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { WholeSchoolMasterTimetableView } from './whole-school-master-timetable-view';
 import { getOrderedClassList } from '@/lib/class-order-helper';
@@ -614,30 +612,6 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     return branchScopedPeriods.filter(p => p.isSubstitution);
   }, [branchScopedPeriods]);
 
-  // Teacher Workload computation
-  const teacherWorkloads = React.useMemo(() => {
-    const map = new Map<string, { totalPeriods: number; subjects: Set<string>; classes: Set<string>; branchId?: string }>();
-    branchScopedPeriods.forEach(p => {
-      const t = p.teacherName || 'Unassigned';
-      if (!map.has(t)) {
-        map.set(t, { totalPeriods: 0, subjects: new Set(), classes: new Set(), branchId: p.branchId });
-      }
-      const entry = map.get(t)!;
-      entry.totalPeriods += 1;
-      if (p.subject) entry.subjects.add(p.subject);
-      if (p.className) entry.classes.add(p.className);
-    });
-
-    return Array.from(map.entries()).map(([teacher, data]) => ({
-      teacher,
-      branchName: getBranchName(data.branchId),
-      totalPeriods: data.totalPeriods,
-      subjects: Array.from(data.subjects).join(', '),
-      classes: Array.from(data.classes).join(', '),
-      status: data.totalPeriods > 30 ? 'Overloaded' : data.totalPeriods < 15 ? 'Available' : 'Optimal',
-    })).sort((a, b) => b.totalPeriods - a.totalPeriods);
-  }, [branchScopedPeriods, getBranchName]);
-
   // Handlers
   const handleAddPeriod = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1146,13 +1120,6 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             )}
           </TabsTrigger>
           <TabsTrigger
-            value="workload"
-            className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
-          >
-            <Target className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Workload & Reports</span>
-          </TabsTrigger>
-          <TabsTrigger
             value="subjects"
             className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
           >
@@ -1503,19 +1470,6 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           />
         </TabsContent>
 
-        {/* 7. WORKLOAD & REPORTS TAB */}
-        <TabsContent value="workload" className="space-y-6">
-          <WorkloadAndReportsView
-            periods={branchScopedPeriods}
-            mappings={teacherMappings}
-            availabilities={teacherAvailabilities}
-            employees={employees}
-            officialClasses={officialClasses}
-            selectedBranchId={selectedBranchId}
-            getBranchName={getBranchName}
-          />
-        </TabsContent>
-
         {/* 8. SUBJECTS & CATEGORIES REGISTRY TAB */}
         <TabsContent value="subjects" className="space-y-6">
           {/* Quick Curriculum Seeding by Board */}
@@ -1707,53 +1661,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             </CardContent>
           </Card>
         </TabsContent>
-
-        {/* 5. TEACHER WORKLOAD TAB */}
-        <TabsContent value="workload" className="space-y-6">
-          <Card className="rounded-3xl border shadow-sm">
-            <CardHeader className="p-6 border-b bg-muted/20">
-              <CardTitle className="text-base font-black flex items-center gap-2">
-                <Target className="h-5 w-5 text-emerald-600" /> Faculty Lecture Workload Distribution
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Weekly allocated periods, multi-class assignments, and teacher capacity utilization.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="divide-y rounded-2xl border overflow-hidden">
-                {teacherWorkloads.map(w => (
-                  <div key={w.teacher} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/30">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-sm text-foreground">{w.teacher}</span>
-                        <Badge className={cn(
-                          "text-[9px] font-black border-none",
-                          w.status === 'Overloaded' ? "bg-rose-500/15 text-rose-600" : w.status === 'Available' ? "bg-sky-500/15 text-sky-600" : "bg-emerald-500/15 text-emerald-600"
-                        )}>
-                          {w.status} ({w.totalPeriods} Periods/wk)
-                        </Badge>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        <span>Subjects: <strong className="text-foreground">{w.subjects || 'General'}</strong></span>
-                        <span className="mx-2">•</span>
-                        <span>Classes: <strong className="text-foreground">{w.classes || 'N/A'}</strong></span>
-                      </div>
-                    </div>
-
-                    <div className="w-full sm:w-48 bg-muted rounded-full h-2.5 overflow-hidden">
-                      <div
-                        className={cn("h-full rounded-full", w.totalPeriods > 30 ? "bg-rose-500" : "bg-primary")}
-                        style={{ width: `${Math.min(100, (w.totalPeriods / 35) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* 6. LECTURE TRACKING TAB */}
+{/* 6. LECTURE TRACKING TAB */}
         <TabsContent value="lectures" className="space-y-6">
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">

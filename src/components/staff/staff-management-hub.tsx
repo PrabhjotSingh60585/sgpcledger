@@ -38,6 +38,7 @@ import {
   RefreshCw,
   Printer,
   SlidersHorizontal,
+  Loader2,
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
