@@ -46,7 +46,7 @@ export function ExaminationCentre() {
   const [promotionBatches, setPromotionBatches] = React.useState<any[]>([]);
   const [academicHistory, setAcademicHistory] = React.useState<any[]>([]);
   const [questionSelection, setQuestionSelection] = React.useState<string[]>([]);
-  const [questionForm, setQuestionForm] = React.useState({ className: '', subject: '', chapter: '', topic: '', type: 'Short answer', difficulty: 'Medium', marks: '2', question: '', answer: '' });
+  const [questionForm, setQuestionForm] = React.useState({ className: '', subject: '', chapter: '', topic: '', type: 'Short answer', difficulty: 'Medium', marks: '2', question: '', answer: '', sourceTitle: '', sourcePdfUrl: '', sourcePage: '' });
   const [paperForm, setPaperForm] = React.useState({ title: '', instructions: 'Attempt all questions as directed.', duration: '180' });
   const [timetableForm, setTimetableForm] = React.useState({ date: '', startTime: '09:00', endTime: '12:00', room: '', invigilator: '' });
   const [roomForm, setRoomForm] = React.useState({ name: '', capacity: '30', floor: '' });
@@ -219,6 +219,8 @@ export function ExaminationCentre() {
     if (!db || !questionForm.question.trim() || !questionForm.subject.trim() || !questionForm.className.trim()) { setError('Enter class, subject and question text.'); return; }
     const marksValue = Number(questionForm.marks);
     if (!Number.isFinite(marksValue) || marksValue <= 0) { setError('Question marks must be greater than zero.'); return; }
+    if (questionForm.sourcePdfUrl && !/^https:\/\//i.test(questionForm.sourcePdfUrl)) { setError('Use an HTTPS URL for an uploaded teacher resource.'); return; }
+    if (questionForm.sourcePage && (!Number.isInteger(Number(questionForm.sourcePage)) || Number(questionForm.sourcePage) < 1)) { setError('Source page must be a positive whole number.'); return; }
     setBusy(true);
     try {
       const { answer, ...questionRecord } = questionForm;
@@ -235,9 +237,14 @@ export function ExaminationCentre() {
     const selected = questions.filter(q => questionSelection.includes(q.id) && normalizeClassLabel(q.className) === normalizeClassLabel(activeExam.className) && String(q.subject || '').trim().toLowerCase() === activeExam.subject.trim().toLowerCase());
     if (!selected.length) { setError('Selected questions must match the examination class and subject.'); return; }
     const totalMarks = selected.reduce((sum, q) => sum + Number(q.marks || 0), 0);
+    const durationMinutes = Number(paperForm.duration);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 480) { setError('Paper duration must be between 1 and 480 minutes.'); return; }
+    if (selected.length !== questionSelection.length) { setError('All selected questions must belong to the examination class and subject.'); return; }
+    if (selected.some(q => !Number.isFinite(Number(q.marks)) || Number(q.marks) <= 0)) { setError('Every question requires valid marks.'); return; }
+    if (Math.abs(totalMarks - Number(activeExam.maxMarks)) > 0.005) { setError(`Paper total ${totalMarks} must equal examination maximum ${activeExam.maxMarks}.`); return; }
     setBusy(true);
     try {
-      await addDoc(collection(db, 'examination_question_papers'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, title: paperForm.title, instructions: paperForm.instructions, durationMinutes: Number(paperForm.duration), questionIds: selected.map(q => q.id), questions: selected.map(({ question, marks, type, chapter, difficulty }, index) => ({ number: index + 1, question, marks, type, chapter, difficulty })), totalMarks, status: 'draft', branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
+      await addDoc(collection(db, 'examination_question_papers'), { examId: activeExam.id, examName: activeExam.name, className: activeExam.className, subject: activeExam.subject, academicYear: activeExam.academicYear, title: paperForm.title, instructions: paperForm.instructions, durationMinutes, questionIds: selected.map(q => q.id), questions: selected.map(({ question, marks, type, chapter, difficulty, sourceTitle, sourcePdfUrl, sourcePage }, index) => ({ number: index + 1, question, marks, type, chapter, difficulty, sourceTitle: sourceTitle || '', sourcePdfUrl: sourcePdfUrl || '', sourcePage: sourcePage || '' })), totalMarks, status: 'draft', branchId, createdBy: uid, createdAt: serverTimestamp(), schemaVersion: 1 });
       setNotice(`Paper draft saved with ${selected.length} questions and ${totalMarks} marks. It remains a draft until moderated.`);
       setQuestionSelection([]);
     } catch (e: any) { setError(e?.message || 'Unable to create paper.'); } finally { setBusy(false); }
@@ -466,7 +473,10 @@ export function ExaminationCentre() {
               <Input required placeholder="Subject" value={questionForm.subject} onChange={e=>setQuestionForm({...questionForm,subject:e.target.value})}/>
               <Input placeholder="Chapter" value={questionForm.chapter} onChange={e=>setQuestionForm({...questionForm,chapter:e.target.value})}/>
               <Input placeholder="Topic" value={questionForm.topic} onChange={e=>setQuestionForm({...questionForm,topic:e.target.value})}/>
-              <select className="rounded-lg border bg-background p-2 text-sm" value={questionForm.type} onChange={e=>setQuestionForm({...questionForm,type:e.target.value})}>{['MCQ','Short answer','Long answer','Fill in the blanks','True / False','Practical'].map(t=><option key={t}>{t}</option>)}</select>
+              <Input placeholder="Teacher resource / PDF textbook title" value={questionForm.sourceTitle} onChange={e=>setQuestionForm({...questionForm,sourceTitle:e.target.value})}/>
+              <Input type="url" placeholder="Uploaded PDF resource URL (https://...)" value={questionForm.sourcePdfUrl} onChange={e=>setQuestionForm({...questionForm,sourcePdfUrl:e.target.value})}/>
+              <Input type="number" min="1" placeholder="Source PDF page" value={questionForm.sourcePage} onChange={e=>setQuestionForm({...questionForm,sourcePage:e.target.value})}/>
+              <select className="rounded-lg border bg-background p-2 text-sm" value={questionForm.type} onChange={e=>setQuestionForm({...questionForm,type:e.target.value})}>{['MCQ','Multiple select','True / False','Fill in the blanks','Match the following','Very short answer','Short answer','Long answer','Numerical','Diagram based','Comprehension','Practical'].map(t=><option key={t}>{t}</option>)}</select>
               <select className="rounded-lg border bg-background p-2 text-sm" value={questionForm.difficulty} onChange={e=>setQuestionForm({...questionForm,difficulty:e.target.value})}>{['Easy','Medium','Hard'].map(t=><option key={t}>{t}</option>)}</select>
               <Input required type="number" min="1" placeholder="Marks" value={questionForm.marks} onChange={e=>setQuestionForm({...questionForm,marks:e.target.value})}/>
               <textarea required className="min-h-20 rounded-lg border bg-background p-2 text-sm sm:col-span-2" placeholder="Question text" value={questionForm.question} onChange={e=>setQuestionForm({...questionForm,question:e.target.value})}/>
