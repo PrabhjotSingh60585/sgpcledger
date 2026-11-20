@@ -115,6 +115,20 @@ export async function GET(request: NextRequest) {
       db.collection(linkedCollection).where(field, '==', decoded.uid).limit(11).get()));
     const linked = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
     for (const result of linkedSnapshots) for (const doc of result.docs) linked.set(doc.id, doc);
+    // The ERP's staff onboarding also persists users/{uid}.linkedEmployeeDocId.
+    // This is an authenticated profile reference, never a client-selected ID.
+    if (audience === 'staff') {
+      const linkedId = String(profile.linkedEmployeeDocId || '').trim();
+      if (linkedId && !linkedId.includes('/') && linkedId.length <= 200) {
+        const dossier = await db.collection('employees').doc(linkedId).get();
+        if (dossier.exists) {
+          const owner = dossier.data() || {};
+          if ((!owner.userId || owner.userId === decoded.uid) &&
+              (!owner.portalUserId || owner.portalUserId === decoded.uid))
+            linked.set(dossier.id, dossier as FirebaseFirestore.QueryDocumentSnapshot);
+        }
+      }
+    }
     if (linked.size > 10)
       return reply({ success: false, error: 'Ambiguous account mapping; contact administrator' }, 409);
     if (audience === 'staff' && role === 'user' && linked.size === 0)
