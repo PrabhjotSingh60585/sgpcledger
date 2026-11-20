@@ -220,21 +220,37 @@ export function TallyPreflightReview({
               <tr>
                 <th className="p-3 pl-5">Voucher</th>
                 <th className="p-3">Tally Date</th>
-                <th className="p-3 text-right">Amount</th>
+                <th className="p-3">Tally Ledgers (Dr/Cr)</th>
+                <th className="p-3 text-right">Tally Amount</th>
                 <th className="p-3">Status</th>
-                <th className="p-3">Existing ERP Record</th>
-                <th className="p-3">ERP Date</th>
-                <th className="p-3 pr-5">Decision</th>
+                <th className="p-3">Matched ERP Record</th>
+                <th className="p-3">ERP Date &amp; Shift</th>
+                <th className="p-3 text-right">Balance Diff</th>
+                <th className="p-3 pr-5">Reconciliation Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
               {result.dispositions.map(disposition => {
                 const isMatched = disposition.status === 'exact_match' || disposition.status === 'date_shift_match';
                 const action = effectiveAction(disposition);
+                const detail = details.get(disposition.voucherId);
+                const matchedAmount = disposition.matchedEntry?.amount ?? disposition.amount;
+                const balanceDiff = Math.abs(disposition.amount - matchedAmount);
+                const dateDiff = disposition.dateDifferenceDays ?? 0;
+
                 return (
                   <tr key={disposition.voucherId} className="hover:bg-slate-50/80 align-top">
                     <td className="p-3 pl-5 font-mono font-bold text-slate-900">{disposition.voucherNumber}</td>
                     <td className="p-3 font-mono text-slate-700">{disposition.date}</td>
+                    <td className="p-3 max-w-[180px]">
+                      <div className="text-[11px] font-semibold text-slate-800 space-y-0.5">
+                        {(detail?.tallyAccounts || []).map((acc, i) => (
+                          <div key={i} className="truncate" title={acc}>
+                            • {acc}
+                          </div>
+                        ))}
+                      </div>
+                    </td>
                     <td className="p-3 text-right font-mono font-bold text-slate-900">
                       ₹{Number(disposition.amount).toLocaleString('en-IN')}
                     </td>
@@ -259,7 +275,23 @@ export function TallyPreflightReview({
                       )}
                     </td>
                     <td className="p-3 font-mono text-slate-700">
-                      {disposition.matchedEntry?.date || '—'}
+                      <div>{disposition.matchedEntry?.date || '—'}</div>
+                      {isMatched && dateDiff > 0 && (
+                        <div className="text-[9px] font-bold text-amber-700 mt-0.5">
+                          {dateDiff} day{dateDiff > 1 ? 's' : ''} shift
+                        </div>
+                      )}
+                    </td>
+                    <td className="p-3 text-right font-mono text-xs">
+                      {balanceDiff > 0.005 ? (
+                        <span className="font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                          ₹{balanceDiff.toFixed(2)}
+                        </span>
+                      ) : (
+                        <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                          ₹0.00 ✓
+                        </span>
+                      )}
                     </td>
                     <td className="p-3 pr-5">
                       {isMatched ? (

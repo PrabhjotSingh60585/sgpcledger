@@ -94,7 +94,7 @@ export function TallyAccountIdentityCentre({
 }: TallyAccountIdentityCentreProps) {
   const { toast } = useToast();
   const { selectedFinancialYear } = useFinancialYear();
-  const { branches = [], parties = [], bankDetails = [], fixedAssets = [] } = useData();
+  const { branches = [], parties = [], bankDetails = [], fixedAssets = [], fiscalBudgets = [] } = useData();
 
   const [activeTab, setActiveTab] = useState<TabKey>('basic_mapping');
   const [mappings, setMappings] = useState<TallyAccountMapping[]>([]);
@@ -122,7 +122,7 @@ export function TallyAccountIdentityCentre({
       updatedAt: string;
     }> = [];
 
-    // 1. SGPC Official Approved Budget Heads
+    // 1. SGPC Official Approved Budget Heads (from Master Heads & Fiscal Budgets)
     SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
       list.push({
         id: `acc-${h.headId}`,
@@ -139,6 +139,28 @@ export function TallyAccountIdentityCentre({
         createdAt: '2026-04-01T00:00:00.000Z',
         updatedAt: '2026-04-01T00:00:00.000Z',
       });
+    });
+
+    // 1b. Approved Fiscal Budgets for Active Sessions
+    (fiscalBudgets || []).forEach((b: any) => {
+      const bHead = b.headName || b.name || b.budgetHead;
+      if (bHead && !list.some(existing => existing.name.toLowerCase() === bHead.toLowerCase())) {
+        list.push({
+          id: b.id || `budget-${b.headCode || Math.random().toString(36).slice(2, 6)}`,
+          code: b.headCode || b.code || 'BUDGET',
+          name: `${bHead} [Session ${b.financialYear || selectedFinancialYear || 'Approved'}]`,
+          punjabiName: b.punjabiName,
+          category: b.category === 'Income' ? 'Income' : 'Expense',
+          subCategory: 'Approved Session Budget Head',
+          groupSection: 'BUDGET_HEADS',
+          currentBalance: Number(b.approvedBudget || b.allocatedAmount || 0),
+          openingBalance: 0,
+          balanceType: b.category === 'Income' ? 'Cr' : 'Dr',
+          isActive: b.status ? b.status.toLowerCase() === 'approved' : true,
+          createdAt: b.createdAt || '2026-04-01T00:00:00.000Z',
+          updatedAt: b.updatedAt || '2026-04-01T00:00:00.000Z',
+        });
+      }
     });
 
     // 2. Real Institutional Bank Accounts (from DataContext and localStorage)

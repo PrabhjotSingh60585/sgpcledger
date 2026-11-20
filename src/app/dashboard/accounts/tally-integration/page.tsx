@@ -636,6 +636,19 @@ export default function TallyIntegrationPage() {
       return l;
     });
 
+    // Guard: Enforce Master-to-ERP Mapping before allowing transaction imports
+    if (rawVouchers.length > 0) {
+      const unmapped = syncedMappedLedgers.filter(l => !l.mappedAccountId && !l.isNewAccountProposed);
+      if (unmapped.length > 0) {
+        toast({
+          variant: 'destructive',
+          title: 'Master Mapping Required ⚠️',
+          description: `Transactions cannot be imported until all Tally master heads are mapped to ERP budget heads, beneficiaries, or grants. ${unmapped.length} unmapped ledger(s) found (e.g., "${unmapped[0].tallyName}"). Please map all masters first.`,
+        });
+        return;
+      }
+    }
+
     setMappedLedgers(syncedMappedLedgers);
 
     syncedMappedLedgers.forEach(l => {
