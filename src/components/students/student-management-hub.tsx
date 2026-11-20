@@ -374,7 +374,7 @@ export function StudentManagementHub() {
       list = list.filter(s => [
         s.name, s.admissionNo, s.fatherName, s.motherName, s.guardianName,
         s.phoneNumber, s.fatherPhone, s.parentPhone, s.alternateMobile,
-        s.parentEmail, s.fatherEmail, s.email, s.transportRouteName,
+        s.parentEmail, s.fatherEmail, (s as any).email, s.transportRouteName,
         s.transportRouteNumber, s.transportVehicleNo, s.transportPickupPoint,
         s.address, s.city, s.udiseStudentNationalCode, s.rollNo,
       ].some(value => String(value || '').toLowerCase().includes(q)));

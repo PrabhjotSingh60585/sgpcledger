@@ -77,7 +77,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     (currentUserRole as string) === 'super-admin' ||
     currentUserRole === 'admin';
   const canEditClassTimetable = isExecutiveOrAdmin ||
-    currentUserRole === 'branch' || currentUserRole === 'branch_manager' || currentUserRole === 'principal' ||
+    currentUserRole === 'branch' || (currentUserRole as string) === 'branch_manager' || currentUserRole === 'principal' ||
     currentUserProfile?.assignedDuties?.['canManageTimetable'] === true;
 
   const defaultBranchId = currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';

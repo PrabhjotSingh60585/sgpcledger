@@ -33,12 +33,17 @@ import {
   AlertCircle,
   FileText,
   BadgeAlert,
-  ArrowRight
+  ArrowRight,
+  Lock,
+  LockKeyhole,
+  KeyRound,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Employee, StaffDocument } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
+import { useFirestore } from '@/firebase';
+import { verifyBranchUnlockKey } from '@/lib/branch-unlock-key';
 
 const STAFF_PROFILE_REVIEW_FIELDS: Array<{ keys: Array<keyof Employee>; label: string }> = [
   { keys: ['name', 'fullName'], label: 'Full name' }, { keys: ['title'], label: 'Title' }, { keys: ['dateOfBirth'], label: 'Date of birth' }, { keys: ['gender'], label: 'Gender' },
@@ -84,10 +89,86 @@ export function StaffVerificationDashboard() {
     currentUser,
     currentUserProfile,
     currentUserRole,
+    currentBranchId,
     updateEmployee,
+    lockAllEmployees,
+    unlockAllEmployees,
   } = useData();
 
+  const db = useFirestore();
   const { toast } = useToast();
+
+  const STAFF_LOCK_KEY = 'sgpc_staff_verification_desk_locked';
+  const [isDeskLocked, setIsDeskLocked] = React.useState<boolean>(false);
+  const [unlockDialogOpen, setUnlockDialogOpen] = React.useState<boolean>(false);
+  const [adminPin, setAdminPin] = React.useState<string>('');
+  const [isUnlocking, setIsUnlocking] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    setIsDeskLocked(localStorage.getItem(STAFF_LOCK_KEY) === 'true');
+  }, []);
+
+  const setDeskLock = (locked: boolean) => {
+    localStorage.setItem(STAFF_LOCK_KEY, String(locked));
+    setIsDeskLocked(locked);
+  };
+
+  const activeBranchId = React.useMemo(() => {
+    if (selectedBranchId && selectedBranchId !== 'all') return selectedBranchId;
+    return currentBranchId || currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
+  }, [selectedBranchId, currentBranchId, currentUserProfile, branches]);
+
+  const handleVerifyAndLock = async () => {
+    const unverifiedCount = (employees || []).filter(e => e.verificationStatus !== 'Verified').length;
+    try {
+      if (lockAllEmployees) {
+        await lockAllEmployees();
+      }
+      setDeskLock(true);
+      toast({
+        title: 'Staff Verification Desk Saved & Locked 🛡️',
+        description: `${employees.length} staff records secured. ${unverifiedCount} record(s) still pending verification. Editing and status modifications are now locked on this station.`,
+      });
+    } catch (err: any) {
+      setDeskLock(true);
+      toast({
+        title: 'Desk Locked',
+        description: `Desk has been locked against changes. (${err?.message || 'Local lock enforced'})`,
+      });
+    }
+  };
+
+  const handleAdminUnlock = async () => {
+    const trimmed = adminPin.trim();
+    if (!trimmed) {
+      toast({ variant: 'destructive', title: 'Unlock Key Required', description: 'Please enter your branch unlock key or admin master passkey.' });
+      return;
+    }
+    setIsUnlocking(true);
+    try {
+      const result = await verifyBranchUnlockKey(activeBranchId, trimmed, db);
+      if (result.isValid) {
+        setDeskLock(false);
+        if (unlockAllEmployees) {
+          await unlockAllEmployees();
+        }
+        setUnlockDialogOpen(false);
+        setAdminPin('');
+        toast({
+          title: 'Staff Desk Unlocked 🟢',
+          description: result.source === 'branch_custom_key'
+            ? 'Branch authorization verified with custom unlock key. Actions enabled.'
+            : 'Administrative clearance authorized. Staff verification actions enabled.',
+        });
+      } else {
+        toast({ variant: 'destructive', title: 'Authorization Failed', description: result.reason || 'Invalid administrative credential or passkey.' });
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Unlock Error', description: err?.message || 'Could not verify authorization key.' });
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
 
   const isAdmin = currentUserRole === 'admin';
   const isSuperAdmin = currentUserRole === 'superadmin';
@@ -444,27 +525,57 @@ export function StaffVerificationDashboard() {
           </p>
         </div>
 
-        {/* Global Branch Filter */}
-        {(isAdmin || isSuperAdmin || currentUserRole === 'executive') && (
-          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-xs">
-            <Building2 className="h-4 w-4 text-slate-500" />
-            <span className="text-[10px] font-black uppercase text-slate-500">Filter Branch:</span>
-            <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
-              <SelectTrigger className="h-8 border-none font-bold text-xs shadow-none w-[160px] bg-transparent">
-                <SelectValue placeholder="All Branches" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-xl">
-                <SelectItem value="all" className="font-bold">All Branches Consolidated</SelectItem>
-                {safeNonAdminUsers.map((u) => (
-                  <SelectItem key={u.uid} value={u.uid}>
-                    {u.displayName || u.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {/* Actions & Global Branch Filter */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleVerifyAndLock}
+            disabled={isDeskLocked}
+            className="h-9 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-400 text-emerald-800 hover:bg-emerald-50 shadow-xs"
+          >
+            <ShieldCheck className="h-4 w-4 mr-1.5" /> Save & Lock Desk
+          </Button>
+
+          {isDeskLocked && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setUnlockDialogOpen(true)}
+              className="h-9 px-3 rounded-xl font-black text-xs uppercase tracking-wider border-amber-400 text-amber-800 hover:bg-amber-50 shadow-xs"
+            >
+              <KeyRound className="h-4 w-4 mr-1.5" /> Unlock (Admin / Branch Key)
+            </Button>
+          )}
+
+          {(isAdmin || isSuperAdmin || currentUserRole === 'executive') && (
+            <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1 shadow-xs">
+              <Building2 className="h-4 w-4 text-slate-500" />
+              <span className="text-[10px] font-black uppercase text-slate-500">Filter Branch:</span>
+              <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                <SelectTrigger className="h-7 border-none font-bold text-xs shadow-none w-[150px] bg-transparent">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="all" className="font-bold">All Branches Consolidated</SelectItem>
+                  {safeNonAdminUsers.map((u) => (
+                    <SelectItem key={u.uid} value={u.uid}>
+                      {u.displayName || u.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
       </div>
+
+      {isDeskLocked && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs md:text-sm font-semibold text-amber-900 shadow-xs">
+          <LockKeyhole className="h-4 w-4 text-amber-700 shrink-0" />
+          <span>Staff Verification Desk is verified and locked on this station. ID assignments and stage approvals are protected. Enter your branch unlock key or admin master passkey to make changes.</span>
+        </div>
+      )}
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
@@ -668,11 +779,16 @@ export function StaffVerificationDashboard() {
                           <Button
                             variant="outline"
                             size="sm"
+                            disabled={isDeskLocked}
                             onClick={() => {
+                              if (isDeskLocked) {
+                                toast({ variant: 'destructive', title: 'Desk Locked', description: 'Unlock staff desk with authorization passkey before assigning staff IDs.' });
+                                return;
+                              }
                               setAssigningStaffIdEmp(emp);
                               setStaffIdInput(`SGPC-EMP-${String(emp.srNo || idx + 1).padStart(4, '0')}`);
                             }}
-                            className="h-7 px-2 text-[11px] font-bold text-rose-700 border-rose-300 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                            className="h-7 px-2 text-[11px] font-bold text-rose-700 border-rose-300 bg-rose-50 hover:bg-rose-100 rounded-lg disabled:opacity-50"
                           >
                             Assign Staff ID
                           </Button>
@@ -682,8 +798,15 @@ export function StaffVerificationDashboard() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleSendInvitation(emp)}
-                          className="h-7 px-2 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg"
+                          disabled={isDeskLocked}
+                          onClick={() => {
+                            if (isDeskLocked) {
+                              toast({ variant: 'destructive', title: 'Desk Locked', description: 'Unlock staff desk with authorization passkey before sending invites.' });
+                              return;
+                            }
+                            handleSendInvitation(emp);
+                          }}
+                          className="h-7 px-2 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg disabled:opacity-50"
                           title="Send or resend portal invitation"
                         >
                           <Send className="h-3 w-3 mr-1" />
@@ -694,13 +817,18 @@ export function StaffVerificationDashboard() {
                         {(isHR || isAdmin || isSuperAdmin) && emp.canonicalStaffId && emp.effectiveStatus === 'Pending HR Verification' && (
                           <Button
                             size="sm"
+                            disabled={isDeskLocked}
                             onClick={() => {
+                              if (isDeskLocked) {
+                                toast({ variant: 'destructive', title: 'Desk Locked', description: 'Unlock staff desk with authorization passkey before performing HR review.' });
+                                return;
+                              }
                               setActionEmp(emp);
                               setActionStage('hr');
                               setActionDecision('approve');
                               setActionRemarks('');
                             }}
-                            className="h-7 px-2 text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg"
+                            className="h-7 px-2 text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg disabled:opacity-50"
                           >
                             HR Review
                           </Button>
@@ -710,13 +838,18 @@ export function StaffVerificationDashboard() {
                         {(isBranch || isAdmin || isSuperAdmin) && emp.effectiveStatus === 'Pending Branch Verification' && (
                           <Button
                             size="sm"
+                            disabled={isDeskLocked}
                             onClick={() => {
+                              if (isDeskLocked) {
+                                toast({ variant: 'destructive', title: 'Desk Locked', description: 'Unlock staff desk with authorization passkey before performing Branch verification.' });
+                                return;
+                              }
                               setActionEmp(emp);
                               setActionStage('branch');
                               setActionDecision('approve');
                               setActionRemarks('');
                             }}
-                            className="h-7 px-2 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                            className="h-7 px-2 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
                           >
                             Branch Desk
                           </Button>
@@ -940,6 +1073,65 @@ export function StaffVerificationDashboard() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setHistoryEmp(null)} className="h-9 text-xs font-bold">
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 4: Admin Unlock Authorization Dialog */}
+      <Dialog open={unlockDialogOpen} onOpenChange={setUnlockDialogOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 mb-2">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-base font-black">
+              Unlock Staff Verification Desk
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              This desk is strictly locked against unauthorized changes. Enter your branch unlock passkey or central admin credentials to enable staff ID assignment, invitations, and stage reviews.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700">Branch Authorization Passkey / Admin PIN</Label>
+              <Input
+                type="password"
+                placeholder="Enter branch unlock key or admin master passkey..."
+                value={adminPin}
+                onChange={(e) => setAdminPin(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAdminUnlock();
+                }}
+                className="h-10 text-sm rounded-xl font-mono"
+                autoFocus
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Configured in the Auditor Control Centre for this branch or central administrator.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setUnlockDialogOpen(false);
+                setAdminPin('');
+              }}
+              className="h-9 font-bold text-xs rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleAdminUnlock}
+              disabled={isUnlocking}
+              className="h-9 font-black text-xs bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs"
+            >
+              {isUnlocking ? 'Verifying...' : 'Authorize & Unlock'}
             </Button>
           </DialogFooter>
         </DialogContent>

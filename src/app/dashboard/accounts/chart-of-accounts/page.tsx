@@ -137,8 +137,10 @@ export default function ChartOfAccountsPage() {
       });
       return;
     }
+    // Save current verified accounts state to storage and server sync
+    saveStoredAccounts(accounts, activeBranchId);
     setChartLock(true);
-    toast({ title: 'Chart Verified & Locked', description: accounts.length + ' account head(s) passed basic validation. Editing and adding are now locked on this device.' });
+    toast({ title: 'Chart Verified, Saved & Locked', description: accounts.length + ' account head(s) verified, saved to central store, and locked against modification.' });
   };
 
   const handleAdminUnlock = async () => {

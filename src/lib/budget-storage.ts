@@ -616,7 +616,7 @@ export function exportBudgetToExcelFile(
     langMode === 'pa' ? pa : langMode === 'en' ? en : `${pa} / ${en}`;
   const headName = (head: BudgetHeadRow) =>
     langMode === 'pa' ? head.punjabiName : langMode === 'en' ? head.englishName : `${head.punjabiName} (${head.englishName})`;
-  const punjabiStatus = ({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ' }[budget.status] || '');
+  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[budget.status] || '');
   const statusLabel = langMode === 'pa'
     ? punjabiStatus
     : langMode === 'en'
@@ -927,7 +927,7 @@ export async function generateBudgetSummaryPdf(
   const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
   const reportLabel = (punjabi: string, english: string) =>
     langMode === 'pa' ? punjabi : langMode === 'en' ? english : `${punjabi}\n${english}`;
-  const punjabiStatus = ({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ' }[budget.status] || '');
+  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[budget.status] || '');
   const statusLabel = reportLabel(punjabiStatus, budget.status.toUpperCase());
 
   const hasRaavi = await ensureRaaviFont(doc);

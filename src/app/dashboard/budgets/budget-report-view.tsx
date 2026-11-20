@@ -38,7 +38,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       ACTIVE: 'ਚਾਲੂ',
       SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ',
       CLOSED: 'ਬੰਦ',
-    } as const)[budget.status];
+      VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ',
+    } as Record<string, string>)[budget.status];
     return reportLabel(punjabiStatus || '', budget.status);
   })();
 

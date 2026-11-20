@@ -26,6 +26,8 @@ import {
   UserCheck,
   Search,
   Filter,
+  Trophy,
+  Heart,
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,6 +43,8 @@ import { AcademicPromotionsCredentialsView } from './academic-promotions-credent
 import { AcademicPerformanceDashboard } from './academic-performance-dashboard';
 import { buildAbsentStaffIds, getHolidayForDate } from '@/lib/attendance-academic-bridge';
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog, AcademicSubject } from '@/lib/types';
+import { AcademicEnrichmentHub } from './academic-enrichment-hub';
+import { CampusAlumniHub } from './campus-alumni-hub';
 
 export function AcademicCommandCentre() {
   const searchParams = useSearchParams();
