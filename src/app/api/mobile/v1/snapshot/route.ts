@@ -79,6 +79,7 @@ export async function GET(request: NextRequest) {
           homework: { collection: 'academic_assignments', foreignKey: 'studentId' },
           learning_resources: { collection: 'academic_chapter_materials', foreignKey: 'studentId' },
           fee_statement: { collection: 'student_receipts', foreignKey: 'studentId' },
+          attendance: { collection: 'student_attendance', foreignKey: 'studentId' },
         }
       : {
           leave_requests: { collection: 'leave_requests', foreignKey: 'employeeId' },
