@@ -1,0 +1,83 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/**
+ * Mobile snapshots are intentionally read-only. Records must be explicitly
+ * published with ownerUid equal to the Firebase Auth UID; a branch ID or
+ * student/employee ID alone is NEVER sufficient authorization.
+ */
+const COLLECTIONS = {
+  staff: {
+    attendance: 'attendance', leave_requests: 'leaveRequests', salary_slips: 'salarySlips',
+    workload: 'staffWorkloads', timetable: 'staffTimetables', academic_planner: 'academicPlans',
+    communication: 'staffMessages', notices: 'notices',
+  },
+  student: {
+    timetable: 'studentTimetables', homework: 'homework', learning_resources: 'learningResources',
+    examinations: 'examinations', results: 'examResults', attendance: 'studentAttendance',
+    fee_statement: 'studentFeeStatements', notices: 'notices',
+  },
+} as const;
+const allowedFields = ['title', 'name', 'summary', 'status', 'date', 'subject', 'description', 'remarks'] as const;
+function reply(data: object, status = 200) {
+  return NextResponse.json(data, { status, headers: {
+    'Cache-Control': 'private, no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+    'Vary': 'Authorization',
+  } });
+}
+export async function GET(request: NextRequest) {
+  try {
+    const audience = request.nextUrl.searchParams.get('audience');
+    const module = request.nextUrl.searchParams.get('module') || '';
+    if (audience !== 'staff' && audience !== 'student')
+      return reply({ success: false, error: 'Invalid audience' }, 400);
+    const collection = (COLLECTIONS[audience] as Record<string, string>)[module];
+    if (!collection) return reply({ success: false, error: 'Unsupported module' }, 400);
+    const authorization = request.headers.get('authorization') || '';
+    if (!authorization.startsWith('Bearer '))
+      return reply({ success: false, error: 'Sign in required' }, 401);
+    const auth = getAdminAuth();
+    const db = getAdminDb();
+    if (!auth || !db) return reply({ success: false, error: 'Service unavailable' }, 503);
+    const decoded = await auth.verifyIdToken(authorization.slice(7).trim(), true);
+    const authTime = Number(decoded.auth_time || 0);
+    const verifiedAt = Number(decoded.twoFactorVerifiedAt || 0);
+    if (!authTime || verifiedAt < authTime || verifiedAt > Math.floor(Date.now() / 1000) + 60)
+      return reply({ success: false, error: 'Two-factor verification required' }, 403);
+    const profileSnap = await db.collection('users').doc(decoded.uid).get();
+    if (!profileSnap.exists) return reply({ success: false, error: 'Account not found' }, 403);
+    const profile = profileSnap.data() || {};
+    if (['deleted', 'suspended', 'inactive'].includes(String(profile.status || '').toLowerCase())
+      || profile.isActive === false || profile.twoFactorEnabled !== true)
+      return reply({ success: false, error: 'Account not active' }, 403);
+    const role = String(profile.role || '').toLowerCase().replace(/-/g, '_');
+    const permitted = audience === 'staff'
+      ? ['staff', 'teacher', 'teaching_staff', 'non_teaching_staff']
+      : ['student'];
+    if (!permitted.includes(role)) return reply({ success: false, error: 'Role mismatch' }, 403);
+
+    // No fallback to branch-wide queries or unverified identity matching.
+    const snapshot = await db.collection(collection).where('ownerUid', '==', decoded.uid).limit(501).get();
+    if (snapshot.size > 500)
+      return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+    const records = snapshot.docs.map(doc => {
+      const data = doc.data();
+      const safe: Record<string, string> = { id: doc.id };
+      for (const field of allowedFields) {
+        if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+      }
+      return safe;
+    });
+    const payload = { success: true, uid: decoded.uid, audience, module, records };
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+      return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+    return reply(payload);
+  } catch (error) {
+    console.error('[mobile snapshot]', error instanceof Error ? error.message : 'Unknown error');
+    return reply({ success: false, error: 'Synchronization failed' }, 401);
+  }
+}
