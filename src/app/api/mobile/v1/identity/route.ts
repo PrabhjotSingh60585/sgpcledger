@@ -44,6 +44,19 @@ export async function GET(request: NextRequest) {
       collection.where(field, '==', token.uid).limit(11).get()));
     const docs = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
     for (const snapshot of snapshots) for (const doc of snapshot.docs) docs.set(doc.id, doc);
+    // Staff onboarding stores a server-managed dossier reference in users/{uid}.
+    // Use it only when the dossier does not belong to a different auth UID.
+    if (staff) {
+      const linkedId = String(profile.linkedEmployeeDocId || '').trim();
+      if (linkedId && !linkedId.includes('/') && linkedId.length <= 200) {
+        const dossier = await db.collection('employees').doc(linkedId).get();
+        if (dossier.exists) {
+          const owner = dossier.data() || {};
+          if ((!owner.userId || owner.userId === token.uid) &&
+              (!owner.portalUserId || owner.portalUserId === token.uid)) docs.set(dossier.id, dossier as FirebaseFirestore.QueryDocumentSnapshot);
+        }
+      }
+    }
     if (docs.size > 10) return respond({ success: false, error: 'Too many linked records; contact administrator' }, 409);
     if (staff && role === 'user' && docs.size === 0) return respond({ success: false, error: 'Staff dossier must be linked to this account' }, 403);
     const records = [...docs.values()].map(doc => {
