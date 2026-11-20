@@ -158,7 +158,10 @@ export async function GET(request: NextRequest) {
       const results = await Promise.all([...linked.keys()].map(employeeId =>
         db.collection('academic_timetables').where('teacherId', '==', employeeId).limit(501).get()));
       const periods = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-      for (const result of results) for (const doc of result.docs) periods.set(doc.id, doc);
+      const allowedBranches = new Set([...linked.values()].map(doc => String(doc.data().branchId || '')).filter(Boolean));
+      for (const result of results) for (const doc of result.docs) {
+        if (allowedBranches.has(String(doc.data().branchId || ''))) periods.set(doc.id, doc);
+      }
       if (periods.size > 500)
         return reply({ success: false, error: 'Workload requires pagination' }, 413);
       const groups = new Map<string, { title: string; summary: string; count: number }>();
@@ -210,7 +213,11 @@ export async function GET(request: NextRequest) {
         return reply({ success: false, error: 'Verified timetable mapping requires class and branch IDs' }, 409);
       const timetableResults = await Promise.all(timetableQueries);
       const recordsById = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-      for (const result of timetableResults) for (const doc of result.docs) recordsById.set(doc.id, doc);
+      const staffBranches = new Set([...linked.values()].map(doc => String(doc.data().branchId || '')).filter(Boolean));
+      for (const result of timetableResults) for (const doc of result.docs) {
+        if (audience === 'student' || staffBranches.has(String(doc.data().branchId || '')))
+          recordsById.set(doc.id, doc);
+      }
       if (recordsById.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...recordsById.values()].map(doc => {
@@ -246,8 +253,12 @@ export async function GET(request: NextRequest) {
       const published = new Set(exams.filter(doc => doc.exists &&
         ['published', 'locked'].includes(String(doc.data()?.publicationStatus || '').toLowerCase()))
         .map(doc => doc.id));
+      const studentBranches = new Map([...linked.entries()].map(([id, doc]) =>
+        [id, String(doc.data().branchId || '')]));
       const records = [...resultDocs.values()].filter(doc => {
         const data = doc.data();
+        if (!studentBranches.get(String(data.studentId || '')) ||
+            studentBranches.get(String(data.studentId || '')) !== String(data.branchId || '')) return false;
         return published.has(String(data.examId || '')) &&
           exams.some(exam => exam.id === data.examId &&
             String(exam.data()?.branchId || '') === String(data.branchId || ''));
