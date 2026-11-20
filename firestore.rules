@@ -58,7 +58,7 @@ service cloud.firestore {
     function isSecretaryEducation() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') in ['executive', 'assistant_director'] &&
+        currentProfile().data.get('role', '') in ['executive', 'secretary_education', 'assistant_director'] &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
     }
