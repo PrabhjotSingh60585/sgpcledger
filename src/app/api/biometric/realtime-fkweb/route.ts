@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request) {
   const auth = await authenticateBiometricRequest(req);
-  if (!auth.authenticated || !auth.branchId) {
+  if (!auth.authenticated || !auth.branchId || auth.via !== 'firestore_api_key') {
     return NextResponse.json(
       { success: false, error: 'A valid branch-bound biometric API key is required.' },
       { status: 401 },
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Do not trust a branchId supplied in the body. The existing ingestion
+  // Require every record to be an object so malformed batches fail before\n  // reaching the existing ingestion pipeline.\n  if (records.some((record) => !record || typeof record !== 'object' || Array.isArray(record))) {\n    return NextResponse.json({ success: false, error: 'Every punch must be a JSON object.' }, { status: 422 });\n  }\n\n  // Do not trust a branchId supplied in the body. The existing ingestion
   // endpoint derives branch ownership from the authenticated key.
   const forwarded = new Request(req.url, {
     method: 'POST',
