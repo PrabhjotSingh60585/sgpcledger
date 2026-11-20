@@ -67,7 +67,7 @@ export function AdminMultiBranchApprovalsHub() {
   const db = useFirestore();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'pending' | 'matrix' | 'cross_branch' | 'history'>('pending');
+  const [activeTab, setActiveTab] = React.useState<'pending' | 'matrix' | 'cross_branch' | 'history' | 'source_records'>('pending');
   const [selectedModule, setSelectedModule] = React.useState<ModuleFilter>('All');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState<string>('all');
@@ -320,6 +320,9 @@ export function AdminMultiBranchApprovalsHub() {
               <Building2 className="h-3.5 w-3.5 text-indigo-500" />
               All Branches Overview
             </TabsTrigger>
+            <TabsTrigger value="source_records" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <FileText className="h-3.5 w-3.5" /> Salary & Advance Source Records
+            </TabsTrigger>
             <TabsTrigger value="history" className="gap-2 text-xs font-bold rounded-lg py-2">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
               Audit Log ({approvedRequests.length})
@@ -335,6 +338,53 @@ export function AdminMultiBranchApprovalsHub() {
             </Button>
           </div>
         </div>
+
+        {/* Source records remain visible even if the branch has not yet generated
+            an approval_requests document. Never allow a source record to bypass
+            the existing staged approval workflow. */}
+        <TabsContent value="source_records" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Institutional salary and advance submissions</CardTitle>
+              <CardDescription>
+                Direct view of existing branch records. An absent workflow reference is
+                flagged for investigation, not treated as authorization to approve.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Salary records loaded</div><div className="text-2xl font-bold">{salaries.length}</div></div>
+                <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Advance records loaded</div><div className="text-2xl font-bold">{advances.length}</div></div>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader><TableRow><TableHead>Source</TableHead><TableHead>Branch</TableHead><TableHead>Reference</TableHead><TableHead>Status</TableHead><TableHead>Approval workflow</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {[
+                      ...salaries.map((r: any) => ({ ...r, sourceType: 'Salary' })),
+                      ...advances.map((r: any) => ({ ...r, sourceType: 'Advance' })),
+                    ].filter((r: any) => branchFilter === 'all' || [branchFilter, branchAccounts.find((b: any) => b.uid === branchFilter)?.branchId].includes(r.branchId))
+                      .slice(0, 200).map((r: any, index: number) => {
+                        const linked = allRequests.filter((request: any) =>
+                          request.branchId === r.branchId &&
+                          (request.referenceId === r.id || request.referenceId === r.batchId ||
+                           request.sourceId === r.id || request.relatedId === r.id)
+                        );
+                        return <TableRow key={r.sourceType + '-' + (r.id || index)}>
+                          <TableCell>{r.sourceType}</TableCell>
+                          <TableCell>{getBranchLabel(r.branchId)}</TableCell>
+                          <TableCell>{r.referenceNumber || r.batchId || r.id || 'Not recorded'}</TableCell>
+                          <TableCell><Badge variant="outline">{r.status || 'Not recorded'}</Badge></TableCell>
+                          <TableCell>{linked.length ? linked.map((req: any) => req.status + ' (' + (req.approvalStage || 'legacy') + ')').join(', ') : <span className="text-amber-700">No matching workflow reference</span>}</TableCell>
+                        </TableRow>;
+                      })}
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="text-xs text-muted-foreground">This view reports only records successfully loaded from Firestore. Missing branch data or denied queries must be investigated at the data-source and security-rule level. Approval actions remain in the Pending Queue.</p>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* TAB 1: PENDING SANCTION QUEUE */}
         <TabsContent value="pending" className="space-y-4">
