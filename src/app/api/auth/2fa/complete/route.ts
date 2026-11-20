@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Authentication service is unavailable.' }, { status: 503 });
     }
 
-    const decoded = await auth.verifyIdToken(idToken);
+    const decoded = await auth.verifyIdToken(idToken, true);
     const email = String(decoded.email || '').trim().toLowerCase();
     const body = await req.json().catch(() => ({}));
     const code = String(body.code || '').trim().replace(/[\s-]/g, '');
@@ -79,17 +79,15 @@ export async function POST(req: Request) {
     // fresh sign-in, auth_time advances and this old proof no longer satisfies
     // the API guard until the user completes 2FA again.
     const verifiedAt = Math.floor(Date.now() / 1000) + 30;
-    try {
-      const userRecord = await auth.getUser(decoded.uid);
-      await auth.setCustomUserClaims(decoded.uid, {
-        ...(userRecord.customClaims || {}),
-        twoFactorVerifiedAt: verifiedAt,
-      });
-    } catch (claimErr) {
-      console.warn('[2FA completion] Note: custom claim update non-fatal:', claimErr);
-    }
+    const userRecord = await auth.getUser(decoded.uid);
+    await auth.setCustomUserClaims(decoded.uid, {
+      ...(userRecord.customClaims || {}),
+      twoFactorVerifiedAt: verifiedAt,
+    });
 
-    return NextResponse.json({ success: true, verified: true });
+    // Only report success once the custom claim has actually been persisted.
+    // A failed claim write must never be treated as successful MFA.
+    return NextResponse.json({ success: true, verified: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[2FA completion] Verification failed:', error);
     return NextResponse.json({ success: false, error: 'Unable to complete second-factor verification.' }, { status: 500 });
