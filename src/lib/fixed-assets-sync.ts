@@ -2,6 +2,8 @@ import { firestore } from '@/firebase/firebase';
 import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import type { FixedAsset, AssetCategory, DepreciationMethod } from '@/lib/types';
 import type { ParsedTallyLedger, ParsedTallyVoucher } from '@/lib/tally-importer';
+import { getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
+import { getStoredTallyBatches } from '@/lib/tally-importer';
 
 /**
  * Standard SGPC Fixed Asset Categories & Tally Group Hierarchy Mapping
@@ -192,21 +194,99 @@ export async function syncFixedAssetsFromTallyImport({
 
     // Calculate valuation: opening balance + any purchase voucher additions
     let purchaseCost = Math.abs(ledger.openingBalance || 0);
-    let purchaseDate = '2023-04-01'; // Default baseline for imported assets
+    let purchaseDate = '';
 
-    // If transactions are present, scan vouchers for capital additions & latest purchase dates
-    const assetVouchers = vouchers.filter(v =>
-      v.entries.some(e => e.ledgerName.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase() && e.isDebit)
-    );
-    if (assetVouchers.length > 0) {
-      const additionalDebit = assetVouchers.reduce((sum, v) => {
-        const matchingLine = v.entries.find(e => e.ledgerName.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase() && e.isDebit);
-        return sum + (matchingLine?.amount || 0);
-      }, 0);
-      if (purchaseCost === 0) {
-        purchaseCost = additionalDebit;
+    // Check all voucher sources: vouchers passed in this batch, stored batch vouchers, Day Book, and Journal Vouchers
+    const allVoucherSources: Array<{ date: string; amount: number; isDebit: boolean }> = [];
+
+    // 1. Direct parsed vouchers in current import
+    for (const v of vouchers) {
+      for (const e of v.entries) {
+        if (e.ledgerName.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase()) {
+          allVoucherSources.push({
+            date: v.date,
+            amount: Number(e.amount || 0),
+            isDebit: Boolean(e.isDebit),
+          });
+        }
       }
-      purchaseDate = assetVouchers[0].date || purchaseDate;
+    }
+
+    // 2. Previously stored Tally Batches vouchers if available
+    try {
+      const storedBatches = getStoredTallyBatches();
+      for (const b of storedBatches) {
+        if (Array.isArray(b.vouchers)) {
+          for (const bv of b.vouchers) {
+            if (Array.isArray(bv.entries)) {
+              for (const be of bv.entries) {
+                if (be.ledgerName?.trim().toLowerCase() === ledger.tallyName.trim().toLowerCase()) {
+                  allVoucherSources.push({
+                    date: bv.date,
+                    amount: Number(be.amount || 0),
+                    isDebit: Boolean(be.isDebit),
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+
+    // 3. Stored Day Book entries matching this asset ledger
+    try {
+      const dayBook = getStoredDayBook();
+      for (const d of dayBook) {
+        const dNorm = (d.debitAccount || '').trim().toLowerCase();
+        const cNorm = (d.creditAccount || '').trim().toLowerCase();
+        const lNorm = ledger.tallyName.trim().toLowerCase();
+        if (dNorm === lNorm || (d.particulars || '').toLowerCase().includes(lNorm)) {
+          allVoucherSources.push({
+            date: d.date,
+            amount: Number(d.amount || 0),
+            isDebit: true,
+          });
+        }
+      }
+    } catch {}
+
+    // 4. Stored Journal Vouchers matching this asset ledger
+    try {
+      const jvs = getStoredJournalVouchers();
+      for (const jv of jvs) {
+        for (const je of jv.entries) {
+          const lNorm = ledger.tallyName.trim().toLowerCase();
+          if (
+            (je.accountName || '').trim().toLowerCase() === lNorm ||
+            (je.particulars || '').trim().toLowerCase() === lNorm
+          ) {
+            allVoucherSources.push({
+              date: jv.date,
+              amount: Number(je.debit || je.credit || 0),
+              isDebit: Number(je.debit || 0) > 0,
+            });
+          }
+        }
+      }
+    } catch {}
+
+    // Capital additions (debit entries) & earliest authentic acquisition date
+    const debitTransactions = allVoucherSources.filter(t => t.isDebit && t.amount > 0);
+    if (debitTransactions.length > 0) {
+      // Sort chronologically to get authentic first purchase date
+      debitTransactions.sort((a, b) => a.date.localeCompare(b.date));
+      purchaseDate = debitTransactions[0].date;
+
+      const totalTransactionDebit = debitTransactions.reduce((sum, t) => sum + t.amount, 0);
+      if (purchaseCost === 0) {
+        purchaseCost = totalTransactionDebit;
+      }
+    }
+
+    // If still no date found, fallback to ledger effective/creation date or current date
+    if (!purchaseDate) {
+      purchaseDate = (ledger as any).effectiveDate || (ledger as any).date || new Date().toISOString().slice(0, 10);
     }
 
     const existingMatch = existingAssets.find(a => 
@@ -219,6 +299,7 @@ export async function syncFixedAssetsFromTallyImport({
         const assetRef = doc(firestore, 'users', branchId, 'fixed_assets', existingMatch.id);
         await setDoc(assetRef, {
           purchaseCost: purchaseCost > 0 ? purchaseCost : existingMatch.purchaseCost,
+          purchaseDate: purchaseDate || existingMatch.purchaseDate,
           category: classification.category,
           depreciationRatePercentage: classification.depreciationRate,
           depreciationMethod: classification.depreciationMethod,
@@ -244,7 +325,7 @@ export async function syncFixedAssetsFromTallyImport({
         description: `Imported from Tally Prime Ledger [${ledger.tallyParent}] • Company: ${companyName}`,
         location: 'Central Campus / Institutional Store',
         purchaseDate,
-        purchaseCost: purchaseCost > 0 ? purchaseCost : 10000,
+        purchaseCost: purchaseCost > 0 ? purchaseCost : 0,
         salvageValue: Math.round(purchaseCost * 0.05), // Standard 5% salvage value
         usefulLifeYears: classification.usefulLifeYears,
         depreciationMethod: classification.depreciationMethod,
@@ -286,5 +367,92 @@ export async function syncFixedAssetsFromTallyImport({
     updatedAssetsCount,
     createdGroupsCount: discoveredGroups.size,
     assetNames: discoveredAssetNames,
+  };
+}
+
+export interface RealTallyAssetVoucherData {
+  purchaseCost: number;
+  purchaseDate: string;
+  transactionCount: number;
+}
+
+/**
+ * Searches stored Tally batches, Day Book transactions, and Journal Vouchers
+ * for authentic purchase dates and amounts for a given asset name.
+ */
+export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAssetVoucherData | null {
+  const allVoucherSources: Array<{ date: string; amount: number; isDebit: boolean }> = [];
+  const lNorm = assetName.trim().toLowerCase();
+
+  // 1. Stored Tally Batches
+  try {
+    const storedBatches = getStoredTallyBatches();
+    for (const b of storedBatches) {
+      if (Array.isArray(b.vouchers)) {
+        for (const bv of b.vouchers) {
+          if (Array.isArray(bv.entries)) {
+            for (const be of bv.entries) {
+              const eNorm = (be.ledgerName || '').trim().toLowerCase();
+              if (eNorm === lNorm || (lNorm.length > 3 && (eNorm.includes(lNorm) || lNorm.includes(eNorm)))) {
+                allVoucherSources.push({
+                  date: bv.date,
+                  amount: Number(be.amount || 0),
+                  isDebit: Boolean(be.isDebit),
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+
+  // 2. Day Book entries
+  try {
+    const dayBook = getStoredDayBook();
+    for (const d of dayBook) {
+      const dNorm = (d.debitAccount || '').trim().toLowerCase();
+      const pNorm = (d.particulars || '').toLowerCase();
+      if (dNorm === lNorm || (lNorm.length > 3 && (dNorm.includes(lNorm) || lNorm.includes(dNorm) || pNorm.includes(lNorm)))) {
+        allVoucherSources.push({
+          date: d.date,
+          amount: Number(d.amount || 0),
+          isDebit: true,
+        });
+      }
+    }
+  } catch {}
+
+  // 3. Stored Journal Vouchers
+  try {
+    const jvs = getStoredJournalVouchers();
+    for (const jv of jvs) {
+      for (const je of jv.entries) {
+        const jNorm = (je.accountName || '').trim().toLowerCase();
+        const pNorm = (je.particulars || '').trim().toLowerCase();
+        if (jNorm === lNorm || (lNorm.length > 3 && (jNorm.includes(lNorm) || lNorm.includes(jNorm) || pNorm.includes(lNorm)))) {
+          allVoucherSources.push({
+            date: jv.date,
+            amount: Number(je.debit || je.credit || 0),
+            isDebit: Number(je.debit || 0) > 0,
+          });
+        }
+      }
+    }
+  } catch {}
+
+  const debitTransactions = allVoucherSources.filter(t => t.isDebit && t.amount > 0);
+  if (debitTransactions.length === 0) {
+    return null;
+  }
+
+  debitTransactions.sort((a, b) => a.date.localeCompare(b.date));
+  const purchaseDate = debitTransactions[0].date;
+  const purchaseCost = debitTransactions.reduce((sum, t) => sum + t.amount, 0);
+
+  return {
+    purchaseCost,
+    purchaseDate,
+    transactionCount: debitTransactions.length,
   };
 }

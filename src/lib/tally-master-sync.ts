@@ -491,13 +491,14 @@ export function proposeAssetsFromTallyLedgers(
     seen.add(nameKey);
     if (!ledger.openingBalance) issues.push('Purchase cost is missing — add an amount column to the import.');
 
+    const purchaseDate = (ledger as any).date || (ledger as any).effectiveDate || (ledger as any).purchaseDate || new Date().toISOString().slice(0, 10);
     const asset: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'> = {
       assetTag,
       name: ledger.name.trim(),
       category: ledger.category || inferAssetCategory(`${ledger.group || ''} ${ledger.name}`),
       description: ledger.group || undefined,
       location: ledger.location || defaults.location || 'Head Office',
-      purchaseDate: new Date().toISOString().slice(0, 10),
+      purchaseDate,
       purchaseCost: roundToPaise(ledger.openingBalance || 0),
       salvageValue: 0,
       usefulLifeYears: defaults.category === 'Land & Buildings' ? 0 : 10,

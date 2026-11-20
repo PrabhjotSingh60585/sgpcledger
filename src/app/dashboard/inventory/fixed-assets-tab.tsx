@@ -68,8 +68,11 @@ import {
   Receipt,
   Link,
   DollarSign,
+  RefreshCw,
 } from 'lucide-react';
-import { getStoredAccounts, getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
+import { getStoredTallyBatches } from '@/lib/tally-importer';
+import { extractRealTallyVouchersForAsset } from '@/lib/fixed-assets-sync';
 import {
   AssetRepairChallan,
   REPAIR_CHALLAN_EVENT,
@@ -525,6 +528,45 @@ export function FixedAssetsTab() {
       setIsAddDialogOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: e.message || 'Could not persist asset record.' });
+    }
+  };
+
+  const [isSyncingTally, setIsSyncingTally] = React.useState(false);
+
+  const handleSyncFromTallyTransactions = async () => {
+    setIsSyncingTally(true);
+    let updatedCount = 0;
+    try {
+      for (const asset of fixedAssets) {
+        const realData = extractRealTallyVouchersForAsset(asset.name);
+        if (realData && (realData.purchaseCost !== asset.purchaseCost || realData.purchaseDate !== asset.purchaseDate)) {
+          await updateFixedAsset(asset.id, {
+            purchaseCost: realData.purchaseCost,
+            purchaseDate: realData.purchaseDate,
+            salvageValue: Math.round(realData.purchaseCost * 0.05),
+          });
+          updatedCount++;
+        }
+      }
+      if (updatedCount > 0) {
+        toast({
+          title: 'Tally Transactions Synchronized',
+          description: `Successfully updated ${updatedCount} fixed asset(s) with authentic Tally voucher purchase dates and costs.`,
+        });
+      } else {
+        toast({
+          title: 'All Assets Up to Date',
+          description: 'No newer or unmapped Tally transaction records were found for the current asset register.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sync Failed',
+        description: err.message || 'Could not synchronize Tally transactions.',
+      });
+    } finally {
+      setIsSyncingTally(false);
     }
   };
 
@@ -988,6 +1030,19 @@ export function FixedAssetsTab() {
             >
               <Tag className="h-4 w-4 mr-1.5 text-amber-500" />
               Manage Categories & Presets
+            </Button>
+          )}
+
+          {canManageStock && (
+            <Button
+              onClick={() => void handleSyncFromTallyTransactions()}
+              disabled={isSyncingTally}
+              variant="outline"
+              className="h-10 px-4 rounded-xl border font-bold text-xs uppercase tracking-wider bg-white dark:bg-slate-900 shadow-sm hover:bg-sky-500/10 hover:text-sky-600 border-sky-500/30"
+              title="Recalculate asset costs and purchase dates directly from imported Tally vouchers and day book transactions"
+            >
+              <RefreshCw className={cn("h-4 w-4 mr-1.5 text-sky-500", isSyncingTally && "animate-spin")} />
+              {isSyncingTally ? 'Syncing…' : 'Sync Tally Vouchers'}
             </Button>
           )}
 
