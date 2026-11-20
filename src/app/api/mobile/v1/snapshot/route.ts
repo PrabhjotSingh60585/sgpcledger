@@ -86,6 +86,44 @@ export async function GET(request: NextRequest) {
           salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
         };
     const legacyTarget = legacy[module];
+    // Exam results are only available after the official publication workflow.
+    // Never expose draft, submitted, verified or merely approved marks.
+    if (audience === 'student' && module === 'results') {
+      if (linked.size === 0)
+        return reply({ success: false, error: 'Student account is not linked to a verified ERP record' }, 409);
+      const resultSnapshots = await Promise.all([...linked.keys()].map(studentId =>
+        db.collection('academic_exam_results').where('studentId', '==', studentId).limit(501).get()));
+      const resultDocs = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const snapshot of resultSnapshots) for (const doc of snapshot.docs) resultDocs.set(doc.id, doc);
+      if (resultDocs.size > 500)
+        return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+      const examIds = [...new Set([...resultDocs.values()]
+        .map(doc => doc.data().examId).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+      if (examIds.length > 500)
+        return reply({ success: false, error: 'Too many linked examinations' }, 413);
+      const exams = await Promise.all(examIds.map(id => db.collection('academic_exams').doc(id).get()));
+      const published = new Set(exams.filter(doc => doc.exists &&
+        ['published', 'locked'].includes(String(doc.data()?.publicationStatus || '').toLowerCase()))
+        .map(doc => doc.id));
+      const records = [...resultDocs.values()].filter(doc => {
+        const data = doc.data();
+        return published.has(String(data.examId || '')) &&
+          exams.some(exam => exam.id === data.examId &&
+            String(exam.data()?.branchId || '') === String(data.branchId || ''));
+      }).map(doc => {
+        const data = doc.data();
+        const safe: Record<string, string> = { id: doc.id };
+        for (const field of allowedFields) {
+          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+        }
+        return safe;
+      });
+      const payload = { success: true, uid: decoded.uid, audience, module, records,
+        mapping: 'published_exams_only', requiresAdminLink: false };
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+        return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+      return reply(payload);
+    }
     const legacyCollection = legacyTarget?.collection;
     if (legacyCollection && linked.size > 0) {
       const ids = [...linked.keys()];
