@@ -116,6 +116,9 @@ export async function GET(request: NextRequest) {
           return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
         for (const result of results) for (const doc of result.docs) {
           const item = doc.data();
+          const publication = String(item.status || '').toLowerCase();
+          if (module === 'homework' && !['published', 'closed', 'completed'].includes(publication)) continue;
+          if (module === 'learning_resources' && publication !== 'published') continue;
           if (String(item.branchId || '') !== branchId) continue;
           const matchingClass = (classId && String(item.classId || '') === classId) ||
             (className && String(item.className || '') === className);
