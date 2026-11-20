@@ -818,6 +818,49 @@ export function TallyAccountIdentityCentre({
                               ? `${matchedAcc.name}${matchedAcc.code ? ` (${matchedAcc.code})` : ''}`
                               : (m.erpAccountName || m.tallyLedgerName);
 
+                            // Calculate top probable SGPC budget head suggestions based on Tally ledger name & group
+                            const budgetHeads = erpAccounts.filter(a => a.groupSection === 'BUDGET_HEADS');
+                            const cleanLedgerWords = m.tallyLedgerName
+                              .toLowerCase()
+                              .replace(/\b(a\/c|ac|account|exp|expenses|fund|charges|ledger|dr|cr)\b/g, ' ')
+                              .replace(/[^a-z0-9]/g, ' ')
+                              .split(/\s+/)
+                              .filter(w => w.length >= 3);
+
+                            const groupWords = (m.tallyGroup || '')
+                              .toLowerCase()
+                              .replace(/\b(indirect|direct|expenses|incomes|account|primary)\b/g, ' ')
+                              .replace(/[^a-z0-9]/g, ' ')
+                              .split(/\s+/)
+                              .filter(w => w.length >= 3);
+
+                            const scoredBudgetHeads = budgetHeads.map(head => {
+                              const headLower = (head.name + ' ' + (head.code || '')).toLowerCase();
+                              let score = 0;
+                              for (const word of cleanLedgerWords) {
+                                if (headLower.includes(word)) {
+                                  score += 25;
+                                }
+                              }
+                              for (const gWord of groupWords) {
+                                if (headLower.includes(gWord)) {
+                                  score += 10;
+                                }
+                              }
+                              return { head, score };
+                            });
+
+                            const probableHeads = scoredBudgetHeads
+                              .filter(item => item.score > 0)
+                              .sort((a, b) => b.score - a.score)
+                              .slice(0, 5)
+                              .map(item => item.head);
+
+                            // Remaining budget heads that are not in top 5 suggestions
+                            const remainingBudgetHeads = budgetHeads.filter(
+                              h => !probableHeads.some(p => p.id === h.id)
+                            );
+
                             return (
                               <Select
                                 value={currentValue}
@@ -833,12 +876,26 @@ export function TallyAccountIdentityCentre({
                                     Direct 1:1 Auto-Sync: {m.tallyLedgerName}
                                   </SelectItem>
 
-                                  {/* Section 1: Approved Budget Heads */}
+                                  {/* Section 0: Top 5 Probable Suggested Heads */}
+                                  {probableHeads.length > 0 && (
+                                    <SelectGroup>
+                                      <SelectLabel className="text-[10px] font-black uppercase text-amber-700 tracking-wider bg-amber-50/80 dark:bg-amber-950/40 py-1 px-2 rounded-md my-1 flex items-center gap-1.5 border border-amber-200/60 dark:border-amber-800/60">
+                                        ✨ Probable Approved Budget Heads (Top {probableHeads.length} Matches)
+                                      </SelectLabel>
+                                      {probableHeads.map(acc => (
+                                        <SelectItem key={`sugg-${acc.id}`} value={acc.id} className="text-xs font-bold text-amber-950 dark:text-amber-100 bg-amber-50/30">
+                                          ⭐ {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  )}
+
+                                  {/* Section 1: All Approved Budget Heads (or Remaining) */}
                                   <SelectGroup>
                                     <SelectLabel className="text-[10px] font-black uppercase text-blue-700 tracking-wider bg-blue-50/70 py-1 px-2 rounded-md my-1">
-                                      📊 Approved Budget Heads
+                                      📊 {probableHeads.length > 0 ? 'Other Approved Budget Heads' : 'Approved Budget Heads'}
                                     </SelectLabel>
-                                    {erpAccounts.filter(a => a.groupSection === 'BUDGET_HEADS').map(acc => (
+                                    {(probableHeads.length > 0 ? remainingBudgetHeads : budgetHeads).map(acc => (
                                       <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
                                         {acc.name} {acc.code ? `(${acc.code})` : ''}
                                       </SelectItem>
