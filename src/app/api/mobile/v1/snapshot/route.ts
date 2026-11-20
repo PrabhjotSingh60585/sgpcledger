@@ -86,6 +86,49 @@ export async function GET(request: NextRequest) {
           salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
         };
     const legacyTarget = legacy[module];
+    // Academic timetable uses the production academic_timetables collection.
+    // A staff member may see only periods assigned to their explicitly linked
+    // employee dossier. Students require an explicit class and branch match.
+    if (module === 'timetable') {
+      if (linked.size === 0)
+        return reply({ success: false, error: 'Account is not linked to a verified ERP record' }, 409);
+      const timetableQueries: Promise<FirebaseFirestore.QuerySnapshot>[] = [];
+      if (audience === 'staff') {
+        for (const employeeId of linked.keys()) {
+          timetableQueries.push(db.collection('academic_timetables')
+            .where('teacherId', '==', employeeId).limit(501).get());
+        }
+      } else {
+        for (const doc of linked.values()) {
+          const student = doc.data();
+          const classId = typeof student.classId === 'string' ? student.classId.trim() : '';
+          const branchId = typeof student.branchId === 'string' ? student.branchId.trim() : '';
+          if (!classId || !branchId) continue;
+          timetableQueries.push(db.collection('academic_timetables')
+            .where('classId', '==', classId).where('branchId', '==', branchId).limit(501).get());
+        }
+      }
+      if (timetableQueries.length === 0)
+        return reply({ success: false, error: 'Verified timetable mapping requires class and branch IDs' }, 409);
+      const timetableResults = await Promise.all(timetableQueries);
+      const recordsById = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const result of timetableResults) for (const doc of result.docs) recordsById.set(doc.id, doc);
+      if (recordsById.size > 500)
+        return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+      const records = [...recordsById.values()].map(doc => {
+        const data = doc.data();
+        const safe: Record<string, string> = { id: doc.id };
+        for (const field of allowedFields) {
+          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+        }
+        return safe;
+      });
+      const payload = { success: true, uid: decoded.uid, audience, module, records,
+        mapping: 'verified_erp_timetable', requiresAdminLink: false };
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+        return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+      return reply(payload);
+    }
     // Exam results are only available after the official publication workflow.
     // Never expose draft, submitted, verified or merely approved marks.
     if (audience === 'student' && module === 'results') {
