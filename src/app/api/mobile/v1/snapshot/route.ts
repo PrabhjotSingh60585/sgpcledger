@@ -71,17 +71,25 @@ export async function GET(request: NextRequest) {
     if (linked.size > 10)
       return reply({ success: false, error: 'Ambiguous account mapping; contact administrator' }, 409);
 
-    // Existing academics/workflow uses these real collection names. A linked
-    // studentId is required on every returned record; class-wide assignment
-    // publication needs a separate audited authorization implementation.
-    const legacy: Record<string, string> = audience === 'student'
-      ? { homework: 'academic_assignments', learning_resources: 'academic_chapter_materials' }
-      : {};
-    const legacyCollection = legacy[module];
+    // These legacy collection names were checked against the ERP data context.
+    // The mapping uses an explicit Firebase UID link to an ERP dossier ID;
+    // class-wide publication and financial details require separate audited APIs.
+    const legacy: Record<string, { collection: string; foreignKey: string }> = audience === 'student'
+      ? {
+          homework: { collection: 'academic_assignments', foreignKey: 'studentId' },
+          learning_resources: { collection: 'academic_chapter_materials', foreignKey: 'studentId' },
+          fee_statement: { collection: 'student_receipts', foreignKey: 'studentId' },
+        }
+      : {
+          leave_requests: { collection: 'leave_requests', foreignKey: 'employeeId' },
+          salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
+        };
+    const legacyTarget = legacy[module];
+    const legacyCollection = legacyTarget?.collection;
     if (legacyCollection && linked.size > 0) {
       const ids = [...linked.keys()];
-      const results = await Promise.all(ids.map(studentId =>
-        db.collection(legacyCollection).where('studentId', '==', studentId).limit(501).get()));
+      const results = await Promise.all(ids.map(identityId =>
+        db.collection(legacyCollection).where(legacyTarget.foreignKey, '==', identityId).limit(501).get()));
       const documents = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
       for (const result of results) for (const doc of result.docs) documents.set(doc.id, doc);
       if (documents.size > 500)
@@ -95,13 +103,13 @@ export async function GET(request: NextRequest) {
         return safe;
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
-        mapping: 'explicit_student_uid_link', requiresAdminLink: false };
+        mapping: 'explicit_uid_link', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
       return reply(payload);
     }
     if (legacyCollection && linked.size === 0)
-      return reply({ success: false, error: 'Student account is not linked to a verified ERP record' }, 409);
+      return reply({ success: false, error: 'Account is not linked to a verified ERP record' }, 409);
 
     // No fallback to branch-wide queries or unverified identity matching.
     const snapshot = await db.collection(collection).where('ownerUid', '==', decoded.uid).limit(501).get();
