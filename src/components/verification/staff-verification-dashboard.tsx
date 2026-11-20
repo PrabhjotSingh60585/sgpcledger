@@ -104,6 +104,13 @@ export function StaffVerificationDashboard() {
   const [adminPin, setAdminPin] = React.useState<string>('');
   const [isUnlocking, setIsUnlocking] = React.useState<boolean>(false);
 
+  // Filter state must be initialized before activeBranchId reads selectedBranchId.
+  const [selectedBranchId, setSelectedBranchId] = React.useState<string>('all');
+  const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [searchQuery, setSearchQuery] = React.useState<string>('');
+  const [dateFrom, setDateFrom] = React.useState<string>('');
+  const [dateTo, setDateTo] = React.useState<string>('');
+
   React.useEffect(() => {
     setIsDeskLocked(localStorage.getItem(STAFF_LOCK_KEY) === 'true');
   }, []);
@@ -177,13 +184,6 @@ export function StaffVerificationDashboard() {
     currentUserProfile?.role === 'hr' ||
     currentUserProfile?.role === 'payroll_officer' ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-
-  // Filter State
-  const [selectedBranchId, setSelectedBranchId] = React.useState<string>('all');
-  const [statusFilter, setStatusFilter] = React.useState<string>('all');
-  const [searchQuery, setSearchQuery] = React.useState<string>('');
-  const [dateFrom, setDateFrom] = React.useState<string>('');
-  const [dateTo, setDateTo] = React.useState<string>('');
 
   // Dialog States
   const [assigningStaffIdEmp, setAssigningStaffIdEmp] = React.useState<Employee | null>(null);
