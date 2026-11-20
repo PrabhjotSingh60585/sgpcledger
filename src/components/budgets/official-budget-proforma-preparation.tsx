@@ -503,19 +503,21 @@ export function OfficialBudgetProformaPreparation({
               </div>
 
               <div className="rounded-2xl border border-slate-200 overflow-x-auto min-w-0">
-                <Table className="min-w-[950px] text-xs">
+                <Table className="min-w-max text-xs border-separate border-spacing-0">
                   <TableHeader className="bg-slate-100/80">
                     <TableRow>
                       <TableHead className="w-16 font-black">Code</TableHead>
-                      <TableHead className="w-64 font-black">Budget Head &amp; Subhead</TableHead>
-                      <TableHead className="w-28 font-black">Category</TableHead>
-                      <TableHead className="w-36 text-right font-black">Previous Approved</TableHead>
-                      <TableHead className="w-40 text-right font-black">
+                      <TableHead className="w-[155px] min-w-[155px] max-w-[155px] font-black truncate">
+                        <span className="truncate">Budget Head</span>
+                      </TableHead>
+                      <TableHead className="w-24 font-black">Category</TableHead>
+                      <TableHead className="w-[150px] min-w-[150px] text-right font-black whitespace-nowrap">Previous Approved</TableHead>
+                      <TableHead className="w-[150px] min-w-[150px] text-right font-black whitespace-nowrap">
                         <span>Previous Actual</span>
                         <Badge className="ml-1 bg-indigo-100 text-indigo-800 text-[8px] font-black uppercase">Finance</Badge>
                       </TableHead>
-                      <TableHead className="w-40 text-right font-black text-brand-900 bg-brand-50/50">Current Proposed *</TableHead>
-                      <TableHead className="w-60 font-black">Justification &amp; Remarks</TableHead>
+                      <TableHead className="w-[160px] min-w-[160px] text-right font-black text-brand-900 bg-brand-50/50 whitespace-nowrap">Current Proposed *</TableHead>
+                      <TableHead className="min-w-[180px] font-black">Justification &amp; Remarks</TableHead>
                       {!isReadOnly && <TableHead className="w-12 font-black text-center">Action</TableHead>}
                     </TableRow>
                   </TableHeader>
@@ -529,10 +531,10 @@ export function OfficialBudgetProformaPreparation({
                       return (
                         <TableRow key={h.headId} className="hover:bg-slate-50/70">
                           <TableCell className="font-mono text-slate-500 font-bold">{h.headCode}</TableCell>
-                          <TableCell>
-                            <div className="font-bold text-slate-900">{h.englishName}</div>
-                            {h.punjabiName && <div className="text-[10px] text-slate-500">{h.punjabiName}</div>}
-                            {h.subCategory && <div className="text-[9px] text-brand-700 font-medium mt-0.5">{h.subCategory}</div>}
+                          <TableCell className="w-[155px] min-w-[155px] max-w-[155px] p-2 truncate">
+                            <div className="font-bold text-slate-900 truncate" title={h.englishName}>{h.englishName}</div>
+                            {h.punjabiName && <div className="text-[10px] text-slate-500 truncate" title={h.punjabiName}>{h.punjabiName}</div>}
+                            {h.subCategory && <div className="text-[9px] text-brand-700 font-medium mt-0.5 truncate" title={h.subCategory}>{h.subCategory}</div>}
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -548,37 +550,37 @@ export function OfficialBudgetProformaPreparation({
                               {h.category}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-mono font-medium text-slate-600">
+                          <TableCell className="w-[150px] min-w-[150px] text-right font-mono font-medium text-slate-600 whitespace-nowrap tabular-nums px-2">
                             {inr(prevApproved)}
                           </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-indigo-700 bg-indigo-50/20">
+                          <TableCell className="w-[150px] min-w-[150px] text-right font-mono font-bold text-indigo-700 bg-indigo-50/20 whitespace-nowrap tabular-nums px-2">
                             {isActualsUnlocked ? (
                               <Input
                                 type="number"
                                 value={prevActual}
                                 onChange={e => handleHeadChange(h.headId, 'actualOpening', e.target.value)}
-                                className="h-7 text-xs text-right font-mono font-bold"
+                                className="h-7 text-xs text-right font-mono font-bold w-full"
                               />
                             ) : (
                               <span>{inr(prevActual)}</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right bg-brand-50/40">
+                          <TableCell className="w-[160px] min-w-[160px] text-right bg-brand-50/40 whitespace-nowrap px-2">
                             <Input
                               type="number"
                               disabled={isReadOnly}
                               value={currentProposed}
                               onChange={e => handleHeadChange(h.headId, 'proposedAmount', e.target.value)}
-                              className="h-7 text-xs text-right font-mono font-black border-brand-300 text-brand-950 focus:border-brand-500"
+                              className="h-7 text-xs text-right font-mono font-black border-brand-300 text-brand-950 focus:border-brand-500 w-full"
                             />
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="min-w-[180px]">
                             <Input
                               disabled={isReadOnly}
                               value={h.notes || ''}
                               onChange={e => handleHeadChange(h.headId, 'notes', e.target.value)}
                               placeholder="Operational rationale..."
-                              className="h-7 text-xs"
+                              className="h-7 text-xs w-full"
                             />
                           </TableCell>
                           {!isReadOnly && (

@@ -364,59 +364,59 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
           {/* Unified Report Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-[11px] border-collapse border border-slate-400">
+            <table className="w-full text-[11px] border-collapse border border-slate-400 min-w-max border-separate border-spacing-0">
               <thead>
                 <tr className="bg-slate-200 text-slate-900 border-b border-slate-400">
                   <th className="border border-slate-400 p-2 text-center w-12">
                     {langMode === 'pa' ? 'ਲੜੀ' : langMode === 'bilingual' ? 'ਲੜੀ (S.No)' : 'S.No'}
                   </th>
-                  <th className="border border-slate-400 p-2 text-left min-w-[220px]">
+                  <th className="border border-slate-400 p-2 text-left w-[155px] min-w-[155px] max-w-[155px] truncate">
                     {langMode === 'pa'
                       ? 'ਨਾਮ ਖਾਤਾ'
                       : langMode === 'bilingual'
-                      ? 'ਨਾਮ ਖਾਤਾ (Account Head)'
+                      ? 'ਨਾਮ ਖਾਤਾ (Head)'
                       : 'Account Head'}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {historicalHeaders[0]}
                     <span className="block text-[9px] font-normal text-slate-600">
                       {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {historicalHeaders[1]}
                     <span className="block text-[9px] font-normal text-slate-600">
                       {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {historicalHeaders[2]}
                     <span className="block text-[9px] font-normal text-slate-600">
                       {reportLabel('ਅਸਲ', 'Actual')}
                     </span>
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {reportLabel('ਤਿਮਾਹੀ ੧', 'Q1')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {reportLabel('ਤਿਮਾਹੀ ੨', 'Q2')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {reportLabel('ਤਿਮਾਹੀ ੩', 'Q3')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/60">
+                  <th className="border border-slate-400 p-2 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/60">
                     {reportLabel('੯ ਮਹੀਨੇ ਜੋੜ', 'Q1+Q2+Q3')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-20">
+                  <th className="border border-slate-400 p-2 text-right w-[140px] min-w-[140px] whitespace-nowrap">
                     {reportLabel('ਤਿਮਾਹੀ ੪', 'Q4')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/80">
+                  <th className="border border-slate-400 p-2 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/80">
                     {reportLabel('ਸਾਲਾਨਾ ਕੁੱਲ', `${budget.financialYear} Total`)}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-amber-100/50">
+                  <th className="border border-slate-400 p-2 text-right w-[150px] min-w-[150px] whitespace-nowrap font-bold bg-amber-100/50">
                     {reportLabel('ਪ੍ਰਵਾਨਿਤ ਬਜਟ', 'Approved Budget')}
                   </th>
-                  <th className="border border-slate-400 p-2 text-right w-24">
+                  <th className="border border-slate-400 p-2 text-right w-[150px] min-w-[150px] whitespace-nowrap">
                     {reportLabel('ਅਗਲੇ ਸਾਲ ਮੰਗ', 'Demand Next Year')}
                   </th>
                 </tr>
@@ -439,43 +439,43 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-center font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5">
+                      <td className="border-r border-slate-300 p-1.5 w-[155px] min-w-[155px] max-w-[155px] truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
-                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">
+                  <td className="border-r border-slate-400 p-2 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : langMode === 'bilingual' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : 'TOTAL INCOME'}>
                     {langMode === 'pa'
                       ? 'ਆਮਦਨ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)'
                       : 'TOTAL INCOME'}
                   </td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(incomeSum.q1q2q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q4)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(incomeSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(incomeSum.approved)}</td>
-                  <td className="p-2 text-right font-mono font-bold">{fmt(incomeSum.demand)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(incomeSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(incomeSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-amber-100/60 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(incomeSum.approved)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(incomeSum.demand)}</td>
                 </tr>
 
                 {/* 2. P/L SUPPORT SECTION */}
@@ -495,66 +495,66 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-center font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5">
+                      <td className="border-r border-slate-300 p-1.5 w-[155px] min-w-[155px] max-w-[155px] truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
-                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">
+                  <td className="border-r border-slate-400 p-2 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L)' : 'TOTAL FINANCIAL SUPPORT (P/L)'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L)'
                       : 'TOTAL FINANCIAL SUPPORT (P/L)'}
                   </td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(plSum.q1q2q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q4)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(plSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(plSum.approved)}</td>
-                  <td className="p-2 text-right font-mono font-bold">{fmt(plSum.demand)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(plSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(plSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-amber-100/60 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(plSum.approved)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(plSum.demand)}</td>
                 </tr>
 
                 {/* Combined Income + Support */}
                 <tr className="bg-emerald-100/60 font-bold border-y-2 border-slate-500">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black text-emerald-950">
+                  <td className="border-r border-slate-400 p-2 font-black text-emerald-950 w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : langMode === 'bilingual' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL (INCOME + SUPPORT)' : 'TOTAL (INCOME + SUPPORT)'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL (INCOME + SUPPORT)'
                       : 'TOTAL (INCOME + SUPPORT)'}
                   </td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/60">{fmt(totalIncomeAndPl.q1q2q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/80">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(totalIncomeAndPl.approved)}</td>
-                  <td className="p-2 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-emerald-200/60 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-emerald-200/80 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-amber-100/60 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
 
                 {/* 3. EXPENSE SECTION */}
@@ -574,89 +574,89 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-center font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5">
+                      <td className="border-r border-slate-300 p-1.5 w-[155px] min-w-[155px] max-w-[155px] truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
-                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">
+                  <td className="border-r border-slate-400 p-2 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)' : 'TOTAL EXPENDITURE'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)'
                       : 'TOTAL EXPENDITURE'}
                   </td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q1)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q2)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(expenseSum.q1q2q3)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q4)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(expenseSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(expenseSum.approved)}</td>
-                  <td className="p-2 text-right font-mono font-bold">{fmt(expenseSum.demand)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(expenseSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-slate-300/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(expenseSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono tabular-nums font-black bg-amber-100/60 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(expenseSum.approved)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(expenseSum.demand)}</td>
                 </tr>
 
                 {/* Surplus Row */}
                 <tr className="bg-amber-50 font-bold border-b border-slate-300">
                   <td className="border-r border-slate-300 p-2 text-center"></td>
-                  <td className="border-r border-slate-300 p-2 text-amber-900 font-bold">
+                  <td className="border-r border-slate-300 p-2 text-amber-900 font-bold w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਬੱਚਤ (ਕੁੱਲ ਬੱਚਤ)' : langMode === 'bilingual' ? 'ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)' : 'SURPLUS / NET SAVINGS'}>
                     {langMode === 'pa'
                       ? 'ਬੱਚਤ (ਕੁੱਲ ਬੱਚਤ)'
                       : langMode === 'bilingual'
                       ? 'ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)'
                       : 'SURPLUS / NET SAVINGS'}
                   </td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y1)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y2)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y3)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q1)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q2)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q3)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.q1q2q3)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q4)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.fyTotal)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold bg-amber-100/40">{fmt(surplus.approved)}</td>
-                  <td className="p-2 text-right font-mono">{fmt(surplus.demand)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y1)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y2)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q1)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q2)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums font-bold w-[155px] min-w-[155px] whitespace-nowrap">{fmt(surplus.q1q2q3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q4)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums font-bold w-[155px] min-w-[155px] whitespace-nowrap">{fmt(surplus.fyTotal)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono tabular-nums font-bold bg-amber-100/40 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(surplus.approved)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(surplus.demand)}</td>
                 </tr>
 
                 {/* Grand Total Balanced Row */}
                 <tr className="bg-slate-300/90 font-black border-t-2 border-slate-500">
                   <td className="border-r border-slate-400 p-2.5 text-center"></td>
-                  <td className="border-r border-slate-400 p-2.5 font-black text-slate-950">
+                  <td className="border-r border-slate-400 p-2.5 font-black text-slate-950 w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)' : 'GRAND TOTAL BALANCED'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)'
                       : 'GRAND TOTAL BALANCED'}
                   </td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q1)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q2)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q3)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.q1q2q3)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black bg-amber-200/60">{fmt(totalIncomeAndPl.approved)}</td>
-                  <td className="p-2.5 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums font-black bg-slate-400/60 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums font-black bg-slate-400/80 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono tabular-nums font-black bg-amber-200/70 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="p-2.5 text-right font-mono tabular-nums font-black w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
               </tbody>
             </table>

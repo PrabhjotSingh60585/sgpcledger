@@ -146,25 +146,27 @@ export function BudgetActualsTracker({ budget }: BudgetActualsTrackerProps) {
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-x-auto shadow-sm">
-          <Table className="text-xs">
+          <Table className="text-xs min-w-max border-separate border-spacing-0">
             <TableHeader className="bg-slate-50 dark:bg-slate-900">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
                 <TableHead className="w-12 text-center font-bold">S.No</TableHead>
-                <TableHead className="min-w-[180px] font-bold">Budget Head (ਨਾਮ ਖਾਤਾ)</TableHead>
-                <TableHead className="w-28 text-right font-bold text-sky-800 dark:text-sky-300 bg-sky-50/40">Approved Budget</TableHead>
-                <TableHead className="w-24 text-right font-medium text-muted-foreground">Opening Actual</TableHead>
-                <TableHead className="w-24 text-right font-medium">Q1 Actual</TableHead>
-                <TableHead className="w-24 text-right font-medium">Q2 Actual</TableHead>
-                <TableHead className="w-24 text-right font-medium">Q3 Actual</TableHead>
-                <TableHead className="w-24 text-right font-medium">Q4 Actual</TableHead>
-                <TableHead className="w-28 text-right font-black text-indigo-900 dark:text-indigo-300 bg-indigo-50/50">
+                <TableHead className="w-[150px] min-w-[150px] max-w-[150px] font-bold">
+                  <span className="truncate">Head (ਖਾਤਾ)</span>
+                </TableHead>
+                <TableHead className="w-[150px] min-w-[150px] whitespace-nowrap text-right font-bold text-sky-800 dark:text-sky-300 bg-sky-50/40">Approved Budget</TableHead>
+                <TableHead className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-medium text-muted-foreground">Opening Actual</TableHead>
+                <TableHead className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-medium">Q1 Actual</TableHead>
+                <TableHead className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-medium">Q2 Actual</TableHead>
+                <TableHead className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-medium">Q3 Actual</TableHead>
+                <TableHead className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-medium">Q4 Actual</TableHead>
+                <TableHead className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-black text-indigo-900 dark:text-indigo-300 bg-indigo-50/50">
                   Current Actual
                 </TableHead>
-                <TableHead className="w-28 text-right font-bold text-emerald-800 dark:text-emerald-300">
+                <TableHead className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-bold text-emerald-800 dark:text-emerald-300">
                   Remaining Budget
                 </TableHead>
-                <TableHead className="w-24 text-right font-bold">Variance</TableHead>
-                <TableHead className="w-32 text-center font-bold">Utilisation %</TableHead>
+                <TableHead className="w-[140px] min-w-[140px] whitespace-nowrap text-right font-bold">Variance</TableHead>
+                <TableHead className="w-[130px] min-w-[130px] whitespace-nowrap text-center font-bold">Utilisation %</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -174,45 +176,45 @@ export function BudgetActualsTracker({ budget }: BudgetActualsTrackerProps) {
                 return (
                   <TableRow key={r.headId} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/60 divide-x divide-slate-100 dark:divide-slate-800">
                     <TableCell className="text-center font-mono text-muted-foreground">{r.sortOrder}</TableCell>
-                    <TableCell className="font-medium">
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{r.punjabiName}</span>
-                        <span className="text-[10px] text-muted-foreground">{r.englishName}</span>
+                    <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-medium p-1.5">
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 truncate text-xs" title={r.punjabiName}>{r.punjabiName}</span>
+                        <span className="text-[10px] text-muted-foreground truncate" title={r.englishName}>{r.englishName}</span>
                       </div>
                     </TableCell>
 
-                    <TableCell className="text-right font-mono font-bold text-sky-900 dark:text-sky-300 bg-sky-50/20">
+                    <TableCell className="w-[150px] min-w-[150px] whitespace-nowrap text-right font-mono font-bold text-sky-900 dark:text-sky-300 bg-sky-50/20 px-2 py-1">
                       ₹{r.approved ? r.approved.toLocaleString('en-IN') : '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-muted-foreground">
+                    <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono text-muted-foreground px-2 py-1">
                       {r.opening ? r.opening.toLocaleString('en-IN') : '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono px-2 py-1">
                       {r.q1 ? r.q1.toLocaleString('en-IN') : '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono px-2 py-1">
                       {r.q2 ? r.q2.toLocaleString('en-IN') : '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono px-2 py-1">
                       {r.q3 ? r.q3.toLocaleString('en-IN') : '-'}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono px-2 py-1">
                       {r.q4 ? r.q4.toLocaleString('en-IN') : '-'}
                     </TableCell>
 
-                    <TableCell className="text-right font-mono font-black text-indigo-900 dark:text-indigo-300 bg-indigo-50/30">
+                    <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono font-black text-indigo-900 dark:text-indigo-300 bg-indigo-50/30 px-2 py-1">
                       ₹{r.currentActual.toLocaleString('en-IN')}
                     </TableCell>
 
-                    <TableCell className={`text-right font-mono font-bold ${r.remaining >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    <TableCell className={`w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono font-bold px-2 py-1 ${r.remaining >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       {r.remaining >= 0 ? `₹${r.remaining.toLocaleString('en-IN')}` : `-₹${Math.abs(r.remaining).toLocaleString('en-IN')}`}
                     </TableCell>
 
-                    <TableCell className={`text-right font-mono font-semibold ${r.variance >= 0 ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'}`}>
+                    <TableCell className={`w-[140px] min-w-[140px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1 ${r.variance >= 0 ? 'text-slate-700 dark:text-slate-300' : 'text-rose-600'}`}>
                       ₹{r.variance.toLocaleString('en-IN')}
                     </TableCell>
 
-                    <TableCell className="text-center px-3">
+                    <TableCell className="w-[130px] min-w-[130px] whitespace-nowrap text-center px-3 py-1">
                       <div className="flex flex-col items-center gap-1">
                         <div className="flex items-center justify-between w-full text-[10px] font-mono">
                           <span className={r.isOverrun ? 'text-rose-600 font-bold' : r.isWarning ? 'text-amber-600 font-bold' : 'text-slate-600'}>
@@ -232,27 +234,27 @@ export function BudgetActualsTracker({ budget }: BudgetActualsTrackerProps) {
               {/* Subtotal Summary Row */}
               <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
                 <TableCell></TableCell>
-                <TableCell className="font-black text-slate-900 dark:text-slate-100">
+                <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-black text-slate-900 dark:text-slate-100 px-2 truncate" title={category === 'income' ? 'ਕੁੱਲ ਆਮਦਨ ਜੋੜ' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'}>
                   {category === 'income' ? 'ਕੁੱਲ ਆਮਦਨ ਜੋੜ' : category === 'pl_support' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ' : 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'}
                 </TableCell>
-                <TableCell className="text-right font-mono font-black text-sky-900 dark:text-sky-300 bg-sky-100/40">
+                <TableCell className="w-[150px] min-w-[150px] whitespace-nowrap text-right font-mono font-black text-sky-900 dark:text-sky-300 bg-sky-100/40 px-2 py-1">
                   ₹{summary.approved.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold">{summary.opening ? summary.opening.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{summary.q1 ? summary.q1.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{summary.q2 ? summary.q2.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{summary.q3 ? summary.q3.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-semibold">{summary.q4 ? summary.q4.toLocaleString('en-IN') : '-'}</TableCell>
-                <TableCell className="text-right font-mono font-black text-indigo-900 dark:text-indigo-300 bg-indigo-100/40">
+                <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1">{summary.opening ? summary.opening.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1">{summary.q1 ? summary.q1.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1">{summary.q2 ? summary.q2.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1">{summary.q3 ? summary.q3.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="w-[135px] min-w-[135px] whitespace-nowrap text-right font-mono font-semibold px-2 py-1">{summary.q4 ? summary.q4.toLocaleString('en-IN') : '-'}</TableCell>
+                <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono font-black text-indigo-900 dark:text-indigo-300 bg-indigo-100/40 px-2 py-1">
                   ₹{summary.actual.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className={`text-right font-mono font-black ${summary.remaining >= 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-600'}`}>
+                <TableCell className={`w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono font-black px-2 py-1 ${summary.remaining >= 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-600'}`}>
                   ₹{summary.remaining.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono font-bold">
+                <TableCell className="w-[140px] min-w-[140px] whitespace-nowrap text-right font-mono font-bold px-2 py-1">
                   ₹{(summary.approved - summary.actual).toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-center font-mono font-black text-brand-900 dark:text-brand-200">
+                <TableCell className="w-[130px] min-w-[130px] whitespace-nowrap text-center font-mono font-black text-brand-900 dark:text-brand-200 px-2 py-1">
                   {summary.utilisation}%
                 </TableCell>
               </TableRow>

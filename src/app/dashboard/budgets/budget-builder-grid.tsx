@@ -525,9 +525,9 @@ export function BudgetBuilderGrid({
             <TableHeader className="bg-slate-50 dark:bg-slate-900">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
                 <TableHead className="w-12 text-center font-bold">S.No</TableHead>
-                <TableHead className="w-[190px] min-w-[190px] max-w-[190px] font-bold">
+                <TableHead className="w-[150px] min-w-[150px] max-w-[150px] font-bold">
                   <div className="flex items-center justify-between gap-1">
-                    <span>Budget Head (ਨਾਮ ਖਾਤਾ)</span>
+                    <span className="truncate">Head (ਖਾਤਾ)</span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -592,7 +592,7 @@ export function BudgetBuilderGrid({
                   ['Q2 (Jul–Sep)', 'q2'],
                   ['Q3 (Oct–Dec)', 'q3'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="min-w-[132px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -609,10 +609,10 @@ export function BudgetBuilderGrid({
                     )}
                   </TableHead>
                 ))}
-                <TableHead className="min-w-[150px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
+                <TableHead className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
                   Q1+Q2+Q3 (Auto)
                 </TableHead>
-                <TableHead className="min-w-[132px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
+                <TableHead className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
                   Q4 (Jan–Mar)
                   {canManageLocks && !isReadOnly && (
                     <Button
@@ -628,7 +628,7 @@ export function BudgetBuilderGrid({
                     </Button>
                   )}
                 </TableHead>
-                <TableHead className="min-w-[150px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
+                <TableHead className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
                   FY Total (Auto)
                 </TableHead>
                 {([
@@ -636,7 +636,7 @@ export function BudgetBuilderGrid({
                   ['Approved Budget', 'approvedAmount'],
                   ['Demand', 'demandNextYear'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="min-w-[132px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -674,20 +674,20 @@ export function BudgetBuilderGrid({
                     <TableCell className="text-center font-mono font-medium text-muted-foreground">{h.sortOrder}</TableCell>
                     
                     {/* Budget Head Cell with 5 Modular Boxes (Hide / Delete / Language View) */}
-                    <TableCell className="w-[190px] min-w-[190px] max-w-[190px] font-medium p-2">
+                    <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-medium p-1.5">
                       <div className="flex w-full min-w-0 flex-col gap-1">
                         
                         {/* Box 1: Punjabi Name */}
                         {visibleBoxes.punjabiName && (
-                          <div className="group/box relative flex items-center">
+                          <div className="group/box relative flex items-center min-w-0">
                             {isReadOnly || rowLocked || isColumnLocked('punjabiName') ? (
-                              <span className="font-semibold text-slate-900 dark:text-slate-100 flex-1">{h.punjabiName}</span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100 flex-1 truncate text-xs" title={h.punjabiName}>{h.punjabiName}</span>
                             ) : (
                               <Input
                                 aria-label={`Punjabi budget head ${h.headCode}`}
                                 value={h.punjabiName || ''}
                                 onChange={e => handleCellChange(h.headId, 'punjabiName', e.target.value)}
-                                className="h-7 text-xs font-semibold px-1.5 pr-6 w-full"
+                                className="h-7 text-xs font-semibold px-1.5 pr-5 w-full"
                                 placeholder={BUDGET_HEAD_BOX_LABELS.punjabiName.placeholder}
                               />
                             )}
@@ -696,7 +696,7 @@ export function BudgetBuilderGrid({
                                 type="button"
                                 onClick={() => handleHideBox('punjabiName', 'ਪੰਜਾਬੀ ਨਾਮ')}
                                 title="Hide Punjabi box (ਪੰਜਾਬੀ ਖਾਨਾ ਲੁਕਾਓ)"
-                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -706,15 +706,15 @@ export function BudgetBuilderGrid({
 
                         {/* Box 2: English Name */}
                         {visibleBoxes.englishName && (
-                          <div className="group/box relative flex items-center">
+                          <div className="group/box relative flex items-center min-w-0">
                             {isReadOnly || rowLocked || isColumnLocked('englishName') ? (
-                              <span className="text-[10px] text-muted-foreground flex-1">{h.englishName}</span>
+                              <span className="text-[10px] text-muted-foreground flex-1 truncate" title={h.englishName}>{h.englishName}</span>
                             ) : (
                               <Input
                                 aria-label={`English budget head ${h.headCode}`}
                                 value={h.englishName || ''}
                                 onChange={e => handleCellChange(h.headId, 'englishName', e.target.value)}
-                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                                className="h-7 text-[10px] px-1.5 pr-5 w-full"
                                 placeholder={BUDGET_HEAD_BOX_LABELS.englishName.placeholder}
                               />
                             )}
@@ -723,7 +723,7 @@ export function BudgetBuilderGrid({
                                 type="button"
                                 onClick={() => handleHideBox('englishName', 'English Name')}
                                 title="Hide English box (ਅੰਗਰੇਜ਼ੀ ਖਾਨਾ ਲੁਕਾਓ)"
-                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -733,15 +733,15 @@ export function BudgetBuilderGrid({
 
                         {/* Box 3: Head Code */}
                         {visibleBoxes.headCode && (
-                          <div className="group/box relative flex items-center">
+                          <div className="group/box relative flex items-center min-w-0">
                             {isReadOnly || rowLocked || isColumnLocked('headCode') ? (
-                              <span className="text-[10px] font-mono text-muted-foreground flex-1">Code: {h.headCode}</span>
+                              <span className="text-[10px] font-mono text-muted-foreground flex-1 truncate">Code: {h.headCode}</span>
                             ) : (
                               <Input
                                 aria-label={`Budget head code ${h.headCode}`}
                                 value={h.headCode || ''}
                                 onChange={e => handleCellChange(h.headId, 'headCode', e.target.value)}
-                                className="h-7 text-[10px] font-mono px-1.5 pr-6 w-full"
+                                className="h-7 text-[10px] font-mono px-1.5 pr-5 w-full"
                                 placeholder={BUDGET_HEAD_BOX_LABELS.headCode.placeholder}
                               />
                             )}
@@ -750,7 +750,7 @@ export function BudgetBuilderGrid({
                                 type="button"
                                 onClick={() => handleHideBox('headCode', 'Head Code')}
                                 title="Hide Head Code box (ਕੋਡ ਖਾਨਾ ਲੁਕਾਓ)"
-                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -760,16 +760,16 @@ export function BudgetBuilderGrid({
 
                         {/* Box 4: Subcategory */}
                         {visibleBoxes.subCategory && (
-                          <div className="group/box relative flex items-center">
+                          <div className="group/box relative flex items-center min-w-0">
                             {isReadOnly || rowLocked || isColumnLocked('subCategory') ? (
-                              <span className="text-[10px] text-muted-foreground flex-1">Category: {h.subCategory || '—'}</span>
+                              <span className="text-[10px] text-muted-foreground flex-1 truncate" title={h.subCategory || '—'}>Cat: {h.subCategory || '—'}</span>
                             ) : (
                               <Input
                                 aria-label={`Subcategory for ${h.headCode}`}
                                 value={h.subCategory || ''}
                                 onChange={e => handleCellChange(h.headId, 'subCategory', e.target.value)}
                                 placeholder={BUDGET_HEAD_BOX_LABELS.subCategory.placeholder}
-                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                                className="h-7 text-[10px] px-1.5 pr-5 w-full"
                               />
                             )}
                             {!isReadOnly && !rowLocked && (
@@ -777,7 +777,7 @@ export function BudgetBuilderGrid({
                                 type="button"
                                 onClick={() => handleHideBox('subCategory', 'Category')}
                                 title="Hide Category box (ਕੈਟਾਗਰੀ ਖਾਨਾ ਲੁਕਾਓ)"
-                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -787,16 +787,16 @@ export function BudgetBuilderGrid({
 
                         {/* Box 5: Notes */}
                         {visibleBoxes.notes && (
-                          <div className="group/box relative flex items-center">
+                          <div className="group/box relative flex items-center min-w-0">
                             {isReadOnly || rowLocked || isColumnLocked('notes') ? (
-                              h.notes ? <span className="text-[10px] text-muted-foreground flex-1">Notes: {h.notes}</span> : null
+                              h.notes ? <span className="text-[10px] text-muted-foreground flex-1 truncate" title={h.notes}>Note: {h.notes}</span> : null
                             ) : (
                               <Input
                                 aria-label={`Notes for ${h.headCode}`}
                                 value={h.notes || ''}
                                 onChange={e => handleCellChange(h.headId, 'notes', e.target.value)}
                                 placeholder={BUDGET_HEAD_BOX_LABELS.notes.placeholder}
-                                className="h-7 text-[10px] px-1.5 pr-6 w-full"
+                                className="h-7 text-[10px] px-1.5 pr-5 w-full"
                               />
                             )}
                             {!isReadOnly && !rowLocked && (
@@ -804,7 +804,7 @@ export function BudgetBuilderGrid({
                                 type="button"
                                 onClick={() => handleHideBox('notes', 'Notes')}
                                 title="Hide Notes box (ਟਿੱਪਣੀ ਖਾਨਾ ਲੁਕਾਓ)"
-                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
+                                className="opacity-0 group-hover/box:opacity-100 transition-opacity absolute right-1 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -818,11 +818,11 @@ export function BudgetBuilderGrid({
                             <button
                               type="button"
                               onClick={handleRestoreAllBoxes}
-                              className="text-[9px] text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5 font-medium"
+                              className="text-[9px] text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5 font-medium truncate"
                               title={`Click to show ${hiddenBoxKeys.map(k => BUDGET_HEAD_BOX_LABELS[k].en).join(', ')}`}
                             >
-                              <RotateCcw className="w-2.5 h-2.5" />
-                              <span>Show {hiddenBoxKeys.length} hidden box{hiddenBoxKeys.length > 1 ? 'es' : ''}</span>
+                              <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                              <span className="truncate">Restore ({hiddenBoxKeys.length})</span>
                             </button>
                           </div>
                         )}
@@ -831,7 +831,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Historical Years */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('historicalY1') ? (
                         <span>{y1 ? y1.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -845,7 +845,7 @@ export function BudgetBuilderGrid({
                       )}
                     </TableCell>
 
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('historicalY2') ? (
                         <span>{y2 ? y2.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -859,7 +859,7 @@ export function BudgetBuilderGrid({
                       )}
                     </TableCell>
 
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('historicalY3') ? (
                         <span>{y3 ? y3.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -874,7 +874,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Q1 */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('q1') ? (
                         <span>{q1 ? q1.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -889,7 +889,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Q2 */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('q2') ? (
                         <span>{q2 ? q2.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -904,7 +904,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Q3 */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('q3') ? (
                         <span>{q3 ? q3.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -919,12 +919,12 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Q1+Q2+Q3 (Auto Calculated) */}
-                    <TableCell className="text-right font-mono font-bold text-purple-900 dark:text-purple-300 bg-purple-50/40 dark:bg-purple-950/20 px-2">
+                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-bold text-purple-900 dark:text-purple-300 bg-purple-50/40 dark:bg-purple-950/20 px-2">
                       ₹{q1q2q3.toLocaleString('en-IN')}
                     </TableCell>
 
                     {/* Q4 */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('q4') ? (
                         <span>{q4 ? q4.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -939,12 +939,12 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* FY Total (Auto Calculated: Q1+Q2+Q3+Q4) */}
-                    <TableCell className="text-right font-mono font-black text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 px-2">
+                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-black text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 px-2">
                       ₹{fyTotal.toLocaleString('en-IN')}
                     </TableCell>
 
                     {/* Proposed Budget */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('proposedAmount') ? (
                         <span className="font-semibold text-amber-800 dark:text-amber-300">{h.proposedAmount ? h.proposedAmount.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -959,7 +959,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Approved Budget */}
-                    <TableCell className="text-right font-mono p-1 bg-sky-50/30 dark:bg-sky-950/10">
+                    <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1 bg-sky-50/30 dark:bg-sky-950/10">
                       {isReadOnly || rowLocked || isColumnLocked('approvedAmount') ? (
                         <span className="font-bold text-sky-800 dark:text-sky-300">{h.approvedAmount ? h.approvedAmount.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -974,7 +974,7 @@ export function BudgetBuilderGrid({
                     </TableCell>
 
                     {/* Demand Next Year */}
-                    <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('demandNextYear') ? (
                         <span>{h.demandNextYear ? h.demandNextYear.toLocaleString('en-IN') : '-'}</span>
                       ) : (
@@ -1034,29 +1034,29 @@ export function BudgetBuilderGrid({
               {/* Subtotal Summary Row */}
               <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
                 <TableCell className="text-center"></TableCell>
-                <TableCell className="font-bold text-slate-800 dark:text-slate-200 px-3">
+                <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-bold text-slate-800 dark:text-slate-200 px-2 truncate" title={`TOTAL: ${punjabiTitle} (${title})`}>
                   TOTAL: {punjabiTitle} ({title})
                 </TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y1.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y2.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y3.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q1.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q2.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q3.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono text-purple-900 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-950/40 px-2">
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y1.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y2.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y3.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q1.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q2.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q3.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono text-purple-900 dark:text-purple-300 bg-purple-100/60 dark:bg-purple-950/40 px-2">
                   ₹{totals.q1q2q3.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q4.toLocaleString('en-IN')}</TableCell>
-                <TableCell className="text-right font-mono text-emerald-900 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 px-2 font-black">
+                <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.q4.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono text-emerald-900 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 px-2 font-black">
                   ₹{totals.fyTotal.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono text-amber-900 dark:text-amber-300 p-1 font-semibold">
+                <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono text-amber-900 dark:text-amber-300 px-2 py-1 font-semibold">
                   ₹{totals.proposed.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="text-right font-mono text-sky-900 dark:text-sky-300 p-1 font-bold bg-sky-100/50 dark:bg-sky-950/30">
+                <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono text-sky-900 dark:text-sky-300 px-2 py-1 font-bold bg-sky-100/50 dark:bg-sky-950/30">
                   ₹{totals.approved.toLocaleString('en-IN')}
                 </TableCell>
-                <TableCell className="min-w-[132px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.demand.toLocaleString('en-IN')}</TableCell>
+                <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.demand.toLocaleString('en-IN')}</TableCell>
                 {!isReadOnly && <TableCell></TableCell>}
               </TableRow>
             </TableBody>
