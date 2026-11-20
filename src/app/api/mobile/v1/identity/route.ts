@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       return respond({ success: false, error: 'Account inactive' }, 403);
     const role = String(profile.role || '').toLowerCase().replace(/-/g, '_');
     const student = role === 'student';
-    const staff = ['staff', 'teacher', 'teaching_staff', 'non_teaching_staff'].includes(role);
+    const staff = ['user', 'staff', 'teacher', 'teaching_staff', 'non_teaching_staff'].includes(role);
     if (!student && !staff) return respond({ success: false, error: 'Mobile role not permitted' }, 403);
 
     const collection = db.collection(student ? 'students' : 'employees');
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
     const docs = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
     for (const snapshot of snapshots) for (const doc of snapshot.docs) docs.set(doc.id, doc);
     if (docs.size > 10) return respond({ success: false, error: 'Too many linked records; contact administrator' }, 409);
+    if (staff && role === 'user' && docs.size === 0) return respond({ success: false, error: 'Staff dossier must be linked to this account' }, 403);
     const records = [...docs.values()].map(doc => {
       const data = doc.data();
       // Identity mapping intentionally excludes contact, financial and health data.
