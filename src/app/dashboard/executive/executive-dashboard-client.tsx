@@ -784,6 +784,71 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
         </Card>
       </div>
 
+      {/* Secretary Education: single-entry decision and oversight workspace.
+          These actions reuse the existing audited approval, directorate, finance,
+          institutional, and compliance modules instead of duplicating writes. */}
+      {portalRole === 'secretary_education' && (
+        <Card className="border-indigo-200 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Landmark className="h-5 w-5 text-indigo-700" />
+              Secretary Education — Executive Decision Centre
+            </CardTitle>
+            <CardDescription>
+              Review institutional recommendations, audited requests, financial exceptions and
+              compliance directions in one place. All decisions remain in their original workflows.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">Registered institutions</div>
+                <div className="text-2xl font-semibold">{availableInstitutions.length}</div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">Pending decisions</div>
+                <div className="text-2xl font-semibold">{pendingApprovalsCount}</div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">Staff records</div>
+                <div className="text-2xl font-semibold">{employees.length}</div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-xs text-muted-foreground">Student records</div>
+                <div className="text-2xl font-semibold">{students.length}</div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2" aria-label="Secretary Education workspace shortcuts">
+              <Button type="button" size="sm" onClick={() => setActiveMainTab('approvals')}>
+                <UserCheck className="h-4 w-4 mr-2" /> Approval & Decisions
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveMainTab('directorate')}>
+                <Building2 className="h-4 w-4 mr-2" /> Institution Monitoring
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { setFinancialSubTab('overview'); setActiveMainTab('financials'); }}>
+                <Wallet className="h-4 w-4 mr-2" /> Financial Oversight
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveMainTab('academics')}>
+                <GraduationCap className="h-4 w-4 mr-2" /> Academic Oversight
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveMainTab('notices')}>
+                <Send className="h-4 w-4 mr-2" /> Official Directions
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveMainTab('compliance')}>
+                <ShieldAlert className="h-4 w-4 mr-2" /> Compliance
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setActiveMainTab('records')}>
+                <FileText className="h-4 w-4 mr-2" /> Institutional Reports
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Figures reflect currently loaded ERP records. Approval eligibility, delegated authority,
+              supporting documents and audit history are enforced by the underlying modules.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
         <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-auto min-h-12 w-full max-w-4xl flex flex-wrap items-stretch justify-start gap-1 overflow-x-auto">
