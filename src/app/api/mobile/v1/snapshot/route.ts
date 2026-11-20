@@ -86,6 +86,65 @@ export async function GET(request: NextRequest) {
           salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
         };
     const legacyTarget = legacy[module];
+    // Class-wide assignments and materials: resolve the student solely through
+    // explicit UID links, then enforce branch, class, section and target list.
+    // This mirrors the production academic workflow's targeting rules without
+    // permitting a caller to choose a different class or student.
+    if (audience === 'student' && (module === 'homework' || module === 'learning_resources')) {
+      if (linked.size === 0)
+        return reply({ success: false, error: 'Student account requires verified ERP linking' }, 409);
+      const source = module === 'homework' ? 'academic_assignments' : 'academic_chapter_materials';
+      const all = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const studentDoc of linked.values()) {
+        const student = studentDoc.data();
+        if (student.status && String(student.status).toLowerCase() !== 'active') continue;
+        const branchId = String(student.branchId || '').trim();
+        const classId = String(student.classId || '').trim();
+        const className = String(student.className || '').trim();
+        const section = String(student.section || '').trim().toLowerCase();
+        if (!branchId || (!classId && !className)) continue;
+        const queries: Promise<FirebaseFirestore.QuerySnapshot>[] = [];
+        if (classId) queries.push(db.collection(source).where('branchId', '==', branchId)
+          .where('classId', '==', classId).limit(501).get());
+        if (className && className !== classId) queries.push(db.collection(source)
+          .where('branchId', '==', branchId).where('className', '==', className).limit(501).get());
+        queries.push(db.collection(source).where('studentId', '==', studentDoc.id).limit(501).get());
+        const results = await Promise.all(queries);
+        if (results.some(result => result.size > 500))
+          return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+        for (const result of results) for (const doc of result.docs) {
+          const item = doc.data();
+          if (String(item.branchId || '') !== branchId) continue;
+          const matchingClass = (classId && String(item.classId || '') === classId) ||
+            (className && String(item.className || '') === className);
+          if (!matchingClass && String(item.studentId || '') !== studentDoc.id) continue;
+          const targetIds = item.targetStudentIds;
+          if (Array.isArray(targetIds) && targetIds.length > 0 && !targetIds.includes(studentDoc.id)) continue;
+          const sections = item.sections;
+          if (Array.isArray(sections) && sections.length > 0 &&
+            !sections.some((value: unknown) => typeof value === 'string' &&
+              (value.toLowerCase() === 'all' || value.toLowerCase() === section))) continue;
+          if (typeof item.section === 'string' && item.section.trim() &&
+            item.section.toLowerCase() !== 'all' && item.section.toLowerCase() !== section) continue;
+          all.set(doc.id, doc);
+        }
+      }
+      if (all.size > 500)
+        return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+      const records = [...all.values()].map(doc => {
+        const data = doc.data();
+        const safe: Record<string, string> = { id: doc.id };
+        for (const field of allowedFields) {
+          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+        }
+        return safe;
+      });
+      const payload = { success: true, uid: decoded.uid, audience, module, records,
+        mapping: 'verified_class_section_and_target', requiresAdminLink: false };
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+        return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+      return reply(payload);
+    }
     // Staff workload is derived from the verified teacher's actual timetable
     // rather than a placeholder staffWorkloads collection. It is read-only.
     if (audience === 'staff' && module === 'workload') {
