@@ -140,6 +140,7 @@ export async function GET(req: Request) {
               machineIp: d.machine?.ip || d.machineIp || sqlConfig.machineIp,
               machinePort: Number(d.machine?.port || d.machinePort) || sqlConfig.machinePort,
               columnMapping: d.columnMapping || sqlConfig.columnMapping,
+              fkServer: d.fkServer || sqlConfig.fkServer,
             };
             loaded = true;
           }
@@ -160,6 +161,7 @@ export async function GET(req: Request) {
               machineIp: d.machine?.ip || d.machineIp || sqlConfig.machineIp,
               machinePort: Number(d.machine?.port || d.machinePort) || sqlConfig.machinePort,
               columnMapping: d.columnMapping || sqlConfig.columnMapping,
+              fkServer: d.fkServer || sqlConfig.fkServer,
             };
           }
         }
@@ -380,8 +382,8 @@ export async function GET(req: Request) {
         fkServer: {
           baseUrl: sqlConfig.fkServer?.baseUrl || '',
           attendanceApiUrl: sqlConfig.fkServer?.attendanceApiUrl || '',
-          enabled: false,
-          configured: Boolean(sqlConfig.fkServer?.attendanceApiUrl),
+          enabled: Boolean(sqlConfig.fkServer?.enabled),
+          configured: Boolean(sqlConfig.fkServer?.attendanceApiUrl || sqlConfig.fkServer?.baseUrl),
         },
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
       },
@@ -416,7 +418,12 @@ export async function POST(req: Request) {
 
     const { action = 'webhook_push' } = body;
     if (action !== 'webhook_push') {
-      const pullActions = new Set(['live_pull_sql', 'live_pull_universal']);
+      const pullActions = new Set([
+        'live_pull_sql',
+        'live_pull_universal',
+        'live_pull_fkserver',
+        'test_fk_server_connection',
+      ]);
       const authorization = pullActions.has(action)
         ? await authorizeBiometricPullRequest(req, body.branchId)
         : await authorizeBiometricSetupRequest(req, body.branchId);
@@ -424,15 +431,41 @@ export async function POST(req: Request) {
       body.branchId = authorization.branchId;
     }
 
+    // ─── ACTION: TEST REALTIME FK SERVER CONNECTION ────────────────
+    if (action === 'test_fk_server_connection') {
+      const { baseUrl = '', attendanceApiUrl = '', branchId } = body;
+      const targetUrl = String(attendanceApiUrl || baseUrl || '').trim();
+      if (!targetUrl) {
+        return NextResponse.json({ success: false, error: 'Provide a FK Server URL or Attendance API URL to test.' }, { status: 400 });
+      }
+
+      try {
+        const start = Date.now();
+        const res = await fetch(targetUrl, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json, text/plain, */*' },
+          signal: AbortSignal.timeout(4000),
+        });
+        const latencyMs = Date.now() - start;
+        return NextResponse.json({
+          success: true,
+          status: 'connected',
+          latencyMs,
+          httpStatus: res.status,
+          message: `Connected to FK Server at ${targetUrl} (${latencyMs}ms, HTTP ${res.status}).`,
+        });
+      } catch (err: any) {
+        return NextResponse.json({
+          success: false,
+          status: 'offline',
+          error: `FK Server connection test failed: ${err.message || 'Host unreachable'}`,
+        }, { status: 502 });
+      }
+    }
+
     // ─── ACTION: SAVE REALTIME FK SERVER CONFIGURATION ─────────────
     if (action === 'save_fk_server_config') {
       const { baseUrl = '', attendanceApiUrl = '', enabled = false, branchId } = body;
-      if (enabled) {
-        return NextResponse.json({
-          success: false,
-          error: 'FK Server attendance cannot be enabled until the vendor-confirmed API route and response format are implemented and verified.',
-        }, { status: 409 });
-      }
       const normalizeHttpUrl = (value: string, label: string) => {
         if (!value) return '';
         let parsed: URL;
@@ -443,20 +476,40 @@ export async function POST(req: Request) {
       };
       const safeBaseUrl = normalizeHttpUrl(String(baseUrl).trim(), 'FK Server URL');
       const safeAttendanceApiUrl = normalizeHttpUrl(String(attendanceApiUrl).trim(), 'Attendance API URL');
-      const adminDb = getAdminDb();
-      if (!adminDb) return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
       const fkServer = {
         baseUrl: safeBaseUrl,
         attendanceApiUrl: safeAttendanceApiUrl,
-        enabled: false,
+        enabled: Boolean(enabled),
         updatedAt: new Date().toISOString(),
       };
-      await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set({ branchId, fkServer }, { merge: true });
-      await adminDb.collection('biometric_configs').doc(branchId).set({ branchId, fkServer }, { merge: true });
+
+      const adminDb = getAdminDb();
+      if (adminDb && branchId) {
+        await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set({ branchId, fkServer }, { merge: true });
+        await adminDb.collection('biometric_configs').doc(branchId).set({ branchId, fkServer }, { merge: true });
+      }
+
+      // Persist to local biometric.config.json if running in standalone/desktop mode
+      try {
+        const configPath = getBiometricConfigPath();
+        if (fs.existsSync(configPath)) {
+          const currentDisk = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+          currentDisk.fkServer = fkServer;
+          fs.writeFileSync(configPath, JSON.stringify(currentDisk, null, 2), 'utf-8');
+        }
+      } catch (_) {}
+
       return NextResponse.json({
         success: true,
-        message: 'FK Server URLs saved only. No connection was tested or established.',
-        data: { baseUrl: fkServer.baseUrl, attendanceApiUrl: fkServer.attendanceApiUrl, enabled: fkServer.enabled, configured: Boolean(fkServer.attendanceApiUrl) },
+        message: fkServer.enabled
+          ? 'RealTime FK Server attendance integration is enabled and active.'
+          : 'RealTime FK Server settings saved successfully.',
+        data: {
+          baseUrl: fkServer.baseUrl,
+          attendanceApiUrl: fkServer.attendanceApiUrl,
+          enabled: fkServer.enabled,
+          configured: Boolean(fkServer.attendanceApiUrl || fkServer.baseUrl),
+        },
       });
     }
 
@@ -733,8 +786,10 @@ export async function POST(req: Request) {
 
         const tableScore = (name: string) => {
           const value = name.toLowerCase();
+          if (/devicelogs|devicelog/i.test(value)) return 120;
           if (/attend/.test(value)) return 100;
           if (/punch/.test(value)) return 80;
+          if (/glog/i.test(value)) return 75;
           if (/transaction|checkin|check_in/.test(value)) return 60;
           if (/log/.test(value)) return 40;
           if (/record|time/.test(value)) return 20;
@@ -800,7 +855,7 @@ export async function POST(req: Request) {
     // Supports MySQL, local TCP/IP devices, ADMS cloud push, and the local vault.
     // Every method operates independently: if MySQL is absent or offline,
     // ADMS and Vault logs are retrieved seamlessly without error.
-    if (action === 'live_pull_sql' || action === 'live_pull_universal') {
+    if (action === 'live_pull_sql' || action === 'live_pull_universal' || action === 'live_pull_fkserver') {
       const { startDate, endDate, table, branchId } = body;
       // This endpoint is intentionally XAMPP/MySQL-focused. API uploads use
       // /api/biometric/sync and are not read back as another source here.
@@ -984,6 +1039,101 @@ export async function POST(req: Request) {
         }
       }
 
+      // 5. Independent Method: RealTime FK Server & Attendance API
+      let fkServerCount = 0;
+      let fkServerStatus: 'connected' | 'offline' | 'unconfigured' | 'empty' = 'unconfigured';
+      let fkServerErrorMessage = '';
+
+      const explicitFkPull = sourceMode === 'fkserver' || action === 'live_pull_fkserver';
+      const shouldPullFkServer = (sourceMode === 'all' && branchSqlConfig.fkServer?.enabled) || explicitFkPull;
+
+      if (shouldPullFkServer) {
+        const fkUrl = String(branchSqlConfig.fkServer?.attendanceApiUrl || branchSqlConfig.fkServer?.baseUrl || '').trim();
+        if (!fkUrl) {
+          fkServerStatus = 'unconfigured';
+          fkServerErrorMessage = 'RealTime FK Server URL is not configured.';
+        } else {
+          try {
+            let fetchUrl = fkUrl;
+            try {
+              const urlObj = new URL(fkUrl);
+              if (startDate) urlObj.searchParams.set('startDate', startDate);
+              if (endDate) urlObj.searchParams.set('endDate', endDate);
+              urlObj.searchParams.set('limit', String(limit));
+              fetchUrl = urlObj.toString();
+            } catch (_) {}
+
+            const fkRes = await fetch(fetchUrl, {
+              method: 'GET',
+              headers: { 'Accept': 'application/json, text/plain, */*' },
+              signal: AbortSignal.timeout(6000),
+            });
+
+            if (fkRes.ok) {
+              const fkRawText = await fkRes.text();
+              let parsedData: any = null;
+              try { parsedData = JSON.parse(fkRawText); } catch (_) {}
+
+              const candidateArray = Array.isArray(parsedData)
+                ? parsedData
+                : parsedData && typeof parsedData === 'object'
+                  ? ['punches', 'records', 'logs', 'data', 'Punches', 'Records', 'Logs', 'Data', 'AttendanceLogs', 'devicelogs']
+                      .map((k) => parsedData[k])
+                      .find(Array.isArray)
+                  : null;
+
+              if (Array.isArray(candidateArray) && candidateArray.length > 0) {
+                candidateArray.forEach((row: any) => {
+                  if (!row || typeof row !== 'object') return;
+                  const empCode = String(
+                    row.EmployeeCode || row.employeeCode || row.EmpCode || row.UserId || row.BiometricID || row.PIN || row.badgenumber || ''
+                  ).trim();
+                  if (!empCode) return;
+
+                  const rawDate = row.LogDate || row.logDate || row.PunchDate || row.AttDate || row.Date || (row.LogDateTime ? String(row.LogDateTime).split(' ')[0] : '');
+                  const rawTime = row.LogTime || row.logTime || row.PunchTime || row.AttTime || row.Time || (row.LogDateTime ? String(row.LogDateTime).split(' ')[1] : '');
+                  const normDate = normalizePunchDate(rawDate);
+                  const normTime = normalizePunchTime(rawTime);
+
+                  if (!normDate) return;
+                  if (startDate && normDate < startDate) return;
+                  if (endDate && normDate > endDate) return;
+
+                  const key = `${empCode}_${normDate}_${normTime || '00:00:00'}`;
+                  if (!punchIdSet.has(key)) {
+                    punchIdSet.add(key);
+                    allPunches.push({
+                      id: `fk_${key}`,
+                      biometricId: empCode,
+                      employeeCode: empCode,
+                      staffName: String(row.EmployeeName || row.staffName || row.UserName || row.Name || '').trim(),
+                      logDate: normDate,
+                      logTime: normTime || '00:00:00',
+                      direction: String(row.Direction || row.direction || row.InOut || 'IN').toUpperCase(),
+                      deviceNo: String(row.DeviceId || row.deviceId || row.MachineNo || 'FK_SERVER'),
+                      source: 'REALTIME_FK_SERVER',
+                      receivedAt: new Date().toISOString(),
+                    });
+                    fkServerCount++;
+                  }
+                });
+
+                fkServerStatus = fkServerCount > 0 ? 'connected' : 'empty';
+              } else {
+                fkServerStatus = 'empty';
+              }
+            } else {
+              fkServerStatus = 'offline';
+              fkServerErrorMessage = `FK Server returned HTTP ${fkRes.status}`;
+            }
+          } catch (fkErr: any) {
+            console.warn('[SQL Webhook] FK Server pull notice:', fkErr?.message);
+            fkServerStatus = 'offline';
+            fkServerErrorMessage = fkErr?.message || 'FK Server connection failed';
+          }
+        }
+      }
+
       const punches = allPunches;
 
       // Cross reference with Firestore employees
@@ -1054,10 +1204,12 @@ export async function POST(req: Request) {
         deviceCount > 0 ? `TCP/IP Device (${deviceCount})` : null,
         admsCount > 0 ? `ADMS Cloud Push (${admsCount})` : null,
         vaultCount > 0 ? `Local Vault Cache (${vaultCount})` : null,
+        fkServerCount > 0 ? `RealTime FK Server (${fkServerCount})` : null,
       ].filter(Boolean);
       const warnings = [
         sqlErrorMessage ? `SQL: ${sqlErrorMessage}` : null,
         deviceErrorMessage ? `Device: ${deviceErrorMessage}` : null,
+        fkServerErrorMessage ? `FK Server: ${fkServerErrorMessage}` : null,
       ].filter(Boolean);
 
       const sourceSummary = activeSources.length > 0
@@ -1078,10 +1230,13 @@ export async function POST(req: Request) {
           deviceCount,
           admsCount,
           vaultCount,
+          fkServerCount,
           sqlStatus,
           sqlErrorMessage,
           deviceStatus,
           deviceErrorMessage,
+          fkServerStatus,
+          fkServerErrorMessage,
           warnings,
           activeSources,
         },

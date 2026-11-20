@@ -14,8 +14,13 @@
     "host": "127.0.0.1",
     "user": "root",
     "password": "",
-    "database": "sgpc ledger",
+    "database": "Realsoftwebuser",
     "port": 3306,
-    "table": "AttendanceLogs"
+    "table": "DeviceLogs_2026"
+  },
+  "fkServer": {
+    "baseUrl": "http://127.0.0.1:80/FK_server",
+    "attendanceApiUrl": "http://127.0.0.1:34567/api/biometric/realtime-fkweb",
+    "enabled": true
   }
 }

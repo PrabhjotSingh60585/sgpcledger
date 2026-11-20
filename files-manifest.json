@@ -14515,9 +14515,9 @@
   },
   {
     "path": "main.js",
-    "sha256": "0e184686340baeb1554734da29d7c29621818f0f7708225b79a1b76184a4d828",
+    "sha256": "13e808cd3eb440dc6be1ca7ea055269518cf7060aad068bf9aa437a52eaa2c12",
     "url": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/main.js",
-    "sizeBytes": 73325
+    "sizeBytes": 75405
   },
   {
     "path": "package.json",
@@ -14803,7 +14803,7 @@
   },
   {
     "path": "version.json",
-    "sha256": "bde1cd7281d587765eb7e9985e5af866520a21c84359c5892a79bae5bcaa885d",
+    "sha256": "884c37dd206f5919c3628bc128149b70e74f6ddec811187a3f89c7dd06975987",
     "url": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
     "sizeBytes": 1224
   }

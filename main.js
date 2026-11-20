@@ -460,6 +460,7 @@ async function provisionAttendanceDatabaseTables() {
 
     await conn.query("CREATE DATABASE IF NOT EXISTS `sgpc ledger`");
     await conn.query("CREATE DATABASE IF NOT EXISTS `Attendance_DB`");
+    await conn.query("CREATE DATABASE IF NOT EXISTS `Realsoftwebuser`");
 
     const createTableSql = `
       CREATE TABLE IF NOT EXISTS AttendanceLogs (
@@ -475,14 +476,50 @@ async function provisionAttendanceDatabaseTables() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `;
 
+    const createDeviceLogsSql = `
+      CREATE TABLE IF NOT EXISTS DeviceLogs_2026 (
+        DeviceLogId INT AUTO_INCREMENT PRIMARY KEY,
+        DownloadDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+        DeviceId VARCHAR(50) DEFAULT '1',
+        UserId VARCHAR(50) NOT NULL,
+        LogDate DATE NOT NULL,
+        Direction VARCHAR(10) DEFAULT 'In',
+        AttDate DATE DEFAULT NULL,
+        AttTime TIME DEFAULT NULL,
+        LogDateTime DATETIME DEFAULT NULL,
+        EmployeeCode VARCHAR(50) DEFAULT NULL,
+        EmployeeName VARCHAR(100) DEFAULT NULL,
+        INDEX idx_user_date (UserId, LogDate)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
+    const createGLogSql = `
+      CREATE TABLE IF NOT EXISTS GLog (
+        GLogId INT AUTO_INCREMENT PRIMARY KEY,
+        DEV_ID VARCHAR(50) DEFAULT '1',
+        USER_ID VARCHAR(50) NOT NULL,
+        VERIFY_MODE INT DEFAULT 1,
+        IO_MODE INT DEFAULT 1,
+        IO_TIME DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_time (USER_ID, IO_TIME)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
     await conn.query("USE `sgpc ledger`");
     await conn.query(createTableSql);
+    await conn.query(createDeviceLogsSql);
 
     await conn.query("USE `Attendance_DB`");
     await conn.query(createTableSql);
+    await conn.query(createDeviceLogsSql);
+
+    await conn.query("USE `Realsoftwebuser`");
+    await conn.query(createTableSql);
+    await conn.query(createDeviceLogsSql);
+    await conn.query(createGLogSql);
 
     await conn.end();
-    console.log('[SGPC Desktop] MySQL Attendance databases and tables verified & ready on port 3306.');
+    console.log('[SGPC Desktop] MySQL Attendance databases (sgpc ledger, Attendance_DB, Realsoftwebuser) and tables verified & ready on port 3306.');
   } catch (err) {
     console.log('[SGPC Desktop] Auto-provision attendance tables status:', err && err.message ? err.message : err);
   }
@@ -1405,7 +1442,23 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           label: '⚙️ Biometric Hardware & Database Settings',
           click: () => loadInternalPath('/admin/biometric-config'),
         },
+        {
+          label: '⚡ RealTime & FK Server Integration Hub',
+          click: () => loadInternalPath('/admin/biometric-config?method=fkserver'),
+        },
+        {
+          label: '📊 Biometric SQL Live Database Console',
+          click: () => loadInternalPath('/admin/biometric-sql'),
+        },
         { type: 'separator' },
+        {
+          label: '📂 Open Api_Realtime.com Folder',
+          click: () => {
+            const rtPath = path.join(__dirname, 'Api_Realtime.com');
+            if (fs.existsSync(rtPath)) shell.openPath(rtPath);
+            else shell.openPath(__dirname);
+          },
+        },
         {
           label: '📁 Open Local Biometric AppData Folder',
           click: () => shell.openPath(app.getPath('userData')),

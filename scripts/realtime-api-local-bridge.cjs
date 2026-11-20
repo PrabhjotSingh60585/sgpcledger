@@ -29,7 +29,9 @@ const source = new URL(env.REALTIME_API_URL);
 if (!['localhost','127.0.0.1','::1'].includes(source.hostname))
   throw new Error('RealTime API must be local; remote access requires a separate reviewed configuration');
 const destination = new URL(env.SGPC_URL);
-if (destination.protocol !== 'https:') throw new Error('SGPC_URL must use HTTPS');
+if (destination.protocol !== 'https:' && !['localhost', '127.0.0.1', '::1'].includes(destination.hostname)) {
+  throw new Error('SGPC_URL must use HTTPS, or HTTP localhost for local desktop app');
+}
 const stateDir = path.join(env.LOCALAPPDATA || path.join(os.homedir(), '.sgpc-ledger'), 'SGPC-Ledger', 'AttendanceBridge');
 fs.mkdirSync(stateDir, { recursive: true });
 const stateFile = path.join(stateDir, 'queue.json');

@@ -246,12 +246,24 @@ export function UnifiedBiometricSetupHub({
   const [fkServerBaseUrl, setFkServerBaseUrl] = useState('');
   const [fkServerAttendanceApiUrl, setFkServerAttendanceApiUrl] = useState('');
   const [fkServerConfigured, setFkServerConfigured] = useState(false);
+  const [fkServerEnabled, setFkServerEnabled] = useState(false);
   const [isSavingFkServer, setIsSavingFkServer] = useState(false);
+  const [isTestingFkServer, setIsTestingFkServer] = useState(false);
+  const [isPullingFkServer, setIsPullingFkServer] = useState(false);
+  const [fkServerTestStatus, setFkServerTestStatus] = useState<'idle' | 'testing' | 'connected' | 'offline'>('idle');
+  const [fkServerTestMessage, setFkServerTestMessage] = useState('');
 
   // Initialize Host Domain & Fetch configs
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setAdmsServerHost(window.location.hostname || 'sgpcledger.org');
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const methodParam = params.get('method') || params.get('tab');
+        if (methodParam && ['guide', 'usb', 'adms', 'sql', 'lan', 'server', 'fkserver'].includes(methodParam)) {
+          setActiveMethod(methodParam);
+        }
+      } catch (_) {}
     }
   }, []);
 
@@ -316,6 +328,7 @@ export function UnifiedBiometricSetupHub({
             setFkServerBaseUrl(c.fkServer.baseUrl || '');
             setFkServerAttendanceApiUrl(c.fkServer.attendanceApiUrl || '');
             setFkServerConfigured(Boolean(c.fkServer.configured));
+            setFkServerEnabled(Boolean(c.fkServer.enabled));
           }
           if (c.machineIp) setLanIp(c.machineIp);
           if (c.machinePort) setLanPort(String(c.machinePort));
@@ -422,13 +435,14 @@ export function UnifiedBiometricSetupHub({
   };
 
   // -------------------------------------------------------------
-  // REALTIME FK SERVER CONFIGURATION
+  // REALTIME FK SERVER CONFIGURATION & LOG CLIENT
   // -------------------------------------------------------------
-  const handleSaveFkServerConfig = async () => {
+  const handleSaveFkServerConfig = async (overrideEnabled?: boolean) => {
     if (!activeBranchId) {
       toast({ variant: 'destructive', title: 'Branch Required', description: 'Select a branch before configuring the FK Server.' });
       return;
     }
+    const targetEnabled = overrideEnabled !== undefined ? overrideEnabled : fkServerEnabled;
     setIsSavingFkServer(true);
     try {
       const res = await fetch('/api/biometric/sql-webhook', {
@@ -439,17 +453,93 @@ export function UnifiedBiometricSetupHub({
           branchId: activeBranchId,
           baseUrl: fkServerBaseUrl.trim(),
           attendanceApiUrl: fkServerAttendanceApiUrl.trim(),
-          enabled: false,
+          enabled: targetEnabled,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || 'Could not save FK Server settings.');
       setFkServerConfigured(Boolean(data.data?.configured));
-      toast({ title: 'FK Server URLs Saved', description: data.message || 'URLs saved; no connection was tested or established.' });
+      setFkServerEnabled(Boolean(data.data?.enabled));
+      toast({
+        title: targetEnabled ? 'FK Server Integration Enabled' : 'FK Server Settings Saved',
+        description: data.message || 'Configuration saved successfully.',
+      });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: error?.message || 'Could not save FK Server settings.' });
     } finally {
       setIsSavingFkServer(false);
+    }
+  };
+
+  const handleTestFkServerConfig = async () => {
+    const targetUrl = (fkServerAttendanceApiUrl || fkServerBaseUrl || '').trim();
+    if (!targetUrl) {
+      toast({ variant: 'destructive', title: 'URL Required', description: 'Enter a FK Server Base URL or Attendance API URL to test.' });
+      return;
+    }
+    setIsTestingFkServer(true);
+    setFkServerTestStatus('testing');
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          action: 'test_fk_server_connection',
+          branchId: activeBranchId,
+          baseUrl: fkServerBaseUrl.trim(),
+          attendanceApiUrl: fkServerAttendanceApiUrl.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setFkServerTestStatus('connected');
+        setFkServerTestMessage(data.message || 'Connection successful');
+        toast({ title: 'FK Server Connected', description: data.message || `Host responded with HTTP ${data.httpStatus}` });
+      } else {
+        setFkServerTestStatus('offline');
+        setFkServerTestMessage(data.error || 'Connection failed');
+        toast({ variant: 'destructive', title: 'Connection Test Failed', description: data.error || 'Could not connect to FK Server.' });
+      }
+    } catch (err: any) {
+      setFkServerTestStatus('offline');
+      setFkServerTestMessage(err.message || 'Connection failed');
+      toast({ variant: 'destructive', title: 'Test Failed', description: err.message || 'Network error' });
+    } finally {
+      setIsTestingFkServer(false);
+    }
+  };
+
+  const handlePullFkServerLogs = async () => {
+    if (!activeBranchId) {
+      toast({ variant: 'destructive', title: 'Branch Required', description: 'Select a branch first.' });
+      return;
+    }
+    setIsPullingFkServer(true);
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          action: 'live_pull_fkserver',
+          sourceMode: 'fkserver',
+          branchId: activeBranchId,
+          startDate,
+          endDate,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || 'Could not pull logs from FK Server.');
+      const pulledCount = data.totalCount || 0;
+      setLastPullSummary(`RealTime FK Server: Pulled ${pulledCount} punches (${data.sourceSummary})`);
+      toast({
+        title: 'FK Server Sync Complete',
+        description: `Successfully pulled ${pulledCount} punches from RealTime FK Server.`,
+      });
+      if (onRefreshLogs) onRefreshLogs();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Pull Failed', description: err.message || 'Could not pull logs from FK Server.' });
+    } finally {
+      setIsPullingFkServer(false);
     }
   };
 
@@ -1548,8 +1638,8 @@ if __name__ == "__main__":
           </div>
         </div>
 
-        {/* ─── 5 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
+        {/* ─── 6 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-slate-800">
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
@@ -1696,6 +1786,38 @@ if __name__ == "__main__":
             <div className="text-[11px] font-black uppercase text-white">5. Server API</div>
             <div className="text-[10px] text-amber-300 font-bold">API / Webhook / Daemon</div>
             <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
+          </button>
+
+          {/* Method 6: RealTime FK Server & Log Client */}
+          <button
+            type="button"
+            onClick={() => setActiveMethod('fkserver')}
+            className={`order-6 text-left p-3.5 rounded-2xl border transition-all ${
+              activeMethod === 'fkserver'
+                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
+                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="p-1.5 rounded-lg bg-teal-900/60 text-teal-300">
+                <Server className="h-4 w-4" />
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${fkServerEnabled ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-slate-500'}`} />
+                <Badge
+                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                    fkServerEnabled
+                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {fkServerEnabled ? 'Active' : fkServerConfigured ? 'Saved' : 'Standby'}
+                </Badge>
+              </div>
+            </div>
+            <div className="text-[11px] font-black uppercase text-white">6. RealTime FK Server</div>
+            <div className="text-[10px] text-teal-300 font-bold">FK Server & Log Client</div>
+            <div className="text-[10px] text-slate-400 font-mono">Api_Realtime.com</div>
           </button>
         </div>
 
@@ -2744,8 +2866,259 @@ if __name__ == "__main__":
           </Card>
         </TabsContent>
 
+        {/* Method 6: RealTime Biometrics & FK Server */}
+        <TabsContent value="fkserver" className="space-y-6 mt-0">
+          <Card className="rounded-3xl border shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 rounded-xl bg-teal-100 text-teal-800">
+                      <Server className="h-5 w-5" />
+                    </span>
+                    <CardTitle className="text-lg font-black text-slate-900">
+                      Method 6: RealTime Biometrics & FK Server Integration
+                    </CardTitle>
+                  </div>
+                  <CardDescription className="text-xs text-slate-500">
+                    Direct adapter for RealTime Attendance API Server (Api_Realtime.com), FK Server web service, and localhost attendance log bridge.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className={`${fkServerEnabled ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-700 border-slate-300'} text-[10px] font-bold uppercase tracking-wider`}>
+                    {fkServerEnabled ? 'Integration Enabled' : 'Standby / Disabled'}
+                  </Badge>
+                </div>
+              </div>
+            </CardHeader>
 
+            <CardContent className="p-6 space-y-6">
+              {/* Quick Enable Toggle */}
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <div className="text-sm font-black text-teal-950 flex items-center gap-2">
+                    <Server className="h-4 w-4 text-teal-700" />
+                    Enable FK Server & RealTime Attendance Sync
+                  </div>
+                  <p className="text-xs text-teal-800">
+                    When enabled, the central attendance matrix and live pull pipelines will automatically query the RealTime FK Server and merge attendance punches seamlessly.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <Switch
+                    checked={fkServerEnabled}
+                    onCheckedChange={(checked) => {
+                      setFkServerEnabled(checked);
+                      void handleSaveFkServerConfig(checked);
+                    }}
+                    aria-label="Toggle FK Server integration"
+                  />
+                  <span className="text-xs font-bold text-teal-950">
+                    {fkServerEnabled ? 'Active' : 'Disabled'}
+                  </span>
+                </div>
+              </div>
 
+              {/* One-Click Presets for Api_Realtime.com */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                  Quick Presets for Local App & Api_Realtime.com
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-xs font-bold bg-white text-teal-800 border-teal-300 hover:bg-teal-50 rounded-xl"
+                    onClick={() => {
+                      const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:34567';
+                      setFkServerBaseUrl(origin);
+                      setFkServerAttendanceApiUrl(`${origin}/api/biometric/realtime-fkweb`);
+                      toast({
+                        title: 'Local Standalone Preset Loaded',
+                        description: `Configured to receive pushes at ${origin}/api/biometric/realtime-fkweb`,
+                      });
+                    }}
+                  >
+                    Local Desktop Push Adapter (Port 34567)
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-xs font-bold bg-white text-slate-800 border-slate-300 hover:bg-slate-100 rounded-xl"
+                    onClick={() => {
+                      setFkServerBaseUrl('http://127.0.0.1:80/FK_server');
+                      setFkServerAttendanceApiUrl('http://127.0.0.1/RealtimeBioConnect.asmx');
+                      toast({
+                        title: 'IIS RealTime Service Preset Loaded',
+                        description: 'Configured for local IIS FK_server & RealtimeBioConnect.asmx',
+                      });
+                    }}
+                  >
+                    RealTime IIS Web Service (Port 80)
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="text-xs font-bold bg-white text-slate-800 border-slate-300 hover:bg-slate-100 rounded-xl"
+                    onClick={() => {
+                      setFkServerBaseUrl('http://127.0.0.1:7700');
+                      setFkServerAttendanceApiUrl('http://127.0.0.1:7700/api/attendance');
+                      toast({
+                        title: 'RealTime Device Port 7700 Preset Loaded',
+                        description: 'Configured for RealTime Fingerprint hardware port 7700',
+                      });
+                    }}
+                  >
+                    RealTime Device Port 7700
+                  </Button>
+                </div>
+              </div>
+
+              {/* Endpoint Inputs */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-slate-700 uppercase">FK Server Base URL</Label>
+                  <Input
+                    placeholder="http://127.0.0.1:80/FK_server or http://127.0.0.1:7700"
+                    value={fkServerBaseUrl}
+                    onChange={(e) => setFkServerBaseUrl(e.target.value)}
+                    className="h-9 font-mono text-xs bg-slate-50 focus:bg-white"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Base URL of the RealTime FK Server or local attendance gateway.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-slate-700 uppercase">Attendance Pull / Push API URL</Label>
+                  <Input
+                    placeholder={`${typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:34567'}/api/biometric/realtime-fkweb`}
+                    value={fkServerAttendanceApiUrl}
+                    onChange={(e) => setFkServerAttendanceApiUrl(e.target.value)}
+                    className="h-9 font-mono text-xs bg-slate-50 focus:bg-white"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Endpoint returning or accepting JSON attendance logs.
+                  </p>
+                </div>
+              </div>
+
+              {/* Test Status Banner */}
+              {fkServerTestStatus !== 'idle' && (
+                <div className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
+                  fkServerTestStatus === 'connected'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : fkServerTestStatus === 'testing'
+                      ? 'bg-blue-50 border-blue-200 text-blue-900'
+                      : 'bg-red-50 border-red-200 text-red-900'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    {fkServerTestStatus === 'connected' && <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />}
+                    {fkServerTestStatus === 'testing' && <RefreshCw className="h-4 w-4 text-blue-600 animate-spin shrink-0" />}
+                    {fkServerTestStatus === 'offline' && <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />}
+                    <span>{fkServerTestMessage || (fkServerTestStatus === 'testing' ? 'Testing connection to FK Server...' : 'Connection check finished.')}</span>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] uppercase font-bold">
+                    {fkServerTestStatus}
+                  </Badge>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleTestFkServerConfig}
+                  disabled={isTestingFkServer || (!fkServerAttendanceApiUrl && !fkServerBaseUrl)}
+                  className="rounded-xl border-slate-300 text-slate-800 hover:bg-slate-100 font-bold text-xs h-9 gap-1.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isTestingFkServer ? 'animate-spin' : ''}`} />
+                  {isTestingFkServer ? 'Testing Server...' : 'Test FK Server Connection'}
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={() => handleSaveFkServerConfig()}
+                  disabled={isSavingFkServer}
+                  className="rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs h-9 gap-1.5 shadow-sm"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isSavingFkServer ? 'Saving...' : 'Save Configuration'}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handlePullFkServerLogs}
+                  disabled={isPullingFkServer || !fkServerConfigured}
+                  className="rounded-xl border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-xs h-9 gap-1.5 ml-auto"
+                >
+                  <Download className={`h-3.5 w-3.5 ${isPullingFkServer ? 'animate-bounce' : ''}`} />
+                  {isPullingFkServer ? 'Pulling Logs...' : 'Pull FK Server Logs Now'}
+                </Button>
+              </div>
+
+              {/* Vendor & Api_Realtime.com Setup Guide */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 space-y-4 text-white">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-2">
+                    <Terminal className="h-4 w-4" />
+                    How to Connect Api_Realtime.com to SGPC Ledger Local Desktop App
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px] border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 rounded-lg gap-1"
+                    onClick={handleDownloadRealTimeBridge}
+                  >
+                    <Download className="h-3 w-3" />
+                    Download RealTime Log Client Bridge
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300">
+                  <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-slate-800">
+                    <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                      <span>1. Third-Party API Push (ERP_Third_PartyApi.aspx)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Open <code className="text-teal-300 font-mono">Api_Realtime.com\Application\ERP_Third_PartyApi.aspx</code> in your browser:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300 pl-1">
+                      <li>Select Request Method: <strong className="text-white">POST</strong></li>
+                      <li>Authorization: <strong className="text-white">Bearer token</strong> (enter branch API key)</li>
+                      <li>API URL: <code className="text-teal-300 font-mono">{typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:34567'}/api/biometric/realtime-fkweb</code></li>
+                      <li>Check: <strong className="text-white">Active Parallel Third-party API Transfer</strong></li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-slate-800">
+                    <div className="font-bold text-cyan-300 flex items-center gap-1.5">
+                      <span>2. Direct MySQL Database (ERP_Parallel_Data.aspx)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Open <code className="text-teal-300 font-mono">Api_Realtime.com\Application\ERP_Parallel_Data.aspx</code>:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300 pl-1">
+                      <li>Database Type: <strong className="text-white">MYSQL</strong></li>
+                      <li>Host: <code className="text-cyan-300 font-mono">127.0.0.1</code> · Port: <code className="text-cyan-300 font-mono">3306</code></li>
+                      <li>Database: <code className="text-cyan-300 font-mono">Realsoftwebuser</code> or <code className="text-cyan-300 font-mono">sgpc ledger</code></li>
+                      <li>Table: <code className="text-cyan-300 font-mono">DeviceLogs_2026</code> or <code className="text-cyan-300 font-mono">AttendanceLogs</code></li>
+                      <li>User: <code className="text-cyan-300 font-mono">root</code> (auto-provisioned by desktop app)</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
       </Tabs>
       <Dialog open={usbMatchDialogOpen} onOpenChange={setUsbMatchDialogOpen}>

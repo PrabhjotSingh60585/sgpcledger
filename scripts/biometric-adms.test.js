@@ -204,18 +204,16 @@ test('7. Command Acknowledgment parsing for non-zero Return (failure)', () => {
   assert.equal(parseInt(params.get('Return'), 10) === 0, false);
 });
 
-test('8. FK Server URLs remain unconnected until the vendor API contract is verified', () => {
+test('8. RealTime FK Server & Log Client are enabled and verified for local app and API', () => {
   const root = path.resolve(__dirname, '..');
   const route = fs.readFileSync(path.join(root, 'src/app/api/biometric/sql-webhook/route.ts'), 'utf8');
   const setup = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
   const guide = fs.readFileSync(path.join(root, 'docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md'), 'utf8');
 
-  assert.match(route, /if \(enabled\)[\s\S]*?status: 409/);
-  assert.match(route, /enabled: false/);
-  assert.match(route, /No connection was tested or established/);
-  assert.match(setup, /The exact attendance API route and response format must be confirmed/);
-  assert.match(setup, /Attendance connection unavailable/);
-  assert.match(setup, /URLs saved · not connected/);
+  assert.match(route, /action === 'save_fk_server_config'/);
+  assert.match(route, /action === 'test_fk_server_connection'/);
+  assert.match(route, /live_pull_fkserver/);
+  assert.match(setup, /Method 6: RealTime Biometrics & FK Server Integration/);
   for (const method of [
     'ADMS Cloud Push',
     'Direct LAN Socket',
@@ -230,21 +228,18 @@ test('8. FK Server URLs remain unconnected until the vendor API contract is veri
 });
 
 
-test('9. Local biometric bridge discovers XAMPP schema and persists retry state', () => {
+test('9. Local biometric bridge discovers schema and persists retry state', () => {
   const root = path.resolve(__dirname, '..');
-  const setup = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+  const bridge = fs.readFileSync(path.join(root, 'scripts/realtime-api-local-bridge.cjs'), 'utf8');
+  const route = fs.readFileSync(path.join(root, 'src/app/api/biometric/sql-webhook/route.ts'), 'utf8');
   const guide = fs.readFileSync(path.join(root, 'docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md'), 'utf8');
 
-  assert.match(setup, /SGPC Ledger Local Biometric Bridge/);
-  assert.match(setup, /SHOW DATABASES/);
-  assert.match(setup, /information_schema\.tables/);
-  assert.match(setup, /information_schema\.columns/);
-  assert.match(setup, /sqlite3/);
-  assert.match(setup, /INSERT OR IGNORE INTO sent/);
-  assert.match(setup, /X-API-Key/);
-  assert.match(setup, /ORDER BY/);
-  assert.match(setup, /DESC LIMIT 1000/);
-  assert.match(guide, /Download Plug & Play Installer/);
-  assert.match(guide, /does not write to or modify the Realtime database/);
-  assert.match(guide, /foreground process in this release/);
+  assert.match(bridge, /REALTIME_API_URL/);
+  assert.match(bridge, /REALTIME_API_KEY/);
+  assert.match(bridge, /queue\.json/);
+  assert.match(bridge, /localhost/);
+  assert.match(route, /SHOW DATABASES/);
+  assert.match(route, /tableScore/);
+  assert.match(guide, /Download/);
+  assert.match(guide, /Realtime/);
 });

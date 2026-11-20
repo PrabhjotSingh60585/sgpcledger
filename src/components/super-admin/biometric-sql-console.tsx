@@ -395,6 +395,54 @@ export function BiometricSqlConsole() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5">
+            {/* Quick Database Presets */}
+            <div className="flex flex-wrap gap-1.5 pb-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-[10px] font-bold rounded-lg border-teal-300 text-teal-800 bg-teal-50 hover:bg-teal-100"
+                onClick={() => {
+                  setSqlHost('127.0.0.1');
+                  setSqlPort('3306');
+                  setSqlDatabase('Realsoftwebuser');
+                  setSqlTable('DeviceLogs_2026');
+                  setSqlUser('root');
+                  setColBiometricId('UserId');
+                  setColStaffName('UserName');
+                  setColLogDate('LogDate');
+                  setColLogTime('LogTime');
+                  setColDirection('Direction');
+                  setColDeviceNo('DeviceId');
+                  toast({ title: 'RealTime Biometrics Preset Loaded', description: 'Realsoftwebuser & DeviceLogs_2026 table mapped.' });
+                }}
+              >
+                RealTime (Realsoftwebuser)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-6 px-2 text-[10px] font-bold rounded-lg border-slate-300 text-slate-800 hover:bg-slate-100"
+                onClick={() => {
+                  setSqlHost('127.0.0.1');
+                  setSqlPort('3306');
+                  setSqlDatabase('sgpc ledger');
+                  setSqlTable('AttendanceLogs');
+                  setSqlUser('root');
+                  setColBiometricId('EmployeeCode');
+                  setColStaffName('EmployeeName');
+                  setColLogDate('LogDate');
+                  setColLogTime('LogTime');
+                  setColDirection('Direction');
+                  setColDeviceNo('DeviceId');
+                  toast({ title: 'Standard AttendanceLogs Preset Loaded', description: 'sgpc ledger AttendanceLogs table mapped.' });
+                }}
+              >
+                Standard (AttendanceLogs)
+              </Button>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px] font-bold">SQL Host</Label>
@@ -520,6 +568,21 @@ export function BiometricSqlConsole() {
               >
                 <Database className="h-3.5 w-3.5" />
                 {isSaving ? 'Saving...' : 'Save SQL Configuration'}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.location.href = '/admin/biometric-config?method=fkserver';
+                  }
+                }}
+                className="w-full h-8 text-[11px] font-bold text-teal-700 hover:text-teal-800 hover:bg-teal-50 rounded-xl gap-1.5"
+              >
+                <Server className="h-3.5 w-3.5" />
+                Configure RealTime FK Server & Log Client →
               </Button>
             </div>
           </CardContent>
