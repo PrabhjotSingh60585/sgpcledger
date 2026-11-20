@@ -60,10 +60,8 @@ process.on('unhandledRejection', (reason) => {
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
-  role: 'Supreme System Architect & Super Administrator',
-  institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
-  division: 'SGPC IT & Digital Systems Architecture',
-  email: 'babaajapalsingh@gmail.com',
+  role: ' System Architect ',
+  email: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
   version: '1.0.6',
 };
@@ -1673,6 +1671,8 @@ function startLocalStandaloneEngine(port) {
     path.join(process.resourcesPath || '', 'app', '.next', 'standalone', 'sgpcledger', 'server.js'),
     path.join(process.resourcesPath || '', '.next', 'standalone', 'server.js'),
     path.join(process.resourcesPath || '', '.next', 'standalone', 'sgpcledger', 'server.js'),
+    path.join(process.cwd(), '.next', 'standalone', 'server.js'),
+    path.join(process.cwd(), 'dist', 'installer', 'win-unpacked', 'resources', 'app', '.next', 'standalone', 'server.js'),
   ];
   const serverPath = candidates.find((p) => p && fs.existsSync(p));
 
@@ -1703,13 +1703,13 @@ function startLocalStandaloneEngine(port) {
       isLocalServerRunning = true;
       console.log(`[SGPC Desktop] Standalone engine already active on port ${port}.`);
     } else {
-      console.warn('[SGPC Desktop] Standalone engine background startup notice:', err.message);
+      console.warn('[SGPC Desktop] Standalone engine background startup notice:', err && err.message);
     }
   }
 }
 
 /**
- * Loads the primary target URL immediately (sub-200ms) with local offline priority.
+ * Loads the primary target URL immediately with local offline priority.
  * Guaranteed 100% offline standalone operation without external web addresses.
  */
 function loadPrimaryUrl() {
@@ -1731,8 +1731,8 @@ function loadPrimaryUrl() {
     });
 
     req.on('error', () => {
-      if (attempts < 80) {
-        setTimeout(() => checkAndLoad(attempts + 1), 250);
+      if (attempts < 120) {
+        setTimeout(() => checkAndLoad(attempts + 1), 200);
       } else if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
         loaded = true;
         mainWindow.loadURL(localUrl);
@@ -1741,17 +1741,45 @@ function loadPrimaryUrl() {
       }
     });
 
-    req.setTimeout(1500, () => {
+    req.setTimeout(1200, () => {
       req.destroy();
     });
   };
 
-  if (process.env.NODE_ENV === 'development') {
-    mainWindow.loadURL(localUrl);
-    updateWindowTitle('Offline Local Engine (Dev)');
-    buildApplicationMenu(localUrl, 'local');
-  } else {
-    checkAndLoad();
+  checkAndLoad();
+}
+
+function createSplashWindow() {
+  const splashPathCandidates = [
+    path.join(__dirname, 'build', 'splash.html'),
+    path.join(process.resourcesPath || '', 'app', 'build', 'splash.html'),
+    path.join(process.resourcesPath || '', 'build', 'splash.html'),
+    path.join(__dirname, 'dist', 'ota-staging', 'build', 'splash.html')
+  ];
+  const splashFile = splashPathCandidates.find(p => p && fs.existsSync(p));
+  if (!splashFile) return;
+
+  try {
+    splashWindow = new BrowserWindow({
+      width: 620,
+      height: 410,
+      transparent: true,
+      frame: false,
+      alwaysOnTop: true,
+      resizable: false,
+      center: true,
+      show: true,
+      backgroundColor: '#00000000',
+      icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false
+      }
+    });
+
+    splashWindow.loadFile(splashFile);
+  } catch (err) {
+    console.warn('[SGPC Desktop] Splash window notice:', err && err.message);
   }
 }
 
@@ -1759,6 +1787,8 @@ function createWindow() {
   setupAutoPermissions();
   loadEnvironmentVariables();
   setupBiometricStorage();
+
+  createSplashWindow();
 
   const isDev = !app.isPackaged && process.env.NODE_ENV === 'development';
   const port = isDev ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 34567;
@@ -1782,25 +1812,32 @@ function createWindow() {
     },
   });
 
-  // 2. Ultra-Fast Presentation: Show window immediately as soon as ready to paint
+  // 2. Ultra-Fast Presentation: Show window smoothly once the engine has rendered
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
-    mainWindow.focus();
-    if (splashWindow && !splashWindow.isDestroyed()) {
-      splashWindow.close();
-    }
+    // Give user a brief engaging moment to see features if splash is open, then smoothly transition
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+      if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.close();
+        splashWindow = null;
+      }
+    }, 1800);
   });
 
-  // Guarantee window is visible within 300ms even on slow displays
+  // Failsafe guarantee window is visible within 3.5s even on slow disks
   setTimeout(() => {
-    if (mainWindow && !mainWindow.isVisible()) {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
       mainWindow.show();
       mainWindow.focus();
       if (splashWindow && !splashWindow.isDestroyed()) {
         splashWindow.close();
+        splashWindow = null;
       }
     }
-  }, 300);
+  }, 3500);
 
   // 3. Dynamic Fullscreen updates: rebuild menu + sync the renderer edge-to-edge
   //    layout flag on every fullscreen transition

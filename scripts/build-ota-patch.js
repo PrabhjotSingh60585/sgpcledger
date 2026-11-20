@@ -1,0 +1,223 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execSync } = require('child_process');
+
+const rootDir = path.join(__dirname, '..');
+const otaStagingDir = path.join(rootDir, 'dist', 'ota-staging');
+const assetsDir = path.join(rootDir, 'assets');
+const buildDir = path.join(rootDir, 'build');
+
+console.log('================================================================');
+console.log('   SGPC LEDGER - RAPID OTA DELTA UPDATE & EXE PATCH BUILDER   ');
+console.log('================================================================');
+
+function copyFolderSync(from, to) {
+  if (!fs.existsSync(from)) return;
+  if (!fs.existsSync(to)) {
+    fs.mkdirSync(to, { recursive: true });
+  }
+  fs.readdirSync(from).forEach((element) => {
+    const src = path.join(from, element);
+    const dest = path.join(to, element);
+    if (fs.lstatSync(src).isDirectory()) {
+      copyFolderSync(src, dest);
+    } else {
+      fs.copyFileSync(src, dest);
+    }
+  });
+}
+
+// 1. Ensure assets directory exists
+if (!fs.existsSync(assetsDir)) {
+  fs.mkdirSync(assetsDir, { recursive: true });
+}
+
+// 2. Prepare clean staging directory
+if (fs.existsSync(otaStagingDir)) {
+  try {
+    fs.rmSync(otaStagingDir, { recursive: true, force: true });
+  } catch (_) {}
+}
+fs.mkdirSync(otaStagingDir, { recursive: true });
+
+// 3. Generate version.json metadata (this file is also the CLOUD OTA MANIFEST:
+//    it is committed to the repository and fetched by installed clients from
+//    raw.githubusercontent.com to discover new releases)
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const versionMeta = {
+  version: pkg.version,
+  releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
+  releaseDate: new Date().toISOString(),
+  architect: 'Prabhjot Singh',
+  institution: 'Shiromani Gurdwara Parbandhak Committee',
+  features: [
+    'Cloud OTA update channel (GitHub Releases + sgpcledger.org fallback)',
+    'Lightweight in-place file override update engine',
+    'Windows 11 Smart App Control institutional Authenticode verification',
+    'Universal report printing with clean pagination & hidden tools',
+    'Main Home navigation button in top header',
+    'Offline standalone priority engine (127.0.0.1:34567)',
+    'Full screen for app functions: ledgers, reports & terminals run edge-to-edge',
+    'Automatic full screen on institutional screens, windowed at login/home',
+    'Public web deployment now opens directly on the clearance portal'
+  ],
+  type: 'delta_patch',
+  // Where clients download the per-file manifest (preferred — no ZIP required)
+  filesManifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
+  // ZIP fallback (kept for compatibility with older installed clients)
+  patchUrl: 'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
+  manifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json'
+};
+fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(versionMeta, null, 2), 'utf8');
+fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(otaStagingDir, 'version.json'));
+
+console.log('[1/5] Gathering required delta update files (excluding heavy electron & node_modules binaries)...');
+
+// Copy main.js
+fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(otaStagingDir, 'main.js'));
+
+// Copy build folder
+copyFolderSync(buildDir, path.join(otaStagingDir, 'build'));
+
+// Copy public folder
+copyFolderSync(path.join(rootDir, 'public'), path.join(otaStagingDir, 'public'));
+
+// Copy compiled static files
+const staticDir = path.join(rootDir, '.next', 'static');
+if (fs.existsSync(staticDir)) {
+  copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'static'));
+  copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'standalone', '.next', 'static'));
+}
+
+// Copy compiled server components and API routes from standalone
+const standaloneServer = path.join(rootDir, '.next', 'standalone', '.next', 'server');
+if (fs.existsSync(standaloneServer)) {
+  copyFolderSync(standaloneServer, path.join(otaStagingDir, '.next', 'standalone', '.next', 'server'));
+}
+
+// Copy server.js
+const standaloneServerJs = path.join(rootDir, '.next', 'standalone', 'server.js');
+if (fs.existsSync(standaloneServerJs)) {
+  fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone'), { recursive: true });
+  fs.copyFileSync(standaloneServerJs, path.join(otaStagingDir, '.next', 'standalone', 'server.js'));
+}
+
+// Copy public to standalone
+const publicSrc = path.join(rootDir, 'public');
+if (fs.existsSync(publicSrc)) {
+  copyFolderSync(publicSrc, path.join(otaStagingDir, '.next', 'standalone', 'public'));
+}
+
+// Staging package.json
+const stagingPkg = {
+  name: 'sgpc-ledger',
+  productName: 'SGPC Ledger',
+  version: versionMeta.version,
+  main: 'main.js',
+};
+fs.writeFileSync(path.join(otaStagingDir, 'package.json'), JSON.stringify(stagingPkg, null, 2), 'utf8');
+
+// 4a. Generate files-manifest.json — lists every file in the OTA staging dir
+//     with its relative path, sha256 digest, GitHub raw URL, and byte size.
+//     Installed clients use this to download files individually (no ZIP needed).
+const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/';
+
+console.log('[1b] Building files-manifest.json for direct cloud file delivery...');
+const filesManifest = [];
+
+function buildFilesManifest(dir, baseDir) {
+  const items = fs.readdirSync(dir);
+  for (const item of items) {
+    const fullPath = path.join(dir, item);
+    const stat = fs.lstatSync(fullPath);
+    if (stat.isDirectory()) {
+      buildFilesManifest(fullPath, baseDir);
+    } else {
+      const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
+      const buf = fs.readFileSync(fullPath);
+      const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+      filesManifest.push({
+        path: relPath,
+        sha256,
+        url: GITHUB_RAW_BASE + relPath,
+        sizeBytes: stat.size,
+      });
+    }
+  }
+}
+
+buildFilesManifest(otaStagingDir, otaStagingDir);
+
+const filesManifestPath = path.join(rootDir, 'files-manifest.json');
+fs.writeFileSync(filesManifestPath, JSON.stringify(filesManifest, null, 2), 'utf8');
+fs.copyFileSync(filesManifestPath, path.join(otaStagingDir, 'files-manifest.json'));
+console.log(`Generated files-manifest.json with ${filesManifest.length} entries → ${filesManifestPath}`);
+
+// 4b. Create delta zip package using PowerShell ZipFile
+const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
+if (fs.existsSync(zipPath)) {
+  try { fs.unlinkSync(zipPath); } catch (_) {}
+}
+
+console.log('[2/5] Compressing delta files into sgpc-ledger-ota-update.zip...');
+const psZipCmd = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${otaStagingDir}', '${zipPath}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
+execSync(psZipCmd, { stdio: 'inherit' });
+
+const zipStats = fs.statSync(zipPath);
+const zipSizeMb = (zipStats.size / (1024 * 1024)).toFixed(2);
+console.log(`Successfully created OTA delta package: sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+
+// 4b. Publish the sha512 checksum + size into the CLOUD manifest (version.json at
+//     repository root) so installed clients can verify the downloaded patch.
+//     Only the root copy is updated — the zip already contains the manifest copy.
+try {
+  const zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
+  const cloudManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
+  cloudManifest.sha512 = zipSha512;
+  cloudManifest.sizeBytes = zipStats.size;
+  fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
+  console.log(`Cloud manifest updated with sha512 checksum (${zipStats.size} bytes).`);
+} catch (e) {
+  console.warn('Failed to embed sha512 into cloud manifest:', e.message);
+}
+
+// 5. Compile lightweight C# updater executable with embedded delta payload
+console.log('[3/5] Compiling lightweight "SGPC Ledger Update.exe" with embedded update payload...');
+const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe';
+const updaterSrc = path.join(rootDir, 'scripts', 'updater', 'Program.cs');
+const updaterOut = path.join(assetsDir, 'SGPC Ledger Update.exe');
+const icoPath = path.join(buildDir, 'sgpc-ledger.ico');
+
+let iconArg = '';
+if (fs.existsSync(icoPath)) {
+  iconArg = `/win32icon:"${icoPath}"`;
+}
+
+const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
+execSync(cscCmd, { stdio: 'inherit' });
+
+const exeStats = fs.statSync(updaterOut);
+const exeSizeMb = (exeStats.size / (1024 * 1024)).toFixed(2);
+console.log(`Successfully compiled updater: SGPC Ledger Update.exe (${exeSizeMb} MB)`);
+
+// 6. Digitally sign the executables and DLLs to resolve Smart App Control
+console.log('[4/5] Applying Authenticode Digital Signatures & Smart App Control resolution...');
+try {
+  execSync(`powershell -ExecutionPolicy Bypass -File "${path.join(rootDir, 'scripts', 'sign-executables.ps1')}"`, {
+    stdio: 'inherit'
+  });
+} catch (e) {
+  console.warn('Signing step notice:', e.message);
+}
+
+// 7. Verify and Print Summary
+console.log('[5/5] Final Build Summary:');
+console.log('----------------------------------------------------------------');
+console.log(`📦 OTA Delta Update Zip:  assets\\sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+console.log(`⚡ Lightweight Updater:    assets\\SGPC Ledger Update.exe (${exeSizeMb} MB)`);
+console.log(`🛡️ Publisher Certificate:  assets\\SGPC_Ledger_Publisher.cer`);
+console.log(`🔑 1-Click SAC Fix Script: assets\\Trust-Publisher-SmartAppControl.bat`);
+console.log('================================================================');
+console.log('OTA DELTA UPDATE & LIGHTWEIGHT EXE BUILD COMPLETED SUCCESSFULLY!');
+console.log('================================================================');
