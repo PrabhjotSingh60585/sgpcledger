@@ -25,6 +25,72 @@ export interface BranchUnlockKeyRecord {
   updatedBy?: string;
   updatedByName?: string;
   notes?: string;
+  isUnlockedDirectly?: boolean; // When true, modules for this branch can unlock without manual passkey entry
+  directUnlockedAt?: any;
+}
+
+/**
+ * Directly unlocks or locks a branch from the Admin/Auditor Control Centre
+ */
+export async function setBranchDirectUnlockStatus(
+  branchId: string,
+  unlocked: boolean,
+  options?: { db?: any; adminName?: string }
+): Promise<void> {
+  const cleanBranchId = String(branchId || '').trim();
+  if (!cleanBranchId) throw new Error('Branch ID is required.');
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`sgpc_branch_direct_unlock_${cleanBranchId}`, String(unlocked));
+    } catch (_) {}
+  }
+
+  if (options?.db) {
+    try {
+      const ref = doc(options.db, 'branch_unlock_keys', cleanBranchId);
+      await setDoc(
+        ref,
+        {
+          isUnlockedDirectly: unlocked,
+          directUnlockedAt: serverTimestamp(),
+          updatedBy: options.adminName || 'Admin Desk',
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('[BranchUnlockKey] Could not sync direct unlock state to Firestore:', err);
+    }
+  }
+}
+
+/**
+ * Checks if a branch is currently unlocked directly by Admin
+ */
+export async function isBranchDirectlyUnlocked(branchId: string, db?: any): Promise<boolean> {
+  const cleanBranchId = String(branchId || '').trim();
+  if (!cleanBranchId) return false;
+
+  if (typeof window !== 'undefined') {
+    try {
+      if (localStorage.getItem(`sgpc_branch_direct_unlock_${cleanBranchId}`) === 'true') {
+        return true;
+      }
+    } catch (_) {}
+  }
+
+  if (db) {
+    try {
+      const ref = doc(db, 'branch_unlock_keys', cleanBranchId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data() as BranchUnlockKeyRecord;
+        return Boolean(data?.isUnlockedDirectly);
+      }
+    } catch (_) {}
+  }
+
+  return false;
 }
 
 /**
@@ -151,6 +217,14 @@ export async function verifyBranchUnlockKey(
   }
 
   const cleanBranchId = String(branchId || '').trim();
+
+  // 0. Check if branch has been directly unlocked by central Admin
+  if (cleanBranchId) {
+    const isDirect = await isBranchDirectlyUnlocked(cleanBranchId, db);
+    if (isDirect) {
+      return { success: true, isCustomKey: true };
+    }
+  }
 
   // 1. Check branch-specific custom key
   if (cleanBranchId) {

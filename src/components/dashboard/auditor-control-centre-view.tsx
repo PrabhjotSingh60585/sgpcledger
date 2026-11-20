@@ -44,6 +44,8 @@ import {
   saveBranchUnlockKey,
   generateSuggestedBranchKey,
   verifyBranchUnlockKey,
+  setBranchDirectUnlockStatus,
+  isBranchDirectlyUnlocked,
   BranchUnlockKeyRecord,
 } from '@/lib/branch-unlock-key';
 
@@ -389,6 +391,32 @@ export function AuditorControlCentrePage() {
     setCopiedKey(true);
     setTimeout(() => setCopiedKey(false), 2000);
     toast({ title: 'Copied to Clipboard', description: 'Branch unlock passkey copied.' });
+  };
+
+  const handleToggleDirectUnlock = async (targetBranchId: string, currentUnlocked: boolean) => {
+    if (!targetBranchId) return;
+    const targetBranch: any = branches.find((b: any) => (b.id || b.branchId) === targetBranchId);
+    const bName = targetBranch?.name || targetBranch?.schoolName || targetBranch?.branchName || targetBranchId;
+    const newStatus = !currentUnlocked;
+
+    try {
+      await setBranchDirectUnlockStatus(targetBranchId, newStatus, {
+        db,
+        adminName: currentUserProfile?.displayName || currentUserProfile?.email || 'Admin Auditor',
+      });
+      toast({
+        title: newStatus ? 'Branch Directly Unlocked 🔓' : 'Direct Unlock Revoked 🔒',
+        description: newStatus
+          ? `${bName} is now directly unlocked from Admin Desk. Staff can access locked desks without entering a PIN.`
+          : `${bName} direct unlock removed. Branch requires configured key/PIN to unlock.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Failed',
+        description: err.message || 'Could not update direct unlock status.',
+      });
+    }
   };
 
   if (isProfileLoading) {
@@ -832,10 +860,18 @@ export function AuditorControlCentrePage() {
                       const bId = b.id || b.branchId;
                       const record = branchUnlockKeys[bId];
                       const hasKey = Boolean(record?.unlockKey);
+                      const isDirectlyUnlocked = Boolean(record?.isUnlockedDirectly);
                       return (
                         <tr key={bId} className="hover:bg-slate-50/60 transition-colors">
                           <td className="p-2.5 pl-4 font-bold text-slate-900">
-                            {b.name || b.schoolName || b.branchName || bId}
+                            <div className="flex items-center gap-1.5">
+                              <span>{b.name || b.schoolName || b.branchName || bId}</span>
+                              {isDirectlyUnlocked && (
+                                <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-black uppercase px-1.5 py-0">
+                                  Unlocked Live 🔓
+                                </Badge>
+                              )}
+                            </div>
                           </td>
                           <td className="p-2.5">
                             <Badge
@@ -853,18 +889,43 @@ export function AuditorControlCentrePage() {
                             {hasKey ? '••••••••' : '(predefined)'}
                           </td>
                           <td className="p-2.5 pr-4 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setSelectedKeyBranchId(bId);
-                                window.scrollTo({ top: 400, behavior: 'smooth' });
-                              }}
-                              className="h-6 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg"
-                            >
-                              Manage Key
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={isDirectlyUnlocked ? 'default' : 'outline'}
+                                onClick={() => handleToggleDirectUnlock(bId, isDirectlyUnlocked)}
+                                className={`h-6 px-2 text-[10px] font-bold rounded-lg ${
+                                  isDirectlyUnlocked
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                    : 'border-slate-300 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300'
+                                }`}
+                                title={isDirectlyUnlocked ? 'Click to re-lock branch remotely' : 'Click to directly unlock branch without PIN'}
+                              >
+                                {isDirectlyUnlocked ? (
+                                  <>
+                                    <Unlock className="h-3 w-3 mr-1" /> Re-lock Branch
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="h-3 w-3 mr-1" /> Direct Unlock
+                                  </>
+                                )}
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setSelectedKeyBranchId(bId);
+                                  window.scrollTo({ top: 400, behavior: 'smooth' });
+                                }}
+                                className="h-6 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg"
+                              >
+                                Manage Key
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );

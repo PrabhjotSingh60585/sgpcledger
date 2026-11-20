@@ -126,7 +126,7 @@ export function StaffVerificationDashboard() {
   }, [selectedBranchId, currentBranchId, currentUserProfile, branches]);
 
   const handleVerifyAndLock = async () => {
-    const unverifiedCount = (employees || []).filter(e => e.verificationStatus !== 'Verified').length;
+    const unverifiedCount = (employees || []).filter(e => String(e.verificationStatus || '').toLowerCase() !== 'verified').length;
     try {
       if (lockAllEmployees) {
         await lockAllEmployees();
@@ -154,7 +154,7 @@ export function StaffVerificationDashboard() {
     setIsUnlocking(true);
     try {
       const result = await verifyBranchUnlockKey(activeBranchId, trimmed, db);
-      if (result.isValid) {
+      if (result.success) {
         setDeskLock(false);
         if (unlockAllEmployees) {
           await unlockAllEmployees();
@@ -163,7 +163,7 @@ export function StaffVerificationDashboard() {
         setAdminPin('');
         toast({
           title: 'Staff Desk Unlocked 🟢',
-          description: result.source === 'branch_custom_key'
+          description: result.isCustomKey
             ? 'Branch authorization verified with custom unlock key. Actions enabled.'
             : 'Administrative clearance authorized. Staff verification actions enabled.',
         });
