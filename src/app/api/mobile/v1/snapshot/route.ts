@@ -267,11 +267,36 @@ export async function GET(request: NextRequest) {
     }
     const legacyCollection = legacyTarget?.collection;
     if (legacyCollection && linked.size > 0) {
-      const ids = [...linked.keys()];
-      const results = await Promise.all(ids.map(identityId =>
+      // Legacy employeeId can be the dossier document ID or a distinct
+      // official employee code. Both identifiers originate from the linked
+      // dossier; neither is accepted from request parameters.
+      const ownership = new Map<string, Set<string>>();
+      for (const [docId, dossier] of linked) {
+        const data = dossier.data();
+        const branch = String(data.branchId || '').trim();
+        if (!branch) continue; // fail closed when branch ownership is unknown
+        const identifiers = [docId];
+        if (audience === 'staff' && typeof data.employeeId === 'string' && data.employeeId.trim())
+          identifiers.push(data.employeeId.trim());
+        for (const id of identifiers) {
+          const branches = ownership.get(id) || new Set<string>();
+          branches.add(branch);
+          ownership.set(id, branches);
+        }
+      }
+      if (ownership.size === 0)
+        return reply({ success: false, error: 'Verified dossier requires a branch identifier' }, 409);
+      const results = await Promise.all([...ownership.keys()].map(identityId =>
         db.collection(legacyCollection).where(legacyTarget.foreignKey, '==', identityId).limit(501).get()));
+      if (results.some(result => result.size > 500))
+        return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const documents = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-      for (const result of results) for (const doc of result.docs) documents.set(doc.id, doc);
+      for (const result of results) for (const doc of result.docs) {
+        const data = doc.data();
+        const identifier = String(data[legacyTarget.foreignKey] || '');
+        const branch = String(data.branchId || '').trim();
+        if (branch && ownership.get(identifier)?.has(branch)) documents.set(doc.id, doc);
+      }
       if (documents.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...documents.values()].map(doc => {
@@ -283,7 +308,7 @@ export async function GET(request: NextRequest) {
         return safe;
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
-        mapping: 'explicit_uid_link', requiresAdminLink: false };
+        mapping: 'explicit_uid_and_branch_link', requiresAdminLink: false };
       if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
         return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
       return reply(payload);
