@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+// local font fallback
 import './globals.css';
 import './responsive-layout.css';
 import { cn } from '@/lib/utils';
 import { Providers } from './providers';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = { variable: '--font-inter' };
 
 export const metadata: Metadata = {
   title: 'SGPC Ledger | Institutional ERP Platform by Prabhjot Singh',
@@ -78,3 +78,4 @@ export default function RootLayout({
     </html>
   );
 }
+
