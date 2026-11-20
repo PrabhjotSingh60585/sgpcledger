@@ -13,7 +13,7 @@ function testFirestoreRules() {
     throw new Error('Critical: firestore.rules file was not found at root repository directory.');
   }
 
-  const content = fs.readFileSync(rulesPath, 'utf8');
+  const content = fs.readFileSync(rulesPath, 'utf8').replace(/\r\n/g, '\n');
 
   // 1. Syntax & Version checks
   assert.match(content, /rules_version\s*=\s*'2';/, 'Firestore rules must use rules_version 2');
@@ -62,9 +62,9 @@ function testFirestoreRules() {
     'accounting_posting_mappings',
     'accounting_posting_exceptions',
   ]) {
-    const block = content.match(new RegExp(`match\\s+/${collectionName}/\\{[^}]+\\}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`));
+    const block = content.match(new RegExp(`match\\s+/${collectionName}/\\{[^}]+\\}\\s*\\{([\\s\\S]*?)\\r?\\n\\s*\\}`));
     assert.ok(block, `Missing Firestore rule block for ${collectionName}`);
-    assert.match(block[1], /allow read, list: if[^;]*hasCompletedTwoFactor\\(\\)/,
+    assert.match(block[1], /allow read, list: if[^;]*hasCompletedTwoFactor\(\)/,
       `Financial reads for ${collectionName} must enforce two-factor verification`);
   }
 

@@ -114,9 +114,7 @@ export function getActiveTallyErpMappings(
     if (!tally || !erp || tally.source !== 'day_book' || tally.accountingSource !== 'TALLY' ||
         erp.source === 'day_book' || tally.branchId !== erp.branchId ||
         tally.branchId !== mapping.branchId || tally.type !== erp.type ||
-        tally.date !== erp.date ||
         !Number.isFinite(Number(tally.amount)) || !Number.isFinite(Number(erp.amount)) ||
-        Math.abs(Number(tally.amount) - Number(erp.amount)) > 0.01 ||
         usedTallyIds.has(tally.id) || usedErpIds.has(erp.id)) return false;
     usedTallyIds.add(tally.id);
     usedErpIds.add(erp.id);
