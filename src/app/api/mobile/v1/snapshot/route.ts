@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       return reply({ success: false, error: 'Account not active' }, 403);
     const role = String(profile.role || '').toLowerCase().replace(/-/g, '_');
     const permitted = audience === 'staff'
-      ? ['staff', 'teacher', 'teaching_staff', 'non_teaching_staff']
+      ? ['user', 'staff', 'teacher', 'teaching_staff', 'non_teaching_staff']
       : ['student'];
     if (!permitted.includes(role)) return reply({ success: false, error: 'Role mismatch' }, 403);
 
@@ -70,6 +70,8 @@ export async function GET(request: NextRequest) {
     for (const result of linkedSnapshots) for (const doc of result.docs) linked.set(doc.id, doc);
     if (linked.size > 10)
       return reply({ success: false, error: 'Ambiguous account mapping; contact administrator' }, 409);
+    if (audience === 'staff' && role === 'user' && linked.size === 0)
+      return reply({ success: false, error: 'Staff dossier must be linked to this account' }, 403);
 
     // These legacy collection names were checked against the ERP data context.
     // The mapping uses an explicit Firebase UID link to an ERP dossier ID;
