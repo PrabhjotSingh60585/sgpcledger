@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useData } from '@/context/data-context';
 import { getStoredAccounts } from '@/lib/accounts-store';
+import { getLocalBudgets } from '@/lib/budget-storage';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS } from '@/app/dashboard/budgets/budget-master-heads';
 import {
   GitMerge,
@@ -141,7 +142,45 @@ export function TallyAccountIdentityCentre({
       });
     });
 
-    // 1b. Approved Fiscal Budgets for Active Sessions
+    // 1b. Approved Fiscal Budgets & Documents from Budget Management (Firestore & Local Budget Register)
+    const localBudgets = getLocalBudgets();
+    localBudgets.forEach(doc => {
+      const isApprovedOrActive = ['APPROVED', 'REGISTERED', 'ACTIVE'].includes(doc.status);
+      if (doc.heads && doc.heads.length > 0) {
+        doc.heads.forEach(h => {
+          const hName = h.englishName || h.punjabiName;
+          const approvedAmt = Number(h.approvedAmount || h.proposedAmount || 0);
+          if (hName) {
+            const existing = list.find(item =>
+              item.code === h.headCode ||
+              item.id === `acc-${h.headId}` ||
+              item.name.toLowerCase() === hName.toLowerCase()
+            );
+            if (existing) {
+              if (approvedAmt > 0) existing.currentBalance = approvedAmt;
+              if (h.punjabiName && !existing.punjabiName) existing.punjabiName = h.punjabiName;
+            } else {
+              list.push({
+                id: `budget-head-${h.headCode || h.headId}`,
+                code: h.headCode || 'BUDGET',
+                name: hName,
+                punjabiName: h.punjabiName,
+                category: h.category === 'income' ? 'Income' : 'Expense',
+                subCategory: `Budget Management (${doc.financialYear || selectedFinancialYear || 'Approved'})`,
+                groupSection: 'BUDGET_HEADS',
+                currentBalance: approvedAmt,
+                openingBalance: Number(h.openingAmount || 0),
+                balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+                isActive: isApprovedOrActive,
+                createdAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
+                updatedAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
+              });
+            }
+          }
+        });
+      }
+    });
+
     (fiscalBudgets || []).forEach((b: any) => {
       const bHead = b.headName || b.name || b.budgetHead;
       if (bHead && !list.some(existing => existing.name.toLowerCase() === bHead.toLowerCase())) {
