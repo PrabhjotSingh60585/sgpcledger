@@ -36,7 +36,11 @@ export async function POST(req: Request) {
       console.warn('[Biometric Sync] Firestore init notice:', e.message);
     }
 
-    if (!db) {\n      return NextResponse.json({ success: false, error: 'Attendance database unavailable; retry the batch.' }, { status: 503 });\n    }\n\n    const branchId = await resolveBiometricBranchId(auth.branchId, db);
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Attendance database unavailable; retry the batch.' }, { status: 503 });
+    }
+
+    const branchId = await resolveBiometricBranchId(auth.branchId, db);
 
     // 4. Parse Incoming JSON Payload
     const body = await req.json().catch(() => null);
@@ -164,12 +168,12 @@ export async function POST(req: Request) {
 
     if (punchesToProcess.length === 0) {
       return NextResponse.json({
-        success: true,
-        message: 'No valid biometric punches found in payload (expected EmployeeCode and a valid Date/Time).',
+        success: false,
+        error: 'No valid biometric punches found in payload (expected EmployeeCode and a valid Date/Time).',
         saved: 0,
         duplicates: 0,
         invalid,
-      });
+      }, { status: 422 });
     }
 
     // 7. Save to Firestore `attendance_logs` collection
