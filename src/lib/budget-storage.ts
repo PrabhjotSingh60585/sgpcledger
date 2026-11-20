@@ -771,6 +771,21 @@ export function exportBudgetToExcelFile(
   return new Uint8Array(buffer);
 }
 
+function normalizeGurmukhiForMatch(str: string): string {
+  if (!str) return '';
+  return str
+    .replace(/[\u0A3C\u0A4D\u0A70\u0A71]/g, '') // strip nukta, virama, tippi, addak
+    .replace(/\u0A5B/g, '\u0A16') // ਖ਼ -> ਖ
+    .replace(/\u0A59/g, '\u0A17') // ਗ਼ -> ਗ
+    .replace(/\u0A5A/g, '\u0A1C') // ਜ਼ -> ਜ
+    .replace(/\u0A5E/g, '\u0A2B') // ਫ਼ -> ਫ
+    .replace(/\u0A36/g, '\u0A38') // ਸ਼ -> ਸ
+    .replace(/\u0A33/g, '\u0A32') // ਲ਼ -> ਲ
+    .replace(/[\u0A09\u0A41\u0A42]/g, '') // normalize u/oo vowel diacritics
+    .replace(/[^\u0A00-\u0A7F]/g, '') // keep Gurmukhi base characters
+    .trim();
+}
+
 // -------------------------------------------------------------
 // EXCEL IMPORT ENGINE (Auto detects format & maps heads)
 // -------------------------------------------------------------
@@ -829,14 +844,19 @@ export function parseBudgetFromExcelFile(
       continue;
     }
 
-    // Skip summary rows
+    // Skip summary rows and title/header lines
     if (
       secondCell.includes('ਆਮਦਨ ਜੋੜ') ||
       secondCell.includes('ਘਾਟਾ') ||
       secondCell.includes('ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ') ||
+      secondCell.includes('ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ') ||
       secondCell.includes('ਸਹਾਇਤਾ ਦੇਣ ਤੋਂ ਬਾਅਦ') ||
+      secondCell.includes('ਸਹਾਇਤਾ ਤੋਂ ਬਾਅਦ') ||
       secondCell.includes('ਕੁੱਲ ਜੋੜ') ||
-      secondCell.includes('ਬੱਚਤ')
+      secondCell.includes('ਬੱਚਤ') ||
+      firstCell.includes('ੴ') ||
+      firstCell.includes('BUDGET REPORT') ||
+      firstCell === 'S.No'
     ) {
       continue;
     }
@@ -844,14 +864,23 @@ export function parseBudgetFromExcelFile(
     const headName = secondCell || firstCell;
     if (!headName) continue;
 
-    // Find match in default heads
-    const targetHead = defaultHeads.find(h =>
-      h.category === currentCategory && (
-        h.punjabiName.replace(/\s+/g, '') === headName.replace(/\s+/g, '') ||
-        headName.includes(h.punjabiName) ||
-        h.punjabiName.includes(headName)
-      )
-    );
+    const srNo = typeof row[0] === 'number' ? row[0] : null;
+    const normExcel = normalizeGurmukhiForMatch(headName);
+
+    // Prioritize exact S.No match within section, fallback to phonetic Gurmukhi name match
+    let targetHead = null;
+    if (srNo) {
+      targetHead = defaultHeads.find(h => h.category === currentCategory && h.sortOrder === srNo);
+    }
+    if (!targetHead) {
+      targetHead = defaultHeads.find(h =>
+        h.category === currentCategory && (
+          normalizeGurmukhiForMatch(h.punjabiName) === normExcel ||
+          normExcel.includes(normalizeGurmukhiForMatch(h.punjabiName)) ||
+          normalizeGurmukhiForMatch(h.punjabiName).includes(normExcel)
+        )
+      );
+    }
 
     if (targetHead) {
       targetHead.historicalYears[historicalHeaders[0]] = Number(row[2]) || 0;
@@ -861,8 +890,8 @@ export function parseBudgetFromExcelFile(
       targetHead.q2 = Number(row[6]) || 0;
       targetHead.q3 = Number(row[7]) || 0;
       targetHead.q4 = Number(row[9]) || 0;
-      targetHead.approvedAmount = Number(row[11]) || Number(row[10]) || 0;
-      targetHead.proposedAmount = Number(row[12]) || Number(row[10]) || 0;
+      targetHead.approvedAmount = Number(row[11]) || 0;
+      targetHead.proposedAmount = Number(row[12]) || 0;
       targetHead.demandNextYear = Number(row[12]) || 0;
       targetHead.openingAmount = targetHead.q1 ? Math.round(targetHead.q1 * 0.1) : 0;
     }

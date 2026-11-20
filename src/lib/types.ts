@@ -2853,6 +2853,16 @@ export type JournalVoucherEntry = {
   accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
 };
 
+export type VoucherAttachment = {
+  id: string;
+  name: string;
+  dataUrl: string;
+  type?: string;
+  size?: number;
+  uploadedAt: string;
+  docType?: 'bill' | 'store_receipt' | 'supporting_evidence' | 'sanction_order' | 'quotation' | 'other';
+};
+
 export type JournalVoucher = {
   id: string;
   voucherNumber: string;
@@ -2870,6 +2880,9 @@ export type JournalVoucher = {
   isLocked?: boolean;
   lockedAt?: string;
   lockedBy?: string;
+  isHistorical?: boolean;
+  isExpense?: boolean;
+  attachments?: VoucherAttachment[];
   /** Set when a Tally reconciliation adopted the Tally date for this voucher. */
   dateAdoption?: {
     previousDate: string;
@@ -2909,6 +2922,8 @@ export type DayBookEntry = {
   reconciliationStatus?: 'tally_only' | 'erp_only' | 'matched' | 'superseded';
   supersededErpEntryId?: string;      // ID of ERP entry this Tally tx replaced
   accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
+  attachments?: VoucherAttachment[];
+  isHistorical?: boolean;
   /** Set when a Tally reconciliation adopted the Tally date for this row. */
   dateAdoption?: {
     previousDate: string;

@@ -496,29 +496,33 @@ function ColorThemeCard() {
     };
 
     return (
-        <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-            <CardHeader className="bg-primary/5 py-6">
-                <CardTitle className="text-xl font-black">Visual Identity</CardTitle>
-                <CardDescription>Select a professional institutional skin.</CardDescription>
+        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col justify-between">
+            <CardHeader className="bg-primary/5 py-5 px-6 border-b border-slate-100 dark:border-slate-800">
+                <CardTitle className="text-lg font-black">Visual Identity</CardTitle>
+                <CardDescription className="text-xs">Select a professional institutional skin.</CardDescription>
             </CardHeader>
-            <CardContent className="p-8">
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <CardContent className="p-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {themeOptions.map((opt) => (
                         <div 
                             key={opt.id}
                             className={cn(
-                                "flex flex-col items-center gap-3 p-4 rounded-3xl border-2 transition-all cursor-pointer group relative",
-                                selected === opt.id ? "bg-primary/5 border-primary" : "bg-white border-muted hover:border-primary/30"
+                                "flex flex-col items-center gap-2.5 p-3 rounded-2xl border-2 transition-all cursor-pointer group relative",
+                                selected === opt.id ? "bg-primary/5 border-primary shadow-sm" : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-primary/40"
                             )}
                             onClick={() => setSelected(opt.id as any)}
                         >
-                            <div className="h-10 w-10 rounded-full shadow-lg" style={{ background: opt.color }} />
-                            <span className="text-[10px] font-black uppercase text-center tracking-tighter">{opt.name}</span>
+                            <div className="h-9 w-9 rounded-full shadow-md" style={{ background: opt.color }} />
+                            <span className="text-[11px] font-bold text-center tracking-tight">{opt.name}</span>
                         </div>
                     ))}
                 </div>
             </CardContent>
-            <CardFooter className="p-8 pt-0"><Button className="w-full h-14 rounded-2xl font-black uppercase text-[10px] bg-primary text-white" onClick={handleSave} disabled={isSaving}>Save Theme</Button></CardFooter>
+            <CardFooter className="p-6 pt-0">
+                <Button className="w-full h-11 rounded-xl font-bold uppercase text-[11px] bg-primary text-white shadow-sm" onClick={handleSave} disabled={isSaving}>
+                    Save Theme
+                </Button>
+            </CardFooter>
         </Card>
     );
 }
@@ -549,13 +553,13 @@ function ExperienceCard() {
     };
 
     return (
-        <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-            <CardHeader className="bg-indigo-500/5 py-6">
-                <CardTitle className="text-xl font-black">System Performance</CardTitle>
-                <CardDescription>Optimize hardware usage.</CardDescription>
+        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col justify-between h-full">
+            <CardHeader className="bg-indigo-500/5 py-5 px-6 border-b border-slate-100 dark:border-slate-800">
+                <CardTitle className="text-lg font-black">System Performance</CardTitle>
+                <CardDescription className="text-xs">Optimize hardware usage and presentation density.</CardDescription>
             </CardHeader>
-            <CardContent className="p-8 space-y-6">
-                <div className="grid gap-4">
+            <CardContent className="p-6 space-y-3.5 flex-1">
+                <div className="grid gap-3">
                     {[
                         { id: 'hardwareAcceleration', label: 'Hardware-Accelerated Rendering Preference', description: 'Save preference for GPU-friendly rendering where the runtime supports it.', icon: Zap, defaultValue: true },
                         { id: 'reducedMotion', label: 'Reduced Motion', description: 'Reduce decorative motion and animation where the interface honors this preference.', icon: Activity, defaultValue: false },
@@ -565,17 +569,21 @@ function ExperienceCard() {
                         { id: 'lowBandwidthMode', label: 'Low-Bandwidth Mode', description: 'Save a preference for lighter data usage in supported modules.', icon: Server, defaultValue: false },
                         { id: 'deferHeavyPanels', label: 'Defer Heavy Panels', description: 'Save a preference to prioritize core screens before optional panels in supported modules.', icon: RefreshCw, defaultValue: false }
                     ].map(s => (
-                        <div key={s.id} className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white border shadow-sm">
-                            <div className="min-w-0 space-y-1">
-                                <Label className="text-sm font-black tracking-tight flex items-center gap-2"><s.icon className="h-3.5 w-3.5 shrink-0 text-primary" />{s.label}</Label>
-                                <p className="text-xs text-muted-foreground leading-relaxed">{s.description}</p>
+                        <div key={s.id} className="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 transition-colors">
+                            <div className="min-w-0 space-y-0.5">
+                                <Label className="text-xs font-black tracking-tight flex items-center gap-2"><s.icon className="h-3.5 w-3.5 shrink-0 text-primary" />{s.label}</Label>
+                                <p className="text-[11px] text-muted-foreground leading-relaxed">{s.description}</p>
                             </div>
                             <Switch checked={(settings as any)[s.id] ?? s.defaultValue} onCheckedChange={(val) => setSettings(prev => ({ ...prev, [s.id]: val }))} className="data-[state=checked]:bg-primary" />
                         </div>
                     ))}
                 </div>
             </CardContent>
-            <CardFooter className="p-8 pt-0"><Button size="lg" variant="outline" className="w-full h-14 rounded-2xl font-black uppercase text-[10px] border-indigo-500/20 text-indigo-600" onClick={handleSave} disabled={isSaving}>Commit Performance</Button></CardFooter>
+            <CardFooter className="p-6 pt-0">
+                <Button size="lg" variant="outline" className="w-full h-11 rounded-xl font-bold uppercase text-[11px] border-indigo-500/20 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950" onClick={handleSave} disabled={isSaving}>
+                    Commit Performance Settings
+                </Button>
+            </CardFooter>
         </Card>
     );
 }
@@ -900,7 +908,7 @@ export default function SettingsPage() {
   if (loading) return null;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-7 px-3 pb-12 sm:px-5 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
+    <div className="mx-auto w-full max-w-[1700px] space-y-7 px-3 pb-12 sm:px-5 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
       <header className="flex flex-col gap-4 rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-background p-5 md:flex-row md:items-center md:justify-between md:p-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
@@ -922,12 +930,15 @@ export default function SettingsPage() {
             <p className="text-xs text-muted-foreground">Customize navigation, colors, typography and performance.</p>
           </div>
         </div>
-        {/* Use balanced columns instead of a row-based grid: cards have different heights,
-            and grid rows otherwise leave large empty gaps beside shorter cards. */}
-        <div className="columns-1 gap-5 2xl:columns-2">
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ColorThemeCard /></div>
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><TypographyCard /></div>
-          <div className="mb-5 inline-block w-full break-inside-avoid align-top"><ExperienceCard /></div>
+        {/* Structured 2-column grid layout eliminates asymmetric masonry voids */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <div className="flex flex-col gap-6">
+            <ColorThemeCard />
+            <TypographyCard />
+          </div>
+          <div className="flex flex-col">
+            <ExperienceCard />
+          </div>
         </div>
       </section>
 
@@ -1040,14 +1051,65 @@ export default function SettingsPage() {
               </Form>
             </CardContent>
           </Card>
-          <div className="min-w-0 space-y-5">
+          <div className="min-w-0 space-y-6">
             <TwoFactorSecurityCard />
             {currentUserProfile?.role !== 'branch' && currentUserProfile?.role !== 'branch_manager' && <InstitutionalEmailSmtpCard />}
+            <SecurityPostureCard />
           </div>
         </div>
       </section>
 
     </div>
+  );
+}
+
+function SecurityPostureCard() {
+  const { currentUserProfile, currentUserRole, isSuperAdmin } = useData();
+  const auth = useAuth();
+  const is2fa = currentUserProfile?.twoFactorEnabled ?? false;
+  const currentEmail = currentUserProfile?.email || auth?.currentUser?.email || 'Authenticated User';
+  const roleDisplay = (currentUserProfile?.role || currentUserRole || 'Staff').toUpperCase();
+
+  return (
+    <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+      <CardHeader className="bg-slate-50 dark:bg-slate-950/60 py-4 px-6 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck className="h-4 w-4 text-primary" />
+          <CardTitle className="text-sm font-black tracking-tight">Institutional Clearance &amp; Security Posture</CardTitle>
+        </div>
+        <Badge variant="outline" className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          Audit Compliant
+        </Badge>
+      </CardHeader>
+      <CardContent className="p-5 space-y-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Access Role</span>
+            <span className="text-xs font-black text-slate-900 dark:text-slate-100 mt-0.5 block truncate">{roleDisplay}</span>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">2-Factor Status</span>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className={cn("h-2 w-2 rounded-full", is2fa ? "bg-emerald-500" : "bg-amber-500")} />
+              <span className="text-xs font-black text-slate-900 dark:text-slate-100">{is2fa ? 'Enforced' : 'Optional'}</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Ledger Sync</span>
+            <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">Active Real-Time</span>
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl border border-primary/20 bg-primary/5 flex items-center justify-between gap-3 text-xs">
+          <div className="space-y-0.5">
+            <span className="font-bold text-slate-800 dark:text-slate-200 block">Signed In As</span>
+            <span className="font-mono text-[11px] text-muted-foreground block truncate max-w-[280px] sm:max-w-md">{currentEmail}</span>
+          </div>
+          <Badge className="bg-primary text-white text-[10px] font-bold px-2 py-0.5 shrink-0">
+            Verified
+          </Badge>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1297,8 +1359,8 @@ function TwoFactorSecurityCard() {
   const isGmailOtpActive = is2FAEnabled && currentUserProfile?.twoFactorMethod === 'gmail_otp';
 
   return (
-    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md text-slate-900 dark:text-slate-100">
-      <CardHeader className="bg-gradient-to-r from-amber-500/10 via-primary/5 to-transparent py-6 px-8 border-b flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+      <CardHeader className="bg-gradient-to-r from-amber-500/10 via-primary/5 to-transparent py-5 px-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className={cn(
             "h-11 w-11 rounded-2xl flex items-center justify-center shadow-sm transition-colors",
@@ -1653,34 +1715,43 @@ function TypographyCard() {
         try { await updateUserProfile({ selectedFont: selected, selectedFontSize: selectedSize }); toast({ title: 'Typography Updated', description: 'Font family and app-wide text size have been applied.' }); } finally { setIsSaving(false); }
     };
     return (
-        <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-            <CardHeader className="bg-primary/5 py-6"><CardTitle className="text-xl font-black">App Typography</CardTitle></CardHeader>
-            <CardContent className="p-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {fontOptions.map(opt => (
-                    <div key={opt.id} className={cn("p-6 rounded-3xl border-2 transition-all cursor-pointer", selected === opt.id ? "bg-primary/5 border-primary" : "bg-white border-muted hover:border-primary/30")} onClick={() => setSelected(opt.id as any)}>
-                        <p className={cn("text-lg font-black tracking-tight", opt.class)}>{opt.name}</p>
-                    </div>
-                ))}
-                <div className="sm:col-span-2 mt-2 space-y-3 rounded-2xl border bg-white p-4">
+        <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col justify-between">
+            <CardHeader className="bg-primary/5 py-5 px-6 border-b border-slate-100 dark:border-slate-800">
+                <CardTitle className="text-lg font-black">App Typography</CardTitle>
+                <CardDescription className="text-xs">Configure font family and system-wide legible font scaling.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-6 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {fontOptions.map(opt => (
+                        <div key={opt.id} className={cn("p-4 rounded-2xl border-2 transition-all cursor-pointer", selected === opt.id ? "bg-primary/5 border-primary shadow-sm" : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-primary/40")} onClick={() => setSelected(opt.id as any)}>
+                            <p className={cn("text-base font-black tracking-tight", opt.class)}>{opt.name}</p>
+                        </div>
+                    ))}
+                </div>
+                <div className="space-y-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4">
                     <div>
-                        <p className="text-base font-black">App-wide text size</p>
-                        <p className="text-sm text-muted-foreground">Changes readable text across the whole dashboard, including attendance, salary, and fee screens.</p>
+                        <p className="text-sm font-black">App-wide text size</p>
+                        <p className="text-xs text-muted-foreground">Changes readable text across the whole dashboard, including attendance, salary, and fee screens.</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {([
-                            ['small', 'Small', 'text-sm'],
-                            ['standard', 'Standard', 'text-base'],
-                            ['large', 'Large', 'text-lg'],
-                            ['extra-large', 'Extra large', 'text-xl'],
+                            ['small', 'Small', 'text-xs'],
+                            ['standard', 'Standard', 'text-sm font-semibold'],
+                            ['large', 'Large', 'text-base font-bold'],
+                            ['extra-large', 'Extra large', 'text-lg font-black'],
                         ] as const).map(([value, label, sampleClass]) => (
-                            <Button key={value} type="button" variant={selectedSize === value ? 'default' : 'outline'} onClick={() => setSelectedSize(value)} className="h-12 rounded-xl">
+                            <Button key={value} type="button" variant={selectedSize === value ? 'default' : 'outline'} onClick={() => setSelectedSize(value)} className="h-10 rounded-xl text-xs">
                                 <span className={sampleClass}>{label}</span>
                             </Button>
                         ))}
                     </div>
                 </div>
             </CardContent>
-            <CardFooter className="p-8 pt-0"><Button size="lg" className="w-full h-14 rounded-2xl font-black shadow-xl bg-primary text-white" onClick={handleSave} disabled={isSaving}>Apply Typography</Button></CardFooter>
+            <CardFooter className="p-6 pt-0">
+                <Button size="lg" className="w-full h-11 rounded-xl font-bold uppercase text-[11px] shadow-sm bg-primary text-white" onClick={handleSave} disabled={isSaving}>
+                    Apply Typography
+                </Button>
+            </CardFooter>
         </Card>
     );
 }

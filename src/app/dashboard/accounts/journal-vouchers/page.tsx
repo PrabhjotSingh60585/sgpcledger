@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
 import { 
   FileCheck2, 
@@ -31,14 +32,21 @@ import {
   Lock,
   Unlock,
   Save,
-  CheckSquare
+  CheckSquare,
+  Paperclip,
+  Upload,
+  Receipt,
+  FileText,
+  X,
+  ExternalLink,
+  History
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
+import { JournalVoucher, JournalVoucherEntry, VoucherAttachment, DayBookEntry } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
-import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
+import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts, getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -245,10 +253,50 @@ export default function JournalVouchersPage() {
   const [formDate, setFormDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [formRef, setFormRef] = useState('');
   const [formNarration, setFormNarration] = useState('');
+  const [isHistoricalExpense, setIsHistoricalExpense] = useState(false);
+  const [formAttachments, setFormAttachments] = useState<VoucherAttachment[]>([]);
+  const [attachmentDocType, setAttachmentDocType] = useState<VoucherAttachment['docType']>('bill');
   const [lines, setLines] = useState<JournalVoucherEntry[]>([
     { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
     { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
   ]);
+
+  // Selected file preview modal (for viewing full image/pdf in dialog)
+  const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
+
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    files.forEach(file => {
+      if (file.size > 8 * 1024 * 1024) {
+        toast({ variant: 'destructive', title: 'File Too Large', description: `${file.name} exceeds 8MB limit.` });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          const newDoc: VoucherAttachment = {
+            id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+            name: file.name,
+            dataUrl: reader.result,
+            type: file.type || 'application/pdf',
+            size: file.size,
+            uploadedAt: new Date().toISOString(),
+            docType: attachmentDocType || 'bill',
+          };
+          setFormAttachments(prev => [...prev, newDoc]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const handleRemoveAttachment = (attId: string) => {
+    setFormAttachments(prev => prev.filter(a => a.id !== attId));
+  };
 
   useEffect(() => {
     setLocalVouchers(getStoredJournalVouchers());
@@ -437,6 +485,13 @@ export default function JournalVouchersPage() {
     const roundedTotalDebit = fromPaise(toPaise(totalDebit));
     const roundedTotalCredit = fromPaise(toPaise(totalCredit));
 
+    // Determine if this voucher represents an expense
+    const hasExpenseLine = roundedLines.some(l => {
+      const acc = accounts.find(a => a.id === l.accountId);
+      return acc?.category === 'Expense';
+    });
+    const isExpenseVch = isHistoricalExpense || hasExpenseLine;
+
     const newVoucher: JournalVoucher = {
       id: `jv-${Date.now()}`,
       voucherNumber: nextVchNumber,
@@ -449,18 +504,61 @@ export default function JournalVouchersPage() {
       status: 'Posted',
       preparedBy: 'Chief Accountant',
       createdAt: new Date().toISOString(),
+      isHistorical: isHistoricalExpense,
+      isExpense: isExpenseVch,
+      attachments: formAttachments.length > 0 ? formAttachments : undefined,
     };
 
     const updated = [newVoucher, ...vouchers];
     handleSave(updated);
     saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), newVoucher, 1));
-    toast({ title: 'Voucher Posted', description: `${nextVchNumber} posted successfully in double-entry ledger.` });
+
+    // When the historical/expense voucher has bills/supporting evidence, sync it to Day Book
+    // so it shows up in daily registers with the attached documents and popover viewer
+    if (isExpenseVch) {
+      try {
+        const currentDayBook = getStoredDayBook();
+        const primaryDebit = roundedLines.find(l => l.debit > 0)?.accountName || 'Expense Account';
+        const primaryCredit = roundedLines.find(l => l.credit > 0)?.accountName || 'Cash in Hand';
+        const dayBookEntry: DayBookEntry = {
+          id: `db-jv-${newVoucher.id}`,
+          date: formDate,
+          time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          voucherNumber: nextVchNumber,
+          voucherNo: nextVchNumber,
+          voucherType: 'Payment',
+          type: 'Payment',
+          debitAccount: primaryDebit,
+          creditAccount: primaryCredit,
+          accountHead: primaryDebit,
+          particulars: `${isHistoricalExpense ? '[Historical Expense JV] ' : '[JV Expense] '}${formNarration.trim()}${formRef ? ` (Ref: ${formRef})` : ''}`,
+          paymentMode: primaryCredit.toLowerCase().includes('bank') ? 'Bank' : 'Cash',
+          chequeOrRefNo: formRef.trim() || undefined,
+          amount: roundedTotalDebit,
+          sourceType: 'voucher',
+          sourceId: newVoucher.id,
+          branchId: currentBranchId || currentUserProfile?.branchId,
+          attachments: formAttachments.length > 0 ? formAttachments : undefined,
+          isHistorical: isHistoricalExpense,
+        };
+        saveStoredDayBook([dayBookEntry, ...currentDayBook]);
+      } catch (dbErr) {
+        console.warn('Could not mirror JV to Day Book:', dbErr);
+      }
+    }
+
+    toast({ 
+      title: 'Voucher Posted', 
+      description: `${nextVchNumber} posted successfully in double-entry ledger${isExpenseVch ? ' and mirrored to Day Book' : ''}.` 
+    });
     setIsCreateOpen(false);
 
     // Reset form
     setFormDate(new Date().toISOString().split('T')[0]);
     setFormRef('');
     setFormNarration('');
+    setIsHistoricalExpense(false);
+    setFormAttachments([]);
     setLines([
       { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
       { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
@@ -957,6 +1055,110 @@ export default function JournalVouchersPage() {
                   />
                 </div>
 
+                {/* HISTORICAL EXPENSE & DOCUMENT EVIDENCE UPLOADER */}
+                <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/60 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="historical-expense-checkbox"
+                        checked={isHistoricalExpense}
+                        onChange={e => setIsHistoricalExpense(e.target.checked)}
+                        className="rounded border-amber-400 text-amber-600 focus:ring-amber-500 cursor-pointer h-4 w-4"
+                      />
+                      <label htmlFor="historical-expense-checkbox" className="text-xs font-black uppercase tracking-wider text-amber-950 cursor-pointer flex items-center gap-1.5">
+                        <History className="h-4 w-4 text-amber-600" />
+                        <span>Mark as Historical Expense Voucher</span>
+                      </label>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] font-bold border-amber-300 text-amber-800 bg-white/70 w-fit">
+                      Auto-syncs to Day Book with Bill Attachments
+                    </Badge>
+                  </div>
+
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Attach multiple bills, store receipts, sanction orders, or supporting evidence for this expense. Attachments are saved with the voucher, mirrored to Day Book, and viewable in an interactive popover previewer.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <Select value={attachmentDocType} onValueChange={(val: any) => setAttachmentDocType(val)}>
+                      <SelectTrigger className="h-8 w-44 rounded-xl text-xs font-bold bg-white border-amber-200">
+                        <SelectValue placeholder="Document Type" />
+                      </SelectTrigger>
+                      <SelectContent className="text-xs rounded-xl">
+                        <SelectItem value="bill">Original Bill / Invoice</SelectItem>
+                        <SelectItem value="store_receipt">Store Receipt / GRN</SelectItem>
+                        <SelectItem value="supporting_evidence">Supporting Evidence</SelectItem>
+                        <SelectItem value="sanction_order">Sanction Order</SelectItem>
+                        <SelectItem value="quotation">Vendor Quotation</SelectItem>
+                        <SelectItem value="other">Other Document</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileUpload}
+                      multiple
+                      accept="image/*,application/pdf"
+                      className="hidden"
+                    />
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-8 rounded-xl text-xs font-black uppercase tracking-wider border-amber-400 bg-white hover:bg-amber-100 text-amber-900 flex items-center gap-1.5 shadow-xs"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-amber-700" />
+                      <span>Upload Multiple Documents</span>
+                    </Button>
+                    <span className="text-[10px] text-slate-500 font-medium">PDF, JPG, PNG up to 8MB each</span>
+                  </div>
+
+                  {/* ATTACHED DOCUMENTS CHIPS */}
+                  {formAttachments.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Attached Documents ({formAttachments.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {formAttachments.map(att => (
+                          <div
+                            key={att.id}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-amber-300 text-xs shadow-xs"
+                          >
+                            <Paperclip className="h-3 w-3 text-amber-600 shrink-0" />
+                            <span className="font-bold text-slate-800 max-w-[150px] truncate" title={att.name}>
+                              {att.name}
+                            </span>
+                            <Badge className="text-[9px] px-1 py-0 bg-amber-100 text-amber-800 uppercase font-black">
+                              {att.docType?.replace('_', ' ')}
+                            </Badge>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAttachment(att)}
+                              className="text-indigo-600 hover:text-indigo-800 p-0.5 ml-0.5"
+                              title="Preview Document"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachment(att.id)}
+                              className="text-rose-500 hover:text-rose-700 p-0.5"
+                              title="Remove"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <DialogFooter className="pt-2">
                   <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-xl font-bold">
                     Cancel
@@ -1055,6 +1257,7 @@ export default function JournalVouchersPage() {
                   <TableHead className="w-[100px] text-[10px] font-black uppercase">Date</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Debit / Credit Split</TableHead>
                   <TableHead className="text-[10px] font-black uppercase">Narration & Ref</TableHead>
+                  <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Evidence / Bills</TableHead>
                   <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Voucher Amount</TableHead>
                   <TableHead className="w-[110px] text-[10px] font-black uppercase text-center">Status & Lock</TableHead>
                   <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Actions</TableHead>
@@ -1119,11 +1322,92 @@ export default function JournalVouchersPage() {
 
                       <TableCell>
                         <div className="flex flex-col max-w-md">
-                          <span className="text-xs font-medium text-slate-800 line-clamp-2">{jv.narration}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-medium text-slate-800 line-clamp-2">{jv.narration}</span>
+                            {jv.isHistorical && (
+                              <Badge variant="outline" className="text-[9px] font-black uppercase px-1.5 py-0 border-amber-400 text-amber-800 bg-amber-50">
+                                Historical
+                              </Badge>
+                            )}
+                            {jv.isExpense && (
+                              <Badge variant="outline" className="text-[9px] font-black uppercase px-1.5 py-0 border-rose-300 text-rose-700 bg-rose-50">
+                                Expense
+                              </Badge>
+                            )}
+                          </div>
                           {jv.referenceNumber && (
                             <span className="text-[10px] font-mono text-muted-foreground">Ref: {jv.referenceNumber}</span>
                           )}
                         </div>
+                      </TableCell>
+
+                      {/* EVIDENCE / BILLS COLUMN WITH POPOVER VIEW */}
+                      <TableCell className="text-center">
+                        {jv.attachments && jv.attachments.length > 0 ? (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-[10px] font-bold rounded-lg border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-900 flex items-center gap-1 shadow-xs"
+                              >
+                                <Receipt className="h-3.5 w-3.5 text-amber-600" />
+                                <span>{jv.attachments.length} {jv.attachments.length === 1 ? 'Bill' : 'Bills'}</span>
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-80 p-3 rounded-2xl shadow-xl border-amber-200 bg-white" align="center">
+                              <div className="space-y-2.5">
+                                <div className="flex items-center justify-between border-b pb-1.5">
+                                  <div className="flex items-center gap-1.5 text-xs font-black uppercase text-amber-950">
+                                    <Receipt className="h-4 w-4 text-amber-600" />
+                                    <span>Voucher Evidence ({jv.attachments.length})</span>
+                                  </div>
+                                  <Badge variant="outline" className="text-[9px] font-mono">
+                                    {jv.voucherNumber}
+                                  </Badge>
+                                </div>
+                                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                  {jv.attachments.map((att, attIdx) => (
+                                    <div
+                                      key={att.id || attIdx}
+                                      className="p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-amber-50/50 transition-colors flex items-center justify-between gap-2 text-xs"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="font-bold text-slate-800 truncate" title={att.name}>
+                                          {att.name}
+                                        </p>
+                                        <p className="text-[10px] text-slate-400 capitalize">
+                                          {att.docType ? att.docType.replace('_', ' ') : 'Supporting Bill'}
+                                        </p>
+                                      </div>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setPreviewAttachment(att)}
+                                          className="h-7 w-7 p-0 rounded-lg text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                                          title="View Document Preview"
+                                        >
+                                          <Eye className="h-3.5 w-3.5" />
+                                        </Button>
+                                        <a
+                                          href={att.dataUrl}
+                                          download={att.name}
+                                          className="inline-flex items-center justify-center h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                                          title="Download File"
+                                        >
+                                          <Download className="h-3.5 w-3.5" />
+                                        </a>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        ) : (
+                          <span className="text-slate-300 text-[11px] font-mono">—</span>
+                        )}
                       </TableCell>
 
                       <TableCell className="text-right font-mono font-black text-sm text-slate-900">
@@ -1333,6 +1617,65 @@ export default function JournalVouchersPage() {
           </DialogContent>
         </Dialog>
       )}
+      {/* ATTACHMENT PREVIEW MODAL */}
+      <Dialog open={Boolean(previewAttachment)} onOpenChange={open => !open && setPreviewAttachment(null)}>
+        <DialogContent className="max-w-3xl rounded-3xl p-6">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="text-base font-black text-slate-900 truncate">
+                {previewAttachment?.name}
+              </DialogTitle>
+              <Badge className="bg-amber-100 text-amber-800 uppercase font-black text-[9px]">
+                {previewAttachment?.docType?.replace('_', ' ') || 'Document'}
+              </Badge>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Uploaded evidence · Click download to save original file
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 flex items-center justify-center min-h-[300px] max-h-[65vh] overflow-auto bg-slate-50 rounded-2xl border">
+            {previewAttachment?.type?.includes('pdf') ? (
+              <div className="text-center p-6 space-y-3">
+                <FileText className="h-16 w-16 text-rose-500 mx-auto" />
+                <p className="font-bold text-xs text-slate-700">{previewAttachment.name}</p>
+                <a
+                  href={previewAttachment.dataUrl}
+                  download={previewAttachment.name}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700"
+                >
+                  <Download className="h-4 w-4" /> Download PDF Document
+                </a>
+              </div>
+            ) : (
+              <img
+                src={previewAttachment?.dataUrl}
+                alt={previewAttachment?.name}
+                className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-xs"
+              />
+            )}
+          </div>
+
+          <DialogFooter className="border-t pt-3 flex justify-between items-center sm:justify-between">
+            {previewAttachment && (
+              <a
+                href={previewAttachment.dataUrl}
+                download={previewAttachment.name}
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800"
+              >
+                <Download className="h-3.5 w-3.5" /> Save File
+              </a>
+            )}
+            <Button
+              type="button"
+              onClick={() => setPreviewAttachment(null)}
+              className="rounded-xl font-bold text-xs h-9 px-4"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

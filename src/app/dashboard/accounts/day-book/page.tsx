@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
@@ -42,12 +43,15 @@ import {
   LockKeyhole,
   UnlockKeyhole,
   Trash2,
+  Paperclip,
+  Receipt,
+  X
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { DayBookEntry } from '@/lib/types';
+import { DayBookEntry, VoucherAttachment } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate, getFinancialYear } from '@/lib/tally-importer';
@@ -161,6 +165,7 @@ export default function DayBookPage() {
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<DayBookEntry | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
   const [isTallyImportOpen, setIsTallyImportOpen] = useState(false);
   const [isParsingTally, setIsParsingTally] = useState(false);
   const [isImportingTally, setIsImportingTally] = useState(false);
@@ -1358,6 +1363,7 @@ export default function DayBookPage() {
                   <TableHead className="text-[10px] font-black uppercase">Particulars & Reference</TableHead>
                   <TableHead className="w-[90px] text-[10px] font-black uppercase text-center">Mode</TableHead>
                   <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Amount (₹)</TableHead>
+                  <TableHead className="w-[90px] text-[10px] font-black uppercase text-center">Bills & Evidence</TableHead>
                   <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Receipt PDF</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1413,6 +1419,75 @@ export default function DayBookPage() {
                               <span className="text-[10px] font-mono text-muted-foreground">Ref: {entry.chequeOrRefNo}</span>
                             )}
                           </div>
+                        </TableCell>
+
+                        {/* BILLS & EVIDENCE POPOVER */}
+                        <TableCell className="text-center">
+                          {entry.attachments && entry.attachments.length > 0 ? (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 px-2 text-[10px] font-bold rounded-lg border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-900 flex items-center gap-1 shadow-xs"
+                                >
+                                  <Receipt className="h-3.5 w-3.5 text-amber-600" />
+                                  <span>{entry.attachments.length} {entry.attachments.length === 1 ? 'Bill' : 'Bills'}</span>
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-80 p-3 rounded-2xl shadow-xl border-amber-200 bg-white" align="center">
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center justify-between border-b pb-1.5">
+                                    <div className="flex items-center gap-1.5 text-xs font-black uppercase text-amber-950">
+                                      <Receipt className="h-4 w-4 text-amber-600" />
+                                      <span>Voucher Evidence ({entry.attachments.length})</span>
+                                    </div>
+                                    <span className="text-[10px] font-mono text-slate-500 font-bold">
+                                      {entry.voucherNumber}
+                                    </span>
+                                  </div>
+                                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                    {entry.attachments.map((att, attIdx) => (
+                                      <div
+                                        key={att.id || attIdx}
+                                        className="p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-amber-50/50 transition-colors flex items-center justify-between gap-2 text-xs"
+                                      >
+                                        <div className="min-w-0">
+                                          <p className="font-bold text-slate-800 truncate" title={att.name}>
+                                            {att.name}
+                                          </p>
+                                          <p className="text-[10px] text-slate-400 capitalize">
+                                            {att.docType ? att.docType.replace('_', ' ') : 'Supporting Evidence'}
+                                          </p>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => setPreviewAttachment(att)}
+                                            className="h-7 w-7 p-0 rounded-lg text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                                            title="View Document Preview"
+                                          >
+                                            <Eye className="h-3.5 w-3.5" />
+                                          </Button>
+                                          <a
+                                            href={att.dataUrl}
+                                            download={att.name}
+                                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                                            title="Download File"
+                                          >
+                                            <Download className="h-3.5 w-3.5" />
+                                          </a>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          ) : (
+                            <span className="text-slate-300 text-[11px] font-mono">—</span>
+                          )}
                         </TableCell>
 
                         <TableCell className="text-center">
@@ -1712,6 +1787,65 @@ export default function DayBookPage() {
               className="rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md"
             >
               {isImportingTally ? 'Posting Records...' : 'Post into Day Book & Cash Book'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* ATTACHMENT PREVIEW MODAL FOR DAY BOOK */}
+      <Dialog open={Boolean(previewAttachment)} onOpenChange={open => !open && setPreviewAttachment(null)}>
+        <DialogContent className="max-w-3xl rounded-3xl p-6">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <DialogTitle className="text-base font-black text-slate-900 truncate">
+                {previewAttachment?.name}
+              </DialogTitle>
+              <Badge className="bg-amber-100 text-amber-800 uppercase font-black text-[9px]">
+                {previewAttachment?.docType?.replace('_', ' ') || 'Document'}
+              </Badge>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Day Book supporting bill & voucher evidence
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 flex items-center justify-center min-h-[300px] max-h-[65vh] overflow-auto bg-slate-50 rounded-2xl border">
+            {previewAttachment?.type?.includes('pdf') ? (
+              <div className="text-center p-6 space-y-3">
+                <FileText className="h-16 w-16 text-rose-500 mx-auto" />
+                <p className="font-bold text-xs text-slate-700">{previewAttachment.name}</p>
+                <a
+                  href={previewAttachment.dataUrl}
+                  download={previewAttachment.name}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700"
+                >
+                  <Download className="h-4 w-4" /> Download PDF Document
+                </a>
+              </div>
+            ) : (
+              <img
+                src={previewAttachment?.dataUrl}
+                alt={previewAttachment?.name}
+                className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-xs"
+              />
+            )}
+          </div>
+
+          <DialogFooter className="border-t pt-3 flex justify-between items-center sm:justify-between">
+            {previewAttachment && (
+              <a
+                href={previewAttachment.dataUrl}
+                download={previewAttachment.name}
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800"
+              >
+                <Download className="h-3.5 w-3.5" /> Save File
+              </a>
+            )}
+            <Button
+              type="button"
+              onClick={() => setPreviewAttachment(null)}
+              className="rounded-xl font-bold text-xs h-9 px-4"
+            >
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
