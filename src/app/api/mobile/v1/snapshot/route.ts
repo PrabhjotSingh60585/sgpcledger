@@ -86,6 +86,40 @@ export async function GET(request: NextRequest) {
           salary_slips: { collection: 'salaries', foreignKey: 'employeeId' },
         };
     const legacyTarget = legacy[module];
+    // Staff workload is derived from the verified teacher's actual timetable
+    // rather than a placeholder staffWorkloads collection. It is read-only.
+    if (audience === 'staff' && module === 'workload') {
+      if (linked.size === 0)
+        return reply({ success: false, error: 'Employee account is not linked to a verified ERP record' }, 409);
+      const results = await Promise.all([...linked.keys()].map(employeeId =>
+        db.collection('academic_timetables').where('teacherId', '==', employeeId).limit(501).get()));
+      const periods = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const result of results) for (const doc of result.docs) periods.set(doc.id, doc);
+      if (periods.size > 500)
+        return reply({ success: false, error: 'Workload requires pagination' }, 413);
+      const groups = new Map<string, { title: string; summary: string; count: number }>();
+      for (const doc of periods.values()) {
+        const period = doc.data();
+        const branchId = String(period.branchId || '');
+        const subject = String(period.subject || 'Unspecified subject').slice(0, 100);
+        const className = String(period.className || period.classId || 'Unspecified class').slice(0, 100);
+        const key = JSON.stringify([branchId, className, subject]);
+        const group = groups.get(key);
+        if (group) group.count += 1;
+        else groups.set(key, { title: subject, summary: className, count: 1 });
+      }
+      const records = [...groups.entries()].map(([key, group], index) => ({
+        id: 'workload-' + index,
+        title: group.title,
+        summary: group.summary + ' — ' + group.count + ' scheduled periods',
+        status: 'scheduled',
+      }));
+      const payload = { success: true, uid: decoded.uid, audience, module, records,
+        mapping: 'timetable_derived_workload', requiresAdminLink: false };
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+        return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+      return reply(payload);
+    }
     // Academic timetable uses the production academic_timetables collection.
     // A staff member may see only periods assigned to their explicitly linked
     // employee dossier. Students require an explicit class and branch match.
