@@ -38,6 +38,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
 import { DirectorateCommandDeck } from '@/components/executive/directorate-command-deck';
+import { SecretaryInstitutionalVisibility } from '@/components/executive/secretary-institutional-visibility';
 import { SecretaryStaffAttendance } from '@/components/executive/secretary-staff-attendance';
 import { DispatchClient } from '@/app/dashboard/dispatch/dispatch-client';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
@@ -848,6 +849,8 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
           </CardContent>
         </Card>
       )}
+
+      {portalRole === 'secretary_education' && <SecretaryInstitutionalVisibility />}
 
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
