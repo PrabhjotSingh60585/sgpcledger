@@ -22,6 +22,53 @@ const COLLECTIONS = {
   },
 } as const;
 const allowedFields = ['title', 'name', 'summary', 'status', 'date', 'subject', 'description', 'remarks'] as const;
+/**
+ * Converts approved ERP fields into the Android app's existing text-only
+ * record contract. Monetary figures are included only for the authenticated
+ * owner's explicitly linked dossier; no account numbers or bank details.
+ */
+function mobileRecord(id: string, data: FirebaseFirestore.DocumentData, module: string): Record<string, string> {
+  const safe: Record<string, string> = { id };
+  for (const field of allowedFields) {
+    if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+  }
+  const numeric = (field: string): number | null => {
+    const value = data[field];
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  const currency = (value: number) => '₹' + value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  if (module === 'results') {
+    const score = numeric('marksObtained');
+    const maximum = numeric('maxMarks');
+    if (score !== null && maximum !== null && maximum > 0 && score <= maximum) {
+      safe.title ||= String(data.subject || data.examName || 'Examination result').slice(0, 160);
+      safe.summary = score + ' / ' + maximum + ' marks';
+      if (data.result === 'Pass' || data.result === 'Fail') safe.status = data.result;
+    }
+  } else if (module === 'fee_statement') {
+    const paid = numeric('amountPaid') ?? numeric('amount');
+    safe.title ||= String(data.receiptNo || data.receiptNumber || 'Fee receipt').slice(0, 160);
+    if (paid !== null) safe.summary = 'Paid: ' + currency(paid);
+    safe.date ||= String(data.receiptDate || '').slice(0, 40);
+  } else if (module === 'salary_slips') {
+    const net = numeric('netSalary') ?? numeric('netPay');
+    safe.title ||= 'Salary record';
+    if (net !== null) safe.summary = 'Net salary: ' + currency(net);
+  } else if (module === 'attendance') {
+    safe.title ||= 'Attendance record';
+    safe.date ||= String(data.date || data.log_date || '').slice(0, 40);
+  } else if (module === 'leave_requests') {
+    safe.title ||= 'Leave request';
+    safe.date ||= String(data.startDate || data.fromDate || '').slice(0, 40);
+  } else if (module === 'timetable') {
+    safe.title ||= String(data.subject || 'Timetable period').slice(0, 160);
+    safe.summary ||= [data.className, data.day, data.periodName]
+      .filter((value): value is string => typeof value === 'string').join(' · ').slice(0, 4000);
+  } else if (module === 'homework' || module === 'learning_resources') {
+    safe.title ||= String(data.chapterTitle || data.subjectName || 'Learning activity').slice(0, 160);
+  }
+  return safe;
+}
 function reply(data: object, status = 200) {
   return NextResponse.json(data, { status, headers: {
     'Cache-Control': 'private, no-store, max-age=0',
@@ -137,12 +184,7 @@ export async function GET(request: NextRequest) {
       if (all.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...all.values()].map(doc => {
-        const data = doc.data();
-        const safe: Record<string, string> = { id: doc.id };
-        for (const field of allowedFields) {
-          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
-        }
-        return safe;
+        return mobileRecord(doc.id, doc.data(), module);
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
         mapping: 'verified_class_section_and_target', requiresAdminLink: false };
@@ -221,12 +263,7 @@ export async function GET(request: NextRequest) {
       if (recordsById.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...recordsById.values()].map(doc => {
-        const data = doc.data();
-        const safe: Record<string, string> = { id: doc.id };
-        for (const field of allowedFields) {
-          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
-        }
-        return safe;
+        return mobileRecord(doc.id, doc.data(), module);
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
         mapping: 'verified_erp_timetable', requiresAdminLink: false };
@@ -263,12 +300,7 @@ export async function GET(request: NextRequest) {
           exams.some(exam => exam.id === data.examId &&
             String(exam.data()?.branchId || '') === String(data.branchId || ''));
       }).map(doc => {
-        const data = doc.data();
-        const safe: Record<string, string> = { id: doc.id };
-        for (const field of allowedFields) {
-          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
-        }
-        return safe;
+        return mobileRecord(doc.id, doc.data(), module);
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
         mapping: 'published_exams_only', requiresAdminLink: false };
@@ -311,12 +343,7 @@ export async function GET(request: NextRequest) {
       if (documents.size > 500)
         return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
       const records = [...documents.values()].map(doc => {
-        const data = doc.data();
-        const safe: Record<string, string> = { id: doc.id };
-        for (const field of allowedFields) {
-          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
-        }
-        return safe;
+        return mobileRecord(doc.id, doc.data(), module);
       });
       const payload = { success: true, uid: decoded.uid, audience, module, records,
         mapping: 'explicit_uid_and_branch_link', requiresAdminLink: false };
@@ -332,12 +359,7 @@ export async function GET(request: NextRequest) {
     if (snapshot.size > 500)
       return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
     const records = snapshot.docs.map(doc => {
-      const data = doc.data();
-      const safe: Record<string, string> = { id: doc.id };
-      for (const field of allowedFields) {
-        if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
-      }
-      return safe;
+      return mobileRecord(doc.id, doc.data(), module);
     });
     const payload = { success: true, uid: decoded.uid, audience, module, records };
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
