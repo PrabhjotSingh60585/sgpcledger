@@ -60,6 +60,49 @@ export async function GET(request: NextRequest) {
       : ['student'];
     if (!permitted.includes(role)) return reply({ success: false, error: 'Role mismatch' }, 403);
 
+    // Resolve legacy ERP identity only through a previously persisted UID link.
+    // Never infer ownership from email, branch, class, admission number or name.
+    const linkedCollection = audience === 'student' ? 'students' : 'employees';
+    const identityFields = audience === 'student' ? ['portalUserId', 'userId'] : ['userId', 'portalUserId'];
+    const linkedSnapshots = await Promise.all(identityFields.map(field =>
+      db.collection(linkedCollection).where(field, '==', decoded.uid).limit(11).get()));
+    const linked = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+    for (const result of linkedSnapshots) for (const doc of result.docs) linked.set(doc.id, doc);
+    if (linked.size > 10)
+      return reply({ success: false, error: 'Ambiguous account mapping; contact administrator' }, 409);
+
+    // Existing academics/workflow uses these real collection names. A linked
+    // studentId is required on every returned record; class-wide assignment
+    // publication needs a separate audited authorization implementation.
+    const legacy: Record<string, string> = audience === 'student'
+      ? { homework: 'academic_assignments', learning_resources: 'academic_chapter_materials' }
+      : {};
+    const legacyCollection = legacy[module];
+    if (legacyCollection && linked.size > 0) {
+      const ids = [...linked.keys()];
+      const results = await Promise.all(ids.map(studentId =>
+        db.collection(legacyCollection).where('studentId', '==', studentId).limit(501).get()));
+      const documents = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const result of results) for (const doc of result.docs) documents.set(doc.id, doc);
+      if (documents.size > 500)
+        return reply({ success: false, error: 'Snapshot requires pagination' }, 413);
+      const records = [...documents.values()].map(doc => {
+        const data = doc.data();
+        const safe: Record<string, string> = { id: doc.id };
+        for (const field of allowedFields) {
+          if (typeof data[field] === 'string') safe[field] = data[field].slice(0, 4000);
+        }
+        return safe;
+      });
+      const payload = { success: true, uid: decoded.uid, audience, module, records,
+        mapping: 'explicit_student_uid_link', requiresAdminLink: false };
+      if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 1024 * 1024)
+        return reply({ success: false, error: 'Snapshot exceeds size limit' }, 413);
+      return reply(payload);
+    }
+    if (legacyCollection && linked.size === 0)
+      return reply({ success: false, error: 'Student account is not linked to a verified ERP record' }, 409);
+
     // No fallback to branch-wide queries or unverified identity matching.
     const snapshot = await db.collection(collection).where('ownerUid', '==', decoded.uid).limit(501).get();
     if (snapshot.size > 500)
