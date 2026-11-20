@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       console.warn('[Biometric Sync] Firestore init notice:', e.message);
     }
 
-    const branchId = await resolveBiometricBranchId(auth.branchId, db);
+    if (!db) {\n      return NextResponse.json({ success: false, error: 'Attendance database unavailable; retry the batch.' }, { status: 503 });\n    }\n\n    const branchId = await resolveBiometricBranchId(auth.branchId, db);
 
     // 4. Parse Incoming JSON Payload
     const body = await req.json().catch(() => null);
