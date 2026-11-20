@@ -406,8 +406,8 @@ export function AuditorControlCentrePage() {
   }
 
   const pendingApprovals = approvalRequests.filter((item: any) => ['pending', 'submitted', 'under_review'].includes(String(item.status || '').toLowerCase()));
-  const submittedSalaries = salaries.filter((item: any) => ['submitted', 'pending', 'in_summary', 'pending_approval', 'under_review', 'awaiting_approval', 'sent_to_admin', 'principal_approved'].includes(String(item.status || '').toLowerCase().replace(/[\\s-]+/g, '_')));
-  const pendingAdvances = advances.filter((item: any) => ['pending', 'in_summary', 'submitted', 'pending_approval', 'under_review', 'awaiting_approval', 'sent_to_admin', 'principal_approved'].includes(String(item.status || '').toLowerCase().replace(/[\\s-]+/g, '_')));
+  const submittedSalaries = salaries.filter((item: any) => ['submitted', 'pending', 'in_summary', 'pending_approval', 'under_review', 'awaiting_approval', 'sent_to_admin', 'principal_approved'].includes(String(item.status || '').toLowerCase().replace(/[\s-]+/g, '_')));
+  const pendingAdvances = advances.filter((item: any) => ['pending', 'in_summary', 'submitted', 'pending_approval', 'under_review', 'awaiting_approval', 'sent_to_admin', 'principal_approved'].includes(String(item.status || '').toLowerCase().replace(/[\s-]+/g, '_')));
   const visibleApprovals = showAll ? pendingApprovals : pendingApprovals.slice(0, 8);
 
   const links = [
