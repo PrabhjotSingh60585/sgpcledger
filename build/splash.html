@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SGPC Ledger ERP - Initializing</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: transparent;
+      overflow: hidden;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    .splash-card {
+      width: 580px;
+      height: 380px;
+      padding: 32px 36px;
+      background: linear-gradient(135deg, #090e17 0%, #0f172a 45%, #1e1b4b 100%);
+      border-radius: 28px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Subtle glow backdrop */
+    .glow-orb {
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(99, 102, 241, 0) 70%);
+      pointer-events: none;
+    }
+    .glow-orb-amber {
+      position: absolute;
+      bottom: -40px;
+      left: -40px;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.2) 0%, rgba(245, 158, 11, 0) 70%);
+      pointer-events: none;
+    }
+    .brand-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+    .logo-frame {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .logo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 14px;
+    }
+    .org-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 2.5px;
+      color: #f59e0b;
+      margin-bottom: 4px;
+    }
+    .app-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 50%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .app-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+      max-width: 440px;
+      line-height: 1.4;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      z-index: 2;
+    }
+    .badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+    }
+    .badge.cyan {
+      background: rgba(14, 165, 233, 0.15);
+      border-color: rgba(14, 165, 233, 0.35);
+      color: #38bdf8;
+    }
+    .badge.amber {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+    }
+    .progress-section {
+      width: 100%;
+      z-index: 2;
+      margin-top: 10px;
+    }
+    .loader-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+    .loader-fill {
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #38bdf8, #818cf8);
+      border-radius: 999px;
+      position: absolute;
+      animation: sweep 1.8s infinite ease-in-out;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+    }
+    @keyframes sweep {
+      0% { left: -45%; width: 45%; }
+      50% { left: 30%; width: 60%; }
+      100% { left: 100%; width: 45%; }
+    }
+    .status-text {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 10px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      transition: opacity 0.25s ease;
+    }
+    .footer-credits {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: #64748b;
+      letter-spacing: 0.4px;
+      z-index: 2;
+    }
+    .footer-credits span {
+      color: #94a3b8;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="splash-card">
+    <div class="glow-orb"></div>
+    <div class="glow-orb-amber"></div>
+
+    <div class="brand-section">
+      <div class="logo-frame">
+        <img src="sgpc-ledger.png" alt="SGPC Crest" onerror="this.style.display='none'" />
+      </div>
+      <div class="org-title">Shiromani Gurdwara Parbandhak Committee</div>
+      <h1 class="app-title">SGPC LEDGER ERP</h1>
+      <p class="app-sub">Institutional Accounts, Real Tally Integration, Biometrics &amp; Academic Administration</p>
+
+      <div class="badge-row">
+        <span class="badge amber">v1.0.6 Release</span>
+        <span class="badge cyan">100% Offline Standalone</span>
+        <span class="badge">Zero-XAMPP RealTime SQL</span>
+      </div>
+    </div>
+
+    <div class="progress-section">
+      <div class="loader-bar">
+        <div class="loader-fill"></div>
+      </div>
+      <div id="statusMessage" class="status-text">Initializing High-Speed Local SSR Engine...</div>
+    </div>
+
+    <div class="footer-credits">
+      System Architecture &amp; Engineering: <span>Prabhjot Singh • SGPC IT</span>
+    </div>
+  </div>
+
+  <script>
+    const messages = [
+      "Initializing High-Speed Local SSR Engine...",
+      "Verifying Offline Biometric Clock LAN Services & RealTime DB...",
+      "Loading Chart of Accounts, Institutional Budgets & Vouchers...",
+      "Mounting Inventory Register & Depreciation Engine...",
+      "Ready. Launching Desktop Suite..."
+    ];
+    let idx = 0;
+    const elem = document.getElementById('statusMessage');
+    setInterval(() => {
+      idx = (idx + 1) % messages.length;
+      if (elem) {
+        elem.style.opacity = '0';
+        setTimeout(() => {
+          elem.textContent = messages[idx];
+          elem.style.opacity = '1';
+        }, 200);
+      }
+    }, 1500);
+  </script>
+</body>
+</html>

@@ -13,6 +13,11 @@ node_modules/
 .next/
 out/
 build/
+!build/installer.nsh
+!build/license.txt
+!build/sgpc-ledger.png
+!build/SGPC_Ledger_Publisher.cer
+!build/splash.html
 dist/
 *.pyc
 __pycache__/
