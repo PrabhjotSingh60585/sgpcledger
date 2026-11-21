@@ -137,11 +137,26 @@ exit /b 0
 
 $batPathAssets = Join-Path $assetsDir "Install-Auto.bat"
 $batPathInstaller = Join-Path $installerDir "Install-Auto.bat"
+$setupPathAssets = Join-Path $assetsDir "Setup.bat"
+$setupPathInstaller = Join-Path $installerDir "Setup.bat"
+
 [System.IO.File]::WriteAllText($batPathAssets, $autoInstallBat)
+[System.IO.File]::WriteAllText($setupPathAssets, $autoInstallBat)
+
 if (Test-Path $installerDir) {
     [System.IO.File]::WriteAllText($batPathInstaller, $autoInstallBat)
+    [System.IO.File]::WriteAllText($setupPathInstaller, $autoInstallBat)
 }
-Write-Host "Created Install-Auto.bat in assets and dist\installer" -ForegroundColor Green
+
+# Also synchronize AutoInstall.exe if present
+$autoExeAssets = Join-Path $assetsDir "AutoInstall.exe"
+$autoExeInstaller = Join-Path $installerDir "AutoInstall.exe"
+if (Test-Path $autoExeAssets) {
+    if (Test-Path $installerDir) {
+        Copy-Item -Path $autoExeAssets -Destination $autoExeInstaller -Force
+    }
+}
+Write-Host "Created Install-Auto.bat & Setup.bat in assets and dist\installer" -ForegroundColor Green
 
 # 5. Sign Target File or all executables/DLLs in dist and assets
 Write-Host "[4/5] Digitally signing binaries with SHA256..." -ForegroundColor Yellow

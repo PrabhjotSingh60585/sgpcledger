@@ -5,6 +5,7 @@
 .firebase/logs/
 coupi-pg-main.zip
 *.zip
+budget_page_*.jpg
 
 # Dependencies & Build artifacts
 .gradle/

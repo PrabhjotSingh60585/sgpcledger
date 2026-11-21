@@ -216,7 +216,7 @@ const builderConfig = {
   },
   nsis: {
     oneClick: false,
-    perMachine: false,
+    perMachine: true,
     allowElevation: true,
     allowToChangeInstallationDirectory: true,
     packElevateHelper: false,
@@ -291,5 +291,13 @@ try {
 } catch (err) {
   console.warn('Notice: build-ota-patch step completed with notice:', err.message);
 }
+
+// 8. Clean up intermediate staging caches to conserve disk space
+console.log('Cleaning intermediate staging directories...');
+try {
+  if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
+  const otaStaging = path.join(rootDir, 'dist', 'ota-staging');
+  if (fs.existsSync(otaStaging)) fs.rmSync(otaStaging, { recursive: true, force: true });
+} catch (_) {}
 
 console.log('=== DESKTOP EXE & RAPID UPDATER BUILD COMPLETE ===');
