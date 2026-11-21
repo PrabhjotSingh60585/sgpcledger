@@ -145,12 +145,13 @@ if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
 const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const stagingPkg = {
   name: 'sgpc-ledger',
-  productName: 'SGPC Ledger',
+  productName: 'SGPC Institutional Ledger ERP',
   // Installer version is locked to the repository release version so the
   // installer, OTA delta and cloud manifest can never drift apart.
   version: rootPkg.version,
-  description: 'SGPC Institutional Ledger ERP Desktop Application',
-  author: 'SGPC IT Division - Prabhjot Singh',
+  description: 'SGPC Institutional Ledger ERP - Official SGPC IT Division Desktop Suite',
+  author: 'SGPC IT & Digital Systems Architecture - Prabhjot Singh',
+  publisher: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
   main: 'main.js',
   devDependencies: {
     electron: '43.1.0',
@@ -172,13 +173,13 @@ if (!fs.existsSync(stagingModules)) {
 // 4. Create electron-builder configuration file
 const builderConfigFile = path.join(rootDir, 'dist', 'builder-config.json');
 const builderConfig = {
-  appId: 'com.sgpcledger.app',
+  appId: 'org.sgpcledger.app',
   productName: 'SGPC Ledger',
   electronVersion: '43.1.0',
   directories: {
     output: outputDir,
   },
-  asar: true, // Package source code for protection against extraction
+  asar: false, // Ensure real directory structure so standalone server.js and child_process execute without virtual FS errors
   nodeGypRebuild: false,
   npmRebuild: false,
   files: [
@@ -214,8 +215,8 @@ const builderConfig = {
     license: path.join(rootDir, 'build', 'license.txt'),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'SGPC Ledger',
-    uninstallDisplayName: 'SGPC Ledger ERP',
+    shortcutName: 'SGPC Institutional Ledger ERP',
+    uninstallDisplayName: 'SGPC Institutional Ledger ERP (SGPC IT)',
     runAfterFinish: true,
   },
   publish: null,

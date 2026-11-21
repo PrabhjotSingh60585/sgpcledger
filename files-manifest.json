@@ -14479,9 +14479,9 @@
   },
   {
     "path": "build/installer.nsh",
-    "sha256": "578b61d02da43eabf1b68ce3dc9c6427a9a93510088810bf50ab613f93619e64",
+    "sha256": "465030b14943e5c49d59129d84627e2666081961ebf48674dbfc494b5082a037",
     "url": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/build/installer.nsh",
-    "sizeBytes": 346
+    "sizeBytes": 518
   },
   {
     "path": "build/license.txt",
@@ -14509,9 +14509,9 @@
   },
   {
     "path": "main.js",
-    "sha256": "f11eb7dbd35ee2bbc33cb40e2a9d35cc609c0f9d24f833115930ead03edb5026",
+    "sha256": "224ce89191e70220fe086584d683660e1463607e01029c83349abcbfcb6df47d",
     "url": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/main.js",
-    "sizeBytes": 75442
+    "sizeBytes": 77380
   },
   {
     "path": "package.json",
@@ -14797,7 +14797,7 @@
   },
   {
     "path": "version.json",
-    "sha256": "3f3f46129f61208433ef42b30b835689f87195eb52e70b83f402d9d16db215cb",
+    "sha256": "a69be8cc8e2358872548eaa6f0608a4d4c873ae1ac4ac55a1884e12e78e23dab",
     "url": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
     "sizeBytes": 1224
   }

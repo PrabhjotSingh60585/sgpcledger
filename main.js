@@ -60,8 +60,11 @@ process.on('unhandledRejection', (reason) => {
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
-  role: ' System Architect ',
-  email: 'prabhjotsinghmusic@gmail.com',
+  role: 'Supreme System Architect & Super Administrator',
+  institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
+  division: 'SGPC IT & Digital Systems Architecture',
+  email: 'babaajapalsingh@gmail.com',
+  altEmail: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
   version: '1.0.6',
 };
@@ -1738,8 +1741,8 @@ function startLocalStandaloneEngine(port) {
   process.env.HOSTNAME = '0.0.0.0'; // Bind to all network interfaces for LAN biometric terminal connectivity
   process.env.NODE_ENV = 'production';
 
+  const execDir = path.dirname(serverPath);
   try {
-    const execDir = path.dirname(serverPath);
     if (fs.existsSync(execDir)) {
       process.chdir(execDir);
     }
@@ -1747,16 +1750,57 @@ function startLocalStandaloneEngine(port) {
     console.error('Error setting working directory:', e);
   }
 
+  // 1. Primary launch: Dedicated background process using child_process.fork
   try {
-    require(serverPath);
+    const { fork } = require('child_process');
+    serverProcess = fork(serverPath, [], {
+      cwd: execDir,
+      env: {
+        ...process.env,
+        PORT: String(port),
+        HOSTNAME: '0.0.0.0',
+        NODE_ENV: 'production',
+      },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    });
+
+    serverProcess.stdout?.on('data', (d) => {
+      const msg = d.toString().trim();
+      console.log(`[Next.js Server] ${msg}`);
+      if (msg.includes('Ready') || msg.includes('started') || msg.includes('Listening')) {
+        isLocalServerRunning = true;
+      }
+    });
+
+    serverProcess.stderr?.on('data', (d) => {
+      console.warn(`[Next.js Server Notice] ${d.toString().trim()}`);
+    });
+
+    serverProcess.on('error', (err) => {
+      console.warn('[SGPC Desktop] Standalone fork error, falling back to direct require:', err && err.message);
+      try {
+        require(serverPath);
+        isLocalServerRunning = true;
+      } catch (reqErr) {
+        console.warn('[SGPC Desktop] Direct require error:', reqErr && reqErr.message);
+      }
+    });
+
     isLocalServerRunning = true;
-    console.log(`[SGPC Desktop] Embedded Standalone Engine initialized on http://127.0.0.1:${port}`);
+    console.log(`[SGPC Desktop] Standalone engine process started (PID: ${serverProcess.pid}) on http://127.0.0.1:${port}`);
   } catch (err) {
-    if (err && err.code === 'EADDRINUSE') {
+    // 2. Fallback: Direct in-process execution
+    try {
+      require(serverPath);
       isLocalServerRunning = true;
-      console.log(`[SGPC Desktop] Standalone engine already active on port ${port}.`);
-    } else {
-      console.warn('[SGPC Desktop] Standalone engine background startup notice:', err && err.message);
+      console.log(`[SGPC Desktop] Standalone engine initialized in-process on http://127.0.0.1:${port}`);
+    } catch (e) {
+      if (e && e.code === 'EADDRINUSE') {
+        isLocalServerRunning = true;
+        console.log(`[SGPC Desktop] Standalone engine already active on port ${port}.`);
+      } else {
+        console.warn('[SGPC Desktop] Standalone engine background startup notice:', e && e.message);
+      }
     }
   }
 }
@@ -1775,6 +1819,7 @@ function loadPrimaryUrl() {
     if (loaded || !mainWindow || mainWindow.isDestroyed()) return;
 
     const req = http.get(localUrl, (res) => {
+      res.resume();
       if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
         loaded = true;
         mainWindow.loadURL(localUrl);
@@ -1785,7 +1830,7 @@ function loadPrimaryUrl() {
 
     req.on('error', () => {
       if (attempts < 120) {
-        setTimeout(() => checkAndLoad(attempts + 1), 200);
+        setTimeout(() => checkAndLoad(attempts + 1), 250);
       } else if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
         loaded = true;
         mainWindow.loadURL(localUrl);
@@ -1882,13 +1927,20 @@ function createWindow() {
     }
   };
 
-  // Reveal as soon as Next.js finishes loading the first rendered view
-  mainWindow.webContents.once('did-finish-load', () => {
+  // Reveal smoothly when the page finishes loading or paints
+  mainWindow.once('ready-to-show', () => {
+    setTimeout(revealMainWindow, 600);
+  });
+  mainWindow.webContents.on('did-finish-load', () => {
     setTimeout(revealMainWindow, 400);
   });
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
+    console.warn('[SGPC Desktop] Load notice:', errorCode, errorDescription);
+    setTimeout(revealMainWindow, 500);
+  });
 
-  // Failsafe timeout so window always appears even if an asset stalls
-  setTimeout(revealMainWindow, 12000);
+  // Failsafe timeout so window always appears even on slower hardware
+  setTimeout(revealMainWindow, 5000);
 
   // 3. Dynamic Fullscreen updates: rebuild menu + sync the renderer edge-to-edge
   //    layout flag on every fullscreen transition
