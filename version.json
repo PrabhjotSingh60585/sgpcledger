@@ -1,24 +1,24 @@
 {
   "version": "1.0.6",
   "releaseName": "SGPC Ledger ERP - Cloud OTA Delta Release",
-  "releaseDate": "2026-11-21T08:48:44.193Z",
+  "releaseDate": "2026-11-21T16:03:50.541Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "Instant splash screen with failsafe engine readiness eliminating launch blank screens",
+    "Physical Scanner Service: Flatbed and ADF document scanning via Windows WIA 2.0",
+    "Electronic Cash Drawer trigger via ESC/POS RJ11 pulse on receipt printers",
+    "Direct file download viewer with in-app Letter Popup and hardware print options",
     "Cloud OTA update channel (GitHub Releases + sgpcledger.org fallback)",
     "Lightweight in-place file override update engine",
     "Windows 11 Smart App Control institutional Authenticode verification",
     "Universal report printing with clean pagination & hidden tools",
-    "Main Home navigation button in top header",
-    "Offline standalone priority engine (127.0.0.1:34567)",
-    "Full screen for app functions: ledgers, reports & terminals run edge-to-edge",
-    "Automatic full screen on institutional screens, windowed at login/home",
-    "Public web deployment now opens directly on the clearance portal"
+    "Offline standalone priority engine (127.0.0.1:34567)"
   ],
   "type": "delta_patch",
   "filesManifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json",
   "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip",
   "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
-  "sha512": "1qXQuMsQQiHpssJqWtnYilGTpydmvyUIErhHFC/pTHsRcetbHYZtL63P5FTQYv71HxeCkLcfUv+G2UH7GEyReQ==",
-  "sizeBytes": 81958265
+  "sha512": "JGuYZeMdj2S1iCpt+14UGuVbIoEL9g6+vNfX+vf9qvapr3FzJarVoWWU7+As1I8QCzff1hMwJNgMFeEC15MSrw==",
+  "sizeBytes": 82066608
 }

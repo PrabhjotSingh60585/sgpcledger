@@ -1785,6 +1785,7 @@ function startLocalStandaloneEngine(port) {
         PORT: String(port),
         HOSTNAME: '0.0.0.0',
         NODE_ENV: 'production',
+        ELECTRON_RUN_AS_NODE: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
@@ -1792,8 +1793,9 @@ function startLocalStandaloneEngine(port) {
     serverProcess.stdout?.on('data', (d) => {
       const msg = d.toString().trim();
       console.log(`[Next.js Server] ${msg}`);
-      if (msg.includes('Ready') || msg.includes('started') || msg.includes('Listening')) {
+      if (msg.includes('Ready') || msg.includes('started') || msg.includes('Listening') || msg.includes('Local:')) {
         isLocalServerRunning = true;
+        loadPrimaryUrl();
       }
     });
 
@@ -1801,11 +1803,26 @@ function startLocalStandaloneEngine(port) {
       console.warn(`[Next.js Server Notice] ${d.toString().trim()}`);
     });
 
+    serverProcess.on('exit', (code, sig) => {
+      console.warn(`[SGPC Desktop] Standalone engine process ended (code: ${code}, signal: ${sig})`);
+      if (code !== 0 && !isPrimaryUrlLoaded && mainWindow && !mainWindow.isDestroyed()) {
+        try {
+          console.log('[SGPC Desktop] Executing direct in-process standalone fallback...');
+          require(serverPath);
+          isLocalServerRunning = true;
+          loadPrimaryUrl();
+        } catch (reqErr) {
+          console.warn('[SGPC Desktop] Direct require error:', reqErr && reqErr.message);
+        }
+      }
+    });
+
     serverProcess.on('error', (err) => {
       console.warn('[SGPC Desktop] Standalone fork error, falling back to direct require:', err && err.message);
       try {
         require(serverPath);
         isLocalServerRunning = true;
+        loadPrimaryUrl();
       } catch (reqErr) {
         console.warn('[SGPC Desktop] Direct require error:', reqErr && reqErr.message);
       }
@@ -1819,10 +1836,12 @@ function startLocalStandaloneEngine(port) {
       require(serverPath);
       isLocalServerRunning = true;
       console.log(`[SGPC Desktop] Standalone engine initialized in-process on http://127.0.0.1:${port}`);
+      loadPrimaryUrl();
     } catch (e) {
       if (e && e.code === 'EADDRINUSE') {
         isLocalServerRunning = true;
         console.log(`[SGPC Desktop] Standalone engine already active on port ${port}.`);
+        loadPrimaryUrl();
       } else {
         console.warn('[SGPC Desktop] Standalone engine background startup notice:', e && e.message);
       }
@@ -1833,43 +1852,66 @@ function startLocalStandaloneEngine(port) {
 /**
  * Loads the primary target URL immediately with local offline priority.
  * Guaranteed 100% offline standalone operation without external web addresses.
+ * Uses a robust polling loop with failsafe visual loading screen to eliminate blank screens.
  */
+let isPrimaryUrlLoaded = false;
+let isPollingPrimaryUrl = false;
+
 function loadPrimaryUrl() {
-  if (!mainWindow) return;
+  if (!mainWindow || mainWindow.isDestroyed() || isPrimaryUrlLoaded) return;
+  if (isPollingPrimaryUrl) return;
+  isPollingPrimaryUrl = true;
+
   const port = process.env.PORT || 34567;
   const localUrl = `http://127.0.0.1:${port}`;
+  let attempts = 0;
+  const maxAttempts = 180; // 45 seconds total polling window
 
-  let loaded = false;
-  const checkAndLoad = (attempts = 0) => {
-    if (loaded || !mainWindow || mainWindow.isDestroyed()) return;
+  const pollServer = () => {
+    if (isPrimaryUrlLoaded || !mainWindow || mainWindow.isDestroyed()) {
+      isPollingPrimaryUrl = false;
+      return;
+    }
+    attempts++;
 
-    const req = http.get(localUrl, (res) => {
+    const req = http.get(localUrl, { timeout: 1500 }, (res) => {
       res.resume();
-      if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
-        loaded = true;
+      if (!isPrimaryUrlLoaded && mainWindow && !mainWindow.isDestroyed()) {
+        isPrimaryUrlLoaded = true;
+        isPollingPrimaryUrl = false;
         mainWindow.loadURL(localUrl);
         updateWindowTitle('100% Offline Standalone Local Engine');
         buildApplicationMenu(localUrl, 'local');
       }
     });
 
-    req.on('error', () => {
-      if (attempts < 120) {
-        setTimeout(() => checkAndLoad(attempts + 1), 250);
-      } else if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
-        loaded = true;
+    const retry = () => {
+      if (isPrimaryUrlLoaded || !mainWindow || mainWindow.isDestroyed()) {
+        isPollingPrimaryUrl = false;
+        return;
+      }
+      if (attempts < maxAttempts) {
+        setTimeout(pollServer, 250);
+      } else {
+        isPrimaryUrlLoaded = true;
+        isPollingPrimaryUrl = false;
         mainWindow.loadURL(localUrl);
         updateWindowTitle('Offline Local Engine');
         buildApplicationMenu(localUrl, 'local');
       }
+    };
+
+    req.on('timeout', () => {
+      try { req.destroy(new Error('timeout')); } catch (_) {}
+      retry();
     });
 
-    req.setTimeout(1200, () => {
-      req.destroy();
+    req.on('error', () => {
+      retry();
     });
   };
 
-  checkAndLoad();
+  pollServer();
 }
 
 function createSplashWindow() {
@@ -1928,12 +1970,30 @@ function createWindow() {
     title: 'SGPC Institutional Ledger ERP - Supreme Architect: Prabhjot Singh',
     icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
   });
+
+  // Initialize the official SGPC Institutional ERP Application Menu immediately
+  buildApplicationMenu(`http://127.0.0.1:${port}`, 'local');
+  updateWindowTitle('Initializing Local Engine...');
+
+  // Pre-load splash loading template into mainWindow so that even on slow starts,
+  // the main window displays the animated institutional loading screen and NEVER a blank screen.
+  const fallbackSplash = [
+    path.join(__dirname, 'build', 'splash.html'),
+    path.join(process.resourcesPath || '', 'app', 'build', 'splash.html'),
+    path.join(process.resourcesPath || '', 'build', 'splash.html'),
+  ].find((p) => p && fs.existsSync(p));
+  if (fallbackSplash) {
+    try {
+      mainWindow.loadFile(fallbackSplash).catch(() => {});
+    } catch (_) {}
+  }
 
   // 2. Seamless Presentation: Splash screen introduces all app features with animated cards
   //    while the local standalone engine initializes. Main window is smoothly revealed ONLY
@@ -1947,25 +2007,29 @@ function createWindow() {
       mainWindow.focus();
     }
     if (splashWindow && !splashWindow.isDestroyed()) {
-      splashWindow.close();
+      try {
+        splashWindow.close();
+      } catch (_) {}
       splashWindow = null;
     }
   };
 
-  // Reveal smoothly when the page finishes loading or paints
-  mainWindow.once('ready-to-show', () => {
-    setTimeout(revealMainWindow, 600);
-  });
+  // Reveal smoothly when the actual Next.js application page finishes loading
   mainWindow.webContents.on('did-finish-load', () => {
-    setTimeout(revealMainWindow, 400);
+    const curUrl = mainWindow.webContents.getURL();
+    if (curUrl.includes('127.0.0.1') || curUrl.includes('localhost') || !splashWindow) {
+      setTimeout(revealMainWindow, 350);
+    }
   });
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
     console.warn('[SGPC Desktop] Load notice:', errorCode, errorDescription);
-    setTimeout(revealMainWindow, 500);
+    if (!splashWindow) {
+      setTimeout(revealMainWindow, 500);
+    }
   });
 
   // Failsafe timeout so window always appears even on slower hardware
-  setTimeout(revealMainWindow, 5000);
+  setTimeout(revealMainWindow, 12000);
 
   // 3. Dynamic Fullscreen updates: rebuild menu + sync the renderer edge-to-edge
   //    layout flag on every fullscreen transition
@@ -2095,6 +2159,79 @@ ipcMain.handle('file:open-external', async (event, filePath) => {
     return { success: true };
   }
   return { success: false, error: 'File not found' };
+});
+
+// Native Windows WIA 2.0 / TWAIN Scanner Services
+ipcMain.handle('scanner:list', async () => {
+  return new Promise((resolve) => {
+    const scriptCandidates = [
+      path.join(__dirname, 'scripts', 'scanner', 'wia-scan.ps1'),
+      path.join(process.resourcesPath || '', 'app', 'scripts', 'scanner', 'wia-scan.ps1'),
+      path.join(process.cwd(), 'scripts', 'scanner', 'wia-scan.ps1'),
+    ];
+    const scriptPath = scriptCandidates.find(p => p && fs.existsSync(p));
+    if (!scriptPath) {
+      return resolve([]);
+    }
+    exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Action list`, (err, stdout) => {
+      if (err) {
+        console.warn('[SGPC Scanner] Failed to list WIA devices:', err.message);
+        return resolve([]);
+      }
+      try {
+        const list = JSON.parse(stdout.trim() || '[]');
+        resolve(Array.isArray(list) ? list : [list]);
+      } catch {
+        resolve([]);
+      }
+    });
+  });
+});
+
+ipcMain.handle('scanner:scan', async (event, options = {}) => {
+  return new Promise((resolve) => {
+    const scriptCandidates = [
+      path.join(__dirname, 'scripts', 'scanner', 'wia-scan.ps1'),
+      path.join(process.resourcesPath || '', 'app', 'scripts', 'scanner', 'wia-scan.ps1'),
+      path.join(process.cwd(), 'scripts', 'scanner', 'wia-scan.ps1'),
+    ];
+    const scriptPath = scriptCandidates.find(p => p && fs.existsSync(p));
+    if (!scriptPath) {
+      return resolve({ success: false, error: 'Scanner bridge script not found.' });
+    }
+    const devArg = options.deviceId ? `-DeviceId "${options.deviceId}"` : '';
+    const dpiArg = options.dpi ? `-Dpi ${options.dpi}` : '-Dpi 200';
+    const colorArg = options.colorMode ? `-ColorMode "${options.colorMode}"` : '-ColorMode "Color"';
+    const feederArg = options.useFeeder ? '-UseFeeder' : '';
+
+    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Action scan ${devArg} ${dpiArg} ${colorArg} ${feederArg}`;
+    exec(cmd, { maxBuffer: 30 * 1024 * 1024 }, (err, stdout) => {
+      if (err) {
+        return resolve({ success: false, error: err.message });
+      }
+      try {
+        const res = JSON.parse(stdout.trim());
+        resolve(res);
+      } catch (e) {
+        resolve({ success: false, error: 'Failed to parse scanner output: ' + e.message });
+      }
+    });
+  });
+});
+
+// Electronic Cash Drawer Trigger via ESC/POS RJ11 pulse
+ipcMain.handle('cash-drawer:kick', async (event, printerName) => {
+  return new Promise((resolve) => {
+    const kickCmd = `$printer = '${printerName || ''}'; if (-not $printer) { $printer = (Get-WmiObject -Class Win32_Printer | Where-Object { $_.Default -eq $true }).Name }; [System.IO.File]::WriteAllBytes('\\\\localhost\\' + $printer, [byte[]]@(0x1B, 0x70, 0x00, 0x19, 0xFA))`;
+    exec(`powershell -NoProfile -Command "${kickCmd}"`, (err) => {
+      if (err) {
+        console.warn('[SGPC Cash Drawer] Kick pulse notice:', err.message);
+        resolve({ success: false, error: err.message });
+      } else {
+        resolve({ success: true });
+      }
+    });
+  });
 });
 
 ipcMain.handle('ota:check', async () => {

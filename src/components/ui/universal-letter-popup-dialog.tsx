@@ -45,7 +45,7 @@ export function UniversalLetterPopupDialog() {
   const [isOpen, setIsOpen] = useState(false);
   const [data, setData] = useState<LetterPopupPayload | null>(null);
   const [isHardwareServiceOpen, setIsHardwareServiceOpen] = useState(false);
-  const [hardwareServiceMode, setHardwareServiceMode] = useState<'printer' | 'camera_scanner'>('printer');
+  const [hardwareServiceMode, setHardwareServiceMode] = useState<'printer' | 'camera_scanner' | 'wia_scanner'>('printer');
 
   // Global listener for automatic in-app document & download presentation
   useEffect(() => {

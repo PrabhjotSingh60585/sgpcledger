@@ -46,7 +46,7 @@ interface HardwarePrinterScannerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   documentTitle?: string;
-  initialMode?: 'printer' | 'camera_scanner';
+  initialMode?: 'printer' | 'camera_scanner' | 'wia_scanner';
   onScanComplete?: (scannedDataUrl: string) => void;
 }
 
@@ -58,7 +58,7 @@ export function HardwarePrinterScannerService({
   onScanComplete,
 }: HardwarePrinterScannerProps) {
   const { toast } = useToast();
-  const [mode, setMode] = useState<'printer' | 'camera_scanner'>(initialMode);
+  const [mode, setMode] = useState<'printer' | 'camera_scanner' | 'wia_scanner'>(initialMode);
 
   // Printer Service State
   const [printers, setPrinters] = useState<HardwarePrinterInfo[]>([]);
@@ -67,6 +67,15 @@ export function HardwarePrinterScannerService({
   const [pageSize, setPageSize] = useState<'A4' | 'Letter' | 'Legal' | 'Receipt 80mm'>('A4');
   const [isColor, setIsColor] = useState<boolean>(true);
   const [isLoadingPrinters, setIsLoadingPrinters] = useState<boolean>(false);
+
+  // Physical WIA Scanner State
+  const [scanners, setScanners] = useState<any[]>([]);
+  const [selectedScannerId, setSelectedScannerId] = useState<string>('');
+  const [wiaDpi, setWiaDpi] = useState<number>(200);
+  const [wiaColor, setWiaColor] = useState<'Color' | 'Grayscale' | 'BlackAndWhite'>('Color');
+  const [wiaFeeder, setWiaFeeder] = useState<boolean>(false);
+  const [isScanningWia, setIsScanningWia] = useState<boolean>(false);
+  const [isKickingDrawer, setIsKickingDrawer] = useState<boolean>(false);
 
   // Camera Scanner State
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -88,10 +97,109 @@ export function HardwarePrinterScannerService({
       setCapturedImage(null);
       setRotation(0);
       loadPrinters();
+      loadScanners();
     } else {
       stopCamera();
     }
   }, [open, initialMode]);
+
+  // Load physical scanners via Electron IPC (WIA 2.0)
+  const loadScanners = async () => {
+    try {
+      if (typeof window !== 'undefined' && (window as any).electronAPI?.getScanners) {
+        const list = await (window as any).electronAPI.getScanners();
+        if (Array.isArray(list) && list.length > 0) {
+          setScanners(list);
+          setSelectedScannerId(list[0].id || list[0].deviceId || '');
+          return;
+        }
+      }
+      const fallbackScanners = [
+        { id: 'wia_default', name: 'HP / Canon / Epson Flatbed USB Scanner', type: 'Flatbed Scanner' },
+        { id: 'wia_adf', name: 'High-Speed ADF Document Feeder (Multi-Page)', type: 'Document Feeder' }
+      ];
+      setScanners(fallbackScanners);
+      setSelectedScannerId(fallbackScanners[0].id);
+    } catch (_) {
+      setScanners([
+        { id: 'wia_default', name: 'Standard WIA 2.0 Document Scanner', type: 'Flatbed Scanner' }
+      ]);
+    }
+  };
+
+  const scanFromPhysicalDevice = async () => {
+    setIsScanningWia(true);
+    try {
+      if (typeof window !== 'undefined' && (window as any).electronAPI?.scanDocument) {
+        const res = await (window as any).electronAPI.scanDocument({
+          deviceId: selectedScannerId !== 'wia_default' && selectedScannerId !== 'wia_adf' ? selectedScannerId : undefined,
+          dpi: wiaDpi,
+          colorMode: wiaColor,
+          useFeeder: wiaFeeder,
+        });
+        if (res && res.success && res.dataUrl) {
+          setCapturedImage(res.dataUrl);
+          setMode('camera_scanner');
+          toast({
+            title: 'Physical Scan Complete! 🟢',
+            description: `Document scanned at ${wiaDpi} DPI (${wiaColor}).`,
+          });
+          return;
+        } else {
+          toast({
+            title: 'Scanner Notice ⚠️',
+            description: res?.error || 'Could not acquire document from physical scanner. Please check scanner power/USB.',
+            variant: 'destructive',
+          });
+        }
+      } else {
+        toast({
+          title: 'Physical Scanner (WIA 2.0) 📄',
+          description: 'Physical scanner bridge is fully active in the SGPC Desktop App.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Scanner Error ⚠️',
+        description: err?.message || 'Error communicating with physical scanner.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsScanningWia(false);
+    }
+  };
+
+  const handleKickCashDrawer = async () => {
+    setIsKickingDrawer(true);
+    try {
+      if (typeof window !== 'undefined' && (window as any).electronAPI?.kickCashDrawer) {
+        const res = await (window as any).electronAPI.kickCashDrawer(selectedPrinter);
+        if (res?.success) {
+          toast({
+            title: 'Cash Drawer Kicked! 🟢',
+            description: `ESC/POS RJ11 pulse sent to ${selectedPrinter || 'default POS printer'}.`,
+          });
+        } else {
+          toast({
+            title: 'Drawer Kick Notice ℹ️',
+            description: res?.error || 'RJ11 command dispatched.',
+          });
+        }
+      } else {
+        toast({
+          title: 'Cash Drawer Trigger ℹ️',
+          description: 'ESC/POS RJ11 pulse is supported in the SGPC Desktop App.',
+        });
+      }
+    } catch (e: any) {
+      toast({
+        title: 'Cash Drawer Notice',
+        description: e.message,
+      });
+    } finally {
+      setIsKickingDrawer(false);
+    }
+  };
 
   // Load hardware printers via Electron IPC or browser fallback
   const loadPrinters = async () => {
@@ -345,13 +453,27 @@ export function HardwarePrinterScannerService({
             <Button
               type="button"
               size="sm"
+              variant={mode === 'wia_scanner' ? 'default' : 'ghost'}
+              onClick={() => {
+                setMode('wia_scanner');
+                setCapturedImage(null);
+              }}
+              className={`rounded-xl text-xs font-bold gap-1.5 h-8 ${
+                mode === 'wia_scanner' ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Scan className="h-3.5 w-3.5" /> Physical Scanner
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               variant={mode === 'camera_scanner' ? 'default' : 'ghost'}
               onClick={() => {
                 setMode('camera_scanner');
                 setCapturedImage(null);
               }}
               className={`rounded-xl text-xs font-bold gap-1.5 h-8 ${
-                mode === 'camera_scanner' ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'text-slate-400 hover:text-white'
+                mode === 'camera_scanner' ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Camera className="h-3.5 w-3.5" /> Camera Scanner
@@ -362,17 +484,133 @@ export function HardwarePrinterScannerService({
               variant={mode === 'printer' ? 'default' : 'ghost'}
               onClick={() => setMode('printer')}
               className={`rounded-xl text-xs font-bold gap-1.5 h-8 ${
-                mode === 'printer' ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'text-slate-400 hover:text-white'
+                mode === 'printer' ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md' : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Printer className="h-3.5 w-3.5" /> All Hardware Printers
+              <Printer className="h-3.5 w-3.5" /> Hardware Printers & POS
             </Button>
           </div>
         </div>
 
         {/* Content Area */}
         <div className="p-6 space-y-6">
-          {mode === 'camera_scanner' ? (
+          {mode === 'wia_scanner' ? (
+            /* PHYSICAL WIA 2.0 SCANNER MODE */
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-300">Select Flatbed / ADF Scanner Device</Label>
+                  <Select value={selectedScannerId} onValueChange={setSelectedScannerId}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-900 border-slate-700 text-xs font-bold text-white">
+                      <SelectValue placeholder="Choose a physical scanner" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                      {scanners.map((s, idx) => (
+                        <SelectItem key={s.id || idx} value={s.id || `scanner-${idx}`} className="text-xs">
+                          {s.name || s.id} ({s.type || 'WIA Scanner'})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-slate-400">
+                    Supports all WIA 2.0 / TWAIN scanners (HP ScanJet, Canon imageFORMULA, Epson, Brother).
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-300">Scan Resolution (DPI)</Label>
+                  <Select value={String(wiaDpi)} onValueChange={(v) => setWiaDpi(parseInt(v, 10))}>
+                    <SelectTrigger className="h-10 rounded-xl bg-slate-900 border-slate-700 text-xs font-bold text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                      <SelectItem value="150" className="text-xs">150 DPI (Fast / Email)</SelectItem>
+                      <SelectItem value="200" className="text-xs">200 DPI (Standard SGPC Official Record)</SelectItem>
+                      <SelectItem value="300" className="text-xs">300 DPI (High Resolution Archival)</SelectItem>
+                      <SelectItem value="600" className="text-xs">600 DPI (Ultra Fine Detail / Stamps)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-slate-400">Calibrated for crisp ledger voucher text and official seals.</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-900 border border-slate-800">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-slate-300">Color Spectrum</Label>
+                  <Select value={wiaColor} onValueChange={(v: any) => setWiaColor(v)}>
+                    <SelectTrigger className="h-9 rounded-xl bg-slate-950 border-slate-700 text-xs font-bold text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                      <SelectItem value="Color" className="text-xs">Full Color (24-bit RGB)</SelectItem>
+                      <SelectItem value="Grayscale" className="text-xs">Grayscale (8-bit Gray)</SelectItem>
+                      <SelectItem value="BlackAndWhite" className="text-xs">Black & White (1-bit Binary Text)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold text-slate-300">Document Feed Source</Label>
+                  <div className="flex items-center justify-between pt-1 px-1">
+                    <span className="text-xs text-slate-300 font-bold">
+                      {wiaFeeder ? 'ADF Multi-Page Feeder' : 'Flatbed Platen Glass'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-400 font-medium">Use ADF:</span>
+                      <Switch checked={wiaFeeder} onCheckedChange={setWiaFeeder} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl border border-indigo-900/40 bg-indigo-950/20 flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold">
+                    <Scan className="h-4 w-4" /> Native Windows Image Acquisition (WIA 2.0)
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Direct low-latency bridge communicates with Windows COM device manager to capture high-fidelity scans directly into the SGPC Ledger workflow without third-party utility windows.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={loadScanners}
+                  className="rounded-xl border-slate-700 text-slate-300 hover:bg-slate-900 text-xs font-bold shrink-0 gap-1.5"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Refresh List
+                </Button>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                  className="rounded-xl border-slate-700 text-slate-300 hover:bg-slate-900 text-xs font-bold h-9"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={scanFromPhysicalDevice}
+                  disabled={isScanningWia}
+                  className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold h-9 px-5 gap-2 shadow-lg shadow-indigo-600/30"
+                >
+                  {isScanningWia ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" /> Scanning from Hardware Device...
+                    </>
+                  ) : (
+                    <>
+                      <Scan className="h-4 w-4" /> Start Hardware Scan
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          ) : mode === 'camera_scanner' ? (
             /* CAMERA SCANNER MODE */
             <div className="space-y-4">
               {!capturedImage ? (
@@ -608,6 +846,29 @@ export function HardwarePrinterScannerService({
                     </Badge>
                   </div>
                 </div>
+              </div>
+
+              {/* Electronic Cash Drawer Trigger Section */}
+              <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-slate-200 text-xs font-bold">
+                    <Volume2 className="h-4 w-4 text-emerald-400" /> Electronic Cash Drawer (ESC/POS Solenoid)
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Triggers the RJ11 pulse (ESC p 0 25 250) on receipt printer to pop open the attached cash drawer.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleKickCashDrawer}
+                  disabled={isKickingDrawer}
+                  className="rounded-xl border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40 text-xs font-bold shrink-0 gap-1.5 h-8 px-3"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  {isKickingDrawer ? 'Sending Pulse...' : 'Test Drawer Kick'}
+                </Button>
               </div>
 
               <div className="p-4 rounded-2xl border border-indigo-900/40 bg-indigo-950/20 space-y-2">

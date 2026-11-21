@@ -49,8 +49,17 @@ fs.mkdirSync(stagingDir, { recursive: true });
 
 console.log('Assembling full data packages and runtime inside desktop staging bundle...');
 
-// Copy main.js
+// Copy main.js and preload.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'));
+if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
+  fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(stagingDir, 'preload.js'));
+}
+
+// Copy scripts folder (native scanner WIA bridges, utility helpers)
+const scriptsSrc = path.join(rootDir, 'scripts');
+if (fs.existsSync(scriptsSrc)) {
+  copyFolderSync(scriptsSrc, path.join(stagingDir, 'scripts'));
+}
 
 // Copy build folder (icons, license, metadata)
 copyFolderSync(path.join(rootDir, 'build'), path.join(stagingDir, 'build'));
