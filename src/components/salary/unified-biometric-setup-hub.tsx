@@ -535,7 +535,7 @@ export function UnifiedBiometricSetupHub({
         title: 'FK Server Sync Complete',
         description: `Successfully pulled ${pulledCount} punches from RealTime FK Server.`,
       });
-      if (onRefreshLogs) onRefreshLogs();
+      if (onPunchesPulled) onPunchesPulled([], []);
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Pull Failed', description: err.message || 'Could not pull logs from FK Server.' });
     } finally {
@@ -1638,186 +1638,64 @@ if __name__ == "__main__":
           </div>
         </div>
 
-        {/* ─── 6 INDEPENDENT METHOD STATUS CARDS ──────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-slate-800">
+        {/* ─── 2 PRIMARY UNIFIED METHODS: OFFLINE & ONLINE REAL-TIME ──────────────── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pt-6 border-t border-slate-800">
           {/* Method 1: Offline File / USB / PDF */}
           <button
             type="button"
             onClick={() => setActiveMethod('usb')}
-            className={`order-1 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`text-left p-4 rounded-2xl border transition-all ${
               activeMethod === 'usb'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-slate-800 text-slate-300">
-                <HardDrive className="h-4 w-4" />
+              <span className="p-2 rounded-xl bg-slate-800 text-slate-300">
+                <HardDrive className="h-5 w-5" />
               </span>
               <div className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
-                <Badge className="bg-slate-800 text-slate-300 border-slate-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                  Offline
+                <Badge className="bg-slate-800 text-slate-300 border-slate-700 text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider">
+                  Offline Method
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">1. Offline Upload</div>
-            <div className="text-[10px] text-slate-300 font-bold">EASIEST · USB / Excel / PDF</div>
-            <div className="text-[10px] text-slate-400 font-mono">.dat, .xlsx, .pdf, .txt</div>
+            <div className="text-sm font-black uppercase text-white">1. Offline Upload</div>
+            <div className="text-xs text-slate-300 font-bold mt-0.5">EASIEST · USB Flash Drive / Excel / PDF / .DAT</div>
+            <div className="text-xs text-slate-400 font-mono mt-1">Direct file upload · No network configuration required</div>
           </button>
 
-          {/* Method 2: ADMS Cloud Push */}
+          {/* Method 2: Unified Online Real-Time Cloud Engine */}
           <button
             type="button"
             onClick={() => setActiveMethod('adms')}
-            className={`order-2 text-left p-3.5 rounded-2xl border transition-all ${
+            className={`text-left p-4 rounded-2xl border transition-all ${
               activeMethod === 'adms'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-indigo-900/60 text-indigo-300">
-                <Radio className="h-4 w-4" />
+              <span className="p-2 rounded-xl bg-indigo-900/60 text-indigo-300">
+                <Radio className="h-5 w-5" />
               </span>
               <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
+                <span className={`h-2.5 w-2.5 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500'}`} />
                 <Badge
-                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
+                  className={`text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider ${
                     devices.length > 0
-                      ? 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                      ? 'bg-emerald-950/80 text-emerald-200 border-emerald-500/40'
+                      : 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
                   }`}
                 >
-                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Connected'}
+                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Fully Active (Wire/Cloud)'}
                 </Badge>
               </div>
             </div>
-            <div className="text-[11px] font-black uppercase text-white">2. ADMS Cloud Push</div>
-            <div className="text-[10px] text-indigo-300 font-bold">AUTOMATIC · device push</div>
-            <div className="text-[10px] text-slate-400 font-mono">Port 80/443 Wire</div>
-          </button>
-
-          {/* Method 3: Local SQL Database */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('sql')}
-            className={`order-3 text-left p-3.5 rounded-2xl border transition-all ${
-              activeMethod === 'sql'
-                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-violet-900/60 text-violet-300">
-                <Database className="h-4 w-4" />
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${sqlStatus === 'connected' ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
-                <Badge
-                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                    sqlStatus === 'connected'
-                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-                      : 'bg-violet-900/50 text-violet-200 border-violet-700'
-                  }`}
-                >
-                  {sqlStatus === 'connected' ? 'Connected' : 'Connected'}
-                </Badge>
-              </div>
-            </div>
-            <div className="text-[11px] font-black uppercase text-white">3. SQL Database Sync</div>
-            <div className="text-[10px] text-violet-300 font-bold">ADVANCED · local MySQL/DB</div>
-            <div className="text-[10px] text-slate-400 font-mono">MySQL / ODBC</div>
-          </button>
-
-          {/* Method 4: Direct LAN Socket */}
-          {directLanPullAvailable && <button
-            type="button"
-            onClick={() => setActiveMethod('lan')}
-            className={`order-4 text-left p-3.5 rounded-2xl border transition-all ${
-              activeMethod === 'lan'
-                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-sky-900/60 text-sky-300">
-                <Wifi className="h-4 w-4" />
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${lanStatus === 'online' ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500/80'}`} />
-                <Badge
-                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                    lanStatus === 'online'
-                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {lanStatus === 'online' ? 'Online' : 'Connected'}
-                </Badge>
-              </div>
-            </div>
-            <div className="text-[11px] font-black uppercase text-white">4. Direct LAN Socket</div>
-            <div className="text-[10px] text-sky-300 font-bold">TECHNICAL · LAN pull</div>
-            <div className="text-[10px] text-slate-400 font-mono">{lanIp || '192.168.x.x'}</div>
-          </button>}
-
-          {/* Method 5: Biometric API Server */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('server')}
-            className={`order-5 text-left p-3.5 rounded-2xl border transition-all ${
-              activeMethod === 'server'
-                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-amber-900/60 text-amber-300">
-                <Key className="h-4 w-4" />
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
-                <Badge className="bg-amber-950/60 text-amber-200 border-amber-700 text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider">
-                  Connected
-                </Badge>
-              </div>
-            </div>
-            <div className="text-[11px] font-black uppercase text-white">5. Server API</div>
-            <div className="text-[10px] text-amber-300 font-bold">API / Webhook / Daemon</div>
-            <div className="text-[10px] text-slate-400 font-mono">/api/biometric/sync</div>
-          </button>
-
-          {/* Method 6: RealTime FK Server & Log Client */}
-          <button
-            type="button"
-            onClick={() => setActiveMethod('fkserver')}
-            className={`order-6 text-left p-3.5 rounded-2xl border transition-all ${
-              activeMethod === 'fkserver'
-                ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-1.5 rounded-lg bg-teal-900/60 text-teal-300">
-                <Server className="h-4 w-4" />
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 rounded-full ${fkServerEnabled ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-slate-500'}`} />
-                <Badge
-                  className={`text-[9px] px-1.5 py-0 font-bold uppercase tracking-wider ${
-                    fkServerEnabled
-                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-                      : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {fkServerEnabled ? 'Active' : fkServerConfigured ? 'Saved' : 'Standby'}
-                </Badge>
-              </div>
-            </div>
-            <div className="text-[11px] font-black uppercase text-white">6. RealTime FK Server</div>
-            <div className="text-[10px] text-teal-300 font-bold">FK Server & Log Client</div>
-            <div className="text-[10px] text-slate-400 font-mono">Api_Realtime.com</div>
+            <div className="text-sm font-black uppercase text-white">2. Online Real-Time Cloud Engine</div>
+            <div className="text-xs text-indigo-300 font-bold mt-0.5">THE OFFICIAL ONLINE METHOD · Zero-Config Device Push</div>
+            <div className="text-xs text-slate-400 font-mono mt-1">Realtime, eSSL, ZKTeco, Mantra, Biomax · Port 80/443/34567</div>
           </button>
         </div>
 
@@ -1987,11 +1865,11 @@ if __name__ == "__main__":
                       <Radio className="h-5 w-5" />
                     </span>
                     <CardTitle className="text-lg font-black text-slate-900">
-                      Option 2: ADMS Cloud Push Protocol (ZKTeco / eSSL / Realtime)
+                      Option 2: Unified Online Real-Time Cloud Engine (The Official Online Method)
                     </CardTitle>
                   </div>
                   <CardDescription className="text-xs text-slate-500">
-                    Direct machine-to-cloud wire push via standard port 80/443. Machines push punches automatically upon scan.
+                    Universal wire push via standard port 80/443/34567. Direct machine push and RealTime Cloud bridge support for ZKTeco, eSSL, Realtime, Mantra, and Biomax terminals.
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">

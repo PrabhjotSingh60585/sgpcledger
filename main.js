@@ -542,8 +542,28 @@ function setupAutoPermissions() {
 
     session.defaultSession.on('will-download', (event, item) => {
       item.once('done', (event, state) => {
-        if (state === 'completed' && mainWindow) {
-          mainWindow.webContents.send('download-completed', item.getFilename());
+        if (state === 'completed' && mainWindow && !mainWindow.isDestroyed()) {
+          const savePath = item.getSavePath ? item.getSavePath() : '';
+          const fileInfo = {
+            filename: item.getFilename(),
+            savePath: savePath,
+            mimeType: item.getMimeType(),
+            size: item.getTotalBytes(),
+          };
+          mainWindow.webContents.send('download-completed', fileInfo);
+          // Directly open downloaded file in the app Letter Popup with Print options
+          mainWindow.webContents.executeJavaScript(`
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('sgpc:open-letter-popup', {
+                detail: {
+                  title: ${JSON.stringify(item.getFilename())},
+                  url: ${JSON.stringify(savePath ? 'file:///' + savePath.replace(/\\/g, '/') : '')},
+                  filename: ${JSON.stringify(item.getFilename())},
+                  mimeType: ${JSON.stringify(item.getMimeType())}
+                }
+              }));
+            }
+          `).catch(() => {});
         }
       });
     });
@@ -2029,7 +2049,54 @@ function createWindow() {
   });
 }
 
-// IPC Handlers for OTA Updates and Smart App Control
+// IPC Handlers for OTA Updates, Smart App Control, and Hardware Services
+ipcMain.handle('printer:list', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return [];
+  try {
+    if (typeof mainWindow.webContents.getPrintersAsync === 'function') {
+      return await mainWindow.webContents.getPrintersAsync();
+    }
+    if (typeof mainWindow.webContents.getPrinters === 'function') {
+      return mainWindow.webContents.getPrinters();
+    }
+    return [];
+  } catch (err) {
+    console.warn('[SGPC Printer] Failed to enumerate hardware printers:', err && err.message);
+    return [];
+  }
+});
+
+ipcMain.handle('printer:print', async (event, options = {}) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
+  return new Promise((resolve) => {
+    try {
+      mainWindow.webContents.print(
+        {
+          silent: options.silent || false,
+          printBackground: true,
+          deviceName: options.deviceName || '',
+          copies: options.copies || 1,
+          pageSize: options.pageSize || 'A4',
+          landscape: options.landscape || false,
+        },
+        (success, failureReason) => {
+          resolve({ success, failureReason: failureReason || null });
+        }
+      );
+    } catch (err) {
+      resolve({ success: false, error: err.message });
+    }
+  });
+});
+
+ipcMain.handle('file:open-external', async (event, filePath) => {
+  if (filePath && fs.existsSync(filePath)) {
+    shell.openPath(filePath);
+    return { success: true };
+  }
+  return { success: false, error: 'File not found' };
+});
+
 ipcMain.handle('ota:check', async () => {
   // 1. Cloud channel: fetch version.json from the SGPC cloud release channel
   try {
