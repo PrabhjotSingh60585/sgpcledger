@@ -25,7 +25,7 @@ function getClientIp(req: Request): string {
  * ---------------------------------------------------------------------------
  */
 export async function GET(req: Request) {
-  return new NextResponse('ADMS disabled. Use XAMPP/MySQL or /api/biometric/sync.\n', { status: 410 });
+  return new NextResponse('ADMS disabled. Realtime biometric machines use Native FK Server Protocol (Default.aspx on port 34567) or Realtime Log Client (MySQL port 3306).\n', { status: 410 });
   /* legacy ADMS handler retained below for source compatibility */
   /*
   try {
@@ -99,7 +99,7 @@ export async function GET(req: Request) {
  * ---------------------------------------------------------------------------
  */
 export async function POST(req: Request) {
-  return new NextResponse('ADMS disabled. Use XAMPP/MySQL or /api/biometric/sync.\n', { status: 410 });
+  return new NextResponse('ADMS disabled. Realtime biometric machines use Native FK Server Protocol (Default.aspx on port 34567) or Realtime Log Client (MySQL port 3306).\n', { status: 410 });
   /* legacy ADMS handler retained below for source compatibility */
   /*
   try {

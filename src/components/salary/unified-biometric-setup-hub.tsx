@@ -1666,12 +1666,12 @@ if __name__ == "__main__":
             <div className="text-xs text-slate-400 font-mono mt-1">Direct file upload · No network configuration required</div>
           </button>
 
-          {/* Method 2: Unified Online Real-Time Cloud Engine */}
+          {/* Method 2: Unified Online Real-Time Cloud Engine (Native Realtime FK Server & Log Client) */}
           <button
             type="button"
-            onClick={() => setActiveMethod('adms')}
+            onClick={() => setActiveMethod('fkserver')}
             className={`text-left p-4 rounded-2xl border transition-all ${
-              activeMethod === 'adms'
+              activeMethod === 'fkserver'
                 ? 'bg-indigo-950/70 border-indigo-500 shadow-md ring-1 ring-indigo-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
             }`}
@@ -1681,21 +1681,17 @@ if __name__ == "__main__":
                 <Radio className="h-5 w-5" />
               </span>
               <div className="flex items-center gap-1.5">
-                <span className={`h-2.5 w-2.5 rounded-full ${onlineAdmsCount > 0 ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-emerald-500'}`} />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50" />
                 <Badge
-                  className={`text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider ${
-                    devices.length > 0
-                      ? 'bg-emerald-950/80 text-emerald-200 border-emerald-500/40'
-                      : 'bg-indigo-900/50 text-indigo-200 border-indigo-700'
-                  }`}
+                  className="bg-emerald-950/80 text-emerald-200 border-emerald-500/40 text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider"
                 >
-                  {devices.length > 0 ? `${onlineAdmsCount}/${devices.length} Online` : 'Fully Active (Wire/Cloud)'}
+                  {fkServerEnabled ? 'FK Server Active' : 'Online Real-Time'}
                 </Badge>
               </div>
             </div>
-            <div className="text-sm font-black uppercase text-white">2. Online Real-Time Cloud Engine</div>
-            <div className="text-xs text-indigo-300 font-bold mt-0.5">THE OFFICIAL ONLINE METHOD · Zero-Config Device Push</div>
-            <div className="text-xs text-slate-400 font-mono mt-1">Realtime, eSSL, ZKTeco, Mantra, Biomax · Port 80/443/34567</div>
+            <div className="text-sm font-black uppercase text-white">2. Realtime FK Server & Log Client</div>
+            <div className="text-xs text-indigo-300 font-bold mt-0.5">THE OFFICIAL ONLINE METHOD · Direct Realtime Device Push & Log Client</div>
+            <div className="text-xs text-slate-400 font-mono mt-1">Realtime Biometrics (FK Protocol) · Default.aspx · Port 34567 & MySQL 3306</div>
           </button>
         </div>
 
@@ -2961,35 +2957,51 @@ if __name__ == "__main__":
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-300">
-                  <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-slate-800">
-                    <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                      <span>1. Third-Party API Push (ERP_Third_PartyApi.aspx)</span>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300">
+                  <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-emerald-800/60 ring-1 ring-emerald-500/30">
+                    <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                      <span>1. Direct Machine Hardware Push (FK Protocol)</span>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Open <code className="text-teal-300 font-mono">Api_Realtime.com\Application\ERP_Third_PartyApi.aspx</code> in your browser:
+                      On the Realtime Biometric Device screen (Menu → Communication → Cloud/Web Server):
                     </p>
                     <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300 pl-1">
-                      <li>Select Request Method: <strong className="text-white">POST</strong></li>
-                      <li>Authorization: <strong className="text-white">Bearer token</strong> (enter branch API key)</li>
-                      <li>API URL: <code className="text-teal-300 font-mono">{typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:34567'}/api/biometric/realtime-fkweb</code></li>
-                      <li>Check: <strong className="text-white">Active Parallel Third-party API Transfer</strong></li>
+                      <li>Server Mode: <strong className="text-white">Web Server / Cloud Push</strong></li>
+                      <li>Server IP: <code className="text-emerald-300 font-mono">127.0.0.1</code> or Local LAN IP</li>
+                      <li>Server Port: <code className="text-emerald-300 font-mono">34567</code></li>
+                      <li>Web Path / URL: <code className="text-emerald-300 font-mono">/Default.aspx</code></li>
+                      <li>Realtime Push: <strong className="text-emerald-400">Enabled</strong></li>
                     </ul>
+                    <p className="text-[10px] text-emerald-400 font-medium">Device auto-syncs punches in real time and beeps verified!</p>
                   </div>
 
                   <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-slate-800">
                     <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                      <span>2. Direct MySQL Database (ERP_Parallel_Data.aspx)</span>
+                      <span>2. Realtime Log Client (Direct MySQL)</span>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Open <code className="text-teal-300 font-mono">Api_Realtime.com\Application\ERP_Parallel_Data.aspx</code>:
+                      In Realtime Log Client / ERP_Parallel_Data.aspx:
                     </p>
                     <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300 pl-1">
                       <li>Database Type: <strong className="text-white">MYSQL</strong></li>
                       <li>Host: <code className="text-cyan-300 font-mono">127.0.0.1</code> · Port: <code className="text-cyan-300 font-mono">3306</code></li>
                       <li>Database: <code className="text-cyan-300 font-mono">Realsoftwebuser</code> or <code className="text-cyan-300 font-mono">sgpc ledger</code></li>
-                      <li>Table: <code className="text-cyan-300 font-mono">DeviceLogs_2026</code> or <code className="text-cyan-300 font-mono">AttendanceLogs</code></li>
+                      <li>Table: <code className="text-cyan-300 font-mono">AttendanceLogs</code> or <code className="text-cyan-300 font-mono">DeviceLogs_2026</code></li>
                       <li>User: <code className="text-cyan-300 font-mono">root</code> (auto-provisioned by desktop app)</li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2 rounded-xl bg-slate-900/90 p-3.5 border border-slate-800">
+                    <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                      <span>3. Third-Party API Push (ERP_Third_PartyApi.aspx)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Open <code className="text-teal-300 font-mono">Api_Realtime.com\Application\ERP_Third_PartyApi.aspx</code>:
+                    </p>
+                    <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300 pl-1">
+                      <li>Request Method: <strong className="text-white">POST</strong></li>
+                      <li>API URL: <code className="text-teal-300 font-mono">{typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:34567'}/api/biometric/realtime-fkweb</code></li>
+                      <li>Parallel Transfer: <strong className="text-white">Active</strong></li>
                     </ul>
                   </div>
                 </div>

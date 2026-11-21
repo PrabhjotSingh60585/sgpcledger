@@ -1,0 +1,264 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { getBiometricDbPath, getBiometricConfigPath } from './local-biometric-db';
+import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
+
+let mysql: any = null;
+try {
+  mysql = require('mysql2/promise');
+} catch (_) {}
+
+export interface FkPunchRecord {
+  userId: string;
+  devId: string;
+  ioTime: string;
+  logDate: string;
+  logTime: string;
+  verifyMode: number | string;
+  ioMode: number | string;
+  direction: 'In' | 'Out';
+  rawRecord?: any;
+}
+
+/**
+ * Parses BSCommBuffer binary stream sent by Realtime biometric machines.
+ * Format:
+ * [0..3]: Int32 Little-Endian length of UTF-8 JSON metadata string
+ * [4..4+length]: UTF-8 JSON metadata (e.g. {"fk_bin_data_lib":"M50","user_id":"101","verify_mode":1,"io_mode":0,"io_time":"2026-11-21 11:30:00"})
+ * [4+length..]: Optional binary payload (photo, template)
+ */
+export function parseFkCommBuffer(buffer: Buffer): { jsonPayload: any; binaryData: Buffer | null } | null {
+  if (!buffer || buffer.length < 4) return null;
+
+  try {
+    const jsonLen = buffer.readInt32LE(0);
+    if (jsonLen > 0 && jsonLen <= buffer.length - 4) {
+      const jsonStr = buffer.toString('utf8', 4, 4 + jsonLen);
+      const jsonPayload = JSON.parse(jsonStr);
+      let binaryData: Buffer | null = null;
+      const binOffset = 4 + jsonLen;
+      if (buffer.length >= binOffset + 4) {
+        const binLen = buffer.readInt32LE(binOffset);
+        if (binLen > 0 && buffer.length >= binOffset + 4 + binLen) {
+          binaryData = buffer.subarray(binOffset + 4, binOffset + 4 + binLen);
+        }
+      }
+      return { jsonPayload, binaryData };
+    }
+  } catch (err) {
+    // If not standard BSCommBuffer, fall through
+  }
+
+  // Fallback: Check if the buffer is a raw UTF-8 JSON string
+  try {
+    const text = buffer.toString('utf8').trim();
+    if (text.startsWith('{') || text.startsWith('[')) {
+      return { jsonPayload: JSON.parse(text), binaryData: null };
+    }
+  } catch (_) {}
+
+  return null;
+}
+
+/**
+ * Normalizes punch date/time from various Realtime machine formats
+ */
+export function parseFkDateTime(rawIoTime?: string): { logDate: string; logTime: string; fullIso: string } {
+  const now = new Date();
+  if (!rawIoTime) {
+    const logDate = now.toISOString().split('T')[0];
+    const logTime = now.toTimeString().split(' ')[0];
+    return { logDate, logTime, fullIso: `${logDate}T${logTime}` };
+  }
+
+  const str = String(rawIoTime).trim();
+
+  // Format: "YYYY-MM-DD HH:mm:ss" or "YYYY/MM/DD HH:mm:ss"
+  if (str.includes(' ') || str.includes('T')) {
+    const sep = str.includes('T') ? 'T' : ' ';
+    const [datePart, timePart] = str.split(sep);
+    const logDate = normalizePunchDate(datePart) || now.toISOString().split('T')[0];
+    const logTime = normalizePunchTime(timePart) || now.toTimeString().split(' ')[0];
+    return { logDate, logTime, fullIso: `${logDate}T${logTime}` };
+  }
+
+  // Format: "YYYYMMDDHHmmss" (14 chars)
+  if (/^\d{14}$/.test(str)) {
+    const y = str.substring(0, 4);
+    const m = str.substring(4, 6);
+    const d = str.substring(6, 8);
+    const hh = str.substring(8, 10);
+    const mm = str.substring(10, 12);
+    const ss = str.substring(12, 14);
+    const logDate = `${y}-${m}-${d}`;
+    const logTime = `${hh}:${mm}:${ss}`;
+    return { logDate, logTime, fullIso: `${logDate}T${logTime}` };
+  }
+
+  // Fallback
+  const logDate = now.toISOString().split('T')[0];
+  const logTime = now.toTimeString().split(' ')[0];
+  return { logDate, logTime, fullIso: `${logDate}T${logTime}` };
+}
+
+/**
+ * Ingests a Realtime FK punch into local JSON store, MySQL, and returns normalized punch
+ */
+export async function processRealtimeFkPunch(punch: {
+  userId: string;
+  devId?: string;
+  ioTime?: string;
+  verifyMode?: number | string;
+  ioMode?: number | string;
+  staffName?: string;
+  rawPayload?: any;
+}): Promise<FkPunchRecord> {
+  const { logDate, logTime } = parseFkDateTime(punch.ioTime);
+  const devId = String(punch.devId || '1').trim();
+  const userId = String(punch.userId || '').trim();
+
+  const ioModeNum = Number(punch.ioMode);
+  const direction: 'In' | 'Out' = ioModeNum === 1 ? 'Out' : 'In';
+  const verifyMode = punch.verifyMode !== undefined ? punch.verifyMode : 1;
+
+  const record: FkPunchRecord = {
+    userId,
+    devId,
+    ioTime: `${logDate} ${logTime}`,
+    logDate,
+    logTime,
+    verifyMode,
+    ioMode: punch.ioMode !== undefined ? punch.ioMode : 0,
+    direction,
+    rawRecord: punch.rawPayload || punch,
+  };
+
+  // 1. Persist to local JSON DB (local_biometric_db.json)
+  try {
+    const dbPath = getBiometricDbPath();
+    let localData: { punches: any[] } = { punches: [] };
+    if (fs.existsSync(dbPath)) {
+      try {
+        localData = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
+      } catch (_) {}
+    }
+    if (!Array.isArray(localData.punches)) localData.punches = [];
+
+    const punchId = crypto
+      .createHash('sha256')
+      .update(`${userId}_${logDate}_${logTime}_${devId}`)
+      .digest('hex');
+
+    const exists = localData.punches.some((p: any) => p.id === punchId || (p.biometricId === userId && p.logDate === logDate && p.logTime === logTime));
+
+    if (!exists) {
+      localData.punches.unshift({
+        id: punchId,
+        biometricId: userId,
+        employeeCode: userId,
+        staffName: punch.staffName || '',
+        direction,
+        logDate,
+        logTime,
+        deviceNo: devId,
+        deviceName: `Realtime FK Device [${devId}]`,
+        receivedAt: new Date().toISOString(),
+        source: 'API_PUSH',
+        verifyMode,
+      });
+
+      // Keep recent 10,000 punches locally
+      if (localData.punches.length > 10000) {
+        localData.punches = localData.punches.slice(0, 10000);
+      }
+
+      fs.writeFileSync(dbPath, JSON.stringify(localData, null, 2), 'utf8');
+      console.log(`[Realtime FK Server] Saved punch for User ${userId} at ${logDate} ${logTime} (Device: ${devId})`);
+    }
+  } catch (err: any) {
+    console.warn('[Realtime FK Server] Local DB write notice:', err.message);
+  }
+
+  // 2. Persist to MySQL on port 3306 if available
+  try {
+    if (mysql) {
+      const conn = await mysql.createConnection({
+        host: '127.0.0.1',
+        user: 'root',
+        password: '',
+        port: 3306,
+        connectTimeout: 1000,
+      });
+
+      const databases = ['sgpc ledger', 'Attendance_DB', 'Realsoftwebuser'];
+      for (const dbName of databases) {
+        try {
+          await conn.query(`USE \`${dbName}\``);
+
+          // Insert into AttendanceLogs
+          await conn.query(
+            `INSERT INTO AttendanceLogs (EmployeeCode, EmployeeName, LogDate, LogTime, Direction, DeviceId)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [userId, punch.staffName || null, logDate, logTime, direction, devId]
+          );
+
+          // Insert into DeviceLogs_2026
+          await conn.query(
+            `INSERT INTO DeviceLogs_2026 (DeviceId, UserId, LogDate, Direction, AttDate, AttTime, LogDateTime, EmployeeCode, EmployeeName)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [devId, userId, logDate, direction, logDate, logTime, `${logDate} ${logTime}`, userId, punch.staffName || null]
+          );
+
+          // Insert into GLog
+          await conn.query(
+            `INSERT INTO GLog (DEV_ID, USER_ID, VERIFY_MODE, IO_MODE, IO_TIME)
+             VALUES (?, ?, ?, ?, ?)`,
+            [devId, userId, typeof verifyMode === 'number' ? verifyMode : 1, typeof punch.ioMode === 'number' ? punch.ioMode : 0, `${logDate} ${logTime}`]
+          );
+
+          // Insert into tbl_realtime_glog
+          await conn.query(
+            `INSERT INTO tbl_realtime_glog (update_time, device_id, user_id, verify_mode, io_mode, io_time)
+             VALUES (NOW(), ?, ?, ?, ?, ?)`,
+            [devId, userId, String(verifyMode), direction, `${logDate} ${logTime}`]
+          );
+        } catch (_) {}
+      }
+
+      await conn.end();
+    }
+  } catch (_) {}
+
+  return record;
+}
+
+/**
+ * Builds standard FK Server HTTP response headers and body
+ */
+export function buildFkResponse(options: {
+  responseCode?: string;
+  transId?: string;
+  cmdCode?: string;
+  bodyText?: string;
+}): Response {
+  const responseCode = options.responseCode || 'OK';
+  const transId = options.transId || '0';
+  const cmdCode = options.cmdCode || 'OK';
+
+  const headers = new Headers();
+  headers.set('response_code', responseCode);
+  headers.set('trans_id', transId);
+  headers.set('cmd_code', cmdCode);
+  headers.set('Content-Type', 'application/octet-stream');
+  headers.set('Server', 'SGPC-Realtime-BioServer/1.0.6');
+  headers.set('Cache-Control', 'no-cache, no-store');
+
+  const body = options.bodyText ? Buffer.from(options.bodyText, 'utf8') : Buffer.alloc(0);
+  headers.set('Content-Length', String(body.length));
+
+  return new Response(body, {
+    status: 200,
+    headers,
+  });
+}

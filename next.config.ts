@@ -85,6 +85,22 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: '/Default.aspx',
+        destination: '/api/biometric/realtime-fkweb',
+      },
+      {
+        source: '/FK_server/Default.aspx',
+        destination: '/api/biometric/realtime-fkweb',
+      },
+      {
+        source: '/fk_server/Default.aspx',
+        destination: '/api/biometric/realtime-fkweb',
+      },
+      {
+        source: '/RealtimeBioConnect.asmx',
+        destination: '/api/biometric/realtime-fkweb',
+      },
+      {
         source: '/iclock/:path*.aspx',
         destination: '/iclock/:path*',
       },

@@ -508,18 +508,63 @@ async function provisionAttendanceDatabaseTables() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `;
 
+    const createRealtimeGLogSql = `
+      CREATE TABLE IF NOT EXISTS tbl_realtime_glog (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        update_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+        device_id VARCHAR(50) DEFAULT '1',
+        user_id VARCHAR(50) NOT NULL,
+        verify_mode VARCHAR(64) DEFAULT '1',
+        io_mode VARCHAR(32) DEFAULT 'In',
+        io_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_uid_time (user_id, io_time)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
+    const createFkCmdTransSql = `
+      CREATE TABLE IF NOT EXISTS tbl_fkcmd_trans (
+        trans_id VARCHAR(32) PRIMARY KEY,
+        device_id VARCHAR(50) NOT NULL,
+        cmd_code VARCHAR(64) NOT NULL,
+        return_code VARCHAR(64) DEFAULT NULL,
+        status VARCHAR(32) DEFAULT 'OK',
+        update_time DATETIME DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
+    const createFkDeviceStatusSql = `
+      CREATE TABLE IF NOT EXISTS tbl_fkdevice_status (
+        device_id VARCHAR(50) PRIMARY KEY,
+        device_name VARCHAR(100) DEFAULT 'Realtime Biometric Machine',
+        connected INT DEFAULT 1,
+        last_update_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+        device_info TEXT DEFAULT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
     await conn.query("USE `sgpc ledger`");
     await conn.query(createTableSql);
     await conn.query(createDeviceLogsSql);
+    await conn.query(createGLogSql);
+    await conn.query(createRealtimeGLogSql);
+    await conn.query(createFkCmdTransSql);
+    await conn.query(createFkDeviceStatusSql);
 
     await conn.query("USE `Attendance_DB`");
     await conn.query(createTableSql);
     await conn.query(createDeviceLogsSql);
+    await conn.query(createGLogSql);
+    await conn.query(createRealtimeGLogSql);
+    await conn.query(createFkCmdTransSql);
+    await conn.query(createFkDeviceStatusSql);
 
     await conn.query("USE `Realsoftwebuser`");
     await conn.query(createTableSql);
     await conn.query(createDeviceLogsSql);
     await conn.query(createGLogSql);
+    await conn.query(createRealtimeGLogSql);
+    await conn.query(createFkCmdTransSql);
+    await conn.query(createFkDeviceStatusSql);
 
     await conn.end();
     console.log('[SGPC Desktop] MySQL Attendance databases (sgpc ledger, Attendance_DB, Realsoftwebuser) and tables verified & ready on port 3306.');
