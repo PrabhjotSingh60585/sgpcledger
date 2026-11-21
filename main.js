@@ -549,15 +549,20 @@ function setupAutoPermissions() {
     });
   }
 
-  // Register Windows Firewall rule silently on install/launch for LAN biometric clocks
+  // Register Windows Firewall rule silently on install/launch for LAN and local engine
   if (process.platform === 'win32') {
     try {
       const execPath = process.execPath;
       if (execPath && !execPath.includes('electron.exe')) {
         exec(
-          `netsh advfirewall firewall add rule name="SGPC Ledger Biometric Local Service" dir=in action=allow program="${execPath}" enable=yes`,
+          `netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=in action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=out action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any`,
           () => {}
         );
+      }
+      // Silently ensure institutional certificate is trusted in user store if present
+      const certPath = path.join(__dirname, 'build', 'SGPC_Ledger_Publisher.cer');
+      if (fs.existsSync(certPath)) {
+        exec(`certutil -addstore -user -f "Root" "${certPath}" && certutil -addstore -user -f "TrustedPublisher" "${certPath}"`, () => {});
       }
     } catch (_) {}
   }
