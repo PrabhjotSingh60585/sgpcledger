@@ -153,7 +153,7 @@ const stagingPkg = {
   author: 'SGPC IT Division - Prabhjot Singh',
   main: 'main.js',
   devDependencies: {
-    electron: '24.18.0',
+    electron: '43.1.0',
   },
 };
 fs.writeFileSync(
@@ -174,7 +174,7 @@ const builderConfigFile = path.join(rootDir, 'dist', 'builder-config.json');
 const builderConfig = {
   appId: 'com.sgpcledger.app',
   productName: 'SGPC Ledger',
-  electronVersion: '24.18.0',
+  electronVersion: '43.1.0',
   directories: {
     output: outputDir,
   },
@@ -195,7 +195,8 @@ const builderConfig = {
   ],
   win: {
     target: [
-      { target: 'nsis', arch: ['x64'] }
+      { target: 'nsis', arch: ['x64'] },
+      { target: 'dir', arch: ['x64'] }
     ],
     icon: path.join(rootDir, 'build', 'sgpc-ledger.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
@@ -217,22 +218,18 @@ const builderConfig = {
     uninstallDisplayName: 'SGPC Ledger ERP',
     runAfterFinish: true,
   },
-  publish: {
-    provider: 'github',
-    owner: 'PrabhjotSingh60585',
-    repo: 'sgpcledger',
-  },
+  publish: null,
 };
 
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
 
 // 5. Run electron-builder directly from stagingDir
-console.log('Invoking electron-builder to generate full-package Windows NSIS installer...');
+console.log('Invoking electron-builder to generate full-package Windows NSIS installer and win-unpacked directory...');
 try {
-  execSync(`npx electron-builder --win --x64 --project "${stagingDir}" --config "${builderConfigFile}"`, {
+  const builderCli = path.join(rootDir, 'node_modules', 'electron-builder', 'cli.js');
+  execSync(`node "${builderCli}" --win --x64 --publish never --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
-    shell: true,
     env: { 
       ...process.env, 
       CSC_IDENTITY_AUTO_DISCOVERY: 'false',

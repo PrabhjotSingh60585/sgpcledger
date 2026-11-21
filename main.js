@@ -1865,32 +1865,30 @@ function createWindow() {
     },
   });
 
-  // 2. Ultra-Fast Presentation: Show window smoothly once the engine has rendered
-  mainWindow.once('ready-to-show', () => {
-    // Give user a brief engaging moment to see features if splash is open, then smoothly transition
-    setTimeout(() => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.show();
-        mainWindow.focus();
-      }
-      if (splashWindow && !splashWindow.isDestroyed()) {
-        splashWindow.close();
-        splashWindow = null;
-      }
-    }, 1800);
-  });
-
-  // Failsafe guarantee window is visible within 3.5s even on slow disks
-  setTimeout(() => {
-    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+  // 2. Seamless Presentation: Splash screen introduces all app features with animated cards
+  //    while the local standalone engine initializes. Main window is smoothly revealed ONLY
+  //    after the page has fully loaded, eliminating any blank black screens.
+  let mainWindowRevealed = false;
+  const revealMainWindow = () => {
+    if (mainWindowRevealed) return;
+    mainWindowRevealed = true;
+    if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       mainWindow.focus();
-      if (splashWindow && !splashWindow.isDestroyed()) {
-        splashWindow.close();
-        splashWindow = null;
-      }
     }
-  }, 3500);
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
+      splashWindow = null;
+    }
+  };
+
+  // Reveal as soon as Next.js finishes loading the first rendered view
+  mainWindow.webContents.once('did-finish-load', () => {
+    setTimeout(revealMainWindow, 400);
+  });
+
+  // Failsafe timeout so window always appears even if an asset stalls
+  setTimeout(revealMainWindow, 12000);
 
   // 3. Dynamic Fullscreen updates: rebuild menu + sync the renderer edge-to-edge
   //    layout flag on every fullscreen transition
