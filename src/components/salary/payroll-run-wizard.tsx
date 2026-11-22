@@ -355,34 +355,31 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="rounded-2xl border-slate-200">
                 <CardHeader className="pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Teaching Faculty</span>
-                  <CardTitle className="text-xl font-black text-slate-900">17 Faculty Members</CardTitle>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Recorded Payroll Staff</span>
+                  <CardTitle className="text-xl font-black text-slate-900">{relevantSalaries.length}</CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-600 space-y-1">
-                  <p>Basic + DA + HRA (10%) + Special Allowance</p>
-                  <p className="font-bold text-emerald-600">2 Scale revisions active</p>
+                <CardContent className="pt-0 text-xs text-slate-600">
+                  Employees with salary records for {monthName} {selectedYear}.
                 </CardContent>
               </Card>
 
               <Card className="rounded-2xl border-slate-200">
                 <CardHeader className="pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Non-Teaching Staff</span>
-                  <CardTitle className="text-xl font-black text-slate-900">7 Administrative Staff</CardTitle>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Recorded Gross Salary</span>
+                  <CardTitle className="text-xl font-black text-slate-900">₹{grossSalary.toLocaleString('en-IN')}</CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-600 space-y-1">
-                  <p>Standard Institutional Grade Scale</p>
-                  <p className="font-bold text-emerald-600">1 Scale revision active</p>
+                <CardContent className="pt-0 text-xs text-slate-600">
+                  Calculated from the selected period's salary records only.
                 </CardContent>
               </Card>
 
               <Card className="rounded-2xl border-slate-200">
                 <CardHeader className="pb-2">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Contractual & Support</span>
-                  <CardTitle className="text-xl font-black text-slate-900">5 Support Staff</CardTitle>
+                  <span className="text-xs font-bold text-slate-500 uppercase">Revision Verification</span>
+                  <CardTitle className="text-base font-black text-slate-900">Review saved records</CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-600 space-y-1">
-                  <p>Fixed consolidated monthly pay</p>
-                  <p className="font-bold text-blue-600">Full statutory ESI compliance</p>
+                <CardContent className="pt-0 text-xs text-slate-600">
+                  Verify salary revisions in Revision & Claims before finalizing payroll; no demo revisions are assumed.
                 </CardContent>
               </Card>
             </div>
