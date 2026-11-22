@@ -234,6 +234,10 @@ export async function POST(request: Request) {
       ...body,
       id: mappingId,
       branchId,
+      // Client writes cannot self-approve or retain a prior approval after edits.
+      status: 'pending_review',
+      approvedBy: null,
+      approvedAt: null,
       updatedAt: now,
     } as Record<string, unknown>);
     if (!data.createdAt) data.createdAt = now;
@@ -278,6 +282,26 @@ export async function POST(request: Request) {
       if (existing.branchId && existing.branchId !== branchId) {
         return errorResponse('Mapping does not belong to the requested branch.', 403);
       }
+      const norm = (name: unknown) => String(name || '').trim().replace(/\\s+/g, ' ').toLowerCase();
+      const candidateNames = new Set(
+        [existing.tallyLedgerName, ...(Array.isArray(existing.tallyAliases) ? existing.tallyAliases : [])]
+          .map(norm).filter(Boolean)
+      );
+      if (!candidateNames.size) return errorResponse('Mapping requires an original Tally ledger name.', 400);
+      // Do not approve overlapping source names that would map the same voucher
+      // into different Budget/ERP identities in this branch and fiscal year.
+      const activeSnapshot = await collectionRef.where('status', '==', 'approved').get();
+      const collision = activeSnapshot.docs.find((other: any) => {
+        if (other.id === mappingId) return false;
+        const current = other.data() || {};
+        const sameYear = current.financialYear === existing.financialYear ||
+          current.financialYear === 'ALL' || existing.financialYear === 'ALL';
+        if (!sameYear) return false;
+        const otherNames = [current.tallyLedgerName, ...(Array.isArray(current.tallyAliases) ? current.tallyAliases : [])];
+        return otherNames.some((name: string) => candidateNames.has(norm(name)));
+      });
+      if (collision) return errorResponse('Ledger name is already in another approved mapping; resolve the conflict before approving.', 409);
+
       const update = sanitizeFirestoreData({
         status: 'approved',
         approvedBy: principal.uid,
@@ -370,6 +394,10 @@ export async function POST(request: Request) {
           ...m,
           id: mappingId,
           branchId,
+          // Only the dedicated central approve action may activate a mapping.
+          status: 'pending_review',
+          approvedBy: null,
+          approvedAt: null,
           updatedAt: now,
         } as Record<string, unknown>);
         if (!data.createdAt) data.createdAt = now;
