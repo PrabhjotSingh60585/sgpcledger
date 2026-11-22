@@ -91,11 +91,14 @@ export default function SalaryManagementPage() {
   const initialTabFromUrl = searchParams?.get('tab');
   // Admin & Executive default to Final Review; branch/staff to Staff Data
   const [activeTab, setActiveTab] = React.useState(
-    (initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans' ? 'revisions_claims' : initialTabFromUrl) || 'wizard'
+    (['setup', 'config', 'apply'].includes(initialTabFromUrl || '') ? 'wizard' : initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans' ? 'revisions_claims' : initialTabFromUrl) || 'wizard'
   );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
   const [isWizardModalOpen, setIsWizardModalOpen] = React.useState(false);
+  const [wizardSection, setWizardSection] = React.useState<'run' | 'setup'>(
+    ['setup', 'config', 'apply'].includes(initialTabFromUrl || '') ? 'setup' : 'run'
+  );
 
   // Sync active tab if URL query changes
   React.useEffect(() => {
@@ -105,6 +108,10 @@ export default function SalaryManagementPage() {
         router.replace('/dashboard/communication?tab=email_integration');
       } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
+      } else if (['setup', 'config', 'apply'].includes(tabParam)) {
+        // Legacy Salary Setup links now open the setup section of Payroll Wizard.
+        setActiveTab('wizard');
+        setWizardSection('setup');
       } else {
         setActiveTab(tabParam === 'revisions' || tabParam === 'claims_loans' ? 'revisions_claims' : tabParam);
       }
@@ -148,7 +155,6 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
-        { value: 'setup', label: 'Structure Setup', icon: Settings2 },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
       ];
     } else if (isBranch || isBabaAjapalUser) {
@@ -329,15 +335,6 @@ export default function SalaryManagementPage() {
         </div>
 
         <div className="pt-2">
-          <TabsContent value="setup" className="m-0 focus-visible:ring-0">
-            <SalarySetupTab />
-          </TabsContent>
-          <TabsContent value="config" className="m-0 focus-visible:ring-0">
-            <SalarySetupTab />
-          </TabsContent>
-          <TabsContent value="apply" className="m-0 focus-visible:ring-0">
-            <SalarySetupTab />
-          </TabsContent>
           <TabsContent value="employees" className="m-0 focus-visible:ring-0">
             <EmployeesTab />
           </TabsContent>
@@ -369,13 +366,24 @@ export default function SalaryManagementPage() {
 
           {/* New Zoho-inspired automation tabs */}
           <TabsContent value="wizard" className="m-0 focus-visible:ring-0">
-            <Card className="rounded-[2.5rem] p-6 border-slate-200/80 shadow-md">
-              <PayrollRunWizard
-                currentUserRole={currentUserRole}
-                currentUserProfile={currentUserProfile}
-                onComplete={() => setActiveTab('review')}
-              />
-            </Card>
+            <Tabs value={wizardSection} onValueChange={(value) => setWizardSection(value as 'run' | 'setup')} className="space-y-4">
+              <TabsList className="rounded-xl">
+                <TabsTrigger value="run" className="gap-2"><Sparkles className="h-4 w-4" /> Run Payroll</TabsTrigger>
+                <TabsTrigger value="setup" className="gap-2"><Settings2 className="h-4 w-4" /> Salary Setup</TabsTrigger>
+              </TabsList>
+              <TabsContent value="run" className="m-0">
+                <Card className="rounded-[2.5rem] p-6 border-slate-200/80 shadow-md">
+                  <PayrollRunWizard
+                    currentUserRole={currentUserRole}
+                    currentUserProfile={currentUserProfile}
+                    onComplete={() => setActiveTab('review')}
+                  />
+                </Card>
+              </TabsContent>
+              <TabsContent value="setup" className="m-0">
+                <SalarySetupTab />
+              </TabsContent>
+            </Tabs>
           </TabsContent>
           <TabsContent value="revisions_claims" className="m-0 focus-visible:ring-0">
             <Tabs defaultValue="revisions" className="space-y-4">
