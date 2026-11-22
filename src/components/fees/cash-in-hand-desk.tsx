@@ -24,8 +24,9 @@ type CashHandover = {
   employeeId: string; employeeName: string; amount: number;
   cashierEmployeeId?: string; cashierName?: string; custodyStages?: CashCustodyStage[];
   penaltyCustodianId?: string; penaltyCustodianName?: string;
-  deposited: number; pending: number; dueDate: string; penalty: number;
-  state: 'DEPOSITED' | 'OVERDUE' | 'IN_CUSTODY'; overdue: boolean;
+  deposited: number; pending: number; dueDate: string; penalty: number | null;
+  state: 'DEPOSITED' | 'OVERDUE' | 'IN_CUSTODY' | 'REVIEW_REQUIRED'; overdue: boolean;
+  policyVerified?: boolean;
   waiver?: { approvedAt: string; reason: string; approvedBy: string };
 };
 type BankDeposit = {
@@ -85,6 +86,8 @@ export function CashInHandDesk({
   const [loading, setLoading] = React.useState(false);
   const [hasLoaded, setHasLoaded] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [depositError, setDepositError] = React.useState<string | null>(null);
+  const [bankCalendarVerified, setBankCalendarVerified] = React.useState(true);
   const [selected, setSelected] = React.useState('');
   const [depositId, setDepositId] = React.useState('');
   const [depositAmount, setDepositAmount] = React.useState('');
@@ -128,27 +131,55 @@ export function CashInHandDesk({
   }, [branchId, cashDate, staff]);
 
   const load = React.useCallback(async () => {
-    if (!branchId) return;
+    if (!branchId) {
+      setHasLoaded(false);
+      setLoadError('Select a branch to access its secure cash custody register.');
+      return;
+    }
     setLoading(true);
+    setDepositError(null);
     try {
-      const [handoversRes, depositsRes] = await Promise.all([
-        authorizedFetch('/api/fees/cash-in-hand?branchId=' + encodeURIComponent(branchId), { cache: 'no-store' }),
-        authorizedFetch('/api/accounting/cash-bank-deposits?branchId=' + encodeURIComponent(branchId), { cache: 'no-store' }),
-      ]);
-      const handovers = await handoversRes.json();
-      const bank = await depositsRes.json();
-      if (!handoversRes.ok || !handovers.success) throw new Error(handovers.error || 'Cash custody records unavailable.');
+      // Staff handover precedes the bank deposit: verify custody independently.
+      const handoversRes = await authorizedFetch(
+        '/api/fees/cash-in-hand?branchId=' + encodeURIComponent(branchId),
+        { cache: 'no-store' }
+      );
+      const handovers = await handoversRes.json().catch(() => ({}));
+      if (!handoversRes.ok || !handovers.success) {
+        throw new Error(handovers.error ||
+          `Cash custody register unavailable (HTTP ${handoversRes.status}).`);
+      }
       setRecords(Array.isArray(handovers.records) ? handovers.records : []);
       setHolidays(Array.isArray(handovers.bankHolidays) ? handovers.bankHolidays : []);
-      if (!depositsRes.ok || !bank.success || !Array.isArray(bank.deposits)) throw new Error(bank.error || 'Bank deposit register unavailable.');
-      setDeposits(bank.deposits);
+      setBankCalendarVerified(handovers.bankCalendarVerified !== false);
       setHasLoaded(true);
       setLoadError(null);
     } catch (error: any) {
       setHasLoaded(false);
-      setLoadError(error.message || 'Secure connection failed.');
+      setLoadError(error.message || 'Could not verify the cash custody register.');
       setRecords([]);
       setDeposits([]);
+      setBankCalendarVerified(false);
+      setLoading(false);
+      return;
+    }
+    // The deposit register is optional until cash is physically deposited.
+    // The create_handover server endpoint independently validates any posted
+    // deposits, even if this display-only lookup fails.
+    try {
+      const depositsRes = await authorizedFetch(
+        '/api/accounting/cash-bank-deposits?branchId=' + encodeURIComponent(branchId),
+        { cache: 'no-store' }
+      );
+      const bank = await depositsRes.json().catch(() => ({}));
+      if (!depositsRes.ok || !bank.success || !Array.isArray(bank.deposits)) {
+        throw new Error(bank.error || `Bank register unavailable (HTTP ${depositsRes.status}).`);
+      }
+      setDeposits(bank.deposits);
+      setDepositError(null);
+    } catch (error: any) {
+      setDeposits([]);
+      setDepositError(error.message || 'Bank deposits could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -184,7 +215,8 @@ export function CashInHandDesk({
   const availableCash = Math.max(0, cashForDate - alreadyAssigned - directDeposits);
   const cashInHand = records.reduce((sum, r) => sum + r.pending, 0);
   const overdueCash = records.filter(r => r.overdue).reduce((sum, r) => sum + r.pending, 0);
-  const totalFine = records.reduce((sum, r) => sum + r.penalty, 0);
+  const totalFine = records.reduce((sum, r) => sum + Number(r.penalty || 0), 0);
+  const unverifiedPolicies = records.filter(record => !record.policyVerified).length;
   const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
   const canSubmit = hasLoaded && !loadError && !loading && !saving;
 
@@ -222,7 +254,13 @@ export function CashInHandDesk({
   };
 
   const linkDeposit = async () => {
-    if (!chosen || !depositId) return;
+    if (!chosen || !depositId || depositError) {
+      if (depositError) toast({
+        variant: 'destructive', title: 'Bank verification unavailable',
+        description: 'Custody has been recorded. Reconnect the bank register after depositing cash to link the verified transfer.',
+      });
+      return;
+    }
     setSaving(true);
     try {
       await post({ action: 'link_bank_deposit', handoverId: chosen.id, depositId, amount: Number(depositAmount) });
@@ -402,13 +440,13 @@ export function CashInHandDesk({
                 <TableCell className="font-bold text-xs">
                   <span className="block">{record.employeeName}</span>
                   <span className="block text-[10px] font-normal text-slate-500">Current custodian · {(record.custodyStages?.length || 1)} of 2 handovers</span>
-                  {record.penalty > 0 && <span className="block text-[10px] font-medium text-rose-700">Fine responsibility: {record.penaltyCustodianName || record.employeeName}</span>}
+                  {Number(record.penalty || 0) > 0 && <span className="block text-[10px] font-medium text-rose-700">Fine responsibility: {record.penaltyCustodianName || record.employeeName}</span>}
                 </TableCell>
                 <TableCell className="text-xs">{record.cashDate} / {record.handoverDate}</TableCell>
                 <TableCell className="text-xs">{record.dueDate}</TableCell>
                 <TableCell className="font-mono text-xs">{money(record.amount)}</TableCell>
                 <TableCell className="font-mono text-xs">{money(record.pending)}</TableCell>
-                <TableCell className="font-mono text-xs">{record.waiver?.approvedAt ? <span className="text-emerald-700">Waived</span> : money(record.penalty)}</TableCell>
+                <TableCell className="font-mono text-xs">{record.waiver?.approvedAt ? <span className="text-emerald-700">Waived</span> : record.penalty === null ? <span className="text-amber-700">Pending review</span> : money(record.penalty)}</TableCell>
                 <TableCell><Badge variant={record.overdue ? 'destructive' : 'secondary'}>{record.state.replace('_', ' ')}</Badge></TableCell>
                 <TableCell><Button variant="outline" size="sm" onClick={() => chooseRecord(record.id)}>Manage</Button></TableCell>
               </TableRow>)}
