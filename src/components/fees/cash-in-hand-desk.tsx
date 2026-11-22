@@ -372,12 +372,31 @@ export function CashInHandDesk({
           </div>
         )}
       </div>
+      {depositError && hasLoaded && (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+          <p className="text-sm font-black">Cash custody connected · Bank deposit register temporarily unavailable</p>
+          <p className="mt-1 text-xs">{depositError}</p>
+          <p className="mt-1 text-xs">
+            First and second staff handovers can still be recorded. Link a bank deposit only after
+            it exists and the register reconnects. The server checks already-posted deposits
+            independently before allowing new custody.
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}
+            className="mt-2 border-amber-300 bg-white text-amber-900">Retry bank connection</Button>
+        </div>
+      )}
+      {!bankCalendarVerified && hasLoaded && (
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+          The bank holiday calendar could not be verified. Affected due dates and fines are pending review;
+          creating a valid cash handover is still allowed.
+        </div>
+      )}
       {loadError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900">
           <div className="flex items-start gap-2"><ShieldAlert className="h-5 w-5 shrink-0 text-rose-600" />
             <div><p className="text-sm font-extrabold">Cash desk requires a secure connection</p>
               <p className="text-xs mt-1">{loadError}</p>
-              <p className="text-xs mt-1">Handovers are disabled until the bank and custody registers can be verified.</p>
+              <p className="text-xs mt-1">Custody registration requires an authenticated custody-register connection. You do not need a bank deposit before handing over cash.</p>
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading} className="rounded-xl bg-white">Retry connection</Button>
@@ -386,11 +405,11 @@ export function CashInHandDesk({
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {[
           { title: 'Cash Collected', value: cashForDate, note: 'Selected date', icon: Wallet, style: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-700' },
-          { title: 'Available to Handover', value: availableCash, note: 'Unassigned receipts', icon: HandCoins, style: 'border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50 text-blue-700' },
+          { title: 'Available to Handover', value: availableCash, note: depositError ? 'Estimate · checked by server on save' : 'Unassigned receipts', icon: HandCoins, style: 'border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50 text-blue-700' },
           { title: 'Staff Custody', value: cashInHand, note: String(activeStaff) + ' custodians', icon: Users, style: 'border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 text-violet-700' },
           { title: 'Bank Deposited', value: directDeposits, note: 'Posted on selected date', icon: Landmark, style: 'border-cyan-200 bg-gradient-to-br from-cyan-50 to-blue-50 text-cyan-700' },
           { title: 'Overdue Cash', value: overdueCash, note: 'After 2 banking days', icon: AlertTriangle, style: 'border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 text-amber-700' },
-          { title: 'Pending Penalties', value: totalFine, note: 'One fine; waiver eligible', icon: CalendarDays, style: 'border-rose-200 bg-gradient-to-br from-rose-50 to-pink-50 text-rose-700' },
+          { title: 'Pending Penalties', value: totalFine, note: unverifiedPolicies ? `${unverifiedPolicies} policy assessments pending` : 'Verified fine assessment', icon: CalendarDays, style: 'border-rose-200 bg-gradient-to-br from-rose-50 to-pink-50 text-rose-700' },
         ].map(card => (
           <Card key={card.title} className={'rounded-3xl border shadow-sm transition-shadow hover:shadow-md ' + card.style}>
             <CardContent className="p-4">
@@ -404,7 +423,7 @@ export function CashInHandDesk({
       <Card className="rounded-2xl border-slate-200">
         <CardHeader>
           <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
-          <CardDescription>First handover: choose both the cashier and receiving staff. One optional second handover can be recorded later for the same cash, without duplicate income or penalties.</CardDescription>
+          <CardDescription>Record cashier-to-staff cash handover first, before depositing money in the bank. A second custody handover may follow. Bank confirmation is a separate later step; custody does not create new fee income.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div className="space-y-1"><Label>Collection date</Label><Input type="date" value={cashDate} max={indiaDate()} onChange={e => setCashDate(e.target.value)} /></div>
