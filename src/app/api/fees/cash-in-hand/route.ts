@@ -45,32 +45,64 @@ export async function GET(request: Request) {
   const branchId = requested || branchOf(principal);
   if (!canAccess(principal, branchId)) return fail('Cross-branch access denied.', 403);
   try {
-    const [snap, holidays] = await Promise.all([
-      db.collection(coll).where('branchId', '==', branchId).limit(500).get(),
-      bankHolidays(db, branchId),
-    ]);
+    // Cash custody is independent of bank deposits. If the holiday calendar is
+    // temporarily unavailable, show existing handovers but WITHHOLD due dates
+    // and penalties until the policy calendar can be verified.
+    const custodySnapshot = await db.collection(coll)
+      .where('branchId', '==', branchId).limit(500).get();
+    let holidays: string[] = [];
+    let bankCalendarVerified = true;
+    try {
+      holidays = await bankHolidays(db, branchId);
+    } catch (calendarError) {
+      bankCalendarVerified = false;
+      console.error('[cash-in-hand GET] bank calendar lookup failed', {
+        branchId, error: calendarError,
+      });
+    }
     const today = nowIndia();
-    const records = snap.docs.map(doc => {
+    const records = custodySnapshot.docs.map(doc => {
       const row = doc.data();
       const allocations = Array.isArray(row.allocations) ? row.allocations : [];
-      const position = calculateHandoverPosition(Number(row.amount || 0), allocations,
-        String(row.handoverDate), today, holidays, Boolean(row.waiver?.approvedAt));
       const stages = Array.isArray(row.custodyStages) && row.custodyStages.length
         ? row.custodyStages
         : [{ round: 1, cashierEmployeeId: row.cashierEmployeeId || '',
              cashierName: row.cashierName || 'Previously recorded',
              receivingEmployeeId: row.employeeId, receivingName: row.employeeName,
              occurredAt: row.createdAt || row.handoverDate + 'T00:00:00.000Z' }];
-      const penaltyCustodian = resolveFineCustodian(stages, position.dueDate);
-      return { id: doc.id, ...row, custodyStages: stages, ...position,
-        penaltyCustodianId: penaltyCustodian?.employeeId || row.employeeId,
-        penaltyCustodianName: penaltyCustodian?.employeeName || row.employeeName };
-    }).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return NextResponse.json({ success: true, records, bankHolidays: holidays, asOf: today },
-      { headers: { 'Cache-Control': 'no-store' } });
+      try {
+        if (!bankCalendarVerified) throw new Error('Bank holiday calendar unavailable');
+        const position = calculateHandoverPosition(Number(row.amount || 0), allocations,
+          String(row.handoverDate || row.cashDate || ''), today, holidays, Boolean(row.waiver?.approvedAt));
+        const penaltyCustodian = resolveFineCustodian(stages, position.dueDate);
+        return { id: doc.id, ...row, custodyStages: stages, ...position,
+          policyVerified: true,
+          penaltyCustodianId: penaltyCustodian?.employeeId || row.employeeId,
+          penaltyCustodianName: penaltyCustodian?.employeeName || row.employeeName };
+      } catch (calculationError) {
+        // A malformed older record must never make the whole cash desk fail.
+        // It remains visible for authorised review with no speculative fine.
+        console.error('[cash-in-hand GET] custody position requires review', {
+          branchId, recordId: doc.id, error: calculationError,
+        });
+        const deposited = allocations.reduce((sum: number, allocation: any) =>
+          sum + (Number(allocation.amount) || 0), 0);
+        return { id: doc.id, ...row, custodyStages: stages,
+          deposited, pending: Math.max(0, Number(row.amount || 0) - deposited),
+          dueDate: 'Pending verification', penalty: null, overdue: false,
+          state: 'REVIEW_REQUIRED', policyVerified: false,
+          penaltyCustodianId: row.employeeId, penaltyCustodianName: row.employeeName };
+      }
+    }).sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    return NextResponse.json({
+      success: true, records, bankHolidays: holidays, bankCalendarVerified, asOf: today,
+      workflow: 'CUSTODY_BEFORE_BANK_DEPOSIT',
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error('[cash-in-hand GET]', error);
-    return fail('Unable to fetch cash custody records.', 500);
+    console.error('[cash-in-hand GET] custody collection query failed', {
+      branchId, error,
+    });
+    return fail('Unable to read the branch cash custody register. Reference: CUSTODY_READ_FAILED. Bank deposits are not required to record a handover.', 503);
   }
 }
 
