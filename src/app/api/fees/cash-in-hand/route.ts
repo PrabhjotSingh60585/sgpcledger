@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { calculateHandoverPosition, validDateKey } from '@/lib/cash-in-hand';
+import { calculateHandoverPosition, resolveFineCustodian, validDateKey } from '@/lib/cash-in-hand';
 
 export const dynamic = 'force-dynamic';
 const clean = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -45,7 +45,16 @@ export async function GET(request: Request) {
       const allocations = Array.isArray(row.allocations) ? row.allocations : [];
       const position = calculateHandoverPosition(Number(row.amount || 0), allocations,
         String(row.handoverDate), today, holidays, Boolean(row.waiver?.approvedAt));
-      return { id: doc.id, ...row, ...position };
+      const stages = Array.isArray(row.custodyStages) && row.custodyStages.length
+        ? row.custodyStages
+        : [{ round: 1, cashierEmployeeId: row.cashierEmployeeId || '',
+             cashierName: row.cashierName || 'Previously recorded',
+             receivingEmployeeId: row.employeeId, receivingName: row.employeeName,
+             occurredAt: row.createdAt || row.handoverDate + 'T00:00:00.000Z' }];
+      const penaltyCustodian = resolveFineCustodian(stages, position.dueDate);
+      return { id: doc.id, ...row, custodyStages: stages, ...position,
+        penaltyCustodianId: penaltyCustodian?.employeeId || row.employeeId,
+        penaltyCustodianName: penaltyCustodian?.employeeName || row.employeeName };
     }).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return NextResponse.json({ success: true, records, bankHolidays: holidays, asOf: today },
       { headers: { 'Cache-Control': 'no-store' } });
@@ -69,23 +78,37 @@ export async function POST(request: Request) {
 
   if (action === 'create_handover') {
     const employeeId = clean(body.employeeId);
+    const cashierEmployeeId = clean(body.cashierEmployeeId);
     const cashDate = clean(body.cashDate, 10);
     const amount = Math.round(Number(body.amount) * 100) / 100;
-    if (!employeeId || !validDateKey(cashDate) || cashDate > nowIndia() ||
+    if (!cashierEmployeeId || !employeeId || cashierEmployeeId === employeeId ||
+        !validDateKey(cashDate) || cashDate > nowIndia() ||
         !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
-      return fail('An active custodian, collection date and valid cash amount are required.');
+      return fail('Select two different active staff as cashier and receiver, collection date and valid cash amount.');
     }
-    const employeeSnap = await db.collection('employees').doc(employeeId).get();
-    if (!employeeSnap.exists) return fail('Staff member does not exist.', 404);
+    const [cashierSnap, employeeSnap] = await Promise.all([
+      db.collection('employees').doc(cashierEmployeeId).get(),
+      db.collection('employees').doc(employeeId).get(),
+    ]);
+    if (!employeeSnap.exists || !cashierSnap.exists) return fail('Selected staff member does not exist.', 404);
     const employee: any = employeeSnap.data();
-    if (clean(employee.branchId) !== branchId || String(employee.status || '').toLowerCase() !== 'active') {
-      return fail('Custodian must be an active employee of this branch.', 403);
+    const cashier: any = cashierSnap.data();
+    if ([employee, cashier].some(person =>
+      clean(person.branchId) !== branchId || String(person.status || '').toLowerCase() !== 'active'
+    )) {
+      return fail('Both cashier and receiving official must be active employees of this branch.', 403);
     }
     const recordRef = db.collection(coll).doc();
     const record = {
       id: recordRef.id, branchId, cashDate, handoverDate: nowIndia(), amount,
       employeeId, employeeName: clean(employee.name || employee.fullName),
       employeeDesignation: clean(employee.designation),
+      cashierEmployeeId, cashierName: clean(cashier.name || cashier.fullName),
+      custodyStages: [{
+        round: 1, cashierEmployeeId, cashierName: clean(cashier.name || cashier.fullName),
+        receivingEmployeeId: employeeId, receivingName: clean(employee.name || employee.fullName),
+        occurredAt: time, remarks: clean(body.remarks, 1200),
+      }],
       handoverBy: principal.uid, handoverByRole: principal.role,
       remarks: clean(body.remarks, 1200), allocations: [],
       status: 'IN_CUSTODY', createdAt: time, updatedAt: time,
@@ -130,9 +153,76 @@ export async function POST(request: Request) {
     } catch (error: any) { return fail(error.message || 'Unable to reserve cash for handover.', 409); }
     await db.collection('cash_in_hand_audit').add({
       branchId, recordId: recordRef.id, action, actorUid: principal.uid, at: time,
-      details: { amount, employeeId, cashDate },
+      details: { amount, cashierEmployeeId, receivingEmployeeId: employeeId, cashDate, round: 1 },
     });
     return NextResponse.json({ success: true, record });
+  }
+
+
+  // A second physical handover transfers responsibility for the SAME outstanding cash.
+  // No new fee income, penalty, or cash allocation is created.
+  if (action === 'transfer_handover') {
+    const handoverId = clean(body.handoverId);
+    const cashierEmployeeId = clean(body.cashierEmployeeId);
+    const receivingEmployeeId = clean(body.receivingEmployeeId);
+    const remarks = clean(body.remarks, 1200);
+    if (!handoverId || !cashierEmployeeId || !receivingEmployeeId ||
+        cashierEmployeeId === receivingEmployeeId) {
+      return fail('Second handover requires the current custodian and a different receiving staff member.');
+    }
+    const nextStaffSnap = await db.collection('employees').doc(receivingEmployeeId).get();
+    if (!nextStaffSnap.exists) return fail('Second receiving employee was not found.', 404);
+    const nextStaff: any = nextStaffSnap.data();
+    if (clean(nextStaff.branchId) !== branchId || String(nextStaff.status || '').toLowerCase() !== 'active') {
+      return fail('Second receiving official must be an active employee of this branch.', 403);
+    }
+    const handoverRef = db.collection(coll).doc(handoverId);
+    try {
+      const updated = await db.runTransaction(async tx => {
+        const snapshot = await tx.get(handoverRef);
+        if (!snapshot.exists) throw new Error('Cash handover not found.');
+        const row: any = snapshot.data();
+        if (row.branchId !== branchId) throw new Error('Cross-branch custody transfer denied.');
+        const previousStages = Array.isArray(row.custodyStages) && row.custodyStages.length
+          ? row.custodyStages
+          : [{
+              round: 1, cashierEmployeeId: row.cashierEmployeeId || '',
+              cashierName: row.cashierName || 'Previously recorded',
+              receivingEmployeeId: row.employeeId, receivingName: row.employeeName,
+              occurredAt: row.createdAt || row.handoverDate + 'T00:00:00.000Z',
+              remarks: row.remarks || '',
+            }];
+        if (previousStages.length >= 2) throw new Error('Two handovers have already been recorded for this cash.');
+        if (row.employeeId !== cashierEmployeeId) {
+          throw new Error('The second cashier must be the staff member holding the cash from round one.');
+        }
+        const allocated = (Array.isArray(row.allocations) ? row.allocations : [])
+          .reduce((sum: number, allocation: any) => sum + Number(allocation.amount || 0), 0);
+        if (allocated >= Number(row.amount || 0) - 0.001) {
+          throw new Error('Fully deposited cash cannot be handed over again.');
+        }
+        const stage = {
+          round: 2 as const, cashierEmployeeId, cashierName: clean(row.employeeName),
+          receivingEmployeeId, receivingName: clean(nextStaff.name || nextStaff.fullName),
+          occurredAt: time, remarks,
+          outstandingTransferred: Math.round((Number(row.amount || 0) - allocated) * 100) / 100,
+          recordedBy: principal.uid,
+        };
+        tx.update(handoverRef, {
+          custodyStages: [...previousStages, stage],
+          employeeId: receivingEmployeeId,
+          employeeName: stage.receivingName,
+          employeeDesignation: clean(nextStaff.designation),
+          lastCustodyTransferredAt: time, updatedAt: time,
+        });
+        tx.create(db.collection('cash_in_hand_audit').doc(), {
+          branchId, recordId: handoverId, action: 'TRANSFER_CASH_CUSTODY_ROUND_2',
+          actorUid: principal.uid, at: time, details: stage,
+        });
+        return stage;
+      });
+      return NextResponse.json({ success: true, transfer: updated });
+    } catch (error: any) { return fail(error.message || 'Second handover could not be recorded.', 409); }
   }
 
   if (action === 'link_bank_deposit') {
