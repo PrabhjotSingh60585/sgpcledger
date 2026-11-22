@@ -94,6 +94,8 @@ export interface ParsedBankAlert {
   matchedPaymentName?: string;
   matchedPaymentAdmissionNo?: string;
   isSimulated?: boolean;
+  isCashDeposit?: boolean;
+  linkedCashDepositId?: string;
   paymentMatchStatus?: 'EXACT_UTR_AMOUNT_MATCH' | 'AMOUNT_ONLY_SUGGESTION' | 'AMBIGUOUS_MATCH' | 'PAYMENT_STATUS_CONFLICT' | 'NO_MATCH' | 'ALREADY_VERIFIED';
   postedJournalId?: string;
   approvedBy?: string;

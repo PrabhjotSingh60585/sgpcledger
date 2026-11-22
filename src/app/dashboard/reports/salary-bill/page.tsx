@@ -34,9 +34,9 @@ import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-
 export const dynamic = 'force-dynamic';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
+    style: 'decimal',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
 });
 
 const getExpiryLabel = (emp: Employee) => {
@@ -54,7 +54,7 @@ const getExpiryLabel = (emp: Employee) => {
             const dateStr = format(parsedDate, 'dd-MM-yy');
             return `${contract.toUpperCase()} UPTO ${dateStr}`;
         }
-    } catch (e) {}
+    } catch (e) { }
     return contract.toUpperCase();
 };
 
@@ -222,8 +222,8 @@ const RearrangeColumnsDialog = ({
                         if (!comp) return null;
                         const isVisible = visibleComponents.some(c => c.id === colId);
                         return (
-                            <div 
-                                key={colId} 
+                            <div
+                                key={colId}
                                 className={cn(
                                     "flex items-center justify-between p-2.5 rounded-xl border bg-white shadow-xs",
                                     !isVisible && "opacity-50 bg-slate-50 border-dashed"
@@ -286,11 +286,11 @@ const RearrangeColumnsDialog = ({
 };
 
 
-const EditableSalaryRow = ({ 
-    salary, 
+const EditableSalaryRow = ({
+    salary,
     allSalaries,
-    getEmployeeInfo, 
-    employeeGroups, 
+    getEmployeeInfo,
+    employeeGroups,
     onRowChange,
     isAdmin,
     showRemarks,
@@ -298,11 +298,11 @@ const EditableSalaryRow = ({
     rowIndex,
     isApproved = false,
     visibleComponents = ALL_SALARY_COMPONENTS
-}: { 
-    salary: Salary, 
+}: {
+    salary: Salary,
     allSalaries: Salary[],
-    getEmployeeInfo: (id: string) => Employee, 
-    employeeGroups: EmployeeGroup[], 
+    getEmployeeInfo: (id: string) => Employee,
+    employeeGroups: EmployeeGroup[],
     onRowChange: (id: string, updated: Salary) => void,
     isAdmin: boolean,
     showRemarks?: boolean,
@@ -372,7 +372,7 @@ const EditableSalaryRow = ({
         const basic = Math.round(Number(s.basicSalary) || 0);
         const eSum = (s.earnings || []).reduce((sum, e) => sum + Math.round(Number(e.value) || 0), 0);
         const dSum = (s.deductions || []).reduce((sum, d) => sum + Math.round(Number(d.value) || 0), 0);
-        
+
         let gross = basic + eSum;
         let net = gross - dSum;
         let adminCharge = 0;
@@ -552,8 +552,8 @@ const EditableSalaryRow = ({
                         {visibleComponents.map(col => {
                             const val = col.getValue(localSalary, emp);
                             return (
-                                <TableCell 
-                                    key={col.id} 
+                                <TableCell
+                                    key={col.id}
                                     className={cn(
                                         "text-right pr-3 font-black text-[10px] tabular-nums",
                                         col.type === 'earning' && "text-emerald-700",
@@ -592,11 +592,11 @@ const EditableSalaryRow = ({
                             {currencyFormatter.format(revisedBase)}
                         </TableCell>
                         <TableCell className="text-center">
-                            <Input 
-                                type="number" 
-                                value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))} 
-                                onChange={e => handleUpdateField('payableDays', e.target.value)} 
-                                className={inputClasses} 
+                            <Input
+                                type="number"
+                                value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))}
+                                onChange={e => handleUpdateField('payableDays', e.target.value)}
+                                className={inputClasses}
                             />
                         </TableCell>
                         <TableCell className="text-center">
@@ -672,19 +672,19 @@ const EditableSalaryRow = ({
                         </TableCell>
                         {showRemarks && (
                             <TableCell className="text-center">
-                                <Input 
-                                    type="text" 
-                                    placeholder="Add Remark" 
-                                    value={localSalary.description || ''} 
-                                    onChange={e => handleUpdateField('description', e.target.value)} 
-                                    className={cn(inputClasses, "text-left px-2 font-medium text-[9px]")} 
+                                <Input
+                                    type="text"
+                                    placeholder="Add Remark"
+                                    value={localSalary.description || ''}
+                                    onChange={e => handleUpdateField('description', e.target.value)}
+                                    className={cn(inputClasses, "text-left px-2 font-medium text-[9px]")}
                                 />
                             </TableCell>
                         )}
                         <TableCell className="text-right pr-4">
-                            <Button 
-                                size="sm" 
-                                variant="outline" 
+                            <Button
+                                size="sm"
+                                variant="outline"
                                 className="h-7 rounded-xl font-black text-[8px] uppercase px-3 shadow-md border-primary/20 text-primary hover:bg-primary/5"
                                 onClick={() => onRowChange(localSalary.id, { ...localSalary, status: isAdmin ? 'approved' : localSalary.status })}
                                 disabled={isSaving}
@@ -759,24 +759,24 @@ const EditableSalaryRow = ({
     );
 };
 
-const LivePreviewTable = React.memo(({ 
-    filteredSalaries, 
-    allSalaries, 
-    getEmployeeInfo, 
-    employeeGroups, 
-    onRowChange, 
+const LivePreviewTable = React.memo(({
+    filteredSalaries,
+    allSalaries,
+    getEmployeeInfo,
+    employeeGroups,
+    onRowChange,
     isAdmin,
     showRemarks,
     boxSize = 'standard',
     isApproved = false,
     visibleComponents = ALL_SALARY_COMPONENTS,
     reportTotals
-}: { 
-    filteredSalaries: Salary[], 
-    allSalaries: Salary[], 
-    getEmployeeInfo: (id: string) => Employee, 
-    employeeGroups: EmployeeGroup[], 
-    onRowChange: (id: string, updated: Salary) => void, 
+}: {
+    filteredSalaries: Salary[],
+    allSalaries: Salary[],
+    getEmployeeInfo: (id: string) => Employee,
+    employeeGroups: EmployeeGroup[],
+    onRowChange: (id: string, updated: Salary) => void,
     isAdmin: boolean,
     showRemarks?: boolean,
     boxSize?: 'compact' | 'standard' | 'spacious' | 'large',
@@ -804,8 +804,8 @@ const LivePreviewTable = React.memo(({
                         <TableHead className="text-white text-[9px] font-black uppercase text-center w-16">Days</TableHead>
                         <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[95px] bg-primary/20">Prorated</TableHead>
                         {visibleComponents.map(col => (
-                            <TableHead 
-                                key={col.id} 
+                            <TableHead
+                                key={col.id}
                                 className={cn(
                                     "text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]",
                                     col.type === 'earning' && "text-emerald-200",
@@ -824,13 +824,13 @@ const LivePreviewTable = React.memo(({
                 </TableHeader>
                 <TableBody>
                     {filteredSalaries.map((s: Salary, idx: number) => (
-                        <EditableSalaryRow 
-                            key={s.id} 
-                            salary={s} 
-                            allSalaries={allSalaries} 
-                            getEmployeeInfo={getEmployeeInfo} 
-                            employeeGroups={employeeGroups} 
-                            onRowChange={onRowChange} 
+                        <EditableSalaryRow
+                            key={s.id}
+                            salary={s}
+                            allSalaries={allSalaries}
+                            getEmployeeInfo={getEmployeeInfo}
+                            employeeGroups={employeeGroups}
+                            onRowChange={onRowChange}
                             isAdmin={isAdmin}
                             showRemarks={showRemarks}
                             boxSize={boxSize}
@@ -922,15 +922,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             toast({ title: "Logic & formatting preferences applied" });
         } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); }
     };
-    
+
     const today = new Date();
     const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    
+
     const profileFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear || '2026-2027';
     const profileFyStartYear = parseInt(profileFy.split('-')[0]) || today.getFullYear();
 
     const [startMonth, setStartMonth] = React.useState<number>(prevMonthDate.getMonth() + 1);
-    const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
+    const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1);
     const [year, setYear] = React.useState<number>(() => {
         return (prevMonthDate.getMonth() + 1) <= 3 ? profileFyStartYear + 1 : profileFyStartYear;
     });
@@ -950,7 +950,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                     const parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
         return ALL_SALARY_COMPONENTS.map(c => c.id);
     });
@@ -972,7 +972,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const [isSavingAll, setIsSavingAll] = React.useState(false);
     const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
-    
+
     const isAdmin = currentUserRole === 'admin';
     const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
@@ -993,7 +993,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
         if (searchEmp) filtered = filtered.filter(e => e.name.toLowerCase().includes(searchEmp.toLowerCase()));
-        return filtered.sort((a,b) => {
+        return filtered.sort((a, b) => {
             const srDiff = (a.srNo || 9999) - (b.srNo || 9999);
             if (srDiff !== 0) return srDiff;
             return (a.name || '').localeCompare(b.name || '');
@@ -1026,7 +1026,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         }
         const employeeIdsInScope = new Set(employeesForFilter.map(e => e.id));
         list = list.filter(s => employeeIdsInScope.has(s.employeeId));
-        return list.sort((a,b) => {
+        return list.sort((a, b) => {
             const empA = getEmployeeInfo(a.employeeId);
             const empB = getEmployeeInfo(b.employeeId);
             const srDiff = (empA?.srNo || 9999) - (empB?.srNo || 9999);
@@ -1039,7 +1039,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         if (statusFilter === 'draft') return 'Draft';
         if (statusFilter === 'submitted') return 'Submitted';
         if (statusFilter === 'approved') return 'Approved';
-        
+
         if (filteredSalaries.length === 0) return 'Draft';
         const allApproved = filteredSalaries.every(s => s.status === 'approved' || (s.status as string) === 'disbursed');
         if (allApproved) return 'Approved';
@@ -1054,7 +1054,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const ordered = componentOrder
             .map(id => ALL_SALARY_COMPONENTS.find(c => c.id === id))
             .filter(Boolean) as SalaryComponentColumn[];
-        
+
         if (filteredSalaries.length === 0) return ordered;
 
         return ordered.filter(col => {
@@ -1085,9 +1085,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             let tds = 0;
             let esi = 0;
             if (isVanContractor) {
-                const vanTds = s.tdsDeduction !== undefined && s.tdsDeduction > 0 
-                    ? Math.round(s.tdsDeduction) 
-                    : (s.fleetBreakdown && s.fleetBreakdown.length > 0 
+                const vanTds = s.tdsDeduction !== undefined && s.tdsDeduction > 0
+                    ? Math.round(s.tdsDeduction)
+                    : (s.fleetBreakdown && s.fleetBreakdown.length > 0
                         ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
                         : Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01)));
                 tds = vanTds;
@@ -1131,24 +1131,24 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     }, [filteredSalaries, getEmployeeInfo]);
 
     const currentReportPeriod = React.useMemo(() => {
-        return startMonth === endMonth 
-            ? format(new Date(year, startMonth - 1), 'MMMM yyyy').toUpperCase() 
+        return startMonth === endMonth
+            ? format(new Date(year, startMonth - 1), 'MMMM yyyy').toUpperCase()
             : `${format(new Date(year, startMonth - 1), 'MMM').toUpperCase()} - ${format(new Date(year, endMonth - 1), 'MMM yyyy').toUpperCase()}`;
     }, [startMonth, endMonth, year]);
 
     const handleRowChange = async (id: string, updated: Salary) => {
         if (!db) return;
         try {
-            await updateDoc(doc(db, 'salaries', id), { 
-                baseAmount: Math.round(Number(updated.baseAmount) || 0), 
-                payableDays: updated.payableDays, 
+            await updateDoc(doc(db, 'salaries', id), {
+                baseAmount: Math.round(Number(updated.baseAmount) || 0),
+                payableDays: updated.payableDays,
                 basicSalary: Math.round(Number(updated.basicSalary) || 0),
-                earnings: updated.earnings, 
-                deductions: updated.deductions, 
+                earnings: updated.earnings,
+                deductions: updated.deductions,
                 tdsDeduction: updated.tdsDeduction !== undefined ? updated.tdsDeduction : (updated.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || 0),
                 fleetBreakdown: updated.fleetBreakdown || [],
                 grossSalary: Math.round(Number(updated.grossSalary) || 0),
-                netSalary: Math.round(Number(updated.netSalary) || 0), 
+                netSalary: Math.round(Number(updated.netSalary) || 0),
                 status: updated.status,
                 description: updated.description || ''
             });
@@ -1177,7 +1177,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         doc.setFontSize(14);
         doc.setFont(fontMain, 'bold');
         doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
-        
+
         doc.setFontSize(11);
         if (docState === 'Draft') {
             doc.setTextColor(180, 83, 9);
@@ -1278,11 +1278,11 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         (doc as any).autoTable({
             head, body, startY: 65, theme: 'grid',
-            styles: { 
+            styles: {
                 font: fontMain,
-                fontSize: pdfSettings.fontSize, 
-                cellPadding: pdfSettings.cellPadding, 
-                lineWidth: pdfSettings.lineWidth || 0.1, 
+                fontSize: pdfSettings.fontSize,
+                cellPadding: pdfSettings.cellPadding,
+                lineWidth: pdfSettings.lineWidth || 0.1,
                 lineColor: [0, 0, 0],
                 textColor: [0, 0, 0],
                 fontStyle: pdfSettings.isAllTextBold ? 'bold' : 'normal',
@@ -1293,23 +1293,22 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         const finalY = (doc as any).lastAutoTable.finalY + 25;
         const adminCharge = Math.round(reportTotals.epf / 24);
-        
+
         (doc as any).autoTable({
             head: [['Salary Breakdown Summary', 'Amount (INR)']],
             body: [
-                ['Aggregate Gross Salary', Math.round(reportTotals.gross)], 
-                ['EPF Admin Charges (EPF / 24)', adminCharge], 
+                ['Aggregate Gross Salary', Math.round(reportTotals.gross)],
+                ['EPF Admin Charges (EPF / 24)', adminCharge],
                 ['Grand Institutional Cost', Math.round(reportTotals.gross) + adminCharge]
             ],
             startY: finalY, tableWidth: 250, theme: 'grid', styles: { font: fontMain, fontSize: 8 },
             headStyles: { font: fontMain, fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
 
-        const hasTds = reportTotals.tds > 0 || filteredSalaries.some(s => (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0));
-
+        const hasTds = Math.round(reportTotals.tds || 0) > 0;
         const fundsToSubmitBody: any[] = [
-            ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge], 
-            ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi)], 
+            ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge],
+            ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi)],
         ];
 
         if (hasTds && Math.round(reportTotals.tds) > 0) {
@@ -1367,8 +1366,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
-                signatoryAuthority: docState === 'Approved' 
-                    ? 'Secretary Education / SGPC Directorate' 
+                signatoryAuthority: docState === 'Approved'
+                    ? 'Secretary Education / SGPC Directorate'
                     : (docState === 'Submitted' ? 'Branch In-Charge / Principal (Awaiting Central Sanction)' : 'Branch Preparation Desk (Draft Only)'),
                 approvalRemarks: docState === 'Approved'
                     ? 'Certified authentic and registered in SGPC institutional ledger. Sanctioned for disbursal.'
@@ -1483,17 +1482,17 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             body: fleetRows,
             startY: bannerY + 26,
             theme: 'grid',
-            styles: { 
-                fontSize: 8, 
-                cellPadding: 3.5, 
+            styles: {
+                fontSize: 8,
+                cellPadding: 3.5,
                 halign: 'center',
                 lineColor: [203, 213, 225],
                 lineWidth: 0.5,
                 textColor: [30, 41, 59]
             },
-            headStyles: { 
-                fillColor: [15, 23, 42], 
-                textColor: [255, 255, 255], 
+            headStyles: {
+                fillColor: [15, 23, 42],
+                textColor: [255, 255, 255],
                 fontStyle: 'bold',
                 halign: 'center',
                 minCellHeight: 20
@@ -1523,17 +1522,17 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 ['Total Section 194C TDS Deducted (1%)', totalTdsFleet],
                 ['Net Disbursed to Fleet Contractor(s)', totalNetFleet]
             ],
-            startY: fleetFinalY, 
-            tableWidth: 300, 
-            theme: 'grid', 
-            styles: { 
+            startY: fleetFinalY,
+            tableWidth: 300,
+            theme: 'grid',
+            styles: {
                 fontSize: 8,
                 cellPadding: 3,
                 lineColor: [203, 213, 225],
                 lineWidth: 0.5
             },
-            headStyles: { 
-                fillColor: [30, 41, 59], 
+            headStyles: {
+                fillColor: [30, 41, 59],
                 textColor: [255, 255, 255],
                 fontStyle: 'bold'
             },
@@ -1554,7 +1553,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         doc.line(pageWidth / 2 - 70, fleetSigY - 12, pageWidth / 2 + 70, fleetSigY - 12);
         doc.line(pageWidth - 200, fleetSigY - 12, pageWidth - 60, fleetSigY - 12);
 
-        doc.setFontSize(8.5); 
+        doc.setFontSize(8.5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(15, 23, 42);
         doc.text('TRANSPORT INCHARGE', 130, fleetSigY, { align: 'center' });
@@ -1602,10 +1601,10 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const handleExportExcel = () => {
         const docState = exportState;
         const headers = [
-            'SR.', 'STAFF NAME', 'DESIGNATION', 'CONTRACT TYPE', 
-            'BASIC SALARY', 'INCREMENT', 'REVISED BASIC', 'PAYABLE DAYS', 
-            'PRORATED SALARY', 
-            ...visibleComponents.map(c => c.label.toUpperCase()), 
+            'SR.', 'STAFF NAME', 'DESIGNATION', 'CONTRACT TYPE',
+            'BASIC SALARY', 'INCREMENT', 'REVISED BASIC', 'PAYABLE DAYS',
+            'PRORATED SALARY',
+            ...visibleComponents.map(c => c.label.toUpperCase()),
             'NET PAY',
             'STATUS'
         ];
@@ -1654,7 +1653,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             dataRows.push(row);
         });
 
-        const totalRowIdx = dataRows.length + 3;
         const totalRow: any[] = [
             'TOTAL', '', '', '',
             Math.round(reportTotals.base),
@@ -1708,6 +1706,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             remittanceRow3
         ];
 
+        const totalRowIdx = dataRows.length + 3;
         const ws = XLSX.utils.aoa_to_sheet(allSheetRows);
         ws['!merges'] = [
             { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
@@ -1745,9 +1744,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         // --- SECOND TAB: Dedicated Van Fleet Salary Sheet ---
         const vanHeaders = [
-            'SR.', 'CONTRACTOR / TENDER NAME', 'VEHICLE REG NO.', 'ROUTE NO.', 
-            'MONTHLY RENT (INR)', 'OPERATING DAYS', 'TOTAL DAYS IN MONTH', 
-            'GROSS RENT PAYABLE (INR)', 'TDS RATE (%)', 'TDS DEDUCTION (INR)', 
+            'SR.', 'CONTRACTOR / TENDER NAME', 'VEHICLE REG NO.', 'ROUTE NO.',
+            'MONTHLY RENT (INR)', 'OPERATING DAYS', 'TOTAL DAYS IN MONTH',
+            'GROSS RENT PAYABLE (INR)', 'TDS RATE (%)', 'TDS DEDUCTION (INR)',
             'NET DISBURSABLE (INR)', 'BANK ACCOUNT NO.', 'IFSC CODE', 'REMARKS'
         ];
 
@@ -1902,9 +1901,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                             }}
                         />
 
-                        <Button 
-                            variant="outline" 
-                            className="rounded-2xl font-bold h-12 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-sm" 
+                        <Button
+                            variant="outline"
+                            className="rounded-2xl font-bold h-12 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
                             onClick={() => setIsRearrangeOpen(true)}
                         >
                             <SlidersHorizontal className="mr-2 h-4 w-4 text-primary" /> Rearrange Columns
@@ -1913,9 +1912,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" /> Export Excel</Button>
                         {hasVanContractors && (
-                            <Button 
-                                variant="outline" 
-                                className="rounded-2xl font-bold h-12 border-indigo-200 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 shadow-sm" 
+                            <Button
+                                variant="outline"
+                                className="rounded-2xl font-bold h-12 border-indigo-200 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 shadow-sm"
                                 onClick={handleExportFleetPdf}
                             >
                                 <Bus className="mr-2 h-4 w-4 text-indigo-600" /> Fleet Schedule PDF
@@ -1950,13 +1949,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 <Select value={String(startMonth)} onValueChange={v => setStartMonth(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
+                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000, m - 1, 1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <Select value={String(endMonth)} onValueChange={v => setEndMonth(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
+                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000, m - 1, 1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 border border-slate-200 rounded-2xl h-12 text-slate-700 shadow-inner">
@@ -1996,9 +1995,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                     <div className="p-2 flex gap-1"><Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-7" onClick={() => setSelectedEmployeeIds(employees.map(e => e.id))}>Select All</Button><Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-7" onClick={() => setSelectedEmployeeIds([])}>Clear</Button></div>
                                     <DropdownMenuSeparator />
                                     <ScrollArea className="h-64 text-slate-900">{employees.map(e => (
-                                        <DropdownMenuCheckboxItem 
-                                            key={e.id} 
-                                            checked={selectedEmployeeIds.includes(e.id)} 
+                                        <DropdownMenuCheckboxItem
+                                            key={e.id}
+                                            checked={selectedEmployeeIds.includes(e.id)}
                                             onCheckedChange={checked => checked ? setSelectedEmployeeIds(p => [...p, e.id]) : setSelectedEmployeeIds(p => p.filter(id => id !== e.id))}
                                             className="font-bold text-xs text-slate-900"
                                         >
@@ -2016,7 +2015,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 </SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     <SelectItem value="all" className="font-bold italic">Institutional View</SelectItem>
-                                    {employeeGroups.sort((a,b)=>(a.srNo||999)-(b.srNo||999)).map(g => (
+                                    {employeeGroups.sort((a, b) => (a.srNo || 999) - (b.srNo || 999)).map(g => (
                                         <SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>
                                     ))}
                                 </SelectContent>
@@ -2028,12 +2027,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
             <div className="rounded-[2.5rem] border-none shadow-2xl overflow-hidden bg-white text-slate-900">
                 <Suspense fallback={<div className="p-20 text-center animate-pulse text-slate-900">Scanning registry...</div>}>
-                    <LivePreviewTable 
-                        filteredSalaries={filteredSalaries} 
-                        allSalaries={salaries} 
-                        getEmployeeInfo={getEmployeeInfo} 
-                        employeeGroups={employeeGroups} 
-                        onRowChange={handleRowChange} 
+                    <LivePreviewTable
+                        filteredSalaries={filteredSalaries}
+                        allSalaries={salaries}
+                        getEmployeeInfo={getEmployeeInfo}
+                        employeeGroups={employeeGroups}
+                        onRowChange={handleRowChange}
                         isAdmin={isAdmin}
                         showRemarks={showRemarks}
                         boxSize={boxSize}
@@ -2075,7 +2074,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
             <Card className='no-print rounded-[2.5rem] border-none shadow-xl mt-8'>
                 <CardHeader>
-                    <CardTitle className='text-xl font-black flex items-center gap-2'><Settings2 className='h-5 w-5 text-primary'/> Page Geometry, Salary Box & Scaling</CardTitle>
+                    <CardTitle className='text-xl font-black flex items-center gap-2'><Settings2 className='h-5 w-5 text-primary' /> Page Geometry, Salary Box & Scaling</CardTitle>
                     <CardDescription className='font-medium'>Adjust high-precision PDF formatting, salary box size, and live grid metrics.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-8 grid grid-cols-1 md:grid-cols-4 gap-12 text-slate-900">
@@ -2098,7 +2097,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                             </div>
                             <div className='grid gap-2'>
                                 <div className="flex justify-between font-bold text-xs"><span>PDF Font Size</span><span className='text-primary'>{pdfSettings.fontSize}pt</span></div>
-                                <Slider value={[pdfSettings.fontSize]} onValueChange={v => setPdfSettings(s => ({...s, fontSize: v[0]}))} max={12} min={4} step={0.5} />
+                                <Slider value={[pdfSettings.fontSize]} onValueChange={v => setPdfSettings(s => ({ ...s, fontSize: v[0] }))} max={12} min={4} step={0.5} />
                             </div>
                         </div>
                     </div>
@@ -2106,30 +2105,30 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                         <Label className='text-[10px] font-black uppercase tracking-widest text-muted-foreground'>Edge & Remarks Controls</Label>
                         <div className="flex flex-col gap-3 pt-1">
                             <div className='flex items-center space-x-3'><Switch checked={showRemarks} onCheckedChange={setShowRemarks} className="data-[state=checked]:bg-primary" /><Label className='text-xs font-bold cursor-pointer'>Show Remarks Column</Label></div>
-                            <div className='flex items-center space-x-3'><Switch checked={pdfSettings.isHeaderBold} onCheckedChange={v => setPdfSettings(s => ({...s, isHeaderBold: v}))} className="data-[state=checked]:bg-primary" /><Label className='text-xs font-bold cursor-pointer'>Bold Header Matrix</Label></div>
-                            <div className='flex items-center space-x-3'><Switch checked={pdfSettings.isAllTextBold} onCheckedChange={v => setPdfSettings(s => ({...s, isAllTextBold: v}))} className="data-[state=checked]:bg-primary" /><Label className='text-xs font-bold cursor-pointer'>Bold Content Body</Label></div>
+                            <div className='flex items-center space-x-3'><Switch checked={pdfSettings.isHeaderBold} onCheckedChange={v => setPdfSettings(s => ({ ...s, isHeaderBold: v }))} className="data-[state=checked]:bg-primary" /><Label className='text-xs font-bold cursor-pointer'>Bold Header Matrix</Label></div>
+                            <div className='flex items-center space-x-3'><Switch checked={pdfSettings.isAllTextBold} onCheckedChange={v => setPdfSettings(s => ({ ...s, isAllTextBold: v }))} className="data-[state=checked]:bg-primary" /><Label className='text-xs font-bold cursor-pointer'>Bold Content Body</Label></div>
                         </div>
                     </div>
                     <div className="space-y-4">
                         <Label className='text-[10px] font-black uppercase tracking-widest text-muted-foreground'>Row Metrics</Label>
                         <div className='space-y-4'>
-                            <div className='grid gap-2'><div className="flex justify-between font-bold text-xs"><span>Cell Padding</span><span className='text-primary'>{pdfSettings.cellPadding}mm</span></div><Slider value={[pdfSettings.cellPadding]} onValueChange={v => setPdfSettings(s => ({...s, cellPadding: v[0]}))} max={10} min={0.1} step={0.1} /></div>
-                            <div className='grid gap-2'><div className="flex justify-between font-bold text-xs"><span>Min Row Height</span><span className='text-primary'>{pdfSettings.minCellHeight}pt</span></div><Slider value={[pdfSettings.minCellHeight]} onValueChange={v => setPdfSettings(s => ({...s, minCellHeight: v[0]}))} max={40} min={0} step={1} /></div>
+                            <div className='grid gap-2'><div className="flex justify-between font-bold text-xs"><span>Cell Padding</span><span className='text-primary'>{pdfSettings.cellPadding}mm</span></div><Slider value={[pdfSettings.cellPadding]} onValueChange={v => setPdfSettings(s => ({ ...s, cellPadding: v[0] }))} max={10} min={0.1} step={0.1} /></div>
+                            <div className='grid gap-2'><div className="flex justify-between font-bold text-xs"><span>Min Row Height</span><span className='text-primary'>{pdfSettings.minCellHeight}pt</span></div><Slider value={[pdfSettings.minCellHeight]} onValueChange={v => setPdfSettings(s => ({ ...s, minCellHeight: v[0] }))} max={40} min={0} step={1} /></div>
                         </div>
                     </div>
                     <div className='space-y-4'>
                         <Label className='text-[10px] font-black uppercase tracking-widest text-muted-foreground'>Line Weight (mm)</Label>
-                        <div className='grid gap-2 pt-2'><div className="flex justify-between font-bold text-xs"><span>Grid Width</span><span className='text-primary'>{pdfSettings.lineWidth}mm</span></div><Slider value={[pdfSettings.lineWidth || 0.1]} onValueChange={v => setPdfSettings(s => ({...s, lineWidth: v[0]}))} max={1} min={0.01} step={0.01} /></div>
+                        <div className='grid gap-2 pt-2'><div className="flex justify-between font-bold text-xs"><span>Grid Width</span><span className='text-primary'>{pdfSettings.lineWidth}mm</span></div><Slider value={[pdfSettings.lineWidth || 0.1]} onValueChange={v => setPdfSettings(s => ({ ...s, lineWidth: v[0] }))} max={1} min={0.01} step={0.01} /></div>
                     </div>
                 </CardContent>
                 <CardFooter className='bg-muted/5 p-6 border-t'><Button onClick={handleApplyPdfSettings} className="rounded-xl font-black h-11 px-8 shadow-md">Save Logic Preferences</Button></CardFooter>
             </Card>
 
-            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if(!o) { setPdfPreviewUrl(null); setIsFullscreen(false); } }}>
+            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) { setPdfPreviewUrl(null); setIsFullscreen(false); } }}>
                 <DialogContent className={cn(
                     "p-0 overflow-hidden flex flex-col transition-all duration-200 ease-in-out",
-                    isFullscreen 
-                        ? "max-w-none w-screen h-screen m-0 rounded-none border-none" 
+                    isFullscreen
+                        ? "max-w-none w-screen h-screen m-0 rounded-none border-none"
                         : "max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl"
                 )}>
                     <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0 flex flex-row items-center justify-between pr-12">

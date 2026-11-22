@@ -114,6 +114,7 @@ import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-conne
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
+import { AccountingAutomationControlCentre } from '@/components/accounting/accounting-automation-control-centre';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -367,7 +368,7 @@ export function FinancialManagementCentre() {
 
   // Top-Level Centre View Mode & Navigation
   const [centreViewMode, setCentreViewMode] = useState<
-    'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log'
+    'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log' | 'automation_control'
   >('workspaces');
 
   // Active Slide Workbench Sub-Tabs
@@ -1681,8 +1682,18 @@ export function FinancialManagementCentre() {
             })}
           </div>
 
-          {/* Quick Sub-Views Shortcuts: Exceptions & Event Log */}
+          {/* Quick Sub-Views Shortcuts: Automation Centre, Exceptions & Event Log */}
           <div className="flex items-center gap-1 shrink-0 border-l border-slate-200 pl-2">
+            <button
+              onClick={() => setCentreViewMode('automation_control')}
+              title="Accounting Automation Control Centre (6 Tabs)"
+              className={cn(
+                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5',
+                centreViewMode === 'automation_control' ? 'bg-indigo-700 text-white shadow-xs' : 'bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100 border border-indigo-200/60'
+              )}
+            >
+              <Cpu className="h-3.5 w-3.5 text-indigo-600" /> Automation (6 Tabs)
+            </button>
             <button
               onClick={() => setCentreViewMode('exceptions')}
               title="Exception & Quarantine Desk"
@@ -1996,6 +2007,11 @@ export function FinancialManagementCentre() {
       {/* ── VIEW 7: ACCOUNTING EVENT LOG (COMPUTERIZED AUDIT STREAM) ────── */}
       {centreViewMode === 'event_log' && (
         <AccountingEventLogView onBack={() => setCentreViewMode('workspaces')} />
+      )}
+
+      {/* ── VIEW 8: ACCOUNTING AUTOMATION CONTROL CENTRE (6 TABS) ────── */}
+      {centreViewMode === 'automation_control' && (
+        <AccountingAutomationControlCentre onBack={() => setCentreViewMode('workspaces')} />
       )}
 
       {/* ── VIEW 6: 15 WORKSPACES & MODULES (DEFAULT WORKBENCH) ──────────────── */}

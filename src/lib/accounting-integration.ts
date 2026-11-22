@@ -39,6 +39,7 @@ export const ACCOUNTING_SOURCE_MODULES = [
   'purchase_payment',
   'inventory_asset_recognition',
   'bank_transfer',
+  'cash_bank_deposit',
   'bank_charge',
   'bank_adjustment',
   'tally_import',
@@ -198,6 +199,24 @@ export function validateAccountingSourceEvent(
     if (missing.length) {
       const thresholdText = billAmount >= 5000 ? 'Bill at or above ₹5,000' : 'Bill below ₹5,000';
       return { ok: false, error: `${thresholdText} is missing required approvals: ${missing.join(', ')}.` };
+    }
+  }
+
+  if (event.sourceModule === 'cash_bank_deposit') {
+    if (event.amount === undefined || event.amount === null || !Number.isFinite(Number(event.amount)) || Number(event.amount) <= 0) {
+      return { ok: false, error: 'Cash bank deposit events require an explicit positive deposit amount.' };
+    }
+    // A cash deposit is strictly a Contra JV: Dr Bank Account / Cr Cash-in-Hand.
+    // Income and expense accounts are strictly forbidden to prevent duplicate revenue recognition.
+    const forbiddenIncomeTerms = ['fee_income', 'tuition_fee', 'student_fee_income', 'revenue', 'admission_fee_income', 'annual_charges_income'];
+    for (const line of event.lines) {
+      const accId = String(line.accountId || '').toLowerCase();
+      if (forbiddenIncomeTerms.some(term => accId.includes(term)) || accId.startsWith('income_')) {
+        return {
+          ok: false,
+          error: 'Cash bank deposit is a balance-sheet Contra transfer (Dr Bank / Cr Cash). Income and fee revenue accounts are forbidden.',
+        };
+      }
     }
   }
 

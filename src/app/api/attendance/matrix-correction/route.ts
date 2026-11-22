@@ -29,6 +29,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Cannot modify another branch' }, { status: 403 });
     }
     const db = getAdminDb();
+    if (!db) return NextResponse.json({ error: 'Database unavailable' }, { status: 500 });
     const employeeSet = new Set(employeeIds);
     const ref = db.collection('biometricData').doc(branchId);
     const snap = await ref.get();

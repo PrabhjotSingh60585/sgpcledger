@@ -62,7 +62,7 @@ interface PayrollRunWizardProps {
 
 export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfile }: PayrollRunWizardProps) {
   const { toast } = useToast();
-  const { employees, salaries, advances, selectedUserIdForAdmin } = useData();
+  const { employees, salaries, selectedUserIdForAdmin } = useData();
 
   const today = new Date();
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -107,15 +107,14 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
       year: selectedYear,
       employees: employees as any,
       salaries: relevantSalaries as any,
-      advances: (advances || []) as any,
       approvedBudgetMonthly: approvedMonthlyBudget
     });
-  }, [employees, relevantSalaries, advances, selectedMonth, selectedYear, approvedMonthlyBudget]);
+  }, [employees, relevantSalaries, selectedMonth, selectedYear, approvedMonthlyBudget]);
 
   const [attendanceSynced, setAttendanceSynced] = useState(true);
   const [syncTimestamp, setSyncTimestamp] = useState('Verified Live Biometric Punch Log');
   const totalStaff = activeStaffCount;
-  const presentDaysAvg = relevantSalaries.length > 0 
+  const presentDaysAvg = relevantSalaries.length > 0
     ? Number((relevantSalaries.reduce((sum, s) => sum + Number((s as any).presentDays || (s as any).salaryDays || 0), 0) / relevantSalaries.length).toFixed(1))
     : 0;
   const lwpDaysTotal = relevantSalaries.reduce((sum, s) => sum + Number(s.lwp || 0), 0);
@@ -255,18 +254,16 @@ export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfi
             return (
               <div key={step.num} className="text-center space-y-1">
                 <div
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'bg-amber-400 shadow-md shadow-amber-400/50'
-                      : isCompleted
-                        ? 'bg-emerald-500'
-                        : 'bg-slate-700'
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${isActive
+                    ? 'bg-amber-400 shadow-md shadow-amber-400/50'
+                    : isCompleted
+                      ? 'bg-emerald-500'
+                      : 'bg-slate-700'
+                    }`}
                 />
                 <span
-                  className={`text-[10px] font-bold block truncate ${
-                    isActive ? 'text-amber-300 font-black' : isCompleted ? 'text-emerald-400' : 'text-slate-400'
-                  }`}
+                  className={`text-[10px] font-bold block truncate ${isActive ? 'text-amber-300 font-black' : isCompleted ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
                 >
                   {step.num}. {step.title}
                 </span>

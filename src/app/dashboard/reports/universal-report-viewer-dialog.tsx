@@ -362,7 +362,7 @@ export function UniversalReportViewerDialog({
                               </span>
                             ) : typeof totalVal === 'number' ? (
                               <span className="text-primary font-bold">
-                                ₹{totalVal.toLocaleString('en-IN')}
+                                {col.type === 'currency' ? `₹${totalVal.toLocaleString('en-IN')}` : totalVal.toLocaleString('en-IN')}
                               </span>
                             ) : (
                               totalVal ?? ''
@@ -378,26 +378,11 @@ export function UniversalReportViewerDialog({
           )}
         </div>
 
-        {/* Footer Notes & Drill-Down Links */}
+        {/* Footer Notes */}
         <div className="p-4 border-t bg-muted/10 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
             <span>Official ERP Verified Report — SGPC Institutional Framework</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-medium">Quick Navigation:</span>
-            <Button variant="link" size="sm" className="h-6 px-1.5 text-xs text-primary font-bold" asChild>
-              <Link href="/dashboard/accounts">General Ledger</Link>
-            </Button>
-            <span>•</span>
-            <Button variant="link" size="sm" className="h-6 px-1.5 text-xs text-primary font-bold" asChild>
-              <Link href="/dashboard/student/fee-structure">Fee Structure</Link>
-            </Button>
-            <span>•</span>
-            <Button variant="link" size="sm" className="h-6 px-1.5 text-xs text-primary font-bold" asChild>
-              <Link href="/dashboard/salary">Salary Desk</Link>
-            </Button>
           </div>
         </div>
       </DialogContent>

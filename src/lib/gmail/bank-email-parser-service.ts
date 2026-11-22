@@ -276,6 +276,8 @@ export function parseBankAlertEmail(input: RawEmailInput): ParsedBankAlert {
   const referenceNo = extractReferenceNo(fullText, input.messageId);
   const narration = extractNarration(cleanBody, bankName, transactionType);
 
+  const isCashDeposit = transactionType === 'CREDIT' && /(?:cash\s*dep(?:osit)?|cdm\s*cash|by\s*cash|cash\s*receipt|cdm-cash|branch\s*cash|deposit\s*slip)/i.test(fullText);
+
   // Extract date from email text, or fallback to header date, or current date
   const dateMatch = fullText.match(/\b(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}[-/.\s][a-zA-Z]{3}[-/.\s]\d{2,4})\b/);
   const rawDateStr = dateMatch ? dateMatch[0] : input.dateHeader || new Date().toISOString();
@@ -296,6 +298,7 @@ export function parseBankAlertEmail(input: RawEmailInput): ParsedBankAlert {
     transactionType,
     type: transactionType,
     amount,
+    isCashDeposit,
     transactionDate,
     date: transactionDate,
     rawTimestamp: input.dateHeader || new Date().toISOString(),

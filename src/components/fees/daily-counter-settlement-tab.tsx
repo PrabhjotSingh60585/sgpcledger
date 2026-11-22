@@ -25,8 +25,19 @@ import {
   Unlock,
   Layers,
   FileCheck2,
-  Download
+  Download,
+  ArrowRight,
+  UploadCloud,
+  Check
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
@@ -42,7 +53,7 @@ const inr = (val: number) =>
   }).format(val);
 
 export function DailyCounterSettlementTab() {
-  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees } = useData();
+  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees, bankDetails, accounts } = useData();
   const { toast } = useToast();
 
   const settlementDate = format(new Date(), 'yyyy-MM-dd');
@@ -64,6 +75,32 @@ export function DailyCounterSettlementTab() {
   const cashierName = settlementStaff.find(employee => employee.id === cashierEmployeeId)?.name || '';
   const handoverTo = settlementStaff.find(employee => employee.id === handoverEmployeeId)?.name || '';
   const [cashierRemarks, setCashierRemarks] = React.useState<string>('');
+
+  // Cash-to-Bank Deposit Intent & Contra Posting State
+  const [cashDeposits, setCashDeposits] = React.useState<any[]>([]);
+  const [isDepositDialogOpen, setIsDepositDialogOpen] = React.useState<boolean>(false);
+  const [depositAmount, setDepositAmount] = React.useState<string>('');
+  const [selectedBankAccountId, setSelectedBankAccountId] = React.useState<string>('');
+  const [depositBankRef, setDepositBankRef] = React.useState<string>('');
+  const [depositSlipUrl, setDepositSlipUrl] = React.useState<string>('');
+  const [depositRemarks, setDepositRemarks] = React.useState<string>('');
+  const [isSubmittingDeposit, setIsSubmittingDeposit] = React.useState<boolean>(false);
+
+  const loadCashDeposits = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/accounting/cash-bank-deposits?branchId=${settlementBranchId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.deposits)) {
+          setCashDeposits(data.deposits);
+        }
+      }
+    } catch (_) {}
+  }, [settlementBranchId]);
+
+  React.useEffect(() => {
+    loadCashDeposits();
+  }, [loadCashDeposits]);
 
   // Consolidated 2-Vouchers Posting Mode & Counter Close State
   const [consolidatedTwoVouchers, setConsolidatedTwoVouchers] = React.useState<boolean>(true);
@@ -126,11 +163,42 @@ export function DailyCounterSettlementTab() {
       .reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
   }, [dayReceipts]);
 
+  // Online Receipts Deduplication: Separate unposted vs already-posted receipts
+  const postedOnlineReceipts = React.useMemo(() => {
+    return dayReceipts.filter(r => {
+      const isOnline = ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase());
+      return isOnline && Boolean((r as any).isPosted || (r as any).journalEntryId || (r as any).accountingEventId || (r as any).verifiedByGateway);
+    });
+  }, [dayReceipts]);
+
+  const unpostedOnlineReceipts = React.useMemo(() => {
+    return dayReceipts.filter(r => {
+      const isOnline = ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase());
+      return isOnline && !((r as any).isPosted || (r as any).journalEntryId || (r as any).accountingEventId || (r as any).verifiedByGateway);
+    });
+  }, [dayReceipts]);
+
+  const postedOnlineTotal = React.useMemo(() => {
+    return postedOnlineReceipts.reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
+  }, [postedOnlineReceipts]);
+
+  const unpostedOnlineTotal = React.useMemo(() => {
+    return unpostedOnlineReceipts.reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
+  }, [unpostedOnlineReceipts]);
+
   const systemOnline = React.useMemo(() => {
     return dayReceipts
       .filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase()))
       .reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
   }, [dayReceipts]);
+
+  const depositedCashToday = React.useMemo(() => {
+    return cashDeposits
+      .filter(d => d.accountingDate === settlementDate && (d.status === 'TRANSFER_POSTED' || d.status === 'SLIP_UPLOADED'))
+      .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  }, [cashDeposits, settlementDate]);
+
+  const cashAvailableForDeposit = Math.max(0, systemCash - depositedCashToday);
 
   const systemCheque = React.useMemo(() => {
     return dayReceipts
@@ -399,8 +467,8 @@ export function DailyCounterSettlementTab() {
         if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + systemCash;
       }
 
-      // 2. Voucher 2: Consolidated Online/Bank Fee Receipt
-      if (systemOnline > 0) {
+      // 2. Voucher 2: Consolidated Online/Bank Fee Receipt (Only for unposted receipts)
+      if (unpostedOnlineTotal > 0) {
         newVouchers.push({
           id: `fee-online-${settlementDate}-${timestamp}`,
           date: settlementDate,
@@ -409,9 +477,9 @@ export function DailyCounterSettlementTab() {
           voucherType: 'Receipt',
           debitAccount: 'Punjab & Sind Bank - Fee A/c',
           creditAccount: 'Student Fee Collection',
-          particulars: `Consolidated Digital/Online Fee Collection - Settlement ${settlementDate} (${dayReceipts.filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase())).length} transactions) - Verified Gateway Inflow`,
+          particulars: `Consolidated Digital/Online Fee Collection - Settlement ${settlementDate} (${unpostedOnlineReceipts.length} unposted transactions) - Verified Gateway Inflow`,
           paymentMode: 'Online',
-          amount: systemOnline,
+          amount: unpostedOnlineTotal,
           sourceType: 'fee_counter_settlement',
           sourceId: `counter_${settlementDate}`,
           branchId: settlementBranchId,
@@ -419,10 +487,10 @@ export function DailyCounterSettlementTab() {
 
         // Debit bank account
         const bankAcc = currentAccounts.find(a => /bank/i.test(a.name));
-        if (bankAcc) bankAcc.currentBalance = (bankAcc.currentBalance || 0) + systemOnline;
+        if (bankAcc) bankAcc.currentBalance = (bankAcc.currentBalance || 0) + unpostedOnlineTotal;
         // Credit student fee account
         const feeAcc = currentAccounts.find(a => /student fee|fee collection/i.test(a.name));
-        if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + systemOnline;
+        if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + unpostedOnlineTotal;
       }
 
       // Save to DayBook & Accounts
@@ -437,6 +505,8 @@ export function DailyCounterSettlementTab() {
         remarks: cashierRemarks,
         systemCash,
         systemOnline,
+        unpostedOnlineTotal,
+        postedOnlineTotal,
         total: systemTotal,
         vouchersCount: newVouchers.length,
         physicalTotal,
@@ -509,10 +579,125 @@ export function DailyCounterSettlementTab() {
     });
   };
 
+  const handleDepositCashInBank = async () => {
+    const amt = Number(depositAmount);
+    if (!amt || amt <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Enter a positive cash deposit amount.' });
+      return;
+    }
+    if (amt > cashAvailableForDeposit && cashAvailableForDeposit > 0) {
+      toast({ variant: 'destructive', title: 'Amount Exceeds Available Cash', description: `Maximum available counter cash for deposit is ${inr(cashAvailableForDeposit)}.` });
+      return;
+    }
+    if (!selectedBankAccountId) {
+      toast({ variant: 'destructive', title: 'Bank Account Required', description: 'Select the destination Management Bank Account.' });
+      return;
+    }
+
+    setIsSubmittingDeposit(true);
+    try {
+      const selectedBank = (bankDetails || []).find(b => b.id === selectedBankAccountId);
+      const bankName = selectedBank?.bankName || (selectedBank as any)?.accountName || 'Management Bank A/c';
+
+      // 1. Create deposit intent
+      const intentRes = await fetch('/api/accounting/cash-bank-deposits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_intent',
+          branchId: settlementBranchId,
+          amount: amt,
+          accountingDate: settlementDate,
+          bankAccountId: selectedBankAccountId,
+          bankAccountName: bankName,
+          cashAccountId: 'cash_in_hand',
+          closingId: `counter_${settlementDate}`,
+          remarks: depositRemarks.trim() || `Cash fee counter collection deposited into ${bankName}`,
+        }),
+      });
+      const intentData = await intentRes.json();
+      if (!intentRes.ok || !intentData.success) {
+        throw new Error(intentData.error || 'Failed to create deposit intent.');
+      }
+
+      const depositId = intentData.depositId;
+
+      // 2. Upload slip if provided
+      if (depositSlipUrl.trim()) {
+        await fetch('/api/accounting/cash-bank-deposits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'upload_slip',
+            depositId,
+            slipUrl: depositSlipUrl.trim(),
+            slipNotes: depositRemarks.trim(),
+          }),
+        });
+      }
+
+      // 3. Confirm & Post Contra JV
+      const postRes = await fetch('/api/accounting/cash-bank-deposits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'confirm_and_post',
+          depositId,
+          bankRefNo: depositBankRef.trim() || `DEP-${settlementDate.replace(/-/g, '')}`,
+          auditReason: 'Physical cash counter collection deposited into bank account',
+        }),
+      });
+      const postData = await postRes.json();
+      if (!postRes.ok || !postData.success) {
+        throw new Error(postData.error || 'Failed to post Contra transfer.');
+      }
+
+      // Record Contra voucher in Day Book
+      const currentDayBook = getStoredDayBook();
+      const contraVoucher = {
+        id: `contra-${depositId}`,
+        date: settlementDate,
+        time: format(new Date(), 'hh:mm a'),
+        voucherNumber: `CONTRA-${depositId.slice(-8).toUpperCase()}`,
+        voucherType: 'Contra' as const,
+        debitAccount: bankName,
+        creditAccount: 'Cash in Hand (Counter Cash)',
+        particulars: `Contra Transfer: Physical counter cash fee deposit into ${bankName}. Bank Ref: ${depositBankRef || 'Confirmed'}. Zero fee revenue impact.`,
+        paymentMode: 'Bank' as const,
+        amount: amt,
+        sourceType: 'fee' as const,
+        sourceId: depositId,
+        branchId: settlementBranchId,
+        isContra: true,
+      };
+      saveStoredDayBook([...currentDayBook, contraVoucher]);
+
+      toast({
+        title: '✅ Cash Deposited & Contra JV Posted',
+        description: `Successfully deposited ${inr(amt)} into ${bankName}. Posted Contra JV (Dr Bank / Cr Cash in Hand) with zero duplicate fee revenue.`,
+      });
+
+      setIsDepositDialogOpen(false);
+      setDepositAmount('');
+      setDepositBankRef('');
+      setDepositSlipUrl('');
+      setDepositRemarks('');
+      await loadCashDeposits();
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Deposit Error',
+        description: err.message || 'Failed to deposit cash into bank.',
+      });
+    } finally {
+      setIsSubmittingDeposit(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* 1. Top Executive Control Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="rounded-2xl border-emerald-200 bg-emerald-50/50 shadow-sm">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
@@ -531,7 +716,10 @@ export function DailyCounterSettlementTab() {
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-indigo-800 tracking-wider">Digital / UPI Fees</span>
               <h3 className="text-2xl font-black text-indigo-950 font-mono">{inr(systemOnline)}</h3>
-              <p className="text-[10px] text-indigo-700 font-semibold">{dayReceipts.filter(r => ['upi', 'online', 'card', 'qr'].includes((r.paymentMode || '').toLowerCase())).length} Digital Transactions</p>
+              <p className="text-[10px] text-indigo-700 font-semibold">
+                {postedOnlineReceipts.length > 0 && <span className="text-emerald-700 font-bold">{postedOnlineReceipts.length} Posted · </span>}
+                {unpostedOnlineReceipts.length} Unposted
+              </p>
             </div>
             <div className="h-10 w-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-black">
               <QrCode className="h-5 w-5" />
@@ -552,12 +740,39 @@ export function DailyCounterSettlementTab() {
           </CardContent>
         </Card>
 
+        <Card className="rounded-2xl border-amber-200 bg-amber-50/60 shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider">Cash for Bank Deposit</span>
+              <h3 className="text-2xl font-black text-amber-950 font-mono">{inr(cashAvailableForDeposit)}</h3>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDepositAmount(String(cashAvailableForDeposit || ''));
+                  if (bankDetails && bankDetails.length > 0 && !selectedBankAccountId) {
+                    setSelectedBankAccountId(bankDetails[0].id);
+                  }
+                  setIsDepositDialogOpen(true);
+                }}
+                disabled={cashAvailableForDeposit <= 0}
+                className="h-6 text-[10px] font-bold px-2 rounded-lg bg-amber-600 text-white hover:bg-amber-700 border-none mt-1"
+              >
+                Deposit in Bank (Contra JV)
+              </Button>
+            </div>
+            <div className="h-10 w-10 rounded-2xl bg-amber-200 text-amber-800 flex items-center justify-center font-black">
+              <Landmark className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
         <Card className={`rounded-2xl border shadow-sm ${isBalanced ? 'border-emerald-300 bg-emerald-50' : variance !== 0 && physicalTotal > 0 ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white'}`}>
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">Counter Equilibrium</span>
-              <h3 className="text-2xl font-black font-mono">
-                {physicalTotal === 0 ? 'Count Pending' : isBalanced ? 'Balanced 🟢' : variance > 0 ? `+${inr(variance)} (Surplus)` : `${inr(variance)} (Deficit)`}
+              <h3 className="text-xl font-black font-mono">
+                {physicalTotal === 0 ? 'Count Pending' : isBalanced ? 'Balanced 🟢' : variance > 0 ? `+${inr(variance)}` : inr(variance)}
               </h3>
               <p className="text-[10px] text-slate-500 font-semibold">Physical Cash vs System Cash</p>
             </div>
@@ -791,6 +1006,105 @@ export function DailyCounterSettlementTab() {
           </Card>
         </div>
       </div>
+
+      {/* Cash Fee to Bank Deposit Dialog (Contra Transfer) */}
+      <Dialog open={isDepositDialogOpen} onOpenChange={setIsDepositDialogOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
+              <Landmark className="h-5 w-5 text-amber-600" />
+              Deposit Counter Cash in Bank (Contra JV)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Transfer physical counter fee collections into the authorized institutional Management Bank Account. This posts a Contra Journal (Dr Bank / Cr Cash in Hand) with zero duplicate fee revenue.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 text-xs">
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-bold flex justify-between">
+              <span>Cash in Hand Available:</span>
+              <span className="font-mono text-amber-950 font-black">{inr(cashAvailableForDeposit)}</span>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-600">Destination Management Bank</Label>
+              <Select value={selectedBankAccountId} onValueChange={setSelectedBankAccountId}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                  <SelectValue placeholder="Select Management Bank" />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {(bankDetails || []).map(b => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.bankName} · A/c {b.accountNumber} ({(b as any).purpose || 'Fee Operations'})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-600">Deposit Amount (INR)</Label>
+              <Input
+                type="number"
+                placeholder="0"
+                value={depositAmount}
+                onChange={e => setDepositAmount(e.target.value)}
+                className="h-10 rounded-xl font-mono font-bold text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-600">Bank Reference / UTR / Deposit Scroll No.</Label>
+              <Input
+                placeholder="e.g. UTR-92831093 or Branch Scroll 102"
+                value={depositBankRef}
+                onChange={e => setDepositBankRef(e.target.value)}
+                className="h-10 rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-600">Stamped Deposit Slip URL / Attachment</Label>
+              <Input
+                placeholder="https://... or slip file reference"
+                value={depositSlipUrl}
+                onChange={e => setDepositSlipUrl(e.target.value)}
+                className="h-10 rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[10px] font-black uppercase text-slate-600">Audit Remarks</Label>
+              <Input
+                placeholder="e.g. Deposited by fee clerk into main fee collection account"
+                value={depositRemarks}
+                onChange={e => setDepositRemarks(e.target.value)}
+                className="h-10 rounded-xl text-xs"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDepositDialogOpen(false)}
+              className="rounded-xl text-xs h-9 px-4 font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={isSubmittingDeposit || !depositAmount || Number(depositAmount) <= 0 || !selectedBankAccountId}
+              onClick={handleDepositCashInBank}
+              className="rounded-xl text-xs h-9 px-5 font-black bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+            >
+              <Check className="h-4 w-4" />
+              {isSubmittingDeposit ? 'Posting Contra Transfer…' : 'Confirm & Post Contra JV'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
