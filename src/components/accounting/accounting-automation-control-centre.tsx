@@ -29,13 +29,29 @@ import { RuleMappingRegisterTab } from './rule-mapping-register-tab';
 import { CentralExceptionControlDesk } from './central-exception-control-desk';
 import { PeriodClosingReplayTab } from './period-closing-replay-tab';
 
+export type AccountingAutomationTab = 'automation' | 'logs' | 'period_analysis' | 'rules' | 'exceptions' | 'period_closing';
+
 interface AccountingAutomationControlCentreProps {
   onBack?: () => void;
-  initialTab?: 'automation' | 'logs' | 'period_analysis' | 'rules' | 'exceptions' | 'period_closing';
+  initialTab?: AccountingAutomationTab;
+  activeTab?: AccountingAutomationTab;
+  onTabChange?: (tab: AccountingAutomationTab) => void;
+  hideTabNavigation?: boolean;
 }
 
-export function AccountingAutomationControlCentre({ onBack, initialTab = 'automation' }: AccountingAutomationControlCentreProps) {
-  const [activeTab, setActiveTab] = useState<'automation' | 'logs' | 'period_analysis' | 'rules' | 'exceptions' | 'period_closing'>(initialTab);
+export function AccountingAutomationControlCentre({
+  onBack,
+  initialTab = 'automation',
+  activeTab: controlledTab,
+  onTabChange,
+  hideTabNavigation = false,
+}: AccountingAutomationControlCentreProps) {
+  const [localActiveTab, setLocalActiveTab] = useState<AccountingAutomationTab>(initialTab);
+  const activeTab = controlledTab ?? localActiveTab;
+  const setActiveTab = (tab: AccountingAutomationTab) => {
+    if (controlledTab === undefined) setLocalActiveTab(tab);
+    onTabChange?.(tab);
+  };
   const { currentBranchId, branches = [] } = useData();
   const { selectedFinancialYear } = useFinancialYear();
 
@@ -133,7 +149,8 @@ export function AccountingAutomationControlCentre({ onBack, initialTab = 'automa
         </div>
       </div>
 
-      {/* Six Tabs Navigation Bar */}
+      {/* When embedded in Accounting Integration, the six tabs live in its main navigation. */}
+      {!hideTabNavigation && (
       <div className="flex items-center gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/80 overflow-x-auto scrollbar-none">
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -141,7 +158,7 @@ export function AccountingAutomationControlCentre({ onBack, initialTab = 'automa
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as AccountingAutomationTab)}
               className={cn(
                 'flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0',
                 isActive 
@@ -165,12 +182,14 @@ export function AccountingAutomationControlCentre({ onBack, initialTab = 'automa
         })}
       </div>
 
+      )}
+
       {/* Active Tab Workspace Content */}
       <div className="pt-1">
         {activeTab === 'automation' && (
           <AutomationControlTab 
             branchId={selectedBranchScope} 
-            onNavigateTab={(tab) => setActiveTab(tab as any)} 
+            onNavigateTab={(tab) => setActiveTab(tab as AccountingAutomationTab)} 
           />
         )}
 
