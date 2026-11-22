@@ -425,3 +425,30 @@ test('Dual-name export projection: conflicting approved aliases are withheld fro
   assert.equal(projection.resolve('Shared Expenses'), 'Shared Expenses');
   assert.equal(projection.conflicts.length, 1);
 });
+
+test('Fee Counter and Cash in Hand: same receipt amount and no duplicated custody input', () => {
+  const { summarizeFeeCounterReceipts } =
+    loadTypeScriptModule('src/lib/fee-counter-receipt-summary.ts');
+  const entries = [
+    { id: 'cash-1', branchId: 'school-1', receiptDate: '2026-11-22',
+      mode: 'Cash', status: 'Paid', amountPaid: 1200 },
+    { id: 'cash-1', branchId: 'school-1', receiptDate: '2026-11-22',
+      mode: 'Cash', status: 'Paid', amountPaid: 1200 },
+    { id: 'cash-2', branchId: 'school-1', transactionDate: '2026-11-22',
+      paymentMode: 'Cash', status: 'Paid', amountPaid: 800 },
+    { id: 'digital-1', branchId: 'school-1', receivedOn: '2026-11-22',
+      mode: 'UPI', status: 'Paid', amountPaid: 3000 },
+    { id: 'cancelled-1', branchId: 'school-1', receiptDate: '2026-11-22',
+      mode: 'Cash', status: 'Cancelled', amountPaid: 1500 },
+    { id: 'other-branch', branchId: 'school-2', receiptDate: '2026-11-22',
+      mode: 'Cash', status: 'Paid', amountPaid: 4000 },
+    { id: 'other-day', branchId: 'school-1', receiptDate: '2026-11-21',
+      mode: 'Cash', status: 'Paid', amountPaid: 300 },
+  ];
+  const result = summarizeFeeCounterReceipts(entries, 'school-1', '2026-11-22');
+  assert.equal(result.receipts.length, 3);
+  assert.equal(result.cashReceipts.length, 2);
+  assert.equal(result.cashAmount, 2000);
+  assert.equal(result.onlineAmount, 3000);
+  assert.equal(result.totalAmount, 5000);
+});
