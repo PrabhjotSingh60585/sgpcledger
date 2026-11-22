@@ -113,9 +113,15 @@ export function AdminMultiBranchApprovalsHub() {
 
   // Filter pending and all requests
   const allRequests = approvalRequests || [];
-  const pendingRequests = React.useMemo(() => {
-    return allRequests.filter(r => r.status === 'Pending');
+  // Only requests currently assigned to the Auditor are actionable here.
+  // Requests at the Principal or Secretary stage remain visible in the cross-branch overview.
+  const allPendingRequests = React.useMemo(() => {
+    return allRequests.filter(r => String(r.status || '').toLowerCase() === 'pending');
   }, [allRequests]);
+
+  const pendingRequests = React.useMemo(() => {
+    return allPendingRequests.filter(r => String(r.approvalStage || 'principal').toLowerCase() === 'admin');
+  }, [allPendingRequests]);
 
   const approvedRequests = React.useMemo(() => {
     return allRequests.filter(r => r.status === 'Approved');
@@ -315,7 +321,7 @@ export function AdminMultiBranchApprovalsHub() {
           <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap">
             <TabsTrigger value="pending" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Clock className="h-3.5 w-3.5 text-amber-500" />
-              Pending Queue ({filteredPending.length})
+              Auditor Queue ({filteredPending.length})
             </TabsTrigger>
             <TabsTrigger value="cross_branch" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Building2 className="h-3.5 w-3.5 text-indigo-500" />
@@ -449,7 +455,7 @@ export function AdminMultiBranchApprovalsHub() {
                 Approvals Inbox Cleared
               </h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                No items are currently awaiting sanction under the active filters. When branches submit purchase orders, salary batches, or advances, they will appear here.
+                No requests are awaiting the Auditor under the active filters. Requests still with the Principal or Secretary Education are counted in All Branches Overview, but cannot be sanctioned here.
               </p>
             </Card>
           ) : (
@@ -458,7 +464,7 @@ export function AdminMultiBranchApprovalsHub() {
                 const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
-                const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
+                const currentRole = 'Auditor / Admin';
                 const modStyle = moduleColors[req.module] || moduleColors.Advance;
                 const ModIcon = modStyle.icon;
                 const branchLabel = getBranchLabel(req.branchId);
@@ -589,7 +595,7 @@ export function AdminMultiBranchApprovalsHub() {
             <CardContent className="p-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
                 {branchAccounts.map((branch: any) => {
-                  const branchReqs = pendingRequests.filter(r => [branch.uid, branch.branchId, branch.branchCode].filter(Boolean).includes(r.branchId));
+                  const branchReqs = allPendingRequests.filter(r => [branch.uid, branch.branchId, branch.branchCode].filter(Boolean).includes(r.branchId));
                   const branchPendingValue = branchReqs.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
                   return (
