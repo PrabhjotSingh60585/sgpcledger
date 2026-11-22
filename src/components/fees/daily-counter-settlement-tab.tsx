@@ -608,6 +608,10 @@ export function DailyCounterSettlementTab() {
   };
 
   const handleDepositCashInBank = async () => {
+    if (cashApiError || loadingCashApi) {
+      toast({ variant: 'destructive', title: 'Cash register not verified', description: 'Reconnect the secure cash deposit register before creating a bank transfer.' });
+      return;
+    }
     const amt = Number(depositAmount);
     if (!amt || amt <= 0) {
       toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Enter a positive cash deposit amount.' });
@@ -798,7 +802,7 @@ export function DailyCounterSettlementTab() {
                   }
                   setIsDepositDialogOpen(true);
                 }}
-                disabled={cashAvailableForDeposit <= 0}
+                disabled={cashAvailableForDeposit <= 0 || Boolean(cashApiError) || loadingCashApi}
                 className="h-6 text-[10px] font-bold px-2 rounded-lg bg-amber-600 text-white hover:bg-amber-700 border-none mt-1"
               >
                 Deposit in Bank (Contra JV)
@@ -1138,7 +1142,7 @@ export function DailyCounterSettlementTab() {
             </Button>
             <Button
               type="button"
-              disabled={isSubmittingDeposit || !depositAmount || Number(depositAmount) <= 0 || Number(depositAmount) > cashAvailableForDeposit || !selectedBankAccountId || !depositBankRef.trim()}
+              disabled={isSubmittingDeposit || Boolean(cashApiError) || loadingCashApi || !depositAmount || Number(depositAmount) <= 0 || Number(depositAmount) > cashAvailableForDeposit || !selectedBankAccountId || !depositBankRef.trim()}
               onClick={handleDepositCashInBank}
               className="rounded-xl text-xs h-9 px-5 font-black bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
             >
