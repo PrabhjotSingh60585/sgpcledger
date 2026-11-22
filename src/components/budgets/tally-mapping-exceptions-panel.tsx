@@ -84,6 +84,7 @@ export function TallyMappingExceptionsPanel({
   const [editHeadId, setEditHeadId] = React.useState('');
   const [editTallyLedgerInput, setEditTallyLedgerInput] = React.useState('');
   const [mappingDialogOpen, setMappingDialogOpen] = React.useState(false);
+  const budgetIsApproved = ['APPROVED', 'REGISTERED', 'ACTIVE'].includes(budget.status);
 
   const loadData = React.useCallback(() => {
     const m = getBudgetHeadMappings(branchId);
@@ -105,7 +106,7 @@ export function TallyMappingExceptionsPanel({
   const handleOpenEdit = (m: BudgetHeadMapping) => {
     setEditingMapping(m);
     setEditHeadId(m.budgetHeadId);
-    setEditTallyLedgerInput(m.coaName);
+    setEditTallyLedgerInput(m.tallyLedgerNames.join(', '));
     setMappingDialogOpen(true);
   };
 
@@ -127,28 +128,29 @@ export function TallyMappingExceptionsPanel({
   const handleSaveMapping = (e: React.FormEvent) => {
     e.preventDefault();
     const foundHead = budget.heads.find(h => h.headId === editHeadId);
-    if (!foundHead || editTallyLedgerInput.trim() !== foundHead.englishName.trim()) {
+    const originals = editTallyLedgerInput.split(',').map(name => name.trim()).filter(Boolean);
+    if (!budgetIsApproved || !foundHead || !originals.length) {
       toast({
         variant: 'destructive',
-        title: 'Validation Failed',
-        description: 'Tally ledger names must exactly match the selected approved budget head.',
+        title: 'Approved Budget Mapping Required',
+        description: 'Choose a head from an approved budget and enter the original Tally ledger name.',
       });
       return;
     }
 
-    saveBudgetHeadMapping(
-      editHeadId,
-      [foundHead.englishName],
-      foundHead.englishName,
-      foundHead.category,
-      foundHead?.headCode,
-      foundHead?.punjabiName,
-      branchId
-    );
+    try {
+      saveBudgetHeadMapping(
+        editHeadId, originals, foundHead.englishName, foundHead.category,
+        foundHead.headCode, foundHead.punjabiName, branchId
+      );
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Mapping Conflict', description: error.message });
+      return;
+    }
 
     toast({
-      title: 'Mapping Saved 🟢',
-      description: `The required Tally ledger name is "${foundHead.englishName}".`,
+      title: 'Ledger Alias Saved',
+      description: `Original Tally name(s) remain unchanged; budget reports group them under "${foundHead.englishName}".`,
     });
 
     setMappingDialogOpen(false);
@@ -158,20 +160,23 @@ export function TallyMappingExceptionsPanel({
 
   const handleQuickMapException = (txn: UnmatchedTransaction, headId: string) => {
     const foundHead = budget.heads.find(h => h.headId === headId);
-    if (!foundHead) return;
-
-    saveBudgetHeadMapping(
-      headId,
-      [foundHead.englishName],
-      foundHead.englishName,
-      foundHead.category,
-      foundHead.headCode,
-      foundHead.punjabiName,
-      branchId
-    );
+    if (!foundHead || !budgetIsApproved) return;
+    const existing = mappings.find(m => m.budgetHeadId === headId);
+    const originalNames = Array.from(new Set([
+      ...(existing?.tallyLedgerNames || []), txn.tallyLedgerName
+    ]));
+    try {
+      saveBudgetHeadMapping(
+        headId, originalNames, foundHead.englishName,
+        foundHead.category, foundHead.headCode, foundHead.punjabiName, branchId
+      );
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Mapping Conflict', description: error.message });
+      return;
+    }
     toast({
-      title: 'Canonical Ledger Name Required',
-      description: `Rename "${txn.tallyLedgerName}" in Tally to exactly "${foundHead.englishName}", then reimport. This transaction remains unmatched until the names match.`,
+      title: 'Legacy Ledger Linked',
+      description: `"${txn.tallyLedgerName}" now reports under "${foundHead.englishName}" without changing the original voucher.`,
     });
     loadData();
     onMappingsChanged?.();
@@ -184,7 +189,7 @@ export function TallyMappingExceptionsPanel({
       headCode: head.headCode,
       coaName: head.englishName,
       punjabiName: head.punjabiName,
-      tallyLedgerNames: [head.englishName],
+      tallyLedgerNames: mappings.find(m => m.budgetHeadId === head.headId || m.headCode === head.headCode)?.tallyLedgerNames || [head.englishName],
       category: head.category,
       lastUpdated: mappings.find(m => m.budgetHeadId === head.headId || m.headCode === head.headCode)?.lastUpdated || '',
     }));
@@ -206,12 +211,13 @@ export function TallyMappingExceptionsPanel({
             SGPC Chart of Accounts & Tally Ledger Mapping
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            TallyPrime ledger names must exactly match the approved budget-head names. Aliases and partial-name matches are rejected.
+            Preserve each original Tally ledger name and map it explicitly to the approved Budget head. Only exact, unambiguous aliases are accepted; no Tally renaming is required.
           </p>
         </div>
 
         <Button
           onClick={handleOpenNew}
+          disabled={!budgetIsApproved}
           className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white shadow-md flex items-center gap-2"
         >
           <Plus className="h-4 w-4" />
@@ -235,7 +241,7 @@ export function TallyMappingExceptionsPanel({
               </Badge>
             </div>
             <CardDescription className="text-xs text-amber-800 dark:text-amber-300">
-              These ledger names do not exactly match an approved budget head. Select the intended head, rename the ledger in TallyPrime, and reimport it; mismatched aliases are not counted.
+              Select the approved head that owns each original Tally ledger. Saving an explicit alias updates budget reporting without editing the source transaction.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-2">
@@ -246,7 +252,7 @@ export function TallyMappingExceptionsPanel({
                     <TableHead>Date / Ref</TableHead>
                     <TableHead>Unmatched Tally Ledger</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Approved Name to Use in Tally</TableHead>
+                    <TableHead>Map to Approved Budget Head</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs">
@@ -263,7 +269,7 @@ export function TallyMappingExceptionsPanel({
                         {money.format(u.amount)}
                       </TableCell>
                       <TableCell>
-                        <Select onValueChange={(headId) => handleQuickMapException(u, headId)}>
+                        <Select disabled={!budgetIsApproved} onValueChange={(headId) => handleQuickMapException(u, headId)}>
                           <SelectTrigger className="h-8 rounded-lg text-xs font-bold w-[260px] bg-amber-50/50">
                             <SelectValue placeholder="Choose approved name..." />
                           </SelectTrigger>
@@ -305,7 +311,7 @@ export function TallyMappingExceptionsPanel({
                 <TableRow>
                   <TableHead>Head Code</TableHead>
                   <TableHead>Approved SGPC Budget Head (Chart of Accounts)</TableHead>
-                  <TableHead>Required TallyPrime Ledger Name</TableHead>
+                  <TableHead>Original Tally Ledger Name(s)</TableHead>
                   <TableHead className="text-center">Match Rule</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
@@ -333,7 +339,7 @@ export function TallyMappingExceptionsPanel({
                     </TableCell>
                     <TableCell className="text-center font-bold">
                       <Badge variant="outline" className="text-[10px]">
-                        Exact name
+                        Explicit link
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -364,7 +370,7 @@ export function TallyMappingExceptionsPanel({
               {editingMapping ? 'Edit Tally Ledger Mapping' : 'Map Approved Budget Head to Tally'}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              The TallyPrime ledger must use the exact English name shown for the selected approved budget head.
+              Tally keeps its original ledger spelling. Enter one or more comma-separated Tally ledger names to report under the selected approved Budget head.
             </DialogDescription>
           </DialogHeader>
 
@@ -389,16 +395,16 @@ export function TallyMappingExceptionsPanel({
 
             <div className="space-y-1.5">
               <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
-                2. Required Tally Ledger Name
+                2. Original Tally Ledger Name(s)
               </Label>
               <Input
                 value={editTallyLedgerInput}
-                readOnly
-                className="h-10 rounded-xl font-medium text-xs font-mono bg-slate-100"
+                onChange={e => setEditTallyLedgerInput(e.target.value)}
+                className="h-10 rounded-xl font-medium text-xs font-mono bg-white"
                 required
               />
               <p className="text-[10px] text-muted-foreground pl-1">
-                Rename mismatched ledgers in TallyPrime and reimport them. Existing aliases will not be counted as approved-budget actuals.
+                Separate multiple original names with commas. This changes reporting labels only; central posting mappings still require Accounting Integration approval.
               </p>
             </div>
 
@@ -408,6 +414,7 @@ export function TallyMappingExceptionsPanel({
               </Button>
               <Button
                 type="submit"
+                disabled={!budgetIsApproved}
                 className="rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white shadow-md"
               >
                 Save Mapping
