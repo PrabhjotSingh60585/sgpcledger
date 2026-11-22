@@ -212,7 +212,15 @@ export default function ReportsPage() {
   );
 
   const [searchQuery, setSearchQuery] = React.useState<string>('');
-  const [selectedFinancialYear, setSelectedFinancialYear] = React.useState<string>('2025-2026');
+  const profileFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear || '2026-2027';
+  const [selectedFinancialYear, setSelectedFinancialYear] = React.useState<string>(profileFy);
+
+  React.useEffect(() => {
+    const profFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear;
+    if (profFy && profFy !== selectedFinancialYear) {
+      setSelectedFinancialYear(profFy);
+    }
+  }, [currentUserProfile, selectedFinancialYear]);
   
   // View mode: catalog (default) vs designer studio
   const [viewMode, setViewMode] = React.useState<'catalog' | 'designer'>('catalog');

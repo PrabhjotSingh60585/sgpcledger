@@ -63,6 +63,7 @@ import {
   Trash2,
   Save,
   Filter,
+  ArrowUpDown,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
@@ -3426,6 +3427,9 @@ function LiveLogsTab() {
     }
   };
 
+  const [reverseOrder, setReverseOrder] = React.useState(false);
+  const displayedLogs = React.useMemo(() => reverseOrder ? [...logs].reverse() : logs, [logs, reverseOrder]);
+
   return (
     <Card className="border shadow-sm mt-6">
       <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
@@ -3433,7 +3437,19 @@ function LiveLogsTab() {
           <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs Feed</CardTitle>
           <CardDescription>Recent raw punches received from hardware devices.</CardDescription>
         </div>
-        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={reverseOrder ? "default" : "outline"}
+            size="sm"
+            className={cn("h-8 text-xs font-bold gap-1", reverseOrder && "bg-purple-700 hover:bg-purple-800 text-white")}
+            onClick={() => setReverseOrder(!reverseOrder)}
+            title="Toggle reverse log order (oldest first / newest first)"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" />
+            {reverseOrder ? "Reverse: Oldest First" : "Default: Newest First"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+        </div>
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
@@ -3450,9 +3466,9 @@ function LiveLogsTab() {
             <TableBody>
               {loading ? (
                 <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-              ) : logs.length === 0 ? (
+              ) : displayedLogs.length === 0 ? (
                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-sm font-medium">No recent logs found.</TableCell></TableRow>
-              ) : logs.map(log => {
+              ) : displayedLogs.map(log => {
                 const isUnmapped = !log.employeeId;
                 const empInfo = isUnmapped ? null : employees?.find(e => e.id === log.employeeId || e.biometricId === log.biometricId);
                 

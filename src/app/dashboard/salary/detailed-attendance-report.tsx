@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -312,11 +312,14 @@ function ConfirmAttendanceDialog({
     );
 }
 
-const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void> }) => {
+const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveRequests, shifts, holidays, year, month, getGroupName, getShiftName, onConfirm, onSaveAttendance, reverseLogOrder = false }: { employee: Employee | null, salaries: Salary[], biometricData: BiometricRecord[], leaveRequests: any[], shifts: Shift[], holidays: HolidayData | null, year: number, month: number, getGroupName: (id?:string) => string, getShiftName: (id?: string) => string, onConfirm: (eid: string, cl: number, ml: number, lwp: number, breakDays: number) => Promise<void>, onSaveAttendance: (records: BiometricRecord[]) => Promise<void>, reverseLogOrder?: boolean }) => {
     const router = useRouter();
     const { toast } = useToast();
+    const [cardReverseOrder, setCardReverseOrder] = React.useState<boolean | null>(null);
+    const effectiveReverseOrder = cardReverseOrder !== null ? cardReverseOrder : reverseLogOrder;
     const totalDaysInMonth = getDaysInMonth(new Date(year, month - 1));
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
+    const orderedDays = effectiveReverseOrder ? [...daysArray].reverse() : daysArray;
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
     
     const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
@@ -341,7 +344,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
     const shiftEnd = employeeShift ? parseTime(employeeShift.timing.split('-')[1]) : parseTime('4:00 PM');
     const shiftDuration = shiftStart && shiftEnd ? (shiftEnd.getTime() - shiftStart.getTime()) / (1000 * 60) : 420;
 
-    const dailyData = daysArray.map(day => {
+    const dailyData = orderedDays.map(day => {
         const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
         const record = biometricData.find(r => normalizeDateStr(r.date) === dateStr);
         const approvedLeave = leaveRequests.find(request => {
@@ -402,6 +405,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
             }
         }
         return { 
+            day,
+            dateStr,
             inTime: inT, 
             outTime: outT, 
             workingHrs: durT, 
@@ -433,18 +438,18 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
         if (!employee) return false;
         setIsSavingAttendance(true);
         try {
-            const records: BiometricRecord[] = dailyData.map((day, index) => {
-                const date = `${year}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
+            const records: BiometricRecord[] = dailyData.map((dayItem) => {
+                const date = `${year}-${String(month).padStart(2, '0')}-${String(dayItem.day).padStart(2, '0')}`;
                 return {
                     employeeId: employee.id,
                     name: employee.name,
                     date,
-                    inTime: day.inTime,
-                    outTime: day.outTime,
-                    status: day.status,
-                    isHalfDay: day.status === 'HD',
-                    isOnDuty: day.status === 'OD',
-                    remarks: dayOverrides[index + 1] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
+                    inTime: dayItem.inTime,
+                    outTime: dayItem.outTime,
+                    status: dayItem.status,
+                    isHalfDay: dayItem.status === 'HD',
+                    isOnDuty: dayItem.status === 'OD',
+                    remarks: dayOverrides[dayItem.day] ? 'Attendance Matrix manual override' : 'Attendance Matrix save',
                 };
             });
             await onSaveAttendance(records);
@@ -473,6 +478,15 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             <span className="flex items-center gap-1.5 text-slate-600"><LayoutGrid className="h-3 w-3" /> Dept: {getGroupName(employee?.groupId)}</span>
                             <span className="flex items-center gap-1.5 text-slate-600"><ShieldCheck className="h-3 w-3" /> Desig: {employee?.designation || 'N/A'}</span>
                             {employee?.biometricId && <span className="flex items-center gap-1.5 text-primary"><Clock className="h-3 w-3" /> ID: {employee.biometricId}</span>}
+                            <button
+                                type="button"
+                                onClick={() => setCardReverseOrder(prev => prev === null ? !reverseLogOrder : !prev)}
+                                className="flex items-center gap-1 text-slate-700 hover:text-primary transition-colors font-bold px-2 py-0.5 rounded-lg border bg-slate-50 cursor-pointer"
+                                title="Toggle reverse date order for this employee matrix"
+                            >
+                                <ArrowUpDown className="h-3 w-3 text-purple-600" />
+                                <span>Order: {effectiveReverseOrder ? '31 → 1 (Reversed)' : '1 → 31 (Normal)'}</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -504,7 +518,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                             <TableHeader className="bg-slate-900 border-none">
                                 <TableRow className="hover:bg-slate-900 border-none text-white">
                                     <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-xs uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
-                                    {daysArray.map(day => (
+                                    {orderedDays.map(day => (
                                         <TableHead key={day} className="text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[42px]">{day.toString().padStart(2, '0')}</TableHead>
                                     ))}
                                 </TableRow>
@@ -531,8 +545,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                     {row.label === 'Status' ? (
                                                         <button
                                                             type="button"
-                                                            onClick={() => cycleDayStatus(i + 1, val)}
-                                                            title={`Day ${i + 1} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
+                                                            onClick={() => cycleDayStatus(dayInfo.day, val)}
+                                                            title={`Day ${dayInfo.day} (${val}): Click to cycle status. CL/ML above the remaining allowance count as LWP.`}
                                                             className={cn(
                                                                 "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center shadow-xs",
                                                                 val === 'P' && "text-emerald-800 bg-emerald-100/90 border border-emerald-300",
@@ -541,7 +555,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, leaveReque
                                                                 (val === 'A' || val === 'LWP') && "text-white bg-red-600 font-black border-2 border-red-700 shadow-md ring-1 ring-red-400",
                                                                 (val === 'WO' || val === 'H') && "text-indigo-900 bg-indigo-100 font-black border border-indigo-300",
                                                                 (val === 'CL' || val === 'ML') && "text-teal-900 bg-teal-200 font-black border border-teal-400",
-                                                                dayOverrides[i + 1] && "ring-2 ring-amber-500 shadow-sm"
+                                                                dayOverrides[dayInfo.day] && "ring-2 ring-amber-500 shadow-sm"
                                                             )}
                                                         >
                                                             {val}
@@ -689,6 +703,7 @@ export default function DetailedAttendanceReport({
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isMassProcessing, setIsMassProcessing] = React.useState(false);
     const [livePunches, setLivePunches] = React.useState<any[]>([]);
+    const [reverseLogOrder, setReverseLogOrder] = React.useState(false);
     const [isSyncing, setIsSyncing] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
     const isExecutive = currentUserRole === 'executive';
@@ -1204,6 +1219,20 @@ export default function DetailedAttendanceReport({
                         </CardDescription>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
+                        <Button
+                            variant={reverseLogOrder ? "default" : "outline"}
+                            size="sm"
+                            className={cn(
+                                "rounded-2xl font-bold h-11 border-primary/20 gap-1.5 shadow-sm transition-all",
+                                reverseLogOrder ? "bg-purple-700 hover:bg-purple-800 text-white" : "text-slate-700 hover:bg-primary/5"
+                            )}
+                            onClick={() => setReverseLogOrder(!reverseLogOrder)}
+                            title="Toggle reverse date order (show latest date first: 31 → 1)"
+                        >
+                            <ArrowUpDown className="h-4 w-4" />
+                            {reverseLogOrder ? "Reverse Order (31 → 1)" : "Normal Order (1 → 31)"}
+                        </Button>
+
                         <Button 
                             variant="outline" 
                             size="sm"
@@ -1339,6 +1368,7 @@ export default function DetailedAttendanceReport({
                                 getShiftName={getShiftName}
                                 onConfirm={handleCommit}
                                 onSaveAttendance={handleSaveMatrixAttendance}
+                                reverseLogOrder={reverseLogOrder}
                             />
                         </div>
                     ))

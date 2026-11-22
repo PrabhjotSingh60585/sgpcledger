@@ -27,7 +27,8 @@ async function getBranchAwareRequestContext(request: Request): Promise<any> {
   if (standard) return standard;
 
   // Match the narrow fee-account role fallback used by /api/coupi/accounts.
-  const token = request.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const authHeader = request.headers.get('authorization') || '';
+  const token = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || (authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
   if (!token) return null;
   try {
     const adminAuth = getAdminAuth();

@@ -4,17 +4,19 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet, Maximize2 } from 'lucide-react';
+import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet, Maximize2, Pencil, Save, Check } from 'lucide-react';
 import { uploadApprovedSalaryToDriveAction, exportApprovedSalaryToGoogleSheetsAction } from '@/app/actions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { useFirestore } from '@/firebase/provider';
+import { doc, updateDoc } from 'firebase/firestore';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Slider } from '@/components/ui/slider';
@@ -123,9 +125,55 @@ function ApprovedSalaryReportContent() {
         });
     }, [salaries, month, year, employees, isAdmin, userId, selectedUserIdForAdmin, groupFilter]);
 
+    const [isEditMode, setIsEditMode] = React.useState(false);
+    const [editedSalaries, setEditedSalaries] = React.useState<Record<string, { employeeId?: string; accountNumber?: string; ifscCode?: string; netSalary?: number }>>({});
+    const [savingEdits, setSavingEdits] = React.useState(false);
+
     const grandTotal = React.useMemo(() => {
-        return filteredSalaries.reduce((sum, s) => sum + Math.round(Number(s.netSalary || 0)), 0);
-    }, [filteredSalaries]);
+        return filteredSalaries.reduce((sum, s) => {
+            const net = editedSalaries[s.id]?.netSalary !== undefined ? editedSalaries[s.id].netSalary! : Number(s.netSalary || 0);
+            return sum + Math.round(net);
+        }, 0);
+    }, [filteredSalaries, editedSalaries]);
+
+    const handleSaveEdits = async () => {
+        const editKeys = Object.keys(editedSalaries);
+        if (editKeys.length === 0) {
+            setIsEditMode(false);
+            return;
+        }
+        setSavingEdits(true);
+        try {
+            const promises: Promise<any>[] = [];
+            for (const salaryId of editKeys) {
+                const edit = editedSalaries[salaryId];
+                if (edit.netSalary !== undefined) {
+                    promises.push(updateDoc(doc(db, 'salaries', salaryId), { netSalary: edit.netSalary }));
+                }
+                if (edit.employeeId && (edit.accountNumber !== undefined || edit.ifscCode !== undefined)) {
+                    const empUpdate: Record<string, any> = {};
+                    if (edit.accountNumber !== undefined) empUpdate.accountNumber = edit.accountNumber;
+                    if (edit.ifscCode !== undefined) empUpdate.ifscCode = edit.ifscCode;
+                    promises.push(updateDoc(doc(db, 'employees', edit.employeeId), empUpdate));
+                }
+            }
+            await Promise.all(promises);
+            toast({
+                title: 'Approved Salary Report Updated',
+                description: `Successfully saved changes to ${editKeys.length} record(s).`
+            });
+            setIsEditMode(false);
+            setEditedSalaries({});
+        } catch (err: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Save Failed',
+                description: err?.message || 'Failed to save changes.'
+            });
+        } finally {
+            setSavingEdits(false);
+        }
+    };
 
     const [isSavingToDrive, setIsSavingToDrive] = React.useState(false);
     const [isExportingToSheets, setIsExportingToSheets] = React.useState(false);
@@ -332,17 +380,40 @@ function ApprovedSalaryReportContent() {
                     <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full h-10 w-10 border shadow-sm text-slate-900"><ChevronLeft className="h-6 w-6" /></Button>
                     <h1 className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Bank Submission Matrix</h1>
                 </div>
-                <div className="flex gap-2">
-
-                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleSaveToDrive} disabled={isSavingToDrive || filteredSalaries.length === 0}>
+                <div className="flex gap-2 flex-wrap">
+                    <Button 
+                        variant={isEditMode ? "secondary" : "outline"} 
+                        className={cn("rounded-xl font-bold h-10 border-primary/20 shadow-sm", isEditMode && "bg-amber-100 text-amber-900 border-amber-300")}
+                        onClick={() => {
+                            if (isEditMode) {
+                                setEditedSalaries({});
+                            }
+                            setIsEditMode(!isEditMode);
+                        }}
+                        disabled={filteredSalaries.length === 0 || savingEdits}
+                    >
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {isEditMode ? 'Cancel Edit' : 'Edit Records'}
+                    </Button>
+                    {isEditMode && (
+                        <Button
+                            className="rounded-xl font-bold h-10 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                            onClick={handleSaveEdits}
+                            disabled={savingEdits}
+                        >
+                            {savingEdits ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            Save Changes
+                        </Button>
+                    )}
+                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleSaveToDrive} disabled={isSavingToDrive || filteredSalaries.length === 0 || isEditMode}>
                         {isSavingToDrive ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <HardDrive className="mr-2 h-4 w-4" />}
                         Save to Drive
                     </Button>
-                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleExportToSheets} disabled={isExportingToSheets || filteredSalaries.length === 0}>
+                    <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleExportToSheets} disabled={isExportingToSheets || filteredSalaries.length === 0 || isEditMode}>
                         {isExportingToSheets ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
                         Export to Sheets
                     </Button>
-                    <Button className="rounded-xl font-black h-10 shadow-lg bg-primary text-white" onClick={handleDownload} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export for Bank</Button>
+                    <Button className="rounded-xl font-black h-10 shadow-lg bg-primary text-white" onClick={handleDownload} disabled={filteredSalaries.length === 0 || isEditMode}><Download className="mr-2 h-4 w-4" /> Export for Bank</Button>
                 </div>
             </div>
             
@@ -426,6 +497,10 @@ function ApprovedSalaryReportContent() {
                                 {filteredSalaries.length > 0 ? (
                                     filteredSalaries.map((s, index) => {
                                         const employee = getEmployee(s.employeeId);
+                                        const curAcc = editedSalaries[s.id]?.accountNumber !== undefined ? editedSalaries[s.id].accountNumber! : (employee?.accountNumber || '');
+                                        const curIfsc = editedSalaries[s.id]?.ifscCode !== undefined ? editedSalaries[s.id].ifscCode! : (employee?.ifscCode || '');
+                                        const curNet = editedSalaries[s.id]?.netSalary !== undefined ? editedSalaries[s.id].netSalary! : Math.round(s.netSalary || 0);
+
                                         return (
                                             <TableRow key={s.id} className="border-muted/50 hover:bg-muted/10 print:border-black">
                                                 <TableCell className="pl-6 py-4 font-bold text-slate-400 print:text-black">{index + 1}</TableCell>
@@ -433,9 +508,72 @@ function ApprovedSalaryReportContent() {
                                                     <div className="font-black uppercase tracking-tight text-sm text-slate-900 print:text-black">{employee?.name || 'Unknown'}</div>
                                                     <div className="text-[10px] font-bold text-muted-foreground uppercase print:text-black">{employee?.designation}</div>
                                                 </TableCell>
-                                                <TableCell className="font-mono font-bold text-slate-600 print:text-black">{employee?.accountNumber || 'N/A'}</TableCell>
-                                                <TableCell className="font-mono text-xs uppercase print:text-black">{employee?.ifscCode || 'N/A'}</TableCell>
-                                                <TableCell className='text-right font-black text-primary text-base pr-6 print:text-black'>{currencyFormatter.format(s.netSalary)}</TableCell>
+                                                <TableCell className="font-mono font-bold text-slate-600 print:text-black">
+                                                    {isEditMode ? (
+                                                        <Input
+                                                            value={curAcc}
+                                                            onChange={e => {
+                                                                const val = e.target.value;
+                                                                setEditedSalaries(prev => ({
+                                                                    ...prev,
+                                                                    [s.id]: {
+                                                                        ...prev[s.id],
+                                                                        employeeId: s.employeeId,
+                                                                        accountNumber: val
+                                                                    }
+                                                                }));
+                                                            }}
+                                                            placeholder="Account No"
+                                                            className="h-8 font-mono font-bold text-xs max-w-[170px] bg-white border-primary/40 shadow-xs"
+                                                        />
+                                                    ) : (
+                                                        employee?.accountNumber || 'N/A'
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs uppercase print:text-black">
+                                                    {isEditMode ? (
+                                                        <Input
+                                                            value={curIfsc}
+                                                            onChange={e => {
+                                                                const val = e.target.value.toUpperCase();
+                                                                setEditedSalaries(prev => ({
+                                                                    ...prev,
+                                                                    [s.id]: {
+                                                                        ...prev[s.id],
+                                                                        employeeId: s.employeeId,
+                                                                        ifscCode: val
+                                                                    }
+                                                                }));
+                                                            }}
+                                                            placeholder="IFSC"
+                                                            className="h-8 font-mono font-bold text-xs max-w-[130px] uppercase bg-white border-primary/40 shadow-xs"
+                                                        />
+                                                    ) : (
+                                                        employee?.ifscCode || 'N/A'
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className='text-right font-black text-primary text-base pr-6 print:text-black'>
+                                                    {isEditMode ? (
+                                                        <Input
+                                                            type="number"
+                                                            value={curNet}
+                                                            onChange={e => {
+                                                                const val = Number(e.target.value) || 0;
+                                                                setEditedSalaries(prev => ({
+                                                                    ...prev,
+                                                                    [s.id]: {
+                                                                        ...prev[s.id],
+                                                                        employeeId: s.employeeId,
+                                                                        netSalary: val
+                                                                    }
+                                                                }));
+                                                            }}
+                                                            className="h-8 font-mono font-black text-xs text-right max-w-[130px] bg-white border-primary/40 shadow-xs ml-auto"
+                                                        />
+                                                    ) : (
+                                                        currencyFormatter.format(curNet)
+                                                    )}
+                                                </TableCell>
                                             </TableRow>
                                         )
                                     })

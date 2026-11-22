@@ -60,11 +60,19 @@ export function UniversalReportViewerDialog({
   const { exportPdf, exportExcel } = useReportContext();
   const { toast } = useToast();
 
+  const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || '2026-2027';
   const [selectedBranch, setSelectedBranch] = React.useState<string>('all-users');
-  const [selectedFy, setSelectedFy] = React.useState<string>('2025-2026');
+  const [selectedFy, setSelectedFy] = React.useState<string>(defaultProfileFy);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [tableSearch, setTableSearch] = React.useState<string>('');
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    const profFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear;
+    if (profFy && profFy !== selectedFy) {
+      setSelectedFy(profFy);
+    }
+  }, [contextData.currentUserProfile]);
 
   // Reset filters when opening a new report
   React.useEffect(() => {

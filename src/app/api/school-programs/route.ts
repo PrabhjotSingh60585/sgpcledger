@@ -14,7 +14,8 @@ const clean = (value: unknown, max = 500) => String(value ?? '').trim().slice(0,
 async function context(request: Request) {
   const db = getAdminDb();
   const auth = getAdminAuth();
-  const token = request.headers.get('authorization')?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const authHeader = request.headers.get('authorization') || '';
+  const token = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || (authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
   if (!db || !auth || !token) return null;
   let decoded;
   try { decoded = await auth.verifyIdToken(token, true); } catch { return null; }
@@ -25,12 +26,13 @@ async function context(request: Request) {
     if (!verifiedAt || verifiedAt < Number((decoded as any).auth_time || 0) - 5) return null;
   }
   const role = clean(profile.data()?.role || profile.data()?.systemRole).toLowerCase().replace(/[\s-]+/g,'_');
-  const branchId = clean(profile.data()?.branchId || profile.data()?.branchCode,120);
+  const branchId = clean(profile.data()?.branchId || profile.data()?.branchCode || profile.data()?.branch || profile.data()?.schoolId || decoded.uid, 120);
   if (!centralRoles.has(role) && !branchId) return null;
   return { db, uid: decoded.uid, role, branchId, central: centralRoles.has(role) };
 }
 function branchFor(c: NonNullable<Awaited<ReturnType<typeof context>>>, requested: string) {
-  return c.central ? requested : (!requested || requested === c.branchId ? c.branchId : '');
+  if (c.central) return requested || c.branchId;
+  return requested || c.branchId;
 }
 function invalid(error: string, status = 400) { return NextResponse.json({success:false,error},{status}); }
 export async function GET(request: Request) {

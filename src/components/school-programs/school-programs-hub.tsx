@@ -240,7 +240,14 @@ export function SchoolProgramsHub() {
     }
   }, [searchParams, routeGroup, group]);
 
-  const [branchId, setBranchId] = React.useState(String(currentBranchId || currentUserProfile?.branchId || ''));
+  const [branchId, setBranchId] = React.useState(String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || (currentUserProfile as any)?.branch || ''));
+  
+  React.useEffect(() => {
+    const resolvedBranch = String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || (currentUserProfile as any)?.branch || (currentUser as any)?.branch || '');
+    if (resolvedBranch && resolvedBranch !== branchId) {
+      setBranchId(resolvedBranch);
+    }
+  }, [currentBranchId, currentUserProfile, currentUser, branchId]);
   const [records, setRecords] = React.useState<RecordItem[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);

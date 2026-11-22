@@ -206,28 +206,6 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
   {
-    id: 'orig_attendance_sync',
-    title: 'Biometric Punch & Machine Sync',
-    description: 'Hardware time-clock sync logs, SQL/Webhook push records, unmapped punches resolver, and monthly punch matrix.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/attendance',
-    icon: Fingerprint,
-    category: 'Staff & Attendance',
-    badge: 'Hardware Sync',
-    isExisting: true,
-  },
-  {
-    id: 'orig_staff_documents',
-    title: 'Staff Dossier & Service Book',
-    description: 'Institutional service book audits, verified academic DMC transcripts, appointment orders, and credential seals.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/staff-documents',
-    icon: GraduationCap,
-    category: 'Staff & Attendance',
-    badge: 'Dossier Hub',
-    isExisting: true,
-  },
-  {
     id: 'orig_leave_data',
     title: 'Leave Audit Journal',
     description: 'Comprehensive breakdown of Casual (CL), Medical (ML) and LWP occurrences with quota balances.',
@@ -311,28 +289,6 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     href: '/dashboard/reports/ledger',
     icon: FileText,
     category: 'Accounting & Tally',
-    isExisting: true,
-  },
-  {
-    id: 'orig_accounts_reports',
-    title: 'Accounts & Financial Statements',
-    description: 'Official Trial Balance (ਕੱਚਾ ਚਿੱਠਾ), Profit & Loss / Income & Expenditure (ਆਮਦਨ-ਖ਼ਰਚ), Balance Sheet, and General Ledger statements.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/accounts/reports',
-    icon: Scale,
-    category: 'Accounting & Tally',
-    badge: 'Financial Statements',
-    isExisting: true,
-  },
-  {
-    id: 'orig_accounts_daybook',
-    title: 'General Cash & Day Book Ledger',
-    description: 'Chronological double-entry cash and bank voucher audit trail with running balances and sequential numbers.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/accounts',
-    icon: Building2,
-    category: 'Accounting & Tally',
-    badge: 'Double-Entry',
     isExisting: true,
   },
   {
@@ -445,17 +401,6 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     category: 'Banking & Payments',
     isExisting: true,
   },
-  {
-    id: 'orig_brs',
-    title: 'Bank Reconciliation Statement (BRS)',
-    description: 'Monthly bank vs ledger reconciliation matrix tracking unpresented cheques, uncleared deposits, auto-clearing and bank interest.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/brs',
-    icon: Landmark,
-    category: 'Banking & Payments',
-    badge: 'BRS Audit',
-    isExisting: true,
-  },
 
   // 7. Budget & Grants
   {
@@ -492,17 +437,6 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
 
   // 8. Purchase, Inventory & Assets
   {
-    id: 'orig_store',
-    title: 'Store & Stock Inventory Ledger',
-    description: 'Inward/outward material ledger, deadstock classification, departmental consumption, and asset balance registers.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/store',
-    icon: Warehouse,
-    category: 'Purchase, Inventory & Assets',
-    badge: 'Stock Matrix',
-    isExisting: true,
-  },
-  {
     id: 'orig_bills',
     title: 'Evidence Archive & Bill Register',
     description: 'Full digital repository of all uploaded expense bills, vendor invoices, and supporting tax challans.',
@@ -513,92 +447,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
 
-  // 9. Administration & Governance
-  {
-    id: 'orig_dispatch_diary',
-    title: 'Inward & Outward Dak Diary Register',
-    description: 'Chronological official SGPC Dak Master Diary tracking Inward Diary Nos, Outward Dispatches, Speed Post / Courier tracking, and delivery receipts.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/dispatch?tab=diary_register',
-    icon: BookCheck,
-    category: 'Administration & Governance',
-    badge: 'Dak Registry',
-    isExisting: true,
-  },
-  {
-    id: 'orig_dispatch',
-    title: 'Communication & Outward Dispatch Register',
-    description: 'Audit trail of Outward Dispatches, postal tracking numbers, original documents, and Head Office duty compliance reports.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/dispatch',
-    icon: Send,
-    category: 'Administration & Governance',
-    badge: 'Outward Dispatch',
-    isExisting: true,
-  },
-  {
-    id: 'orig_permissions',
-    title: 'Permission Orders & Staff Duty Rosters',
-    description: 'Directorate sanction letters, deputation orders, staff duty allocations, compliance milestones, and verified sign-offs.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/communication?tab=permissions_duties',
-    icon: ClipboardCheck,
-    category: 'Administration & Governance',
-    badge: 'Duty Orders',
-    isExisting: true,
-  },
-  {
-    id: 'orig_surveys',
-    title: 'Surveys & Branch Compliance',
-    description: 'Google Forms-style questionnaire audit, branch response rates, and infrastructure inspection submissions.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/surveys',
-    icon: ClipboardList,
-    category: 'Administration & Governance',
-    badge: 'Forms System',
-    isExisting: true,
-  },
-
-  // 10. Audit, Security & Compliance
-  {
-    id: 'orig_user_management',
-    title: 'User Clearances & 2FA Security',
-    description: 'Institutional RBAC permissions matrix, branch clearance levels, Two-Factor Authentication compliance, and active sessions.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/user-management',
-    icon: ShieldCheck,
-    category: 'Audit, Security & Compliance',
-    badge: '2FA Security',
-    isExisting: true,
-  },
-
-  // 11. Students & Admissions
-  {
-    id: 'orig_admissions',
-    title: 'Student Admissions & Enrollment Matrix',
-    description: 'Class-wise enrollment strength, gender ratio demographics, student admission numbers, parent contact info, and registration verification.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/academics/admissions',
-    icon: GraduationCap,
-    category: 'Students & Admissions',
-    badge: 'Admissions',
-    isExisting: true,
-  },
-
-  // 12. Transport & Fleet
-  {
-    id: 'orig_transport',
-    title: 'Transport Route & Bus Fee Register',
-    description: 'Vehicle route manifests, stop-wise student passenger allocations, transport fee collections, bus passes, and route profitability.',
-    format: 'PDF / EXCEL',
-    href: '/dashboard/transport',
-    icon: Building2,
-    category: 'Transport & Fleet',
-    badge: 'Transport',
-    isExisting: true,
-  },
-
-  // 13. Audit, Security & Compliance (cont.)
+  // 9. Audit, Security & Compliance
   {
     id: 'orig_internal_audit_hub',
     title: 'Internal Audit Hub',
@@ -611,7 +460,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
 
-  // 14. Executive & Multi-Branch
+  // 10. Executive & Multi-Branch
   {
     id: 'orig_variance_forecast',
     title: 'Institutional Variance & Forecast',

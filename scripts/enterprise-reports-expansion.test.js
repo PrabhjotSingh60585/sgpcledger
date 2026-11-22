@@ -91,11 +91,18 @@ test('Unified Report Center: Preserved Original Reports Registered in Catalog', 
   assert.ok(catalogContent.includes('Internal Audit Hub'), 'Internal Audit Hub preserved');
   assert.ok(catalogContent.includes('Pending Salaries & Arrears Schedule'), 'Pending Salaries preserved');
   assert.ok(catalogContent.includes('General Ledger & Vouchers'), 'General Ledger preserved');
-  assert.ok(catalogContent.includes('Accounts & Financial Statements'), 'Financial Statements preserved');
-  assert.ok(catalogContent.includes('General Cash & Day Book Ledger'), 'Day Book preserved');
-  assert.ok(catalogContent.includes('Bank Reconciliation Statement (BRS)'), 'BRS preserved');
   assert.ok(catalogContent.includes('Fee Reports Suite & QR Audit Hub'), 'Fee Reports Suite preserved');
   assert.ok(catalogContent.includes('SGPC Comparative Budget Proforma (੬੧ ਮੱਦਾਂ)'), 'Budget Proforma preserved');
+});
+
+test('Unified Report Center: No Operational Slide Redirect Entries in Report Catalog', () => {
+  const catalogContent = fs.readFileSync(catalogPath, 'utf8');
+  // Must NOT contain links navigating away to operational dashboard slides
+  assert.ok(!catalogContent.includes("href: '/dashboard/attendance'"), 'No redirect to /dashboard/attendance');
+  assert.ok(!catalogContent.includes("href: '/dashboard/store'"), 'No redirect to /dashboard/store');
+  assert.ok(!catalogContent.includes("href: '/dashboard/transport'"), 'No redirect to /dashboard/transport');
+  assert.ok(!catalogContent.includes("href: '/dashboard/dispatch'"), 'No redirect to /dashboard/dispatch');
+  assert.ok(!catalogContent.includes("href: '/dashboard/user-management'"), 'No redirect to /dashboard/user-management');
 });
 
 test('Unified Report Center: 110 Additional Enterprise Reports Present & Unique', () => {
