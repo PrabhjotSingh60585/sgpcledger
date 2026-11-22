@@ -131,8 +131,8 @@ export function UnifiedBiometricSetupHub({
     try {
       const parseResult = await parseUniversalAttendanceFile(file, {
         employees,
-        targetMonth,
-        targetYear,
+        month: targetMonth,
+        year: targetYear,
       });
 
       if (!parseResult.records || parseResult.records.length === 0) {

@@ -4,6 +4,7 @@ import {
   ReportCustomizationTemplate,
   CustomColumnConfig,
 } from './template-types';
+import { ADDITIONAL_REPORT_DEFINITIONS } from './additional-report-definitions';
 
 export interface ReportModuleInfo {
   id: ReportModuleId;
@@ -2430,7 +2431,11 @@ const EXTENDED_REPORTS: ReportDefinition[] = [
 ];
 
 // Dynamic In-Memory Registry (auto-extensible)
-export const REPORT_REGISTRY: ReportDefinition[] = [...BASE_REPORTS, ...EXTENDED_REPORTS];
+export const REPORT_REGISTRY: ReportDefinition[] = [
+  ...BASE_REPORTS,
+  ...EXTENDED_REPORTS,
+  ...ADDITIONAL_REPORT_DEFINITIONS,
+];
 
 const dynamicRegistry = new Map<string, ReportDefinition>(
   REPORT_REGISTRY.map((r) => [r.id, r])

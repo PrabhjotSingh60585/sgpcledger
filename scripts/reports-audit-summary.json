@@ -1,0 +1,328 @@
+{
+  "totalPageRoutes": 136,
+  "totalApiRoutes": 152,
+  "totalCombinedRoutes": 288,
+  "pageRoutesSample": [
+    "college-enquiry",
+    "dashboard/academic-planner",
+    "dashboard/academics",
+    "dashboard/accounting-integration",
+    "dashboard/accounts/chart-of-accounts",
+    "dashboard/accounts/day-book",
+    "dashboard/accounts/day-book-old",
+    "dashboard/accounts/excel-ledger",
+    "dashboard/accounts/income-expenditure",
+    "dashboard/accounts/journal-vouchers",
+    "dashboard/accounts",
+    "dashboard/accounts/reconciliation",
+    "dashboard/accounts/reports",
+    "dashboard/accounts/tally-integration",
+    "dashboard/acr",
+    "dashboard/admin-grant-management",
+    "dashboard/admin-stock-management",
+    "dashboard/advances",
+    "dashboard/approvals",
+    "dashboard/assistant-director"
+  ],
+  "registeredReportsCount": 68,
+  "registeredReports": [
+    {
+      "id": "accounting_general_ledger",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_cash_book",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_day_book",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_trial_balance",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_balance_sheet",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_income_expenditure",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_receipts",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_payments",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_journal_entries",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_bank_reconciliation",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "accounting_account_statements",
+      "moduleId": "accounting"
+    },
+    {
+      "id": "fee_collection",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_outstanding",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_student_ledger",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_receipts",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_discounts",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_fines",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_refunds",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_head_summary",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_class_collection",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "fee_monthly_collection",
+      "moduleId": "fee_management"
+    },
+    {
+      "id": "budget_allocation",
+      "moduleId": "budget_management"
+    },
+    {
+      "id": "budget_utilization",
+      "moduleId": "budget_management"
+    },
+    {
+      "id": "budget_variance",
+      "moduleId": "budget_management"
+    },
+    {
+      "id": "budget_approved",
+      "moduleId": "budget_management"
+    },
+    {
+      "id": "budget_summary",
+      "moduleId": "budget_management"
+    },
+    {
+      "id": "salary_register",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_slips",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_payroll_summary",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_approval",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_deductions",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_advances",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "salary_arrears",
+      "moduleId": "salary_payroll"
+    },
+    {
+      "id": "purchase_orders",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "purchase_bills",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "purchase_expenses",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "purchase_vendor_statements",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "purchase_approvals",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "purchase_payments",
+      "moduleId": "purchase_expenses"
+    },
+    {
+      "id": "banking_statements",
+      "moduleId": "banking"
+    },
+    {
+      "id": "banking_reconciliation",
+      "moduleId": "banking"
+    },
+    {
+      "id": "banking_deposits",
+      "moduleId": "banking"
+    },
+    {
+      "id": "banking_withdrawals",
+      "moduleId": "banking"
+    },
+    {
+      "id": "banking_transfers",
+      "moduleId": "banking"
+    },
+    {
+      "id": "banking_book",
+      "moduleId": "banking"
+    },
+    {
+      "id": "students_register",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "students_class_lists",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "students_admissions",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "students_profiles",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "students_fee_balances",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "students_enrollment",
+      "moduleId": "students_admissions"
+    },
+    {
+      "id": "staff_register",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "staff_attendance",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "leave_data",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "staff_leaves",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "staff_directory",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "staff_financial",
+      "moduleId": "staff_hr"
+    },
+    {
+      "id": "academics_attendance",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "academics_examinations",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "academics_marksheets",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "academics_report_cards",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "academics_timetables",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "academics_performance",
+      "moduleId": "academic_management"
+    },
+    {
+      "id": "admin_approval_history",
+      "moduleId": "admin_audit"
+    },
+    {
+      "id": "admin_audit_logs",
+      "moduleId": "admin_audit"
+    },
+    {
+      "id": "admin_branch_summaries",
+      "moduleId": "admin_audit"
+    },
+    {
+      "id": "admin_user_activity",
+      "moduleId": "admin_audit"
+    },
+    {
+      "id": "admin_compliance",
+      "moduleId": "admin_audit"
+    }
+  ],
+  "existingReportPagesCount": 22,
+  "existingReportPages": [
+    "advance-summary",
+    "approved-salary",
+    "attendance-sheet",
+    "bills",
+    "budget-summary",
+    "class-fee-summary",
+    "employee-accounts",
+    "employee-list",
+    "increments",
+    "internal-audit-hub",
+    "leave-data",
+    "ledger",
+    "monthly-summary",
+    "opening-balances",
+    "outstanding-advances",
+    "pending-payments",
+    "pending-salaries",
+    "salary-audit",
+    "salary-bill",
+    "tally",
+    "tax-compliance",
+    "variance-forecast"
+  ],
+  "firestoreCollections": []
+}

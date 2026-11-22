@@ -84,22 +84,32 @@ interface ReportDesignerClientProps {
     headerBgColor?: string;
     headerAccentColor?: string;
   };
+  initialReportId?: string;
 }
 
 export function ReportDesignerClient({
   branchId,
   canEdit,
   schoolIdentity,
+  initialReportId,
 }: ReportDesignerClientProps) {
   const { toast } = useToast();
 
   // Selection states
   const [selectedModule, setSelectedModule] = React.useState<ReportModuleId>('accounting');
-  const [selectedReportId, setSelectedReportId] = React.useState<string>('accounting_general_ledger');
+  const [selectedReportId, setSelectedReportId] = React.useState<string>(initialReportId || 'accounting_general_ledger');
   const [activeFormatTab, setActiveFormatTab] = React.useState<'branding' | 'pdf' | 'excel' | 'layout' | 'signatories'>('branding');
   const [previewMode, setPreviewMode] = React.useState<'pdf' | 'excel'>('pdf');
   const [isFullScreenPreview, setIsFullScreenPreview] = React.useState<boolean>(false);
   const [previewZoom, setPreviewZoom] = React.useState<number>(100);
+
+  React.useEffect(() => {
+    if (initialReportId) {
+      setSelectedReportId(initialReportId);
+      const def = getReportDefinition(initialReportId);
+      if (def?.moduleId) setSelectedModule(def.moduleId);
+    }
+  }, [initialReportId]);
 
   // Loaded template & definition state
   const [template, setTemplate] = React.useState<ReportCustomizationTemplate | null>(null);
