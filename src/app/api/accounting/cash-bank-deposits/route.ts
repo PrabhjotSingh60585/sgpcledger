@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedBranch = clean(searchParams.get('branchId'), 120);
 
-  const ownBranch = clean(principal.branchId || principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : ''));
+  const ownBranch = clean(principal.branchId || principal.profile?.branchId || principal.profile?.branchCode || (principal.isBranch ? principal.uid : ''));
   const effectiveBranch = principal.isAdmin || principal.isSuperAdmin || principal.isExecutive
     ? (requestedBranch && requestedBranch !== 'ALL' ? requestedBranch : null)
     : ownBranch;
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     if (!accountingDate || !/^\d{4}-\d{2}-\d{2}$/.test(accountingDate)) return jsonError('Accounting date must use YYYY-MM-DD.', 400);
     if (!bankAccountId) return jsonError('A destination Management Bank Account is required.', 400);
 
-    const ownBranch = clean(principal.branchId || principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : ''));
+    const ownBranch = clean(principal.branchId || principal.profile?.branchId || principal.profile?.branchCode || (principal.isBranch ? principal.uid : ''));
     if (!principal.isAdmin && !principal.isSuperAdmin && !principal.isExecutive && branchId !== ownBranch) {
       return jsonError('Cross-branch access denied.', 403);
     }
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
     if (!snap.exists) return jsonError('Deposit record not found.', 404);
 
     const deposit = snap.data()!;
-    const ownBranch = clean(principal.branchId || principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : ''));
+    const ownBranch = clean(principal.branchId || principal.profile?.branchId || principal.profile?.branchCode || (principal.isBranch ? principal.uid : ''));
     if (!principal.isAdmin && !principal.isSuperAdmin && !principal.isExecutive && deposit.branchId !== ownBranch) {
       return jsonError('Cross-branch access denied.', 403);
     }
