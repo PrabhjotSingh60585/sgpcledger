@@ -1139,13 +1139,13 @@ export default function TallyIntegrationPage() {
 
   const exportNameProjection = useMemo(() => {
     const byOriginal = new Map(exportServerProjection.aliases.map(
-      pair => [pair.originalName.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase(), pair.budgetName]
+      pair => [pair.originalName.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase(), pair.budgetName]
     ));
     return {
       approvedHeads: exportServerProjection.approvedHeads,
       mappedNames: exportServerProjection.mappedNames,
       conflicts: exportServerProjection.conflicts,
-      resolve: (name: string) => byOriginal.get(String(name || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase()) || name,
+      resolve: (name: string) => byOriginal.get(String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()) || name,
     };
   }, [exportServerProjection]);
 
