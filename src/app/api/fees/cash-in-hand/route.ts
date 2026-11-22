@@ -91,7 +91,43 @@ export async function POST(request: Request) {
       status: 'IN_CUSTODY', createdAt: time, updatedAt: time,
       policy: { graceBankDays: 2, finePerThousand: 10, repeatedDaily: false },
     };
-    await recordRef.create(record);
+    // Verify the selected collection-day cash from Firestore; browser totals are never authoritative.
+    // Student receipts can use any of the three supported date fields.
+    const nextDay = new Date(cashDate + 'T00:00:00.000Z');
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const nextDate = nextDay.toISOString().slice(0, 10);
+    const receipts = await Promise.all(['transactionDate', 'receiptDate', 'receivedOn'].map(field =>
+      db.collection('student_receipts').where(field, '>=', cashDate).where(field, '<', nextDate).get()
+    ));
+    const deduped = new Map<string, any>();
+    for (const snapshot of receipts) {
+      for (const doc of snapshot.docs) deduped.set(doc.id, doc.data());
+    }
+    const systemCash = [...deduped.values()]
+      .filter(receipt => receipt.branchId === branchId && String(receipt.status || '').toLowerCase() !== 'cancelled')
+      .filter(receipt => String(receipt.mode || receipt.paymentMode || '').toLowerCase() === 'cash')
+      .filter(receipt => String(receipt.receiptDate || receipt.transactionDate || receipt.receivedOn || '').slice(0, 10) === cashDate)
+      .reduce((sum, receipt) => sum + Number(receipt.amountPaid || receipt.amount || 0), 0);
+    if (systemCash <= 0) return fail('No server-verified cash receipts found for the selected collection date.', 409);
+    const directDepositsSnapshot = await db.collection('cash_bank_deposits').where('branchId', '==', branchId).get();
+    const directDeposits = directDepositsSnapshot.docs
+      .filter(doc => doc.data().accountingDate === cashDate && doc.data().status === 'TRANSFER_POSTED')
+      .reduce((sum, doc) => sum + Number(doc.data().amount || 0), 0);
+    const dayControlRef = db.collection('cash_in_hand_day_controls').doc(branchId + '_' + cashDate);
+    try {
+      await db.runTransaction(async tx => {
+        const daySnapshot = await tx.get(dayControlRef);
+        const alreadyAssigned = Number(daySnapshot.data()?.assignedAmount || 0);
+        if (alreadyAssigned + amount + directDeposits > systemCash + 0.001) {
+          throw new Error('Handover exceeds unassigned system cash after existing bank deposits.');
+        }
+        tx.create(recordRef, record);
+        tx.set(dayControlRef, { branchId, cashDate,
+          assignedAmount: Math.round((alreadyAssigned + amount) * 100) / 100,
+          sourceCashAtLastHandover: systemCash, directDepositsAtLastHandover: directDeposits,
+          updatedAt: time }, { merge: true });
+      });
+    } catch (error: any) { return fail(error.message || 'Unable to reserve cash for handover.', 409); }
     await db.collection('cash_in_hand_audit').add({
       branchId, recordId: recordRef.id, action, actorUid: principal.uid, at: time,
       details: { amount, employeeId, cashDate },
