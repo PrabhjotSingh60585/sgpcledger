@@ -4,7 +4,7 @@
  * Implements the institutional master blueprint:
  * 1. Bank-selected Tally data fetching (preserves unselected accounts).
  * 2. Two display modes (Chart of Accounts Name vs Tally Ledger Name) for budget heads.
- * 3. Exact canonical-name matching between Tally ledgers and approved budget heads.
+ * 3. Exact, explicitly mapped legacy Tally ledger names to approved budget heads; preserve original names.
  * 4. Available budget calculation: Approved (read-only) - Actual Utilisation (from Tally expenses).
  * 5. Period Movement: Opening + Disbursements - Settlements - Recoveries = Closing.
  * 6. Bank Movement: Institution-wide monitoring of selected bank accounts.
@@ -337,7 +337,9 @@ export function getBudgetHeadMappings(branchId?: string): BudgetHeadMapping[] {
             .filter(mapping => typeof mapping?.coaName === 'string' && mapping.coaName.trim())
             .map(mapping => ({
               ...mapping,
-              tallyLedgerNames: [mapping.coaName.trim()],
+              tallyLedgerNames: Array.isArray(mapping.tallyLedgerNames) && mapping.tallyLedgerNames.length
+                ? mapping.tallyLedgerNames.map((name: string) => String(name).trim()).filter(Boolean)
+                : [mapping.coaName.trim()],
             }));
           localStorage.setItem(storageKey, JSON.stringify(canonicalMappings));
           return canonicalMappings;
@@ -369,8 +371,20 @@ export function saveBudgetHeadMapping(
 
   const cleanNames = Array.from(new Set(tallyLedgerNames.map(s => s.trim()).filter(Boolean)));
   const canonicalName = coaName?.trim();
-  if (!canonicalName || cleanNames.length !== 1 || cleanNames[0].toLowerCase() !== canonicalName.toLowerCase()) {
-    throw new Error('Tally ledger names must exactly match the approved budget-head name.');
+  if (!budgetHeadId?.trim() || !canonicalName || !cleanNames.length) {
+    throw new Error('Select an approved budget head and at least one original Tally ledger name.');
+  }
+  // A Tally ledger is allowed to have a different historical name, but it must
+  // not be allocated to two separate budget heads in this branch.
+  const reserved = new Set(cleanNames.map(name => name.toLocaleLowerCase()));
+  const conflict = current.find(m =>
+    m.budgetHeadId !== budgetHeadId && m.headCode !== budgetHeadId &&
+    [m.coaName, ...(m.tallyLedgerNames || [])].some(name =>
+      reserved.has(String(name || '').trim().toLocaleLowerCase())
+    )
+  );
+  if (conflict) {
+    throw new Error(`This Tally ledger is already linked to budget head ${conflict.headCode} (${conflict.coaName}).`);
   }
 
   if (existingIdx >= 0) {
@@ -405,13 +419,13 @@ export function resolveTallyLedgerToBudgetHead(
   if (!tallyLedgerName) return null;
   const norm = tallyLedgerName.trim().toLowerCase();
 
-  for (const m of mappings) {
-    // Tally ledger names must match the approved chart name exactly.
-    if (m.coaName.trim().toLowerCase() === norm) {
-      return m;
-    }
-  }
-  return null;
+  const candidates = mappings.filter(m =>
+    [m.coaName, ...(m.tallyLedgerNames || [])].some(name =>
+      String(name || '').trim().toLowerCase() === norm
+    )
+  );
+  // Fail closed if imported legacy mappings conflict; never double-post actuals.
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 // ==========================================
@@ -733,11 +747,18 @@ export function calculateBudgetMatrixData(
       lastUpdated: '',
     };
 
-    // Only the canonical approved budget-head name is accepted as a Tally ledger.
+    // Use the original ledger aliases only after explicit mapping to this
+    // approved head. Mapping affects reporting, never the underlying voucher.
     const matchedVouchers: BudgetMatrixItem['vouchers'] = [];
     const matchedVoucherIds = new Set<string>();
 
-    const searchNames = [head.englishName.trim().toLowerCase()];
+    const searchNames = Array.from(new Set(
+      [head.englishName, ...(mapping.tallyLedgerNames || [])]
+        .map(name => String(name || '').trim().toLowerCase()).filter(Boolean)
+    )).filter(name => {
+      const target = resolveTallyLedgerToBudgetHead(name, mappings);
+      return target?.budgetHeadId === head.headId;
+    });
 
     searchNames.forEach(name => {
       const vList = expensesByTallyName.get(name) || [];
@@ -763,7 +784,7 @@ export function calculateBudgetMatrixData(
     const netDifference = actualUtilisation - preApproval;
 
     const displayParticulars = displayMode === 'tally'
-      ? head.englishName
+      ? (mapping.tallyLedgerNames?.find(name => name.toLowerCase() !== head.englishName.toLowerCase()) || head.englishName)
       : head.englishName || mapping.coaName;
 
     const utilisationPercent = approvedBudget > 0 ? Math.round((actualUtilisation / approvedBudget) * 100) : 0;
@@ -773,7 +794,7 @@ export function calculateBudgetMatrixData(
       headCode: head.headCode,
       coaName: head.englishName || mapping.coaName,
       punjabiName: head.punjabiName || mapping.punjabiName || '',
-      tallyNames: [head.englishName],
+      tallyNames: mapping.tallyLedgerNames || [head.englishName],
       displayParticulars,
       category: head.category,
       approvedBudget,
