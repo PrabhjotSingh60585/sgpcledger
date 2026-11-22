@@ -317,3 +317,49 @@ test('Salary Desk 3.0: Backward-Compatible URL Tab Parameter Mapping', () => {
   assert.strictEqual(mapTabToWorkspace('bank'), 'reports');
   assert.strictEqual(mapTabToWorkspace(null), 'payroll');
 });
+
+
+test('Salary Desk 3.0: remove explicitly flagged demo revisions and claims without deleting genuine records', () => {
+  const ts = require('typescript');
+  const vm = require('node:vm');
+  const engineSource = fs.readFileSync(path.join(__dirname, '../src/lib/payroll/payroll-processing-engine.ts'), 'utf8');
+  const start = engineSource.indexOf('function isExplicitPayrollDemoRecord(');
+  const end = engineSource.indexOf('/**\n * Storage Helpers', start);
+  assert.ok(start >= 0 && end > start, 'Explicit demo filter exists in production source');
+
+  const executable = ts.transpileModule(
+    engineSource.slice(start, end) + '\nmodule.exports = { getStoredPayrollRecordsWithoutDemos };',
+    { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }
+  ).outputText;
+  const stored = new Map([
+    ['revisions', JSON.stringify([
+      { id: 'REV-DEMO-1', employeeName: 'Example' },
+      { id: 'REV-REAL-2026', employeeName: 'Real staff member' },
+      { id: 'REV-REAL-2027', employeeName: 'Demo is a legitimate surname' }
+    ])],
+    ['claims', JSON.stringify([
+      { id: 'CLM-001', source: 'mock' },
+      { id: 'CLM-SAMPLE-2' },
+      { id: 'CLM-REAL-2', source: 'staff' }
+    ])]
+  ]);
+  const sandbox = {
+    module: { exports: {} },
+    localStorage: {
+      getItem: key => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value)
+    }
+  };
+  vm.runInNewContext(executable, sandbox);
+  const load = sandbox.module.exports.getStoredPayrollRecordsWithoutDemos;
+  const revisions = load('revisions');
+  const claims = load('claims');
+
+  assert.deepStrictEqual(Array.from(revisions, row => row.id), ['REV-REAL-2026', 'REV-REAL-2027']);
+  assert.deepStrictEqual(Array.from(claims, row => row.id), ['CLM-REAL-2']);
+  assert.equal(JSON.parse(stored.get('revisions')).length, 2, 'Demo revisions are removed from storage');
+  assert.equal(JSON.parse(stored.get('claims')).length, 1, 'Demo claims are removed from storage');
+
+  const wizard = fs.readFileSync(path.join(__dirname, '../src/components/salary/payroll-run-wizard.tsx'), 'utf8');
+  assert.doesNotMatch(wizard, /17 Faculty Members|7 Administrative Staff|5 Support Staff|2 Scale revisions active|1 Scale revision active/);
+});
