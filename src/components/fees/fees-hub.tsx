@@ -62,7 +62,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { StudentFeeLedger } from './student-fee-ledger';
+import { StudentFeeLedger } from './student-fee-ledger';\nimport { resolveStudentFeePosition } from '@/lib/fee-calculation';
 import { AddStudentDialog } from './add-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { AddClassDialog } from './add-class-dialog';
@@ -165,7 +165,7 @@ export function FeesHub() {
     const [pendingOnlineCount, setPendingOnlineCount] = React.useState<number>(0);
     const [activeAction, setActiveAction] = React.useState<FeeActionTab>('collect');
     const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
-    const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
+    const [feeStudentSearch, setFeeStudentSearch] = React.useState('');\n    const [feeClassFilter, setFeeClassFilter] = React.useState('all');\n    const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
     const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
 
     const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
@@ -347,19 +347,19 @@ export function FeesHub() {
 
     const feeStudentResults = React.useMemo(() => {
         const queryText = feeStudentSearch.trim().toLowerCase();
-        return [...(students || [])]
-            .filter(student => {
-                if (!queryText) return true;
-                return [
-                    student.name,
-                    student.admissionNo,
-                    student.fatherName,
-                    student.phoneNumber,
-                ].some(value => String(value || '').toLowerCase().includes(queryText));
-            })
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .slice(0, 8);
-    }, [students, feeStudentSearch]);
+        return (students || []).filter(student => {
+            if (feeClassFilter !== 'all' && student.classId !== feeClassFilter) return false;
+            if (queryText && ![student.name, student.admissionNo, student.fatherName, student.phoneNumber]
+                .some(value => String(value || '').toLowerCase().includes(queryText))) return false;
+            if (feeBalanceFilter !== 'all') {
+                const p = resolveStudentFeePosition({ student, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: 12 });
+                if (feeBalanceFilter === 'due' && p.outstanding <= 0) return false;
+                if (feeBalanceFilter === 'paid' && p.outstanding > 0) return false;
+                if (feeBalanceFilter === 'unpaid' && p.paid > 0) return false;
+            }
+            return true;
+        }).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 50);
+    }, [students, feeStudentSearch, feeClassFilter, feeBalanceFilter, receipts, classFees, feeStructures, feeDiscounts]);
 
     const handleActionTabChange = (value: string) => {
         setActiveAction(value as FeeActionTab);
@@ -880,9 +880,20 @@ export function FeesHub() {
                             </div>
                         </div>
 
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <Select value={feeClassFilter} onValueChange={setFeeClassFilter}>
+                                <SelectTrigger className="w-52"><SelectValue placeholder="All classes" /></SelectTrigger>
+                                <SelectContent><SelectItem value="all">All classes</SelectItem>{(classFees || []).map(cf => <SelectItem key={cf.id} value={cf.id}>{cf.name}{cf.section ? ' - ' + cf.section : ''}</SelectItem>)}</SelectContent>
+                            </Select>
+                            <Select value={feeBalanceFilter} onValueChange={setFeeBalanceFilter}>
+                                <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+                                <SelectContent><SelectItem value="all">All balances</SelectItem><SelectItem value="due">Balance due</SelectItem><SelectItem value="paid">Fully paid</SelectItem><SelectItem value="unpaid">No payment</SelectItem></SelectContent>
+                            </Select>
+                            <span className="self-center text-xs text-slate-500">Showing {feeStudentResults.length} students (maximum 50)</span>
+                        </div>
                         <div className="mt-6 divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden shadow-xs">
                             {feeStudentResults.length > 0 ? feeStudentResults.map(student => {
-                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;
+                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;\n                                const position = resolveStudentFeePosition({ student, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: 12 });
                                 return (
                                     <button
                                         key={student.id}
@@ -898,6 +909,11 @@ export function FeesHub() {
                                                 {student.fatherName && <span>Parent: {student.fatherName}</span>}
                                                 {student.phoneNumber && <span>Phone: {student.phoneNumber}</span>}
                                             </div>
+                                        </div>
+                                        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums">
+                                            <span>Demand <strong className="block text-slate-900">{currencyFormatter.format(position.demand)}</strong></span>
+                                            <span>Paid <strong className="block text-emerald-700">{currencyFormatter.format(position.paid)}</strong></span>
+                                            <span>Balance <strong className="block text-rose-700">{currencyFormatter.format(position.outstanding)}</strong></span>
                                         </div>
                                         <span className="flex shrink-0 items-center gap-2 text-xs font-black text-orange-600 bg-orange-50 px-3.5 py-2 rounded-xl border border-orange-200/60 group-hover:bg-orange-600 group-hover:text-white transition-all">
                                             Open Ledger & Collect
@@ -985,7 +1001,7 @@ export function FeesHub() {
                         </div>
                     </div>
 
-                    <ReportsHub />
+                    <ReportsHub onOpenStudent={studentId => { setSelectedStudentId(studentId); }} />
                 </TabsContent>
 
             </Tabs>
