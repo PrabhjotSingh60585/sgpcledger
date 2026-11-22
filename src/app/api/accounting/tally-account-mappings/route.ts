@@ -282,7 +282,7 @@ export async function POST(request: Request) {
       if (existing.branchId && existing.branchId !== branchId) {
         return errorResponse('Mapping does not belong to the requested branch.', 403);
       }
-      const norm = (name: unknown) => String(name || '').trim().replace(/\\s+/g, ' ').toLowerCase();
+      const norm = (name: unknown) => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
       const candidateNames = new Set(
         [existing.tallyLedgerName, ...(Array.isArray(existing.tallyAliases) ? existing.tallyAliases : [])]
           .map(norm).filter(Boolean)
