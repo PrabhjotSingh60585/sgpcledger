@@ -86,13 +86,15 @@ export async function GET(request: Request) {
         if (source?.trim()) candidates.add(source.trim());
       }
     }
-    const aliases = [...candidates].map(originalName => ({
-      originalName,
-      budgetName: projection.resolve(originalName),
-    })).filter(pair =>
-      pair.budgetName !== pair.originalName ||
-      (budget?.heads || []).some(head => norm(head.englishName) === norm(pair.originalName))
-    );
+    const aliases = [...candidates].map(originalName => {
+      const budgetName = projection.resolve(originalName);
+      const head = (budget?.heads || []).find(row => norm(row.englishName) === norm(budgetName));
+      return {
+        originalName, budgetName,
+        budgetHeadId: head?.headId || '',
+        budgetHeadCode: head?.headCode || '',
+      };
+    }).filter(pair => Boolean(pair.budgetHeadId));
     // An approved alias that collides with two Budget heads is not exposed or used.
     const blocked = new Set(projection.conflicts.map(norm));
     const safeAliases = aliases.filter(pair => !blocked.has(norm(pair.originalName)));
