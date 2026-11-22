@@ -55,6 +55,9 @@ interface RecordGrantAdvanceDialogProps {
   grants: Party[];
   advances: Advance[];
   defaultGrantId?: string;
+  initialAmount?: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onAdvanceRecorded?: () => void;
   trigger?: React.ReactNode;
 }
@@ -63,13 +66,21 @@ export function RecordGrantAdvanceDialog({
   grants,
   advances,
   defaultGrantId,
+  initialAmount,
+  open: controlledOpen,
+  onOpenChange,
   onAdvanceRecorded,
   trigger,
 }: RecordGrantAdvanceDialogProps) {
   const { currentUser, currentUserProfile, currentBranchId, addAdvance, updateParty } = useData();
   const { toast } = useToast();
 
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   // Form State
@@ -90,8 +101,20 @@ export function RecordGrantAdvanceDialog({
   }, [grants]);
 
   const selectedGrant = React.useMemo(() => {
-    return activeGrants.find(g => g.id === selectedGrantId) || activeGrants[0];
+    // A newly created grant may not yet be present in the Firestore listener.
+    // Never silently switch its receipt to a different grant.
+    return selectedGrantId ? activeGrants.find(g => g.id === selectedGrantId) : activeGrants[0];
   }, [activeGrants, selectedGrantId]);
+
+  React.useEffect(() => {
+    if (open && defaultGrantId) setSelectedGrantId(defaultGrantId);
+  }, [open, defaultGrantId]);
+
+  React.useEffect(() => {
+    if (open && initialAmount !== undefined && Number.isFinite(initialAmount)) {
+      setAmount(String(initialAmount));
+    }
+  }, [open, initialAmount]);
 
   // Load Bank Accounts & Default Voucher Ref
   React.useEffect(() => {
@@ -161,6 +184,15 @@ export function RecordGrantAdvanceDialog({
         variant: 'destructive',
         title: 'Validation Error',
         description: 'Please select an authorized grant.',
+      });
+      return;
+    }
+
+    if (!activeBank) {
+      toast({
+        variant: 'destructive',
+        title: 'Bank Account Required',
+        description: 'Select a verified management bank account to record the grant receipt.',
       });
       return;
     }
@@ -268,14 +300,16 @@ export function RecordGrantAdvanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center gap-2">
-            <HandCoins className="h-4 w-4" />
-            <span>Record Grant Advance</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      {(controlledOpen === undefined || trigger) && (
+        <DialogTrigger asChild>
+          {trigger || (
+            <Button className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center gap-2">
+              <HandCoins className="h-4 w-4" />
+              <span>Record Grant Advance</span>
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
 
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 border-slate-200">
         <DialogHeader className="pb-3 border-b">
@@ -296,6 +330,11 @@ export function RecordGrantAdvanceDialog({
 
         <form onSubmit={handleSubmit} className="space-y-5 pt-3">
           {/* 1. GRANT SELECTION */}
+          {defaultGrantId && !selectedGrant && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+              The newly created grant is loading. Advance confirmation will become available when the grant record is synchronized.
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
               <Building2 className="h-3.5 w-3.5 text-blue-600" />
@@ -502,7 +541,7 @@ export function RecordGrantAdvanceDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || isOverCeiling || isCeilingZero || numAmount <= 0}
+              disabled={isSubmitting || !selectedGrant || !activeBank || isOverCeiling || isCeilingZero || numAmount <= 0}
               className="rounded-xl text-xs font-black uppercase tracking-wider bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center gap-2"
             >
               {isSubmitting ? (

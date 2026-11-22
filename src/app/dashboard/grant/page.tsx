@@ -45,6 +45,7 @@ import { GrantMaterialVerificationTab } from './grant-material-verification-tab'
 import { GrantFinanceLinkageTab } from './grant-finance-linkage-tab';
 import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
 import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
+import { RecordGrantAdvanceDialog } from './record-grant-advance-dialog';
 import { PackageCheck, Landmark, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CalendarDays } from 'lucide-react';
@@ -274,6 +275,7 @@ export default function GrantManagementPage() {
     const canManageGrants = hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
+    const [pendingGrantAdvance, setPendingGrantAdvance] = React.useState<{ grantId: string; amount: number } | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
     const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
     const currentYear = new Date().getFullYear();
@@ -427,7 +429,7 @@ export default function GrantManagementPage() {
                         </div>
                     </div>
                     <div className="pl-2 border-l flex gap-2">
-                        {canManageGrants && <AddPartyDialog preselectedType='Grant' trigger={<Button size="default" className="h-10 px-5 rounded-2xl font-black text-xs shadow-md"><PlusCircle className="mr-1.5 h-4 w-4" /> New Grant</Button>} />}
+                        {canManageGrants && <AddPartyDialog preselectedType='Grant' onGrantAdvanceRequested={(grantId, amount) => setPendingGrantAdvance({ grantId, amount })} trigger={<Button size="default" className="h-10 px-5 rounded-2xl font-black text-xs shadow-md"><PlusCircle className="mr-1.5 h-4 w-4" /> New Grant</Button>} />}
                     </div>
                 </div>
             </div>
@@ -587,6 +589,16 @@ export default function GrantManagementPage() {
                     </TabsContent>
                 </div>
             </Tabs>
+            {canManageGrants && (
+              <RecordGrantAdvanceDialog
+                grants={(parties || []).filter(party => party.type === 'Grant')}
+                advances={advances || []}
+                defaultGrantId={pendingGrantAdvance?.grantId}
+                initialAmount={pendingGrantAdvance?.amount}
+                open={Boolean(pendingGrantAdvance)}
+                onOpenChange={(nextOpen) => { if (!nextOpen) setPendingGrantAdvance(null); }}
+              />
+            )}
         </div>
     );
 }

@@ -31,6 +31,8 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
@@ -57,11 +59,14 @@ interface AddPartyDialogProps {
   trigger?: React.ReactNode;
   onSuccess?: () => void;
   preselectedType?: PartyFormValues['type'];
+  onGrantAdvanceRequested?: (grantId: string, amount: number) => void;
 }
 
-export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddPartyDialogProps) {
+export function AddPartyDialog({ trigger, onSuccess, preselectedType, onGrantAdvanceRequested }: AddPartyDialogProps) {
   const { addParty, currentUser } = useData();
   const [open, setOpen] = React.useState(false);
+  const [recordGrantAdvance, setRecordGrantAdvance] = React.useState(false);
+  const [grantAdvanceAmount, setGrantAdvanceAmount] = React.useState('');
   const { toast } = useToast();
   const form = useForm<PartyFormValues>({
     resolver: zodResolver(partyFormSchema),
@@ -85,11 +90,26 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in.' });
         return;
     }
+    const requestedAdvanceAmount = Number(grantAdvanceAmount);
+    if (data.type === 'Grant' && recordGrantAdvance && onGrantAdvanceRequested) {
+      const sanctionedAmount = Number(data.preapprovedAmount ?? 0);
+      if (!Number.isFinite(requestedAdvanceAmount) || requestedAdvanceAmount <= 0) {
+        toast({ variant: 'destructive', title: 'Enter Advance Amount', description: 'Advance received must be greater than zero.' });
+        return;
+      }
+      if (!Number.isFinite(sanctionedAmount) || sanctionedAmount <= 0 || requestedAdvanceAmount > sanctionedAmount) {
+        toast({ variant: 'destructive', title: 'Sanction Ceiling Exceeded', description: 'Advance received cannot exceed the sanctioned grant amount.' });
+        return;
+      }
+    }
     try {
-      await addParty(
+      const createdPartyId = await addParty(
         { ...data, fiscalYear: data.type === 'Grant' ? data.fiscalYear : undefined },
         currentUser.uid
       );
+      if (data.type === 'Grant' && recordGrantAdvance && onGrantAdvanceRequested && !createdPartyId) {
+        throw new Error('The grant was not saved; advance recording cannot begin.');
+      }
       if (data.type === 'Budget Head') {
         sendBudgetAllocationNotificationAction({
           headName: data.name,
@@ -110,7 +130,12 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
       });
       setOpen(false);
       form.reset();
+      setRecordGrantAdvance(false);
+      setGrantAdvanceAmount('');
       if (onSuccess) onSuccess();
+      if (data.type === 'Grant' && recordGrantAdvance && onGrantAdvanceRequested && createdPartyId) {
+        onGrantAdvanceRequested(createdPartyId, requestedAdvanceAmount);
+      }
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -301,6 +326,47 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
                   </FormItem>
                 )}
               />
+            )}
+            {partyType === 'Grant' && onGrantAdvanceRequested && (
+              <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="record-advance-received-with-grant"
+                    checked={recordGrantAdvance}
+                    onCheckedChange={(checked) => {
+                      setRecordGrantAdvance(checked === true);
+                      if (checked !== true) setGrantAdvanceAmount('');
+                    }}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-1">
+                    <Label htmlFor="record-advance-received-with-grant" className="font-semibold">
+                      Add Advance Received
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      After creating the sanctioned grant, confirm the receiving management bank account,
+                      receipt date and voucher. No advance is posted until you confirm.
+                    </p>
+                  </div>
+                </div>
+                {recordGrantAdvance && (
+                  <div className="space-y-1.5 pl-7">
+                    <Label htmlFor="grant-initial-advance-amount">Advance Received Amount (₹)</Label>
+                    <Input
+                      id="grant-initial-advance-amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      max={Number(form.watch('preapprovedAmount') || 0) > 0 ? Number(form.watch('preapprovedAmount')) : undefined}
+                      value={grantAdvanceAmount}
+                      onChange={(event) => setGrantAdvanceAmount(event.target.value)}
+                      placeholder="Amount received against this sanctioned grant"
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">Must be within the sanctioned grant ceiling.</p>
+                  </div>
+                )}
+              </div>
             )}
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
