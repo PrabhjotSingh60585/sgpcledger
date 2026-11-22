@@ -34,8 +34,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, ContractType } from '@/lib/types';
-import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download, Coins } from 'lucide-react';
+import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, ContractType, SalarySplitConfig } from '@/lib/types';
+import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download, Coins, GitFork, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
@@ -43,6 +43,7 @@ import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { AdvancedSalaryCalculatorDialog } from '@/components/salary/advanced-salary-calculator-dialog';
+import { SplitSalaryDialog } from '@/components/salary/split-salary-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -137,6 +138,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const [boxSize, setBoxSize] = React.useState<'compact' | 'standard' | 'spacious' | 'large'>('standard');
   const [showAdjustment, setShowAdjustment] = React.useState(false);
   const [existingSalaryInfo, setExistingSalaryInfo] = React.useState<{id: string, status: string} | null>(null);
+  const [splitConfig, setSplitConfig] = React.useState<SalarySplitConfig | null>(null);
+  const [isSplitDialogOpen, setIsSplitDialogOpen] = React.useState(false);
   const isAdmin = currentUserRole === 'admin';
 
   const today = new Date();
@@ -578,6 +581,16 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
   const downloadSalarySlip = React.useCallback(() => {
     if (!selectedEmployee) return;
+    const splitRows = (splitConfig?.enabled && splitConfig.splits.length > 0)
+      ? [
+          ['--- DISBURSEMENT ALLOCATION ---', '---'],
+          ...splitConfig.splits.map((s, idx) => [
+            `Split #${idx + 1} (${s.recipientName || 'Beneficiary'}${s.bankName ? ` · ${s.bankName}` : ''}${s.accountNumber ? ` A/C ${s.accountNumber}` : ''})`,
+            currencyFormatter.format(s.amount)
+          ])
+        ]
+      : [];
+
     const rows = [
       ['Employee', selectedEmployee.name],
       ['Designation', selectedEmployee.designation || ''],
@@ -587,6 +600,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       ...calculatedTotals.calculatedEarnings.map(item => [item.name, currencyFormatter.format(item.value)]),
       ...calculatedTotals.calculatedDeductions.map(item => [`Deduction - ${item.name}`, `-${currencyFormatter.format(item.value)}`]),
       ['Net salary', currencyFormatter.format(calculatedTotals.netSalary)],
+      ...splitRows,
     ];
     const html = `<html><head><title>Salary Slip - ${selectedEmployee.name}</title><style>body{font-family:Arial;padding:32px;color:#172033}h1{color:#b91c1c}table{border-collapse:collapse;width:100%;max-width:680px}td{border-bottom:1px solid #ddd;padding:10px}td:last-child{text-align:right;font-weight:700}</style></head><body><h1>Salary Slip</h1><p>${selectedEmployee.name} · ${selectedMonth}/${selectedYear}</p><table>${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('')}</table></body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
@@ -595,12 +609,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     link.download = `salary-slip-${selectedEmployee.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.html`;
     link.click();
     URL.revokeObjectURL(url);
-  }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals]);
+  }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals, splitConfig]);
 
   React.useEffect(() => {
     if (salaryToEditId) {
       const salary = salaries.find(s => s.id === salaryToEditId);
       if (salary) {
+        if (salary.splitSalary) {
+          setSplitConfig(salary.splitSalary);
+        } else {
+          setSplitConfig(null);
+        }
         form.reset({
           employeeId: salary.employeeId,
           month: salary.month,
@@ -633,11 +652,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       );
       if (existingSalary) {
           setExistingSalaryInfo({ id: existingSalary.id, status: existingSalary.status });
+          if (existingSalary.splitSalary) {
+            setSplitConfig(existingSalary.splitSalary);
+          } else {
+            setSplitConfig(null);
+          }
           setValue('cl', existingSalary.attendanceSavedAt ? existingSalary.cl || 0 : 0);
           setValue('ml', existingSalary.attendanceSavedAt ? existingSalary.ml || 0 : 0);
           setValue('lwp', existingSalary.attendanceSavedAt ? existingSalary.lwp || 0 : 0);
           setValue('breakDays', existingSalary.attendanceSavedAt ? existingSalary.breakDays || 0 : 0);
       } else {
+        setSplitConfig(null);
         setValue('cl', 0);
         setValue('ml', 0);
         setValue('lwp', 0);
@@ -714,6 +739,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         salaryAdjustment: hasSalaryIncrement ? data.salaryAdjustment : null,
         salaryAdjustmentNewBaseAmount: hasSalaryIncrement ? roundValue(totals.effectiveBaseAmount) : null,
         fleetBreakdown: totals.fleetBreakdown,
+        splitSalary: splitConfig?.enabled ? splitConfig : null,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,
       };
@@ -1439,6 +1465,21 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                     </div>
                 </CardContent>
                 <CardFooter className="p-4 md:p-8 bg-muted/20 border-t flex flex-col gap-4">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setIsSplitDialogOpen(true)}
+                        disabled={!selectedEmployee}
+                        className={cn(
+                            "w-full h-10 rounded-xl font-black border-purple-500/30 text-purple-700 bg-purple-50/50 hover:bg-purple-100/70 transition-all",
+                            splitConfig?.enabled && "border-purple-600 bg-purple-100 text-purple-900 shadow-sm"
+                        )}
+                    >
+                        <GitFork className="mr-2 h-4 w-4 text-purple-600" />
+                        {splitConfig?.enabled
+                            ? `Split Salary Active (${splitConfig.splits.length} Accounts: ${currencyFormatter.format(splitConfig.totalSplitAmount)})`
+                            : 'Split Salary (Excel-Free Multi-Account)'}
+                    </Button>
                     <Button type="button" variant="outline" onClick={downloadSalarySlip} disabled={!selectedEmployee} className="w-full h-10 rounded-xl font-black border-primary/30 text-primary">
                         <Download className="mr-2 h-4 w-4" /> Download Salary Slip
                     </Button>
@@ -1458,6 +1499,30 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                 </CardFooter>
              </Card>
           </div>
+
+          {selectedEmployee && (
+            <SplitSalaryDialog
+              open={isSplitDialogOpen}
+              onOpenChange={setIsSplitDialogOpen}
+              netSalary={calculatedTotals.netSalary}
+              employeeName={selectedEmployee.name}
+              defaultBank={{
+                bankName: selectedEmployee.bankName,
+                accountNumber: (selectedEmployee as any).bankAccountNumber || selectedEmployee.accountNumber || '',
+                ifsc: selectedEmployee.ifscCode,
+              }}
+              currentSplitConfig={splitConfig}
+              onSave={(newConfig) => {
+                setSplitConfig(newConfig);
+                toast({
+                  title: newConfig.enabled ? 'Split Salary Configured' : 'Split Salary Disabled',
+                  description: newConfig.enabled
+                    ? `Net salary allocated across ${newConfig.splits.length} split accounts.`
+                    : 'Single primary bank account will receive standard net salary.',
+                });
+              }}
+            />
+          )}
         </form>
       </Form>
   );

@@ -89,15 +89,19 @@ export default function SalaryManagementPage() {
   const isBranch = currentUserRole === 'branch';
 
   const initialTabFromUrl = searchParams?.get('tab');
-  // Admin & Executive default to Final Review; branch/staff to Staff Data
   const [activeTab, setActiveTab] = React.useState(
-    (['setup', 'config', 'apply'].includes(initialTabFromUrl || '') ? 'wizard' : initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans' ? 'revisions_claims' : initialTabFromUrl) || 'wizard'
+    (['setup', 'config', 'apply'].includes(initialTabFromUrl || '')
+      ? 'setup'
+      : initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans'
+      ? 'revisions_claims'
+      : initialTabFromUrl === 'wizard'
+      ? 'setup'
+      : initialTabFromUrl) || 'setup'
   );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
-  const [isWizardModalOpen, setIsWizardModalOpen] = React.useState(false);
-  const [wizardSection, setWizardSection] = React.useState<'run' | 'setup'>(
-    ['setup', 'config', 'apply'].includes(initialTabFromUrl || '') ? 'setup' : 'run'
+  const [isWizardModalOpen, setIsWizardModalOpen] = React.useState(
+    initialTabFromUrl === 'wizard'
   );
 
   // Sync active tab if URL query changes
@@ -108,10 +112,11 @@ export default function SalaryManagementPage() {
         router.replace('/dashboard/communication?tab=email_integration');
       } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
+      } else if (tabParam === 'wizard') {
+        setIsWizardModalOpen(true);
+        setActiveTab('setup');
       } else if (['setup', 'config', 'apply'].includes(tabParam)) {
-        // Legacy Salary Setup links now open the setup section of Payroll Wizard.
-        setActiveTab('wizard');
-        setWizardSection('setup');
+        setActiveTab('setup');
       } else {
         setActiveTab(tabParam === 'revisions' || tabParam === 'claims_loans' ? 'revisions_claims' : tabParam);
       }
@@ -121,7 +126,7 @@ export default function SalaryManagementPage() {
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
     if (!searchParams?.get('tab')) {
-      setActiveTab((prev: string) => (prev === 'employees' || prev === 'approvals' ? 'wizard' : prev));
+      setActiveTab((prev: string) => (prev === 'employees' || prev === 'approvals' || prev === 'wizard' ? 'setup' : prev));
     }
   }, [isAdmin, isExecutive, searchParams]);
 
@@ -144,10 +149,10 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: attendance review tools appear before Final Review.
+    // Central administrators: Salary Setup is first; attendance review tools appear before Final Review.
     if (isAdmin) {
       return [
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
         { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
@@ -159,7 +164,7 @@ export default function SalaryManagementPage() {
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
@@ -170,7 +175,7 @@ export default function SalaryManagementPage() {
       ];
     } else {
       return [
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         can('canManageSalaryEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -364,26 +369,9 @@ export default function SalaryManagementPage() {
             <SalaryAuditTab />
           </TabsContent>
 
-          {/* New Zoho-inspired automation tabs */}
-          <TabsContent value="wizard" className="m-0 focus-visible:ring-0">
-            <Tabs value={wizardSection} onValueChange={(value) => setWizardSection(value as 'run' | 'setup')} className="space-y-4">
-              <TabsList className="rounded-xl">
-                <TabsTrigger value="run" className="gap-2"><Sparkles className="h-4 w-4" /> Run Payroll</TabsTrigger>
-                <TabsTrigger value="setup" className="gap-2"><Settings2 className="h-4 w-4" /> Salary Setup</TabsTrigger>
-              </TabsList>
-              <TabsContent value="run" className="m-0">
-                <Card className="rounded-[2.5rem] p-6 border-slate-200/80 shadow-md">
-                  <PayrollRunWizard
-                    currentUserRole={currentUserRole}
-                    currentUserProfile={currentUserProfile}
-                    onComplete={() => setActiveTab('review')}
-                  />
-                </Card>
-              </TabsContent>
-              <TabsContent value="setup" className="m-0">
-                <SalarySetupTab />
-              </TabsContent>
-            </Tabs>
+          {/* Salary Setup is the authoritative first tab */}
+          <TabsContent value="setup" className="m-0 focus-visible:ring-0">
+            <SalarySetupTab />
           </TabsContent>
           <TabsContent value="revisions_claims" className="m-0 focus-visible:ring-0">
             <Tabs defaultValue="revisions" className="space-y-4">

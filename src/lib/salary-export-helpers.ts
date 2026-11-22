@@ -519,11 +519,26 @@ export function exportSalariesToExcel(
     'Remarks'
   ];
 
+  const toColLetter = (colIdx: number): string => {
+    let letter = '';
+    let temp = colIdx;
+    while (temp >= 0) {
+      letter = String.fromCharCode((temp % 26) + 65) + letter;
+      temp = Math.floor(temp / 26) - 1;
+    }
+    return letter;
+  };
+
   const dataRows: any[][] = processed.map((r, idx) => {
     const s = salaries[idx];
     const allowanceVals = allowanceCols.map(c => c.getValue(s, r));
     const employerVals = employerCols.map(c => c.getValue(s, r));
     const deductionVals = deductionCols.map(c => c.getValue(s, r));
+
+    const splitText = s?.splitSalary?.enabled && s.splitSalary.splits.length > 0
+      ? `[Splits (${s.splitSalary.splits.length}): ${s.splitSalary.splits.map(sp => `${sp.purpose || sp.bankName || 'A/C'}: ₹${sp.amount}`).join('; ')}]`
+      : '';
+    const combinedRemarks = [r.remarks, splitText].filter(Boolean).join(' ');
 
     return [
       r.srNo,
@@ -548,7 +563,7 @@ export function exportSalariesToExcel(
       r.paymentMode,
       r.bankAccount,
       r.status,
-      r.remarks
+      combinedRemarks
     ];
   });
 
@@ -601,6 +616,56 @@ export function exportSalariesToExcel(
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(fullSheetData);
+
+  // Apply functional Excel formulas to main salary worksheet
+  if (dataRows.length > 0) {
+    const wsFirstDataRow = 7;
+    const wsLastDataRow = wsFirstDataRow + dataRows.length - 1;
+    const wsTotalRow = wsFirstDataRow + dataRows.length;
+    const grossColIdx = 13 + allowanceCols.length + employerCols.length;
+    const grossLetter = toColLetter(grossColIdx);
+    const lastEarningLetter = toColLetter(grossColIdx - 1);
+    const firstDedColIdx = grossColIdx + 1;
+    const lastDedColIdx = firstDedColIdx + deductionCols.length - 1;
+    const totDedColIdx = lastDedColIdx + 1;
+    const totDedLetter = toColLetter(totDedColIdx);
+    const netColIdx = totDedColIdx + 1;
+    const netLetter = toColLetter(netColIdx);
+
+    processed.forEach((r, idx) => {
+      const rowNum = wsFirstDataRow + idx;
+      ws[`${grossLetter}${rowNum}`] = {
+        t: 'n',
+        f: `SUM(M${rowNum}:${lastEarningLetter}${rowNum})`,
+        v: r.grossSalary,
+      };
+      if (deductionCols.length > 0) {
+        ws[`${totDedLetter}${rowNum}`] = {
+          t: 'n',
+          f: `SUM(${toColLetter(firstDedColIdx)}${rowNum}:${toColLetter(lastDedColIdx)}${rowNum})`,
+          v: r.totalDeductions,
+        };
+      }
+      ws[`${netLetter}${rowNum}`] = {
+        t: 'n',
+        f: `${grossLetter}${rowNum}-${totDedLetter}${rowNum}`,
+        v: r.netSalary,
+      };
+    });
+
+    // Totals row formulas
+    for (let c = 11; c <= netColIdx; c++) {
+      const cLetter = toColLetter(c);
+      const cellVal = totalRow[c];
+      if (typeof cellVal === 'number') {
+        ws[`${cLetter}${wsTotalRow}`] = {
+          t: 'n',
+          f: `SUM(${cLetter}${wsFirstDataRow}:${cLetter}${wsLastDataRow})`,
+          v: cellVal,
+        };
+      }
+    }
+  }
 
   ws['!cols'] = [
     { wch: 6 },  // Sr

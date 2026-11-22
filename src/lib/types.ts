@@ -896,6 +896,27 @@ export type SalaryStructureAssignment = {
   toDate?: string;
 };
 
+export type SalarySplitItem = {
+  id: string;
+  recipientName: string;
+  bankName: string;
+  accountNumber: string;
+  ifscCode: string;
+  splitType: 'percentage' | 'fixed';
+  percentage?: number;
+  amount: number;
+  paymentMode: 'bank_transfer' | 'cheque' | 'neft_rtgs' | 'cash';
+  purpose?: string;
+};
+
+export type SalarySplitConfig = {
+  enabled: boolean;
+  splits: SalarySplitItem[];
+  totalSplitAmount: number;
+  validationStatus: 'valid' | 'mismatch';
+  difference: number;
+};
+
 export type Salary = {
   id: string;
   employeeId: string;
@@ -968,6 +989,7 @@ export type Salary = {
   importedBy?: string;
   importBatchId?: string;
   rawHistoricalData?: Record<string, any>;
+  splitSalary?: SalarySplitConfig | null;
 };
 
 export type LeaveRequest = {
