@@ -102,3 +102,4 @@ test('Phase 1A: Statutory Bank Charges & Interest Recognition', () => {
   const isBankInterest = /int.*pd|interest.*cr|sb.*int/.test(bankInterestNarration.toLowerCase());
   assert.strictEqual(isBankInterest, true, 'Should detect bank interest credit from narrative');
 });
+

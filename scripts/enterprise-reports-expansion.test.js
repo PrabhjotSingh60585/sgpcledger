@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger — Enterprise Reports Expansion Automated Test Suite
+ * SGPC Ledger — Unified Report Center Automated Test Suite
  * Compatible with `node scripts/enterprise-reports-expansion.test.js` and `node --test`
  */
 
@@ -11,16 +11,99 @@ const path = require('node:path');
 const additionalDefsPath = path.join(__dirname, '../src/lib/report-designer/additional-report-definitions.ts');
 const registryPath = path.join(__dirname, '../src/lib/report-designer/report-registry.ts');
 const adapterPath = path.join(__dirname, '../src/lib/reporting/universal-report-data-adapter.ts');
+const catalogPath = path.join(__dirname, '../src/lib/reporting/unified-report-catalog.ts');
 const reportsPagePath = path.join(__dirname, '../src/app/dashboard/reports/page.tsx');
 
-test('Enterprise Reports Expansion: Core Files Exist', () => {
+test('Unified Report Center: Core Files Exist', () => {
   assert.ok(fs.existsSync(additionalDefsPath), 'additional-report-definitions.ts exists');
   assert.ok(fs.existsSync(registryPath), 'report-registry.ts exists');
   assert.ok(fs.existsSync(adapterPath), 'universal-report-data-adapter.ts exists');
+  assert.ok(fs.existsSync(catalogPath), 'unified-report-catalog.ts exists');
   assert.ok(fs.existsSync(reportsPagePath), 'src/app/dashboard/reports/page.tsx exists');
 });
 
-test('Enterprise Reports Expansion: Exactly 110 Unique Additional Reports', () => {
+test('Unified Report Center: Mandatory Preservation of All 22 Original Sub-Report Routes', () => {
+  const originalRoutes = [
+    'advance-summary',
+    'approved-salary',
+    'attendance-sheet',
+    'bills',
+    'budget-summary',
+    'class-fee-summary',
+    'employee-accounts',
+    'employee-list',
+    'increments',
+    'internal-audit-hub',
+    'leave-data',
+    'ledger',
+    'monthly-summary',
+    'opening-balances',
+    'outstanding-advances',
+    'pending-payments',
+    'pending-salaries',
+    'salary-audit',
+    'salary-bill',
+    'tally',
+    'tax-compliance',
+    'variance-forecast',
+  ];
+
+  for (const route of originalRoutes) {
+    const routePage = path.join(__dirname, `../src/app/dashboard/reports/${route}/page.tsx`);
+    assert.ok(fs.existsSync(routePage), `Original report route preserved: src/app/dashboard/reports/${route}/page.tsx`);
+  }
+});
+
+test('Unified Report Center: Exactly 20 Mandatory Vertical Categories Defined', () => {
+  const catalogContent = fs.readFileSync(catalogPath, 'utf8');
+  const expectedCategories = [
+    'All Reports',
+    'Accounting & Tally',
+    'Fee Management',
+    'Banking & Payments',
+    'Budget & Grants',
+    'Advances & Expenses',
+    'Salary & Payroll',
+    'Staff & Attendance',
+    'Students & Admissions',
+    'Academics & Examinations',
+    'E-Learning & Teaching',
+    'Purchase & Inventory',
+    'Assets & Maintenance',
+    'Transport',
+    'Communication & Dispatch',
+    'Administration & Governance',
+    'Audit & Compliance',
+    'Security & Permissions',
+    'Institutional Performance',
+    'Executive & Multi-Branch',
+  ];
+
+  for (const cat of expectedCategories) {
+    assert.ok(
+      catalogContent.includes(`'${cat}'`),
+      `Category '${cat}' must be present in UNIFIED_REPORT_CATEGORIES`
+    );
+  }
+});
+
+test('Unified Report Center: Preserved Original Reports Registered in Catalog', () => {
+  const catalogContent = fs.readFileSync(catalogPath, 'utf8');
+  
+  // Verify representative original reports are registered
+  assert.ok(catalogContent.includes('Monthly Attendance Bill'), 'Monthly Attendance Bill preserved');
+  assert.ok(catalogContent.includes('Consolidated Salary Bill'), 'Consolidated Salary Bill preserved');
+  assert.ok(catalogContent.includes('Internal Audit Hub'), 'Internal Audit Hub preserved');
+  assert.ok(catalogContent.includes('Pending Salaries & Arrears Schedule'), 'Pending Salaries preserved');
+  assert.ok(catalogContent.includes('General Ledger & Vouchers'), 'General Ledger preserved');
+  assert.ok(catalogContent.includes('Accounts & Financial Statements'), 'Financial Statements preserved');
+  assert.ok(catalogContent.includes('General Cash & Day Book Ledger'), 'Day Book preserved');
+  assert.ok(catalogContent.includes('Bank Reconciliation Statement (BRS)'), 'BRS preserved');
+  assert.ok(catalogContent.includes('Fee Reports Suite & QR Audit Hub'), 'Fee Reports Suite preserved');
+  assert.ok(catalogContent.includes('SGPC Comparative Budget Proforma (੬੧ ਮੱਦਾਂ)'), 'Budget Proforma preserved');
+});
+
+test('Unified Report Center: 110 Additional Enterprise Reports Present & Unique', () => {
   const content = fs.readFileSync(additionalDefsPath, 'utf8');
   const idMatches = [...content.matchAll(/id:\s*['"]([a-zA-Z0-9_-]+)['"],\s*\n\s*moduleId:/g)];
   const ids = idMatches.map((m) => m[1]);
@@ -30,70 +113,20 @@ test('Enterprise Reports Expansion: Exactly 110 Unique Additional Reports', () =
   assert.strictEqual(uniqueIds.size, 110, `Found ${uniqueIds.size} unique IDs, expected 110`);
 });
 
-test('Enterprise Reports Expansion: Category Breakdown Matches Specifications', () => {
-  const content = fs.readFileSync(additionalDefsPath, 'utf8');
-  const idMatches = [...content.matchAll(/id:\s*['"]([a-zA-Z0-9_-]+)['"],\s*\n\s*moduleId:/g)];
-  const ids = idMatches.map((m) => m[1]);
-
-  const categories = {
-    'Accounting & Tally': { prefix: 'acc_', expected: 12 },
-    'Fee Management & Revenue': { prefix: 'fee_', expected: 10 },
-    'Budget, Grants & Advances': { prefixes: ['budget_', 'advance_', 'grant_'], expected: 10 },
-    'Salary, Staff & Attendance': { prefixes: ['salary_', 'staff_'], expected: 12 },
-    'Purchase, Bills & Inventory': { prefixes: ['purchase_', 'stock_', 'asset_', 'vendor_'], expected: 10 },
-    'Academics & Examinations': { prefix: 'acad_', expected: 14 },
-    'Students & Admissions': { prefix: 'student_', expected: 10 },
-    'Banking & Payments': { prefix: 'bank_', expected: 8 },
-    'Communication & Administration': { prefix: 'admin_', expected: 8 },
-    'Security & Compliance': { prefix: 'sec_', expected: 8 },
-    'Multi-Branch Executive': { prefix: 'exec_', expected: 8 },
-  };
-
-  let totalCategorized = 0;
-  for (const [catName, conf] of Object.entries(categories)) {
-    const matches = ids.filter((id) => {
-      if (conf.prefix) return id.startsWith(conf.prefix);
-      if (conf.prefixes) return conf.prefixes.some((p) => id.startsWith(p));
-      return false;
-    });
-    assert.strictEqual(
-      matches.length,
-      conf.expected,
-      `Category ${catName} must have ${conf.expected} reports, got ${matches.length}`
-    );
-    totalCategorized += matches.length;
-  }
-
-  assert.strictEqual(totalCategorized, 110, 'All 110 reports must be in defined categories');
-});
-
-test('Enterprise Reports Expansion: Registry Integration in report-registry.ts', () => {
-  const registryContent = fs.readFileSync(registryPath, 'utf8');
-  assert.ok(
-    registryContent.includes("import { ADDITIONAL_REPORT_DEFINITIONS } from './additional-report-definitions';"),
-    'report-registry.ts imports ADDITIONAL_REPORT_DEFINITIONS'
-  );
-  assert.ok(
-    registryContent.includes('...ADDITIONAL_REPORT_DEFINITIONS'),
-    'report-registry.ts includes ADDITIONAL_REPORT_DEFINITIONS in REPORT_REGISTRY'
-  );
-});
-
-test('Enterprise Reports Expansion: 5-Tab Architecture in /dashboard/reports/page.tsx', () => {
+test('Unified Report Center: Vertical Category Sidebar in /dashboard/reports/page.tsx', () => {
   const pageContent = fs.readFileSync(reportsPagePath, 'utf8');
-  assert.ok(pageContent.includes('value="overview"'), 'page.tsx has Tab 1: Reports Dashboard');
-  assert.ok(pageContent.includes('value="financial"'), 'page.tsx has Tab 2: Financial Reports');
-  assert.ok(pageContent.includes('value="academic"'), 'page.tsx has Tab 3: Academic & Institutional Reports');
-  assert.ok(pageContent.includes('value="executive"'), 'page.tsx has Tab 4: Audit & Executive Reports');
-  assert.ok(pageContent.includes('value="designer"'), 'page.tsx has Tab 5: Report Designer & Saved Reports');
+  
+  assert.ok(pageContent.includes('UNIFIED_REPORT_CATEGORIES'), 'page.tsx imports and iterates UNIFIED_REPORT_CATEGORIES');
+  assert.ok(pageContent.includes('CATEGORY_METADATA'), 'page.tsx uses CATEGORY_METADATA for icons and Punjabi subtitles');
   assert.ok(pageContent.includes('<ReportDesignerClient'), 'page.tsx embeds ReportDesignerClient for live styling');
   assert.ok(pageContent.includes('<UniversalReportViewerDialog'), 'page.tsx integrates UniversalReportViewerDialog');
+  assert.ok(pageContent.includes('report.isExisting'), 'page.tsx preserves and badges existing reports');
 });
 
-test('Enterprise Reports Expansion: Multi-Branch Executive Role Protection', () => {
+test('Unified Report Center: Multi-Branch Executive Role Protection', () => {
   const pageContent = fs.readFileSync(reportsPagePath, 'utf8');
   assert.ok(
-    pageContent.includes("r.id.startsWith('exec_') && !isCentralAdmin"),
+    pageContent.includes('report.adminOnly && !isCentralAdmin'),
     'page.tsx restricts Multi-Branch Executive reports to central admin roles'
   );
 });

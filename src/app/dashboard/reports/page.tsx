@@ -7,7 +7,6 @@ import {
     Download, 
     FileSpreadsheet, 
     FileText, 
-    BarChart3, 
     CalendarDays, 
     CheckCircle2, 
     ClipboardList, 
@@ -38,9 +37,9 @@ import {
     Sliders, 
     Layers, 
     BookOpen, 
-    FileCheck2, 
     Lock, 
-    HelpCircle 
+    ChevronRight,
+    Sparkle
 } from "lucide-react";
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -49,793 +48,539 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { REPORT_REGISTRY, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
 import { UniversalReportViewerDialog } from './universal-report-viewer-dialog';
 import { ReportDesignerClient } from '@/app/dashboard/school-customization/report-designer-client';
+import {
+  UNIFIED_REPORT_CATEGORIES,
+  UnifiedReportCategory,
+  CATEGORY_METADATA,
+  UnifiedReportItem,
+  getUnifiedReportCatalog,
+} from '@/lib/reporting/unified-report-catalog';
 
-// Map icon names to Lucide icons
-function getIconForCategory(catId: string) {
-  switch (catId) {
-    case 'acc':
-    case 'accounting':
-      return Scale;
-    case 'fee':
-    case 'fee_management':
-      return Receipt;
-    case 'budget':
-    case 'advance':
-    case 'grant':
-    case 'budget_management':
-      return Coins;
-    case 'salary':
-    case 'staff':
-    case 'salary_payroll':
-    case 'staff_hr':
-      return Wallet;
-    case 'purchase':
-    case 'stock':
-    case 'asset':
-    case 'purchase_expenses':
-      return Warehouse;
-    case 'bank':
-    case 'banking':
-      return Landmark;
-    case 'acad':
-    case 'academic_management':
-      return BookOpen;
-    case 'student':
-    case 'students_admissions':
-      return GraduationCap;
-    case 'admin':
-    case 'admin_audit':
-      return Send;
-    case 'sec':
-      return ShieldCheck;
-    case 'exec':
-      return Building2;
-    default:
-      return FileText;
-  }
+/**
+ * EXACT REPORT CARD COMPONENT (Preserved from baseline design)
+ */
+interface ReportCardProps {
+  report: UnifiedReportItem;
+  header: string;
+  userId?: string;
+  onOpenViewer?: (reportDef: ReportDefinition) => void;
+  onOpenDesigner?: (reportId: string) => void;
+  canDesign?: boolean;
 }
 
-export default function ReportsMasterPage() {
+const ReportCard = ({
+  report,
+  header,
+  userId,
+  onOpenViewer,
+  onOpenDesigner,
+  canDesign,
+}: ReportCardProps) => {
+  let reportHref = report.href || '#';
+  if (report.href && report.href !== '#') {
+    const separator = report.href.includes('?') ? '&' : '?';
+    reportHref = `${report.href}${separator}header=${encodeURIComponent(header)}`;
+    if (userId) {
+      reportHref += `&userId=${encodeURIComponent(userId)}`;
+    }
+  }
+
+  const isLinkDisabled = !report.href && !report.registryId;
+
+  return (
+    <Card className="group hover:shadow-2xl transition-all duration-300 rounded-[2.5rem] border-primary/10 hover:border-primary/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between">
+      <CardHeader className="pb-4 space-y-3">
+        <div className="flex items-center justify-between mb-2">
+          <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white group-hover:scale-105 transition-all duration-300 shadow-sm shrink-0">
+            <report.icon className="h-6 w-6" />
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {report.isExisting && (
+              <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-emerald-500/30 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30">
+                Preserved
+              </Badge>
+            )}
+            {report.badge && (
+              <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-primary/20 text-primary bg-primary/5">
+                {report.badge}
+              </Badge>
+            )}
+            <Badge variant="secondary" className="text-[10px] font-black uppercase px-2.5 h-5 bg-muted/60 border-none">
+              {report.format}
+            </Badge>
+          </div>
+        </div>
+
+        <div>
+          <CardTitle className="text-base font-black tracking-tight group-hover:text-primary transition-colors uppercase leading-snug">
+            {report.title}
+          </CardTitle>
+          {report.punjabiTitle && (
+            <span className="text-[11px] font-semibold text-muted-foreground block mt-0.5 line-clamp-1">
+              {report.punjabiTitle}
+            </span>
+          )}
+        </div>
+
+        <CardDescription className="text-xs font-medium leading-relaxed line-clamp-3 h-12 text-muted-foreground">
+          {report.description}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="pt-2 flex items-center gap-2">
+        {report.href ? (
+          <Button
+            variant="ghost"
+            className="w-full h-11 rounded-2xl font-black text-[10px] uppercase justify-between group-hover:bg-primary/10 border-2 border-dashed border-primary/20 transition-all text-primary"
+            asChild={!isLinkDisabled}
+            disabled={isLinkDisabled}
+          >
+            {isLinkDisabled ? (
+              <span>Audit Log Empty</span>
+            ) : (
+              <Link href={reportHref} className="flex w-full items-center justify-between px-2">
+                <span>Initialize Report Output</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            )}
+          </Button>
+        ) : (
+          <div className="flex items-center gap-2 w-full">
+            <Button
+              variant="ghost"
+              className="flex-1 h-11 rounded-2xl font-black text-[10px] uppercase justify-between group-hover:bg-primary/10 border-2 border-dashed border-primary/20 transition-all text-primary"
+              onClick={() => {
+                if (report.registryId && onOpenViewer) {
+                  const def = getReportDefinition(report.registryId);
+                  if (def) onOpenViewer(def);
+                }
+              }}
+            >
+              <span>Initialize Report Output</span>
+              <ArrowUpRight className="h-4 w-4" />
+            </Button>
+
+            {canDesign && report.registryId && onOpenDesigner && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-11 w-11 rounded-2xl border-primary/20 hover:bg-primary/10 shrink-0"
+                title="Customize in Designer"
+                onClick={() => onOpenDesigner(report.registryId!)}
+              >
+                <Sliders className="h-4 w-4 text-primary" />
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default function ReportsPage() {
   const {
     currentUser,
     currentUserRole,
     currentUserProfile,
+    currentBranchId,
     allUsers,
     selectedUserIdForAdmin,
     safeNonAdminUsers,
     setSelectedUserIdForAdmin,
-    currentBranchId,
-    isSuperAdmin,
-    isExecutive,
-    isHeadOffice,
   } = useData();
 
+  const isSuperAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin';
+  const isExecutive = currentUserRole === 'executive' || currentUserProfile?.role === 'executive';
+  const isAuditor = (currentUserRole as string) === 'auditor' || (currentUserProfile?.role as string) === 'auditor';
+  const isHeadOffice = (currentUserRole as string) === 'head_office' || currentUserProfile?.role === 'head_office';
+  const isDirectorate = currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
+  const isCentralAdmin = isSuperAdmin || isExecutive || isAuditor || isHeadOffice || isDirectorate;
+
   const searchParams = useSearchParams();
-  const initialCategory = searchParams.get('category');
-  const initialTab = searchParams.get('tab') || 'overview';
+  const requestedCategory = searchParams.get('category');
 
-  const [activeTab, setActiveTab] = React.useState<string>(initialTab);
+  // Category State
+  const [selectedCategory, setSelectedCategory] = React.useState<UnifiedReportCategory>(
+    requestedCategory && UNIFIED_REPORT_CATEGORIES.includes(requestedCategory as any)
+      ? (requestedCategory as UnifiedReportCategory)
+      : 'All Reports'
+  );
+
   const [searchQuery, setSearchQuery] = React.useState<string>('');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = React.useState<string>('all');
-  const [selectedReportForViewer, setSelectedReportForViewer] = React.useState<ReportDefinition | null>(null);
+  const [selectedFinancialYear, setSelectedFinancialYear] = React.useState<string>('2025-2026');
+  
+  // View mode: catalog (default) vs designer studio
+  const [viewMode, setViewMode] = React.useState<'catalog' | 'designer'>('catalog');
+  const [designerReportId, setDesignerReportId] = React.useState<string | undefined>(undefined);
+
+  // Universal Dialog Viewer State
+  const [viewerReport, setViewerReport] = React.useState<ReportDefinition | null>(null);
   const [isViewerOpen, setIsViewerOpen] = React.useState<boolean>(false);
-  const [designerReportId, setDesignerReportId] = React.useState<string>('accounting_general_ledger');
 
-  const isAdmin = currentUserRole === 'admin' || isSuperAdmin || isExecutive || isHeadOffice;
-  const isCentralAdmin = isSuperAdmin || isExecutive || isHeadOffice;
-
-  // Active branch context
-  const effectiveBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || 'global';
-
-  // Group reports by category prefix & module
-  const categorizedReports = React.useMemo(() => {
-    const list = REPORT_REGISTRY || [];
-    return {
-      all: list,
-      financial: list.filter((r) =>
-        r.id.startsWith('acc_') ||
-        r.id.startsWith('fee_') ||
-        r.id.startsWith('budget_') ||
-        r.id.startsWith('advance_') ||
-        r.id.startsWith('grant_') ||
-        r.id.startsWith('purchase_') ||
-        r.id.startsWith('stock_') ||
-        r.id.startsWith('asset_') ||
-        r.id.startsWith('vendor_') ||
-        r.id.startsWith('bank_') ||
-        r.id.startsWith('salary_') ||
-        ['accounting', 'fee_management', 'budget_management', 'purchase_expenses', 'banking', 'salary_payroll'].includes(r.moduleId)
-      ),
-      academic: list.filter((r) =>
-        r.id.startsWith('acad_') ||
-        r.id.startsWith('student_') ||
-        r.id.startsWith('staff_') ||
-        ['academic_management', 'students_admissions', 'staff_hr'].includes(r.moduleId)
-      ),
-      auditExecutive: list.filter((r) =>
-        r.id.startsWith('admin_') ||
-        r.id.startsWith('sec_') ||
-        r.id.startsWith('exec_') ||
-        r.moduleId === 'admin_audit'
-      ),
-      multiBranch: list.filter((r) => r.id.startsWith('exec_')),
-    };
+  // Generate catalog once
+  const allReportsCatalog = React.useMemo(() => {
+    return getUnifiedReportCatalog();
   }, []);
 
-  // Filtered reports based on active tab and search query
-  const displayedReports = React.useMemo(() => {
-    let baseList = categorizedReports.all;
-    if (activeTab === 'financial') baseList = categorizedReports.financial;
-    else if (activeTab === 'academic') baseList = categorizedReports.academic;
-    else if (activeTab === 'executive') baseList = categorizedReports.auditExecutive;
-
-    return baseList.filter((r) => {
-      // Category chip filter
-      if (selectedCategoryFilter !== 'all') {
-        const catMatch = r.id.startsWith(selectedCategoryFilter) || r.moduleId === selectedCategoryFilter;
-        if (!catMatch) return false;
-      }
-
-      // Role check for multi-branch executive reports
-      if (r.id.startsWith('exec_') && !isCentralAdmin) {
+  // Filter reports according to Role, Category, and Search Query
+  const filteredReports = React.useMemo(() => {
+    return allReportsCatalog.filter((report) => {
+      // 1. Role Protection: Multi-Branch Executive reports restricted to central leadership
+      if (report.adminOnly && !isCentralAdmin) {
         return false;
       }
 
-      // Search query
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase().trim();
-      return (
-        r.title.toLowerCase().includes(q) ||
-        (r.punjabiTitle && r.punjabiTitle.toLowerCase().includes(q)) ||
-        r.description.toLowerCase().includes(q) ||
-        r.moduleName.toLowerCase().includes(q) ||
-        r.id.toLowerCase().includes(q)
-      );
-    });
-  }, [activeTab, categorizedReports, selectedCategoryFilter, searchQuery, isCentralAdmin]);
+      // 2. Category Filter
+      if (selectedCategory !== 'All Reports' && report.category !== selectedCategory) {
+        return false;
+      }
 
-  const handleOpenReportViewer = (report: ReportDefinition) => {
-    setSelectedReportForViewer(report);
+      // 3. Search Query Filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesTitle = report.title.toLowerCase().includes(q);
+        const matchesDesc = report.description.toLowerCase().includes(q);
+        const matchesPunjabi = report.punjabiTitle ? report.punjabiTitle.toLowerCase().includes(q) : false;
+        const matchesCategory = report.category.toLowerCase().includes(q);
+        const matchesBadge = report.badge ? report.badge.toLowerCase().includes(q) : false;
+        if (!matchesTitle && !matchesDesc && !matchesPunjabi && !matchesCategory && !matchesBadge) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [allReportsCatalog, selectedCategory, searchQuery, isCentralAdmin]);
+
+  // Compute category count map for sidebar badges
+  const categoryCountMap = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const cat of UNIFIED_REPORT_CATEGORIES) {
+      if (cat === 'All Reports') {
+        map[cat] = allReportsCatalog.filter(r => !r.adminOnly || isCentralAdmin).length;
+      } else {
+        map[cat] = allReportsCatalog.filter(r => r.category === cat && (!r.adminOnly || isCentralAdmin)).length;
+      }
+    }
+    return map;
+  }, [allReportsCatalog, isCentralAdmin]);
+
+  const selectedUser = React.useMemo(() => {
+    if (isSuperAdmin && selectedUserIdForAdmin) {
+      return allUsers.find((u) => u.uid === selectedUserIdForAdmin);
+    }
+    return null;
+  }, [isSuperAdmin, selectedUserIdForAdmin, allUsers]);
+
+  const effectiveBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+
+  const reportHeader = selectedUser
+    ? `${selectedUser.displayName || selectedUser.email}'s Report`
+    : currentUser?.displayName || 'SGPC Directorate Report';
+
+  const handleOpenViewer = (reportDef: ReportDefinition) => {
+    setViewerReport(reportDef);
     setIsViewerOpen(true);
   };
 
-  const handleOpenInDesigner = (reportId: string) => {
+  const handleOpenDesigner = (reportId: string) => {
     setDesignerReportId(reportId);
-    setActiveTab('designer');
+    setViewMode('designer');
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1680px] mx-auto text-slate-900 dark:text-slate-100 pb-20 px-2 sm:px-4">
-      {/* Universal Report Viewer Dialog */}
-      <UniversalReportViewerDialog
-        report={selectedReportForViewer}
-        isOpen={isViewerOpen}
-        onClose={() => setIsViewerOpen(false)}
-        onOpenDesigner={handleOpenInDesigner}
-      />
-
-      {/* Top Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 border-b border-slate-200/80 dark:border-slate-800 pb-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.25em] text-[10px]">
-            <ClipboardCheck className="h-4 w-4" />
-            SGPC LEDGER · INSTITUTIONAL REPORTING DESK
+    <div className="space-y-8 animate-in fade-in duration-500 pb-16">
+      {/* ===================================================================== */}
+      {/* TOP HEADER & CONTROLS */}
+      {/* ===================================================================== */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[10px] font-black tracking-widest uppercase text-primary">
+              SGPC Directorate Centralized Reporting System
+            </span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-foreground flex items-center gap-3">
-            Reports Centre
-            <Badge variant="outline" className="text-xs font-black px-2.5 py-0.5 rounded-full border-primary/30 text-primary">
-              178 Reports
-            </Badge>
+          <h1 className="text-3xl font-black tracking-tight text-foreground">
+            Unified Report Center
           </h1>
-          <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl leading-relaxed">
-            Central institutional reporting authority for SGPC Directorate of Education. Live ERP synchronization, standard and custom PDF/Excel outputs, double-entry audit trails, and multi-branch performance analytics.
+          <p className="text-xs text-muted-foreground font-medium mt-1">
+            Official institutional registry for audit, financial, academic, and administrative reports across all 50 SGPC institutions.
           </p>
         </div>
 
-        {/* Global Controls & Branch Focus */}
-        <div className="flex flex-wrap items-center gap-3">
-          {isAdmin && (
-            <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 p-2 px-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
-              <Building2 className="h-4 w-4 text-primary" />
-              <div className="grid gap-0.5">
-                <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Branch Context</span>
-                <Select
-                  value={selectedUserIdForAdmin || 'all-users'}
-                  onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
-                >
-                  <SelectTrigger className="w-[200px] border-none bg-slate-100/80 dark:bg-slate-800/80 rounded-xl font-bold h-8 text-xs text-foreground">
-                    <SelectValue placeholder="All Branches" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-2xl border-primary/10">
-                    <SelectItem value="all-users" className="font-bold text-primary">Consolidated (All Branches)</SelectItem>
-                    {safeNonAdminUsers.map((user) => (
-                      <SelectItem key={user.uid} value={user.uid}>
-                        {user.displayName || user.email}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Financial Year Selector */}
+          <div className="flex items-center gap-1.5 bg-white/80 dark:bg-slate-900/80 px-3 py-1.5 rounded-2xl border shadow-sm">
+            <Label className="text-[10px] font-black uppercase text-muted-foreground">Session</Label>
+            <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
+              <SelectTrigger className="h-8 border-none bg-transparent font-bold text-xs w-28 focus:ring-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                <SelectItem value="2026-2027" className="font-bold">2026-2027</SelectItem>
+                <SelectItem value="2025-2026" className="font-bold">2025-2026</SelectItem>
+                <SelectItem value="2024-2025" className="font-bold">2024-2025</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Central Admin Branch Selector */}
+          {isCentralAdmin && (
+            <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 p-1.5 rounded-2xl border shadow-sm">
+              <Building2 className="h-3.5 w-3.5 text-primary ml-1" />
+              <Select
+                value={selectedUserIdForAdmin || 'all-users'}
+                onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
+              >
+                <SelectTrigger className="border-none bg-transparent font-bold text-xs h-8 min-w-[180px] focus:ring-0">
+                  <SelectValue placeholder="Consolidated View (All Branches)" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl">
+                  <SelectItem value="all-users" className="font-bold text-primary italic">
+                    Consolidated View (All Branches)
+                  </SelectItem>
+                  {safeNonAdminUsers.map((user) => (
+                    <SelectItem key={user.uid} value={user.uid} className="font-bold text-xs">
+                      {user.displayName || user.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {selectedUserIdForAdmin && (
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 rounded-lg"
                   onClick={() => setSelectedUserIdForAdmin(null)}
+                  title="Reset to Consolidated"
                 >
                   <X className="h-3 w-3" />
                 </Button>
               )}
             </div>
           )}
+
+          {/* Designer Mode Switcher */}
+          {isCentralAdmin && (
+            <Button
+              variant={viewMode === 'designer' ? 'default' : 'outline'}
+              size="sm"
+              className="h-10 rounded-2xl font-bold text-xs gap-2 shadow-sm"
+              onClick={() => setViewMode(viewMode === 'designer' ? 'catalog' : 'designer')}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              <span>{viewMode === 'designer' ? 'Back to Catalog' : 'Report Designer Studio'}</span>
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Strict 5-Tab Navigation Interface */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
-          <TabsList className="bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl h-auto flex flex-wrap gap-1 border border-slate-200 dark:border-slate-700">
-            <TabsTrigger
-              value="overview"
-              className="rounded-xl font-black text-xs px-4 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground gap-2 transition-all"
-            >
-              <BarChart3 className="h-4 w-4" />
-              1. Reports Dashboard
-            </TabsTrigger>
-            <TabsTrigger
-              value="financial"
-              className="rounded-xl font-black text-xs px-4 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground gap-2 transition-all"
-            >
-              <Scale className="h-4 w-4" />
-              2. Financial Reports
-              <Badge variant="secondary" className="ml-1 text-[10px] h-4 px-1.5 py-0 font-bold">62</Badge>
-            </TabsTrigger>
-            <TabsTrigger
-              value="academic"
-              className="rounded-xl font-black text-xs px-4 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground gap-2 transition-all"
-            >
-              <GraduationCap className="h-4 w-4" />
-              3. Academic & Institutional
-              <Badge variant="secondary" className="ml-1 text-[10px] h-4 px-1.5 py-0 font-bold">36</Badge>
-            </TabsTrigger>
-            <TabsTrigger
-              value="executive"
-              className="rounded-xl font-black text-xs px-4 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground gap-2 transition-all"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              4. Audit & Executive
-              <Badge variant="secondary" className="ml-1 text-[10px] h-4 px-1.5 py-0 font-bold">24</Badge>
-            </TabsTrigger>
-            <TabsTrigger
-              value="designer"
-              className="rounded-xl font-black text-xs px-4 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground gap-2 transition-all"
-            >
-              <Sliders className="h-4 w-4" />
-              5. Report Designer & Saved
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Search Box on tabs 1-4 */}
-          {activeTab !== 'designer' && (
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search all 178 reports..."
-                className="pl-9 h-10 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* ================================================================= */}
-        {/* TAB 1: REPORTS DASHBOARD */}
-        {/* ================================================================= */}
-        <TabsContent value="overview" className="space-y-8 focus:outline-none">
-          {/* Quick Stats Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
-            <Card className="rounded-2xl border-primary/20 bg-primary/5 p-4 space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Total Reports</span>
-              <div className="text-2xl font-black text-primary">178 Available</div>
-              <span className="text-[10px] text-muted-foreground font-medium">100% ERP Data Ready</span>
-            </Card>
-
-            <Card className="rounded-2xl border-emerald-500/20 bg-emerald-500/5 p-4 space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Financial Suite</span>
-              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">62 Reports</div>
-              <span className="text-[10px] text-muted-foreground font-medium">Tally, Fees, Budget, Bank</span>
-            </Card>
-
-            <Card className="rounded-2xl border-blue-500/20 bg-blue-500/5 p-4 space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Academics & HR</span>
-              <div className="text-2xl font-black text-blue-600 dark:text-blue-400">36 Reports</div>
-              <span className="text-[10px] text-muted-foreground font-medium">Exams, Students, Staff</span>
-            </Card>
-
-            <Card className="rounded-2xl border-amber-500/20 bg-amber-500/5 p-4 space-y-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Audit & Security</span>
-              <div className="text-2xl font-black text-amber-600 dark:text-amber-400">24 Reports</div>
-              <span className="text-[10px] text-muted-foreground font-medium">Compliance, 2FA, Multi-Br</span>
-            </Card>
-
-            <Card className="rounded-2xl border-purple-500/20 bg-purple-500/5 p-4 space-y-1 col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Report Designer</span>
-              <div className="text-2xl font-black text-purple-600 dark:text-purple-400">Active</div>
-              <span className="text-[10px] text-muted-foreground font-medium">Custom PDF & Excel</span>
-            </Card>
-          </div>
-
-          {/* Quick Category Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={selectedCategoryFilter === 'all' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('all')}
-            >
-              All Categories ({REPORT_REGISTRY.length})
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'acc_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('acc_')}
-            >
-              Accounting & Tally
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'fee_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('fee_')}
-            >
-              Fee & Revenue
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'budget_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('budget_')}
-            >
-              Budget & Grants
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'salary_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('salary_')}
-            >
-              Salary & Attendance
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'acad_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('acad_')}
-            >
-              Academics & Exams
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'student_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('student_')}
-            >
-              Students & Admissions
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'bank_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('bank_')}
-            >
-              Banking & BRS
-            </Button>
-            <Button
-              variant={selectedCategoryFilter === 'sec_' ? 'default' : 'outline'}
-              size="sm"
-              className="rounded-xl text-xs font-bold h-8"
-              onClick={() => setSelectedCategoryFilter('sec_')}
-            >
-              Security & Approvals
-            </Button>
-          </div>
-
-          {/* Grid of Report Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {displayedReports.map((report) => {
-              const IconComp = getIconForCategory(report.id.slice(0, 4));
-              const isWide = (report.fields || []).length > 6;
-
-              return (
-                <Card
-                  key={report.id}
-                  className="group hover:shadow-xl transition-all duration-300 rounded-3xl border-primary/10 hover:border-primary/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between"
-                >
-                  <CardHeader className="pb-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="h-10 w-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white group-hover:scale-105 transition-all shadow-sm">
-                        <IconComp className="h-5 w-5" />
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-primary/20 text-primary bg-primary/5">
-                          {report.moduleName || 'ERP'}
-                        </Badge>
-                        <Badge variant="secondary" className="text-[9px] font-black uppercase px-2 h-5">
-                          {isWide ? 'LANDSCAPE' : 'PORTRAIT'}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div>
-                      <CardTitle className="text-sm font-black tracking-tight group-hover:text-primary transition-colors leading-snug line-clamp-1">
-                        {report.title}
-                      </CardTitle>
-                      {report.punjabiTitle && (
-                        <span className="text-[11px] font-semibold text-muted-foreground font-gurmukhi line-clamp-1">
-                          {report.punjabiTitle}
-                        </span>
-                      )}
-                    </div>
-
-                    <CardDescription className="text-xs font-medium leading-relaxed line-clamp-2 h-9 text-muted-foreground">
-                      {report.description}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="pt-2 flex items-center gap-2">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="flex-1 h-9 rounded-xl font-bold text-xs justify-between group-hover:bg-primary transition-all"
-                      onClick={() => handleOpenReportViewer(report)}
-                    >
-                      <span>View Live Report</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-primary/20 hover:bg-primary/10 shrink-0"
-                      title="Open in Report Designer"
-                      onClick={() => handleOpenInDesigner(report.id)}
-                    >
-                      <Sliders className="h-3.5 w-3.5 text-primary" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-
-          {displayedReports.length === 0 && (
-            <div className="text-center py-20 border-2 border-dashed rounded-3xl space-y-3 bg-muted/10">
-              <FileText className="h-12 w-12 text-muted-foreground/30 mx-auto" />
-              <div className="space-y-1">
-                <h4 className="text-sm font-black uppercase">No Matching Reports Found</h4>
-                <p className="text-xs text-muted-foreground">Try adjusting your search query or reset the category filter.</p>
+      {/* ===================================================================== */}
+      {/* CONDITIONAL VIEW: REPORT DESIGNER STUDIO */}
+      {/* ===================================================================== */}
+      {viewMode === 'designer' ? (
+        <div className="border rounded-[2.5rem] p-6 bg-card shadow-sm space-y-4 animate-in slide-in-from-top-2 duration-300">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <div className="flex items-center gap-2 text-primary font-black uppercase tracking-wider text-[10px]">
+                <Sliders className="h-3.5 w-3.5" />
+                Interactive Layout Studio & Saved Templates
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-xl font-bold text-xs"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategoryFilter('all');
-                }}
-              >
-                Reset Filters
-              </Button>
-            </div>
-          )}
-        </TabsContent>
-
-        {/* ================================================================= */}
-        {/* TAB 2: FINANCIAL REPORTS */}
-        {/* ================================================================= */}
-        <TabsContent value="financial" className="space-y-8 focus:outline-none">
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-foreground uppercase">
-                Financial Reports Suite
+              <h2 className="text-2xl font-black text-foreground">
+                SGPC Custom Report Designer
               </h2>
-              <p className="text-xs text-muted-foreground">
-                Accounting, Tally ERP Integration, Fee Collections, Budgets, Purchases, Bank Reconciliation, and Payroll.
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Customize column layouts, page dimensions, logo placements, and authorized signature blocks across institutional reports.
               </p>
             </div>
-            <Badge variant="outline" className="text-xs font-black border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-              {displayedReports.length} Reports
-            </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-xl font-bold text-xs"
+              onClick={() => setViewMode('catalog')}
+            >
+              Back to Catalog
+            </Button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {displayedReports.map((report) => {
-              const IconComp = getIconForCategory(report.id.slice(0, 4));
-              return (
-                <Card
-                  key={report.id}
-                  className="group hover:shadow-xl transition-all duration-300 rounded-3xl border-emerald-500/10 hover:border-emerald-500/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between"
-                >
-                  <CardHeader className="pb-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white group-hover:scale-105 transition-all shadow-sm">
-                        <IconComp className="h-5 w-5" />
-                      </div>
-                      <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                        {report.moduleName || 'Financial'}
-                      </Badge>
-                    </div>
-
-                    <div>
-                      <CardTitle className="text-sm font-black tracking-tight group-hover:text-emerald-600 transition-colors leading-snug line-clamp-1">
-                        {report.title}
-                      </CardTitle>
-                      {report.punjabiTitle && (
-                        <span className="text-[11px] font-semibold text-muted-foreground font-gurmukhi line-clamp-1">
-                          {report.punjabiTitle}
-                        </span>
-                      )}
-                    </div>
-
-                    <CardDescription className="text-xs font-medium leading-relaxed line-clamp-2 h-9 text-muted-foreground">
-                      {report.description}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="pt-2 flex items-center gap-2">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="flex-1 h-9 rounded-xl font-bold text-xs justify-between bg-emerald-600 hover:bg-emerald-700 text-white"
-                      onClick={() => handleOpenReportViewer(report)}
-                    >
-                      <span>Generate Report</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-emerald-500/20 hover:bg-emerald-500/10 shrink-0"
-                      title="Open in Designer"
-                      onClick={() => handleOpenInDesigner(report.id)}
-                    >
-                      <Sliders className="h-3.5 w-3.5 text-emerald-600" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
+          <div className="pt-2">
+            <ReportDesignerClient
+              branchId={effectiveBranchId}
+              canEdit={isCentralAdmin}
+              initialReportId={designerReportId}
+              schoolIdentity={{
+                schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
+                schoolCode: currentUserProfile?.branchCode || 'SGPC-DIR',
+                address: 'Directorate of Education, Sri Amritsar, Punjab',
+                phone: '+91 183 2553956',
+                email: 'education@sgpc.org',
+              }}
+            />
           </div>
-        </TabsContent>
-
-        {/* ================================================================= */}
-        {/* TAB 3: ACADEMIC & INSTITUTIONAL REPORTS */}
-        {/* ================================================================= */}
-        <TabsContent value="academic" className="space-y-8 focus:outline-none">
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-foreground uppercase">
-                Academic & Institutional Suite
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Syllabus progress, Exam results, Learning gaps, Student admissions, TC clearance, and Staff dossiers.
-              </p>
+        </div>
+      ) : (
+        /* =================================================================== */
+        /* MAIN UNIFIED REPORT CENTER: VERTICAL SIDEBAR + REPORTS GRID */
+        /* =================================================================== */
+        <div className="flex flex-col lg:flex-row gap-8 items-start">
+          {/* ================================================================= */}
+          {/* LEFT: VERTICAL CATEGORY SIDEBAR (20 MANDATORY CATEGORIES) */}
+          {/* ================================================================= */}
+          <aside className="w-full lg:w-72 shrink-0 bg-white/70 dark:bg-slate-900/70 p-4 rounded-[2rem] border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto">
+            <div className="px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 mb-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                Report Domains (20)
+              </span>
             </div>
-            <Badge variant="outline" className="text-xs font-black border-blue-500/30 text-blue-600 dark:text-blue-400">
-              {displayedReports.length} Reports
-            </Badge>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {displayedReports.map((report) => {
-              const IconComp = getIconForCategory(report.id.slice(0, 4));
-              return (
-                <Card
-                  key={report.id}
-                  className="group hover:shadow-xl transition-all duration-300 rounded-3xl border-blue-500/10 hover:border-blue-500/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between"
-                >
-                  <CardHeader className="pb-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white group-hover:scale-105 transition-all shadow-sm">
-                        <IconComp className="h-5 w-5" />
-                      </div>
-                      <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-blue-500/20 text-blue-600 dark:text-blue-400">
-                        {report.moduleName || 'Academic'}
-                      </Badge>
-                    </div>
+            <nav className="space-y-1" aria-label="Report Categories">
+              {UNIFIED_REPORT_CATEGORIES.map((catName) => {
+                const meta = CATEGORY_METADATA[catName] || CATEGORY_METADATA['All Reports'];
+                const IconComponent = meta.icon;
+                const isSelected = selectedCategory === catName;
+                const count = categoryCountMap[catName] || 0;
 
-                    <div>
-                      <CardTitle className="text-sm font-black tracking-tight group-hover:text-blue-600 transition-colors leading-snug line-clamp-1">
-                        {report.title}
-                      </CardTitle>
-                      {report.punjabiTitle && (
-                        <span className="text-[11px] font-semibold text-muted-foreground font-gurmukhi line-clamp-1">
-                          {report.punjabiTitle}
+                return (
+                  <button
+                    key={catName}
+                    onClick={() => setSelectedCategory(catName)}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-all duration-200 ${
+                      isSelected
+                        ? 'bg-primary text-primary-foreground font-black shadow-md scale-[1.02]'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-bold text-xs'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 pr-2">
+                      <IconComponent className={`h-4 w-4 shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-primary'}`} />
+                      <div className="min-w-0">
+                        <span className={`block truncate ${isSelected ? 'text-xs font-black' : 'text-xs'}`}>
+                          {catName}
                         </span>
-                      )}
-                    </div>
-
-                    <CardDescription className="text-xs font-medium leading-relaxed line-clamp-2 h-9 text-muted-foreground">
-                      {report.description}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="pt-2 flex items-center gap-2">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="flex-1 h-9 rounded-xl font-bold text-xs justify-between bg-blue-600 hover:bg-blue-700 text-white"
-                      onClick={() => handleOpenReportViewer(report)}
-                    >
-                      <span>Generate Report</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-blue-500/20 hover:bg-blue-500/10 shrink-0"
-                      title="Open in Designer"
-                      onClick={() => handleOpenInDesigner(report.id)}
-                    >
-                      <Sliders className="h-3.5 w-3.5 text-blue-600" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </TabsContent>
-
-        {/* ================================================================= */}
-        {/* TAB 4: AUDIT & EXECUTIVE REPORTS */}
-        {/* ================================================================= */}
-        <TabsContent value="executive" className="space-y-8 focus:outline-none">
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-foreground uppercase">
-                Audit, Governance & Executive Suite
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Inward/Outward Dak Diary, Duty Rosters, Passkey/2FA Audit, Sequential Approval Bottlenecks, and Directorate Multi-Branch Analytics.
-              </p>
-            </div>
-            <Badge variant="outline" className="text-xs font-black border-amber-500/30 text-amber-600 dark:text-amber-400">
-              {displayedReports.length} Reports
-            </Badge>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {displayedReports.map((report) => {
-              const IconComp = getIconForCategory(report.id.slice(0, 4));
-              const isExecReport = report.id.startsWith('exec_');
-
-              return (
-                <Card
-                  key={report.id}
-                  className="group hover:shadow-xl transition-all duration-300 rounded-3xl border-amber-500/10 hover:border-amber-500/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between"
-                >
-                  <CardHeader className="pb-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white group-hover:scale-105 transition-all shadow-sm">
-                        <IconComp className="h-5 w-5" />
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {isExecReport && (
-                          <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10">
-                            DIRECTORATE
-                          </Badge>
-                        )}
-                        <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-amber-500/20 text-amber-600 dark:text-amber-400">
-                          {report.moduleName || 'Governance'}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div>
-                      <CardTitle className="text-sm font-black tracking-tight group-hover:text-amber-600 transition-colors leading-snug line-clamp-1">
-                        {report.title}
-                      </CardTitle>
-                      {report.punjabiTitle && (
-                        <span className="text-[11px] font-semibold text-muted-foreground font-gurmukhi line-clamp-1">
-                          {report.punjabiTitle}
+                        <span className={`block truncate text-[10px] opacity-75 ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+                          {meta.punjabi}
                         </span>
-                      )}
+                      </div>
                     </div>
 
-                    <CardDescription className="text-xs font-medium leading-relaxed line-clamp-2 h-9 text-muted-foreground">
-                      {report.description}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="pt-2 flex items-center gap-2">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="flex-1 h-9 rounded-xl font-bold text-xs justify-between bg-amber-600 hover:bg-amber-700 text-white"
-                      onClick={() => handleOpenReportViewer(report)}
+                    <Badge
+                      variant={isSelected ? 'secondary' : 'outline'}
+                      className={`h-5 px-1.5 text-[10px] font-black shrink-0 ${
+                        isSelected
+                          ? 'bg-primary-foreground/20 text-primary-foreground border-none'
+                          : 'border-slate-300 dark:border-slate-700 text-muted-foreground'
+                      }`}
                     >
-                      <span>Generate Audit Report</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-amber-500/20 hover:bg-amber-500/10 shrink-0"
-                      title="Open in Designer"
-                      onClick={() => handleOpenInDesigner(report.id)}
-                    >
-                      <Sliders className="h-3.5 w-3.5 text-amber-600" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </TabsContent>
+                      {count}
+                    </Badge>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
 
-        {/* ================================================================= */}
-        {/* TAB 5: REPORT DESIGNER & SAVED REPORTS */}
-        {/* ================================================================= */}
-        <TabsContent value="designer" className="space-y-6 focus:outline-none">
-          <div className="border rounded-3xl p-6 bg-card shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 text-primary font-black uppercase tracking-wider text-[10px]">
-                  <Sliders className="h-3.5 w-3.5" />
-                  INTERACTIVE REPORT DESIGNER & PRESET STUDIO
+          {/* ================================================================= */}
+          {/* RIGHT: MAIN CONTENT AREA WITH SEARCH & REPORT CARDS */}
+          {/* ================================================================= */}
+          <main className="flex-1 min-w-0 space-y-6">
+            {/* Search Bar & Category Banner */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/80 dark:bg-slate-900/80 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-black tracking-tight text-foreground uppercase">
+                    {selectedCategory}
+                  </h2>
+                  <Badge variant="outline" className="text-[10px] font-black h-5 px-2 border-primary/20 text-primary">
+                    {filteredReports.length} {filteredReports.length === 1 ? 'Report' : 'Reports'}
+                  </Badge>
                 </div>
-                <h2 className="text-2xl font-black tracking-tight text-foreground">
-                  Official SGPC Report Layout Studio
-                </h2>
-                <p className="text-xs text-muted-foreground max-w-3xl">
-                  Customize columns, widths, headers, logo positions, paper sizes, and authorized signature blocks across all 178 institutional reports. Changes are saved as permanent branch presets.
+                <p className="text-xs text-muted-foreground">
+                  {CATEGORY_METADATA[selectedCategory]?.description}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl font-bold text-xs gap-1.5"
-                  onClick={() => setActiveTab('overview')}
-                >
-                  Back to Dashboard
-                </Button>
+              {/* Search Input */}
+              <div className="relative w-full sm:w-80 shrink-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search by title, keyword, or Punjabi..."
+                  className="pl-9 pr-8 h-10 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Embedded Designer Client */}
-            <div className="pt-2">
-              <ReportDesignerClient
-                branchId={effectiveBranchId}
-                canEdit={isAdmin}
-                initialReportId={designerReportId}
-                schoolIdentity={{
-                  schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
-                  schoolCode: currentUserProfile?.branchCode || 'SGPC-DIR',
-                  address: 'Directorate of Education, Sri Amritsar, Punjab',
-                  phone: '+91 183 2553956',
-                  email: 'education@sgpc.org',
-                }}
-              />
-            </div>
-          </div>
-        </TabsContent>
-      </Tabs>
+            {/* Reports Cards Grid (Using Exact Baseline Design) */}
+            {filteredReports.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                {filteredReports.map((report) => (
+                  <ReportCard
+                    key={report.id}
+                    report={report}
+                    header={reportHeader}
+                    userId={selectedUserIdForAdmin || undefined}
+                    onOpenViewer={handleOpenViewer}
+                    onOpenDesigner={handleOpenDesigner}
+                    canDesign={isCentralAdmin}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-20 border-2 border-dashed rounded-[2.5rem] space-y-3 bg-muted/10">
+                <FileText className="h-12 w-12 text-muted-foreground/40 mx-auto" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-black uppercase text-foreground">
+                    No Matching Reports Found
+                  </h4>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                    No reports match &quot;{searchQuery}&quot; in {selectedCategory}. Try adjusting your search query or select another category from the sidebar.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl font-bold text-xs"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('All Reports');
+                  }}
+                >
+                  Reset Filters
+                </Button>
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* UNIVERSAL REPORT VIEWER MODAL (For Registry Reports) */}
+      {/* ===================================================================== */}
+      {isViewerOpen && (
+        <UniversalReportViewerDialog
+          report={viewerReport}
+          isOpen={isViewerOpen}
+          onClose={() => {
+            setIsViewerOpen(false);
+            setViewerReport(null);
+          }}
+          onOpenDesigner={handleOpenDesigner}
+        />
+      )}
     </div>
   );
 }
