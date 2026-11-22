@@ -31,9 +31,23 @@ import {
     ChevronRight,
     Handshake,
     Sparkles,
-    Landmark
+    Landmark,
+    Zap,
+    CheckCheck,
+    Sliders,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import {
+  extractErpCandidates,
+  matchBankTransaction,
+  runBatchAutoReconciliation,
+  BankReconciliationMatch,
+  DEFAULT_SGPC_RECONCILIATION_RULES,
+  ReconciliationRuleConfig,
+  ErpReconciliationCandidate,
+} from '@/lib/banking/auto-reconciliation-engine';
+import { ReconciliationRulesTab } from './reconciliation-rules-tab';
+import { getBranchReconciliationRules } from '@/lib/banking/reconciliation-rules-store';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import * as XLSX from 'xlsx';
@@ -426,11 +440,35 @@ export function BRSClient() {
     setSelectedUserIdForAdmin,
     safeNonAdminUsers,
     currentUserProfile,
+    studentReceipts,
+    salaries,
+    bills,
+    advances,
+    cheques,
+    updateBankStatementTransaction,
+    updateStudentReceipt,
+    updateExpense,
+    updateAdvance,
+    updateCheque,
+    updateCashBookEntry,
   } = useData();
   
   const firestore = useFirestore();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = React.useState('reconcile');
+  const [rules, setRules] = React.useState<ReconciliationRuleConfig[]>(DEFAULT_SGPC_RECONCILIATION_RULES);
+  const [isAutoReconciling, setIsAutoReconciling] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    getBranchReconciliationRules(currentBranchId || 'global').then((loaded) => {
+      if (!cancelled && loaded?.length) setRules(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentBranchId]);
+
   const [selectedBankId, setSelectedBankId] = React.useState('');
   const [newBankName, setNewBankName] = React.useState('');
   const [newAccountHolder, setNewAccountHolder] = React.useState('');
@@ -649,24 +687,77 @@ export function BRSClient() {
         isWithinInterval(new Date(t.entryDate), { start, end })
     );
 
-    // Matching logic
-    const matchedPairs: { bank: BankStatementTransaction, cash: CashBookEntry }[] = [];
-    const unmatchedBank: BankStatementTransaction[] = [];
-    const unmatchedCash: CashBookEntry[] = [];
-
-    const tempCash = [...cashTxs];
-
-    bankTxs.forEach(bt => {
-        const cashIdx = tempCash.findIndex(ct => Math.abs(ct.amount) === Math.abs(bt.amount));
-        if (cashIdx !== -1) {
-            matchedPairs.push({ bank: bt, cash: tempCash[cashIdx] });
-            tempCash.splice(cashIdx, 1);
-        } else {
-            unmatchedBank.push(bt);
-        }
+    // Extract multi-module ERP candidates across Fees, Payroll, Bills, Advances, Cheques, Cashbook
+    const erpCandidates = extractErpCandidates({
+      studentReceipts,
+      salaries,
+      bills,
+      advances,
+      cheques,
+      cashBookEntries,
+      branchId: currentBranchId,
     });
 
-    unmatchedCash.push(...tempCash);
+    // Run automated matching algorithm across all ERP candidates & active rules
+    const batchResult = runBatchAutoReconciliation(bankTxs, erpCandidates, rules);
+
+    // Verified matched pairs for the UI (Exact or High Confidence)
+    const matchedPairs = batchResult.matches
+      .filter((m) => m.matchedCandidate && (m.matchStatus === 'EXACT_MATCH' || m.matchStatus === 'HIGH_CONFIDENCE'))
+      .map((m) => ({
+        bank: m.bankTransaction,
+        cash: {
+          id: m.matchedCandidate!.id,
+          entryDate: m.matchedCandidate!.date,
+          description: m.matchedCandidate!.description,
+          amount: m.matchedCandidate!.direction === 'Withdrawal' ? -Math.abs(m.matchedCandidate!.amount) : Math.abs(m.matchedCandidate!.amount),
+          entryType: m.matchedCandidate!.direction === 'Deposit' ? 'Receipt' as const : 'Payment' as const,
+          internalReference: m.matchedCandidate!.referenceNo,
+          createdByUserId: 'system',
+          branchId: m.matchedCandidate!.branchId || '',
+          createdAt: m.matchedCandidate!.date,
+          isMatched: true,
+          reconciliationItemIds: [m.matchedCandidate!.recordId],
+        },
+        matchDetails: m,
+      }));
+
+    const probablePairs = batchResult.matches
+      .filter((m) => m.matchStatus === 'PROBABLE_MATCH' || m.matchStatus === 'PARTIAL_MISMATCH');
+
+    const unmatchedBank = batchResult.matches
+      .filter((m) => m.matchStatus === 'UNMATCHED_BANK')
+      .map((m) => m.bankTransaction);
+
+    const matchedCandIds = new Set(
+      batchResult.matches
+        .filter((m) => m.matchedCandidate)
+        .map((m) => m.matchedCandidate!.id)
+    );
+
+    const unmatchedCash = erpCandidates
+      .filter((c) => !matchedCandIds.has(c.id) && !c.isAlreadyReconciled)
+      .map((c) => ({
+        id: c.id,
+        entryDate: c.date,
+        description: c.description,
+        amount: c.direction === 'Withdrawal' ? -Math.abs(c.amount) : Math.abs(c.amount),
+        entryType: c.direction === 'Deposit' ? 'Receipt' as const : 'Payment' as const,
+        internalReference: c.referenceNo,
+        createdByUserId: 'erp',
+        branchId: c.branchId || '',
+        createdAt: c.date,
+        isMatched: false,
+        reconciliationItemIds: [],
+        module: c.module,
+        candidateRecord: c,
+      }));
+
+    const bankBalance = bankTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const bookBalance = erpCandidates.reduce((sum, c) => {
+      const signed = c.direction === 'Deposit' ? Math.abs(c.amount) : -Math.abs(c.amount);
+      return sum + signed;
+    }, 0);
 
     return { 
         bankTxs, 
@@ -674,12 +765,140 @@ export function BRSClient() {
         unmatchedBank, 
         unmatchedCash,
         matchedPairs,
-        bankBalance: bankTxs.reduce((sum, t) => sum + t.amount, 0),
-        bookBalance: cashTxs.reduce((sum, t) => sum + t.amount, 0),
+        probablePairs,
+        allMatches: batchResult.matches,
+        exactMatchesCount: batchResult.exactMatchesCount,
+        highConfidenceCount: batchResult.highConfidenceCount,
+        autoReconcilablePairs: batchResult.autoReconcilablePairs,
+        bankBalance,
+        bookBalance,
         isAutoFetched: autoAccountsTxs.length > 0 && uploadedTxs.length === 0,
         autoFetchedCount: autoAccountsTxs.length
     };
-  }, [bankStatementTransactions, accountsBankTransactions, cashBookEntries, startDate, endDate]);
+  }, [
+    bankStatementTransactions,
+    accountsBankTransactions,
+    cashBookEntries,
+    studentReceipts,
+    salaries,
+    bills,
+    advances,
+    cheques,
+    currentBranchId,
+    rules,
+    startDate,
+    endDate
+  ]);
+
+  const handleBatchAutoReconcile = async () => {
+    if (!reconData?.autoReconcilablePairs?.length) {
+      toast({
+        title: 'No Verified Pairs',
+        description: 'No matches currently meet the >=90% confidence threshold.',
+      });
+      return;
+    }
+
+    setIsAutoReconciling(true);
+    try {
+      const now = new Date().toISOString();
+      let reconciledCount = 0;
+
+      for (const pair of reconData.autoReconcilablePairs) {
+        await updateBankStatementTransaction(pair.bankTxId, {
+          isReconciled: true,
+          isMatched: true,
+          reconciliationItemIds: pair.recordId ? [pair.recordId] : undefined,
+        });
+
+        if (pair.module === 'fee_receipt' && pair.recordId) {
+          await updateStudentReceipt(pair.recordId, { isBankReconciled: true } as any);
+        } else if (pair.module === 'vendor_bill' && pair.recordId) {
+          const billItem = (bills || []).find(b => b.id === pair.recordId);
+          const uid = billItem?.userId || currentUserProfile?.id || '';
+          await updateExpense(pair.recordId, uid, { isBankReconciled: true } as any);
+        } else if (pair.module === 'staff_advance' && pair.recordId) {
+          const advItem = (advances || []).find(a => a.id === pair.recordId);
+          const uid = advItem?.userId || currentUserProfile?.id || '';
+          await updateAdvance(pair.recordId, uid, { isBankReconciled: true } as any);
+        } else if (pair.module === 'cheque_entry' && pair.recordId) {
+          await updateCheque(pair.recordId, { status: 'Cleared', clearedDate: now } as any);
+        } else if (pair.module === 'cashbook_entry' && pair.recordId) {
+          await updateCashBookEntry(pair.recordId, { isMatched: true });
+        }
+        reconciledCount++;
+      }
+
+      if (selectedBankId) {
+        await addReconciliationEntry({
+          bankStatementUploadId: selectedBankId,
+          periodStartDate: startDate,
+          periodEndDate: endDate,
+          bankStatementStartingBalance: statementOpeningBalance || 0,
+          bankStatementEndingBalance: reconData.bankBalance || 0,
+          cashBookStartingBalance: 0,
+          cashBookEndingBalance: reconData.bookBalance || 0,
+          reconciliationDate: now,
+          status: 'Completed',
+        }, []);
+      }
+
+      toast({
+        title: 'Batch Auto-Reconciliation Complete',
+        description: `Successfully reconciled ${reconciledCount} verified transaction pairs across Student Fees, Payroll, Bills, and Cheques.`,
+      });
+    } catch (err: any) {
+      console.error('Batch reconciliation error:', err);
+      toast({
+        title: 'Reconciliation Error',
+        description: err.message || 'Could not complete batch reconciliation.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsAutoReconciling(false);
+    }
+  };
+
+  const handleSingleConfirmReconcile = async (matchDetails: BankReconciliationMatch) => {
+    try {
+      const now = new Date().toISOString();
+      await updateBankStatementTransaction(matchDetails.bankTransaction.id, {
+        isReconciled: true,
+        isMatched: true,
+        reconciliationItemIds: matchDetails.matchedCandidate?.recordId ? [matchDetails.matchedCandidate.recordId] : undefined,
+      });
+
+      if (matchDetails.matchedCandidate) {
+        const c = matchDetails.matchedCandidate;
+        if (c.module === 'fee_receipt') {
+          await updateStudentReceipt(c.recordId, { isBankReconciled: true } as any);
+        } else if (c.module === 'vendor_bill') {
+          const billItem = (bills || []).find(b => b.id === c.recordId);
+          const uid = billItem?.userId || currentUserProfile?.id || '';
+          await updateExpense(c.recordId, uid, { isBankReconciled: true } as any);
+        } else if (c.module === 'staff_advance') {
+          const advItem = (advances || []).find(a => a.id === c.recordId);
+          const uid = advItem?.userId || currentUserProfile?.id || '';
+          await updateAdvance(c.recordId, uid, { isBankReconciled: true } as any);
+        } else if (c.module === 'cheque_entry') {
+          await updateCheque(c.recordId, { status: 'Cleared', clearedDate: now } as any);
+        } else if (c.module === 'cashbook_entry') {
+          await updateCashBookEntry(c.recordId, { isMatched: true });
+        }
+      }
+
+      toast({
+        title: 'Transaction Reconciled',
+        description: `Successfully reconciled ${currencyFormatter.format(Math.abs(matchDetails.bankTransaction.amount))}.`,
+      });
+    } catch (e: any) {
+      toast({
+        title: 'Reconciliation Error',
+        description: e.message || 'Could not reconcile entry.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -1145,6 +1364,7 @@ export function BRSClient() {
           <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             {[
               { id: 'reconcile', label: 'Audit Match', icon: Scale },
+              { id: 'rules', label: 'Matching Rules', icon: Sliders },
               { id: 'cashbook', label: 'Office Ledger', icon: FileText },
               { id: 'upload', label: 'Import Evidence', icon: Upload },
               { id: 'history', label: 'Past Audits', icon: History },
@@ -1355,6 +1575,13 @@ export function BRSClient() {
             )}
         </TabsContent>
 
+        <TabsContent value="rules" className="m-0 focus-visible:ring-0">
+          <ReconciliationRulesTab
+            branchId={currentBranchId || 'global'}
+            canEdit={canManageBRS}
+          />
+        </TabsContent>
+
         <TabsContent value="cashbook" className="m-0 focus-visible:ring-0">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-slate-900">
                 {!isAdmin && (
@@ -1516,45 +1743,122 @@ export function BRSClient() {
             </div>
 
             <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-                <CardHeader className="bg-indigo-600 text-white py-6 px-8 flex flex-row items-center justify-between">
+                <CardHeader className="bg-indigo-600 text-white py-6 px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-center gap-4">
-                        <Handshake className="h-6 w-6" />
+                        <Handshake className="h-7 w-7" />
                         <div>
-                            <CardTitle className="text-xl font-black uppercase tracking-tight">Audit Confirmation: Matched Entries</CardTitle>
-                            <CardDescription className="text-white/60 font-medium">Automatic system matching based on transaction value.</CardDescription>
+                            <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                                Audit Confirmation: Multi-Module Matched Entries
+                            </CardTitle>
+                            <CardDescription className="text-white/70 font-medium text-xs">
+                                Continuous automated pattern matching connecting statement lines to Student Fees, Payroll, Bills, Advances, and Cheques.
+                            </CardDescription>
                         </div>
                     </div>
-                    <Badge variant="secondary" className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.matchedPairs.length || 0} PAIRS</Badge>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="secondary" className="bg-white/20 border-none text-white font-black px-3 h-7 text-xs">
+                            {reconData?.matchedPairs.length || 0} VERIFIED PAIRS
+                        </Badge>
+                        {!isAdmin && canManageBRS && (reconData?.autoReconcilablePairs?.length || 0) > 0 && (
+                            <Button
+                                size="sm"
+                                className="rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg flex items-center gap-1.5 h-8 px-4"
+                                onClick={handleBatchAutoReconcile}
+                                disabled={isAutoReconciling}
+                            >
+                                <Zap className="h-4 w-4" />
+                                {isAutoReconciling ? 'Reconciling...' : `Auto-Reconcile (${reconData?.autoReconcilablePairs.length})`}
+                            </Button>
+                        )}
+                    </div>
                 </CardHeader>
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader className="bg-muted/50">
                             <TableRow className="border-none text-slate-900">
-                                <TableHead className="pl-8 text-[10px] font-black uppercase py-4">Match Evidence</TableHead>
+                                <TableHead className="pl-8 text-[10px] font-black uppercase py-4">Match Confidence</TableHead>
                                 <TableHead className="text-[10px] font-black uppercase">Bank Particulars</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase">Office Particulars</TableHead>
-                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase">Settled Value</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase">ERP Matched Entry</TableHead>
+                                <TableHead className="text-right text-[10px] font-black uppercase">Settled Value</TableHead>
+                                {!isAdmin && <TableHead className="text-center text-[10px] font-black uppercase pr-8 w-28">Action</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {reconData?.matchedPairs.map((pair, idx) => (
+                            {reconData?.matchedPairs.map((pair, idx) => {
+                                const details = pair.matchDetails;
+                                const cand = details?.matchedCandidate;
+                                const isReconciled = Boolean(pair.bank.isReconciled);
+
+                                return (
                                 <TableRow key={idx} className="border-muted/50 hover:bg-green-50/20 transition-all text-slate-900">
                                     <TableCell className="pl-8 py-4">
-                                        <Badge variant="outline" className="bg-green-50 border-green-200 text-green-700 font-black text-[9px] uppercase px-3 h-6">AUTO MATCH</Badge>
+                                        <div className="space-y-1">
+                                            <Badge
+                                                variant="outline"
+                                                className={`font-black text-[9px] uppercase px-2.5 h-5 ${
+                                                    details?.matchStatus === 'EXACT_MATCH'
+                                                        ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                                        : 'bg-blue-50 border-blue-300 text-blue-800'
+                                                }`}
+                                            >
+                                                {details?.confidenceScore || 90}% {details?.matchStatus === 'EXACT_MATCH' ? 'EXACT' : 'MATCH'}
+                                            </Badge>
+                                            {cand && (
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="block text-[8px] font-black uppercase tracking-wider px-2 h-4 w-fit"
+                                                >
+                                                    {cand.module.replace('_', ' ')}
+                                                </Badge>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell>
-                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900">{pair.bank.description}</div>
-                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.bank.transactionDate), 'dd MMM yy')}</div>
+                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900 line-clamp-1">{pair.bank.description}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.bank.transactionDate), 'dd MMM yyyy')}</div>
+                                        {pair.bank.bankReferenceNumber && (
+                                            <div className="text-[9px] font-mono text-muted-foreground">Ref: {pair.bank.bankReferenceNumber}</div>
+                                        )}
                                     </TableCell>
                                     <TableCell>
-                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900">{pair.cash.description}</div>
-                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.cash.entryDate), 'dd MMM yy')}</div>
+                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900 line-clamp-1">{pair.cash.description}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.cash.entryDate), 'dd MMM yyyy')}</div>
+                                        {details?.reasons?.[0] && (
+                                            <div className="text-[9px] text-emerald-700 dark:text-emerald-400 font-medium line-clamp-1">
+                                                {details.reasons[0]}
+                                            </div>
+                                        )}
                                     </TableCell>
-                                    <TableCell className="text-right pr-8 font-black text-sm text-green-600">{currencyFormatter.format(Math.abs(pair.bank.amount))}</TableCell>
+                                    <TableCell className="text-right font-black text-sm text-green-600">
+                                        {currencyFormatter.format(Math.abs(pair.bank.amount))}
+                                    </TableCell>
+                                    {!isAdmin && (
+                                        <TableCell className="text-center pr-8">
+                                            {isReconciled ? (
+                                                <Badge variant="outline" className="bg-emerald-50 border-emerald-300 text-emerald-700 font-bold text-[9px] uppercase px-2 h-6">
+                                                    <CheckCircle2 className="h-3 w-3 mr-1 inline" /> Reconciled
+                                                </Badge>
+                                            ) : (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-7 text-[10px] font-black uppercase rounded-lg border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 px-3"
+                                                    onClick={() => handleSingleConfirmReconcile(details)}
+                                                >
+                                                    Confirm
+                                                </Button>
+                                            )}
+                                        </TableCell>
+                                    )}
                                 </TableRow>
-                            ))}
+                                );
+                            })}
                             {(!reconData?.matchedPairs || reconData.matchedPairs.length === 0) && (
-                                <TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">No automatic matches identified in this window.</TableCell></TableRow>
+                                <TableRow>
+                                    <TableCell colSpan={isAdmin ? 4 : 5} className="h-32 text-center text-muted-foreground italic">
+                                        No automatic matches identified in this window. Import bank statement evidence to initiate auto-matching.
+                                    </TableCell>
+                                </TableRow>
                             )}
                         </TableBody>
                     </Table>
