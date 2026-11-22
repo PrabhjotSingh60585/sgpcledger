@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useUser } from '@/firebase/provider';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,6 +56,7 @@ const inr = (val: number) =>
 export function DailyCounterSettlementTab() {
   const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees, bankDetails, accounts } = useData();
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
 
   const settlementDate = format(new Date(), 'yyyy-MM-dd');
   const staffBranchId = currentBranchId || currentUserProfile?.branchId;
@@ -86,20 +88,46 @@ export function DailyCounterSettlementTab() {
   const [depositRemarks, setDepositRemarks] = React.useState<string>('');
   const [isSubmittingDeposit, setIsSubmittingDeposit] = React.useState<boolean>(false);
 
+  const [cashApiError, setCashApiError] = React.useState<string | null>(null);
+  const [loadingCashApi, setLoadingCashApi] = React.useState(false);
+
+  // Server-side accounting APIs verify Firebase bearer tokens, branch scope and 2FA.
+  // Never use offline, anonymous or locally invented session credentials for banking.
+  const authorizedCashFetch = React.useCallback(async (url: string, init: RequestInit = {}) => {
+    if (isUserLoading) throw new Error('Firebase authentication is still loading.');
+    if (!user || user.isAnonymous) throw new Error('Please sign in online to access the cash register.');
+    const token = await user.getIdToken(true);
+    if (!token || token === 'offline-token') throw new Error('Banking operations require a verified online sign-in.');
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(url, { ...init, headers, cache: 'no-store' });
+    if (!response.ok) {
+      const payload = await response.clone().json().catch(() => ({}));
+      if (response.status === 401) throw new Error('Session verification failed. Sign in again and complete 2FA.');
+      throw new Error(payload.error || `Accounting request failed (HTTP ${response.status}).`);
+    }
+    return response;
+  }, [user, isUserLoading]);
+
   const loadCashDeposits = React.useCallback(async () => {
+    if (isUserLoading) return;
+    setLoadingCashApi(true);
     try {
-      const res = await fetch(`/api/accounting/cash-bank-deposits?branchId=${settlementBranchId}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.deposits)) {
-          setCashDeposits(data.deposits);
-        }
-      }
-    } catch (_) {}
-  }, [settlementBranchId]);
+      const res = await authorizedCashFetch(`/api/accounting/cash-bank-deposits?branchId=${encodeURIComponent(settlementBranchId)}`);
+      const data = await res.json();
+      if (!data.success || !Array.isArray(data.deposits)) throw new Error(data.error || 'Invalid cash deposit response.');
+      setCashDeposits(data.deposits);
+      setCashApiError(null);
+    } catch (error: any) {
+      setCashDeposits([]);
+      setCashApiError(error.message || 'Unable to load bank deposit data.');
+    } finally {
+      setLoadingCashApi(false);
+    }
+  }, [authorizedCashFetch, isUserLoading, settlementBranchId]);
 
   React.useEffect(() => {
-    loadCashDeposits();
+    void loadCashDeposits();
   }, [loadCashDeposits]);
 
   // Consolidated 2-Vouchers Posting Mode & Counter Close State
@@ -585,7 +613,7 @@ export function DailyCounterSettlementTab() {
       toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Enter a positive cash deposit amount.' });
       return;
     }
-    if (amt > cashAvailableForDeposit && cashAvailableForDeposit > 0) {
+    if (amt > cashAvailableForDeposit) {
       toast({ variant: 'destructive', title: 'Amount Exceeds Available Cash', description: `Maximum available counter cash for deposit is ${inr(cashAvailableForDeposit)}.` });
       return;
     }
@@ -594,13 +622,17 @@ export function DailyCounterSettlementTab() {
       return;
     }
 
+    if (!depositBankRef.trim()) {
+      toast({ variant: 'destructive', title: 'Bank reference required', description: 'Enter a real deposit reference or bank scroll number before posting.' });
+      return;
+    }
     setIsSubmittingDeposit(true);
     try {
       const selectedBank = (bankDetails || []).find(b => b.id === selectedBankAccountId);
       const bankName = selectedBank?.bankName || (selectedBank as any)?.accountName || 'Management Bank A/c';
 
       // 1. Create deposit intent
-      const intentRes = await fetch('/api/accounting/cash-bank-deposits', {
+      const intentRes = await authorizedCashFetch('/api/accounting/cash-bank-deposits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -624,7 +656,7 @@ export function DailyCounterSettlementTab() {
 
       // 2. Upload slip if provided
       if (depositSlipUrl.trim()) {
-        await fetch('/api/accounting/cash-bank-deposits', {
+        await authorizedCashFetch('/api/accounting/cash-bank-deposits', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -637,13 +669,13 @@ export function DailyCounterSettlementTab() {
       }
 
       // 3. Confirm & Post Contra JV
-      const postRes = await fetch('/api/accounting/cash-bank-deposits', {
+      const postRes = await authorizedCashFetch('/api/accounting/cash-bank-deposits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'confirm_and_post',
           depositId,
-          bankRefNo: depositBankRef.trim() || `DEP-${settlementDate.replace(/-/g, '')}`,
+          bankRefNo: depositBankRef.trim(),
           auditReason: 'Physical cash counter collection deposited into bank account',
         }),
       });
@@ -696,9 +728,20 @@ export function DailyCounterSettlementTab() {
 
   return (
     <div className="space-y-6">
+      {cashApiError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-4 py-3 shadow-sm">
+          <div className="flex items-start gap-2 text-sm text-rose-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div><p className="font-bold">Cash desk connection needs attention</p><p className="mt-1 text-xs">{cashApiError}</p></div>
+          </div>
+          <Button type="button" size="sm" variant="outline" disabled={loadingCashApi || isUserLoading} onClick={() => void loadCashDeposits()} className="rounded-xl border-rose-200 bg-white text-rose-800">
+            <RotateCcw className={`mr-2 h-3.5 w-3.5 ${loadingCashApi ? 'animate-spin' : ''}`} />Retry connection
+          </Button>
+        </div>
+      )}
       {/* 1. Top Executive Control Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="rounded-2xl border-emerald-200 bg-emerald-50/50 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
+        <Card className="rounded-3xl border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-teal-50 shadow-md shadow-emerald-100/70 transition-shadow hover:shadow-lg">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">System Counter Cash</span>
@@ -711,7 +754,7 @@ export function DailyCounterSettlementTab() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-indigo-200 bg-indigo-50/50 shadow-sm">
+        <Card className="rounded-3xl border-indigo-200/80 bg-gradient-to-br from-indigo-50 via-white to-violet-50 shadow-md shadow-indigo-100/70 transition-shadow hover:shadow-lg">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-indigo-800 tracking-wider">Digital / UPI Fees</span>
@@ -727,7 +770,7 @@ export function DailyCounterSettlementTab() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-sky-200 bg-sky-50/50 shadow-sm">
+        <Card className="rounded-3xl border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-cyan-50 shadow-md shadow-sky-100/70 transition-shadow hover:shadow-lg">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-sky-800 tracking-wider">Cheque / Bank Drafts</span>
@@ -740,7 +783,7 @@ export function DailyCounterSettlementTab() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-amber-200 bg-amber-50/60 shadow-sm">
+        <Card className="rounded-3xl border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-orange-50 shadow-md shadow-amber-100/70 transition-shadow hover:shadow-lg">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider">Cash for Bank Deposit</span>
@@ -767,7 +810,7 @@ export function DailyCounterSettlementTab() {
           </CardContent>
         </Card>
 
-        <Card className={`rounded-2xl border shadow-sm ${isBalanced ? 'border-emerald-300 bg-emerald-50' : variance !== 0 && physicalTotal > 0 ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white'}`}>
+        <Card className={`rounded-3xl border shadow-md transition-shadow hover:shadow-lg ${isBalanced ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-50' : variance !== 0 && physicalTotal > 0 ? 'border-rose-300 bg-gradient-to-br from-rose-50 to-orange-50' : 'border-slate-200 bg-gradient-to-br from-slate-50 to-blue-50'}`}>
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">Counter Equilibrium</span>
@@ -1095,7 +1138,7 @@ export function DailyCounterSettlementTab() {
             </Button>
             <Button
               type="button"
-              disabled={isSubmittingDeposit || !depositAmount || Number(depositAmount) <= 0 || !selectedBankAccountId}
+              disabled={isSubmittingDeposit || !depositAmount || Number(depositAmount) <= 0 || Number(depositAmount) > cashAvailableForDeposit || !selectedBankAccountId || !depositBankRef.trim()}
               onClick={handleDepositCashInBank}
               className="rounded-xl text-xs h-9 px-5 font-black bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
             >
