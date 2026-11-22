@@ -303,6 +303,39 @@ export function generateSalaryJournalLines(summary: {
 }
 
 /**
+ * Remove only unequivocally flagged demo/fixture rows from older browser data.
+ * Genuine institutional records are never inferred to be demos from names,
+ * amounts, dates or ordinary REV-/CLM- identifiers.
+ */
+function isExplicitPayrollDemoRecord(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  const origin = String(row.source ?? row.dataSource ?? row.provenance ?? '').trim().toLowerCase();
+  const id = String(row.id ?? '').trim();
+  return (
+    row.isDemo === true ||
+    row.demo === true ||
+    row.isSample === true ||
+    row.isTestData === true ||
+    ['demo', 'sample', 'mock', 'fixture'].includes(origin) ||
+    /^(?:demo|sample|mock|fixture)[-_]/i.test(id) ||
+    /^(?:rev|clm)[-_](?:demo|sample|mock|fixture)(?:[-_]|$)/i.test(id)
+  );
+}
+
+function getStoredPayrollRecordsWithoutDemos<T>(storageKey: string): T[] {
+  const raw = localStorage.getItem(storageKey);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) return [];
+  const genuineRecords = parsed.filter(row => !isExplicitPayrollDemoRecord(row)) as T[];
+  if (genuineRecords.length !== parsed.length) {
+    localStorage.setItem(storageKey, JSON.stringify(genuineRecords));
+  }
+  return genuineRecords;
+}
+
+/**
  * Storage Helpers — Only Genuine Institutional Records (No Demo Data)
  */
 export function getStoredPayrollRuns(): PayrollRunRecord[] {
@@ -330,10 +363,7 @@ export function saveStoredPayrollRuns(runs: PayrollRunRecord[]): void {
 export function getStoredSalaryRevisions(): SalaryRevisionRecord[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(STORAGE_REVISIONS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return getStoredPayrollRecordsWithoutDemos<SalaryRevisionRecord>(STORAGE_REVISIONS);
   } catch {
     return [];
   }
@@ -352,10 +382,7 @@ export function saveStoredSalaryRevisions(revisions: SalaryRevisionRecord[]): vo
 export function getStoredStaffClaims(): StaffReimbursementClaim[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(STORAGE_CLAIMS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return getStoredPayrollRecordsWithoutDemos<StaffReimbursementClaim>(STORAGE_CLAIMS);
   } catch {
     return [];
   }
