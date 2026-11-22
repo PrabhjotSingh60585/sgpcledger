@@ -48,7 +48,22 @@ const indiaDate = () => {
   return item('year') + '-' + item('month') + '-' + item('day');
 };
 
-export function CashInHandDesk() {
+type FeeCounterClosureSnapshot = {
+  closedAt?: string;
+  cashier?: string;
+  cashierEmployeeId?: string;
+  handoverTo?: string;
+  handoverEmployeeId?: string;
+  systemCash?: number;
+  total?: number;
+  vouchersCount?: number;
+};
+export function CashInHandDesk({
+  onOpenFeeCounter, onOpenSettlement,
+}: {
+  onOpenFeeCounter?: () => void;
+  onOpenSettlement?: () => void;
+} = {}) {
   const { employees, currentBranchId, currentUserProfile, studentReceipts } = useData();
   const { toast } = useToast();
   const authorizedFetch = useAccountingRequest();
@@ -62,6 +77,7 @@ export function CashInHandDesk() {
   const [secondReceivingId, setSecondReceivingId] = React.useState('');
   const [transferRemarks, setTransferRemarks] = React.useState('');
   const [cashDate, setCashDate] = React.useState(indiaDate);
+  const [counterClosure, setCounterClosure] = React.useState<FeeCounterClosureSnapshot | null>(null);
   const [amount, setAmount] = React.useState('');
   const [remarks, setRemarks] = React.useState('');
   const [saving, setSaving] = React.useState(false);
@@ -80,6 +96,35 @@ export function CashInHandDesk() {
     e.status === 'Active' && e.branchId === branchId
   ), [employees, branchId]);
   const chosen = records.find(r => r.id === selected);
+
+  React.useEffect(() => {
+    const refreshCounter = () => {
+      if (!branchId || typeof window === 'undefined') { setCounterClosure(null); return; }
+      try {
+        const key = `sgpc_fee_counter_closed_${branchId}_${cashDate}`;
+        const raw = localStorage.getItem(key);
+        const snapshot = raw ? JSON.parse(raw) as FeeCounterClosureSnapshot : null;
+        setCounterClosure(snapshot);
+        const validStaffIds = new Set(staff.map(person => person.id));
+        if (snapshot?.cashierEmployeeId && validStaffIds.has(snapshot.cashierEmployeeId)) {
+          setCashierId(snapshot.cashierEmployeeId);
+        }
+        if (snapshot?.handoverEmployeeId && validStaffIds.has(snapshot.handoverEmployeeId) &&
+          snapshot.handoverEmployeeId !== snapshot.cashierEmployeeId) {
+          setStaffId(snapshot.handoverEmployeeId);
+        }
+      } catch {
+        setCounterClosure(null);
+      }
+    };
+    refreshCounter();
+    window.addEventListener('storage', refreshCounter);
+    window.addEventListener('sgpc:counter-settlement-updated', refreshCounter);
+    return () => {
+      window.removeEventListener('storage', refreshCounter);
+      window.removeEventListener('sgpc:counter-settlement-updated', refreshCounter);
+    };
+  }, [branchId, cashDate, staff]);
 
   const load = React.useCallback(async () => {
     if (!branchId) return;
@@ -121,12 +166,18 @@ export function CashInHandDesk() {
     return json;
   };
 
-  const cashForDate = React.useMemo(() => (studentReceipts || [])
-    .filter(r => r.branchId === branchId && r.status !== 'Cancelled')
+  // This is the very same student-receipt feed that powers the Fee Counter;
+  // handover allocation never writes a second receipt or journal.
+  const cashReceipts = React.useMemo(() => (studentReceipts || [])
+    .filter(r => r.branchId === branchId && String(r.status || '').toLowerCase() !== 'cancelled')
     .filter(r => String(r.receiptDate || r.transactionDate || r.receivedOn || '').slice(0, 10) === cashDate)
-    .filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash')
-    .reduce((total, r) => total + Number(r.amountPaid || r.amount || 0), 0),
+    .filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash'),
   [studentReceipts, branchId, cashDate]);
+  const cashForDate = cashReceipts.reduce((total, receipt) =>
+    total + Number(receipt.amountPaid || receipt.amount || 0), 0);
+  const counterCashVariance = counterClosure
+    ? cashForDate - Number(counterClosure.systemCash || 0)
+    : null;
   const alreadyAssigned = records.filter(r => r.cashDate === cashDate)
     .reduce((total, r) => total + Number(r.amount || 0), 0);
   const directDeposits = deposits.filter(d => d.accountingDate === cashDate && d.status === 'TRANSFER_POSTED')
@@ -249,6 +300,40 @@ export function CashInHandDesk() {
             <RefreshCw className={'h-4 w-4 mr-2 ' + (loading ? 'animate-spin' : '')} /> Refresh Register
           </Button>
         </div>
+      </div>
+      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-black text-indigo-950">Connected Fee Counter • {cashDate}</p>
+            <p className="text-xs text-indigo-800">
+              {cashReceipts.length} cash receipts · {money(cashForDate)} ·
+              {counterClosure ? ' Counter close recorded in this browser' : ' No local counter-close record for this date'}
+            </p>
+            <p className="text-[10px] text-indigo-700 mt-1">
+              Receipt amounts are read from Fee Counter. The server independently verifies
+              receipts, assigned custody and deposits before accepting a handover.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={onOpenFeeCounter}
+              disabled={!onOpenFeeCounter} className="rounded-xl border-indigo-300 bg-white text-indigo-800">
+              Open Fee Counter
+            </Button>
+            <Button type="button" size="sm" onClick={onOpenSettlement}
+              disabled={!onOpenSettlement} className="rounded-xl bg-indigo-700 text-white hover:bg-indigo-800">
+              Review Counter Settlement
+            </Button>
+          </div>
+        </div>
+        {counterClosure && (
+          <div className="flex flex-wrap gap-3 text-[11px] font-semibold text-indigo-900">
+            <span>Cashier: {counterClosure.cashier || 'Not specified'}</span>
+            <span>Receiver: {counterClosure.handoverTo || 'Not specified'}</span>
+            {counterCashVariance !== null && Math.abs(counterCashVariance) > 0.005 && (
+              <span className="text-rose-700">Receipt total changed since local close: {money(counterCashVariance)}</span>
+            )}
+          </div>
+        )}
       </div>
       {loadError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900">
