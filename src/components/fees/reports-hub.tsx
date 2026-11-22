@@ -76,7 +76,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-export function ReportsHub() {
+export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: string) => void } = {}) {
     const { toast } = useToast();
     const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId, branches } = useData();
     const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
@@ -1267,12 +1267,26 @@ export function ReportsHub() {
                                     <TableRow key={rIdx} className="hover:bg-amber-50/30 dark:hover:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 transition-colors">
                                         {row.map((cell, cIdx) => {
                                             const cellStr = String(cell ?? '').trim();
+                                            const header = String(baseReportData.headers[cIdx] || '');
+                                            const isMoneyColumn = /amount|collected|paid|demand|due|balance|outstanding|fee/i.test(header);
+                                            const admissionIndex = baseReportData.headers.findIndex(h => /admission\s*(no|number|id)/i.test(h));
+                                            const nameIndex = baseReportData.headers.findIndex(h => /student\s*name|^name$/i.test(h));
+                                            const admission = admissionIndex >= 0 ? String(row[admissionIndex] ?? '').trim() : '';
+                                            const name = nameIndex >= 0 ? String(row[nameIndex] ?? '').trim() : '';
+                                            const matchingStudents = dataSource === 'live' ? (students || []).filter(student =>
+                                                admission ? String(student.admissionNo || '').trim() === admission : name && student.name.trim().toLowerCase() === name.toLowerCase()
+                                            ) : [];
+                                            const targetStudentId = matchingStudents.length === 1 ? matchingStudents[0].id : null;
                                             const isNum = typeof cell === 'number' || (/^\d+(\.\d+)?$/.test(cellStr) && cellStr.length > 2 && Number(cellStr) > 50);
                                             const isStatus = ['PAID', 'UNPAID', 'PARTIAL', 'CLEARED', 'PENDING', 'REVERSED'].includes(cellStr.toUpperCase());
 
                                             return (
                                                 <TableCell key={cIdx} className="text-xs font-medium py-3.5 whitespace-nowrap">
-                                                    {isStatus ? (
+                                                    {isMoneyColumn && targetStudentId && onOpenStudent ? (
+                                                        <button type="button" className="font-mono font-bold text-orange-700 underline underline-offset-2 hover:text-orange-900" title="Open student fee dashboard" onClick={() => onOpenStudent(targetStudentId)}>
+                                                            {typeof cell === 'number' ? Number(cell).toLocaleString('en-IN') : cellStr || '—'}
+                                                        </button>
+                                                    ) : isStatus ? (
                                                         <Badge className={cn(
                                                             "font-black text-[9px] uppercase px-2 py-0.5 border-none",
                                                             cellStr.toUpperCase() === 'PAID' || cellStr.toUpperCase() === 'CLEARED'
