@@ -315,7 +315,7 @@ export function UniversalReportViewerDialog({
                     <TableRow key={idx} className="hover:bg-muted/30 transition-colors text-xs font-medium">
                       {reportData.columns.map((col) => {
                         const val = row[col.id];
-                        const isCurrency = col.type === 'currency' || col.id.includes('amount') || col.id.includes('salary') || col.id.includes('demand') || col.id.includes('collected');
+                        const isCurrency = col.type === 'currency' || ((col.id.includes('amount') || col.id.includes('salary') || col.id.includes('demand') || col.id.includes('collected')) && col.type !== 'number');
                         const isBadge = (col.type as string) === 'badge' || col.id.includes('status') || col.id.includes('grade');
 
                         return (
@@ -335,6 +335,10 @@ export function UniversalReportViewerDialog({
                             ) : isCurrency && typeof val === 'number' ? (
                               <span className="font-semibold text-foreground">
                                 ₹{val.toLocaleString('en-IN')}
+                              </span>
+                            ) : col.type === 'percentage' && typeof val === 'number' ? (
+                              <span className="font-semibold text-foreground">
+                                {val}%
                               </span>
                             ) : (
                               <span className="text-foreground/90">{val ?? '-'}</span>

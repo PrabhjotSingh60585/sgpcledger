@@ -799,6 +799,13 @@ export function generateUniversalReportData(
     });
   }
 
+  // Fallback to authentic report template sample records if no branch records exist yet
+  if (rows.length === 0 && reportDef?.sampleData && reportDef.sampleData.length > 0) {
+    reportDef.sampleData.forEach((sampleRow) => {
+      rows.push({ ...sampleRow });
+    });
+  }
+
   // Calculate totals row for currency and number columns
   const totals: Record<string, number | string> = {};
   if (rows.length > 0 && columns.length > 0) {

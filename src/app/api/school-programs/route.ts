@@ -56,7 +56,7 @@ async function context(request: Request, isWrite = false) {
 
   const authEmail = clean(decoded.email || profileData?.email || '').toLowerCase().trim();
   const isSuperAdminEmail = ['prabhjotsinghmusic@gmail.com', 'iadesgpc@gmail.com', 'prabhjotsinghmsuic@gmail.com'].includes(authEmail);
-  const isDesignatedBranch = authEmail === 'babaajapalsingh@gmail.com' || authEmail === 'babaajapalsingh@gamil.com' || authEmail.includes('babaajapal');
+  const isDesignatedBranch = authEmail === 'babaajapalsingh@gmail.com' || authEmail === 'babaajapalsingh@gamil.com' || authEmail.includes('babaajapal') || decoded.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || profileData?.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
 
   if (profileData && ['suspended', 'deleted', 'inactive'].includes(clean(profileData.status).toLowerCase())) {
     return null;
