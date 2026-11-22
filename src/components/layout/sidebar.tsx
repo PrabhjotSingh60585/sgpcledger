@@ -993,7 +993,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'REPORT CENTRE',
       items: [
         { href: '/dashboard/reports', label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Report Centre (ਰਿਪੋਰਟ ਕੇਂਦਰ)', icon: BarChart3, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800', duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/school-customization', label: isPunjabi ? 'ਸੰਸਥਾ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਸੈਟਅੱਪ' : 'Institution Profile & Setup', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
+        { href: '/dashboard/school-customization', label: isPunjabi ? 'ਰਿਪੋਰਟ ਟੈਂਪਲੇਟਸ' : 'Reports Templates', icon: Palette, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch'] },
       ],
     },
     {
