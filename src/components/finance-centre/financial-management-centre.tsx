@@ -43,6 +43,7 @@ import {
   Server,
   AlertOctagon,
   GitMerge,
+  GitCompare,
   SlidersHorizontal,
   ArrowUp,
   ArrowDown,
@@ -1595,6 +1596,7 @@ export function FinancialManagementCentre() {
                 { id: 'period_closing', label: 'Period Closing & Replay', badge: 'Period Locks', icon: Lock },
               ] as const).map((tab) => ({
                 ...tab,
+                highlight: false,
                 action: () => {
                   setAutomationTab(tab.id);
                   setCentreViewMode('automation_control');
