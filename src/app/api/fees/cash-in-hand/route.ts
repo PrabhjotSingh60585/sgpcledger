@@ -155,6 +155,21 @@ export async function POST(request: Request) {
         if (d.status !== 'TRANSFER_POSTED' || !d.bankStatementTxId) {
           throw new Error('Bank statement confirmation and posted cash-to-bank contra entry are required.');
         }
+        // Require an actual institutional bank statement credit; a manually typed UTR is not verification.
+        const statementRef = db.collection('users').doc(branchId).collection('bankStatementTransactions')
+          .doc(String(d.bankStatementTxId));
+        const statementSnap = await tx.get(statementRef);
+        if (!statementSnap.exists) throw new Error('Linked bank statement transaction could not be verified.');
+        const statement: any = statementSnap.data();
+        if ((statement.bankAccountId && statement.bankAccountId !== d.bankAccountId) ||
+            (statement.type && String(statement.type).toLowerCase() !== 'deposit') ||
+            !Number.isFinite(Number(statement.amount)) ||
+            Number(statement.amount) < Number(d.amount || 0) ||
+            (statement.branchId && statement.branchId !== branchId)) {
+          throw new Error('Bank statement amount, account or transaction type does not match.');
+        }
+        const actualBankDate = clean(statement.transactionDate, 10);
+        if (!validDateKey(actualBankDate)) throw new Error('Bank statement value date is missing.');
         const existing = Array.isArray(h.allocations) ? h.allocations : [];
         if (existing.some((a: any) => a.depositId === depositId)) throw new Error('This deposit is already linked to the handover.');
         const used = Number(aSnap.data()?.allocated || 0);
@@ -162,7 +177,7 @@ export async function POST(request: Request) {
         if (amount > outstanding + 0.001 || amount > Number(d.amount || 0) - used + 0.001) {
           throw new Error('Allocation exceeds the remaining cash or unused verified bank deposit.');
         }
-        const item = { depositId, amount, verifiedDate: clean(d.postedAt, 10) || nowIndia(),
+        const item = { depositId, amount, verifiedDate: actualBankDate,
           bankStatementTxId: clean(d.bankStatementTxId), linkedBy: principal.uid, linkedAt: time };
         tx.update(handoverRef, { allocations: [...existing, item], updatedAt: time });
         tx.set(allocationRef, { branchId, depositId, allocated: Math.round((used + amount) * 100) / 100,
