@@ -19,8 +19,10 @@ import {
   BudgetRegistryEntry,
   InstructionRegistryEntry,
   BudgetStatus,
-  BudgetType
+  BudgetType,
+  BudgetRowOverrides
 } from '@/types/budget-builder';
+import type { PdfSettings } from '@/lib/types';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
@@ -601,7 +603,7 @@ export type BudgetReportLanguageMode = 'pa' | 'bilingual' | 'en';
 
 export function exportBudgetToExcelFile(
   rawBudget: BudgetDocument,
-  options: { langMode?: BudgetReportLanguageMode } = {}
+  options: { langMode?: BudgetReportLanguageMode; overrides?: BudgetRowOverrides } = {}
 ): Uint8Array {
   const budget = normalizeBudgetDocument(rawBudget);
   const langMode = options.langMode || 'bilingual';
@@ -645,10 +647,29 @@ export function exportBudgetToExcelFile(
     localized('ਅਗਲੇ ਸਾਲ ਦੀ ਮੰਗ', 'Demand Next FY')
   ]);
 
-  // Split into Income, P/L Support, and Expense
-  const incomeHeads = budget.heads.filter(h => h.category === 'income').sort((a, b) => a.sortOrder - b.sortOrder);
-  const plHeads = budget.heads.filter(h => h.category === 'pl_support').sort((a, b) => a.sortOrder - b.sortOrder);
-  const expenseHeads = budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
+  const applyOverridesToHead = (h: BudgetHeadRow): BudgetHeadRow => {
+    const ov = options.overrides?.[h.headId];
+    if (!ov) return h;
+    return {
+      ...h,
+      sortOrder: ov.sortOrder !== undefined ? ov.sortOrder : h.sortOrder,
+      punjabiName: ov.punjabiName !== undefined ? ov.punjabiName : h.punjabiName,
+      englishName: ov.englishName !== undefined ? ov.englishName : h.englishName,
+      historicalYears: ov.historicalYears ? { ...h.historicalYears, ...ov.historicalYears } : h.historicalYears,
+      q1: ov.q1 !== undefined ? ov.q1 : h.q1,
+      q2: ov.q2 !== undefined ? ov.q2 : h.q2,
+      q3: ov.q3 !== undefined ? ov.q3 : h.q3,
+      q4: ov.q4 !== undefined ? ov.q4 : h.q4,
+      approvedAmount: ov.approvedAmount !== undefined ? ov.approvedAmount : h.approvedAmount,
+      demandNextYear: ov.demandNextYear !== undefined ? ov.demandNextYear : h.demandNextYear,
+      proposedAmount: ov.demandNextYear !== undefined ? ov.demandNextYear : h.proposedAmount,
+    };
+  };
+
+  // Split into Income, P/L Support, and Expense with overrides applied
+  const incomeHeads = budget.heads.filter(h => h.category === 'income').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
+  const plHeads = budget.heads.filter(h => h.category === 'pl_support').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
+  const expenseHeads = budget.heads.filter(h => h.category === 'expense').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
 
   // Helper for computing row values
   const computeHeadCols = (h: BudgetHeadRow) => {
@@ -935,6 +956,8 @@ export function parseBudgetFromExcelFile(
 export interface GenerateBudgetPdfOptions {
   langMode?: 'pa' | 'bilingual' | 'en';
   useGurmukhiDigits?: boolean;
+  pdfSettings?: PdfSettings;
+  overrides?: BudgetRowOverrides;
 }
 
 let cachedRaaviBase64: string | null = null;
@@ -1094,9 +1117,28 @@ export async function generateBudgetSummaryPdf(
     return { y1, y2, y3, q1, q2, q3, q1q2q3, q4, fyTotal, approved, demand };
   };
 
-  const incomeHeads = budget.heads.filter(h => h.category === 'income').sort((a, b) => a.sortOrder - b.sortOrder);
-  const plHeads = budget.heads.filter(h => h.category === 'pl_support').sort((a, b) => a.sortOrder - b.sortOrder);
-  const expenseHeads = budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
+  const applyOverridesToHead = (h: BudgetHeadRow): BudgetHeadRow => {
+    const ov = options?.overrides?.[h.headId];
+    if (!ov) return h;
+    return {
+      ...h,
+      sortOrder: ov.sortOrder !== undefined ? ov.sortOrder : h.sortOrder,
+      punjabiName: ov.punjabiName !== undefined ? ov.punjabiName : h.punjabiName,
+      englishName: ov.englishName !== undefined ? ov.englishName : h.englishName,
+      historicalYears: ov.historicalYears ? { ...h.historicalYears, ...ov.historicalYears } : h.historicalYears,
+      q1: ov.q1 !== undefined ? ov.q1 : h.q1,
+      q2: ov.q2 !== undefined ? ov.q2 : h.q2,
+      q3: ov.q3 !== undefined ? ov.q3 : h.q3,
+      q4: ov.q4 !== undefined ? ov.q4 : h.q4,
+      approvedAmount: ov.approvedAmount !== undefined ? ov.approvedAmount : h.approvedAmount,
+      demandNextYear: ov.demandNextYear !== undefined ? ov.demandNextYear : h.demandNextYear,
+      proposedAmount: ov.demandNextYear !== undefined ? ov.demandNextYear : h.proposedAmount,
+    };
+  };
+
+  const incomeHeads = budget.heads.filter(h => h.category === 'income').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
+  const plHeads = budget.heads.filter(h => h.category === 'pl_support').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
+  const expenseHeads = budget.heads.filter(h => h.category === 'expense').map(applyOverridesToHead).sort((a, b) => a.sortOrder - b.sortOrder);
 
   const sumCategory = (heads: BudgetHeadRow[]) => {
     return heads.reduce((acc, h) => {
@@ -1258,6 +1300,14 @@ export async function generateBudgetSummaryPdf(
 
   const grandTotalRowIndex = bodyData.length - 1;
 
+  const centerAll = Boolean(options?.pdfSettings?.isAllTextCentered);
+  const userFontSize = options?.pdfSettings?.fontSize ?? 6.5;
+  const userCellPadding = options?.pdfSettings?.cellPadding ?? 2;
+  const userMinCellHeight = options?.pdfSettings?.minCellHeight ?? 0;
+  const userLineWidth = options?.pdfSettings?.lineWidth ?? 0.35;
+  const isHeaderBold = options?.pdfSettings?.isHeaderBold !== false;
+  const isAllTextBold = Boolean(options?.pdfSettings?.isAllTextBold);
+
   (doc as any).autoTable({
     startY: 82,
     head: [tableHeaders],
@@ -1267,36 +1317,38 @@ export async function generateBudgetSummaryPdf(
     tableWidth: 792,
     styles: {
       font: fontMain,
-      fontSize: 6.5,
-      cellPadding: 2,
+      fontSize: userFontSize,
+      cellPadding: userCellPadding,
+      minCellHeight: userMinCellHeight,
       valign: 'middle',
       overflow: 'linebreak',
       textColor: [15, 23, 42],
       lineColor: [203, 213, 225],
-      lineWidth: 0.35,
+      lineWidth: userLineWidth,
+      fontStyle: isAllTextBold ? 'bold' : 'normal',
     },
     headStyles: {
       font: fontMain,
       fillColor: [30, 41, 59],
       textColor: 255,
-      fontStyle: 'bold',
-      fontSize: 7,
+      fontStyle: isHeaderBold ? 'bold' : 'normal',
+      fontSize: userFontSize + 0.5,
       halign: 'center',
     },
     columnStyles: {
       0: { cellWidth: 26, halign: 'center' },
-      1: { cellWidth: 154, halign: 'left' },
-      2: { cellWidth: 50, halign: 'right' },
-      3: { cellWidth: 50, halign: 'right' },
-      4: { cellWidth: 50, halign: 'right' },
-      5: { cellWidth: 46, halign: 'right' },
-      6: { cellWidth: 46, halign: 'right' },
-      7: { cellWidth: 46, halign: 'right' },
-      8: { cellWidth: 56, halign: 'right', fontStyle: 'bold' },
-      9: { cellWidth: 46, halign: 'right' },
-      10: { cellWidth: 62, halign: 'right', fontStyle: 'bold' },
-      11: { cellWidth: 65, halign: 'right', fontStyle: 'bold' },
-      12: { cellWidth: 65, halign: 'right', fontStyle: 'bold' },
+      1: { cellWidth: 154, halign: centerAll ? 'center' : 'left' },
+      2: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
+      3: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
+      4: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
+      5: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
+      6: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
+      7: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
+      8: { cellWidth: 56, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
+      9: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
+      10: { cellWidth: 62, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
+      11: { cellWidth: 65, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
+      12: { cellWidth: 65, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
     },
     didDrawCell: (data: any) => {
       // Highlight summary rows with appropriate fills

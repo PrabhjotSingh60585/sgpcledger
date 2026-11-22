@@ -162,3 +162,19 @@ export interface InstructionRegistryEntry {
   signedCopyUrl?: string;
   createdAt: string;
 }
+
+export interface BudgetHeadRowOverride {
+  sortOrder?: number;
+  punjabiName?: string;
+  englishName?: string;
+  historicalYears?: Record<string, number>;
+  q1?: number;
+  q2?: number;
+  q3?: number;
+  q4?: number;
+  approvedAmount?: number;
+  demandNextYear?: number;
+}
+
+export type BudgetRowOverrides = Record<string, BudgetHeadRowOverride>;
+
