@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -43,7 +44,9 @@ import {
   Building2,
   Columns,
   Layers,
-  Loader2
+  Loader2,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import type {
   BudgetDocument,
@@ -151,6 +154,26 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   // Audit control panel open state
   const [showSettingsPanel, setShowSettingsPanel] = React.useState<boolean>(false);
+  const [isBudgetFullScreen, setIsBudgetFullScreen] = React.useState(false);
+
+  // The dashboard itself clips its scrollable content; full screen is portaled to
+  // document.body instead of using a fixed element inside that clipped shell.
+  React.useEffect(() => {
+    if (!isBudgetFullScreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleEscape = (event: KeyboardEvent) => {
+      // The override-details dialog handles its own Escape key first.
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"][data-state="open"]')) {
+        setIsBudgetFullScreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isBudgetFullScreen]);
 
   const effectiveInstitutionName = metadataOverrides.institutionName || budget.institutionName || budget.budgetHead;
   const effectiveBudgetName = metadataOverrides.budgetName || budget.budgetName;
@@ -531,10 +554,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     fontSize: `${pdfSettings.fontSize + 2}pt`,
   };
 
-  return (
-    <div className="space-y-6">
+  const budgetWorkspace = (
+    <div
+      data-budget-fullscreen={isBudgetFullScreen ? 'true' : undefined}
+      className={cn(
+        'space-y-6',
+        isBudgetFullScreen &&
+          'fixed inset-0 z-[45] h-[100dvh] w-screen overflow-y-auto overscroll-contain bg-slate-50 p-3 dark:bg-slate-950 sm:p-6 print:static print:h-auto print:w-auto print:overflow-visible print:bg-white print:p-0'
+      )}
+    >
       {/* Upper Action Bar (Hidden in Print) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden">
+      <div className={cn(
+        "flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden",
+        isBudgetFullScreen && "sticky top-0 z-20 shadow-lg"
+      )}>
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
@@ -594,6 +627,26 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               {useGurmukhiDigits ? '੧੨੩ (Gurmukhi)' : '123 (Standard)'}
             </Button>
           </div>
+
+          {/* Full Screen opens this same report with all layout and override controls accessible. */}
+          <Button
+            type="button"
+            size="sm"
+            variant={isBudgetFullScreen ? 'default' : 'outline'}
+            aria-pressed={isBudgetFullScreen}
+            title={isBudgetFullScreen ? 'Exit Budget Full Screen (Esc)' : 'Open Budget Full Screen with all settings'}
+            onClick={() => {
+              if (!isBudgetFullScreen) setShowSettingsPanel(true);
+              setIsBudgetFullScreen(previous => !previous);
+            }}
+            className={cn(
+              'gap-1.5 text-xs rounded-xl h-9 font-bold',
+              isBudgetFullScreen && 'bg-slate-800 hover:bg-slate-700 text-white'
+            )}
+          >
+            {isBudgetFullScreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            <span>{isBudgetFullScreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+          </Button>
 
           {/* Upper Header PDF Settings Control Toggle */}
           <Button
@@ -1362,6 +1415,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       </Card>
     </div>
   );
+
+  // Portaling is needed so full screen is not clipped by the dashboard layout.
+  return isBudgetFullScreen && typeof document !== 'undefined'
+    ? createPortal(budgetWorkspace, document.body)
+    : budgetWorkspace;
 }
 
 // Full Interactive Column & Row Overrides Dialog (Matches Advance Summary OverrideAllDetailsDialog)
