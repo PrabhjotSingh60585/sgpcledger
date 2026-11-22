@@ -20,7 +20,7 @@ type CashHandover = {
   waiver?: { approvedAt: string; reason: string; approvedBy: string };
 };
 type BankDeposit = {
-  id: string; branchId: string; amount: number; bankAccountName: string;
+  id: string; branchId: string; amount: number; bankAccountName: string; accountingDate?: string;
   bankStatementTxId?: string; status: string;
 };
 type OcrResult = {
@@ -107,7 +107,9 @@ export function CashInHandDesk() {
   [studentReceipts, branchId, cashDate]);
   const alreadyAssigned = records.filter(r => r.cashDate === cashDate)
     .reduce((total, r) => total + Number(r.amount || 0), 0);
-  const availableCash = Math.max(0, cashForDate - alreadyAssigned);
+  const directDeposits = deposits.filter(d => d.accountingDate === cashDate && d.status === 'TRANSFER_POSTED')
+    .reduce((total, d) => total + Number(d.amount || 0), 0);
+  const availableCash = Math.max(0, cashForDate - alreadyAssigned - directDeposits);
   const cashInHand = records.reduce((sum, r) => sum + r.pending, 0);
   const overdueCash = records.filter(r => r.overdue).reduce((sum, r) => sum + r.pending, 0);
   const totalFine = records.reduce((sum, r) => sum + r.penalty, 0);
@@ -235,7 +237,7 @@ export function CashInHandDesk() {
           <div className="space-y-1"><Label>Cash amount (₹)</Label><Input type="number" min="1" step=".01" value={amount} onChange={e => setAmount(e.target.value)} /></div>
           <Button onClick={() => void create()} disabled={saving || !branchId}><PlusCircle className="h-4 w-4 mr-2" /> Record Handover</Button>
           <div className="md:col-span-4 space-y-1"><Label>Handover remarks</Label><Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Why cash could not be deposited today" /></div>
-          <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
+          <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Bank deposited: <b>{money(directDeposits)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
         </CardContent>
       </Card>
 
