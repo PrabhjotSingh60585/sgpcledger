@@ -363,7 +363,8 @@ export function FinancialManagementCentre() {
   const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
 
   // Active slide selection
-  const [selectedSlideId, setSelectedSlideId] = useState<string>('01');
+  // Connectors is the directory for all 15 workspaces, not a shortcut to Slide 01.
+  const [selectedSlideId, setSelectedSlideId] = useState<string>('');
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -1578,14 +1579,14 @@ export function FinancialManagementCentre() {
               {
                 id: 'overview',
                 label: 'Connectors',
-                badge: 'Slide 01',
+                badge: '15 Slides',
                 icon: Layers,
                 action: () => {
-                  setSelectedSlideId('01');
+                  setActiveCategoryFilter('ALL');
+                  setSelectedSlideId('');
                   setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('reconcile');
                 },
-                isActive: centreViewMode === 'overview' || (centreViewMode === 'workspaces' && selectedSlideId === '01'),
+                isActive: centreViewMode === 'workspaces',
               },
               ...([
                 { id: 'automation', label: 'Automation Control', badge: 'Live Status', icon: Cpu },
@@ -1950,7 +1951,7 @@ export function FinancialManagementCentre() {
                     15
                   </span>
                   <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                    Accounting Integration Centre — 15 Workspaces
+                    Connectors — All 15 Financial Management Slides
                   </h2>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -2036,7 +2037,7 @@ export function FinancialManagementCentre() {
               </div>
             </div>
 
-            {/* 15 Slides Ribbon Grid */}
+            {/* 15 Slides Ribbon Grid: always visible in the Connectors directory */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
               {visibleSlides.length === 0 ? (
                 <div className="col-span-full p-8 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 space-y-3">
@@ -2053,7 +2054,7 @@ export function FinancialManagementCentre() {
                 return (
                   <button
                     key={slide.id}
-                    onClick={() => setSelectedSlideId(slide.id)}
+                    onClick={() => { setSelectedSlideId(slide.id); setWorkbenchSubTab('reconcile'); }}
                     className={`flex flex-col text-left p-3 rounded-2xl border transition-all text-xs relative overflow-hidden group ${isSelected
                       ? 'border-orange-500 bg-orange-50/50 shadow-md ring-2 ring-orange-400/40'
                       : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50'
@@ -2086,7 +2087,8 @@ export function FinancialManagementCentre() {
             </div>
           </section>
 
-          {/* 2. ACTIVE SLIDE WORKBENCH CARD */}
+          {/* 2. ACTIVE SLIDE WORKBENCH — only after a workspace is chosen */}
+          {selectedSlideId ? (
           <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
             {/* Slide Header Banner */}
             <div className={`p-6 bg-gradient-to-r ${activeSlide.color} text-white space-y-3`}>
@@ -2668,6 +2670,12 @@ export function FinancialManagementCentre() {
               )}
             </CardContent>
           </Card>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/50 px-5 py-6 text-sm text-indigo-900">
+              <p className="font-black">All 15 financial workspaces are available above.</p>
+              <p className="mt-1 text-xs">Select a slide to open its connected financial controls, or use Open Full Slide from its workspace.</p>
+            </div>
+          )}
         </div>
       )}
 
