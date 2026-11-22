@@ -69,3 +69,29 @@ export function calculateHandoverPosition(
     state: pending <= 0 ? 'DEPOSITED' : asOfDate > dueDate ? 'OVERDUE' : 'IN_CUSTODY',
   };
 }
+
+export type CashCustodyStage = {
+  round: 1 | 2;
+  cashierEmployeeId: string;
+  cashierName: string;
+  receivingEmployeeId: string;
+  receivingName: string;
+  occurredAt: string;
+  remarks?: string;
+};
+
+/**
+ * Return the staff member holding the cash when the two-bank-day period expired.
+ * Moving cash to a second custodian after the deadline must not erase the
+ * responsibility of the original custodian.
+ */
+export function resolveFineCustodian(
+  stages: CashCustodyStage[],
+  dueDate: string,
+): { employeeId: string; employeeName: string } | null {
+  const beforeDue = stages.filter(stage =>
+    typeof stage.occurredAt === 'string' && stage.occurredAt.slice(0, 10) <= dueDate
+  ).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  const last = beforeDue[beforeDue.length - 1] || stages[0];
+  return last ? { employeeId: last.receivingEmployeeId, employeeName: last.receivingName } : null;
+}
