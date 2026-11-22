@@ -171,6 +171,25 @@ export function FeesHub() {
     const [feeClassFilter, setFeeClassFilter] = React.useState('all');
     const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
     const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
+    const [settlementSubTab, setSettlementSubTab] = React.useState<'daily_settlement' | 'cash_in_hand'>('daily_settlement');
+    const openCashInHand = React.useCallback(() => {
+        setActiveTab('settlement');
+        setSettlementSubTab('cash_in_hand');
+    }, []);
+    const openFeeCounter = React.useCallback(() => setActiveTab('collect'), []);
+    const openDailySettlement = React.useCallback(() => {
+        setActiveTab('settlement');
+        setSettlementSubTab('daily_settlement');
+    }, []);
+    React.useEffect(() => {
+        // Same-route entry point for staff using /dashboard/fee-management?tab=...
+        // Do not change the shared outer tab structure or require another route.
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (tab === 'cash_in_hand') openCashInHand();
+        else if (tab === 'settlement') openDailySettlement();
+        else if (tab === 'collect') openFeeCounter();
+    }, [openCashInHand, openDailySettlement, openFeeCounter]);
 
     const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
         try {
@@ -988,13 +1007,13 @@ export function FeesHub() {
                             </p>
                         </div>
                     </div>
-                    <Tabs defaultValue="daily_settlement" className="w-full space-y-5">
+                    <Tabs value={settlementSubTab} onValueChange={(tab) => setSettlementSubTab(tab as 'daily_settlement' | 'cash_in_hand')} className="w-full space-y-5">
                       <TabsList className="flex h-auto w-fit max-w-full flex-wrap gap-2 rounded-2xl bg-slate-100 p-1.5">
                         <TabsTrigger value="daily_settlement" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-white">Daily Counter Settlement</TabsTrigger>
                         <TabsTrigger value="cash_in_hand" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-indigo-700 data-[state=active]:text-white">Cash in Hand Desk</TabsTrigger>
                       </TabsList>
-                      <TabsContent value="daily_settlement" className="m-0"><DailyCounterSettlementTab /></TabsContent>
-                      <TabsContent value="cash_in_hand" className="m-0"><CashInHandDesk /></TabsContent>
+                      <TabsContent value="daily_settlement" className="m-0"><DailyCounterSettlementTab onOpenCashInHand={openCashInHand} /></TabsContent>
+                      <TabsContent value="cash_in_hand" className="m-0"><CashInHandDesk onOpenFeeCounter={openFeeCounter} onOpenSettlement={openDailySettlement} /></TabsContent>
                     </Tabs>
                 </TabsContent>
 
