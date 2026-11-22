@@ -150,28 +150,26 @@ test('Tally Budget Control: Two account display modes (COA vs Tally) connect to 
   assert.equal(tallyMatrix.items[0].headId, coaMatrix.items[0].headId);
 });
 
-test('Tally Budget Control: Tally ledger names must exactly match the approved budget head', () => {
+test('Tally Budget Control: original ledger aliases map to approved names without partial matching or collisions', () => {
   saveBudgetHeadMapping(
     'SGPC-BUD-01',
-    ['Guru Ka Langar Provisions'],
+    ['Guru Ka Langar Provisions', 'Langar Provisions'],
     'Guru Ka Langar Provisions',
     'expense',
     'SGPC-BUD-01'
   );
 
   const mappings = getBudgetHeadMappings();
-
-  const resolvedCanonicalName = resolveTallyLedgerToBudgetHead('Guru Ka Langar Provisions', mappings);
-  const resolvedAlias = resolveTallyLedgerToBudgetHead('Langar Provisions', mappings);
-  const resolvedPartialName = resolveTallyLedgerToBudgetHead('Guru Ka Langar', mappings);
+  assert.equal(resolveTallyLedgerToBudgetHead('Guru Ka Langar Provisions', mappings)?.headCode, 'SGPC-BUD-01');
+  assert.equal(resolveTallyLedgerToBudgetHead('Langar Provisions', mappings)?.headCode, 'SGPC-BUD-01');
+  assert.equal(resolveTallyLedgerToBudgetHead('Guru Ka Langar', mappings), null);
   assert.throws(
-    () => saveBudgetHeadMapping('SGPC-BUD-02', ['Building Repairs'], 'Building Construction, Civil Works, Renovation & Maintenance'),
-    /exactly match/
+    () => saveBudgetHeadMapping(
+      'SGPC-BUD-02', ['Langar Provisions'],
+      'Building Construction, Civil Works, Renovation & Maintenance'
+    ),
+    /already linked/
   );
-
-  assert.equal(resolvedCanonicalName?.headCode, 'SGPC-BUD-01');
-  assert.equal(resolvedAlias, null);
-  assert.equal(resolvedPartialName, null);
 });
 
 test('Tally Budget Control: Canonical mappings remain scoped to their branch', () => {
@@ -366,4 +364,64 @@ test('Tally Advance Management: Final voucher posting blocked if either signatur
   });
   assert.equal(finalizeSuccess.success, true);
   assert.equal(Boolean(finalizeSuccess.voucherNumber), true);
+});
+
+
+test('Dual-name export projection: approved Budget names change labels, not original source identities', () => {
+  const { buildApprovedBudgetLedgerProjection } =
+    loadTypeScriptModule('src/lib/accounting/ledger-name-projection.ts');
+  const budgets = [{
+    status: 'APPROVED', branchId: 'branch-a', institutionId: 'branch-a',
+    financialYear: '2026-27', effectiveFinancialYear: '2026-27',
+    version: 1, heads: [{ headId: 'ELEC', headCode: 'BUD-01', englishName: 'Electricity & Power' }],
+  }];
+  const mappings = [{
+    id: 'map-electricity', status: 'approved', branchId: 'branch-a',
+    financialYear: '2026-27', erpTargetType: 'budget_head', erpTargetId: 'ELEC',
+    tallyLedgerName: 'Electricity Expenses',
+    tallyAliases: ['Electric Charges'],
+  }];
+  const projection = buildApprovedBudgetLedgerProjection({
+    mappings, budgets, branchId: 'branch-a', financialYear: '2026-27',
+  });
+  assert.equal(projection.resolve('Electricity Expenses'), 'Electricity & Power');
+  assert.equal(projection.resolve('Electric Charges'), 'Electricity & Power');
+  assert.equal(projection.resolve('HDFC Bank'), 'HDFC Bank');
+  assert.equal(projection.resolve('Unmapped Ledger'), 'Unmapped Ledger');
+  assert.equal(projection.mappedNames, 2);
+
+  const otherBranch = buildApprovedBudgetLedgerProjection({
+    mappings, budgets, branchId: 'branch-b', financialYear: '2026-27',
+  });
+  assert.equal(otherBranch.resolve('Electricity Expenses'), 'Electricity Expenses');
+
+  const pending = buildApprovedBudgetLedgerProjection({
+    mappings: mappings.map(m => ({ ...m, status: 'pending_review' })),
+    budgets, branchId: 'branch-a', financialYear: '2026-27',
+  });
+  assert.equal(pending.resolve('Electricity Expenses'), 'Electricity Expenses');
+});
+
+test('Dual-name export projection: conflicting approved aliases are withheld from export', () => {
+  const { buildApprovedBudgetLedgerProjection } =
+    loadTypeScriptModule('src/lib/accounting/ledger-name-projection.ts');
+  const budgets = [{
+    status: 'APPROVED', branchId: 'branch-a', institutionId: 'branch-a',
+    financialYear: '2026-27', effectiveFinancialYear: '2026-27',
+    version: 1, heads: [
+      { headId: 'A', headCode: 'A', englishName: 'Electricity & Power' },
+      { headId: 'B', headCode: 'B', englishName: 'Building Repairs' },
+    ],
+  }];
+  const mappings = [
+    { status: 'approved', branchId: 'branch-a', financialYear: '2026-27',
+      erpTargetType: 'budget_head', erpTargetId: 'A', tallyLedgerName: 'Shared Expenses' },
+    { status: 'approved', branchId: 'branch-a', financialYear: '2026-27',
+      erpTargetType: 'budget_head', erpTargetId: 'B', tallyLedgerName: 'Shared Expenses' },
+  ];
+  const projection = buildApprovedBudgetLedgerProjection({
+    mappings, budgets, branchId: 'branch-a', financialYear: '2026-27',
+  });
+  assert.equal(projection.resolve('Shared Expenses'), 'Shared Expenses');
+  assert.equal(projection.conflicts.length, 1);
 });
