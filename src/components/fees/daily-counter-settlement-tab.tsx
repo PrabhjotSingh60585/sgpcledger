@@ -53,7 +53,7 @@ const inr = (val: number) =>
     maximumFractionDigits: 0,
   }).format(val);
 
-export function DailyCounterSettlementTab() {
+export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHand?: () => void } = {}) {
   const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees, bankDetails, accounts } = useData();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -529,7 +529,9 @@ export function DailyCounterSettlementTab() {
       localStorage.setItem(counterStorageKey, JSON.stringify({
         closedAt: new Date().toISOString(),
         cashier: cashierName,
+        cashierEmployeeId,
         handoverTo,
+        handoverEmployeeId,
         remarks: cashierRemarks,
         systemCash,
         systemOnline,
@@ -743,6 +745,20 @@ export function DailyCounterSettlementTab() {
           </Button>
         </div>
       )}
+      {/* Counter collections remain the source of cash; custody is managed in Cash in Hand. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3">
+        <div className="space-y-0.5">
+          <p className="text-xs font-black text-indigo-950">Fee Counter → Cash in Hand</p>
+          <p className="text-[11px] text-indigo-800">
+            {counterClosedState ? 'Counter closed locally; cash receipts can be assigned to a staff custodian.' : 'Count and close the counter, then record any undeposited cash in Cash in Hand.'}
+            {' '}No second fee income is created during handover.
+          </p>
+        </div>
+        <Button type="button" onClick={onOpenCashInHand} disabled={!onOpenCashInHand}
+          className="rounded-xl bg-indigo-700 text-white hover:bg-indigo-800 text-xs font-bold">
+          <Wallet className="mr-1.5 h-4 w-4" /> Open Cash in Hand Desk
+        </Button>
+      </div>
       {/* 1. Top Executive Control Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
         <Card className="rounded-3xl border-emerald-200/80 bg-gradient-to-br from-emerald-50 via-white to-teal-50 shadow-md shadow-emerald-100/70 transition-shadow hover:shadow-lg">
