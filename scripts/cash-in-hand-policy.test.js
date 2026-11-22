@@ -12,7 +12,7 @@ const loaded = new Module(absolutePath, module);
 loaded.filename = absolutePath;
 loaded.paths = Module._nodeModulePaths(path.dirname(absolutePath));
 loaded._compile(compiled, absolutePath);
-const { validDateKey, isBankClosure, cashHandoverDueDate, calculateHandoverPosition } = loaded.exports;
+const { validDateKey, isBankClosure, cashHandoverDueDate, calculateHandoverPosition, resolveFineCustodian } = loaded.exports;
 
 test('rejects impossible banking dates', () => {
   assert.equal(validDateKey('2026-02-30'), false);
@@ -54,4 +54,32 @@ test('documented waiver suppresses penalty without modifying cash balances', () 
   assert.equal(result.penalty, 0);
   assert.equal(result.pending, 15000);
   assert.equal(result.waived, true);
+});
+
+test('second handover changes current custodian without resetting original deadline', () => {
+  const stages = [
+    { round: 1, cashierEmployeeId: 'cashier', cashierName: 'Cashier',
+      receivingEmployeeId: 'staffA', receivingName: 'Staff A',
+      occurredAt: '2026-11-20T10:00:00.000Z' },
+    { round: 2, cashierEmployeeId: 'staffA', cashierName: 'Staff A',
+      receivingEmployeeId: 'staffB', receivingName: 'Staff B',
+      occurredAt: '2026-11-23T12:00:00.000Z' },
+  ];
+  assert.equal(cashHandoverDueDate('2026-11-20'), '2026-11-23');
+  assert.deepEqual(resolveFineCustodian(stages, '2026-11-23'),
+    { employeeId: 'staffB', employeeName: 'Staff B' });
+  assert.equal(calculateHandoverPosition(15000, [], '2026-11-20', '2026-11-24').penalty, 150);
+});
+
+test('late second handover cannot move the fine away from staff holding cash on due date', () => {
+  const stages = [
+    { round: 1, cashierEmployeeId: 'cashier', cashierName: 'Cashier',
+      receivingEmployeeId: 'staffA', receivingName: 'Staff A',
+      occurredAt: '2026-11-20T10:00:00.000Z' },
+    { round: 2, cashierEmployeeId: 'staffA', cashierName: 'Staff A',
+      receivingEmployeeId: 'staffB', receivingName: 'Staff B',
+      occurredAt: '2026-11-24T10:00:00.000Z' },
+  ];
+  assert.deepEqual(resolveFineCustodian(stages, '2026-11-23'),
+    { employeeId: 'staffA', employeeName: 'Staff A' });
 });
