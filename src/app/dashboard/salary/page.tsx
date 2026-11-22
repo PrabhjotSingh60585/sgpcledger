@@ -158,9 +158,9 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ];
     } else {
       return [
