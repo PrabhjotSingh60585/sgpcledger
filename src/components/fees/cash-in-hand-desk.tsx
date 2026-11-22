@@ -12,9 +12,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertTriangle, CalendarDays, CheckCircle2, FileCheck2, Landmark, PlusCircle, RefreshCw, Upload, Wallet } from 'lucide-react';
 
+type CashCustodyStage = {
+  round: 1 | 2; cashierEmployeeId: string; cashierName: string;
+  receivingEmployeeId: string; receivingName: string;
+  occurredAt: string; outstandingTransferred?: number; remarks?: string;
+};
 type CashHandover = {
   id: string; branchId: string; cashDate: string; handoverDate: string;
   employeeId: string; employeeName: string; amount: number;
+  cashierEmployeeId?: string; cashierName?: string; custodyStages?: CashCustodyStage[];
+  penaltyCustodianId?: string; penaltyCustodianName?: string;
   deposited: number; pending: number; dueDate: string; penalty: number;
   state: 'DEPOSITED' | 'OVERDUE' | 'IN_CUSTODY'; overdue: boolean;
   waiver?: { approvedAt: string; reason: string; approvedBy: string };
@@ -48,6 +55,10 @@ export function CashInHandDesk() {
   const [deposits, setDeposits] = React.useState<BankDeposit[]>([]);
   const [holidays, setHolidays] = React.useState<string[]>([]);
   const [staffId, setStaffId] = React.useState('');
+  const [cashierId, setCashierId] = React.useState('');
+  const [secondCashierId, setSecondCashierId] = React.useState('');
+  const [secondReceivingId, setSecondReceivingId] = React.useState('');
+  const [transferRemarks, setTransferRemarks] = React.useState('');
   const [cashDate, setCashDate] = React.useState(indiaDate);
   const [amount, setAmount] = React.useState('');
   const [remarks, setRemarks] = React.useState('');
@@ -116,8 +127,8 @@ export function CashInHandDesk() {
   const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
 
   const create = async () => {
-    if (!staffId || !amount || Number(amount) <= 0) {
-      toast({ variant: 'destructive', title: 'Handover details required' }); return;
+    if (!cashierId || !staffId || cashierId === staffId || !amount || Number(amount) <= 0) {
+      toast({ variant: 'destructive', title: 'Select different cashier and handover staff, with a valid amount' }); return;
     }
     if (Number(amount) > availableCash + 0.001) {
       toast({ variant: 'destructive', title: 'Exceeds unassigned collection cash',
@@ -125,12 +136,27 @@ export function CashInHandDesk() {
     }
     setSaving(true);
     try {
-      await post({ action: 'create_handover', employeeId: staffId, amount: Number(amount), cashDate, remarks });
-      setAmount(''); setRemarks(''); setStaffId('');
+      await post({ action: 'create_handover', cashierEmployeeId: cashierId, employeeId: staffId, amount: Number(amount), cashDate, remarks });
+      setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
       toast({ title: 'Cash handover recorded', description: 'Staff custody and deposit deadline are now tracked.' });
       await load();
     } catch (e: any) { toast({ variant: 'destructive', title: 'Handover failed', description: e.message }); }
     finally { setSaving(false); }
+  };
+
+  const transferToSecondCustodian = async () => {
+    if (!chosen || !secondCashierId || !secondReceivingId) return;
+    setSaving(true);
+    try {
+      await post({ action: 'transfer_handover', handoverId: chosen.id,
+        cashierEmployeeId: secondCashierId, receivingEmployeeId: secondReceivingId,
+        remarks: transferRemarks });
+      toast({ title: 'Second handover recorded', description: 'Cash remains counted once. The original deposit deadline is unchanged.' });
+      setSecondReceivingId(''); setTransferRemarks('');
+      await load();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Second handover failed', description: e.message });
+    } finally { setSaving(false); }
   };
 
   const linkDeposit = async () => {
@@ -187,6 +213,8 @@ export function CashInHandDesk() {
 
   const chooseRecord = (id: string) => {
     setSelected(id); setDepositId(''); setDepositAmount(''); setDocument(null); setOcr(null); setWaiverReason('');
+    setSecondCashierId(records.find(r => r.id === id)?.employeeId || '');
+    setSecondReceivingId(''); setTransferRemarks('');
   };
 
   React.useEffect(() => {
@@ -225,17 +253,22 @@ export function CashInHandDesk() {
       <Card className="rounded-2xl border-slate-200">
         <CardHeader>
           <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
-          <CardDescription>Record only undeposited cash from fee counter receipts. This does not create duplicate fee income or change posted journal entries.</CardDescription>
+          <CardDescription>First handover: choose both the cashier and receiving staff. One optional second handover can be recorded later for the same cash, without duplicate income or penalties.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div className="space-y-1"><Label>Collection date</Label><Input type="date" value={cashDate} max={indiaDate()} onChange={e => setCashDate(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Receiving staff member</Label>
-            <Select value={staffId} onValueChange={setStaffId}><SelectTrigger><SelectValue placeholder="Select active staff" /></SelectTrigger>
+          <div className="space-y-1"><Label>First cashier</Label>
+            <Select value={cashierId} onValueChange={setCashierId}><SelectTrigger><SelectValue placeholder="Select cashier" /></SelectTrigger>
               <SelectContent>{staff.map(e => <SelectItem value={e.id} key={e.id}>{e.name} · {e.designation}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <div className="space-y-1"><Label>First receiving / handover staff</Label>
+            <Select value={staffId} onValueChange={setStaffId}><SelectTrigger><SelectValue placeholder="Select receiving employee" /></SelectTrigger>
+              <SelectContent>{staff.filter(e => e.id !== cashierId).map(e => <SelectItem value={e.id} key={e.id}>{e.name} · {e.designation}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           <div className="space-y-1"><Label>Cash amount (₹)</Label><Input type="number" min="1" step=".01" value={amount} onChange={e => setAmount(e.target.value)} /></div>
-          <Button onClick={() => void create()} disabled={saving || !branchId}><PlusCircle className="h-4 w-4 mr-2" /> Record Handover</Button>
+          <Button onClick={() => void create()} disabled={saving || !branchId || !cashierId || !staffId || cashierId === staffId}><PlusCircle className="h-4 w-4 mr-2" /> Record First Handover</Button>
           <div className="md:col-span-4 space-y-1"><Label>Handover remarks</Label><Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Why cash could not be deposited today" /></div>
           <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Bank deposited: <b>{money(directDeposits)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
         </CardContent>
@@ -253,7 +286,11 @@ export function CashInHandDesk() {
             </TableRow></TableHeader>
             <TableBody>{records.length === 0 ? <TableRow><TableCell colSpan={8} className="text-center text-slate-500 py-8">No cash handovers recorded.</TableCell></TableRow>
               : records.map(record => <TableRow key={record.id} className={selected === record.id ? 'bg-orange-50/50' : ''}>
-                <TableCell className="font-bold text-xs">{record.employeeName}</TableCell>
+                <TableCell className="font-bold text-xs">
+                  <span className="block">{record.employeeName}</span>
+                  <span className="block text-[10px] font-normal text-slate-500">Current custodian · {(record.custodyStages?.length || 1)} of 2 handovers</span>
+                  {record.penalty > 0 && <span className="block text-[10px] font-medium text-rose-700">Fine responsibility: {record.penaltyCustodianName || record.employeeName}</span>}
+                </TableCell>
                 <TableCell className="text-xs">{record.cashDate} / {record.handoverDate}</TableCell>
                 <TableCell className="text-xs">{record.dueDate}</TableCell>
                 <TableCell className="font-mono text-xs">{money(record.amount)}</TableCell>
@@ -272,6 +309,55 @@ export function CashInHandDesk() {
           <CardDescription>Unsettled: {money(chosen.pending)} · Deadline: {chosen.dueDate} · Reference: {chosen.id}</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="lg:col-span-2 p-4 rounded-xl border bg-white space-y-3">
+            <h4 className="font-black text-sm flex items-center gap-2"><FileCheck2 className="h-4 w-4" /> Two-stage Cash Custody</h4>
+            <p className="text-xs text-slate-500">Each stage has its own cashier and receiving person. A second handover transfers only the remaining undeposited cash; it does not create another fee receipt or extend the original deadline.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(chosen.custodyStages || []).map(stage => (
+                <div key={stage.round} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+                  <strong className="text-slate-900">Handover {stage.round} · {stage.occurredAt.slice(0, 10)}</strong>
+                  <p><span className="text-slate-500">Cashier:</span> {stage.cashierName}</p>
+                  <p><span className="text-slate-500">Received by:</span> {stage.receivingName}</p>
+                  {stage.outstandingTransferred !== undefined && <p><span className="text-slate-500">Remaining cash transferred:</span> {money(stage.outstandingTransferred)}</p>}
+                  {stage.remarks && <p className="text-slate-600">{stage.remarks}</p>}
+                </div>
+              ))}
+            </div>
+            {(chosen.custodyStages?.length || 1) < 2 && chosen.pending > 0 && (
+              <div className="space-y-3 border-t pt-3">
+                <p className="text-xs font-bold text-orange-800">Record second cashier-to-staff handover</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Second cashier (current cash custodian)</Label>
+                    <Select value={secondCashierId} onValueChange={setSecondCashierId}>
+                      <SelectTrigger><SelectValue placeholder="Select current custodian" /></SelectTrigger>
+                      <SelectContent>
+                        {staff.filter(e => e.id === chosen.employeeId).map(e =>
+                          <SelectItem key={e.id} value={e.id}>{e.name} · {e.designation}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Second receiving / handover person</Label>
+                    <Select value={secondReceivingId} onValueChange={setSecondReceivingId}>
+                      <SelectTrigger><SelectValue placeholder="Select receiving staff" /></SelectTrigger>
+                      <SelectContent>
+                        {staff.filter(e => e.id !== secondCashierId).map(e =>
+                          <SelectItem key={e.id} value={e.id}>{e.name} · {e.designation}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <Input value={transferRemarks} onChange={e => setTransferRemarks(e.target.value)} placeholder="Reason for second handover / custody acknowledgment" />
+                <Button variant="outline" onClick={() => void transferToSecondCustodian()}
+                  disabled={saving || !secondCashierId || secondCashierId !== chosen.employeeId ||
+                    !secondReceivingId || secondCashierId === secondReceivingId}>
+                  Record Second Handover · {money(chosen.pending)}
+                </Button>
+              </div>
+            )}
+            {(chosen.custodyStages?.length || 1) >= 2 && <p className="text-xs font-bold text-emerald-700">Two handovers recorded. No additional custody transfer is permitted for this record.</p>}
+          </div>
           <div className="p-4 rounded-xl border bg-white space-y-3">
             <h4 className="font-black text-sm flex items-center gap-2"><Landmark className="h-4 w-4" /> Link a bank-confirmed cash deposit</h4>
             <p className="text-xs text-slate-500">Only deposits matched with a bank statement transaction and posted to the Cash-to-Bank Contra journal are accepted.</p>
