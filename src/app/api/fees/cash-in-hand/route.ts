@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { readBranchCashCustody } from '@/lib/cash-custody-register';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { calculateHandoverPosition, resolveFineCustodian, validDateKey } from '@/lib/cash-in-hand';
 
@@ -48,8 +49,11 @@ export async function GET(request: Request) {
     // Cash custody is independent of bank deposits. If the holiday calendar is
     // temporarily unavailable, show existing handovers but WITHHOLD due dates
     // and penalties until the policy calendar can be verified.
-    const custodySnapshot = await db.collection(coll)
-      .where('branchId', '==', branchId).limit(500).get();
+    // Read the *complete* authorized branch register. A hard 500-record limit
+    // silently hides older active handovers and distorts available cash.
+    // The helper retries transient Firestore failures and can recover from a
+    // missing query index without treating a failed read as an empty register.
+    const custodyDocs = await readBranchCashCustody(db, branchId);
     let holidays: string[] = [];
     let bankCalendarVerified = true;
     try {
@@ -61,7 +65,7 @@ export async function GET(request: Request) {
       });
     }
     const today = nowIndia();
-    const records = custodySnapshot.docs.map(doc => {
+    const records = custodyDocs.map(doc => {
       const row = doc.data();
       const allocations = Array.isArray(row.allocations) ? row.allocations : [];
       const stages = Array.isArray(row.custodyStages) && row.custodyStages.length
@@ -100,7 +104,10 @@ export async function GET(request: Request) {
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[cash-in-hand GET] custody collection query failed', {
-      branchId, error,
+      branchId,
+      firestoreCode: (error as any)?.code ?? 'unknown',
+      detail: (error as any)?.message || String(error),
+      error,
     });
     return fail('Unable to read the branch cash custody register. Reference: CUSTODY_READ_FAILED. Bank deposits are not required to record a handover.', 503);
   }
