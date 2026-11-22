@@ -165,6 +165,28 @@ export function FeeAnalyticsDashboard() {
         ))}
       </div>
 
+      {/* Head-wise accounting: concessions reduce demand and collections are not added twice. */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {[
+          { title: 'Transport', rows: [['Billed', analytics.breakdown.transportDemand], ['Collected', analytics.breakdown.transportCollected], ['Concession', analytics.breakdown.transportDiscount], ['Outstanding', analytics.breakdown.transportOutstanding]] },
+          { title: 'Fine', rows: [['Imposed', analytics.breakdown.fineApplied], ['Collected', analytics.breakdown.fineCollected], ['Waived', analytics.breakdown.fineWaived], ['Outstanding', analytics.breakdown.fineOutstanding]] },
+          { title: 'Discounts & allocation', rows: [['Tuition concession', analytics.breakdown.tuitionDiscount], ['Transport concession', analytics.breakdown.transportDiscount], ['Total concessions', analytics.totals.concessions], ['Unallocated receipt items', analytics.breakdown.unallocatedReceipts]] },
+        ].map(section => (
+          <Card key={section.title} className="rounded-2xl border-slate-200">
+            <CardHeader className="pb-2"><CardTitle className="text-sm">{section.title}</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {section.rows.map(([label, amount]) => (
+                <div key={String(label)} className="flex justify-between gap-2 border-b border-slate-100 pb-1.5 text-xs">
+                  <span className="text-slate-500">{label}</span>
+                  <span className="font-semibold tabular-nums">{formatMoney(Number(amount))}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <p className="text-[11px] text-slate-500">Head-wise collections use itemised receipts; unallocated receipt amounts are shown separately rather than assigned to transport or fines.</p>
+
       {/* Class-wise realization + payment channels */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <Card className="xl:col-span-2 rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
