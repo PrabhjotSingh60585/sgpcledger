@@ -63,6 +63,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
 import { BudgetDocument } from '@/types/budget-builder';
 import { SEED_SGPC_BUDGET } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import {
@@ -72,6 +73,7 @@ import {
   getDisbursementAuditLog,
   getBudgetHeadMappings,
   getLastTallySyncInfo,
+  type BudgetHeadMapping,
   BudgetMatrixItem,
   PeriodMovementData,
   BankMovementItem,
@@ -105,6 +107,77 @@ export function InstitutionalBudgetControlCentre({
 }: InstitutionalBudgetControlCentreProps) {
   const budget = budgetProp || SEED_SGPC_BUDGET;
   const { toast } = useToast();
+  const { currentUser } = useData();
+  const mappingScope = `${branchId || ''}|${budget.financialYear}|${budget.id}|${budget.version}`;
+  const [centralApprovedAliases, setCentralApprovedAliases] = React.useState<{
+    scope: string;
+    names: Array<{ originalName: string; budgetHeadId: string }>;
+    status: 'ready' | 'unavailable';
+    message: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!branchId || !currentUser || !['APPROVED', 'REGISTERED', 'ACTIVE'].includes(budget.status)) {
+        setCentralApprovedAliases({ scope: mappingScope, names: [], status: 'unavailable',
+          message: 'Select an approved Budget and active branch to verify central Tally mappings.' });
+        return;
+      }
+      try {
+        const token = await currentUser.getIdToken();
+        const query = new URLSearchParams({ branchId, financialYear: budget.financialYear });
+        const response = await fetch('/api/accounting/mapping-projection?' + query.toString(), {
+          headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Central Budget mapping unavailable.');
+        if (!result.budget || (result.budget.id && result.budget.id !== budget.id)) {
+          throw new Error('This Budget is not the centrally approved active version for this branch/year.');
+        }
+        if (Array.isArray(result.conflicts) && result.conflicts.length > 0) {
+          throw new Error('Conflicting Tally aliases need Auditor approval before utilisation can include them.');
+        }
+        if (!cancelled) setCentralApprovedAliases({
+          scope: mappingScope, status: 'ready',
+          names: (result.aliases || []).filter((pair: any) =>
+            typeof pair.originalName === 'string' && typeof pair.budgetHeadId === 'string' &&
+            pair.originalName.trim() && pair.budgetHeadId.trim()
+          ).map((pair: any) => ({
+            originalName: pair.originalName,
+            budgetHeadId: pair.budgetHeadId,
+          })),
+          message: 'Budget utilisation names are verified against central approved mappings.',
+        });
+      } catch (error: any) {
+        if (!cancelled) setCentralApprovedAliases({
+          scope: mappingScope, names: [], status: 'unavailable',
+          message: error.message || 'Central approved mappings unavailable; legacy aliases are excluded.',
+        });
+      }
+    };
+    void run();
+    return () => { cancelled = true; };
+  }, [branchId, currentUser, budget.status, budget.financialYear, budget.id, budget.version, mappingScope]);
+
+  // Only approved central aliases are eligible for the Budget actuals matrix.
+  // In particular, localStorage draft aliases cannot book new expenditure.
+  const approvedMatrixMappings = React.useMemo<BudgetHeadMapping[]>(() => {
+    const names = centralApprovedAliases?.scope === mappingScope && centralApprovedAliases.status === 'ready'
+      ? centralApprovedAliases.names : [];
+    return budget.heads.map(head => ({
+      budgetHeadId: head.headId,
+      headCode: head.headCode,
+      coaName: head.englishName,
+      punjabiName: head.punjabiName,
+      category: head.category,
+      lastUpdated: '',
+      tallyLedgerNames: Array.from(new Set([
+        head.englishName,
+        ...names.filter(alias => alias.budgetHeadId === head.headId).map(alias => alias.originalName),
+      ])),
+    }));
+  }, [centralApprovedAliases, mappingScope, budget.heads]);
 
   const [activeTab, setActiveTab] = React.useState('matrix');
   const [displayMode, setDisplayMode] = React.useState<'coa' | 'tally'>('coa');
@@ -126,7 +199,7 @@ export function InstitutionalBudgetControlCentre({
 
   // Core Financial Datasets
   const [matrixData, setMatrixData] = React.useState(() =>
-    calculateBudgetMatrixData(budget, getBudgetHeadMappings(branchId), displayMode, branchId)
+    calculateBudgetMatrixData(budget, approvedMatrixMappings, displayMode, branchId)
   );
   const [periodData, setPeriodData] = React.useState<PeriodMovementData>(() =>
     calculatePeriodMovementData({ branchId, startDate: periodStartDate, endDate: periodEndDate })
@@ -139,13 +212,12 @@ export function InstitutionalBudgetControlCentre({
   );
 
   const refreshAllData = React.useCallback(() => {
-    const mappings = getBudgetHeadMappings(branchId);
-    setMatrixData(calculateBudgetMatrixData(budget, mappings, displayMode, branchId));
+    setMatrixData(calculateBudgetMatrixData(budget, approvedMatrixMappings, displayMode, branchId));
     setPeriodData(calculatePeriodMovementData({ branchId, startDate: periodStartDate, endDate: periodEndDate }));
     setBankMovements(calculateBankMovementData({ branchId }));
     setAuditRows(getDisbursementAuditLog({ branchId }));
     setLastSync(getLastTallySyncInfo(branchId));
-  }, [budget, displayMode, branchId, periodStartDate, periodEndDate]);
+  }, [budget, displayMode, branchId, periodStartDate, periodEndDate, approvedMatrixMappings]);
 
   React.useEffect(() => {
     refreshAllData();
