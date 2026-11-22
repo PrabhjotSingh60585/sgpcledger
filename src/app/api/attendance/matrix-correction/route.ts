@@ -30,8 +30,6 @@ export async function POST(request: Request) {
     }
     const db = getAdminDb();
     const employeeSet = new Set(employeeIds);
-    const employeeDocs = await Promise.all(employeeIds.map(id => db.collection('employees').doc(id).get()));
-    // Employee records can be stored in different collections; verify branch using the saved attendance data below.
     const ref = db.collection('biometricData').doc(branchId);
     const snap = await ref.get();
     if (!snap.exists) return NextResponse.json({ error: 'No attendance data found' }, { status: 404 });
