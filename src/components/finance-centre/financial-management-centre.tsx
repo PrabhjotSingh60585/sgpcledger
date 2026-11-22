@@ -372,7 +372,7 @@ export function FinancialManagementCentre() {
     'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log' | 'automation_control'
   >('workspaces');
 
-  // These six accounting automation screens are first-class tabs after Overview,
+  // These six accounting automation screens are first-class tabs after Connectors,
   // not a nested shortcut section. Their content remains in the existing suite.
   const [automationTab, setAutomationTab] = useState<AccountingAutomationTab>('automation');
 
@@ -1562,7 +1562,7 @@ export function FinancialManagementCentre() {
         )}
 
         {/* ── REORDERED LOGICAL TOP NAVIGATION BAR (Tally Import First) ── */}
-        {/* Sequence: Tally Import & Gateway (FIRST) -> Overview -> Chart of Accounts & Groups -> Day Book & Cash -> Transactions & Bridges -> BRS & Cheques -> Journal & Ledger -> Reports & Audit */}
+        {/* Sequence: Tally Import -> Connectors -> six Accounting Automation tabs. The 15 workspaces remain available below. */}
         <div className="p-2.5 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between gap-2 overflow-x-auto">
           <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
             {[
@@ -1577,7 +1577,7 @@ export function FinancialManagementCentre() {
               },
               {
                 id: 'overview',
-                label: 'Overview',
+                label: 'Connectors',
                 badge: 'Slide 01',
                 icon: Layers,
                 action: () => {
@@ -1603,74 +1603,6 @@ export function FinancialManagementCentre() {
                 },
                 isActive: centreViewMode === 'automation_control' && automationTab === tab.id,
               })),
-              {
-                id: 'chart_of_accounts',
-                label: 'Chart of Accounts & Groups',
-                badge: `${masterAccounts.length > 0 ? masterAccounts.length : 'Slide 02'}`,
-                icon: BookOpen,
-                action: () => {
-                  setSelectedSlideId('02');
-                  setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('accounts');
-                },
-                isActive: centreViewMode === 'chart_of_accounts' || (centreViewMode === 'workspaces' && selectedSlideId === '02'),
-              },
-              {
-                id: 'day_book_cash',
-                label: 'Day Book & Cash Book',
-                badge: 'Slide 04/10',
-                icon: Calendar,
-                action: () => {
-                  setSelectedSlideId('04');
-                  setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('operations');
-                },
-                isActive: centreViewMode === 'day_book_cash' || (centreViewMode === 'workspaces' && (selectedSlideId === '04' || selectedSlideId === '10')),
-              },
-              {
-                id: 'operations',
-                label: 'Transactions & Bridges',
-                badge: 'Slides 03-09',
-                icon: Zap,
-                action: () => setCentreViewMode('transactions'),
-                isActive: centreViewMode === 'transactions' || centreViewMode === 'toolkit',
-              },
-              {
-                id: 'reconciliation_brs',
-                label: 'BRS & Cheques',
-                badge: 'Slide 11',
-                icon: Scale,
-                action: () => {
-                  setSelectedSlideId('11');
-                  setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('operations');
-                },
-                isActive: centreViewMode === 'reconciliation_brs' || (centreViewMode === 'workspaces' && selectedSlideId === '11'),
-              },
-              {
-                id: 'journal_ledger',
-                label: 'Journal & Ledger',
-                badge: 'Slide 12/13',
-                icon: FileCheck2,
-                action: () => {
-                  setSelectedSlideId('12');
-                  setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('reconcile');
-                },
-                isActive: centreViewMode === 'journal_ledger' || (centreViewMode === 'workspaces' && (selectedSlideId === '12' || selectedSlideId === '13')),
-              },
-              {
-                id: 'reports_audit',
-                label: 'Reports & Audit',
-                badge: 'Slide 14/15',
-                icon: BarChart3,
-                action: () => {
-                  setSelectedSlideId('14');
-                  setCentreViewMode('workspaces');
-                  setWorkbenchSubTab('reconcile');
-                },
-                isActive: centreViewMode === 'reports_audit' || centreViewMode === 'exceptions' || centreViewMode === 'event_log' || (centreViewMode === 'workspaces' && (selectedSlideId === '14' || selectedSlideId === '15')),
-              },
             ].map((tab) => {
               const Icon = tab.icon;
               return (
