@@ -252,7 +252,18 @@ export type UserProfile = {
   defaultFinancialYear?: string;
 };
 
+export type BudgetPdfColumnKey = 'sNo' | 'accountHead' | 'previousYear1' | 'previousYear2' | 'previousYear3' | 'q1' | 'q2' | 'q3' | 'q1q2q3' | 'q4' | 'fyTotal' | 'approved' | 'demand';
+export type BudgetPdfColumnFormat = {
+  widthPt?: number;
+  heightPt?: number;
+  paddingPt?: number;
+  fontSizePt?: number;
+  align?: 'left' | 'center' | 'right';
+};
+
 export type PdfSettings = {
+  /** PDF-only per-column settings for the 13-column Approved Budget matrix. */
+  budgetColumns?: Partial<Record<BudgetPdfColumnKey, BudgetPdfColumnFormat>>;
   fontSize: number;
   cellPadding: number;
   minCellHeight: number;

@@ -24,7 +24,7 @@ import {
   BudgetColumnHeaderOverrides,
   BudgetMetadataOverrides
 } from '@/types/budget-builder';
-import type { PdfSettings } from '@/lib/types';
+import type { PdfSettings, BudgetPdfColumnKey } from '@/lib/types';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
 import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
@@ -970,6 +970,26 @@ export function parseBudgetFromExcelFile(
 }
 
 // -------------------------------------------------------------
+/** The 13 physical columns in the approved budget PDF, in export order. */
+export const BUDGET_PDF_COLUMNS: ReadonlyArray<{
+  key: BudgetPdfColumnKey; label: string; width: number;
+  align: 'left' | 'center' | 'right'; bold?: boolean;
+}> = [
+  { key: 'sNo', label: 'S.No', width: 26, align: 'center' },
+  { key: 'accountHead', label: 'Account Head', width: 154, align: 'left' },
+  { key: 'previousYear1', label: 'Previous Year 1', width: 50, align: 'right' },
+  { key: 'previousYear2', label: 'Previous Year 2', width: 50, align: 'right' },
+  { key: 'previousYear3', label: 'Previous Year 3', width: 50, align: 'right' },
+  { key: 'q1', label: 'Q1', width: 46, align: 'right' },
+  { key: 'q2', label: 'Q2', width: 46, align: 'right' },
+  { key: 'q3', label: 'Q3', width: 46, align: 'right' },
+  { key: 'q1q2q3', label: 'Q1 + Q2 + Q3', width: 56, align: 'right', bold: true },
+  { key: 'q4', label: 'Q4', width: 46, align: 'right' },
+  { key: 'fyTotal', label: 'Financial Year Total', width: 62, align: 'right', bold: true },
+  { key: 'approved', label: 'Approved Budget', width: 65, align: 'right', bold: true },
+  { key: 'demand', label: 'Demand Next Year', width: 65, align: 'right', bold: true },
+];
+
 // DYNAMIC PDF REPORT (Matches Official SGPC Comparative Matrix & Excel Export)
 // -------------------------------------------------------------
 
@@ -1343,13 +1363,38 @@ export async function generateBudgetSummaryPdf(
   const isHeaderBold = options?.pdfSettings?.isHeaderBold !== false;
   const isAllTextBold = Boolean(options?.pdfSettings?.isAllTextBold);
 
+  const columnFormats = options?.pdfSettings?.budgetColumns ?? {};
+  const safePt = (value: unknown, fallback: number, min: number, max: number) => {
+    const n = Number(value);
+    return value === null || value === undefined || !Number.isFinite(n)
+      ? fallback : Math.max(min, Math.min(max, n));
+  };
+  const requestedWidths = BUDGET_PDF_COLUMNS.map(c =>
+    safePt(columnFormats[c.key]?.widthPt, c.width, 12, 300));
+  const availableWidth = pageWidth - 48;
+  const totalRequestedWidth = requestedWidths.reduce((sum, width) => sum + width, 0);
+  const fitScale = Math.min(1, availableWidth / totalRequestedWidth);
+  const customWidthsExist = BUDGET_PDF_COLUMNS.some(c => columnFormats[c.key]?.widthPt !== undefined);
+  const budgetColumnStyles: Record<number, Record<string, any>> = {};
+  BUDGET_PDF_COLUMNS.forEach((column, index) => {
+    const format = columnFormats[column.key];
+    budgetColumnStyles[index] = {
+      cellWidth: Math.round(requestedWidths[index] * fitScale * 100) / 100,
+      minCellHeight: safePt(format?.heightPt, userMinCellHeight, 0, 100),
+      cellPadding: safePt(format?.paddingPt, userCellPadding, 0, 20),
+      fontSize: safePt(format?.fontSizePt, userFontSize, 4, 20),
+      halign: format?.align ?? (centerAll ? 'center' : column.align),
+      ...(column.bold ? { fontStyle: 'bold' } : {}),
+    };
+  });
+
   (doc as any).autoTable({
     startY: 82,
     head: [tableHeaders],
     body: bodyData,
     theme: 'grid',
     margin: { top: 24, left: 24, right: 24, bottom: 58 },
-    tableWidth: 792,
+    tableWidth: customWidthsExist ? Math.min(availableWidth, totalRequestedWidth) : 792,
     styles: {
       font: fontMain,
       fontSize: userFontSize,
@@ -1370,20 +1415,16 @@ export async function generateBudgetSummaryPdf(
       fontSize: userFontSize + 0.5,
       halign: 'center',
     },
-    columnStyles: {
-      0: { cellWidth: 26, halign: 'center' },
-      1: { cellWidth: 154, halign: centerAll ? 'center' : 'left' },
-      2: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
-      3: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
-      4: { cellWidth: 50, halign: centerAll ? 'center' : 'right' },
-      5: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
-      6: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
-      7: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
-      8: { cellWidth: 56, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
-      9: { cellWidth: 46, halign: centerAll ? 'center' : 'right' },
-      10: { cellWidth: 62, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
-      11: { cellWidth: 65, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
-      12: { cellWidth: 65, halign: centerAll ? 'center' : 'right', fontStyle: 'bold' },
+    columnStyles: budgetColumnStyles,
+    didParseCell: (data: any) => {
+      // Apply settings to header and body (AutoTable columnStyles can skip headings).
+      const layout = budgetColumnStyles[data.column.index];
+      if (!layout) return;
+      data.cell.styles.cellWidth = layout.cellWidth;
+      data.cell.styles.minCellHeight = layout.minCellHeight;
+      data.cell.styles.cellPadding = layout.cellPadding;
+      data.cell.styles.fontSize = layout.fontSize;
+      data.cell.styles.halign = layout.halign;
     },
     didDrawCell: (data: any) => {
       // Highlight summary rows with appropriate fills
