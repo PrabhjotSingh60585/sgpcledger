@@ -1088,9 +1088,16 @@ export default function TallyIntegrationPage() {
   const [isCopied, setIsCopied] = useState(false);
 
   const exportBranchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
-  const exportFinancialYear = exportStartDate ? getFinancialYear(exportStartDate) : selectedFinancialYear;
+  // Parse ISO input dates without timezone conversion (April 1 is the FY boundary).
+  const exportFiscalYearFor = (date: string) => {
+    const [year, month] = date.split('-').map(Number);
+    if (!year || !month || month < 1 || month > 12) return '';
+    const start = month >= 4 ? year : year - 1;
+    return `${start}-${String(start + 1).slice(-2)}`;
+  };
+  const exportFinancialYear = exportStartDate ? exportFiscalYearFor(exportStartDate) : selectedFinancialYear;
   const exportDatesShareYear = !!exportStartDate && !!exportEndDate
-    && getFinancialYear(exportStartDate) === getFinancialYear(exportEndDate);
+    && exportFiscalYearFor(exportStartDate) === exportFiscalYearFor(exportEndDate);
 
   useEffect(() => {
     if (activeTab !== 'export' || exportLedgerNameMode !== 'budget_head') return;
@@ -3334,7 +3341,7 @@ ${bodyData}
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Export Ledger Names</Label>
-                  <Select value={exportLedgerNameMode} onValueChange={(value: ExportLedgerNameMode) => setExportLedgerNameMode(value)}>
+                  <Select value={exportLedgerNameMode} onValueChange={(value: string) => setExportLedgerNameMode(value as ExportLedgerNameMode)}>
                     <SelectTrigger className="h-10 rounded-xl font-bold text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="original_tally">Original Tally Ledger Names</SelectItem>
