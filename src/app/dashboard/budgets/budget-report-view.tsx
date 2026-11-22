@@ -40,9 +40,7 @@ import {
   RotateCcw,
   CloudUpload,
   HardDrive,
-  Building2,
   Columns,
-  Layers,
   Loader2
 } from 'lucide-react';
 import type {
@@ -56,7 +54,6 @@ import type {
 import type { PdfSettings } from '@/lib/types';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
 import { uploadBudgetReportToDriveAction } from '@/app/actions';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
 import { useReportContext } from '@/lib/reporting';
@@ -150,16 +147,16 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   const statusLabel = (() => {
     const punjabiStatus = ({
-      DRAFT: 'ਮਸੌਦਾ',
-      SUBMITTED: 'ਜਮ੍ਹਾਂ',
-      'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ',
-      'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ',
-      APPROVED: 'ਪ੍ਰਵਾਨਿਤ',
-      REGISTERED: 'ਦਰਜ',
-      ACTIVE: 'ਚਾਲੂ',
-      SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ',
-      CLOSED: 'ਬੰਦ',
-      VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ',
+      DRAFT: 'à¨®à¨¸à©Œà¨¦à¨¾',
+      SUBMITTED: 'à¨œà¨®à©à¨¹à¨¾à¨‚',
+      'UNDER REVIEW': 'à¨¸à¨®à©€à¨–à¨¿à¨† à¨…à¨§à©€à¨¨',
+      'CHANGES REQUESTED': 'à¨¸à©‹à¨§à¨¾à¨‚ à¨¦à©€ à¨¬à©‡à¨¨à¨¤à©€',
+      APPROVED: 'à¨ªà©à¨°à¨µà¨¾à¨¨à¨¿à¨¤',
+      REGISTERED: 'à¨¦à¨°à¨œ',
+      ACTIVE: 'à¨šà¨¾à¨²à©‚',
+      SUPERSEDED: 'à¨¬à¨¦à¨²à¨¿à¨† à¨—à¨¿à¨†',
+      CLOSED: 'à¨¬à©°à¨¦',
+      VOIDED: 'à¨°à©±à¨¦ à¨•à©€à¨¤à¨¾ à¨—à¨¿à¨†',
     } as Record<string, string>)[budget.status];
     return reportLabel(punjabiStatus || '', budget.status);
   })();
@@ -305,9 +302,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         window.localStorage.setItem(`sgpc_approved_budget_metadata_${budget.budgetId}`, JSON.stringify(metadataOverrides));
       }
       toast({
-        title: isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਅਤੇ ਕਾਲਮ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ' : 'PDF Format & Column Settings Saved',
+        title: isPunjabi ? 'à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨…à¨¤à©‡ à¨•à¨¾à¨²à¨® à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚ à¨¸à©à¨°à©±à¨–à¨¿à¨…à¨¤' : 'PDF Format & Column Settings Saved',
         description: isPunjabi
-          ? 'ਸਾਰੇ ਕਾਲਮ ਹੈਡਰਾਂ, ਕਤਾਰਾਂ ਅਤੇ ਪ੍ਰਿੰਟ ਸਕੇਲਿੰਗ ਦੇ ਨਿਯਮ ਸਫਲਤਾਪੂਰਵਕ ਸੁਰੱਖਿਅਤ ਹੋ ਗਏ ਹਨ।'
+          ? 'à¨¸à¨¾à¨°à©‡ à¨•à¨¾à¨²à¨® à¨¹à©ˆà¨¡à¨°à¨¾à¨‚, à¨•à¨¤à¨¾à¨°à¨¾à¨‚ à¨…à¨¤à©‡ à¨ªà©à¨°à¨¿à©°à¨Ÿ à¨¸à¨•à©‡à¨²à¨¿à©°à¨— à¨¦à©‡ à¨¨à¨¿à¨¯à¨® à¨¸à¨«à¨²à¨¤à¨¾à¨ªà©‚à¨°à¨µà¨• à¨¸à©à¨°à©±à¨–à¨¿à¨…à¨¤ à¨¹à©‹ à¨—à¨ à¨¹à¨¨à¥¤'
           : 'PDF & table format settings, custom column headers, and row overrides saved with zero compromise.'
       });
     } catch (err: any) {
@@ -354,9 +351,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         }
       }
       toast({
-        title: isPunjabi ? 'ਕਾਲਮ ਅਤੇ ਕਤਾਰ ਸੋਧਾਂ ਲਾਗੂ' : 'Overrides Applied',
+        title: isPunjabi ? 'à¨•à¨¾à¨²à¨® à¨…à¨¤à©‡ à¨•à¨¤à¨¾à¨° à¨¸à©‹à¨§à¨¾à¨‚ à¨²à¨¾à¨—à©‚' : 'Overrides Applied',
         description: isPunjabi
-          ? 'ਬਜਟ ਮੱਦਾਂ ਅਤੇ ਕਾਲਮ ਹੈਡਰਾਂ ਦੇ ਨਵੇਂ ਮੁੱਲ ਰਿਪੋਰਟ, ਪੀ.ਡੀ.ਐਫ਼ ਅਤੇ ਐਕਸਲ ਵਿੱਚ ਲਾਗੂ ਹੋ ਗਏ ਹਨ।'
+          ? 'à¨¬à¨œà¨Ÿ à¨®à©±à¨¦à¨¾à¨‚ à¨…à¨¤à©‡ à¨•à¨¾à¨²à¨® à¨¹à©ˆà¨¡à¨°à¨¾à¨‚ à¨¦à©‡ à¨¨à¨µà©‡à¨‚ à¨®à©à©±à¨² à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ, à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨…à¨¤à©‡ à¨à¨•à¨¸à¨² à¨µà¨¿à©±à¨š à¨²à¨¾à¨—à©‚ à¨¹à©‹ à¨—à¨ à¨¹à¨¨à¥¤'
           : 'All column headers, row figures, and details applied to Table, PDF & Excel.'
       });
     } catch {}
@@ -400,8 +397,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       toast({
-        title: langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'Excel Export Complete',
-        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਐਕਸਲ ਫਾਈਲ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report Excel with active format & overrides.'
+        title: langMode === 'pa' ? 'à¨à¨•à¨¸à¨² à¨¡à¨¾à¨Šà¨¨à¨²à©‹à¨¡ à¨ªà©‚à¨°à¨¾ à¨¹à©‹à¨‡à¨†' : 'Excel Export Complete',
+        description: langMode === 'pa' ? 'à¨…à¨§à¨¿à¨•à¨¾à¨°à¨¤ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ à¨à¨•à¨¸à¨² à¨«à¨¾à¨ˆà¨² à¨¡à¨¾à¨Šà¨¨à¨²à©‹à¨¡ à¨¹à©‹ à¨—à¨ˆ à¨¹à©ˆà¥¤' : 'Generated official Budget Report Excel with active format & overrides.'
       });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
@@ -421,8 +418,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       const filename = `SGPC_Budget_Report_${effectiveFinancialYear}_${budget.budgetId}.pdf`;
       doc.save(filename);
       toast({
-        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
-        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report PDF with custom settings.'
+        title: langMode === 'pa' ? 'à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨¡à¨¾à¨Šà¨¨à¨²à©‹à¨¡ à¨ªà©‚à¨°à¨¾ à¨¹à©‹à¨‡à¨†' : 'PDF Export Complete',
+        description: langMode === 'pa' ? 'à¨…à¨§à¨¿à¨•à¨¾à¨°à¨¤ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨¡à¨¾à¨Šà¨¨à¨²à©‹à¨¡ à¨¹à©‹ à¨—à¨ˆ à¨¹à©ˆà¥¤' : 'Generated official Budget Report PDF with custom settings.'
       });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
@@ -454,9 +451,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
       if (result.success) {
         toast({
-          title: langMode === 'pa' ? 'ਗੂਗਲ ਡਰਾਈਵ ਤੇ ਸੇਵ ਹੋ ਗਿਆ' : 'Saved to Google Drive',
+          title: langMode === 'pa' ? 'à¨—à©‚à¨—à¨² à¨¡à¨°à¨¾à¨ˆà¨µ à¨¤à©‡ à¨¸à©‡à¨µ à¨¹à©‹ à¨—à¨¿à¨†' : 'Saved to Google Drive',
           description: langMode === 'pa'
-            ? `ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਗੂਗਲ ਡਰਾਈਵ ਵਿੱਚ ਸਫਲਤਾਪੂਰਵਕ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈ: ${filename}`
+            ? `à¨…à¨§à¨¿à¨•à¨¾à¨°à¨¤ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ à¨—à©‚à¨—à¨² à¨¡à¨°à¨¾à¨ˆà¨µ à¨µà¨¿à©±à¨š à¨¸à¨«à¨²à¨¤à¨¾à¨ªà©‚à¨°à¨µà¨• à¨¸à©à¨°à©±à¨–à¨¿à¨…à¨¤ à¨¹à©‹ à¨—à¨ˆ: ${filename}`
             : `Official Approved Budget report saved to Google Drive: ${filename}`,
         });
         if (result.fileUrl) {
@@ -534,14 +531,14 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             {langMode === 'pa'
-              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ'
+              ? 'à¨¸à¨¼à©à¨°à©‹à¨®à¨£à©€ à¨—à©à¨°à¨¦à©à¨†à¨°à¨¾ à¨ªà©à¨°à¨¬à©°à¨§à¨• à¨•à¨®à©‡à¨Ÿà©€ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ'
               : langMode === 'bilingual'
-              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ (Official SGPC Budget Report)'
+              ? 'à¨¸à¨¼à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿ (Official SGPC Budget Report)'
               : 'Official Dynamic SGPC Budget Report'}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {langMode === 'pa'
-              ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਵਿਭਾਗ ਦੇ ਮਿਆਰੀ ਨਿਯਮਾਂ ਅਨੁਸਾਰ ਤਿਆਰ ਕੀਤੀ ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ।'
+              ? 'à¨µà¨¿à©±à¨¤ à¨…à¨¤à©‡ à¨²à©‡à¨–à¨¾ à¨µà¨¿à¨­à¨¾à¨— à¨¦à©‡ à¨®à¨¿à¨†à¨°à©€ à¨¨à¨¿à¨¯à¨®à¨¾à¨‚ à¨…à¨¨à©à¨¸à¨¾à¨° à¨¤à¨¿à¨†à¨° à¨•à©€à¨¤à©€ à¨…à¨§à¨¿à¨•à¨¾à¨°à¨¤ à¨¬à¨œà¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿà¥¤'
               : 'Print-ready report template formatted according to official Directorate of Education SGPC standards.'}
           </p>
         </div>
@@ -557,7 +554,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
               onClick={() => setLangMode('pa')}
             >
-              ਪੰਜਾਬੀ
+              à¨ªà©°à¨œà¨¾à¨¬à©€
             </Button>
             <Button
               type="button"
@@ -566,7 +563,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
               onClick={() => setLangMode('bilingual')}
             >
-              ਦੋਭਾਸ਼ੀ
+              à¨¦à©‹à¨­à¨¾à¨¸à¨¼à©€
             </Button>
             <Button
               type="button"
@@ -584,9 +581,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               size="sm"
               className="h-7 px-2.5 text-xs font-mono font-bold rounded-lg transition-all"
               onClick={() => setUseGurmukhiDigits((prev) => !prev)}
-              title={useGurmukhiDigits ? 'Switch to Standard Digits (1,234)' : 'Switch to Gurmukhi Digits (੧,੨੩੪)'}
+              title={useGurmukhiDigits ? 'Switch to Standard Digits (1,234)' : 'Switch to Gurmukhi Digits (à©§,à©¨à©©à©ª)'}
             >
-              {useGurmukhiDigits ? '੧੨੩ (Gurmukhi)' : '123 (Standard)'}
+              {useGurmukhiDigits ? 'à©§à©¨à©© (Gurmukhi)' : '123 (Standard)'}
             </Button>
           </div>
 
@@ -604,7 +601,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             )}
           >
             <Settings2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>{isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟ ਸੈਟਿੰਗਾਂ' : 'PDF Format Settings'}</span>
+            <span>{isPunjabi ? 'à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨«à¨¾à¨°à¨®à©ˆà¨Ÿ à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚' : 'PDF Format Settings'}</span>
             {activeOverridesCount > 0 && (
               <Badge className="bg-amber-500 text-white text-[9px] h-4 px-1.5 ml-0.5 rounded-full font-black">
                 {activeOverridesCount}
@@ -612,39 +609,28 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             )}
           </Button>
 
-          {/* Override All Details Dialog Button */}
-          <OverrideBudgetDetailsDialog
-            budget={budget}
-            historicalHeaders={historicalHeaders}
-            currentOverrides={rowOverrides}
-            columnHeaderOverrides={columnHeaderOverrides}
-            metadataOverrides={metadataOverrides}
-            onApplyOverrides={handleApplyOverrides}
-            onResetOverrides={handleResetOverrides}
-          />
-
           {/* Save Button on Upper Header (No Compromise) */}
           <Button
             size="sm"
             onClick={handleSaveAllSettings}
             className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl h-9 shadow-sm"
-            title={isPunjabi ? 'ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ ਕਰੋ' : 'Save PDF & Table Settings'}
+            title={isPunjabi ? 'à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚ à¨¸à©à¨°à©±à¨–à¨¿à¨…à¨¤ à¨•à¨°à©‹' : 'Save PDF & Table Settings'}
           >
             <Save className="w-4 h-4" />
-            <span className="hidden sm:inline">{isPunjabi ? 'ਸੈਟਿੰਗਾਂ ਸੇਵ ਕਰੋ' : 'Save PDF Settings'}</span>
+            <span className="hidden sm:inline">{isPunjabi ? 'à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚ à¨¸à©‡à¨µ à¨•à¨°à©‹' : 'Save PDF Settings'}</span>
           </Button>
 
           <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs rounded-xl h-9">
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span className="hidden sm:inline">
-              {langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ' : 'Download Excel'}
+              {langMode === 'pa' ? 'à¨à¨•à¨¸à¨² à¨¡à¨¾à¨Šà¨¨à¨²à©‹à¨¡' : 'Download Excel'}
             </span>
           </Button>
 
           <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs rounded-xl h-9">
             <FileDown className="w-4 h-4 text-rose-600" />
             <span className="hidden sm:inline">
-              {langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਸੰਭਾਲੋ' : 'Print / Save PDF'}
+              {langMode === 'pa' ? 'à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨¸à©°à¨­à¨¾à¨²à©‹' : 'Print / Save PDF'}
             </span>
           </Button>
 
@@ -664,14 +650,14 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             )}
             <span className="hidden sm:inline">
               {isUploadingToDrive
-                ? (langMode === 'pa' ? 'ਡਰਾਈਵ ਤੇ ਸੇਵ ਹੋ ਰਿਹਾ...' : 'Saving to Drive...')
-                : (langMode === 'pa' ? 'ਗੂਗਲ ਡਰਾਈਵ ਤੇ ਸੇਵ' : 'Save to Drive')}
+                ? (langMode === 'pa' ? 'à¨¡à¨°à¨¾à¨ˆà¨µ à¨¤à©‡ à¨¸à©‡à¨µ à¨¹à©‹ à¨°à¨¿à¨¹à¨¾...' : 'Saving to Drive...')
+                : (langMode === 'pa' ? 'à¨—à©‚à¨—à¨² à¨¡à¨°à¨¾à¨ˆà¨µ à¨¤à©‡ à¨¸à©‡à¨µ' : 'Save to Drive')}
             </span>
           </Button>
 
           <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs rounded-xl h-9 shadow-sm">
             <Printer className="w-4 h-4" />
-            <span>{langMode === 'pa' ? 'ਪ੍ਰਿੰਟ ਕਰੋ' : 'Print Official Report'}</span>
+            <span>{langMode === 'pa' ? 'à¨ªà©à¨°à¨¿à©°à¨Ÿ à¨•à¨°à©‹' : 'Print Official Report'}</span>
           </Button>
         </div>
       </div>
@@ -682,25 +668,16 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           <CardHeader className="bg-slate-900 text-white py-4 px-8 flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2.5 font-black uppercase text-xs tracking-wider">
               <Settings2 className="h-4 w-4 text-amber-400" />
-              {isPunjabi ? 'ਆਡਿਟ ਕੰਟਰੋਲ ਪੈਨਲ ਅਤੇ ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟਿੰਗ ਮੈਟ੍ਰਿਕਸ' : 'Audit Control Panel & PDF Formatting Matrix'}
+              {isPunjabi ? 'à¨†à¨¡à¨¿à¨Ÿ à¨•à©°à¨Ÿà¨°à©‹à¨² à¨ªà©ˆà¨¨à¨² à¨…à¨¤à©‡ à¨ªà©€.à¨¡à©€.à¨à¨«à¨¼ à¨«à¨¾à¨°à¨®à©ˆà¨Ÿà¨¿à©°à¨— à¨®à©ˆà¨Ÿà©à¨°à¨¿à¨•à¨¸' : 'Audit Control Panel & PDF Formatting Matrix'}
             </CardTitle>
             <div className="flex items-center gap-3">
-              <OverrideBudgetDetailsDialog
-                budget={budget}
-                historicalHeaders={historicalHeaders}
-                currentOverrides={rowOverrides}
-                columnHeaderOverrides={columnHeaderOverrides}
-                metadataOverrides={metadataOverrides}
-                onApplyOverrides={handleApplyOverrides}
-                onResetOverrides={handleResetOverrides}
-              />
               <Button
                 size="sm"
                 onClick={handleSaveAllSettings}
                 className="rounded-xl font-black text-xs h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md gap-1.5"
               >
                 <Save className="h-3.5 w-3.5" />
-                {isPunjabi ? 'ਸੈਟਿੰਗਾਂ ਸੇਵ ਕਰੋ' : 'Save PDF Format Settings'}
+                {isPunjabi ? 'à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚ à¨¸à©‡à¨µ à¨•à¨°à©‹' : 'Save PDF Format Settings'}
               </Button>
             </div>
           </CardHeader>
@@ -835,12 +812,12 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div>
                   <Label className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-2">
                     <Columns className="h-4 w-4 text-amber-600" />
-                    {isPunjabi ? 'ਕਾਲਮ ਹੈਡਰ ਨਾਮ ਸੈਟਿੰਗਾਂ (ਸਾਰੇ ਕਾਲਮ)' : 'Custom Column Header Names (Every Column)'}
+                    {isPunjabi ? 'à¨•à¨¾à¨²à¨® à¨¹à©ˆà¨¡à¨° à¨¨à¨¾à¨® à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚ (à¨¸à¨¾à¨°à©‡ à¨•à¨¾à¨²à¨®)' : 'Custom Column Header Names (Every Column)'}
                   </Label>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {isPunjabi
-                      ? 'ਪਿਛਲੇ ਸਾਲਾਂ (Historical Years), ਤਿਮਾਹੀਆਂ (Q1-Q4), ੯ ਮਹੀਨੇ ਜੋੜ, ਸਾਲਾਨਾ ਕੁੱਲ, ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅਤੇ ਅਗਲੇ ਸਾਲ ਮੰਗ ਦੇ ਕਾਲਮ ਹੈਡਰ ਬਦਲੋ।'
-                      : 'Customize column header titles across Historical Years, Quarters (Q1–Q4), 9-Month Total, Final Total, Approved Budget & Demand Next Year.'}
+                      ? 'à¨ªà¨¿à¨›à¨²à©‡ à¨¸à¨¾à¨²à¨¾à¨‚ (Historical Years), à¨¤à¨¿à¨®à¨¾à¨¹à©€à¨†à¨‚ (Q1-Q4), à©¯ à¨®à¨¹à©€à¨¨à©‡ à¨œà©‹à©œ, à¨¸à¨¾à¨²à¨¾à¨¨à¨¾ à¨•à©à©±à¨², à¨ªà©à¨°à¨µà¨¾à¨¨à¨¿à¨¤ à¨¬à¨œà¨Ÿ à¨…à¨¤à©‡ à¨…à¨—à¨²à©‡ à¨¸à¨¾à¨² à¨®à©°à¨— à¨¦à©‡ à¨•à¨¾à¨²à¨® à¨¹à©ˆà¨¡à¨° à¨¬à¨¦à¨²à©‹à¥¤'
+                      : 'Customize column header titles across Historical Years, Quarters (Q1â€“Q4), 9-Month Total, Final Total, Approved Budget & Demand Next Year.'}
                   </p>
                 </div>
                 {Object.keys(columnHeaderOverrides).filter(k => Boolean((columnHeaderOverrides as any)[k])).length > 0 && (
@@ -857,18 +834,18 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-bold uppercase text-slate-500">S.No / ਲੜੀ</Label>
+                  <Label className="text-[10px] font-bold uppercase text-slate-500">S.No / à¨²à©œà©€</Label>
                   <Input
-                    placeholder="S.No / ਲੜੀ"
+                    placeholder="S.No / à¨²à©œà©€"
                     value={columnHeaderOverrides.sNo || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, sNo: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] font-bold uppercase text-slate-500">Account Head / ਨਾਮ ਖਾਤਾ</Label>
+                  <Label className="text-[10px] font-bold uppercase text-slate-500">Account Head / à¨¨à¨¾à¨® à¨–à¨¾à¨¤à¨¾</Label>
                   <Input
-                    placeholder="Account Head / ਨਾਮ ਖਾਤਾ"
+                    placeholder="Account Head / à¨¨à¨¾à¨® à¨–à¨¾à¨¤à¨¾"
                     value={columnHeaderOverrides.accountHead || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, accountHead: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -904,7 +881,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Q1 Header</Label>
                   <Input
-                    placeholder="Q1 / ਤਿਮਾਹੀ ੧"
+                    placeholder="Q1 / à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©§"
                     value={columnHeaderOverrides.q1 || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, q1: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -913,7 +890,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Q2 Header</Label>
                   <Input
-                    placeholder="Q2 / ਤਿਮਾਹੀ ੨"
+                    placeholder="Q2 / à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©¨"
                     value={columnHeaderOverrides.q2 || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, q2: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -922,7 +899,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Q3 Header</Label>
                   <Input
-                    placeholder="Q3 / ਤਿਮਾਹੀ ੩"
+                    placeholder="Q3 / à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©©"
                     value={columnHeaderOverrides.q3 || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, q3: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -931,7 +908,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Q1+Q2+Q3 Header</Label>
                   <Input
-                    placeholder="Q1+Q2+Q3 / ੯ ਮਹੀਨੇ ਜੋੜ"
+                    placeholder="Q1+Q2+Q3 / à©¯ à¨®à¨¹à©€à¨¨à©‡ à¨œà©‹à©œ"
                     value={columnHeaderOverrides.q1q2q3 || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, q1q2q3: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -940,7 +917,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Q4 Header</Label>
                   <Input
-                    placeholder="Q4 / ਤਿਮਾਹੀ ੪"
+                    placeholder="Q4 / à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©ª"
                     value={columnHeaderOverrides.q4 || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, q4: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -949,7 +926,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Final Total Header</Label>
                   <Input
-                    placeholder={`${budget.financialYear} Total / ਸਾਲਾਨਾ ਕੁੱਲ`}
+                    placeholder={`${budget.financialYear} Total / à¨¸à¨¾à¨²à¨¾à¨¨à¨¾ à¨•à©à©±à¨²`}
                     value={columnHeaderOverrides.fyTotal || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, fyTotal: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -958,7 +935,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Approved Budget Header</Label>
                   <Input
-                    placeholder="Approved Budget / ਪ੍ਰਵਾਨਿਤ ਬਜਟ"
+                    placeholder="Approved Budget / à¨ªà©à¨°à¨µà¨¾à¨¨à¨¿à¨¤ à¨¬à¨œà¨Ÿ"
                     value={columnHeaderOverrides.approved || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, approved: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -967,7 +944,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <div className="space-y-1">
                   <Label className="text-[10px] font-bold uppercase text-slate-500">Demand Next Year Header</Label>
                   <Input
-                    placeholder="Demand Next Year / ਅਗਲੇ ਸਾਲ ਮੰਗ"
+                    placeholder="Demand Next Year / à¨…à¨—à¨²à©‡ à¨¸à¨¾à¨² à¨®à©°à¨—"
                     value={columnHeaderOverrides.demand || ''}
                     onChange={e => setColumnHeaderOverrides(prev => ({ ...prev, demand: e.target.value }))}
                     className="h-8 text-xs font-bold bg-white dark:bg-slate-900"
@@ -985,13 +962,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           {/* Official SGPC Institutional Header */}
           <div className="text-center space-y-2 border-b border-slate-300 pb-6">
             <div className="text-2xl font-serif font-black tracking-wider text-slate-950">
-              {reportLabel('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥', 'IK ONKAR WAHEGURU JI KI FATEH')}
+              {reportLabel('à©´ à¨µà¨¾à¨¹à¨¿à¨—à©à¨°à©‚ à¨œà©€ à¨•à©€ à¨«à¨¤à¨¹à¨¿à¥¥', 'IK ONKAR WAHEGURU JI KI FATEH')}
             </div>
             <div className="text-sm font-bold uppercase tracking-widest text-slate-700">
               {langMode === 'pa'
-                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
+                ? 'à¨¸à¨¼à©à¨°à©‹à¨®à¨£à©€ à¨—à©à¨°à¨¦à©à¨†à¨°à¨¾ à¨ªà©à¨°à¨¬à©°à¨§à¨• à¨•à¨®à©‡à¨Ÿà©€, à¨¸à©à¨°à©€ à¨…à©°à¨®à©à¨°à¨¿à¨¤à¨¸à¨°'
                 : langMode === 'bilingual'
-                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)'
+                ? 'à¨¸à¨¼à©à¨°à©‹à¨®à¨£à©€ à¨—à©à¨°à¨¦à©à¨†à¨°à¨¾ à¨ªà©à¨°à¨¬à©°à¨§à¨• à¨•à¨®à©‡à¨Ÿà©€, à¨¸à©à¨°à©€ à¨…à©°à¨®à©à¨°à¨¿à¨¤à¨¸à¨° (Shiromani Gurdwara Parbandhak Committee)'
                 : 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'}
             </div>
             <div className="text-2xl font-black tracking-tight uppercase text-amber-950 pt-1">
@@ -1000,42 +977,42 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             <div className="text-sm font-semibold tracking-wide text-slate-800">
               {langMode === 'pa' ? (
                 <>
-                  ਬਜਟ ਦਾ ਨਾਮ: <span className="font-black text-slate-950">{effectiveBudgetName.toUpperCase()}</span>
-                  {' • '}
-                  ਬਜਟ ਮੱਦ: <span className="font-black text-slate-950">{effectiveBudgetHead.toUpperCase()}</span>
+                  à¨¬à¨œà¨Ÿ à¨¦à¨¾ à¨¨à¨¾à¨®: <span className="font-black text-slate-950">{effectiveBudgetName.toUpperCase()}</span>
+                  {' â€¢ '}
+                  à¨¬à¨œà¨Ÿ à¨®à©±à¨¦: <span className="font-black text-slate-950">{effectiveBudgetHead.toUpperCase()}</span>
                 </>
               ) : langMode === 'bilingual' ? (
                 <>
-                  ਬਜਟ ਨਾਮ / BUDGET: <span className="font-black text-slate-950">{effectiveBudgetName.toUpperCase()}</span>
-                  {' • '}
-                  ਮੱਦ / HEAD: <span className="font-black text-slate-950">{effectiveBudgetHead.toUpperCase()}</span>
+                  à¨¬à¨œà¨Ÿ à¨¨à¨¾à¨® / BUDGET: <span className="font-black text-slate-950">{effectiveBudgetName.toUpperCase()}</span>
+                  {' â€¢ '}
+                  à¨®à©±à¨¦ / HEAD: <span className="font-black text-slate-950">{effectiveBudgetHead.toUpperCase()}</span>
                 </>
               ) : (
                 <>
                   BUDGET NAME: <span className="font-black text-slate-950">{effectiveBudgetName.toUpperCase()}</span>
-                  {' • '}
+                  {' â€¢ '}
                   BUDGET HEAD: <span className="font-black text-slate-950">{effectiveBudgetHead.toUpperCase()}</span>
                 </>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-mono font-medium text-slate-600 pt-2">
               <span>
-                {reportLabel('ਵਿੱਤੀ ਸਾਲ:', 'FINANCIAL YEAR:')}{' '}
+                {reportLabel('à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¾à¨²:', 'FINANCIAL YEAR:')}{' '}
                 <strong className="text-slate-900">{useGurmukhiDigits ? toGurmukhiDigits(effectiveFinancialYear) : effectiveFinancialYear}</strong>
               </span>
-              <span>•</span>
+              <span>â€¢</span>
               <span>
-                {reportLabel('ਬਜਟ ਆਈ.ਡੀ:', 'BUDGET ID:')}{' '}
+                {reportLabel('à¨¬à¨œà¨Ÿ à¨†à¨ˆ.à¨¡à©€:', 'BUDGET ID:')}{' '}
                 <strong className="text-slate-900">{budget.budgetId}</strong>
               </span>
-              <span>•</span>
+              <span>â€¢</span>
               <span>
-                {reportLabel('ਵਰਜਨ:', 'VERSION:')}{' '}
+                {reportLabel('à¨µà¨°à¨œà¨¨:', 'VERSION:')}{' '}
                 <strong className="text-slate-900">{effectiveVersion}</strong>
               </span>
-              <span>•</span>
+              <span>â€¢</span>
               <span>
-                {reportLabel('ਸਥਿਤੀ:', 'STATUS:')}{' '}
+                {reportLabel('à¨¸à¨¥à¨¿à¨¤à©€:', 'STATUS:')}{' '}
                 <strong className="uppercase text-amber-800 font-bold">{statusLabel}</strong>
               </span>
             </div>
@@ -1047,13 +1024,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               <thead>
                 <tr className="bg-slate-200 text-slate-900 border-b border-slate-400">
                   <th style={headerCellStyle} className="border border-slate-400 text-center w-12">
-                    {columnHeaderOverrides.sNo || (langMode === 'pa' ? 'ਲੜੀ' : langMode === 'bilingual' ? 'ਲੜੀ (S.No)' : 'S.No')}
+                    {columnHeaderOverrides.sNo || (langMode === 'pa' ? 'à¨²à©œà©€' : langMode === 'bilingual' ? 'à¨²à©œà©€ (S.No)' : 'S.No')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-left w-[155px] min-w-[155px] max-w-[155px] truncate">
                     {columnHeaderOverrides.accountHead || (langMode === 'pa'
-                      ? 'ਨਾਮ ਖਾਤਾ'
+                      ? 'à¨¨à¨¾à¨® à¨–à¨¾à¨¤à¨¾'
                       : langMode === 'bilingual'
-                      ? 'ਨਾਮ ਖਾਤਾ (Head)'
+                      ? 'à¨¨à¨¾à¨® à¨–à¨¾à¨¤à¨¾ (Head)'
                       : 'Account Head')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
@@ -1061,7 +1038,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <>
                         {historicalHeaders[0]}
                         <span className="block text-[9px] font-normal text-slate-600">
-                          {reportLabel('ਅਸਲ', 'Actual')}
+                          {reportLabel('à¨…à¨¸à¨²', 'Actual')}
                         </span>
                       </>
                     )}
@@ -1071,7 +1048,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <>
                         {historicalHeaders[1]}
                         <span className="block text-[9px] font-normal text-slate-600">
-                          {reportLabel('ਅਸਲ', 'Actual')}
+                          {reportLabel('à¨…à¨¸à¨²', 'Actual')}
                         </span>
                       </>
                     )}
@@ -1081,34 +1058,34 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <>
                         {historicalHeaders[2]}
                         <span className="block text-[9px] font-normal text-slate-600">
-                          {reportLabel('ਅਸਲ', 'Actual')}
+                          {reportLabel('à¨…à¨¸à¨²', 'Actual')}
                         </span>
                       </>
                     )}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
-                    {columnHeaderOverrides.q1 || reportLabel('ਤਿਮਾਹੀ ੧', 'Q1')}
+                    {columnHeaderOverrides.q1 || reportLabel('à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©§', 'Q1')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
-                    {columnHeaderOverrides.q2 || reportLabel('ਤਿਮਾਹੀ ੨', 'Q2')}
+                    {columnHeaderOverrides.q2 || reportLabel('à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©¨', 'Q2')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
-                    {columnHeaderOverrides.q3 || reportLabel('ਤਿਮਾਹੀ ੩', 'Q3')}
+                    {columnHeaderOverrides.q3 || reportLabel('à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©©', 'Q3')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/60">
-                    {columnHeaderOverrides.q1q2q3 || reportLabel('੯ ਮਹੀਨੇ ਜੋੜ', 'Q1+Q2+Q3')}
+                    {columnHeaderOverrides.q1q2q3 || reportLabel('à©¯ à¨®à¨¹à©€à¨¨à©‡ à¨œà©‹à©œ', 'Q1+Q2+Q3')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
-                    {columnHeaderOverrides.q4 || reportLabel('ਤਿਮਾਹੀ ੪', 'Q4')}
+                    {columnHeaderOverrides.q4 || reportLabel('à¨¤à¨¿à¨®à¨¾à¨¹à©€ à©ª', 'Q4')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/80">
-                    {columnHeaderOverrides.fyTotal || reportLabel('ਸਾਲਾਨਾ ਕੁੱਲ', `${effectiveFinancialYear} Total`)}
+                    {columnHeaderOverrides.fyTotal || reportLabel('à¨¸à¨¾à¨²à¨¾à¨¨à¨¾ à¨•à©à©±à¨²', `${effectiveFinancialYear} Total`)}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[150px] min-w-[150px] whitespace-nowrap font-bold bg-amber-100/50">
-                    {columnHeaderOverrides.approved || reportLabel('ਪ੍ਰਵਾਨਿਤ ਬਜਟ', 'Approved Budget')}
+                    {columnHeaderOverrides.approved || reportLabel('à¨ªà©à¨°à¨µà¨¾à¨¨à¨¿à¨¤ à¨¬à¨œà¨Ÿ', 'Approved Budget')}
                   </th>
                   <th style={headerCellStyle} className="border border-slate-400 text-right w-[150px] min-w-[150px] whitespace-nowrap">
-                    {columnHeaderOverrides.demand || reportLabel('ਅਗਲੇ ਸਾਲ ਮੰਗ', 'Demand Next Year')}
+                    {columnHeaderOverrides.demand || reportLabel('à¨…à¨—à¨²à©‡ à¨¸à¨¾à¨² à¨®à©°à¨—', 'Demand Next Year')}
                   </th>
                 </tr>
               </thead>
@@ -1117,9 +1094,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <tr className="bg-blue-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} style={bodyCellStyle} className="p-2 text-blue-950 uppercase tracking-wide">
                     {langMode === 'pa'
-                      ? '੧. ਆਮਦਨ (INCOME)'
+                      ? 'à©§. à¨†à¨®à¨¦à¨¨ (INCOME)'
                       : langMode === 'bilingual'
-                      ? '੧. ਆਮਦਨ (INCOME HEADS)'
+                      ? 'à©§. à¨†à¨®à¨¦à¨¨ (INCOME HEADS)'
                       : '1. INCOME HEADS'}
                   </td>
                 </tr>
@@ -1150,11 +1127,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : langMode === 'bilingual' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : 'TOTAL INCOME'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨†à¨®à¨¦à¨¨ à¨œà©‹à©œ' : langMode === 'bilingual' ? 'à¨†à¨®à¨¦à¨¨ à¨œà©‹à©œ (TOTAL INCOME)' : 'TOTAL INCOME'}>
                     {langMode === 'pa'
-                      ? 'ਆਮਦਨ ਜੋੜ'
+                      ? 'à¨†à¨®à¨¦à¨¨ à¨œà©‹à©œ'
                       : langMode === 'bilingual'
-                      ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)'
+                      ? 'à¨†à¨®à¨¦à¨¨ à¨œà©‹à©œ (TOTAL INCOME)'
                       : 'TOTAL INCOME'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y1)}</td>
@@ -1174,9 +1151,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <tr className="bg-amber-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} style={bodyCellStyle} className="p-2 text-amber-950 uppercase tracking-wide">
                     {langMode === 'pa'
-                      ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L)'
+                      ? 'à©¨. à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚ (P/L)'
                       : langMode === 'bilingual'
-                      ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L SUPPORT FROM SGPC FUNDS)'
+                      ? 'à©¨. à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚ (P/L SUPPORT FROM SGPC FUNDS)'
                       : '2. P/L FINANCIAL SUPPORT (FROM SGPC FUNDS)'}
                   </td>
                 </tr>
@@ -1207,11 +1184,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 })}
                 <tr className="bg-amber-100/90 font-bold border-y-2 border-slate-400">
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L SUPPORT)' : 'TOTAL P/L SUPPORT'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨•à©à©±à¨² à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚' : langMode === 'bilingual' ? 'à¨•à©à©±à¨² à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚ (TOTAL P/L SUPPORT)' : 'TOTAL P/L SUPPORT'}>
                     {langMode === 'pa'
-                      ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
+                      ? 'à¨•à©à©±à¨² à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚'
                       : langMode === 'bilingual'
-                      ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L SUPPORT)'
+                      ? 'à¨•à©à©±à¨² à¨µà¨¿à©±à¨¤à©€ à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾ à¨¶à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€ à¨«à©°à¨¡à¨¾à¨‚ à¨µà¨¿à¨šà©‹à¨‚ (TOTAL P/L SUPPORT)'
                       : 'TOTAL P/L SUPPORT'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y1)}</td>
@@ -1230,11 +1207,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 {/* Combined Inflow Row */}
                 <tr className="bg-emerald-100/90 font-black border-y-2 border-slate-500 text-emerald-950">
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : langMode === 'bilingual' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL INFLOW' : 'TOTAL (INCOME + SUPPORT)'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨•à©à©±à¨² à¨œà©‹à©œ (à¨†à¨®à¨¦à¨¨ + à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾)' : langMode === 'bilingual' ? 'à¨•à©à©±à¨² à¨œà©‹à©œ (à¨†à¨®à¨¦à¨¨ + à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾) / TOTAL INFLOW' : 'TOTAL (INCOME + SUPPORT)'}>
                     {langMode === 'pa'
-                      ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'
+                      ? 'à¨•à©à©±à¨² à¨œà©‹à©œ (à¨†à¨®à¨¦à¨¨ + à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾)'
                       : langMode === 'bilingual'
-                      ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL INFLOW'
+                      ? 'à¨•à©à©±à¨² à¨œà©‹à©œ (à¨†à¨®à¨¦à¨¨ + à¨¸à¨¹à¨¾à¨‡à¨¤à¨¾) / TOTAL INFLOW'
                       : 'TOTAL (INCOME + SUPPORT)'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
@@ -1254,9 +1231,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 <tr className="bg-rose-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} style={bodyCellStyle} className="p-2 text-rose-950 uppercase tracking-wide">
                     {langMode === 'pa'
-                      ? '੩. ਖ਼ਰਚੇ (੬੧ ਮੱਦਾਂ)'
+                      ? 'à©©. à¨–à¨¼à¨°à¨šà©‡ (à©¬à©§ à¨®à©±à¨¦à¨¾à¨‚)'
                       : langMode === 'bilingual'
-                      ? '੩. ਖ਼ਰਚੇ (੬੧ ਮੱਦਾਂ) / INSTITUTIONAL OPERATING EXPENDITURE'
+                      ? 'à©©. à¨–à¨¼à¨°à¨šà©‡ (à©¬à©§ à¨®à©±à¨¦à¨¾à¨‚) / INSTITUTIONAL OPERATING EXPENDITURE'
                       : '3. INSTITUTIONAL OPERATING EXPENDITURE (61 HEADS)'}
                   </td>
                 </tr>
@@ -1287,11 +1264,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 })}
                 <tr className="bg-rose-100/90 font-bold border-y-2 border-slate-400">
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)' : 'TOTAL EXPENDITURE'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨•à©à©±à¨² à¨–à¨¼à¨°à¨šà¨¾ à¨œà©‹à©œ' : langMode === 'bilingual' ? 'à¨•à©à©±à¨² à¨–à¨¼à¨°à¨šà¨¾ à¨œà©‹à©œ (TOTAL EXPENDITURE)' : 'TOTAL EXPENDITURE'}>
                     {langMode === 'pa'
-                      ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'
+                      ? 'à¨•à©à©±à¨² à¨–à¨¼à¨°à¨šà¨¾ à¨œà©‹à©œ'
                       : langMode === 'bilingual'
-                      ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)'
+                      ? 'à¨•à©à©±à¨² à¨–à¨¼à¨°à¨šà¨¾ à¨œà©‹à©œ (TOTAL EXPENDITURE)'
                       : 'TOTAL EXPENDITURE'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y1)}</td>
@@ -1310,11 +1287,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 {/* Surplus / Deficit Row */}
                 <tr className="bg-amber-100/90 font-black border-y border-slate-400 text-amber-950">
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਬੱਚਤ / ਘਾਟਾ' : langMode === 'bilingual' ? 'ਬੱਚਤ / ਘਾਟਾ (SURPLUS / DEFICIT)' : 'SURPLUS / DEFICIT'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨¬à©±à¨šà¨¤ / à¨˜à¨¾à¨Ÿà¨¾' : langMode === 'bilingual' ? 'à¨¬à©±à¨šà¨¤ / à¨˜à¨¾à¨Ÿà¨¾ (SURPLUS / DEFICIT)' : 'SURPLUS / DEFICIT'}>
                     {langMode === 'pa'
-                      ? 'ਬੱਚਤ / ਘਾਟਾ'
+                      ? 'à¨¬à©±à¨šà¨¤ / à¨˜à¨¾à¨Ÿà¨¾'
                       : langMode === 'bilingual'
-                      ? 'ਬੱਚਤ / ਘਾਟਾ (SURPLUS / DEFICIT)'
+                      ? 'à¨¬à©±à¨šà¨¤ / à¨˜à¨¾à¨Ÿà¨¾ (SURPLUS / DEFICIT)'
                       : 'SURPLUS / DEFICIT'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y1)}</td>
@@ -1333,11 +1310,11 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 {/* Grand Total Balanced */}
                 <tr className="bg-slate-300 font-black border-t-2 border-slate-700 text-slate-950">
                   <td style={bodyCellStyle} className="border-r border-slate-500 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ / GRAND TOTAL BALANCED' : 'GRAND TOTAL BALANCED'}>
+                  <td style={bodyCellStyle} className="border-r border-slate-500 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'à¨•à©à©±à¨² à¨¸à©°à¨¤à©à¨²à¨¿à¨¤ à¨œà©‹à©œ' : langMode === 'bilingual' ? 'à¨•à©à©±à¨² à¨¸à©°à¨¤à©à¨²à¨¿à¨¤ à¨œà©‹à©œ / GRAND TOTAL BALANCED' : 'GRAND TOTAL BALANCED'}>
                     {langMode === 'pa'
-                      ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ'
+                      ? 'à¨•à©à©±à¨² à¨¸à©°à¨¤à©à¨²à¨¿à¨¤ à¨œà©‹à©œ'
                       : langMode === 'bilingual'
-                      ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ / GRAND TOTAL BALANCED'
+                      ? 'à¨•à©à©±à¨² à¨¸à©°à¨¤à©à¨²à¨¿à¨¤ à¨œà©‹à©œ / GRAND TOTAL BALANCED'
                       : 'GRAND TOTAL BALANCED'}
                   </td>
                   <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
@@ -1365,9 +1342,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
-                    ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
+                    ? 'à¨¤à¨¿à¨†à¨° à¨•à¨°à¨¤à¨¾ (à¨²à©‡à¨–à¨¾à¨•à¨¾à¨°)'
                     : langMode === 'bilingual'
-                    ? 'ਤਿਆਰ ਕਰਤਾ / Prepared By'
+                    ? 'à¨¤à¨¿à¨†à¨° à¨•à¨°à¨¤à¨¾ / Prepared By'
                     : 'Prepared By (Accountant)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Internal Ledger Verification</p>
@@ -1379,9 +1356,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
-                    ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
+                    ? 'à¨ªà©œà¨¤à¨¾à¨² à¨•à¨°à¨¤à¨¾ (à¨ªà©à¨°à¨¿à©°à¨¸à©€à¨ªà¨² / à¨®à©ˆà¨¨à©‡à¨œà¨°)'
                     : langMode === 'bilingual'
-                    ? 'ਪੜਤਾਲ ਕਰਤਾ / Verified By'
+                    ? 'à¨ªà©œà¨¤à¨¾à¨² à¨•à¨°à¨¤à¨¾ / Verified By'
                     : 'Verified By (Principal / Manager)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Institutional Authority</p>
@@ -1393,9 +1370,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
-                    ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
+                    ? 'à¨†à¨¡à¨¿à¨Ÿ à¨¸à¨¼à¨¾à¨–à¨¾ (à¨¸à¨¼à©à¨°à©‹à¨®à¨£à©€ à¨•à¨®à©‡à¨Ÿà©€)'
                     : langMode === 'bilingual'
-                    ? 'ਆਡਿਟ ਸ਼ਾਖਾ / Internal Audit Wing'
+                    ? 'à¨†à¨¡à¨¿à¨Ÿ à¨¸à¨¼à¨¾à¨–à¨¾ / Internal Audit Wing'
                     : 'Audited By (Internal Audit)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Head Office Inspection</p>
@@ -1407,9 +1384,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                 </div>
                 <p className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
                   {langMode === 'pa'
-                    ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
+                    ? 'à¨ªà©à¨°à¨µà¨¾à¨¨à¨—à©€ (à¨¡à¨¾à¨‡à¨°à©ˆà¨•à¨Ÿà¨° / à¨¸à¨•à©±à¨¤à¨° à¨¸à¨¾à¨¹à¨¿à¨¬)'
                     : langMode === 'bilingual'
-                    ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (SGPC)'
+                    ? 'à¨ªà©à¨°à¨µà¨¾à¨¨à¨—à©€ / Approved By (SGPC)'
                     : 'Approved By (Secretary / President)'}
                 </p>
                 <p className="text-[9px] text-slate-400 font-medium">Directorate of Education</p>
@@ -1422,509 +1399,3 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   );
 }
 
-// Full Interactive Column & Row Overrides Dialog (Matches Advance Summary OverrideAllDetailsDialog)
-function OverrideBudgetDetailsDialog({
-  budget,
-  historicalHeaders,
-  currentOverrides,
-  columnHeaderOverrides,
-  metadataOverrides,
-  onApplyOverrides,
-  onResetOverrides,
-}: {
-  budget: BudgetDocument;
-  historicalHeaders: string[];
-  currentOverrides: BudgetRowOverrides;
-  columnHeaderOverrides: BudgetColumnHeaderOverrides;
-  metadataOverrides: BudgetMetadataOverrides;
-  onApplyOverrides: (
-    o: BudgetRowOverrides,
-    c?: BudgetColumnHeaderOverrides,
-    m?: BudgetMetadataOverrides
-  ) => void;
-  onResetOverrides: () => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const [draftOverrides, setDraftOverrides] = React.useState<BudgetRowOverrides>(currentOverrides);
-  const [draftColHeaders, setDraftColHeaders] = React.useState<BudgetColumnHeaderOverrides>(columnHeaderOverrides);
-  const [draftMeta, setDraftMeta] = React.useState<BudgetMetadataOverrides>(metadataOverrides);
-  const [searchQuery, setSearchQuery] = React.useState('');
-  const [activeTab, setActiveTab] = React.useState<'rows' | 'headers' | 'metadata'>('rows');
-
-  React.useEffect(() => {
-    if (open) {
-      setDraftOverrides(JSON.parse(JSON.stringify(currentOverrides || {})));
-      setDraftColHeaders(JSON.parse(JSON.stringify(columnHeaderOverrides || {})));
-      setDraftMeta(JSON.parse(JSON.stringify(metadataOverrides || {})));
-    }
-  }, [open, currentOverrides, columnHeaderOverrides, metadataOverrides]);
-
-  const handleFieldChange = (headId: string, field: keyof BudgetHeadRowOverride, val: any) => {
-    setDraftOverrides(prev => {
-      const next = { ...(prev || {}) };
-      const current = { ...(next[headId] || {}) };
-      (current as any)[field] = val;
-      next[headId] = current;
-      return next;
-    });
-  };
-
-  const handleHistoricalYearChange = (headId: string, yearKey: string, val: any) => {
-    setDraftOverrides(prev => {
-      const next = { ...(prev || {}) };
-      const current = { ...(next[headId] || {}) };
-      const curYears = { ...(current.historicalYears || {}) };
-      if (val === undefined || val === '') {
-        delete curYears[yearKey];
-      } else {
-        curYears[yearKey] = Number(val);
-      }
-      current.historicalYears = curYears;
-      next[headId] = current;
-      return next;
-    });
-  };
-
-  const allHeads = React.useMemo(() => {
-    return (budget.heads || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [budget.heads]);
-
-  const filteredHeads = React.useMemo(() => {
-    if (!searchQuery.trim()) return allHeads;
-    const q = searchQuery.toLowerCase();
-    return allHeads.filter(h =>
-      h.punjabiName.toLowerCase().includes(q) ||
-      h.englishName.toLowerCase().includes(q) ||
-      String(h.sortOrder).includes(q) ||
-      h.category.toLowerCase().includes(q)
-    );
-  }, [allHeads, searchQuery]);
-
-  const activeCount =
-    Object.keys(draftOverrides).length +
-    Object.keys(draftColHeaders).filter(k => Boolean((draftColHeaders as any)[k])).length +
-    Object.keys(draftMeta).filter(k => Boolean((draftMeta as any)[k])).length;
-
-  const handleSave = () => {
-    onApplyOverrides(draftOverrides, draftColHeaders, draftMeta);
-    setOpen(false);
-  };
-
-  const handleClear = () => {
-    onResetOverrides();
-    setOpen(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-xl font-bold h-9 px-4 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 shadow-sm gap-2 text-xs"
-        >
-          <Edit3 className="h-3.5 w-3.5 text-amber-600" />
-          <span>Override All Details</span>
-          {activeCount > 0 && (
-            <Badge className="bg-amber-600 text-white text-[9px] h-4 px-1.5 ml-0.5 font-black">
-              {activeCount}
-            </Badge>
-          )}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-[96vw] lg:max-w-[1450px] max-h-[92vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900 bg-white dark:bg-slate-900 dark:text-slate-100">
-        <DialogHeader className="p-6 md:p-8 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 border-b shrink-0 flex flex-row items-center justify-between">
-          <div>
-            <DialogTitle className="text-xl md:text-2xl font-black flex items-center gap-3 text-amber-950 dark:text-amber-400">
-              <Edit3 className="h-6 w-6 text-amber-600" />
-              Approved Budget Override Control Hub (Every Column, Row &amp; Detail)
-            </DialogTitle>
-            <DialogDescription className="font-medium text-slate-600 dark:text-slate-400 mt-1 text-xs">
-              Override column header names, historical year actuals, quarterly allocations, approved totals, and institutional metadata.
-            </DialogDescription>
-          </div>
-          <Badge className="bg-amber-600 text-white text-xs font-black px-3 py-1">
-            {activeCount} Items Modified
-          </Badge>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          <Tabs defaultValue="rows" className="w-full">
-            <TabsList className="grid grid-cols-3 max-w-md h-10 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-4">
-              <TabsTrigger value="rows" className="rounded-lg text-xs font-bold gap-1.5">
-                <Layers className="h-3.5 w-3.5" />
-                Row Figures
-              </TabsTrigger>
-              <TabsTrigger value="headers" className="rounded-lg text-xs font-bold gap-1.5">
-                <Columns className="h-3.5 w-3.5" />
-                Column Headers
-              </TabsTrigger>
-              <TabsTrigger value="metadata" className="rounded-lg text-xs font-bold gap-1.5">
-                <Building2 className="h-3.5 w-3.5" />
-                Budget Details
-              </TabsTrigger>
-            </TabsList>
-
-            {/* TAB 1: ROW FIGURES */}
-            <TabsContent value="rows" className="space-y-4 m-0">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="relative w-full sm:w-80">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search budget head by name or S.No..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="pl-9 h-10 rounded-xl bg-muted/40 border-none font-bold text-xs"
-                  />
-                </div>
-                <div className="text-xs font-bold text-muted-foreground">
-                  Showing {filteredHeads.length} of {allHeads.length} budget heads. Leave blank to retain calculated value.
-                </div>
-              </div>
-
-              <div className="border rounded-2xl overflow-hidden shadow-sm max-h-[50vh] overflow-y-auto">
-                <Table>
-                  <TableHeader className="bg-slate-900 text-white sticky top-0 z-20">
-                    <TableRow className="border-none text-[9px] uppercase tracking-wider font-black">
-                      <TableHead className="text-white w-12 text-center">Sr</TableHead>
-                      <TableHead className="text-white min-w-[200px]">Head Name</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear1 || historicalHeaders[0]}</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear2 || historicalHeaders[1]}</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear3 || historicalHeaders[2]}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q1 || 'Q1'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q2 || 'Q2'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q3 || 'Q3'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q4 || 'Q4'}</TableHead>
-                      <TableHead className="text-white min-w-[110px] text-right bg-amber-900/60">{draftColHeaders.approved || 'Approved'}</TableHead>
-                      <TableHead className="text-white min-w-[110px] text-right">{draftColHeaders.demand || 'Demand'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="text-xs font-medium">
-                    {filteredHeads.map(h => {
-                      const ov = draftOverrides[h.headId] || {};
-                      const y1Orig = h.historicalYears[historicalHeaders[0]] || 0;
-                      const y2Orig = h.historicalYears[historicalHeaders[1]] || 0;
-                      const y3Orig = h.historicalYears[historicalHeaders[2]] || 0;
-
-                      return (
-                        <TableRow key={h.headId} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50 border-b">
-                          <TableCell className="font-bold text-center text-slate-500">
-                            <Input
-                              type="number"
-                              placeholder={String(h.sortOrder)}
-                              value={ov.sortOrder !== undefined ? ov.sortOrder : ''}
-                              onChange={e => handleFieldChange(h.headId, 'sortOrder', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-14 text-center text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell className="font-black text-slate-900 dark:text-slate-100 text-xs">
-                            <div className="font-bold">{h.punjabiName}</div>
-                            <div className="text-[10px] text-slate-500 font-normal">{h.englishName}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y1Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[0]] !== undefined ? ov.historicalYears[historicalHeaders[0]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[0], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y2Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[1]] !== undefined ? ov.historicalYears[historicalHeaders[1]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[1], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y3Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[2]] !== undefined ? ov.historicalYears[historicalHeaders[2]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[2], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q1 || 0)}
-                              value={ov.q1 !== undefined ? ov.q1 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q1', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q2 || 0)}
-                              value={ov.q2 !== undefined ? ov.q2 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q2', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q3 || 0)}
-                              value={ov.q3 !== undefined ? ov.q3 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q3', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q4 || 0)}
-                              value={ov.q4 !== undefined ? ov.q4 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q4', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.approvedAmount || 0)}
-                              value={ov.approvedAmount !== undefined ? ov.approvedAmount : ''}
-                              onChange={e => handleFieldChange(h.headId, 'approvedAmount', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-amber-50/60 dark:bg-slate-800 text-amber-900 dark:text-amber-400 border-amber-300"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.demandNextYear || h.proposedAmount || 0)}
-                              value={ov.demandNextYear !== undefined ? ov.demandNextYear : ''}
-                              onChange={e => handleFieldChange(h.headId, 'demandNextYear', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-
-            {/* TAB 2: COLUMN HEADER NAMES */}
-            <TabsContent value="headers" className="space-y-4 m-0">
-              <div className="p-4 bg-amber-50/60 dark:bg-slate-800/50 rounded-2xl border border-amber-200/60 dark:border-slate-700">
-                <p className="text-xs text-amber-950 dark:text-amber-300 font-medium">
-                  Customize the exact labels printed across each column header in the on-screen table, PDF exports, and Excel workbooks.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">S.No Column Header</Label>
-                  <Input
-                    placeholder="S.No / ਲੜੀ"
-                    value={draftColHeaders.sNo || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, sNo: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Account Head Column Header</Label>
-                  <Input
-                    placeholder="Account Head / ਨਾਮ ਖਾਤਾ"
-                    value={draftColHeaders.accountHead || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, accountHead: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 1 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[0]}
-                    value={draftColHeaders.previousYear1 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear1: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 2 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[1]}
-                    value={draftColHeaders.previousYear2 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear2: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 3 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[2]}
-                    value={draftColHeaders.previousYear3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q1 Header</Label>
-                  <Input
-                    placeholder="Q1 / ਤਿਮਾਹੀ ੧"
-                    value={draftColHeaders.q1 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q1: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q2 Header</Label>
-                  <Input
-                    placeholder="Q2 / ਤਿਮਾਹੀ ੨"
-                    value={draftColHeaders.q2 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q2: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q3 Header</Label>
-                  <Input
-                    placeholder="Q3 / ਤਿਮਾਹੀ ੩"
-                    value={draftColHeaders.q3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q1+Q2+Q3 (9 Months) Header</Label>
-                  <Input
-                    placeholder="Q1+Q2+Q3 / ੯ ਮਹੀਨੇ ਜੋੜ"
-                    value={draftColHeaders.q1q2q3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q1q2q3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q4 Header</Label>
-                  <Input
-                    placeholder="Q4 / ਤਿਮਾਹੀ ੪"
-                    value={draftColHeaders.q4 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q4: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Final Total Header</Label>
-                  <Input
-                    placeholder={`${budget.financialYear} Total / ਸਾਲਾਨਾ ਕੁੱਲ`}
-                    value={draftColHeaders.fyTotal || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, fyTotal: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Approved Budget Header</Label>
-                  <Input
-                    placeholder="Approved Budget / ਪ੍ਰਵਾਨਿਤ ਬਜਟ"
-                    value={draftColHeaders.approved || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, approved: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Demand Next Year Header</Label>
-                  <Input
-                    placeholder="Demand Next Year / ਅਗਲੇ ਸਾਲ ਮੰਗ"
-                    value={draftColHeaders.demand || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, demand: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-            </TabsContent>
-
-            {/* TAB 3: INSTITUTIONAL & BUDGET DETAILS */}
-            <TabsContent value="metadata" className="space-y-4 m-0">
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  Override top-level institutional identifiers printed on official headers, verification records, and reports.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Institution Name</Label>
-                  <Input
-                    placeholder={budget.institutionName || budget.budgetHead}
-                    value={draftMeta.institutionName || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, institutionName: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Budget Name</Label>
-                  <Input
-                    placeholder={budget.budgetName}
-                    value={draftMeta.budgetName || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, budgetName: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Budget Head</Label>
-                  <Input
-                    placeholder={budget.budgetHead}
-                    value={draftMeta.budgetHead || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, budgetHead: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Financial Year</Label>
-                  <Input
-                    placeholder={budget.financialYear}
-                    value={draftMeta.financialYear || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, financialYear: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Version</Label>
-                  <Input
-                    placeholder={String(budget.version)}
-                    value={draftMeta.version !== undefined ? String(draftMeta.version) : ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, version: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Official Status</Label>
-                  <Input
-                    placeholder={budget.status}
-                    value={draftMeta.status || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, status: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        <DialogFooter className="p-6 bg-muted/20 dark:bg-slate-800/40 border-t shrink-0 flex flex-row items-center justify-between">
-          <Button
-            variant="ghost"
-            className="rounded-xl font-black text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-            onClick={handleClear}
-          >
-            <Trash2 className="h-4 w-4 mr-1.5" /> Reset All Overrides
-          </Button>
-          <div className="flex gap-3">
-            <Button variant="outline" className="rounded-xl font-bold px-6" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button className="rounded-xl font-black px-8 shadow-xl bg-amber-600 hover:bg-amber-700 text-white" onClick={handleSave}>
-              <Check className="h-4 w-4 mr-1.5" /> Commit &amp; Apply Overrides
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
