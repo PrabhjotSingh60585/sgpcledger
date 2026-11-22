@@ -64,10 +64,7 @@ import {
 } from 'lucide-react';
 import { TallyAccountIdentityCentre } from '@/components/accounting/tally-account-identity-centre';
 import { getStoredTallyAccountMappings, TallyAccountMapping } from '@/lib/tally-account-identity-service';
-import { fetchServerTallyMappings } from '@/lib/tally-mapping-registry';
-import { fetchAllBudgets } from '@/lib/budget-storage';
-import type { BudgetDocument } from '@/types/budget-builder';
-import { buildApprovedBudgetLedgerProjection, type ExportLedgerNameMode } from '@/lib/accounting/ledger-name-projection';
+import type { ExportLedgerNameMode } from '@/lib/accounting/ledger-name-projection';
 import {
   detectAndAnalyzeTallyFile,
   parseTallyXml,
@@ -1075,8 +1072,14 @@ export default function TallyIntegrationPage() {
   const [exportLedgerNameMode, setExportLedgerNameMode] = useState<ExportLedgerNameMode>('original_tally');
   const [exportMappingStatus, setExportMappingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [exportMappingError, setExportMappingError] = useState('');
-  const [exportApprovedMappings, setExportApprovedMappings] = useState<TallyAccountMapping[]>([]);
-  const [exportApprovedBudgets, setExportApprovedBudgets] = useState<BudgetDocument[]>([]);
+  // The exporter consumes the same server-approved projection as all 15 workspaces.
+  // It does not treat a browser cache or an unapproved Budget as authoritative.
+  const [exportServerProjection, setExportServerProjection] = useState<{
+    approvedHeads: number;
+    mappedNames: number;
+    conflicts: string[];
+    aliases: Array<{ originalName: string; budgetName: string }>;
+  }>({ approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [] });
   const [exportStartDate, setExportStartDate] = useState(() => {
     const now = new Date();
     return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -1109,19 +1112,23 @@ export default function TallyIntegrationPage() {
         if (!exportBranchId || !currentUser) throw new Error('Select a branch and sign in before using approved Budget head names.');
         if (!exportDatesShareYear) throw new Error('Budget-head export requires dates within one financial year.');
         const token = await currentUser.getIdToken();
-        const [mappingResult, budgets] = await Promise.all([
-          fetchServerTallyMappings({ branchId: exportBranchId, token }),
-          fetchAllBudgets(exportBranchId),
-        ]);
-        if (!mappingResult.ok) throw new Error(mappingResult.error);
+        const params = new URLSearchParams({ branchId: exportBranchId, financialYear: exportFinancialYear });
+        const response = await fetch('/api/accounting/mapping-projection?' + params.toString(), {
+          headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Approved Budget mapping service unavailable.');
         if (cancelled) return;
-        setExportApprovedMappings(mappingResult.data);
-        setExportApprovedBudgets(budgets);
+        setExportServerProjection({
+          approvedHeads: Number(result.approvedHeads || 0),
+          mappedNames: Number(result.mappedNames || 0),
+          conflicts: Array.isArray(result.conflicts) ? result.conflicts : [],
+          aliases: Array.isArray(result.aliases) ? result.aliases : [],
+        });
         setExportMappingStatus('ready');
       } catch (error: any) {
         if (cancelled) return;
-        setExportApprovedMappings([]);
-        setExportApprovedBudgets([]);
+        setExportServerProjection({ approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [] });
         setExportMappingStatus('error');
         setExportMappingError(error?.message || 'Cannot verify approved mappings.');
       }
@@ -1130,12 +1137,17 @@ export default function TallyIntegrationPage() {
     return () => { cancelled = true; };
   }, [activeTab, exportLedgerNameMode, exportBranchId, exportDatesShareYear, exportFinancialYear, currentUser]);
 
-  const exportNameProjection = useMemo(() => buildApprovedBudgetLedgerProjection({
-    mappings: exportApprovedMappings,
-    budgets: exportApprovedBudgets,
-    branchId: exportBranchId,
-    financialYear: exportFinancialYear,
-  }), [exportApprovedMappings, exportApprovedBudgets, exportBranchId, exportFinancialYear]);
+  const exportNameProjection = useMemo(() => {
+    const byOriginal = new Map(exportServerProjection.aliases.map(
+      pair => [pair.originalName.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase(), pair.budgetName]
+    ));
+    return {
+      approvedHeads: exportServerProjection.approvedHeads,
+      mappedNames: exportServerProjection.mappedNames,
+      conflicts: exportServerProjection.conflicts,
+      resolve: (name: string) => byOriginal.get(String(name || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase()) || name,
+    };
+  }, [exportServerProjection]);
 
   const filteredExportJVs = useMemo(
     () => existingJVs.filter(jv => (!exportStartDate || jv.date >= exportStartDate) && (!exportEndDate || jv.date <= exportEndDate)),
