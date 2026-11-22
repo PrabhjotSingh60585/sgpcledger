@@ -114,7 +114,7 @@ import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-conne
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
-import { AccountingAutomationControlCentre } from '@/components/accounting/accounting-automation-control-centre';
+import { AccountingAutomationControlCentre, type AccountingAutomationTab } from '@/components/accounting/accounting-automation-control-centre';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -370,6 +370,10 @@ export function FinancialManagementCentre() {
   const [centreViewMode, setCentreViewMode] = useState<
     'overview' | 'chart_of_accounts' | 'day_book_cash' | 'tally_gateway' | 'operations' | 'reconciliation_brs' | 'journal_ledger' | 'reports_audit' | 'workspaces' | 'toolkit' | 'erp_connector' | 'exceptions' | 'mapping' | 'transactions' | 'event_log' | 'automation_control'
   >('workspaces');
+
+  // These six accounting automation screens are first-class tabs after Overview,
+  // not a nested shortcut section. Their content remains in the existing suite.
+  const [automationTab, setAutomationTab] = useState<AccountingAutomationTab>('automation');
 
   // Active Slide Workbench Sub-Tabs
   const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions'>('reconcile');
@@ -1582,6 +1586,21 @@ export function FinancialManagementCentre() {
                 },
                 isActive: centreViewMode === 'overview' || (centreViewMode === 'workspaces' && selectedSlideId === '01'),
               },
+              ...([
+                { id: 'automation', label: 'Automation Control', badge: 'Live Status', icon: Cpu },
+                { id: 'logs', label: 'Posting History & Logs', badge: 'Audit Trail', icon: History },
+                { id: 'period_analysis', label: 'Previous Period Analysis', badge: 'Compare', icon: GitCompare },
+                { id: 'rules', label: 'Rule & Mapping Register', badge: 'Rules', icon: SlidersHorizontal },
+                { id: 'exceptions', label: 'Exception & Reconciliation Desk', badge: 'Review', icon: AlertOctagon },
+                { id: 'period_closing', label: 'Period Closing & Replay', badge: 'Period Locks', icon: Lock },
+              ] as const).map((tab) => ({
+                ...tab,
+                action: () => {
+                  setAutomationTab(tab.id);
+                  setCentreViewMode('automation_control');
+                },
+                isActive: centreViewMode === 'automation_control' && automationTab === tab.id,
+              })),
               {
                 id: 'chart_of_accounts',
                 label: 'Chart of Accounts & Groups',
@@ -1682,39 +1701,6 @@ export function FinancialManagementCentre() {
             })}
           </div>
 
-          {/* Quick Sub-Views Shortcuts: Automation Centre, Exceptions & Event Log */}
-          <div className="flex items-center gap-1 shrink-0 border-l border-slate-200 pl-2">
-            <button
-              onClick={() => setCentreViewMode('automation_control')}
-              title="Accounting Automation Control Centre (6 Tabs)"
-              className={cn(
-                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5',
-                centreViewMode === 'automation_control' ? 'bg-indigo-700 text-white shadow-xs' : 'bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100 border border-indigo-200/60'
-              )}
-            >
-              <Cpu className="h-3.5 w-3.5 text-indigo-600" /> Automation (6 Tabs)
-            </button>
-            <button
-              onClick={() => setCentreViewMode('exceptions')}
-              title="Exception & Quarantine Desk"
-              className={cn(
-                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
-                centreViewMode === 'exceptions' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/70'
-              )}
-            >
-              <AlertOctagon className="h-3 w-3 text-rose-500" /> Exceptions
-            </button>
-            <button
-              onClick={() => setCentreViewMode('event_log')}
-              title="Audit Event Log"
-              className={cn(
-                'px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1',
-                centreViewMode === 'event_log' ? 'bg-purple-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/70'
-              )}
-            >
-              <Cpu className="h-3 w-3 text-purple-500" /> Event Log
-            </button>
-          </div>
         </div>
       </section>
 
@@ -2011,7 +1997,11 @@ export function FinancialManagementCentre() {
 
       {/* ── VIEW 8: ACCOUNTING AUTOMATION CONTROL CENTRE (6 TABS) ────── */}
       {centreViewMode === 'automation_control' && (
-        <AccountingAutomationControlCentre onBack={() => setCentreViewMode('workspaces')} />
+        <AccountingAutomationControlCentre
+          activeTab={automationTab}
+          onTabChange={setAutomationTab}
+          hideTabNavigation
+        />
       )}
 
       {/* ── VIEW 6: 15 WORKSPACES & MODULES (DEFAULT WORKBENCH) ──────────────── */}
