@@ -1162,10 +1162,10 @@ export default function TallyIntegrationPage() {
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
             <VOUCHER VCHTYPE="Journal" ACTION="Create">
                 <DATE>${tallyDate}</DATE>
-                <GUID>SGPC-JV-${jv.voucherNumber}-${index}</GUID>
-                <NARRATION>${jv.narration}</NARRATION>
+                <GUID>${escapeXml(`SGPC-JV-${jv.voucherNumber}-${index}`)}</GUID>
+                <NARRATION>${escapeXml(jv.narration)}</NARRATION>
                 <VOUCHERTYPENAME>Journal</VOUCHERTYPENAME>
-                <VOUCHERNUMBER>${jv.voucherNumber}</VOUCHERNUMBER>
+                <VOUCHERNUMBER>${escapeXml(jv.voucherNumber)}</VOUCHERNUMBER>
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
                 ${ledgerEntries}
@@ -1175,8 +1175,8 @@ export default function TallyIntegrationPage() {
 
     const dayBookXmlList = filteredExportDayBook.map((dbEntry, index) => {
       const tallyDate = dbEntry.date.replace(/-/g, '');
-      const isReceipt = dbEntry.type === 'Receipt';
-      const vchType = isReceipt ? 'Receipt' : 'Payment';
+      const vchType = dbEntry.voucherType || dbEntry.type || 'Payment';
+      const isReceipt = vchType === 'Receipt';
       const amount = dbEntry.amount;
       // For Tally-origin entries, debit/credit account fields retain the
       // imported source ledger names. Do not use a hard-coded bank ledger.
@@ -1189,10 +1189,10 @@ export default function TallyIntegrationPage() {
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
             <VOUCHER VCHTYPE="${vchType}" ACTION="Create">
                 <DATE>${tallyDate}</DATE>
-                <GUID>SGPC-DB-${dbEntry.id}-${index}</GUID>
-                <NARRATION>${dbEntry.particulars}</NARRATION>
+                <GUID>${escapeXml(`SGPC-DB-${dbEntry.id}-${index}`)}</GUID>
+                <NARRATION>${escapeXml(dbEntry.particulars)}</NARRATION>
                 <VOUCHERTYPENAME>${vchType}</VOUCHERTYPENAME>
-                <VOUCHERNUMBER>${dbEntry.voucherNo || dbEntry.voucherNumber}</VOUCHERNUMBER>
+                <VOUCHERNUMBER>${escapeXml(dbEntry.voucherNo || dbEntry.voucherNumber)}</VOUCHERNUMBER>
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
                 <ALLLEDGERENTRIES.LIST>
