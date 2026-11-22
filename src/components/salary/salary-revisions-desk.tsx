@@ -196,6 +196,13 @@ export function SalaryRevisionsDesk({ currentUserProfile }: SalaryRevisionsDeskP
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
+                {revisions.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-8 px-4 text-center text-slate-500">
+                      No salary revisions recorded. Genuine revisions will appear here when saved.
+                    </td>
+                  </tr>
+                )}
                 {revisions.map(rev => (
                   <tr key={rev.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-bold text-slate-900">
