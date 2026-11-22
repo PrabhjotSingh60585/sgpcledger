@@ -71,7 +71,7 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
 
   useEffect(() => {
     fetchPeriodAnalysis();
-  }, [basePeriod, compPeriod, branchId]);
+  }, [basePeriod, compPeriod, branchId, authorizedFetch]);
 
   const handleCompareTransactions = async () => {
     if (!eventIdA.trim() || !eventIdB.trim()) {

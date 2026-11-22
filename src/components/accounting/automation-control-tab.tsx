@@ -80,7 +80,7 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
 
   useEffect(() => {
     fetchStatus();
-  }, [branchId]);
+  }, [branchId, authorizedFetch]);
 
   const handleToggleModule = async (moduleId: string, currentStatus: string) => {
     const nextStatus = currentStatus === 'enabled' ? 'disabled' : 'enabled';

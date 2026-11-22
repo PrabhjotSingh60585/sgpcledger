@@ -74,7 +74,7 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
 
   useEffect(() => {
     fetchRules();
-  }, [branchId, filterModule, filterStatus]);
+  }, [branchId, filterModule, filterStatus, authorizedFetch]);
 
   const handleCreateRuleDraft = async () => {
     if (!newRuleCode.trim() || !newRuleName.trim()) {

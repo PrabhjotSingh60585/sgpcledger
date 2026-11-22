@@ -77,7 +77,7 @@ export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps
 
   useEffect(() => {
     fetchPeriodStatus();
-  }, [selectedPeriod, branchId]);
+  }, [selectedPeriod, branchId, authorizedFetch]);
 
   const handleToggleLock = async () => {
     if (!lockReason || lockReason.trim().length < 5) {
