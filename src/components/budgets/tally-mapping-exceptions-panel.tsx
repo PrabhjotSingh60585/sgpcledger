@@ -46,11 +46,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
+import { buildTallyMappingId, fetchServerTallyMappings, saveServerTallyMappings } from '@/lib/tally-mapping-registry';
+import type { TallyAccountMapping } from '@/lib/tally-account-identity-service';
 import {
   BudgetHeadMapping,
   UnmatchedTransaction,
-  getBudgetHeadMappings,
-  saveBudgetHeadMapping,
   getUnmatchedTallyTransactions,
   EVENT_MAPPINGS_UPDATED,
 } from '@/lib/tally-budget-control-service';
@@ -74,6 +75,10 @@ export function TallyMappingExceptionsPanel({
   onMappingsChanged,
 }: TallyMappingExceptionsPanelProps) {
   const { toast } = useToast();
+  const { currentUser } = useData();
+  const requestedBranch = branchId || budget.branchId || '';
+  const [serverLoading, setServerLoading] = React.useState(false);
+  const [serverError, setServerError] = React.useState('');
 
   const [mappings, setMappings] = React.useState<BudgetHeadMapping[]>([]);
   const [unmatched, setUnmatched] = React.useState<UnmatchedTransaction[]>([]);
@@ -86,17 +91,59 @@ export function TallyMappingExceptionsPanel({
   const [mappingDialogOpen, setMappingDialogOpen] = React.useState(false);
   const budgetIsApproved = ['APPROVED', 'REGISTERED', 'ACTIVE'].includes(budget.status);
 
-  const loadData = React.useCallback(() => {
-    const m = getBudgetHeadMappings(branchId);
-    setMappings(m);
-    const un = getUnmatchedTallyTransactions(branchId, m);
-    setUnmatched(un);
-  }, [branchId]);
+  const loadData = React.useCallback(async () => {
+    const canonical: BudgetHeadMapping[] = budget.heads.map(head => ({
+      budgetHeadId: head.headId, headCode: head.headCode,
+      coaName: head.englishName, punjabiName: head.punjabiName,
+      tallyLedgerNames: [head.englishName], category: head.category, lastUpdated: '',
+    }));
+    if (!requestedBranch || !currentUser || !budgetIsApproved) {
+      setMappings(canonical);
+      setUnmatched(getUnmatchedTallyTransactions(requestedBranch, canonical));
+      return;
+    }
+    setServerLoading(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const result = await fetchServerTallyMappings({ branchId: requestedBranch, token });
+      if (!result.ok) throw new Error(result.error);
+      const approvedMappings = result.data.filter(row =>
+        row.status === 'approved' && row.branchId === requestedBranch &&
+        (!row.financialYear || row.financialYear === 'ALL' ||
+          String(row.financialYear).slice(0, 4) === budget.financialYear.slice(0, 4))
+      );
+      const mapped = canonical.map(head => {
+        const linked = approvedMappings.filter(row =>
+          row.erpBudgetHeadId === head.budgetHeadId ||
+          ((row.erpTargetType || 'account') === 'budget_head' &&
+            row.erpTargetId === head.budgetHeadId)
+        );
+        return {
+          ...head,
+          tallyLedgerNames: Array.from(new Set([
+            head.coaName,
+            ...linked.flatMap(row => [row.tallyLedgerName, ...(row.tallyAliases || [])]),
+          ].filter(Boolean))),
+          lastUpdated: linked[0]?.approvedAt || '',
+        };
+      });
+      setMappings(mapped);
+      setUnmatched(getUnmatchedTallyTransactions(requestedBranch, mapped));
+      setServerError('');
+    } catch (error: any) {
+      // Fail closed: pending/local aliases must never be treated as approved.
+      setMappings(canonical);
+      setUnmatched(getUnmatchedTallyTransactions(requestedBranch, canonical));
+      setServerError(error.message || 'Could not check approved mappings.');
+    } finally {
+      setServerLoading(false);
+    }
+  }, [budget.heads, budget.financialYear, budgetIsApproved, requestedBranch, currentUser]);
 
   React.useEffect(() => {
-    loadData();
+    void loadData();
 
-    const handleUpdate = () => loadData();
+    const handleUpdate = () => { void loadData(); };
     window.addEventListener(EVENT_MAPPINGS_UPDATED, handleUpdate);
     return () => {
       window.removeEventListener(EVENT_MAPPINGS_UPDATED, handleUpdate);
@@ -125,61 +172,68 @@ export function TallyMappingExceptionsPanel({
     }
   };
 
+  const submitForApproval = async (headId: string, originals: string[]) => {
+    const foundHead = budget.heads.find(h => h.headId === headId);
+    if (!budgetIsApproved || !foundHead || !requestedBranch || !currentUser || !originals.length) {
+      toast({ variant: 'destructive', title: 'Approved Budget and branch required',
+        description: 'Select an approved Budget, its branch, and an original Tally ledger.' });
+      return false;
+    }
+    const now = new Date().toISOString();
+    const unique = Array.from(new Set(originals.map(name => name.trim()).filter(Boolean)));
+    const mappedRow: TallyAccountMapping = {
+      id: buildTallyMappingId('budget_head', headId),
+      branchId: requestedBranch,
+      financialYear: budget.financialYear,
+      tallyLedgerName: unique[0],
+      tallyAliases: unique.slice(1),
+      erpTargetType: 'budget_head',
+      erpTargetId: headId,
+      erpTargetName: foundHead.englishName,
+      erpTargetCode: foundHead.headCode,
+      erpAccountId: headId,
+      erpAccountName: foundHead.englishName,
+      erpAccountCode: foundHead.headCode,
+      erpBudgetHeadId: headId,
+      erpBudgetHeadName: foundHead.englishName,
+      confidence: 1,
+      matchType: 'manual',
+      status: 'pending_review',
+      createdAt: now,
+      updatedAt: now,
+    };
+    setServerLoading(true);
+    try {
+      const token = await currentUser.getIdToken();
+      const result = await saveServerTallyMappings([mappedRow], {
+        branchId: requestedBranch, financialYear: budget.financialYear, token,
+      });
+      if (!result.ok) throw new Error(result.error);
+      toast({ title: 'Mapping submitted for Auditor approval',
+        description: `"${unique.join(', ')}" → "${foundHead.englishName}" is pending. Original vouchers and Budget actuals remain unchanged until approval.` });
+      setMappingDialogOpen(false);
+      void loadData();
+      onMappingsChanged?.();
+      return true;
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Mapping submission failed',
+        description: error.message || 'Could not reach the central mapping registry.' });
+      return false;
+    } finally {
+      setServerLoading(false);
+    }
+  };
+
   const handleSaveMapping = (e: React.FormEvent) => {
     e.preventDefault();
-    const foundHead = budget.heads.find(h => h.headId === editHeadId);
-    const originals = editTallyLedgerInput.split(',').map(name => name.trim()).filter(Boolean);
-    if (!budgetIsApproved || !foundHead || !originals.length) {
-      toast({
-        variant: 'destructive',
-        title: 'Approved Budget Mapping Required',
-        description: 'Choose a head from an approved budget and enter the original Tally ledger name.',
-      });
-      return;
-    }
-
-    try {
-      saveBudgetHeadMapping(
-        editHeadId, originals, foundHead.englishName, foundHead.category,
-        foundHead.headCode, foundHead.punjabiName, branchId
-      );
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Mapping Conflict', description: error.message });
-      return;
-    }
-
-    toast({
-      title: 'Ledger Alias Saved',
-      description: `Original Tally name(s) remain unchanged; budget reports group them under "${foundHead.englishName}".`,
-    });
-
-    setMappingDialogOpen(false);
-    loadData();
-    onMappingsChanged?.();
+    void submitForApproval(editHeadId, editTallyLedgerInput.split(','));
   };
 
   const handleQuickMapException = (txn: UnmatchedTransaction, headId: string) => {
-    const foundHead = budget.heads.find(h => h.headId === headId);
-    if (!foundHead || !budgetIsApproved) return;
-    const existing = mappings.find(m => m.budgetHeadId === headId);
-    const originalNames = Array.from(new Set([
-      ...(existing?.tallyLedgerNames || []), txn.tallyLedgerName
-    ]));
-    try {
-      saveBudgetHeadMapping(
-        headId, originalNames, foundHead.englishName,
-        foundHead.category, foundHead.headCode, foundHead.punjabiName, branchId
-      );
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Mapping Conflict', description: error.message });
-      return;
-    }
-    toast({
-      title: 'Legacy Ledger Linked',
-      description: `"${txn.tallyLedgerName}" now reports under "${foundHead.englishName}" without changing the original voucher.`,
-    });
-    loadData();
-    onMappingsChanged?.();
+    const existing = mappings.find(row => row.budgetHeadId === headId);
+    void submitForApproval(headId, [
+      ...(existing?.tallyLedgerNames || []), txn.tallyLedgerName,
+    ]);
   };
 
   const filteredMappings = React.useMemo(() => {
@@ -211,7 +265,7 @@ export function TallyMappingExceptionsPanel({
             SGPC Chart of Accounts & Tally Ledger Mapping
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Preserve each original Tally ledger name and map it explicitly to the approved Budget head. Only exact, unambiguous aliases are accepted; no Tally renaming is required.
+            Original Tally names are submitted to the central Auditor review queue. Only approved links change official Budget actuals; no source voucher is rewritten.
           </p>
         </div>
 
@@ -225,6 +279,10 @@ export function TallyMappingExceptionsPanel({
         </Button>
       </div>
 
+      {serverError && <div role="alert" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
+        {serverError} Pending and local mappings are excluded from verified utilisation.
+      </div>}
+      {serverLoading && <p className="text-xs text-indigo-700 font-semibold">Synchronizing the central mapping registry…</p>}
       {/* 2. UNMATCHED TRANSACTIONS / EXCEPTIONS CARD */}
       {unmatched.length > 0 && (
         <Card className="rounded-2xl border border-amber-200 bg-amber-50/60 dark:bg-amber-950/30">
@@ -241,7 +299,7 @@ export function TallyMappingExceptionsPanel({
               </Badge>
             </div>
             <CardDescription className="text-xs text-amber-800 dark:text-amber-300">
-              Select the approved head that owns each original Tally ledger. Saving an explicit alias updates budget reporting without editing the source transaction.
+              Select the approved head that owns each original Tally ledger. The link remains pending until the Auditor approves it.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-2">
@@ -339,7 +397,7 @@ export function TallyMappingExceptionsPanel({
                     </TableCell>
                     <TableCell className="text-center font-bold">
                       <Badge variant="outline" className="text-[10px]">
-                        Explicit link
+                        Approved only
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -404,7 +462,7 @@ export function TallyMappingExceptionsPanel({
                 required
               />
               <p className="text-[10px] text-muted-foreground pl-1">
-                Separate multiple original names with commas. This changes reporting labels only; central posting mappings still require Accounting Integration approval.
+                Separate original ledger names with commas. The request is saved centrally as pending; it will not change approved reports until Auditor approval.
               </p>
             </div>
 
@@ -414,7 +472,7 @@ export function TallyMappingExceptionsPanel({
               </Button>
               <Button
                 type="submit"
-                disabled={!budgetIsApproved}
+                disabled={!budgetIsApproved || serverLoading}
                 className="rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white shadow-md"
               >
                 Save Mapping
