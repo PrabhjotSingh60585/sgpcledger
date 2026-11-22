@@ -1,0 +1,313 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertTriangle, CalendarDays, CheckCircle2, FileCheck2, Landmark, PlusCircle, RefreshCw, Upload, Wallet } from 'lucide-react';
+
+type CashHandover = {
+  id: string; branchId: string; cashDate: string; handoverDate: string;
+  employeeId: string; employeeName: string; amount: number;
+  deposited: number; pending: number; dueDate: string; penalty: number;
+  state: 'DEPOSITED' | 'OVERDUE' | 'IN_CUSTODY'; overdue: boolean;
+  waiver?: { approvedAt: string; reason: string; approvedBy: string };
+};
+type BankDeposit = {
+  id: string; branchId: string; amount: number; bankAccountName: string;
+  bankStatementTxId?: string; status: string;
+};
+type OcrResult = {
+  evidenceId: string;
+  extracted: {
+    principalApprovalDetected: boolean; extractedText: string; principalName: string;
+    documentDate: string; amount: number | null; notes: string;
+  };
+};
+
+const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+const indiaDate = () => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata',
+  }).formatToParts(new Date());
+  const item = (key: string) => parts.find(p => p.type === key)?.value || '';
+  return item('year') + '-' + item('month') + '-' + item('day');
+};
+
+export function CashInHandDesk() {
+  const { employees, currentBranchId, currentUserProfile, studentReceipts } = useData();
+  const { toast } = useToast();
+  const branchId = currentBranchId || currentUserProfile?.branchId || '';
+  const [records, setRecords] = React.useState<CashHandover[]>([]);
+  const [deposits, setDeposits] = React.useState<BankDeposit[]>([]);
+  const [holidays, setHolidays] = React.useState<string[]>([]);
+  const [staffId, setStaffId] = React.useState('');
+  const [cashDate, setCashDate] = React.useState(indiaDate);
+  const [amount, setAmount] = React.useState('');
+  const [remarks, setRemarks] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const [selected, setSelected] = React.useState('');
+  const [depositId, setDepositId] = React.useState('');
+  const [depositAmount, setDepositAmount] = React.useState('');
+  const [document, setDocument] = React.useState<File | null>(null);
+  const [ocr, setOcr] = React.useState<OcrResult | null>(null);
+  const [waiverReason, setWaiverReason] = React.useState('');
+  const [holidayYear, setHolidayYear] = React.useState(String(new Date().getFullYear()));
+  const [holidayDates, setHolidayDates] = React.useState('');
+  const staff = React.useMemo(() => (employees || []).filter(e =>
+    e.status === 'Active' && e.branchId === branchId
+  ), [employees, branchId]);
+  const chosen = records.find(r => r.id === selected);
+
+  const load = React.useCallback(async () => {
+    if (!branchId) return;
+    setLoading(true);
+    try {
+      const [handoversRes, depositsRes] = await Promise.all([
+        fetch('/api/fees/cash-in-hand?branchId=' + encodeURIComponent(branchId), { cache: 'no-store' }),
+        fetch('/api/accounting/cash-bank-deposits?branchId=' + encodeURIComponent(branchId), { cache: 'no-store' }),
+      ]);
+      const handovers = await handoversRes.json();
+      const bank = await depositsRes.json();
+      if (!handoversRes.ok || !handovers.success) throw new Error(handovers.error || 'Cash custody records unavailable.');
+      setRecords(Array.isArray(handovers.records) ? handovers.records : []);
+      setHolidays(Array.isArray(handovers.bankHolidays) ? handovers.bankHolidays : []);
+      if (bank.success) setDeposits(Array.isArray(bank.deposits) ? bank.deposits : []);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Cash desk unavailable', description: error.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [branchId, toast]);
+
+  React.useEffect(() => { void load(); }, [load]);
+
+  const post = async (body: any) => {
+    const result = await fetch('/api/fees/cash-in-hand', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, branchId }),
+    });
+    const json = await result.json();
+    if (!result.ok || !json.success) throw new Error(json.error || 'Unable to save record.');
+    return json;
+  };
+
+  const cashForDate = React.useMemo(() => (studentReceipts || [])
+    .filter(r => r.branchId === branchId && r.status !== 'Cancelled')
+    .filter(r => String(r.receiptDate || r.transactionDate || r.receivedOn || '').slice(0, 10) === cashDate)
+    .filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash')
+    .reduce((total, r) => total + Number(r.amountPaid || r.amount || 0), 0),
+  [studentReceipts, branchId, cashDate]);
+  const alreadyAssigned = records.filter(r => r.cashDate === cashDate)
+    .reduce((total, r) => total + Number(r.amount || 0), 0);
+  const availableCash = Math.max(0, cashForDate - alreadyAssigned);
+  const cashInHand = records.reduce((sum, r) => sum + r.pending, 0);
+  const overdueCash = records.filter(r => r.overdue).reduce((sum, r) => sum + r.pending, 0);
+  const totalFine = records.reduce((sum, r) => sum + r.penalty, 0);
+  const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
+
+  const create = async () => {
+    if (!staffId || !amount || Number(amount) <= 0) {
+      toast({ variant: 'destructive', title: 'Handover details required' }); return;
+    }
+    if (Number(amount) > availableCash + 0.001) {
+      toast({ variant: 'destructive', title: 'Exceeds unassigned collection cash',
+        description: 'Only the available cash from selected-day fee receipts can be assigned. Verify the day counter.' }); return;
+    }
+    setSaving(true);
+    try {
+      await post({ action: 'create_handover', employeeId: staffId, amount: Number(amount), cashDate, remarks });
+      setAmount(''); setRemarks(''); setStaffId('');
+      toast({ title: 'Cash handover recorded', description: 'Staff custody and deposit deadline are now tracked.' });
+      await load();
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Handover failed', description: e.message }); }
+    finally { setSaving(false); }
+  };
+
+  const linkDeposit = async () => {
+    if (!chosen || !depositId) return;
+    setSaving(true);
+    try {
+      await post({ action: 'link_bank_deposit', handoverId: chosen.id, depositId, amount: Number(depositAmount) });
+      toast({ title: 'Verified bank deposit linked' });
+      setDepositId(''); setDepositAmount('');
+      await load();
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Deposit linking failed', description: e.message }); }
+    finally { setSaving(false); }
+  };
+
+  const analyzeLetter = async () => {
+    if (!chosen || !document) return;
+    setSaving(true);
+    try {
+      const data = new FormData();
+      data.append('handoverId', chosen.id);
+      data.append('image', document);
+      const response = await fetch('/api/fees/cash-in-hand/ocr', { method: 'POST', body: data });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'OCR failed.');
+      setOcr(result);
+      toast({ title: 'Letter scanned', description: 'Principal or Auditor review is still required.' });
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Document scan failed', description: e.message }); }
+    finally { setSaving(false); }
+  };
+
+  const approveWaiver = async () => {
+    if (!chosen || !ocr || !waiverReason.trim()) return;
+    setSaving(true);
+    try {
+      await post({ action: 'approve_waiver', handoverId: chosen.id, ocrId: ocr.evidenceId, reason: waiverReason });
+      toast({ title: 'Written approval recorded', description: 'The fine has been waived with single-use evidence and audit history.' });
+      setOcr(null); setDocument(null); setWaiverReason('');
+      await load();
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Approval failed', description: e.message }); }
+    finally { setSaving(false); }
+  };
+
+  const saveHolidays = async () => {
+    setSaving(true);
+    try {
+      const parsed = holidayDates.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
+      // Replacing the year's dates is intentional; show existing dates in the editable field.
+      await post({ action: 'set_bank_holidays', year: Number(holidayYear), dates: parsed });
+      toast({ title: 'Bank holiday calendar updated' });
+      await load();
+    } catch (e: any) { toast({ variant: 'destructive', title: 'Calendar update failed', description: e.message }); }
+    finally { setSaving(false); }
+  };
+
+  const chooseRecord = (id: string) => {
+    setSelected(id); setDepositId(''); setDepositAmount(''); setDocument(null); setOcr(null); setWaiverReason('');
+  };
+
+  React.useEffect(() => {
+    setHolidayDates(holidays.filter(d => d.startsWith(holidayYear)).sort().join(', '));
+  }, [holidays, holidayYear]);
+
+  const validDeposits = deposits.filter(d => d.status === 'TRANSFER_POSTED' && !!d.bankStatementTxId);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-xl font-black text-slate-900">Cash in Hand Desk</h3>
+          <p className="text-xs text-slate-500">Staff-wise cash custody, two banking-day deadline, bank-confirmed deposit and written exemptions.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+          <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { title: 'Cash in Hand', value: money(cashInHand), icon: Wallet },
+          { title: 'Staff Custodians', value: String(activeStaff), icon: FileCheck2 },
+          { title: 'Overdue Cash', value: money(overdueCash), icon: AlertTriangle },
+          { title: 'Penalty Assessed', value: money(totalFine), icon: CalendarDays },
+        ].map(card => (
+          <Card key={card.title} className="rounded-2xl border-slate-200 bg-white shadow-sm">
+            <CardContent className="p-4 space-y-2">
+              <card.icon className="h-4 w-4 text-orange-600" />
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{card.title}</p>
+              <p className="text-xl font-black font-mono text-slate-900">{card.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <Card className="rounded-2xl border-slate-200">
+        <CardHeader>
+          <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
+          <CardDescription>Record only undeposited cash from fee counter receipts. This does not create duplicate fee income or change posted journal entries.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div className="space-y-1"><Label>Collection date</Label><Input type="date" value={cashDate} max={indiaDate()} onChange={e => setCashDate(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Receiving staff member</Label>
+            <Select value={staffId} onValueChange={setStaffId}><SelectTrigger><SelectValue placeholder="Select active staff" /></SelectTrigger>
+              <SelectContent>{staff.map(e => <SelectItem value={e.id} key={e.id}>{e.name} · {e.designation}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label>Cash amount (₹)</Label><Input type="number" min="1" step=".01" value={amount} onChange={e => setAmount(e.target.value)} /></div>
+          <Button onClick={() => void create()} disabled={saving || !branchId}><PlusCircle className="h-4 w-4 mr-2" /> Record Handover</Button>
+          <div className="md:col-span-4 space-y-1"><Label>Handover remarks</Label><Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Why cash could not be deposited today" /></div>
+          <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-slate-200 overflow-hidden">
+        <CardHeader><CardTitle className="text-base font-black">Cash Handover Register</CardTitle>
+          <CardDescription>Select a handover to link a verified bank deposit or upload written Principal approval.</CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>Staff</TableHead><TableHead>Collection / Handover</TableHead><TableHead>Due date</TableHead>
+              <TableHead>Handover</TableHead><TableHead>Pending</TableHead><TableHead>Fine</TableHead><TableHead>Status</TableHead><TableHead></TableHead>
+            </TableRow></TableHeader>
+            <TableBody>{records.length === 0 ? <TableRow><TableCell colSpan={8} className="text-center text-slate-500 py-8">No cash handovers recorded.</TableCell></TableRow>
+              : records.map(record => <TableRow key={record.id} className={selected === record.id ? 'bg-orange-50/50' : ''}>
+                <TableCell className="font-bold text-xs">{record.employeeName}</TableCell>
+                <TableCell className="text-xs">{record.cashDate} / {record.handoverDate}</TableCell>
+                <TableCell className="text-xs">{record.dueDate}</TableCell>
+                <TableCell className="font-mono text-xs">{money(record.amount)}</TableCell>
+                <TableCell className="font-mono text-xs">{money(record.pending)}</TableCell>
+                <TableCell className="font-mono text-xs">{record.waiver?.approvedAt ? <span className="text-emerald-700">Waived</span> : money(record.penalty)}</TableCell>
+                <TableCell><Badge variant={record.overdue ? 'destructive' : 'secondary'}>{record.state.replace('_', ' ')}</Badge></TableCell>
+                <TableCell><Button variant="outline" size="sm" onClick={() => chooseRecord(record.id)}>Manage</Button></TableCell>
+              </TableRow>)}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {chosen && <Card className="rounded-2xl border-orange-200 bg-orange-50/20">
+        <CardHeader><CardTitle className="text-base font-black">Manage handover · {chosen.employeeName}</CardTitle>
+          <CardDescription>Unsettled: {money(chosen.pending)} · Deadline: {chosen.dueDate} · Reference: {chosen.id}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl border bg-white space-y-3">
+            <h4 className="font-black text-sm flex items-center gap-2"><Landmark className="h-4 w-4" /> Link a bank-confirmed cash deposit</h4>
+            <p className="text-xs text-slate-500">Only deposits matched with a bank statement transaction and posted to the Cash-to-Bank Contra journal are accepted.</p>
+            <Select value={depositId} onValueChange={v => { setDepositId(v); const d = validDeposits.find(x => x.id === v); setDepositAmount(String(Math.min(chosen.pending, Number(d?.amount || 0)))); }}>
+              <SelectTrigger><SelectValue placeholder="Choose verified deposit" /></SelectTrigger>
+              <SelectContent>{validDeposits.map(d => <SelectItem key={d.id} value={d.id}>{money(d.amount)} · {d.bankAccountName} · {d.id.slice(-8)}</SelectItem>)}</SelectContent>
+            </Select>
+            <Input type="number" min=".01" step=".01" placeholder="Amount allocated" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} />
+            <Button onClick={() => void linkDeposit()} disabled={saving || !depositId || Number(depositAmount) <= 0 || chosen.pending <= 0}>Confirm bank deposit allocation</Button>
+          </div>
+          <div className="p-4 rounded-xl border bg-white space-y-3">
+            <h4 className="font-black text-sm flex items-center gap-2"><FileCheck2 className="h-4 w-4" /> Principal written approval / fine waiver</h4>
+            {chosen.waiver?.approvedAt ? <p className="text-emerald-700 font-bold text-sm"><CheckCircle2 className="inline-block h-4 w-4 mr-1" /> Waived: {chosen.waiver.reason}</p> : <>
+              <p className="text-xs text-slate-500">Upload signed letter as an image. OCR proposes the reading; an authorized Principal or Auditor must confirm. No automatic signature authentication.</p>
+              <Input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { setDocument(e.target.files?.[0] || null); setOcr(null); }} />
+              <Button variant="outline" onClick={() => void analyzeLetter()} disabled={saving || !document}><Upload className="h-4 w-4 mr-2" /> Read signed letter (OCR)</Button>
+              {ocr && <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-2">
+                <Badge variant={ocr.extracted.principalApprovalDetected ? 'secondary' : 'destructive'}>{ocr.extracted.principalApprovalDetected ? 'Written approval detected' : 'Approval not detected'}</Badge>
+                <p className="whitespace-pre-wrap">{ocr.extracted.extractedText || ocr.extracted.notes}</p>
+                <Label>Recorded waiver reason</Label><Input value={waiverReason} onChange={e => setWaiverReason(e.target.value)} placeholder="Principal's written reason" />
+                <Button onClick={() => void approveWaiver()} disabled={saving || !ocr.extracted.principalApprovalDetected || !waiverReason.trim()}>Approve documented waiver</Button>
+              </div>}
+            </>}
+          </div>
+        </CardContent>
+      </Card>}
+
+      <Card className="rounded-2xl border-slate-200">
+        <CardHeader><CardTitle className="text-base font-black flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Branch Bank Holiday Calendar</CardTitle>
+          <CardDescription>Two bank-working days are allowed. Sundays, second/fourth Saturdays and saved branch banking holidays do not count. Principal/Auditor only may modify dates.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1"><Label>Year</Label><Input className="w-28" type="number" min="2020" max="2100" value={holidayYear} onChange={e => setHolidayYear(e.target.value)} /></div>
+          <div className="flex-1 min-w-[220px] space-y-1"><Label>Bank closure dates (YYYY-MM-DD, comma-separated)</Label><Input value={holidayDates} onChange={e => setHolidayDates(e.target.value)} placeholder="2026-12-25, 2026-12-26" /></div>
+          <Button variant="outline" disabled={saving} onClick={() => void saveHolidays()}>Save Bank Holidays</Button>
+        </CardContent>
+      </Card>
+      <p className="text-xs text-slate-500">Penalty policy: ₹10 per ₹1,000 of late cash, assessed once after two bank-working days. It is a staff custody compliance amount, not a student fee charge or an automatic salary deduction.</p>
+    </div>
+  );
+}
