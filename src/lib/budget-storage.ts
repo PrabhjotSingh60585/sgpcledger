@@ -20,7 +20,9 @@ import {
   InstructionRegistryEntry,
   BudgetStatus,
   BudgetType,
-  BudgetRowOverrides
+  BudgetRowOverrides,
+  BudgetColumnHeaderOverrides,
+  BudgetMetadataOverrides
 } from '@/types/budget-builder';
 import type { PdfSettings } from '@/lib/types';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
@@ -603,14 +605,32 @@ export type BudgetReportLanguageMode = 'pa' | 'bilingual' | 'en';
 
 export function exportBudgetToExcelFile(
   rawBudget: BudgetDocument,
-  options: { langMode?: BudgetReportLanguageMode; overrides?: BudgetRowOverrides } = {}
+  options: {
+    langMode?: BudgetReportLanguageMode;
+    overrides?: BudgetRowOverrides;
+    columnHeaderOverrides?: BudgetColumnHeaderOverrides;
+    metadataOverrides?: BudgetMetadataOverrides;
+  } = {}
 ): Uint8Array {
   const budget = normalizeBudgetDocument(rawBudget);
   const langMode = options.langMode || 'bilingual';
   const wb = XLSX.utils.book_new();
 
-  const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
-    ? budget.historicalYearHeaders
+  const colOverrides = options.columnHeaderOverrides || {};
+  const metaOverrides = options.metadataOverrides || {};
+
+  const effectiveBudget = {
+    ...budget,
+    institutionName: metaOverrides.institutionName || budget.institutionName,
+    budgetName: metaOverrides.budgetName || budget.budgetName,
+    budgetHead: metaOverrides.budgetHead || budget.budgetHead,
+    financialYear: metaOverrides.financialYear || budget.financialYear,
+    version: metaOverrides.version !== undefined ? metaOverrides.version : budget.version,
+    status: (metaOverrides.status as any) || budget.status,
+  };
+
+  const historicalHeaders = effectiveBudget.historicalYearHeaders && effectiveBudget.historicalYearHeaders.length === 3
+    ? effectiveBudget.historicalYearHeaders
     : ['2022-23', '2023-24', '2024-25'];
 
   const rows: any[][] = [];
@@ -618,33 +638,33 @@ export function exportBudgetToExcelFile(
     langMode === 'pa' ? pa : langMode === 'en' ? en : `${pa} / ${en}`;
   const headName = (head: BudgetHeadRow) =>
     langMode === 'pa' ? head.punjabiName : langMode === 'en' ? head.englishName : `${head.punjabiName} (${head.englishName})`;
-  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[budget.status] || '');
+  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[effectiveBudget.status] || '');
   const statusLabel = langMode === 'pa'
     ? punjabiStatus
     : langMode === 'en'
-      ? budget.status
-      : `${punjabiStatus} / ${budget.status}`;
+      ? effectiveBudget.status
+      : `${punjabiStatus} / ${effectiveBudget.status}`;
 
   // Header rows
   rows.push([localized('ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ॥', 'IK ONKAR WAHEGURU JI KI FATEH')]);
-  rows.push([`${localized('ਬਜਟ ਰਿਪੋਰਟ', 'BUDGET REPORT')} ${budget.financialYear}`]);
+  rows.push([`${localized('ਬਜਟ ਰਿਪੋਰਟ', 'BUDGET REPORT')} ${effectiveBudget.financialYear}`]);
   rows.push([
-    `${budget.budgetName} — ${budget.budgetHead} [${localized('ਆਈ.ਡੀ.', 'ID')}: ${budget.budgetId} | ${localized('ਵਰਜਨ', 'Version')}: ${budget.version} | ${localized('ਸਥਿਤੀ', 'Status')}: ${statusLabel}]`
+    `${effectiveBudget.budgetName} — ${effectiveBudget.budgetHead} [${localized('ਆਈ.ਡੀ.', 'ID')}: ${effectiveBudget.budgetId} | ${localized('ਵਰਜਨ', 'Version')}: ${effectiveBudget.version} | ${localized('ਸਥਿਤੀ', 'Status')}: ${statusLabel}]`
   ]);
   rows.push([
-    localized('ਲੜੀ', 'S.No'),
-    localized('ਨਾਮ ਖਾਤਾ', 'Account Head'),
-    historicalHeaders[0],
-    historicalHeaders[1],
-    historicalHeaders[2],
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧ / Q1',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨ / Q2',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩ / Q3',
-    langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ / Q1+Q2+Q3',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪ / Q4',
-    langMode === 'pa' ? `${budget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ` : langMode === 'en' ? `${budget.financialYear} Total` : `${budget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ / Total`,
-    langMode === 'pa' ? `ਪ੍ਰਵਾਨਿਤ ਬਜਟ (${budget.financialYear.slice(-5)})` : langMode === 'en' ? `Approved Budget (${budget.financialYear.slice(-5)})` : `ਪ੍ਰਵਾਨਿਤ ਬਜਟ / Approved (${budget.financialYear.slice(-5)})`,
-    localized('ਅਗਲੇ ਸਾਲ ਦੀ ਮੰਗ', 'Demand Next FY')
+    colOverrides.sNo || localized('ਲੜੀ', 'S.No'),
+    colOverrides.accountHead || localized('ਨਾਮ ਖਾਤਾ', 'Account Head'),
+    colOverrides.previousYear1 || historicalHeaders[0],
+    colOverrides.previousYear2 || historicalHeaders[1],
+    colOverrides.previousYear3 || historicalHeaders[2],
+    colOverrides.q1 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧ / Q1'),
+    colOverrides.q2 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨ / Q2'),
+    colOverrides.q3 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩ / Q3'),
+    colOverrides.q1q2q3 || (langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ / Q1+Q2+Q3'),
+    colOverrides.q4 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪ / Q4'),
+    colOverrides.fyTotal || (langMode === 'pa' ? `${effectiveBudget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ` : langMode === 'en' ? `${effectiveBudget.financialYear} Total` : `${effectiveBudget.financialYear} ਸਾਲਾਨਾ ਕੁੱਲ / Total`),
+    colOverrides.approved || (langMode === 'pa' ? `ਪ੍ਰਵਾਨਿਤ ਬਜਟ (${effectiveBudget.financialYear.slice(-5)})` : langMode === 'en' ? `Approved Budget (${effectiveBudget.financialYear.slice(-5)})` : `ਪ੍ਰਵਾਨਿਤ ਬਜਟ / Approved (${effectiveBudget.financialYear.slice(-5)})`),
+    colOverrides.demand || localized('ਅਗਲੇ ਸਾਲ ਦੀ ਮੰਗ', 'Demand Next FY')
   ]);
 
   const applyOverridesToHead = (h: BudgetHeadRow): BudgetHeadRow => {
@@ -958,6 +978,8 @@ export interface GenerateBudgetPdfOptions {
   useGurmukhiDigits?: boolean;
   pdfSettings?: PdfSettings;
   overrides?: BudgetRowOverrides;
+  columnHeaderOverrides?: BudgetColumnHeaderOverrides;
+  metadataOverrides?: BudgetMetadataOverrides;
 }
 
 let cachedRaaviBase64: string | null = null;
@@ -977,16 +999,29 @@ export async function generateBudgetSummaryPdf(
 
   const langMode = options?.langMode || 'bilingual';
   const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
+  const colOverrides = options?.columnHeaderOverrides || {};
+  const metaOverrides = options?.metadataOverrides || {};
+
+  const effectiveBudget = {
+    ...budget,
+    institutionName: metaOverrides.institutionName || budget.institutionName,
+    budgetName: metaOverrides.budgetName || budget.budgetName,
+    budgetHead: metaOverrides.budgetHead || budget.budgetHead,
+    financialYear: metaOverrides.financialYear || budget.financialYear,
+    version: metaOverrides.version !== undefined ? metaOverrides.version : budget.version,
+    status: (metaOverrides.status as any) || budget.status,
+  };
+
   const reportLabel = (punjabi: string, english: string) =>
     langMode === 'pa' ? punjabi : langMode === 'en' ? english : `${punjabi}\n${english}`;
-  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[budget.status] || '');
-  const statusLabel = reportLabel(punjabiStatus, budget.status.toUpperCase());
+  const punjabiStatus = (({ DRAFT: 'ਮਸੌਦਾ', SUBMITTED: 'ਜਮ੍ਹਾਂ', 'UNDER REVIEW': 'ਸਮੀਖਿਆ ਅਧੀਨ', 'CHANGES REQUESTED': 'ਸੋਧਾਂ ਦੀ ਬੇਨਤੀ', APPROVED: 'ਪ੍ਰਵਾਨਿਤ', REGISTERED: 'ਦਰਜ', ACTIVE: 'ਚਾਲੂ', SUPERSEDED: 'ਬਦਲਿਆ ਗਿਆ', CLOSED: 'ਬੰਦ', VOIDED: 'ਰੱਦ ਕੀਤਾ ਗਿਆ' } as Record<string, string>)[effectiveBudget.status] || '');
+  const statusLabel = reportLabel(punjabiStatus, effectiveBudget.status.toUpperCase());
 
   const hasRaavi = await ensureRaaviFont(doc);
   const fontMain = hasRaavi ? getGurmukhiFontName(doc) : 'helvetica';
 
-  const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
-    ? budget.historicalYearHeaders
+  const historicalHeaders = effectiveBudget.historicalYearHeaders && effectiveBudget.historicalYearHeaders.length === 3
+    ? effectiveBudget.historicalYearHeaders
     : ['2022-23', '2023-24', '2024-25'];
 
   const toGDigits = (val: string | number) => {
@@ -1006,7 +1041,7 @@ export async function generateBudgetSummaryPdf(
 
   // 1. QR Code
   try {
-    const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${budget.budgetId}&fy=${budget.financialYear}&inst=${encodeURIComponent(budget.institutionName || budget.budgetHead || '')}`;
+    const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${effectiveBudget.budgetId}&fy=${effectiveBudget.financialYear}&inst=${encodeURIComponent(effectiveBudget.institutionName || effectiveBudget.budgetHead || '')}`;
     const qrDataUrl = await generateQrDataUrl(qrPayload, 160);
     doc.addImage(qrDataUrl, 'PNG', pageWidth - 24 - 44, 16, 44, 44);
   } catch {}
@@ -1043,7 +1078,7 @@ export async function generateBudgetSummaryPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(120, 53, 15);
-  const instName = (budget.institutionName || budget.budgetHead || 'SGPC Institutional Unit').toUpperCase();
+  const instName = (effectiveBudget.institutionName || effectiveBudget.budgetHead || 'SGPC Institutional Unit').toUpperCase();
   doc.text(instName, pageWidth / 2, 51, { align: 'center' });
 
   doc.setFont(fontMain, 'normal');
@@ -1051,10 +1086,10 @@ export async function generateBudgetSummaryPdf(
   doc.setTextColor(30, 41, 59);
   doc.text(
     langMode === 'pa'
-      ? `ਬਜਟ ਦਾ ਨਾਮ: ${budget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ: ${budget.budgetHead.toUpperCase()}`
+      ? `ਬਜਟ ਦਾ ਨਾਮ: ${effectiveBudget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ: ${effectiveBudget.budgetHead.toUpperCase()}`
       : langMode === 'en'
-        ? `BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`
-        : `ਬਜਟ ਦਾ ਨਾਮ / BUDGET NAME: ${budget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ / BUDGET HEAD: ${budget.budgetHead.toUpperCase()}`,
+        ? `BUDGET NAME: ${effectiveBudget.budgetName.toUpperCase()}  •  BUDGET HEAD: ${effectiveBudget.budgetHead.toUpperCase()}`
+        : `ਬਜਟ ਦਾ ਨਾਮ / BUDGET NAME: ${effectiveBudget.budgetName.toUpperCase()}  •  ਬਜਟ ਮੱਦ / BUDGET HEAD: ${effectiveBudget.budgetHead.toUpperCase()}`,
     pageWidth / 2,
     63,
     { align: 'center' }
@@ -1063,13 +1098,13 @@ export async function generateBudgetSummaryPdf(
   doc.setFont(fontMain, 'normal');
   doc.setFontSize(7);
   doc.setTextColor(100, 116, 139);
-  const fyFormatted = useGurmukhiDigits ? toGDigits(budget.financialYear) : budget.financialYear;
+  const fyFormatted = useGurmukhiDigits ? toGDigits(effectiveBudget.financialYear) : effectiveBudget.financialYear;
   doc.text(
     langMode === 'pa'
-      ? `ਵਿੱਤੀ ਸਾਲ: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ.: ${budget.budgetId}  •  ਵਰਜਨ: ${budget.version}  •  ਸਥਿਤੀ: ${statusLabel}`
+      ? `ਵਿੱਤੀ ਸਾਲ: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ.: ${effectiveBudget.budgetId}  •  ਵਰਜਨ: ${effectiveBudget.version}  •  ਸਥਿਤੀ: ${statusLabel}`
       : langMode === 'en'
-        ? `FINANCIAL YEAR: ${fyFormatted}  •  BUDGET ID: ${budget.budgetId}  •  VERSION: ${budget.version}  •  STATUS: ${statusLabel}`
-        : `ਵਿੱਤੀ ਸਾਲ / FINANCIAL YEAR: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ. / BUDGET ID: ${budget.budgetId}  •  ਵਰਜਨ / VERSION: ${budget.version}  •  ਸਥਿਤੀ / STATUS: ${statusLabel}`,
+        ? `FINANCIAL YEAR: ${fyFormatted}  •  BUDGET ID: ${effectiveBudget.budgetId}  •  VERSION: ${effectiveBudget.version}  •  STATUS: ${statusLabel}`
+        : `ਵਿੱਤੀ ਸਾਲ / FINANCIAL YEAR: ${fyFormatted}  •  ਬਜਟ ਆਈ.ਡੀ. / BUDGET ID: ${effectiveBudget.budgetId}  •  ਵਰਜਨ / VERSION: ${effectiveBudget.version}  •  ਸਥਿਤੀ / STATUS: ${statusLabel}`,
     pageWidth / 2,
     73,
     { align: 'center' }
@@ -1077,19 +1112,19 @@ export async function generateBudgetSummaryPdf(
 
   // 3. Table Column Headers matching Screen & Excel (13 Columns)
   const tableHeaders = [
-    langMode === 'pa' ? 'ਲੜੀ' : langMode === 'en' ? 'S.No' : 'ਲੜੀ\nS.No',
-    langMode === 'pa' ? 'ਨਾਮ ਖਾਤਾ' : langMode === 'en' ? 'Account Head' : 'ਨਾਮ ਖਾਤਾ\nAccount Head',
-    `${historicalHeaders[0]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
-    `${historicalHeaders[1]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
-    `${historicalHeaders[2]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧\nQ1 (Apr-Jun)',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨\nQ2 (Jul-Sep)',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩\nQ3 (Oct-Dec)',
-    langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ\nQ1-Q3 Total',
-    langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪\nQ4 (Jan-Mar)',
-    langMode === 'pa' ? 'ਸਾਲਾਨਾ ਕੁੱਲ' : langMode === 'en' ? `${budget.financialYear} Total` : `ਸਾਲਾਨਾ ਕੁੱਲ\n${budget.financialYear} Total`,
-    langMode === 'pa' ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : langMode === 'en' ? 'Approved Budget' : 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ\nApproved',
-    langMode === 'pa' ? 'ਅਗਲੇ ਸਾਲ ਮੰਗ' : langMode === 'en' ? 'Demand Next FY' : 'ਅਗਲੇ ਸਾਲ ਮੰਗ\nDemand Next FY',
+    colOverrides.sNo || (langMode === 'pa' ? 'ਲੜੀ' : langMode === 'en' ? 'S.No' : 'ਲੜੀ\nS.No'),
+    colOverrides.accountHead || (langMode === 'pa' ? 'ਨਾਮ ਖਾਤਾ' : langMode === 'en' ? 'Account Head' : 'ਨਾਮ ਖਾਤਾ\nAccount Head'),
+    colOverrides.previousYear1 || `${historicalHeaders[0]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    colOverrides.previousYear2 || `${historicalHeaders[1]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    colOverrides.previousYear3 || `${historicalHeaders[2]}\n${langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}`,
+    colOverrides.q1 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : langMode === 'en' ? 'Q1' : 'ਤਿਮਾਹੀ ੧\nQ1 (Apr-Jun)'),
+    colOverrides.q2 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : langMode === 'en' ? 'Q2' : 'ਤਿਮਾਹੀ ੨\nQ2 (Jul-Sep)'),
+    colOverrides.q3 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : langMode === 'en' ? 'Q3' : 'ਤਿਮਾਹੀ ੩\nQ3 (Oct-Dec)'),
+    colOverrides.q1q2q3 || (langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : langMode === 'en' ? 'Q1+Q2+Q3' : '੯ ਮਹੀਨੇ ਜੋੜ\nQ1-Q3 Total'),
+    colOverrides.q4 || (langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : langMode === 'en' ? 'Q4' : 'ਤਿਮਾਹੀ ੪\nQ4 (Jan-Mar)'),
+    colOverrides.fyTotal || (langMode === 'pa' ? 'ਸਾਲਾਨਾ ਕੁੱਲ' : langMode === 'en' ? `${effectiveBudget.financialYear} Total` : `ਸਾਲਾਨਾ ਕੁੱਲ\n${effectiveBudget.financialYear} Total`),
+    colOverrides.approved || (langMode === 'pa' ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : langMode === 'en' ? 'Approved Budget' : 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ\nApproved'),
+    colOverrides.demand || (langMode === 'pa' ? 'ਅਗਲੇ ਸਾਲ ਮੰਗ' : langMode === 'en' ? 'Demand Next FY' : 'ਅਗਲੇ ਸਾਲ ਮੰਗ\nDemand Next FY'),
   ];
 
   const renderHeadTitle = (h: BudgetHeadRow) => {

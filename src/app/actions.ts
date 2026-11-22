@@ -891,6 +891,95 @@ export async function uploadApprovedSalaryToDriveAction(params: {
 }
 
 /**
+ * GOOGLE DRIVE UPLOAD BUDGET REPORT (PDF / EXCEL)
+ */
+export async function uploadBudgetReportToDriveAction(params: {
+    accessToken?: string;
+    branchId?: string;
+    budgetId: string;
+    budgetName: string;
+    fileName: string;
+    mimeType?: 'application/pdf' | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    fileBase64: string;
+}): Promise<{ success: boolean; fileId?: string; fileUrl?: string; error: string | null }> {
+    try {
+        let { accessToken, branchId, budgetId, budgetName, fileName, mimeType = 'application/pdf', fileBase64 } = params;
+
+        // Auto-resolve valid Google access token if available
+        if (!accessToken) {
+            try {
+                const { getBranchGmailConnections, getValidAccessToken } = await import('@/lib/gmail/gmail-oauth-service');
+                const targetBranch = branchId || 'central';
+                let conns = await getBranchGmailConnections(targetBranch);
+                if (conns.length === 0) conns = await getBranchGmailConnections('all-branches');
+                if (conns.length === 0) conns = await getBranchGmailConnections('central');
+                if (conns.length > 0) {
+                    const tokenResult = await getValidAccessToken(conns[0].id);
+                    if (tokenResult.accessToken) {
+                        accessToken = tokenResult.accessToken;
+                    }
+                }
+            } catch (resolveErr) {
+                console.warn('Auto-resolving budget drive token notice:', resolveErr);
+            }
+        }
+
+        if (!accessToken) {
+            return {
+                success: false,
+                error: 'Google Drive connection required. Please connect your Google account in Settings.',
+            };
+        }
+
+        const metadata = {
+            name: fileName,
+            mimeType: mimeType,
+            description: `SGPC Official Approved Budget Report: ${budgetName} (${budgetId})`,
+        };
+
+        const boundary = 'budget_boundary_' + Date.now();
+        const multipartBody = [
+            `--${boundary}`,
+            `Content-Type: application/json; charset=UTF-8`,
+            ``,
+            JSON.stringify(metadata),
+            `--${boundary}`,
+            `Content-Type: ${mimeType}`,
+            `Content-Transfer-Encoding: base64`,
+            ``,
+            fileBase64,
+            `--${boundary}--`
+        ].join('\r\n');
+
+        const uploadUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const res = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': `multipart/related; boundary=${boundary}`,
+            },
+            body: multipartBody
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Drive Upload Failed: ${res.statusText} (${errText})`);
+        }
+
+        const data = await res.json();
+        return {
+            success: true,
+            fileId: data.id,
+            fileUrl: `https://drive.google.com/file/d/${data.id}/view`,
+            error: null
+        };
+    } catch (e: any) {
+        console.error("Budget Drive upload error:", e);
+        return { success: false, error: e.message || 'Failed to upload budget to Google Drive' };
+    }
+}
+
+/**
  * EXPORT APPROVED SALARY TO GOOGLE SHEETS ACTION
  */
 export async function exportApprovedSalaryToGoogleSheetsAction(params: {

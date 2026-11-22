@@ -178,3 +178,28 @@ export interface BudgetHeadRowOverride {
 
 export type BudgetRowOverrides = Record<string, BudgetHeadRowOverride>;
 
+export interface BudgetColumnHeaderOverrides {
+  sNo?: string;
+  accountHead?: string;
+  previousYear1?: string;
+  previousYear2?: string;
+  previousYear3?: string;
+  q1?: string;
+  q2?: string;
+  q3?: string;
+  q1q2q3?: string;
+  q4?: string;
+  fyTotal?: string;
+  approved?: string;
+  demand?: string;
+}
+
+export interface BudgetMetadataOverrides {
+  institutionName?: string;
+  budgetName?: string;
+  budgetHead?: string;
+  financialYear?: string;
+  version?: string | number;
+  status?: string;
+}
+

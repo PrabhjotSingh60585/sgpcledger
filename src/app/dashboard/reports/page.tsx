@@ -438,12 +438,12 @@ export default function ReportsPage() {
         /* =================================================================== */
         <div className="flex flex-col lg:flex-row gap-8 items-start">
           {/* ================================================================= */}
-          {/* LEFT: VERTICAL CATEGORY SIDEBAR (20 MANDATORY CATEGORIES) */}
+          {/* LEFT: VERTICAL CATEGORY SIDEBAR (12 MANDATORY REPORT DOMAINS) */}
           {/* ================================================================= */}
           <aside className="w-full lg:w-72 shrink-0 bg-white/70 dark:bg-slate-900/70 p-4 rounded-[2rem] border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto">
             <div className="px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 mb-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Report Domains (20)
+                Report Domains (12)
               </span>
             </div>
 
