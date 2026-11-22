@@ -1,81 +1,79 @@
 'use client';
 
 import * as React from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import SalaryTab from './salary-tab';
-import EmployeesTab from './employees-tab';
-import SalarySetupTab from './salary-setup-tab';
-import ManageTab from './manage-tab';
 import { useData } from '@/context/data-context';
-import FullReviewTab from './full-review-tab';
-import DetailedAttendanceReport from './detailed-attendance-report';
-import ApplyTab from './apply-tab';
-import SalaryAuditTab from './salary-audit-tab';
-import { UserProfile, Salary } from '@/lib/types';
-import { hasPermission } from '@/lib/permission-presets';
-import DraftsTab from './drafts-tab';
+import { SalaryDesk3Workspace } from '@/components/salary/salary-desk-3-workspace';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
-import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
-import Link from 'next/link';
-import { Filter, X, FileText, FileSpreadsheet, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import Image from 'next/image';
-import { isPdf, openDocument } from '@/lib/utils';
-import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-
+import { Wallet, History, Filter, X, AlertCircle, Loader2 } from 'lucide-react';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
+function mapTabToWorkspace(tab: string | null | undefined): string {
+  if (!tab) return 'payroll';
+  const t = tab.toLowerCase().trim();
+  if (['process', 'drafts', 'employees', 'attendance', 'attendance-spreadsheet', 'calculator', 'payroll'].includes(t)) {
+    return 'payroll';
+  }
+  if (['setup', 'config', 'apply', 'structure', 'increments', 'revisions', 'roster'].includes(t)) {
+    return 'setup';
+  }
+  if (['claims', 'loans', 'settlements', 'advances', 'claims_loans', 'fnf'].includes(t)) {
+    return 'claims_loans';
+  }
+  if (['audit', 'review', 'approvals', 'exceptions', 'validation'].includes(t)) {
+    return 'audit';
+  }
+  if (['reports', 'bank', 'neft', 'acquittance', 'returns'].includes(t)) {
+    return 'reports';
+  }
+  return 'payroll';
+}
+
 export default function SalaryManagementPage() {
-  const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
+  const {
+    currentUserRole,
+    allUsers,
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
+    safeNonAdminUsers,
+    currentUserProfile,
+    salaries,
+    isLoading,
+  } = useData();
+
   const searchParams = useSearchParams();
   const router = useRouter();
   const isAdmin = currentUserRole === 'admin';
   const isExecutive = currentUserRole === 'executive';
   const canScopeBranch = isAdmin || isExecutive;
-  const isBranch = currentUserRole === 'branch';
 
   const initialTabFromUrl = searchParams?.get('tab');
-  // Admin & Executive default to Final Review; branch/staff to Staff Data
-  const [activeTab, setActiveTab] = React.useState(
-    initialTabFromUrl || ((isAdmin || isExecutive) ? 'review' : 'employees')
-  );
+  const [activeTab, setActiveTab] = React.useState<string>(() => mapTabToWorkspace(initialTabFromUrl));
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
-  
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
 
   // Sync active tab if URL query changes
   React.useEffect(() => {
-      const tabParam = searchParams?.get('tab');
-      if (tabParam) {
-        if (tabParam === 'gmail_integration') {
-          router.replace('/dashboard/communication?tab=email_integration');
-        } else if (tabParam === 'attendance') {
-          setActiveTab('process');
-        } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam) {
+      if (tabParam === 'gmail_integration') {
+        router.replace('/dashboard/communication?tab=email_integration');
+      } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
       } else {
-        setActiveTab(tabParam);
+        setActiveTab(mapTabToWorkspace(tabParam));
       }
     }
   }, [router, searchParams]);
 
-  // Reactively set default tab once role resolves from context (handles late hydration)
-  React.useEffect(() => {
-    if (!searchParams?.get('tab')) {
-      if (isAdmin || isExecutive) setActiveTab((prev: string) => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
-    }
-  }, [isAdmin, isExecutive, searchParams]);
-
-  const handleEditRequest = (id: string) => {
-    setSalaryToEditId(id);
-    setActiveTab('process');
+  const handleTabChange = (newTab: string) => {
+    setActiveTab(newTab);
+    router.replace(`/dashboard/salary?tab=${newTab}`, { scroll: false });
   };
 
   const selectedUser = React.useMemo(() => {
@@ -85,215 +83,112 @@ export default function SalaryManagementPage() {
     return null;
   }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
 
-  const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
-
-  const tabs = React.useMemo(() => {
-    const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
-
-    // Central administrators: attendance review tools appear before Final Review.
-    if (isAdmin) {
-      return [
-        { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
-        { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
-        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'process', label: 'Calculator', icon: Calculator },
-        { value: 'drafts', label: 'My Drafts', icon: FileText },
-      ];
-    } else if (isBranch || isBabaAjapalUser) {
-      return [
-        { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'process', label: 'Calculator', icon: Calculator },
-        { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-      ];
-    } else {
-      return [
-        (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
-        (can('canManageSalaryConfig') || can('canApplyBulkSettings')) && { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
-        can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
-        can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-      ].filter(Boolean) as { value: string; label: string; icon: any }[];
-    }
-  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
-
-  // Keep activeTab aligned to valid accessible tab
-  React.useEffect(() => {
-    if (tabs.length > 0 && !tabs.some((t: any) => t.value === activeTab)) {
-      setActiveTab(tabs[0].value);
-    }
-  }, [tabs, activeTab]);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.altKey && !isNaN(Number(e.key))) {
-            const index = Number(e.key) - 1;
-            if (tabs[index]) {
-                e.preventDefault();
-                setActiveTab(tabs[index].value);
-            }
-        }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [tabs]);
-
   if (isLoading) {
     return (
-        <div className="flex h-[60svh] w-full items-center justify-center">
-            <div className="flex flex-col items-center gap-4 text-slate-900">
-                <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing Data Stream...</p>
-            </div>
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900">
+          <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+            Initializing Salary Desk...
+          </p>
         </div>
+      </div>
     );
   }
 
   return (
     <div className="w-full space-y-4 animate-in fade-in duration-500 text-slate-900">
+      {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b pb-4">
         <div className="space-y-0.5">
-            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
-                <Wallet className="h-3 w-3" />
-                Payroll Control Center
-            </div>
-            <h1 className="text-2xl font-black tracking-tight md:text-3xl text-slate-900 dark:text-slate-50">
-            {isAdmin ? 'Salary Audit' : 'Salary Desk'}
-            </h1>
-            <p className="text-muted-foreground font-medium text-xs md:text-sm">
-                Precision payroll management and institutional audit controls.
-            </p>
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
+            <Wallet className="h-3 w-3" />
+            SGPC Salary Desk 3.0 · Enterprise Payroll Control
+          </div>
+          <h1 className="text-2xl font-black tracking-tight md:text-3xl text-slate-900 dark:text-slate-50">
+            {isAdmin ? 'Salary Audit & Payroll' : 'Salary Desk (ਤਨਖਾਹ ਡੈਸਕ)'}
+          </h1>
+          <p className="text-muted-foreground font-medium text-xs md:text-sm">
+            Automated monthly payroll runs, salary revision logs, claims & loan recoveries, and audit compliance.
+          </p>
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-2.5">
-            <ImportSalaryDialog
-                defaultMode="historical"
-                trigger={
-                    <Button
-                        variant="outline"
-                        className="h-9 rounded-xl font-black text-xs gap-1.5 border-amber-600/40 text-amber-800 bg-amber-50/70 hover:bg-amber-100 shadow-sm transition-all active:scale-95 group"
-                    >
-                        <History className="h-4 w-4 text-amber-600 group-hover:scale-110 transition-transform" />
-                        <span>Import Previous Salary Records</span>
-                    </Button>
-                }
-                onImportSuccess={() => {
-                    setActiveTab(isAdmin ? 'review' : 'employees');
-                }}
-            />
-            <ImportSalaryDialog
-                onImportSuccess={() => {
-                    setActiveTab('drafts');
-                }}
-            />
-            <ExportStaffExcelDialog />
-            {canScopeBranch && (
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
-                    <div className="flex items-center gap-1 px-1.5">
-                        <Filter className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors" />
-                        <span className="text-[8px] font-black uppercase text-muted-foreground">Scope:</span>
-                    </div>
-                    <Select
-                        value={selectedUserIdForAdmin || 'all-users'}
-                        onValueChange={(val: string) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
-                    >
-                        <SelectTrigger id="user-filter" className="w-[140px] border-none shadow-none h-7 bg-transparent font-bold text-xs text-slate-900">
-                            <SelectValue placeholder="All Branches" />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl shadow-2xl border-primary/10">
-                            <SelectItem value="all-users" className="font-bold">Global View</SelectItem>
-                            {safeNonAdminUsers.map((user: any) => (
-                                <SelectItem key={user.uid} value={user.uid}>
-                                    {user.displayName || user.email} · {user.uid}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    {selectedUserIdForAdmin && (
-                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-lg" onClick={() => setSelectedUserIdForAdmin(null)}>
-                            <X className="h-3 w-3" />
-                        </Button>
-                    )}
-                </div>
-            )}
+          <ImportSalaryDialog
+            defaultMode="historical"
+            trigger={
+              <Button
+                variant="outline"
+                className="h-9 rounded-xl font-black text-xs gap-1.5 border-amber-600/40 text-amber-800 bg-amber-50/70 hover:bg-amber-100 shadow-sm transition-all active:scale-95 group"
+              >
+                <History className="h-4 w-4 text-amber-600 group-hover:scale-110 transition-transform" />
+                <span>Import Previous Records</span>
+              </Button>
+            }
+            onImportSuccess={() => {
+              setActiveTab('payroll');
+            }}
+          />
+          <ImportSalaryDialog
+            onImportSuccess={() => {
+              setActiveTab('payroll');
+            }}
+          />
+          <ExportStaffExcelDialog />
+          {canScopeBranch && (
+            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
+              <div className="flex items-center gap-1 px-1.5">
+                <Filter className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                <span className="text-[8px] font-black uppercase text-muted-foreground">Scope:</span>
+              </div>
+              <Select
+                value={selectedUserIdForAdmin || 'all-users'}
+                onValueChange={(val: string) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
+              >
+                <SelectTrigger id="user-filter" className="w-[140px] border-none shadow-none h-7 bg-transparent font-bold text-xs text-slate-900">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl border-primary/10">
+                  <SelectItem value="all-users" className="font-bold">Global View</SelectItem>
+                  {safeNonAdminUsers.map((user: any) => (
+                    <SelectItem key={user.uid} value={user.uid}>
+                      {user.displayName || user.email} · {user.uid}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedUserIdForAdmin && (
+                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-lg" onClick={() => setSelectedUserIdForAdmin(null)}>
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      <Alert variant="default" className="border-orange-500/20 bg-orange-50/50 rounded-xl text-slate-900 shadow-sm p-2.5">
-          <AlertCircle className="h-3.5 w-3.5 text-orange-600" />
-          <AlertTitle className="text-[10px] font-black uppercase tracking-widest text-orange-700">Institutional Notice</AlertTitle>
-          <AlertDescription className="text-xs font-medium">
-              Calculations for direct pay staff assume full proration against monthly working days.
-          </AlertDescription>
+      <Alert variant="default" className="border-emerald-500/20 bg-emerald-50/50 rounded-xl text-slate-900 shadow-sm p-2.5">
+        <AlertCircle className="h-3.5 w-3.5 text-emerald-600" />
+        <AlertTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Institutional Notice</AlertTitle>
+        <AlertDescription className="text-xs font-medium">
+          Biometric attendance punches and approved leaves automatically synchronize into the monthly payroll calculation engine.
+        </AlertDescription>
       </Alert>
 
-      <Tabs value={activeTab} onValueChange={(val: string) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
-        <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-            {tabs.map((tab: any) => {
-              const TabIcon = tab.icon;
-              return (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className={cn(
-                    "flex-1 min-w-[125px] flex items-center justify-center gap-2.5 h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black transition-all shrink-0 sm:shrink",
-                    "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md"
-                  )}
-                >
-                  <div className={cn(
-                    "h-7 w-7 rounded-lg flex items-center justify-center transition-all",
-                    activeTab === tab.value ? "bg-primary text-white" : "bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                  )}>
-                    {TabIcon && <TabIcon className="h-4 w-4 md:h-4.5 md:w-4.5" />}
-                  </div>
-                  <span>{tab.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </div>
-
-        <div className="pt-2">
-            <TabsContent value="setup" className="m-0 focus-visible:ring-0">
-                <SalarySetupTab />
-            </TabsContent>
-            {/* Backward compatibility aliases */}
-            <TabsContent value="config" className="m-0 focus-visible:ring-0">
-                <SalarySetupTab />
-            </TabsContent>
-            <TabsContent value="apply" className="m-0 focus-visible:ring-0">
-                <SalarySetupTab />
-            </TabsContent>
-            <TabsContent value="employees" className="m-0 focus-visible:ring-0">
-                <EmployeesTab />
-            </TabsContent>
-            {isAdmin && <TabsContent value="attendance" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport /></TabsContent>}
-            {isAdmin && <TabsContent value="attendance-spreadsheet" className="m-0 focus-visible:ring-0"><AttendanceSpreadsheetDialog isEmbedded /></TabsContent>}
-            <TabsContent value="process" className="m-0 focus-visible:ring-0">
-                <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
-            </TabsContent>
-            <TabsContent value="drafts" className="m-0 focus-visible:ring-0">
-                <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
-            </TabsContent>
-            <TabsContent value="review" className="m-0 focus-visible:ring-0">
-                <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
-            </TabsContent>
-            {/* Backward-compatibility alias for approvals */}
-            <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
-                <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
-            </TabsContent>
-            <TabsContent value="audit" className="m-0 focus-visible:ring-0">
-                <SalaryAuditTab />
-            </TabsContent>
-        </div>
-      </Tabs>
+      {/* Salary Desk 3.0 Master Workspace */}
+      <SalaryDesk3Workspace
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        currentUserRole={currentUserRole}
+        currentUserProfile={currentUserProfile}
+        selectedUser={selectedUser}
+        employees={safeNonAdminUsers}
+        salaries={salaries}
+        salaryToEditId={salaryToEditId}
+        setSalaryToEditId={setSalaryToEditId}
+        selectedSalaryId={selectedSalaryId}
+        setSelectedSalaryId={setSelectedSalaryId}
+      />
     </div>
   );
 }

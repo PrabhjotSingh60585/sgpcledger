@@ -312,15 +312,15 @@ export function SgpcOfficialBudgetSchedule2026() {
                 <table className="w-full text-xs text-left border-collapse min-w-max border-separate border-spacing-0">
                   <thead>
                     <tr className="bg-slate-800 text-white text-[11px]">
-                      <th className="p-2.5 border-r border-slate-700 w-[170px] min-w-[170px] max-w-[170px] truncate font-bold">
-                        <span className="truncate">ਖਾਤਾ / ਮੱਦ (Head)</span>
+                      <th className="p-2.5 border-r border-slate-700 min-w-[260px] font-bold">
+                        <span>ਖਾਤਾ / ਮੱਦ (Head)</span>
                       </th>
-                      <th className="p-2.5 text-right border-r border-slate-700 w-[145px] min-w-[145px] whitespace-nowrap">2023-24 (Actual)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 w-[145px] min-w-[145px] whitespace-nowrap">2024-25 (Actual)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 w-[150px] min-w-[150px] whitespace-nowrap bg-slate-900">2025-26 (9 Months)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 w-[150px] min-w-[150px] whitespace-nowrap">2025-26 (3 Months Est.)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 w-[160px] min-w-[160px] whitespace-nowrap font-bold bg-slate-900 text-amber-300">2025-26 (Full Year)</th>
-                      <th className="p-2.5 text-right w-[165px] min-w-[165px] whitespace-nowrap font-black bg-emerald-950 text-emerald-300">2026-27 (Proposed)</th>
+                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2023-24 (Actual)</th>
+                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2024-25 (Actual)</th>
+                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap bg-slate-900">2025-26 (9 Months)</th>
+                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2025-26 (3 Months Est.)</th>
+                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[130px] whitespace-nowrap font-bold bg-slate-900 text-amber-300">2025-26 (Full Year)</th>
+                      <th className="p-2.5 text-right min-w-[130px] whitespace-nowrap font-black bg-emerald-950 text-emerald-300">2026-27 (Proposed)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -331,13 +331,13 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.incomeRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-amber-50/60 dark:bg-amber-950/30 font-black' : ''}`}>
-                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium w-[170px] min-w-[170px] max-w-[170px] truncate" title={r.namePa}>{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[145px] min-w-[145px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[145px] min-w-[145px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[160px] min-w-[160px] whitespace-nowrap font-bold text-amber-700 dark:text-amber-400">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
-                        <td className="p-2 text-right font-mono tabular-nums w-[165px] min-w-[165px] whitespace-nowrap font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
+                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-amber-700 dark:text-amber-400">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2 text-right font-mono tabular-nums min-w-[130px] whitespace-nowrap font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}
 
@@ -348,13 +348,13 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.expenseRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-slate-200/60 dark:bg-slate-800 font-black' : i === 5 ? 'bg-emerald-50/70 dark:bg-emerald-950/40 font-black text-emerald-800 dark:text-emerald-300' : ''}`}>
-                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium w-[170px] min-w-[170px] max-w-[170px] truncate" title={r.namePa}>{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[145px] min-w-[145px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[145px] min-w-[145px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums w-[160px] min-w-[160px] whitespace-nowrap font-bold text-rose-700 dark:text-rose-400">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
-                        <td className="p-2 text-right font-mono tabular-nums w-[165px] min-w-[165px] whitespace-nowrap font-black text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
+                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-rose-700 dark:text-rose-400">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2 text-right font-mono tabular-nums min-w-[130px] whitespace-nowrap font-black text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}
                   </tbody>

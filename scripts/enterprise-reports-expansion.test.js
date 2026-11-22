@@ -54,7 +54,7 @@ test('Unified Report Center: Mandatory Preservation of All 22 Original Sub-Repor
   }
 });
 
-test('Unified Report Center: Exactly 20 Mandatory Vertical Categories Defined', () => {
+test('Unified Report Center: Exactly 15 Consolidated Vertical Categories Defined', () => {
   const catalogContent = fs.readFileSync(catalogPath, 'utf8');
   const expectedCategories = [
     'All Reports',
@@ -66,16 +66,11 @@ test('Unified Report Center: Exactly 20 Mandatory Vertical Categories Defined', 
     'Salary & Payroll',
     'Staff & Attendance',
     'Students & Admissions',
-    'Academics & Examinations',
-    'E-Learning & Teaching',
-    'Purchase & Inventory',
-    'Assets & Maintenance',
-    'Transport',
-    'Communication & Dispatch',
+    'Academics & Teaching',
+    'Purchase, Inventory & Assets',
+    'Transport & Fleet',
     'Administration & Governance',
-    'Audit & Compliance',
-    'Security & Permissions',
-    'Institutional Performance',
+    'Audit, Security & Compliance',
     'Executive & Multi-Branch',
   ];
 

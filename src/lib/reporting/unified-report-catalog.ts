@@ -46,16 +46,11 @@ export const UNIFIED_REPORT_CATEGORIES = [
   'Salary & Payroll',
   'Staff & Attendance',
   'Students & Admissions',
-  'Academics & Examinations',
-  'E-Learning & Teaching',
-  'Purchase & Inventory',
-  'Assets & Maintenance',
-  'Transport',
-  'Communication & Dispatch',
+  'Academics & Teaching',
+  'Purchase, Inventory & Assets',
+  'Transport & Fleet',
   'Administration & Governance',
-  'Audit & Compliance',
-  'Security & Permissions',
-  'Institutional Performance',
+  'Audit, Security & Compliance',
   'Executive & Multi-Branch',
 ] as const;
 
@@ -133,82 +128,47 @@ export const CATEGORY_METADATA: Record<UnifiedReportCategory, CategoryMeta> = {
     icon: GraduationCap,
     description: 'Session admissions registers, class-wise strength matrix, demographics, and transfer certificates.',
   },
-  'Academics & Examinations': {
-    id: 'Academics & Examinations',
-    name: 'Academics & Examinations',
-    punjabi: 'ਅਕਾਦਮਿਕ ਅਤੇ ਪ੍ਰੀਖਿਆਵਾਂ',
+  'Academics & Teaching': {
+    id: 'Academics & Teaching',
+    name: 'Academics & Teaching',
+    punjabi: 'ਅਕਾਦਮਿਕ, ਪ੍ਰੀਖਿਆ ਅਤੇ ਈ-ਲਰਨਿੰਗ',
     icon: BookOpen,
-    description: 'Term marksheets, board exam analytics, grade registers, remedial lists, and progress cards.',
+    description: 'Term marksheets, board exam analytics, grade registers, lesson plans, smart board logs, and library registers.',
   },
-  'E-Learning & Teaching': {
-    id: 'E-Learning & Teaching',
-    name: 'E-Learning & Teaching',
-    punjabi: 'ਈ-ਲਰਨਿੰਗ ਅਤੇ ਅਧਿਆਪਨ',
-    icon: Sparkles,
-    description: 'Lesson plan tracking, syllabus completion audits, smart board logs, and library circulation registers.',
-  },
-  'Purchase & Inventory': {
-    id: 'Purchase & Inventory',
-    name: 'Purchase & Inventory',
-    punjabi: 'ਖਰੀਦ ਅਤੇ ਸਟਾਕ ਸਟੋਰ',
+  'Purchase, Inventory & Assets': {
+    id: 'Purchase, Inventory & Assets',
+    name: 'Purchase, Inventory & Assets',
+    punjabi: 'ਖਰੀਦ, ਸਟਾਕ ਅਤੇ ਜਾਇਦਾਦ',
     icon: Warehouse,
-    description: 'Store material inventory, deadstock audits, vendor purchase registers, bills, and ration ledgers.',
+    description: 'Store material inventory, deadstock audits, vendor purchase registers, bills, fixed asset registers, and depreciation.',
   },
-  'Assets & Maintenance': {
-    id: 'Assets & Maintenance',
-    name: 'Assets & Maintenance',
-    punjabi: 'ਜਾਇਦਾਦ ਅਤੇ ਰੱਖ-ਰਖਾਅ',
-    icon: Building2,
-    description: 'Fixed asset registers, depreciation schedules, building repairs, IT equipment, and solar utilities.',
-  },
-  'Transport': {
-    id: 'Transport',
-    name: 'Transport',
-    punjabi: 'ਟਰਾਂਸਪੋਰਟ ਪ੍ਰਬੰਧਨ',
+  'Transport & Fleet': {
+    id: 'Transport & Fleet',
+    name: 'Transport & Fleet',
+    punjabi: 'ਟਰਾਂਸਪੋਰਟ ਅਤੇ ਵਾਹਨ ਪ੍ਰਬੰਧਨ',
     icon: Bus,
     description: 'Bus route passenger manifests, route-wise fee recovery, vehicle fitness, and fuel consumption logs.',
-  },
-  'Communication & Dispatch': {
-    id: 'Communication & Dispatch',
-    name: 'Communication & Dispatch',
-    punjabi: 'ਡਾਕ ਅਤੇ ਸੰਚਾਰ ਰਜਿਸਟਰ',
-    icon: Send,
-    description: 'Inward/Outward Dak Master Diary, speed post tracking, circular delivery, and legal compliance notices.',
   },
   'Administration & Governance': {
     id: 'Administration & Governance',
     name: 'Administration & Governance',
-    punjabi: 'ਪ੍ਰਸ਼ਾਸਨ ਅਤੇ ਪ੍ਰਬੰਧਕੀ ਹੁਕਮ',
+    punjabi: 'ਪ੍ਰਸ਼ਾਸਨ ਅਤੇ ਪੱਤਰ ਵਿਹਾਰ',
     icon: ClipboardCheck,
-    description: 'Managing committee resolutions, inspection checklists, survey compliance, RTI, and duty rosters.',
+    description: 'Managing committee resolutions, inspection checklists, Inward/Outward Dak Master Diary, circulars, and duty rosters.',
   },
-  'Audit & Compliance': {
-    id: 'Audit & Compliance',
-    name: 'Audit & Compliance',
-    punjabi: 'ਅੰਦਰੂਨੀ ਆਡਿਟ ਅਤੇ ਕਾਨੂੰਨੀ ਪਾਲਣਾ',
+  'Audit, Security & Compliance': {
+    id: 'Audit, Security & Compliance',
+    name: 'Audit, Security & Compliance',
+    punjabi: 'ਆਡਿਟ, ਸੁਰੱਖਿਆ ਅਤੇ ਨਿਯਮਾਵਲੀ',
     icon: ShieldCheck,
-    description: '13-Annexure SGPC Internal Audit Hub, voucher sequence audits, cash limit 269ST, and auditor queries.',
-  },
-  'Security & Permissions': {
-    id: 'Security & Permissions',
-    name: 'Security & Permissions',
-    punjabi: 'ਸੁਰੱਖਿਆ ਅਤੇ ਅਧਿਕਾਰ',
-    icon: Lock,
-    description: 'Role-based access matrix (RBAC), 2FA compliance, sensitive modification audit trails, and login exceptions.',
-  },
-  'Institutional Performance': {
-    id: 'Institutional Performance',
-    name: 'Institutional Performance',
-    punjabi: 'ਸੰਸਥਾਗਤ ਕਾਰਗੁਜ਼ਾਰੀ',
-    icon: TrendingUp,
-    description: 'Monthly operational summaries, annual KPI reviews, surplus/deficit trends, and variance forecasts.',
+    description: '13-Annexure SGPC Internal Audit Hub, voucher sequence audits, cash limit 269ST, RBAC, and 2FA compliance.',
   },
   'Executive & Multi-Branch': {
     id: 'Executive & Multi-Branch',
     name: 'Executive & Multi-Branch',
-    punjabi: 'ਡਾਇਰੈਕਟੋਰੇਟ ਅਤੇ ਮਲਟੀ-ਬ੍ਰਾਂਚ ਸਮੀਖਿਆ',
+    punjabi: 'ਡਾਇਰੈਕਟੋਰੇਟ ਅਤੇ ਬਹੁ-ਸ਼ਾਖਾ ਸਮੀਖਿਆ',
     icon: Network,
-    description: 'Consolidated 50-Institution Balance Sheet, inter-branch fund remittances, and centralized fee rankings.',
+    description: 'Consolidated 50-Institution Balance Sheet, inter-branch fund remittances, annual KPI reviews, and surplus/deficit trends.',
   },
 };
 
@@ -530,7 +490,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
 
-  // 8. Purchase & Inventory
+  // 8. Purchase, Inventory & Assets
   {
     id: 'orig_store',
     title: 'Store & Stock Inventory Ledger',
@@ -538,7 +498,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / EXCEL',
     href: '/dashboard/store',
     icon: Warehouse,
-    category: 'Purchase & Inventory',
+    category: 'Purchase, Inventory & Assets',
     badge: 'Stock Matrix',
     isExisting: true,
   },
@@ -549,11 +509,11 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF',
     href: '/dashboard/reports/bills',
     icon: FileImage,
-    category: 'Purchase & Inventory',
+    category: 'Purchase, Inventory & Assets',
     isExisting: true,
   },
 
-  // 9. Communication & Dispatch
+  // 9. Administration & Governance
   {
     id: 'orig_dispatch_diary',
     title: 'Inward & Outward Dak Diary Register',
@@ -561,7 +521,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / EXCEL',
     href: '/dashboard/dispatch?tab=diary_register',
     icon: BookCheck,
-    category: 'Communication & Dispatch',
+    category: 'Administration & Governance',
     badge: 'Dak Registry',
     isExisting: true,
   },
@@ -572,12 +532,10 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / LIVE',
     href: '/dashboard/dispatch',
     icon: Send,
-    category: 'Communication & Dispatch',
+    category: 'Administration & Governance',
     badge: 'Outward Dispatch',
     isExisting: true,
   },
-
-  // 10. Administration & Governance
   {
     id: 'orig_permissions',
     title: 'Permission Orders & Staff Duty Rosters',
@@ -601,7 +559,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
 
-  // 11. Security & Permissions
+  // 10. Audit, Security & Compliance
   {
     id: 'orig_user_management',
     title: 'User Clearances & 2FA Security',
@@ -609,12 +567,12 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / LIVE',
     href: '/dashboard/user-management',
     icon: ShieldCheck,
-    category: 'Security & Permissions',
+    category: 'Audit, Security & Compliance',
     badge: '2FA Security',
     isExisting: true,
   },
 
-  // 12. Students & Admissions
+  // 11. Students & Admissions
   {
     id: 'orig_admissions',
     title: 'Student Admissions & Enrollment Matrix',
@@ -627,7 +585,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     isExisting: true,
   },
 
-  // 13. Transport
+  // 12. Transport & Fleet
   {
     id: 'orig_transport',
     title: 'Transport Route & Bus Fee Register',
@@ -635,12 +593,12 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / EXCEL',
     href: '/dashboard/transport',
     icon: Building2,
-    category: 'Transport',
+    category: 'Transport & Fleet',
     badge: 'Transport',
     isExisting: true,
   },
 
-  // 14. Audit & Compliance
+  // 13. Audit, Security & Compliance (cont.)
   {
     id: 'orig_internal_audit_hub',
     title: 'Internal Audit Hub',
@@ -648,12 +606,12 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF',
     href: '/dashboard/reports/internal-audit-hub',
     icon: ShieldCheck,
-    category: 'Audit & Compliance',
+    category: 'Audit, Security & Compliance',
     badge: 'Internal Audit',
     isExisting: true,
   },
 
-  // 15. Institutional Performance
+  // 14. Executive & Multi-Branch
   {
     id: 'orig_variance_forecast',
     title: 'Institutional Variance & Forecast',
@@ -661,7 +619,7 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     format: 'PDF / LIVE',
     href: '/dashboard/reports/variance-forecast',
     icon: TrendingUp,
-    category: 'Institutional Performance',
+    category: 'Executive & Multi-Branch',
     isExisting: true,
   },
 ];
@@ -714,66 +672,76 @@ export function mapDefinitionToCategory(def: ReportDefinition): UnifiedReportCat
     return 'Students & Admissions';
   }
 
-  // 9. E-Learning & Teaching
+  // 9. Academics & Teaching (Academics, Exams, Curriculum, E-Learning)
   if (
+    id.startsWith('acad_') ||
+    mod === 'academic_management' ||
     id.includes('elearn') ||
     id.includes('curriculum') ||
     id.includes('lesson') ||
     id.includes('library') ||
+    cat.includes('academic') ||
     cat.includes('e-learning') ||
     cat.includes('teaching')
   ) {
-    return 'E-Learning & Teaching';
+    return 'Academics & Teaching';
   }
 
-  // 10. Academics & Examinations
-  if (id.startsWith('acad_') || mod === 'academic_management') {
-    return 'Academics & Examinations';
+  // 10. Purchase, Inventory & Assets (Store, Stock, Assets & Repairs)
+  if (
+    id.startsWith('purchase_') ||
+    id.startsWith('stock_') ||
+    id.startsWith('vendor_') ||
+    id.startsWith('asset_') ||
+    id.includes('maintenance') ||
+    id.includes('facility') ||
+    mod === 'purchase_expenses' ||
+    cat.includes('asset') ||
+    cat.includes('inventory')
+  ) {
+    return 'Purchase, Inventory & Assets';
   }
 
-  // 11. Assets & Maintenance
-  if (id.startsWith('asset_') || id.includes('maintenance') || id.includes('facility') || cat.includes('asset')) {
-    return 'Assets & Maintenance';
-  }
-
-  // 12. Purchase & Inventory
-  if (id.startsWith('purchase_') || id.startsWith('stock_') || id.startsWith('vendor_') || mod === 'purchase_expenses') {
-    return 'Purchase & Inventory';
-  }
-
-  // 13. Transport
+  // 11. Transport & Fleet
   if (id.startsWith('transport_') || id.includes('vehicle') || id.includes('bus') || cat.includes('transport')) {
-    return 'Transport';
+    return 'Transport & Fleet';
   }
 
-  // 14. Communication & Dispatch
-  if (id.startsWith('admin_dispatch') || id.includes('dispatch') || id.includes('dak') || cat.includes('dispatch')) {
-    return 'Communication & Dispatch';
-  }
-
-  // 15. Audit & Compliance
-  if (id.startsWith('sec_audit') || id.includes('audit') || id.includes('compliance') || cat.includes('compliance') || cat.includes('audit')) {
-    return 'Audit & Compliance';
-  }
-
-  // 16. Security & Permissions
-  if (id.startsWith('sec_') || id.includes('permission') || id.includes('rbac') || id.includes('2fa') || cat.includes('security')) {
-    return 'Security & Permissions';
-  }
-
-  // 17. Executive & Multi-Branch
-  if (id.startsWith('exec_') || id.includes('multi_branch') || cat.includes('executive')) {
-    return 'Executive & Multi-Branch';
-  }
-
-  // 18. Administration & Governance
-  if (id.startsWith('admin_') || mod === 'admin_audit') {
+  // 12. Administration & Governance (Administration, Dak & Dispatch)
+  if (
+    id.startsWith('admin_') ||
+    mod === 'admin_audit' ||
+    id.includes('dispatch') ||
+    id.includes('dak') ||
+    cat.includes('dispatch')
+  ) {
     return 'Administration & Governance';
   }
 
-  // 19. Institutional Performance
-  if (id.startsWith('perf_') || cat.includes('performance')) {
-    return 'Institutional Performance';
+  // 13. Audit, Security & Compliance (Internal Audit, Statutory, RBAC, 2FA)
+  if (
+    id.startsWith('sec_') ||
+    id.includes('audit') ||
+    id.includes('compliance') ||
+    id.includes('permission') ||
+    id.includes('rbac') ||
+    id.includes('2fa') ||
+    cat.includes('compliance') ||
+    cat.includes('audit') ||
+    cat.includes('security')
+  ) {
+    return 'Audit, Security & Compliance';
+  }
+
+  // 14. Executive & Multi-Branch (Directorate, Multi-Branch, Institutional Performance)
+  if (
+    id.startsWith('exec_') ||
+    id.startsWith('perf_') ||
+    id.includes('multi_branch') ||
+    cat.includes('executive') ||
+    cat.includes('performance')
+  ) {
+    return 'Executive & Multi-Branch';
   }
 
   return 'All Reports';

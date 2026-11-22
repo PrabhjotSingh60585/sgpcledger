@@ -525,7 +525,7 @@ export function BudgetBuilderGrid({
             <TableHeader className="bg-slate-50 dark:bg-slate-900">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
                 <TableHead className="w-12 text-center font-bold">S.No</TableHead>
-                <TableHead className="w-[150px] min-w-[150px] max-w-[150px] font-bold">
+                <TableHead className="min-w-[260px] font-bold">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">Head (ਖਾਤਾ)</span>
                     <DropdownMenu>
@@ -592,7 +592,7 @@ export function BudgetBuilderGrid({
                   ['Q2 (Jul–Sep)', 'q2'],
                   ['Q3 (Oct–Dec)', 'q3'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} className="min-w-[120px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -609,10 +609,10 @@ export function BudgetBuilderGrid({
                     )}
                   </TableHead>
                 ))}
-                <TableHead className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
+                <TableHead className="min-w-[130px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
                   Q1+Q2+Q3 (Auto)
                 </TableHead>
-                <TableHead className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
+                <TableHead className="min-w-[120px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
                   Q4 (Jan–Mar)
                   {canManageLocks && !isReadOnly && (
                     <Button
@@ -628,7 +628,7 @@ export function BudgetBuilderGrid({
                     </Button>
                   )}
                 </TableHead>
-                <TableHead className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
+                <TableHead className="min-w-[130px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
                   FY Total (Auto)
                 </TableHead>
                 {([
@@ -636,7 +636,7 @@ export function BudgetBuilderGrid({
                   ['Approved Budget', 'approvedAmount'],
                   ['Demand', 'demandNextYear'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} className="min-w-[125px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -674,7 +674,7 @@ export function BudgetBuilderGrid({
                     <TableCell className="text-center font-mono font-medium text-muted-foreground">{h.sortOrder}</TableCell>
                     
                     {/* Budget Head Cell with 5 Modular Boxes (Hide / Delete / Language View) */}
-                    <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-medium p-1.5">
+                    <TableCell className="min-w-[260px] font-medium p-1.5">
                       <div className="flex w-full min-w-0 flex-col gap-1">
                         
                         {/* Box 1: Punjabi Name */}
