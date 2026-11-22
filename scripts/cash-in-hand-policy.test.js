@@ -41,6 +41,24 @@ test('assesses INR 10 per commenced INR 1000 after deadline only once', () => {
   assert.equal(calculateHandoverPosition(15001, [], '2026-11-20', '2026-11-24').penalty, 160);
 });
 
+test('first handover exists before any bank deposit and remains in staff custody', () => {
+  const cashAmount = 8500;
+  const handedOver = calculateHandoverPosition(cashAmount, [], '2026-11-20', '2026-11-20');
+  assert.equal(handedOver.deposited, 0);
+  assert.equal(handedOver.pending, cashAmount);
+  assert.equal(handedOver.state, 'IN_CUSTODY');
+  assert.equal(handedOver.penalty, 0);
+
+  // Only the later verified bank transfer clears the existing custody record.
+  const afterDeposit = calculateHandoverPosition(cashAmount, [
+    { amount: cashAmount, verifiedDate: '2026-11-23' },
+  ], '2026-11-20', '2026-11-23');
+  assert.equal(afterDeposit.deposited, cashAmount);
+  assert.equal(afterDeposit.pending, 0);
+  assert.equal(afterDeposit.state, 'DEPOSITED');
+  assert.equal(afterDeposit.penalty, 0);
+});
+
 test('late confirmed deposits retain assessment while timely deposits do not', () => {
   const late = calculateHandoverPosition(15000, [{ amount: 15000, verifiedDate: '2026-11-24' }], '2026-11-20', '2026-11-25');
   assert.equal(late.pending, 0);
