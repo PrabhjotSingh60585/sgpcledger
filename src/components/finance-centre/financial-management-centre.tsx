@@ -352,6 +352,7 @@ export function FinancialManagementCentre() {
   const {
     currentUserRole,
     currentUserProfile,
+    currentUser,
     currentBranchId,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
@@ -361,6 +362,68 @@ export function FinancialManagementCentre() {
   const isAdminReadOnly = currentUserRole === 'admin';
 
   const effectiveActiveBranchId = selectedUserIdForAdmin || currentBranchId || undefined;
+
+  // Server-approved Budget identity shared by the whole 15-workspace directory.
+  const [budgetMappingFeed, setBudgetMappingFeed] = useState<{
+    status: 'idle' | 'loading' | 'ready' | 'error';
+    message: string;
+    budgetName?: string;
+    budgetVersion?: number;
+    approvedHeads: number;
+    mappedNames: number;
+    conflicts: string[];
+    aliases: Array<{ originalName: string; budgetName: string }>;
+  }>({ status: 'idle', message: '', approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    const branchId = effectiveActiveBranchId || '';
+    const fy = selectedFinancialYear;
+    if (!branchId || !fy || fy === 'ALL') {
+      setBudgetMappingFeed({
+        status: 'idle', message: 'Select one branch and financial year for approved Budget mappings.',
+        approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [],
+      });
+      return;
+    }
+    setBudgetMappingFeed(previous => ({ ...previous, status: 'loading', message: 'Checking approved Budget–Tally mappings…', aliases: [] }));
+    const load = async () => {
+      try {
+        const token = await currentUser?.getIdToken();
+        if (!token) throw new Error('Sign in to verify accounting identities.');
+        const query = new URLSearchParams({ branchId, financialYear: fy });
+        const response = await fetch('/api/accounting/mapping-projection?' + query, {
+          headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'Central mapping lookup failed.');
+        if (cancelled) return;
+        setBudgetMappingFeed({
+          status: 'ready',
+          message: result.budget ? 'Approved Budget and mapping registry connected.' : 'No approved Budget found for this branch and year.',
+          budgetName: result.budget?.name,
+          budgetVersion: result.budget?.version,
+          approvedHeads: Number(result.approvedHeads || 0),
+          mappedNames: Number(result.mappedNames || 0),
+          conflicts: Array.isArray(result.conflicts) ? result.conflicts : [],
+          aliases: Array.isArray(result.aliases) ? result.aliases : [],
+        });
+      } catch (error: any) {
+        if (!cancelled) setBudgetMappingFeed({
+          status: 'error', message: error.message || 'Mapping registry unavailable.',
+          approvedHeads: 0, mappedNames: 0, conflicts: [], aliases: [],
+        });
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [effectiveActiveBranchId, selectedFinancialYear, currentUser]);
+
+  const mappedNamesBySource = useMemo(() => new Map(budgetMappingFeed.aliases.map(
+    pair => [pair.originalName.trim().toLocaleLowerCase(), pair.budgetName]
+  )), [budgetMappingFeed.aliases]);
+  const projectLedgerName = (name: string) =>
+    mappedNamesBySource.get(String(name || '').trim().toLocaleLowerCase()) || name;
 
   // Active slide selection
   // Connectors is the directory for all 15 workspaces, not a shortcut to Slide 01.
@@ -1883,10 +1946,10 @@ export function FinancialManagementCentre() {
                             </Badge>
                           </td>
                           <td className="p-3 font-semibold text-slate-800">
-                            {tx.debitAccountName || tx.accountId}
+                            {projectLedgerName(tx.debitAccountName || tx.accountId)}
                           </td>
                           <td className="p-3 font-semibold text-slate-800">
-                            {tx.creditAccountName || tx.ledgerId}
+                            {projectLedgerName(tx.creditAccountName || tx.ledgerId)}
                           </td>
                           <td className="p-3 text-right font-mono font-bold text-slate-900">
                             {inr(tx.amount)}
@@ -2087,6 +2150,40 @@ export function FinancialManagementCentre() {
             </div>
           </section>
 
+          {/* Shared approved identity status for all 15 slides: read-only projection. */}
+          <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-white p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h3 className="text-xs font-black uppercase tracking-wider text-indigo-950 flex items-center gap-2">
+                <GitMerge className="h-4 w-4" /> Central Budget–Tally Identity Bridge
+              </h3>
+              <p className="text-xs text-slate-700">{budgetMappingFeed.message}</p>
+              {budgetMappingFeed.budgetName && (
+                <p className="text-[11px] text-slate-600">
+                  {budgetMappingFeed.budgetName} · version {budgetMappingFeed.budgetVersion || 1} ·
+                  {' '}{budgetMappingFeed.approvedHeads} approved heads · {budgetMappingFeed.mappedNames} linked source names
+                </p>
+              )}
+              {budgetMappingFeed.conflicts.length > 0 && (
+                <p className="text-xs font-bold text-rose-700">
+                  {budgetMappingFeed.conflicts.length} ambiguous alias(es). The original source names are preserved.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className={cn('text-[10px]',
+                budgetMappingFeed.status === 'ready' && budgetMappingFeed.approvedHeads > 0
+                  ? 'bg-emerald-700 text-white' : 'bg-amber-100 text-amber-900'
+              )}>
+                {budgetMappingFeed.status === 'ready' && budgetMappingFeed.approvedHeads > 0
+                  ? 'Approved Identity Connected' : 'Mapping Review Required'}
+              </Badge>
+              <Link href="/dashboard/accounts/tally-integration">
+                <Button variant="outline" size="sm" className="rounded-lg border-indigo-200 bg-white text-indigo-800 font-bold text-xs">
+                  Review Tally Mapping <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
           {/* 2. ACTIVE SLIDE WORKBENCH — only after a workspace is chosen */}
           {selectedSlideId ? (
           <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
@@ -2488,7 +2585,7 @@ export function FinancialManagementCentre() {
                                     {acc.code}
                                   </td>
                                   <td className="p-3">
-                                    <p className="font-bold text-slate-900">{acc.name}</p>
+                                    <p className="font-bold text-slate-900" title={acc.name === projectLedgerName(acc.name) ? undefined : `Original source ledger: ${acc.name}`}>{projectLedgerName(acc.name)}</p>
                                     <p className="text-[10px] text-muted-foreground font-mono">
                                       {acc.accountGroup || acc.subCategory}
                                       {acc.bankAccountNumber ? ` • A/c ...${acc.bankAccountNumber.slice(-4)}` : ''}
@@ -2628,10 +2725,10 @@ export function FinancialManagementCentre() {
                                   </Badge>
                                 </td>
                                 <td className="p-3 font-semibold text-slate-800">
-                                  {tx.debitAccountName || tx.accountId}
+                                  {projectLedgerName(tx.debitAccountName || tx.accountId)}
                                 </td>
                                 <td className="p-3 font-semibold text-slate-800">
-                                  {tx.creditAccountName || tx.ledgerId}
+                                  {projectLedgerName(tx.creditAccountName || tx.ledgerId)}
                                 </td>
                                 <td className="p-3 text-right font-mono font-bold text-slate-900">
                                   {inr(tx.amount)}
