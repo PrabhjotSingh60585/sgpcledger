@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles, FileDown, Settings2, SaveAll, ArrowUpDown, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -705,6 +705,9 @@ export default function DetailedAttendanceReport({
     const [livePunches, setLivePunches] = React.useState<any[]>([]);
     const [reverseLogOrder, setReverseLogOrder] = React.useState(false);
     const [isSyncing, setIsSyncing] = React.useState(false);
+    const [correctionOpen, setCorrectionOpen] = React.useState(false);
+    const [correctionReason, setCorrectionReason] = React.useState('');
+    const [correctionBusy, setCorrectionBusy] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
     const isExecutive = currentUserRole === 'executive';
     const canScopeBranch = isAdmin || isExecutive;
@@ -778,6 +781,43 @@ export default function DetailedAttendanceReport({
     React.useEffect(() => {
         syncLivePunches();
     }, [syncLivePunches]);
+
+    const clearMatrixAttendance = async () => {
+        if (!currentUser || correctionReason.trim().length < 10) {
+            toast({ variant: 'destructive', title: 'A correction reason of at least 10 characters is required.' });
+            return;
+        }
+        const ids = selectedEmployeeIds.length ? selectedEmployeeIds : employeesInReport.map(e => e.id);
+        const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+        if (!branchId || !ids.length) {
+            toast({ variant: 'destructive', title: 'Select a branch and at least one employee.' });
+            return;
+        }
+        setCorrectionBusy(true);
+        try {
+            const token = await currentUser.getIdToken();
+            const response = await fetch('/api/attendance/matrix-correction', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                    branchId, employeeIds: ids,
+                    startDate: `${year}-${String(activeMonth).padStart(2, '0')}-01`,
+                    endDate: `${year}-${String(activeMonth).padStart(2, '0')}-${String(new Date(year, activeMonth, 0).getDate()).padStart(2, '0')}`,
+                    reason: correctionReason.trim(),
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Correction failed');
+            toast({ title: 'Attendance cleared', description: `${result.removed} calculated records backed up. Sync fresh machine logs and reload the matrix.` });
+            setCorrectionOpen(false);
+            setCorrectionReason('');
+            await syncLivePunches();
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Could not clear attendance', description: error instanceof Error ? error.message : 'Try again.' });
+        } finally {
+            setCorrectionBusy(false);
+        }
+    };
 
     const employeesInReport = React.useMemo(() => {
         const userEmployees = employees.filter(e => {
@@ -1240,6 +1280,30 @@ export default function DetailedAttendanceReport({
                             {reverseLogOrder ? "Reverse Order (31 → 1)" : "Normal Order (1 → 31)"}
                         </Button>
 
+                        <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="sm" className="rounded-2xl font-bold h-11 border-red-200 text-red-700 gap-1.5">
+                                    <Trash2 className="h-4 w-4" /> Clear Incorrect Data
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Clear calculated attendance</DialogTitle>
+                                    <DialogDescription>
+                                        Clears {selectedEmployeeIds.length ? selectedEmployeeIds.length + ' selected employees' : 'all displayed employees'} for {format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')}.
+                                        Original machine punches remain untouched. Approved payroll is protected. A backup is kept for audit.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <Label htmlFor="attendance-correction-reason">Reason for correction</Label>
+                                <Input id="attendance-correction-reason" value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="Explain why this data is incorrect" />
+                                <DialogFooter>
+                                    <Button variant="outline" onClick={() => setCorrectionOpen(false)}>Cancel</Button>
+                                    <Button variant="destructive" disabled={correctionBusy || correctionReason.trim().length < 10} onClick={clearMatrixAttendance}>
+                                        {correctionBusy ? 'Clearing...' : 'Confirm Clear & Backup'}
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
                         <Button 
                             variant="outline" 
                             size="sm"
