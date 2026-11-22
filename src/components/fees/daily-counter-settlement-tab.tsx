@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 import { Switch } from '@/components/ui/switch';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import jsPDF from 'jspdf';
@@ -176,20 +177,13 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
   }, [denominations]);
 
   // Filter receipts for the selected date
-  const dayReceipts = React.useMemo(() => {
-    return (studentReceipts || []).filter(r => {
-      if ((r as any).status === 'Cancelled') return false;
-      const rDate = String(r.receiptDate || r.transactionDate || r.receivedOn || (r as any).date || (r as any).createdAt || '');
-      return rDate.startsWith(settlementDate) && r.branchId === settlementBranchId;
-    });
-  }, [studentReceipts, settlementDate, settlementBranchId]);
+  const receiptSummary = React.useMemo(() =>
+    summarizeFeeCounterReceipts(studentReceipts || [], settlementBranchId, settlementDate),
+  [studentReceipts, settlementDate, settlementBranchId]);
+  const dayReceipts = receiptSummary.receipts;
 
   // System Collection Aggregates
-  const systemCash = React.useMemo(() => {
-    return dayReceipts
-      .filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash')
-      .reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
-  }, [dayReceipts]);
+  const systemCash = receiptSummary.cashAmount;
 
   // Online Receipts Deduplication: Separate unposted vs already-posted receipts
   const postedOnlineReceipts = React.useMemo(() => {
@@ -214,11 +208,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
     return unpostedOnlineReceipts.reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
   }, [unpostedOnlineReceipts]);
 
-  const systemOnline = React.useMemo(() => {
-    return dayReceipts
-      .filter(r => ['upi', 'online', 'card', 'qr', 'neft', 'razorpay'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase()))
-      .reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
-  }, [dayReceipts]);
+  const systemOnline = receiptSummary.onlineAmount;
 
   const depositedCashToday = React.useMemo(() => {
     return cashDeposits
@@ -228,11 +218,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   const cashAvailableForDeposit = Math.max(0, systemCash - depositedCashToday);
 
-  const systemCheque = React.useMemo(() => {
-    return dayReceipts
-      .filter(r => ['cheque', 'dd', 'bank'].includes(String(r.mode || (r as any).paymentMode || '').toLowerCase()))
-      .reduce((sum, r) => sum + Number(r.amountPaid || r.amount || 0), 0);
-  }, [dayReceipts]);
+  const systemCheque = receiptSummary.chequeAmount;
 
   const systemTotal = systemCash + systemOnline + systemCheque;
 
