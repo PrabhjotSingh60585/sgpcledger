@@ -62,7 +62,7 @@ export type FeeAnalytics = {
     averageReceipt: number;
     classesWithDues: number;
   };
-  classes: FeeClassAnalytics[];
+  breakdown: { transportDemand: number; transportCollected: number; transportOutstanding: number; transportDiscount: number; tuitionDiscount: number; fineApplied: number; fineWaived: number; fineCollected: number; fineOutstanding: number; otherCollected: number; unallocatedReceipts: number };\n  classes: FeeClassAnalytics[];
   modes: FeeModeAnalytics[];
   months: FeeMonthAnalytics[];
   buckets: {
@@ -207,7 +207,7 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
-  let totalConcessions = 0;
+  let totalConcessions = 0;\n  const breakdown = { transportDemand: 0, transportCollected: 0, transportOutstanding: 0, transportDiscount: 0, tuitionDiscount: 0, fineApplied: 0, fineWaived: 0, fineCollected: 0, fineOutstanding: 0, otherCollected: 0, unallocatedReceipts: 0 };
 
   students.forEach(student => {
     const position = resolveStudentFeePosition({
@@ -232,6 +232,12 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
     totalCollected += position.paid;
     totalOutstanding += position.outstanding;
     totalConcessions += position.concession;
+    const detail = position.summary;
+    breakdown.transportDemand += detail.heads.filter(h => h.isTransport).reduce((n,h) => n + h.dueAmount, 0);
+    breakdown.transportDiscount += detail.transportDiscount;
+    breakdown.tuitionDiscount += detail.tuitionDiscount;
+    breakdown.fineApplied += Math.max(0, detail.fineAmount);
+    breakdown.fineWaived += detail.fineWaived ? Math.max(0, detail.fineAmount) : 0;
 
     if (position.demand <= 0) buckets.noDues += 1;
     else if (position.paid >= position.demand) buckets.fullyPaid += 1;
@@ -285,6 +291,16 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
   FISCAL_MONTHS.forEach(month => monthTotals.set(month, { collected: 0, receipts: 0 }));
 
   receipts.forEach(receipt => {
+    let allocated = 0;
+    (receipt.items || []).forEach(item => {
+      const paid = Math.max(0, Number(item.paidAmount) || 0);
+      allocated += paid;
+      const head = String(item.headName || '').toLowerCase();
+      if (/transport|bus fee/.test(head)) breakdown.transportCollected += paid;
+      else if (/fine|late fee|penalty/.test(head)) breakdown.fineCollected += paid;
+      else breakdown.otherCollected += paid;
+    });
+    breakdown.unallocatedReceipts += Math.max(0, (Number(receipt.amount) || 0) - allocated);
     const amount = Number(receipt.amount) || 0;
 
     const mode = normaliseMode(receipt.mode);
@@ -304,6 +320,8 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
     monthEntry.receipts += 1;
   });
 
+  breakdown.transportOutstanding = Math.max(0, breakdown.transportDemand - breakdown.transportDiscount - breakdown.transportCollected);
+  breakdown.fineOutstanding = Math.max(0, breakdown.fineApplied - breakdown.fineWaived - breakdown.fineCollected);
   const modes: FeeModeAnalytics[] = Array.from(modeTotals.entries())
     .map(([mode, value]) => ({
       mode,
