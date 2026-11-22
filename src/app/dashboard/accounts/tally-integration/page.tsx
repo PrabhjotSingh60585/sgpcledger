@@ -64,6 +64,10 @@ import {
 } from 'lucide-react';
 import { TallyAccountIdentityCentre } from '@/components/accounting/tally-account-identity-centre';
 import { getStoredTallyAccountMappings, TallyAccountMapping } from '@/lib/tally-account-identity-service';
+import { fetchServerTallyMappings } from '@/lib/tally-mapping-registry';
+import { fetchAllBudgets } from '@/lib/budget-storage';
+import type { BudgetDocument } from '@/types/budget-builder';
+import { buildApprovedBudgetLedgerProjection, type ExportLedgerNameMode } from '@/lib/accounting/ledger-name-projection';
 import {
   detectAndAnalyzeTallyFile,
   parseTallyXml,
@@ -1068,6 +1072,11 @@ export default function TallyIntegrationPage() {
   // REVERSE EXPORT: SGPC TO TALLY XML GENERATOR
   // =========================================================================
   const [exportScope, setExportScope] = useState<'ALL' | 'JV' | 'DAYBOOK' | 'MASTERS'>('ALL');
+  const [exportLedgerNameMode, setExportLedgerNameMode] = useState<ExportLedgerNameMode>('original_tally');
+  const [exportMappingStatus, setExportMappingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [exportMappingError, setExportMappingError] = useState('');
+  const [exportApprovedMappings, setExportApprovedMappings] = useState<TallyAccountMapping[]>([]);
+  const [exportApprovedBudgets, setExportApprovedBudgets] = useState<BudgetDocument[]>([]);
   const [exportStartDate, setExportStartDate] = useState(() => {
     const now = new Date();
     return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -1077,6 +1086,49 @@ export default function TallyIntegrationPage() {
     return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   });
   const [isCopied, setIsCopied] = useState(false);
+
+  const exportBranchId = String(currentBranchId || currentUserProfile?.branchId || '').trim();
+  const exportFinancialYear = exportStartDate ? getFinancialYear(exportStartDate) : selectedFinancialYear;
+  const exportDatesShareYear = !!exportStartDate && !!exportEndDate
+    && getFinancialYear(exportStartDate) === getFinancialYear(exportEndDate);
+
+  useEffect(() => {
+    if (activeTab !== 'export' || exportLedgerNameMode !== 'budget_head') return;
+    let cancelled = false;
+    setExportMappingStatus('loading');
+    setExportMappingError('');
+    const load = async () => {
+      try {
+        if (!exportBranchId || !currentUser) throw new Error('Select a branch and sign in before using approved Budget head names.');
+        if (!exportDatesShareYear) throw new Error('Budget-head export requires dates within one financial year.');
+        const token = await currentUser.getIdToken();
+        const [mappingResult, budgets] = await Promise.all([
+          fetchServerTallyMappings({ branchId: exportBranchId, token }),
+          fetchAllBudgets(exportBranchId),
+        ]);
+        if (!mappingResult.ok) throw new Error(mappingResult.error);
+        if (cancelled) return;
+        setExportApprovedMappings(mappingResult.data);
+        setExportApprovedBudgets(budgets);
+        setExportMappingStatus('ready');
+      } catch (error: any) {
+        if (cancelled) return;
+        setExportApprovedMappings([]);
+        setExportApprovedBudgets([]);
+        setExportMappingStatus('error');
+        setExportMappingError(error?.message || 'Cannot verify approved mappings.');
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [activeTab, exportLedgerNameMode, exportBranchId, exportDatesShareYear, exportFinancialYear, currentUser]);
+
+  const exportNameProjection = useMemo(() => buildApprovedBudgetLedgerProjection({
+    mappings: exportApprovedMappings,
+    budgets: exportApprovedBudgets,
+    branchId: exportBranchId,
+    financialYear: exportFinancialYear,
+  }), [exportApprovedMappings, exportApprovedBudgets, exportBranchId, exportFinancialYear]);
 
   const filteredExportJVs = useMemo(
     () => existingJVs.filter(jv => (!exportStartDate || jv.date >= exportStartDate) && (!exportEndDate || jv.date <= exportEndDate)),
@@ -1088,11 +1140,13 @@ export default function TallyIntegrationPage() {
   );
 
   const exportTallyXml = useMemo(() => {
+    const exportedName = (original: string) => exportLedgerNameMode === 'budget_head'
+      ? exportNameProjection.resolve(original) : original;
     const jvXmlList = filteredExportJVs.map((jv, index) => {
       const tallyDate = jv.date.replace(/-/g, '');
       const ledgerEntries = jv.entries.map(e => `
         <ALLLEDGERENTRIES.LIST>
-            <LEDGERNAME>${e.accountName}</LEDGERNAME>
+            <LEDGERNAME>${escapeXml(exportedName(e.tallyLedgerName || e.accountName))}</LEDGERNAME>
             <ISDEEMEDPOSITIVE>${e.debit > 0 ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE>
             <AMOUNT>${e.debit > 0 ? `-${e.debit}` : e.credit}</AMOUNT>
         </ALLLEDGERENTRIES.LIST>`).join('');
@@ -1117,6 +1171,12 @@ export default function TallyIntegrationPage() {
       const isReceipt = dbEntry.type === 'Receipt';
       const vchType = isReceipt ? 'Receipt' : 'Payment';
       const amount = dbEntry.amount;
+      // For Tally-origin entries, debit/credit account fields retain the
+      // imported source ledger names. Do not use a hard-coded bank ledger.
+      const sourceHeadName = dbEntry.tallyLedgerName || dbEntry.accountHead ||
+        (isReceipt ? dbEntry.creditAccount : dbEntry.debitAccount) || 'General Operational Head';
+      const originalBankName = (isReceipt ? dbEntry.debitAccount : dbEntry.creditAccount) ||
+        (dbEntry.paymentMode === 'Bank' ? 'Bank Account' : 'Cash in Hand');
 
       return `
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
@@ -1129,12 +1189,12 @@ export default function TallyIntegrationPage() {
                 <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
                 <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
                 <ALLLEDGERENTRIES.LIST>
-                    <LEDGERNAME>${dbEntry.accountHead || 'General Operational Head'}</LEDGERNAME>
+                    <LEDGERNAME>${escapeXml(exportedName(sourceHeadName))}</LEDGERNAME>
                     <ISDEEMEDPOSITIVE>${isReceipt ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
                     <AMOUNT>${isReceipt ? amount : `-${amount}`}</AMOUNT>
                 </ALLLEDGERENTRIES.LIST>
                 <ALLLEDGERENTRIES.LIST>
-                    <LEDGERNAME>${dbEntry.paymentMode === 'Bank' ? 'State Bank of India (Treasury A/c 30129)' : 'Cash in Hand (General Golak & Counter)'}</LEDGERNAME>
+                    <LEDGERNAME>${escapeXml(originalBankName)}</LEDGERNAME>
                     <ISDEEMEDPOSITIVE>${isReceipt ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE>
                     <AMOUNT>${isReceipt ? `-${amount}` : amount}</AMOUNT>
                 </ALLLEDGERENTRIES.LIST>
@@ -1165,6 +1225,7 @@ export default function TallyIntegrationPage() {
   Period      : ${exportStartDate || 'Beginning'} to ${exportEndDate || 'Latest'}
   Records     : ${recordSummary}
   Generated   : ${generatedAt}
+  Names       : ${exportLedgerNameMode === 'budget_head' ? 'Approved Budget head names (mapped only)' : 'Original Tally/source ledger names'}
   Prepared by : SGPC Ledger Accounting Engine v3.0
 -->
 <ENVELOPE>
@@ -1183,7 +1244,7 @@ ${bodyData}
         </IMPORTDATA>
     </BODY>
 </ENVELOPE>`;
-  }, [filteredExportJVs, filteredExportDayBook, exportScope, currentUserProfile]);
+  }, [filteredExportJVs, filteredExportDayBook, exportScope, currentUserProfile, exportLedgerNameMode, exportNameProjection]);
 
   const exportScopeCounts = useMemo(() => {
     const journals = exportScope === 'DAYBOOK' ? 0 : filteredExportJVs.length;
@@ -1194,10 +1255,26 @@ ${bodyData}
   const exportFileName = useMemo(() => {
     const scopeLabel = exportScope === 'JV' ? 'JournalVouchers' : exportScope === 'DAYBOOK' ? 'DayBook' : 'AllVouchers';
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    return `SGPC_Ledger_Tally_Export_${scopeLabel}_${exportStartDate || 'Start'}_${exportEndDate || 'End'}_${stamp}.xml`;
-  }, [exportScope, exportStartDate, exportEndDate]);
+    const naming = exportLedgerNameMode === 'budget_head' ? 'ApprovedBudgetHeads' : 'OriginalTallyNames';
+    return `SGPC_Ledger_Tally_Export_${scopeLabel}_${naming}_${exportStartDate || 'Start'}_${exportEndDate || 'End'}_${stamp}.xml`;
+  }, [exportScope, exportStartDate, exportEndDate, exportLedgerNameMode]);
 
   const handleDownloadExportXml = () => {
+    if (exportLedgerNameMode === 'budget_head' && (
+      exportMappingStatus !== 'ready' ||
+      !exportDatesShareYear ||
+      exportNameProjection.approvedHeads === 0 ||
+      exportNameProjection.mappedNames === 0 ||
+      exportNameProjection.conflicts.length > 0
+    )) {
+      toast({
+        variant: 'destructive',
+        title: 'Approved Budget Mapping Required',
+        description: exportMappingError ||
+          'Cannot export renamed ledgers until the approved branch Budget and centrally approved, conflict-free Tally mappings are available for this financial year.',
+      });
+      return;
+    }
     if (!exportStartDate || !exportEndDate) {
       toast({ variant: 'destructive', title: 'Period required', description: 'Select both a From and To date for the export.' });
       return;
@@ -3255,6 +3332,29 @@ ${bodyData}
                   </Select>
                 </div>
 
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Export Ledger Names</Label>
+                  <Select value={exportLedgerNameMode} onValueChange={(value: ExportLedgerNameMode) => setExportLedgerNameMode(value)}>
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="original_tally">Original Tally Ledger Names</SelectItem>
+                      <SelectItem value="budget_head">Approved Budget Head Names</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-slate-500 leading-relaxed">
+                    Transactions, dates, voucher numbers, amounts and debit/credit sides remain unchanged.
+                    Only centrally approved Tally-to-Budget mappings can rename the export view.
+                  </p>
+                  {exportLedgerNameMode === 'budget_head' && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[10px] text-amber-900">
+                      {exportMappingStatus === 'loading' ? 'Checking approved Budget and Tally mapping registry…'
+                        : exportMappingStatus === 'error' ? exportMappingError
+                        : exportNameProjection.conflicts.length ? `${exportNameProjection.conflicts.length} conflicting ledger name(s) must be resolved first.`
+                        : `${exportNameProjection.mappedNames} approved Tally names mapped to ${exportNameProjection.approvedHeads} Budget heads. Unmapped bank/party names remain unchanged.`}
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
@@ -3301,6 +3401,10 @@ ${bodyData}
 
                 <Button
                   onClick={handleDownloadExportXml}
+                  disabled={exportLedgerNameMode === 'budget_head' && (
+                    exportMappingStatus !== 'ready' || exportNameProjection.approvedHeads === 0 ||
+                    exportNameProjection.mappedNames === 0 || exportNameProjection.conflicts.length > 0 || !exportDatesShareYear
+                  )}
                   className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
                 >
                   <Download className="h-4 w-4 mr-2" /> Download Tally XML
