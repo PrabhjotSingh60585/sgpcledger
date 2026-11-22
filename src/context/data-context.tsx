@@ -1775,7 +1775,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const stage = req.approvalStage || 'principal';
     const isPrincipalActor = actorRole === 'principal';
     const isAdminActor = actorRole === 'admin' || isAdmin;
-    const isSecretaryActor = isExecutive || actorRole === 'executive' || actorRole === 'assistant_director';
+    // Assistant Director has oversight access, not the Secretary Education's final-sanction authority.
+    const isSecretaryActor = isExecutive && (actorRole === 'executive' || actorRole === 'secretary_education');
 
     // Safeguard 3: Branch isolation for Principal review
     const userBranch = currentUserProfile?.branchId || branchRootId;
@@ -1865,7 +1866,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       });
       await updateSourceRecord('Pending');
     } else if (stage === 'admin') {
-      const isUnderThresholdBill = ['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000;
+      // Bills at exactly ₹5,000 also require the Secretary Education's final sanction.
+      const isUnderThresholdBill = ['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) < 5000;
       await updateDoc(doc(db, 'approval_requests', requestId), {
         approvalStage: isUnderThresholdBill ? 'complete' : 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: isUnderThresholdBill ? 'Approved' : 'Pending',
         adminApprovedBy: user.uid, adminApprovedByName: actorName, adminApprovedAt: now,

@@ -132,16 +132,16 @@ export interface PortalDefinition {
 // ─── Approval Thresholds (non-negotiable constants) ──────────────────────────
 
 export const APPROVAL_THRESHOLDS = {
-  /** Bills ≤ this amount only require Principal + Auditor/Admin */
+  /** Bills below this amount only require Principal + Auditor/Admin */
   LARGE_AMOUNT_INR: 5_000,
-  /** Ordered stages for amounts ≤ ₹5,000 */
+  /** Ordered stages for amounts below ₹5,000 */
   STANDARD_CHAIN:      ['principal', 'auditor'] as PortalId[],
-  /** Ordered stages for amounts > ₹5,000 (Secretary Education is final gate) */
+  /** Ordered stages for amounts at least ₹5,000 (Secretary Education is final gate) */
   LARGE_AMOUNT_CHAIN:  ['principal', 'auditor', 'secretary_education'] as PortalId[],
 } as const;
 
 export function requiresLargeAmountApproval(amountInRupees: number): boolean {
-  return amountInRupees > APPROVAL_THRESHOLDS.LARGE_AMOUNT_INR;
+  return amountInRupees >= APPROVAL_THRESHOLDS.LARGE_AMOUNT_INR;
 }
 
 export function getApprovalChain(amountInRupees: number): readonly PortalId[] {
