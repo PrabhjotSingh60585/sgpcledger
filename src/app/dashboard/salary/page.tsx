@@ -96,7 +96,12 @@ export default function SalaryManagementPage() {
       ? 'revisions_claims'
       : initialTabFromUrl === 'wizard'
       ? 'setup'
+      : initialTabFromUrl === 'attendance-spreadsheet'
+      ? 'attendance'
       : initialTabFromUrl) || 'setup'
+  );
+  const [attendanceView, setAttendanceView] = React.useState<'matrix' | 'sheet'>(
+    initialTabFromUrl === 'attendance-spreadsheet' ? 'sheet' : 'matrix'
   );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
@@ -115,6 +120,13 @@ export default function SalaryManagementPage() {
       } else if (tabParam === 'wizard') {
         setIsWizardModalOpen(true);
         setActiveTab('setup');
+      } else if (tabParam === 'attendance-spreadsheet') {
+        // Keep older spreadsheet bookmarks working after consolidating the views.
+        setAttendanceView('sheet');
+        setActiveTab('attendance');
+      } else if (tabParam === 'attendance') {
+        setAttendanceView('matrix');
+        setActiveTab('attendance');
       } else if (['setup', 'config', 'apply'].includes(tabParam)) {
         setActiveTab('setup');
       } else {
@@ -149,12 +161,11 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Salary Setup is first; attendance review tools appear before Final Review.
+    // Central administrators: Salary Setup is first; both attendance tools live in one Attendance tab.
     if (isAdmin) {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
-        { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'process', label: 'Calculator', icon: Calculator },
@@ -166,7 +177,7 @@ export default function SalaryManagementPage() {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
@@ -343,16 +354,30 @@ export default function SalaryManagementPage() {
           <TabsContent value="employees" className="m-0 focus-visible:ring-0">
             <EmployeesTab />
           </TabsContent>
-          {isAdmin && (
-            <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
-              <DetailedAttendanceReport />
-            </TabsContent>
-          )}
-          {isAdmin && (
-            <TabsContent value="attendance-spreadsheet" className="m-0 focus-visible:ring-0">
-              <AttendanceSpreadsheetDialog isEmbedded />
-            </TabsContent>
-          )}
+          <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
+            <Tabs value={attendanceView} onValueChange={(view: string) => setAttendanceView(view as 'matrix' | 'sheet')} className="space-y-4">
+              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50/70 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4 dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30">
+                <div className="space-y-1">
+                  <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-slate-50">Monthly Staff Attendance</h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Review the attendance matrix or edit the interactive sheet before sending verified attendance to the salary calculator.</p>
+                </div>
+                <TabsList aria-label="Salary Desk attendance views" className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-slate-100 p-1 sm:w-auto dark:bg-slate-800">
+                  <TabsTrigger value="matrix" className="gap-2 rounded-lg px-3 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-950">
+                    <LayoutDashboard className="h-4 w-4" /> Attendance Matrix Grid
+                  </TabsTrigger>
+                  <TabsTrigger value="sheet" className="gap-2 rounded-lg px-3 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-950">
+                    <FileSpreadsheet className="h-4 w-4" /> Interactive Sheet
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="matrix" className="m-0 focus-visible:ring-0">
+                <DetailedAttendanceReport />
+              </TabsContent>
+              <TabsContent value="sheet" className="m-0 focus-visible:ring-0">
+                <AttendanceSpreadsheetDialog isEmbedded />
+              </TabsContent>
+            </Tabs>
+          </TabsContent>
           <TabsContent value="process" className="m-0 focus-visible:ring-0">
             <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
           </TabsContent>
