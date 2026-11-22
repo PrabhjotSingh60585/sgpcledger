@@ -81,6 +81,7 @@ import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
 import FineConfigurationTab from './fine-configuration-tab';
 import { DefaultersDemandNoticesTab } from './defaulters-demand-notices-tab';
 import { DailyCounterSettlementTab } from './daily-counter-settlement-tab';
+import { CashInHandDesk } from './cash-in-hand-desk';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 
@@ -987,7 +988,14 @@ export function FeesHub() {
                             </p>
                         </div>
                     </div>
-                    <DailyCounterSettlementTab />
+                    <Tabs defaultValue="daily_settlement" className="w-full space-y-5">
+                      <TabsList className="flex h-auto w-fit max-w-full flex-wrap gap-2 rounded-2xl bg-slate-100 p-1.5">
+                        <TabsTrigger value="daily_settlement" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-white">Daily Counter Settlement</TabsTrigger>
+                        <TabsTrigger value="cash_in_hand" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-indigo-700 data-[state=active]:text-white">Cash in Hand Desk</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="daily_settlement" className="m-0"><DailyCounterSettlementTab /></TabsContent>
+                      <TabsContent value="cash_in_hand" className="m-0"><CashInHandDesk /></TabsContent>
+                    </Tabs>
                 </TabsContent>
 
 
