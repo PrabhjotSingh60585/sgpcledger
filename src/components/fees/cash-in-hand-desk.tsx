@@ -154,6 +154,9 @@ export function CashInHandDesk({
       setBankCalendarVerified(handovers.bankCalendarVerified !== false);
       setHasLoaded(true);
       setLoadError(null);
+      // Unlock custody controls as soon as the custody GET succeeds.
+      // The optional bank-register request may still be in flight.
+      setLoading(false);
     } catch (error: any) {
       setHasLoaded(false);
       setLoadError(error.message || 'Could not verify the cash custody register.');
