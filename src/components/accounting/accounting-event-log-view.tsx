@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase';
@@ -72,6 +73,7 @@ interface AccountingEventLogViewProps {
 
 export function AccountingEventLogView({ onBack, branchFilterOverride }: AccountingEventLogViewProps) {
   const { toast } = useToast();
+  const authorizedFetch = useAccountingRequest();
   const db = useFirestore();
   const { selectedFinancialYear } = useFinancialYear();
   const { currentBranchId, branches = [] } = useData();
@@ -99,7 +101,7 @@ export function AccountingEventLogView({ onBack, branchFilterOverride }: Account
       }
       url.searchParams.set('limit', '100');
 
-      const res = await fetch(url.toString(), {
+      const res = await authorizedFetch(url.toString(), {
         headers: { 'Cache-Control': 'no-cache' },
       });
 
@@ -202,7 +204,7 @@ export function AccountingEventLogView({ onBack, branchFilterOverride }: Account
     } finally {
       setIsLoading(false);
     }
-  }, [db, effectiveBranchId]);
+  }, [db, effectiveBranchId, authorizedFetch]);
 
   useEffect(() => {
     fetchAuthoritativeEvents();

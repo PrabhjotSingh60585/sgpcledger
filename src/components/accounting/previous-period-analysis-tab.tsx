@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { 
   History, 
   RefreshCw, 
@@ -28,6 +29,7 @@ interface PreviousPeriodAnalysisTabProps {
 
 export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTabProps) {
   const { toast } = useToast();
+  const authorizedFetch = useAccountingRequest();
   const [isLoading, setIsLoading] = useState(false);
   const [basePeriod, setBasePeriod] = useState('2026-10');
   const [compPeriod, setCompPeriod] = useState('2026-09');
@@ -44,12 +46,16 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
     setIsLoading(true);
     try {
       const baseFrom = `${basePeriod}-01`;
-      const baseTo = `${basePeriod}-31`;
+      const [baseYear, baseMonth] = basePeriod.split('-').map(Number);
+      const baseLastDay = new Date(Date.UTC(baseYear, baseMonth, 0)).getUTCDate();
+      const baseTo = `${basePeriod}-${String(baseLastDay).padStart(2, '0')}`;
       const compFrom = `${compPeriod}-01`;
-      const compTo = `${compPeriod}-31`;
+      const [compYear, compMonth] = compPeriod.split('-').map(Number);
+      const compLastDay = new Date(Date.UTC(compYear, compMonth, 0)).getUTCDate();
+      const compTo = `${compPeriod}-${String(compLastDay).padStart(2, '0')}`;
 
       const url = `/api/accounting/period-analysis?branchId=${branchId || 'all'}&baseFrom=${baseFrom}&baseTo=${baseTo}&compFrom=${compFrom}&compTo=${compTo}`;
-      const res = await fetch(url);
+      const res = await authorizedFetch(url);
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -79,7 +85,7 @@ export function PreviousPeriodAnalysisTab({ branchId }: PreviousPeriodAnalysisTa
 
     setIsComparingEvents(true);
     try {
-      const res = await fetch(`/api/accounting/period-analysis?eventIdA=${encodeURIComponent(eventIdA.trim())}&eventIdB=${encodeURIComponent(eventIdB.trim())}`);
+      const res = await authorizedFetch(`/api/accounting/period-analysis?eventIdA=${encodeURIComponent(eventIdA.trim())}&eventIdB=${encodeURIComponent(eventIdB.trim())}`);
       const data = await res.json();
       if (data.success) {
         setComparisonResult(data.comparison);

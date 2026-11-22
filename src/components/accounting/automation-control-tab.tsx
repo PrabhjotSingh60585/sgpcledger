@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { 
   Cpu, 
   RefreshCw, 
@@ -36,6 +37,7 @@ interface AutomationControlTabProps {
 
 export function AutomationControlTab({ branchId, onNavigateTab }: AutomationControlTabProps) {
   const { toast } = useToast();
+  const authorizedFetch = useAccountingRequest();
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<any>({
@@ -47,29 +49,30 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
   const [modules, setModules] = useState<ModuleAutomationSetting[]>([]);
   const [recentEvents, setRecentEvents] = useState<any[]>([]);
   const [dryRunResult, setDryRunResult] = useState<any>(null);
+  const [connectionError, setConnectionError] = useState('');
 
   const fetchStatus = async () => {
     setIsLoading(true);
+    setConnectionError('');
     try {
-      const res = await fetch(`/api/accounting/automation?branchId=${branchId || 'all'}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setMetrics(data.metrics || {});
-          setModules(data.modules || []);
-        }
-      }
+      const res = await authorizedFetch(`/api/accounting/automation?branchId=${branchId || 'all'}`);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load accounting automation settings.');
+      setMetrics(data.metrics || {});
+      setModules(data.modules || []);
 
       // Fetch recent authentic events for the activity table
-      const eventsRes = await fetch(`/api/accounting/engine?limit=5${branchId && branchId !== 'all' ? `&branchId=${branchId}` : ''}`);
+      const eventsRes = await authorizedFetch(`/api/accounting/engine?limit=5${branchId && branchId !== 'all' ? `&branchId=${branchId}` : ''}`);
       if (eventsRes.ok) {
         const eventsData = await eventsRes.json();
         if (eventsData.success && Array.isArray(eventsData.events)) {
           setRecentEvents(eventsData.events.slice(0, 5));
         }
       }
-    } catch (err) {
-      console.error('Failed to load automation metrics', err);
+    } catch (err: any) {
+      setModules([]);
+      setRecentEvents([]);
+      setConnectionError(err?.message || 'Unable to load accounting automation metrics.');
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +87,7 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
     setIsUpdating(moduleId);
 
     try {
-      const res = await fetch('/api/accounting/automation', {
+      const res = await authorizedFetch('/api/accounting/automation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,7 +125,7 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
 
   const handleTriggerDryRun = async (moduleId?: string) => {
     try {
-      const res = await fetch('/api/accounting/automation', {
+      const res = await authorizedFetch('/api/accounting/automation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -152,16 +155,17 @@ export function AutomationControlTab({ branchId, onNavigateTab }: AutomationCont
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       
+      {connectionError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900">{connectionError}</div>}
       {/* Slim Performance & SLA Bar */}
       <div className="p-2.5 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 text-xs font-mono shadow-xs">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
-            <Activity className="h-3.5 w-3.5 text-emerald-400 animate-pulse" /> ENGINE ACTIVE
+            <Activity className="h-3.5 w-3.5 text-emerald-400" /> {connectionError ? 'ENGINE DATA UNAVAILABLE' : isLoading ? 'LOADING ENGINE STATUS' : 'ACCOUNTING ENGINE'}
           </span>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-300">Latency: <strong className="text-white font-bold">18ms</strong></span>
+          <span className="text-slate-300">Source events: <strong className="text-white font-bold">{metrics.totalReceivedEvents ?? '—'}</strong></span>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-300">Queue Backlog: <strong className="text-emerald-400 font-bold">0 Pending</strong></span>
+          <span className="text-slate-300">Exceptions: <strong className="text-amber-300 font-bold">{metrics.openExceptionsCount ?? '—'}</strong></span>
         </div>
         <div className="flex items-center gap-3 text-[11px] text-slate-300">
           <span>Idempotent $Dr = Cr$ Enforcement</span>

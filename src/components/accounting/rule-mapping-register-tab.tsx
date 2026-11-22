@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { 
   Plus, 
   RefreshCw, 
@@ -32,6 +33,7 @@ interface RuleMappingRegisterTabProps {
 
 export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps) {
   const { toast } = useToast();
+  const authorizedFetch = useAccountingRequest();
   const [isLoading, setIsLoading] = useState(true);
   const [rules, setRules] = useState<AccountingAutomationRule[]>([]);
   const [filterModule, setFilterModule] = useState('all');
@@ -56,7 +58,7 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
     setIsLoading(true);
     try {
       const url = `/api/accounting/rules?branchId=${branchId || 'all'}&sourceModule=${filterModule}&status=${filterStatus}`;
-      const res = await fetch(url);
+      const res = await authorizedFetch(url);
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -86,7 +88,7 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
 
     setIsSubmittingRule(true);
     try {
-      const res = await fetch('/api/accounting/rules', {
+      const res = await authorizedFetch('/api/accounting/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -135,7 +137,7 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
   const handleSimulateRule = async (rule: AccountingAutomationRule) => {
     setSelectedRuleForSim(rule);
     try {
-      const res = await fetch('/api/accounting/rules', {
+      const res = await authorizedFetch('/api/accounting/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -160,7 +162,7 @@ export function RuleMappingRegisterTab({ branchId }: RuleMappingRegisterTabProps
 
   const handleApproveRule = async (ruleId: string) => {
     try {
-      const res = await fetch('/api/accounting/rules', {
+      const res = await authorizedFetch('/api/accounting/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

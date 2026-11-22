@@ -53,7 +53,7 @@ export function CentralExceptionControlDesk() {
     setLoadingLive(true);
     setLiveError('');
     try {
-      const token = await currentUser.getIdToken();
+      const token = await currentUser.getIdToken(true);
       const response = await fetch('/api/accounting/engine?limit=100', {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
       });
@@ -118,7 +118,7 @@ export function CentralExceptionControlDesk() {
     setIsRetrying(ex.id);
     try {
       if (!currentUser) throw new Error('Sign in before retrying accounting posting.');
-      const token = await currentUser.getIdToken();
+      const token = await currentUser.getIdToken(true);
       const res = await fetch('/api/accounting/post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

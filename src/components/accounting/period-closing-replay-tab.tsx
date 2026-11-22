@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
+import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { 
   Lock, 
   Unlock, 
@@ -28,6 +29,7 @@ interface PeriodClosingReplayTabProps {
 
 export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps) {
   const { toast } = useToast();
+  const authorizedFetch = useAccountingRequest();
   const [selectedPeriod, setSelectedPeriod] = useState('2026-10');
   const [isLoading, setIsLoading] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
@@ -41,14 +43,15 @@ export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps
   const [replayResult, setReplayResult] = useState<any>(null);
 
   // 8-Point Period Readiness Checklist State
+  // Require explicit review of every condition; don't pre-certify unverified audit controls.
   const [checklist, setChecklist] = useState({
-    feeCountersClosed: true,
-    billsAndPayrollSeparated: true,
-    advancesSupported: true,
-    tallyReconciledNoDupes: true,
-    cashBankReconciled: true,
-    exceptionsResolved: true,
-    budgetActualsTied: true,
+    feeCountersClosed: false,
+    billsAndPayrollSeparated: false,
+    advancesSupported: false,
+    tallyReconciledNoDupes: false,
+    cashBankReconciled: false,
+    exceptionsResolved: false,
+    budgetActualsTied: false,
     auditSummarySigned: false,
   });
 
@@ -57,7 +60,7 @@ export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps
   const fetchPeriodStatus = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/accounting/periods?branchId=${branchId || 'all'}`);
+      const res = await authorizedFetch(`/api/accounting/periods?branchId=${branchId || 'all'}`);
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.periods)) {
@@ -89,7 +92,7 @@ export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps
     setIsLocking(true);
     try {
       const nextLocked = !isLocked;
-      const res = await fetch('/api/accounting/periods', {
+      const res = await authorizedFetch('/api/accounting/periods', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -142,7 +145,7 @@ export function PeriodClosingReplayTab({ branchId }: PeriodClosingReplayTabProps
     setReplayResult(null);
 
     try {
-      const res = await fetch('/api/accounting/replay', {
+      const res = await authorizedFetch('/api/accounting/replay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

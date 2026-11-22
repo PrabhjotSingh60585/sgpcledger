@@ -15,7 +15,7 @@
     "start": "node scripts/start-prod.js",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/budget-workflow-reorganisation.test.js scripts/tally-budget-control-plan.test.js scripts/grant-advance-linkage.test.js scripts/responsive-ui-plan.test.js scripts/phase7-school-erp.test.js scripts/phase8-administration.test.js scripts/phase11-integrations.test.js scripts/rbac-migration.test.js scripts/accounting-integration.test.js scripts/financial-control-engine.test.js scripts/purchase-management-redesign.test.js scripts/purchase-ocr-workflow.test.js scripts/admission-month-fees.test.js scripts/attendance-log-import.test.js scripts/salary-pdf-settings.test.js scripts/fee-bank-selector.test.js scripts/biometric-adms.test.js scripts/workflow-permissions.test.js scripts/tally-import-preflight.test.js scripts/tally-ledger-mapping.test.js scripts/tally-reconciliation-decisions.test.js scripts/tally-date-adoption.test.js scripts/tally-and-reports-fix.test.js scripts/unified-financial-management.test.js scripts/safe-date.test.js scripts/institutional-operations-security.test.js scripts/admission-lifecycle-safety.test.js scripts/budget-head-boxes-customization.test.js scripts/admin-dashboard-navigation.test.js scripts/enterprise-reports-expansion.test.js scripts/salary-desk-3.test.js",
+    "test": "node --test scripts/budget-workflow-reorganisation.test.js scripts/tally-budget-control-plan.test.js scripts/grant-advance-linkage.test.js scripts/responsive-ui-plan.test.js scripts/phase7-school-erp.test.js scripts/phase8-administration.test.js scripts/phase11-integrations.test.js scripts/rbac-migration.test.js scripts/accounting-integration.test.js scripts/financial-control-engine.test.js scripts/purchase-management-redesign.test.js scripts/purchase-ocr-workflow.test.js scripts/admission-month-fees.test.js scripts/attendance-log-import.test.js scripts/salary-pdf-settings.test.js scripts/fee-bank-selector.test.js scripts/biometric-adms.test.js scripts/workflow-permissions.test.js scripts/tally-import-preflight.test.js scripts/tally-ledger-mapping.test.js scripts/tally-reconciliation-decisions.test.js scripts/tally-date-adoption.test.js scripts/tally-and-reports-fix.test.js scripts/unified-financial-management.test.js scripts/safe-date.test.js scripts/institutional-operations-security.test.js scripts/admission-lifecycle-safety.test.js scripts/budget-head-boxes-customization.test.js scripts/admin-dashboard-navigation.test.js scripts/enterprise-reports-expansion.test.js scripts/salary-desk-3.test.js scripts/cash-in-hand-policy.test.js",
     "test:salary3": "node --test scripts/salary-desk-3.test.js",
     "test:reports": "node scripts/enterprise-reports-expansion.test.js",
     "test:brs": "node --test scripts/bank-reconciliation-automation.test.js",
@@ -40,7 +40,8 @@
     "test:storage-safety": "node --test scripts/storage-safety-and-firestore-resilience.test.js",
     "postinstall": "node scripts/patch-firestore-assert.js",
     "electron": "electron .",
-    "electron:build": "node scripts/build-desktop-app.js"
+    "electron:build": "node scripts/build-desktop-app.js",
+    "test:cash-custody": "node --test scripts/cash-in-hand-policy.test.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",
