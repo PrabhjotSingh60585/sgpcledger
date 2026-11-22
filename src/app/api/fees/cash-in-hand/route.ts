@@ -1,0 +1,190 @@
+import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { calculateHandoverPosition, validDateKey } from '@/lib/cash-in-hand';
+
+export const dynamic = 'force-dynamic';
+const clean = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
+const fail = (message: string, status = 400) => NextResponse.json({ success: false, error: message }, { status });
+const nowIndia = () => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (key: string) => parts.find(p => p.type === key)?.value || '';
+  return part('year') + '-' + part('month') + '-' + part('day');
+};
+
+const branchOf = (p: any) => clean(p.branchId || p.profile?.branchId || p.profile?.branchCode || (p.isBranch ? p.uid : ''));
+const canAccess = (p: any, branchId: string) =>
+  Boolean(branchId) && (p.isAdmin || p.isSuperAdmin || p.isExecutive || branchOf(p) === branchId);
+const canApprove = (p: any) => p.isAdmin || p.isSuperAdmin || String(p.role || p.profile?.role || '').toLowerCase().replace(/[ -]/g, '_') === 'principal';
+const coll = 'cash_in_hand_handovers';
+
+async function bankHolidays(db: FirebaseFirestore.Firestore, branchId: string) {
+  const rows = await db.collection('cash_in_hand_bank_holidays').where('branchId', '==', branchId).limit(30).get();
+  return rows.docs.flatMap(doc => (Array.isArray(doc.data().dates) ? doc.data().dates : []))
+    .map((date: unknown) => clean(date, 10)).filter(validDateKey);
+}
+
+export async function GET(request: Request) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal) return fail('Authentication required.', 401);
+  const db = getAdminDb();
+  if (!db) return fail('Database unavailable.', 503);
+  const requested = clean(new URL(request.url).searchParams.get('branchId'));
+  const branchId = requested || branchOf(principal);
+  if (!canAccess(principal, branchId)) return fail('Cross-branch access denied.', 403);
+  try {
+    const [snap, holidays] = await Promise.all([
+      db.collection(coll).where('branchId', '==', branchId).limit(500).get(),
+      bankHolidays(db, branchId),
+    ]);
+    const today = nowIndia();
+    const records = snap.docs.map(doc => {
+      const row = doc.data();
+      const allocations = Array.isArray(row.allocations) ? row.allocations : [];
+      const position = calculateHandoverPosition(Number(row.amount || 0), allocations,
+        String(row.handoverDate), today, holidays, Boolean(row.waiver?.approvedAt));
+      return { id: doc.id, ...row, ...position };
+    }).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return NextResponse.json({ success: true, records, bankHolidays: holidays, asOf: today },
+      { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('[cash-in-hand GET]', error);
+    return fail('Unable to fetch cash custody records.', 500);
+  }
+}
+
+export async function POST(request: Request) {
+  const principal = await getRequestPrincipal(request);
+  if (!principal) return fail('Authentication required.', 401);
+  const db = getAdminDb();
+  if (!db) return fail('Database unavailable.', 503);
+  let body: any;
+  try { body = await request.json(); } catch { return fail('Invalid JSON.'); }
+  const action = clean(body.action, 50);
+  const branchId = clean(body.branchId) || branchOf(principal);
+  if (!canAccess(principal, branchId)) return fail('Cross-branch access denied.', 403);
+  const time = new Date().toISOString();
+
+  if (action === 'create_handover') {
+    const employeeId = clean(body.employeeId);
+    const cashDate = clean(body.cashDate, 10);
+    const amount = Math.round(Number(body.amount) * 100) / 100;
+    if (!employeeId || !validDateKey(cashDate) || cashDate > nowIndia() ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      return fail('An active custodian, collection date and valid cash amount are required.');
+    }
+    const employeeSnap = await db.collection('employees').doc(employeeId).get();
+    if (!employeeSnap.exists) return fail('Staff member does not exist.', 404);
+    const employee: any = employeeSnap.data();
+    if (clean(employee.branchId) !== branchId || String(employee.status || '').toLowerCase() !== 'active') {
+      return fail('Custodian must be an active employee of this branch.', 403);
+    }
+    const recordRef = db.collection(coll).doc();
+    const record = {
+      id: recordRef.id, branchId, cashDate, handoverDate: nowIndia(), amount,
+      employeeId, employeeName: clean(employee.name || employee.fullName),
+      employeeDesignation: clean(employee.designation),
+      handoverBy: principal.uid, handoverByRole: principal.role,
+      remarks: clean(body.remarks, 1200), allocations: [],
+      status: 'IN_CUSTODY', createdAt: time, updatedAt: time,
+      policy: { graceBankDays: 2, finePerThousand: 10, repeatedDaily: false },
+    };
+    await recordRef.create(record);
+    await db.collection('cash_in_hand_audit').add({
+      branchId, recordId: recordRef.id, action, actorUid: principal.uid, at: time,
+      details: { amount, employeeId, cashDate },
+    });
+    return NextResponse.json({ success: true, record });
+  }
+
+  if (action === 'link_bank_deposit') {
+    const handoverId = clean(body.handoverId), depositId = clean(body.depositId);
+    const amount = Math.round(Number(body.amount) * 100) / 100;
+    if (!handoverId || !depositId || !Number.isFinite(amount) || amount <= 0) {
+      return fail('Handover, matched bank deposit and allocation amount are required.');
+    }
+    const handoverRef = db.collection(coll).doc(handoverId);
+    const depositRef = db.collection('cash_bank_deposits').doc(depositId);
+    const allocationRef = db.collection('cash_in_hand_bank_allocations').doc(depositId);
+    try {
+      await db.runTransaction(async tx => {
+        const [hSnap, dSnap, aSnap] = await Promise.all([
+          tx.get(handoverRef), tx.get(depositRef), tx.get(allocationRef),
+        ]);
+        if (!hSnap.exists || !dSnap.exists) throw new Error('Handover or cash deposit not found.');
+        const h: any = hSnap.data(), d: any = dSnap.data();
+        if (h.branchId !== branchId || d.branchId !== branchId) throw new Error('Branch mismatch.');
+        if (d.status !== 'TRANSFER_POSTED' || !d.bankStatementTxId) {
+          throw new Error('Bank statement confirmation and posted cash-to-bank contra entry are required.');
+        }
+        const existing = Array.isArray(h.allocations) ? h.allocations : [];
+        if (existing.some((a: any) => a.depositId === depositId)) throw new Error('This deposit is already linked to the handover.');
+        const used = Number(aSnap.data()?.allocated || 0);
+        const outstanding = Number(h.amount || 0) - existing.reduce((s: number, a: any) => s + Number(a.amount || 0), 0);
+        if (amount > outstanding + 0.001 || amount > Number(d.amount || 0) - used + 0.001) {
+          throw new Error('Allocation exceeds the remaining cash or unused verified bank deposit.');
+        }
+        const item = { depositId, amount, verifiedDate: clean(d.postedAt, 10) || nowIndia(),
+          bankStatementTxId: clean(d.bankStatementTxId), linkedBy: principal.uid, linkedAt: time };
+        tx.update(handoverRef, { allocations: [...existing, item], updatedAt: time });
+        tx.set(allocationRef, { branchId, depositId, allocated: Math.round((used + amount) * 100) / 100,
+          updatedAt: time }, { merge: true });
+        tx.create(db.collection('cash_in_hand_audit').doc(), {
+          branchId, recordId: handoverId, action, actorUid: principal.uid, at: time, details: item,
+        });
+      });
+      return NextResponse.json({ success: true });
+    } catch (error: any) { return fail(error.message || 'Unable to link deposit.'); }
+  }
+
+  if (action === 'set_bank_holidays') {
+    if (!canApprove(principal)) return fail('Principal or Auditor approval required.', 403);
+    const year = Number(body.year);
+    const dates = Array.isArray(body.dates) ? body.dates.map((d: any) => clean(d, 10)) : [];
+    if (!Number.isInteger(year) || year < 2020 || year > 2100 ||
+      dates.length > 365 || dates.some((d: string) => !validDateKey(d) || !d.startsWith(String(year)))) {
+      return fail('Provide valid bank holiday dates for the selected year.');
+    }
+    await db.collection('cash_in_hand_bank_holidays').doc(branchId + '_' + year).set({
+      branchId, year, dates: Array.from(new Set(dates)), updatedBy: principal.uid, updatedAt: time,
+    });
+    await db.collection('cash_in_hand_audit').add({
+      branchId, action, actorUid: principal.uid, at: time, details: { year, dates },
+    });
+    return NextResponse.json({ success: true });
+  }
+
+  if (action === 'approve_waiver') {
+    if (!canApprove(principal)) return fail('Only Principal or Auditor can approve exemptions.', 403);
+    const handoverId = clean(body.handoverId), ocrId = clean(body.ocrId);
+    const reason = clean(body.reason, 1000);
+    if (!handoverId || !ocrId || !reason) return fail('A linked OCR document and written reason are required.');
+    const handoverRef = db.collection(coll).doc(handoverId);
+    const ocrRef = db.collection('cash_in_hand_ocr_evidence').doc(ocrId);
+    try {
+      await db.runTransaction(async tx => {
+        const [handSnap, ocrSnap] = await Promise.all([tx.get(handoverRef), tx.get(ocrRef)]);
+        if (!handSnap.exists || !ocrSnap.exists) throw new Error('Handover or approval evidence not found.');
+        const evidence: any = ocrSnap.data(), handover: any = handSnap.data();
+        if (handover.branchId !== branchId || evidence.branchId !== branchId ||
+            evidence.handoverId !== handoverId || evidence.consumedAt) throw new Error('Invalid or reused approval evidence.');
+        if (!evidence.principalApprovalDetected) throw new Error('OCR did not identify written Principal approval. Manual signed review required.');
+        if (handover.waiver?.approvedAt) throw new Error('This handover is already waived.');
+        tx.update(handoverRef, {
+          waiver: { approvedAt: time, approvedBy: principal.uid, reason,
+            evidenceId: ocrId, evidenceHash: evidence.sha256, extractedText: evidence.extractedText },
+          updatedAt: time,
+        });
+        tx.update(ocrRef, { consumedAt: time, consumedBy: principal.uid });
+        tx.create(db.collection('cash_in_hand_audit').doc(), {
+          branchId, recordId: handoverId, action, actorUid: principal.uid, at: time,
+          details: { reason, evidenceId: ocrId, hash: evidence.sha256 },
+        });
+      });
+      return NextResponse.json({ success: true });
+    } catch (error: any) { return fail(error.message || 'Waiver could not be recorded.'); }
+  }
+  return fail('Unknown cash custody action.');
+}
