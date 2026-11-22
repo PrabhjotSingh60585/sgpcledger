@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { useToast } from '@/hooks/use-toast';
+import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -168,13 +169,11 @@ export function CashInHandDesk({
 
   // This is the very same student-receipt feed that powers the Fee Counter;
   // handover allocation never writes a second receipt or journal.
-  const cashReceipts = React.useMemo(() => (studentReceipts || [])
-    .filter(r => r.branchId === branchId && String(r.status || '').toLowerCase() !== 'cancelled')
-    .filter(r => String(r.receiptDate || r.transactionDate || r.receivedOn || '').slice(0, 10) === cashDate)
-    .filter(r => String(r.mode || (r as any).paymentMode || '').toLowerCase() === 'cash'),
+  const feeCounterSummary = React.useMemo(() =>
+    summarizeFeeCounterReceipts(studentReceipts || [], branchId, cashDate),
   [studentReceipts, branchId, cashDate]);
-  const cashForDate = cashReceipts.reduce((total, receipt) =>
-    total + Number(receipt.amountPaid || receipt.amount || 0), 0);
+  const cashReceipts = feeCounterSummary.cashReceipts;
+  const cashForDate = feeCounterSummary.cashAmount;
   const counterCashVariance = counterClosure
     ? cashForDate - Number(counterClosure.systemCash || 0)
     : null;
