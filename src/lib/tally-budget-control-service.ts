@@ -693,6 +693,9 @@ export function calculateBudgetMatrixData(
     };
     addVoucher(entry.particulars, voucher);
     addVoucher(entry.debitAccount, voucher);
+    if (entry.accountHead) addVoucher(entry.accountHead, voucher);
+    if (entry.tallyLedgerName) addVoucher(entry.tallyLedgerName, voucher);
+    if (entry.voucherType === 'Receipt') addVoucher(entry.creditAccount, voucher);
   });
 
   // 2. Gather Journal Vouchers
@@ -708,7 +711,8 @@ export function calculateBudgetMatrixData(
           amount: -Number(e.debit),
           narration: jv.narration,
         };
-        addVoucher(e.particulars || '', voucher);
+        addVoucher(e.tallyLedgerName || e.particulars || '', voucher);
+        if (e.accountName) addVoucher(e.accountName, voucher);
       }
     });
   });
@@ -757,7 +761,9 @@ export function calculateBudgetMatrixData(
         .map(name => String(name || '').trim().toLowerCase()).filter(Boolean)
     )).filter(name => {
       const target = resolveTallyLedgerToBudgetHead(name, mappings);
-      return target?.budgetHeadId === head.headId;
+      return target
+        ? target.budgetHeadId === head.headId
+        : name === head.englishName.trim().toLowerCase();
     });
 
     searchNames.forEach(name => {
@@ -837,7 +843,9 @@ export function getUnmatchedTallyTransactions(
 
   dayBook.forEach(entry => {
     if (entry.sourceType === 'advance') return;
-    const candidate = entry.particulars || entry.debitAccount;
+    const candidate = entry.tallyLedgerName || entry.accountHead ||
+      (entry.voucherType === 'Receipt' ? entry.creditAccount : entry.debitAccount) ||
+      entry.particulars;
     const resolved = resolveTallyLedgerToBudgetHead(candidate, mappings);
     if (!resolved) {
       unmatched.push({
