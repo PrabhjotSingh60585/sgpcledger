@@ -91,7 +91,7 @@ export default function SalaryManagementPage() {
   const initialTabFromUrl = searchParams?.get('tab');
   // Admin & Executive default to Final Review; branch/staff to Staff Data
   const [activeTab, setActiveTab] = React.useState(
-    initialTabFromUrl || (isAdmin || isExecutive ? 'review' : 'employees')
+    (initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans' ? 'revisions_claims' : initialTabFromUrl) || 'wizard'
   );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
@@ -106,7 +106,7 @@ export default function SalaryManagementPage() {
       } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
       } else {
-        setActiveTab(tabParam);
+        setActiveTab(tabParam === 'revisions' || tabParam === 'claims_loans' ? 'revisions_claims' : tabParam);
       }
     }
   }, [router, searchParams]);
@@ -114,7 +114,7 @@ export default function SalaryManagementPage() {
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
     if (!searchParams?.get('tab')) {
-      if (isAdmin || isExecutive) setActiveTab((prev: string) => (prev === 'employees' || prev === 'approvals' ? 'review' : prev));
+      setActiveTab((prev: string) => (prev === 'employees' || prev === 'approvals' ? 'wizard' : prev));
     }
   }, [isAdmin, isExecutive, searchParams]);
 
@@ -140,40 +140,37 @@ export default function SalaryManagementPage() {
     // Central administrators: attendance review tools appear before Final Review.
     if (isAdmin) {
       return [
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
         { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'revisions', label: 'Revisions & Arrears', icon: TrendingUp },
-        { value: 'claims_loans', label: 'Claims & F&F', icon: Coins },
+        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
         { value: 'setup', label: 'Structure Setup', icon: Settings2 },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'revisions', label: 'Revisions', icon: TrendingUp },
-        { value: 'claims_loans', label: 'Claims', icon: Coins },
+        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
       return [
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         can('canManageSalaryEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
-        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'revisions', label: 'Revisions', icon: TrendingUp },
-        { value: 'claims_loans', label: 'Claims', icon: Coins },
+        { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
@@ -380,11 +377,15 @@ export default function SalaryManagementPage() {
               />
             </Card>
           </TabsContent>
-          <TabsContent value="revisions" className="m-0 focus-visible:ring-0">
-            <SalaryRevisionsDesk currentUserProfile={currentUserProfile} />
-          </TabsContent>
-          <TabsContent value="claims_loans" className="m-0 focus-visible:ring-0">
-            <ClaimsLoansDesk currentUserProfile={currentUserProfile} />
+          <TabsContent value="revisions_claims" className="m-0 focus-visible:ring-0">
+            <Tabs defaultValue="revisions" className="space-y-4">
+              <TabsList className="rounded-xl">
+                <TabsTrigger value="revisions">Salary Revisions & Arrears</TabsTrigger>
+                <TabsTrigger value="claims">Claims, Loans & Final Settlement</TabsTrigger>
+              </TabsList>
+              <TabsContent value="revisions"><SalaryRevisionsDesk currentUserProfile={currentUserProfile} /></TabsContent>
+              <TabsContent value="claims"><ClaimsLoansDesk currentUserProfile={currentUserProfile} /></TabsContent>
+            </Tabs>
           </TabsContent>
         </div>
       </Tabs>
