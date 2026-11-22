@@ -60,7 +60,7 @@ export function UniversalReportViewerDialog({
   const { exportPdf, exportExcel } = useReportContext();
   const { toast } = useToast();
 
-  const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || '2026-2027';
+  const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null) || '2026-2027';
   const [selectedBranch, setSelectedBranch] = React.useState<string>('all-users');
   const [selectedFy, setSelectedFy] = React.useState<string>(defaultProfileFy);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
@@ -68,11 +68,11 @@ export function UniversalReportViewerDialog({
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
 
   React.useEffect(() => {
-    const profFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear;
+    const profFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null);
     if (profFy && profFy !== selectedFy) {
       setSelectedFy(profFy);
     }
-  }, [contextData.currentUserProfile]);
+  }, [contextData.currentUserProfile, (contextData as any)?.selectedFinancialYear, selectedFy]);
 
   // Reset filters when opening a new report
   React.useEffect(() => {
@@ -259,18 +259,10 @@ export function UniversalReportViewerDialog({
               </Select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-              <Select value={selectedFy} onValueChange={setSelectedFy}>
-                <SelectTrigger className="w-[130px] h-8 text-xs font-semibold rounded-lg bg-background border-muted">
-                  <SelectValue placeholder="FY" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="2025-2026">2025-26</SelectItem>
-                  <SelectItem value="2024-2025">2024-25</SelectItem>
-                  <SelectItem value="2023-2024">2023-24</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs font-bold text-amber-900 dark:text-amber-300">
+              <Calendar className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+              <span>FY {selectedFy}</span>
+              <span className="text-[10px] text-amber-700/80 dark:text-amber-400 font-semibold">(Auto Profile)</span>
             </div>
 
             <div className="relative flex-1 min-w-[200px]">

@@ -72,11 +72,19 @@ export default function PendingSalariesPage() {
     currentUserProfile?.branchName ||
     '';
 
+  const profileFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear || '2026-2027';
   const [institutionName, setInstitutionName] = React.useState(defaultInstName);
   const [asOfDate, setAsOfDate] = React.useState(format(new Date(), 'dd-MM-yyyy'));
   const [pendingMonthsStr, setPendingMonthsStr] = React.useState('');
-  const [financialYear, setFinancialYear] = React.useState('2025-26');
+  const [financialYear, setFinancialYear] = React.useState(profileFy);
   const [monthsCount, setMonthsCount] = React.useState(1);
+
+  React.useEffect(() => {
+    const profFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear;
+    if (profFy && profFy !== financialYear) {
+      setFinancialYear(profFy);
+    }
+  }, [currentUserProfile, financialYear]);
 
   // Bank & Treasury Inputs (Blank / 0 initial state; populated from live branch records)
   const [bankBalance, setBankBalance] = React.useState(0);

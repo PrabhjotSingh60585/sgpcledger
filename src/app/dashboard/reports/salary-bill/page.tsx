@@ -6,7 +6,7 @@ import type { Employee, Salary, PdfSettings, Shift, EmployeeGroup } from '@/lib/
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Download, Search, Printer, Type, LayoutGrid, MoveVertical, Loader2, ShieldCheck, Calculator, Save, ChevronRight, AlertCircle, FileSpreadsheet, X, RefreshCw, Settings2, MessageSquare, Maximize2, Bus, ChevronDown, ChevronUp } from 'lucide-react';
+import { Download, Search, Printer, Type, LayoutGrid, MoveVertical, Loader2, ShieldCheck, Calculator, Save, ChevronRight, AlertCircle, FileSpreadsheet, X, RefreshCw, Settings2, MessageSquare, Maximize2, Bus, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUp, ArrowDown, Lock, Calendar } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -58,6 +58,234 @@ const getExpiryLabel = (emp: Employee) => {
     return contract.toUpperCase();
 };
 
+interface SalaryComponentColumn {
+    id: string;
+    label: string;
+    shortLabel: string;
+    type: 'earning' | 'deduction' | 'summary';
+    getValue: (salary: Salary, emp?: Employee) => number;
+}
+
+const ALL_SALARY_COMPONENTS: SalaryComponentColumn[] = [
+    {
+        id: 'employer_epf',
+        label: 'Employer EPF (12%)',
+        shortLabel: 'EPF (ER)',
+        type: 'earning',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) return 0;
+            return Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
+        }
+    },
+    {
+        id: 'employer_esi',
+        label: 'Employer ESI (4%)',
+        shortLabel: 'ESI (ER)',
+        type: 'earning',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) return 0;
+            return Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
+        }
+    },
+    {
+        id: 'gross_salary',
+        label: 'Gross Salary',
+        shortLabel: 'Gross',
+        type: 'summary',
+        getValue: (s) => Math.round(Number(s.grossSalary) || 0)
+    },
+    {
+        id: 'employee_epf',
+        label: 'Employee EPF (12%)',
+        shortLabel: 'EPF (EE)',
+        type: 'deduction',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) return 0;
+            return Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
+        }
+    },
+    {
+        id: 'employee_esi',
+        label: 'Employee ESI (0.75%)',
+        shortLabel: 'ESI (EE)',
+        type: 'deduction',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) return 0;
+            return Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+        }
+    },
+    {
+        id: 'tds_deduction',
+        label: 'TDS Deduction (Sec 194C / IT)',
+        shortLabel: 'TDS',
+        type: 'deduction',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) {
+                if (s.tdsDeduction !== undefined && s.tdsDeduction > 0) return Math.round(s.tdsDeduction);
+                if (s.fleetBreakdown && s.fleetBreakdown.length > 0) {
+                    return s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0);
+                }
+                return Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01));
+            }
+            return Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.tdsDeduction || 0));
+        }
+    },
+    {
+        id: 'advance_deduction',
+        label: 'Advance / Loan Deduction',
+        shortLabel: 'Advance',
+        type: 'deduction',
+        getValue: (s) => {
+            const adv = s.deductions?.find(d => d.name.toLowerCase().includes('advance') || d.name.toLowerCase().includes('loan'))?.value || 0;
+            return Math.round(adv);
+        }
+    },
+    {
+        id: 'total_deductions',
+        label: 'Total Deductions',
+        shortLabel: 'Total Ded',
+        type: 'summary',
+        getValue: (s, emp) => {
+            const isVan = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
+            if (isVan) {
+                if (s.tdsDeduction !== undefined && s.tdsDeduction > 0) return Math.round(s.tdsDeduction);
+                if (s.fleetBreakdown && s.fleetBreakdown.length > 0) {
+                    return s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0);
+                }
+                return Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01));
+            }
+            const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
+            const others = Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
+            return empEpf + others;
+        }
+    }
+];
+
+const RearrangeColumnsDialog = ({
+    open,
+    onOpenChange,
+    columnOrder,
+    onSaveOrder,
+    visibleComponents
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    columnOrder: string[];
+    onSaveOrder: (newOrder: string[]) => void;
+    visibleComponents: SalaryComponentColumn[];
+}) => {
+    const [localOrder, setLocalOrder] = React.useState<string[]>(columnOrder);
+
+    React.useEffect(() => {
+        setLocalOrder(columnOrder);
+    }, [columnOrder, open]);
+
+    const moveCol = (index: number, direction: 'up' | 'down') => {
+        const targetIndex = direction === 'up' ? index - 1 : index + 1;
+        if (targetIndex < 0 || targetIndex >= localOrder.length) return;
+        const updated = [...localOrder];
+        const [moved] = updated.splice(index, 1);
+        updated.splice(targetIndex, 0, moved);
+        setLocalOrder(updated);
+    };
+
+    const handleReset = () => {
+        const defaultOrder = ALL_SALARY_COMPONENTS.map(c => c.id);
+        setLocalOrder(defaultOrder);
+    };
+
+    const handleApply = () => {
+        onSaveOrder(localOrder);
+        onOpenChange(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-md rounded-3xl p-6">
+                <DialogHeader>
+                    <DialogTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                        <SlidersHorizontal className="h-5 w-5 text-primary" />
+                        Rearrange Salary Components
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">
+                        Reorder earnings and deductions. The table view, PDF export, and Excel export will immediately update to reflect your custom sequence. Columns with 0 across all records are automatically hidden.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-2 py-4">
+                    {localOrder.map((colId, idx) => {
+                        const comp = ALL_SALARY_COMPONENTS.find(c => c.id === colId);
+                        if (!comp) return null;
+                        const isVisible = visibleComponents.some(c => c.id === colId);
+                        return (
+                            <div 
+                                key={colId} 
+                                className={cn(
+                                    "flex items-center justify-between p-2.5 rounded-xl border bg-white shadow-xs",
+                                    !isVisible && "opacity-50 bg-slate-50 border-dashed"
+                                )}
+                            >
+                                <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className={cn(
+                                        "text-[8px] font-black uppercase px-1.5 h-4",
+                                        comp.type === 'earning' && "bg-emerald-50 text-emerald-700 border-emerald-300",
+                                        comp.type === 'deduction' && "bg-red-50 text-red-700 border-red-300",
+                                        comp.type === 'summary' && "bg-slate-100 text-slate-700 border-slate-300"
+                                    )}>
+                                        {comp.type}
+                                    </Badge>
+                                    <span className="font-bold text-xs text-slate-800">{comp.label}</span>
+                                    {!isVisible && <span className="text-[9px] text-muted-foreground italic">(0 across bill - hidden)</span>}
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7 rounded-lg"
+                                        disabled={idx === 0}
+                                        onClick={() => moveCol(idx, 'up')}
+                                    >
+                                        <ArrowUp className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7 rounded-lg"
+                                        disabled={idx === localOrder.length - 1}
+                                        onClick={() => moveCol(idx, 'down')}
+                                    >
+                                        <ArrowDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={handleReset} className="text-xs font-bold text-slate-500">
+                        Reset Default
+                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} className="rounded-xl font-bold text-xs">
+                            Cancel
+                        </Button>
+                        <Button type="button" size="sm" onClick={handleApply} className="rounded-xl font-black text-xs bg-primary text-white">
+                            Apply Order
+                        </Button>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
 const EditableSalaryRow = ({ 
     salary, 
     allSalaries,
@@ -67,7 +295,9 @@ const EditableSalaryRow = ({
     isAdmin,
     showRemarks,
     boxSize = 'standard',
-    rowIndex
+    rowIndex,
+    isApproved = false,
+    visibleComponents = ALL_SALARY_COMPONENTS
 }: { 
     salary: Salary, 
     allSalaries: Salary[],
@@ -77,7 +307,9 @@ const EditableSalaryRow = ({
     isAdmin: boolean,
     showRemarks?: boolean,
     boxSize?: 'compact' | 'standard' | 'spacious' | 'large',
-    rowIndex: number
+    rowIndex: number,
+    isApproved?: boolean,
+    visibleComponents?: SalaryComponentColumn[]
 }) => {
     const [localSalary, setLocalSalary] = React.useState<Salary>(salary);
     const [isSaving, setIsSaving] = React.useState(false);
@@ -268,12 +500,13 @@ const EditableSalaryRow = ({
     const empEsi = (localSalary.deductions || []).find(x => x.name.toLowerCase() === 'esi')?.value || 0;
     const totalRowDeductions = isVanContractor ? vanTdsDeduction : Math.round(empEpf + empEsi);
     const vanCount = vanBreakdownList.length;
+    const isRowApproved = isApproved || localSalary.status === 'approved' || (localSalary.status as string) === 'disbursed';
 
     return (
         <React.Fragment>
             <TableRow className={cn("border-muted/50 hover:bg-primary/5 transition-colors text-slate-900", isVanContractor && "bg-indigo-50/20", boxSize === 'compact' ? "py-0.5" : boxSize === 'spacious' ? "py-2" : boxSize === 'large' ? "py-3" : "py-1")}>
-                <TableCell className="font-bold text-[9px] text-slate-400 text-center">{rowIndex + 1}</TableCell>
-                <TableCell className="font-black text-[10px] uppercase tracking-tight text-left pl-2">
+                <TableCell className="font-bold text-[9px] text-slate-400 text-center w-12">{rowIndex + 1}</TableCell>
+                <TableCell className="font-black text-[10px] uppercase tracking-tight text-left pl-2 min-w-[170px]">
                     <div className="flex flex-col">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span>{emp?.name || 'Staff Member'}</span>
@@ -299,96 +532,168 @@ const EditableSalaryRow = ({
                         </div>
                     </div>
                 </TableCell>
-                <TableCell className="text-center">
-                    <Input type="number" value={localSalary.baseAmount} onChange={e => handleUpdateField('baseAmount', e.target.value)} className={inputClasses} />
-                </TableCell>
-                <TableCell className="text-center font-black text-[10px] text-amber-600">
-                    {currencyFormatter.format(incrementAmount)}
-                </TableCell>
-                <TableCell className="text-center font-black text-[10px] text-slate-900">
-                    {currencyFormatter.format(revisedBase)}
-                </TableCell>
-                <TableCell className="text-center">
-                    <Input 
-                        type="number" 
-                        value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))} 
-                        onChange={e => handleUpdateField('payableDays', e.target.value)} 
-                        className={inputClasses} 
-                    />
-                </TableCell>
-                <TableCell className="text-center">
-                    <Input type="number" value={localSalary.basicSalary} onChange={e => handleUpdateField('basicSalary', e.target.value)} className={cn(inputClasses, "bg-primary/5 text-primary")} />
-                </TableCell>
-                {isVanContractor ? (
+                {isRowApproved ? (
                     <>
-                        <TableCell className="text-center text-slate-400 font-medium text-[9px]">---</TableCell>
-                        <TableCell className="text-center text-slate-400 font-medium text-[9px]">---</TableCell>
-                        <TableCell className="text-center font-black text-indigo-600 text-[10px]">{currencyFormatter.format(Math.round(localSalary.grossSalary))}</TableCell>
-                        <TableCell className="text-center text-slate-400 font-medium text-[9px]">---</TableCell>
-                        <TableCell className="text-center">
-                            <div className="flex flex-col items-center">
-                                <Input type="number" value={vanTdsDeduction} onChange={e => handleUpdateField('tdsDeduction', e.target.value)} className={cn(inputClasses, "text-red-600 bg-red-50/50")} />
-                                <span className="text-[6.5px] font-black uppercase text-red-500">TDS 194C (1%)</span>
-                            </div>
+                        <TableCell className="text-right pr-3 font-bold text-[10px] text-slate-800 tabular-nums">
+                            {currencyFormatter.format(baseAmount)}
                         </TableCell>
-                        <TableCell className="text-center font-black text-red-600 text-[10px]">{currencyFormatter.format(totalRowDeductions)}</TableCell>
-                    </>
-                ) : hasStructure && !isMonthlyRentGroup ? (
-                    <>
-                        <TableCell className="text-center">
-                            <Input type="number" value={localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer epf')?.value || 0} onChange={e => handleUpdateField('earnings', e.target.value, true, localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer epf')?.id)} className={inputClasses} />
+                        <TableCell className="text-right pr-3 font-bold text-[10px] text-amber-600 tabular-nums">
+                            {currencyFormatter.format(incrementAmount)}
                         </TableCell>
-                        <TableCell className="text-center">
-                            <Input type="number" value={localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer esi')?.value || 0} onChange={e => handleUpdateField('earnings', e.target.value, true, localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer esi')?.id)} className={inputClasses} />
+                        <TableCell className="text-right pr-3 font-bold text-[10px] text-slate-900 tabular-nums">
+                            {currencyFormatter.format(revisedBase)}
                         </TableCell>
-                        <TableCell className="text-center font-black text-green-600 text-[10px]">{currencyFormatter.format(Math.round(localSalary.grossSalary))}</TableCell>
-                        <TableCell className="text-center">
-                            <Input type="number" value={empEpf} onChange={e => handleUpdateField('deductions', e.target.value, true, localSalary.deductions?.find(x => x.name.toLowerCase() === 'epf')?.id)} className={inputClasses} />
+                        <TableCell className="text-center font-bold text-[10px] text-slate-800 tabular-nums">
+                            {localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))}
                         </TableCell>
-                        <TableCell className="text-center">
-                            <Input type="number" value={empEsi} onChange={e => handleUpdateField('deductions', e.target.value, true, localSalary.deductions?.find(x => x.name.toLowerCase() === 'esi')?.id)} className={inputClasses} />
+                        <TableCell className="text-right pr-3 font-bold text-[10px] text-primary bg-primary/5 tabular-nums">
+                            {currencyFormatter.format(Math.round(Number(localSalary.basicSalary) || 0))}
                         </TableCell>
-                        <TableCell className="text-center font-black text-red-600 text-[10px]">{currencyFormatter.format(totalRowDeductions)}</TableCell>
+                        {visibleComponents.map(col => {
+                            const val = col.getValue(localSalary, emp);
+                            return (
+                                <TableCell 
+                                    key={col.id} 
+                                    className={cn(
+                                        "text-right pr-3 font-black text-[10px] tabular-nums",
+                                        col.type === 'earning' && "text-emerald-700",
+                                        col.type === 'deduction' && "text-red-600",
+                                        col.id === 'gross_salary' && "text-green-700 bg-green-50/40",
+                                        col.id === 'total_deductions' && "text-red-700 bg-red-50/40"
+                                    )}
+                                >
+                                    {currencyFormatter.format(val)}
+                                </TableCell>
+                            );
+                        })}
+                        <TableCell className="text-right pr-4 font-black text-primary text-xs tabular-nums bg-primary/10">
+                            {currencyFormatter.format(Math.round(localSalary.netSalary))}
+                        </TableCell>
+                        {showRemarks && (
+                            <TableCell className="text-left pl-2 text-[9px] text-slate-600 truncate max-w-[120px]">
+                                {localSalary.description || '---'}
+                            </TableCell>
+                        )}
+                        <TableCell className="text-center">
+                            <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800 text-[8px] font-black uppercase px-2 py-0.5 inline-flex items-center gap-1 shadow-xs">
+                                <Lock className="h-2.5 w-2.5 text-emerald-600 inline" /> Approved
+                            </Badge>
+                        </TableCell>
                     </>
                 ) : (
-                    <TableCell colSpan={6} className="text-center bg-muted/5 py-0 border-x border-muted/20">
-                        <Badge variant="outline" className="text-[8px] font-black uppercase border-dashed opacity-30 px-4 h-5">Direct Pay Logic</Badge>
-                    </TableCell>
-                )}
-                <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                        {previousSalary ? (
-                            <SalaryMismatchPopover current={localSalary} previous={previousSalary} employee={emp} />
-                        ) : (
-                            <div className="flex items-center gap-1">
-                                <span className="font-black text-primary text-xs">{currencyFormatter.format(Math.round(localSalary.netSalary))}</span>
-                                <div className="h-1.5 w-1.5 rounded-full bg-green-500 shadow-sm" title="Audit Matched" />
-                            </div>
+                    <>
+                        <TableCell className="text-center">
+                            <Input type="number" value={localSalary.baseAmount} onChange={e => handleUpdateField('baseAmount', e.target.value)} className={inputClasses} />
+                        </TableCell>
+                        <TableCell className="text-right pr-3 font-black text-[10px] text-amber-600 tabular-nums">
+                            {currencyFormatter.format(incrementAmount)}
+                        </TableCell>
+                        <TableCell className="text-right pr-3 font-black text-[10px] text-slate-900 tabular-nums">
+                            {currencyFormatter.format(revisedBase)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                            <Input 
+                                type="number" 
+                                value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))} 
+                                onChange={e => handleUpdateField('payableDays', e.target.value)} 
+                                className={inputClasses} 
+                            />
+                        </TableCell>
+                        <TableCell className="text-center">
+                            <Input type="number" value={localSalary.basicSalary} onChange={e => handleUpdateField('basicSalary', e.target.value)} className={cn(inputClasses, "bg-primary/5 text-primary")} />
+                        </TableCell>
+                        {visibleComponents.map(col => {
+                            if (col.id === 'employer_epf') {
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer epf')?.value || 0} onChange={e => handleUpdateField('earnings', e.target.value, true, localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer epf')?.id)} className={inputClasses} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'employer_esi') {
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer esi')?.value || 0} onChange={e => handleUpdateField('earnings', e.target.value, true, localSalary.earnings?.find(x => x.name.toLowerCase() === 'employer esi')?.id)} className={inputClasses} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'gross_salary') {
+                                return (
+                                    <TableCell key={col.id} className="text-right pr-3 font-black text-green-600 text-[10px] tabular-nums">
+                                        {currencyFormatter.format(Math.round(localSalary.grossSalary))}
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'employee_epf') {
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={empEpf} onChange={e => handleUpdateField('deductions', e.target.value, true, localSalary.deductions?.find(x => x.name.toLowerCase() === 'epf')?.id)} className={inputClasses} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'employee_esi') {
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={empEsi} onChange={e => handleUpdateField('deductions', e.target.value, true, localSalary.deductions?.find(x => x.name.toLowerCase() === 'esi')?.id)} className={inputClasses} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'tds_deduction') {
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={isVanContractor ? vanTdsDeduction : (localSalary.tdsDeduction || 0)} onChange={e => handleUpdateField('tdsDeduction', e.target.value)} className={cn(inputClasses, "text-red-600 bg-red-50/50")} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'advance_deduction') {
+                                const advDed = localSalary.deductions?.find(d => d.name.toLowerCase().includes('advance') || d.name.toLowerCase().includes('loan'));
+                                return (
+                                    <TableCell key={col.id} className="text-center">
+                                        <Input type="number" value={advDed?.value || 0} onChange={e => handleUpdateField('deductions', e.target.value, true, advDed?.id)} className={inputClasses} />
+                                    </TableCell>
+                                );
+                            }
+                            if (col.id === 'total_deductions') {
+                                return (
+                                    <TableCell key={col.id} className="text-right pr-3 font-black text-red-600 text-[10px] tabular-nums">
+                                        {currencyFormatter.format(totalRowDeductions)}
+                                    </TableCell>
+                                );
+                            }
+                            const val = col.getValue(localSalary, emp);
+                            return (
+                                <TableCell key={col.id} className="text-right pr-3 font-bold text-[10px] tabular-nums">
+                                    {currencyFormatter.format(val)}
+                                </TableCell>
+                            );
+                        })}
+                        <TableCell className="text-right pr-4 font-black text-primary text-xs tabular-nums bg-primary/10">
+                            {currencyFormatter.format(Math.round(localSalary.netSalary))}
+                        </TableCell>
+                        {showRemarks && (
+                            <TableCell className="text-center">
+                                <Input 
+                                    type="text" 
+                                    placeholder="Add Remark" 
+                                    value={localSalary.description || ''} 
+                                    onChange={e => handleUpdateField('description', e.target.value)} 
+                                    className={cn(inputClasses, "text-left px-2 font-medium text-[9px]")} 
+                                />
+                            </TableCell>
                         )}
-                    </div>
-                </TableCell>
-                {showRemarks && (
-                    <TableCell className="text-center">
-                        <Input 
-                            type="text" 
-                            placeholder="Add Remark" 
-                            value={localSalary.description || ''} 
-                            onChange={e => handleUpdateField('description', e.target.value)} 
-                            className={cn(inputClasses, "text-left px-2 font-medium text-[9px]")} 
-                        />
-                    </TableCell>
+                        <TableCell className="text-right pr-4">
+                            <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="h-7 rounded-xl font-black text-[8px] uppercase px-3 shadow-md border-primary/20 text-primary hover:bg-primary/5"
+                                onClick={() => onRowChange(localSalary.id, { ...localSalary, status: isAdmin ? 'approved' : localSalary.status })}
+                                disabled={isSaving}
+                            >
+                                {isSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : (isAdmin ? 'Authorize' : 'Save')}
+                            </Button>
+                        </TableCell>
+                    </>
                 )}
-                <TableCell className="text-right pr-6">
-                    <Button 
-                        size="sm" 
-                        variant="outline" 
-                        className="h-7 rounded-xl font-black text-[8px] uppercase px-3 shadow-md border-primary/20 text-primary hover:bg-primary/5"
-                        onClick={() => onRowChange(localSalary.id, { ...localSalary, status: isAdmin ? 'approved' : localSalary.status })}
-                        disabled={isSaving}
-                    >
-                        {isSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : (isAdmin ? 'Authorize' : 'Save')}
-                    </Button>
-                </TableCell>
             </TableRow>
             {isVanContractor && isFleetExpanded && (
                 <TableRow className="bg-indigo-50/50 border-b border-indigo-200">
@@ -462,7 +767,10 @@ const LivePreviewTable = React.memo(({
     onRowChange, 
     isAdmin,
     showRemarks,
-    boxSize = 'standard'
+    boxSize = 'standard',
+    isApproved = false,
+    visibleComponents = ALL_SALARY_COMPONENTS,
+    reportTotals
 }: { 
     filteredSalaries: Salary[], 
     allSalaries: Salary[], 
@@ -471,7 +779,10 @@ const LivePreviewTable = React.memo(({
     onRowChange: (id: string, updated: Salary) => void, 
     isAdmin: boolean,
     showRemarks?: boolean,
-    boxSize?: 'compact' | 'standard' | 'spacious' | 'large'
+    boxSize?: 'compact' | 'standard' | 'spacious' | 'large',
+    isApproved?: boolean,
+    visibleComponents?: SalaryComponentColumn[],
+    reportTotals?: any
 }) => {
     if (filteredSalaries.length === 0) return (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground opacity-30">
@@ -481,40 +792,85 @@ const LivePreviewTable = React.memo(({
     );
 
     return (
-         <Table className="table-fixed text-slate-900 border-none">
-            <TableHeader className="bg-slate-900 border-none sticky top-0 z-20 shadow-xl">
-                <TableRow className="hover:bg-slate-900 border-none">
-                    <TableHead className="text-white text-[9px] font-black uppercase w-10 text-center py-4">SR.</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-left w-48">Staff Member</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-24">Basic</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-24">Increment</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-24">New Basic</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-16">Days</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-24 bg-primary/20">Prorated</TableHead>
-                    <TableHead colSpan={6} className="text-white text-[9px] font-black uppercase text-center w-[240px] border-x border-white/5">Adjustments & Compliance</TableHead>
-                    <TableHead className="text-white text-[9px] font-black uppercase text-center w-32 bg-primary/60">Net Pay</TableHead>
-                    {showRemarks && <TableHead className="text-white text-[9px] font-black uppercase text-center w-32">Remarks</TableHead>}
-                    <TableHead className="text-white text-[9px] font-black uppercase text-right w-24 pr-6">Audit</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {filteredSalaries.map((s: Salary, idx: number) => (
-                    <EditableSalaryRow 
-                        key={s.id} 
-                        salary={s} 
-                        allSalaries={allSalaries} 
-                        getEmployeeInfo={getEmployeeInfo} 
-                        employeeGroups={employeeGroups} 
-                        onRowChange={onRowChange} 
-                        isAdmin={isAdmin}
-                        showRemarks={showRemarks}
-                        boxSize={boxSize}
-                        rowIndex={idx}
-                    />
-                ))}
-            </TableBody>
-        </Table>
-    )
+        <div className="overflow-x-auto w-full">
+            <Table className="w-full text-slate-900 border-collapse">
+                <TableHeader className="bg-slate-900 border-none sticky top-0 z-20 shadow-xl">
+                    <TableRow className="hover:bg-slate-900 border-none">
+                        <TableHead className="text-white text-[9px] font-black uppercase w-12 text-center py-3.5">SR.</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-left min-w-[170px] pl-2">Staff Member</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]">Basic</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[85px]">Increment</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]">New Basic</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-16">Days</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[95px] bg-primary/20">Prorated</TableHead>
+                        {visibleComponents.map(col => (
+                            <TableHead 
+                                key={col.id} 
+                                className={cn(
+                                    "text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]",
+                                    col.type === 'earning' && "text-emerald-200",
+                                    col.type === 'deduction' && "text-red-200",
+                                    col.id === 'gross_salary' && "bg-green-950/40 text-green-200",
+                                    col.id === 'total_deductions' && "bg-red-950/40 text-red-200"
+                                )}
+                            >
+                                {col.shortLabel}
+                            </TableHead>
+                        ))}
+                        <TableHead className="text-white text-[9px] font-black uppercase text-right pr-4 min-w-[100px] bg-primary/60">Net Pay</TableHead>
+                        {showRemarks && <TableHead className="text-white text-[9px] font-black uppercase text-left min-w-[110px] pl-2">Remarks</TableHead>}
+                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-24">Status / Audit</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {filteredSalaries.map((s: Salary, idx: number) => (
+                        <EditableSalaryRow 
+                            key={s.id} 
+                            salary={s} 
+                            allSalaries={allSalaries} 
+                            getEmployeeInfo={getEmployeeInfo} 
+                            employeeGroups={employeeGroups} 
+                            onRowChange={onRowChange} 
+                            isAdmin={isAdmin}
+                            showRemarks={showRemarks}
+                            boxSize={boxSize}
+                            rowIndex={idx}
+                            isApproved={isApproved}
+                            visibleComponents={visibleComponents}
+                        />
+                    ))}
+                </TableBody>
+                {reportTotals && (
+                    <SummaryFooter className="bg-slate-100 font-black border-t-2 border-slate-300">
+                        <TableRow>
+                            <TableCell colSpan={2} className="text-left font-black uppercase text-[10px] pl-4 text-slate-800">
+                                Grand Total ({filteredSalaries.length} Staff)
+                            </TableCell>
+                            <TableCell className="text-right pr-3 font-black text-[10px] tabular-nums text-slate-800">{currencyFormatter.format(Math.round(reportTotals.base))}</TableCell>
+                            <TableCell className="text-right pr-3 font-black text-[10px] tabular-nums text-amber-700">{currencyFormatter.format(Math.round(reportTotals.inc))}</TableCell>
+                            <TableCell className="text-right pr-3 font-black text-[10px] tabular-nums text-slate-900">{currencyFormatter.format(Math.round(reportTotals.rev))}</TableCell>
+                            <TableCell className="text-center font-bold text-[9px] text-slate-400">---</TableCell>
+                            <TableCell className="text-right pr-3 font-black text-[10px] tabular-nums text-primary">{currencyFormatter.format(Math.round(reportTotals.pro))}</TableCell>
+                            {visibleComponents.map(col => {
+                                const colTotal = filteredSalaries.reduce((acc, s) => {
+                                    const emp = getEmployeeInfo(s.employeeId);
+                                    return acc + col.getValue(s, emp);
+                                }, 0);
+                                return (
+                                    <TableCell key={col.id} className="text-right pr-3 font-black text-[10px] tabular-nums text-slate-900">
+                                        {currencyFormatter.format(Math.round(colTotal))}
+                                    </TableCell>
+                                );
+                            })}
+                            <TableCell className="text-right pr-4 font-black text-[11px] tabular-nums text-primary">{currencyFormatter.format(Math.round(reportTotals.net))}</TableCell>
+                            {showRemarks && <TableCell className="text-center text-[9px] text-slate-400">---</TableCell>}
+                            <TableCell className="text-center text-[9px] font-bold text-slate-400">---</TableCell>
+                        </TableRow>
+                    </SummaryFooter>
+                )}
+            </Table>
+        </div>
+    );
 });
 LivePreviewTable.displayName = 'LivePreviewTable';
 
@@ -570,9 +926,45 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const today = new Date();
     const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
     
+    const profileFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear || '2026-2027';
+    const profileFyStartYear = parseInt(profileFy.split('-')[0]) || today.getFullYear();
+
     const [startMonth, setStartMonth] = React.useState<number>(prevMonthDate.getMonth() + 1);
     const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
-    const [year, setYear] = React.useState<number>(today.getFullYear());
+    const [year, setYear] = React.useState<number>(() => {
+        return (prevMonthDate.getMonth() + 1) <= 3 ? profileFyStartYear + 1 : profileFyStartYear;
+    });
+
+    React.useEffect(() => {
+        const targetYear = startMonth <= 3 ? profileFyStartYear + 1 : profileFyStartYear;
+        if (year !== targetYear) {
+            setYear(targetYear);
+        }
+    }, [profileFyStartYear, startMonth, year]);
+
+    const [componentOrder, setComponentOrder] = React.useState<string[]>(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const saved = localStorage.getItem('sgpc_salary_bill_col_order');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+        }
+        return ALL_SALARY_COMPONENTS.map(c => c.id);
+    });
+
+    const [isRearrangeOpen, setIsRearrangeOpen] = React.useState(false);
+
+    const handleSaveComponentOrder = (newOrder: string[]) => {
+        setComponentOrder(newOrder);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('sgpc_salary_bill_col_order', JSON.stringify(newOrder));
+        }
+        toast({ title: "Column Sequence Updated", description: "Salary bill and export sequence updated." });
+    };
+
     const [groupFilter, setGroupFilter] = React.useState('all');
     const [statusFilter, setStatusFilter] = React.useState<string>('all');
     const [searchEmp, setSearchEmp] = React.useState('');
@@ -657,6 +1049,22 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         if (hasSubmitted) return 'Submitted';
         return 'Draft';
     }, [statusFilter, filteredSalaries]);
+
+    const visibleComponents = React.useMemo(() => {
+        const ordered = componentOrder
+            .map(id => ALL_SALARY_COMPONENTS.find(c => c.id === id))
+            .filter(Boolean) as SalaryComponentColumn[];
+        
+        if (filteredSalaries.length === 0) return ordered;
+
+        return ordered.filter(col => {
+            const sum = filteredSalaries.reduce((acc, s) => {
+                const emp = getEmployeeInfo(s.employeeId);
+                return acc + col.getValue(s, emp);
+            }, 0);
+            return sum > 0;
+        });
+    }, [componentOrder, filteredSalaries, getEmployeeInfo]);
 
     const reportTotals = React.useMemo(() => {
         return filteredSalaries.reduce((acc, s) => {
@@ -795,25 +1203,17 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const headCol1: any[] = [
             { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: [220, 220, 220] } },
             { content: 'SALARY MATRIX', colSpan: 5, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-            { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-            { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-            { content: 'DEDUCTIONS', colSpan: 2, styles: { halign: 'center', fillColor: [220, 220, 220] } },
-            { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
-            { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: [220, 220, 220] } }
+            { content: 'COMPONENTS & DEDUCTIONS', colSpan: visibleComponents.length, styles: { halign: 'center', fillColor: [220, 220, 220] } },
+            { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } }
         ];
         if (showRemarks) {
-            headCol1.push({ content: 'REMARK', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } });
+            headCol1.push({ content: 'REMARK', colSpan: 1, styles: { halign: 'center', fillColor: [220, 220, 220] } });
         }
 
-        const hasTds = filteredSalaries.some(s => {
-            if (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) return true;
-            if (s.fleetBreakdown && s.fleetBreakdown.length > 0 && s.fleetBreakdown.some(v => (v.tds || 0) > 0)) return true;
-            const tdsDed = s.deductions?.find(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false);
-            return Boolean(tdsDed && Number(tdsDed.value) > 0);
-        }) || (Number(reportTotals.tds) > 0);
-
         const headCol2: string[] = [
-            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', hasTds ? 'ESI/TDS' : 'ESI', 'TOTAL DED', 'NET PAY'
+            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED',
+            ...visibleComponents.map(c => c.shortLabel),
+            'NET PAY'
         ];
         if (showRemarks) {
             headCol2.push('REMARK');
@@ -823,22 +1223,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         const body: any[] = filteredSalaries.map((s, idx) => {
             const emp = getEmployeeInfo(s.employeeId);
-            const isVanContractor = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
-            
-            const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
-            let empEsiOrTds = Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
-            let empTotalDed = Math.round(empEpf + empEsiOrTds);
-
-            if (isVanContractor) {
-                const vanTds = s.tdsDeduction !== undefined && s.tdsDeduction > 0 
-                    ? Math.round(s.tdsDeduction) 
-                    : (s.fleetBreakdown && s.fleetBreakdown.length > 0 
-                        ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
-                        : Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01)));
-                empEsiOrTds = vanTds;
-                empTotalDed = vanTds;
-            }
-            
             const adj = s.salaryAdjustment;
             const baseAmount = Math.round(Number(s.baseAmount) || 0);
             let incrementAmount = 0;
@@ -864,13 +1248,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 Math.round(revisedBase),
                 computedPayableDays,
                 Math.round(s.basicSalary || 0),
-                isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0),
-                isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0),
-                Math.round(s.grossSalary || 0),
-                isVanContractor ? 0 : Math.round(empEpf),
-                Math.round(empEsiOrTds),
-                Math.round(empTotalDed),
-                Math.round((Number(s.grossSalary) || 0) - empTotalDed)
+                ...visibleComponents.map(c => Math.round(c.getValue(s, emp))),
+                Math.round(Number(s.netSalary) || 0)
             ];
 
             if (showRemarks) {
@@ -887,12 +1266,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             Math.round(reportTotals.rev),
             '',
             Math.round(reportTotals.pro),
-            Math.round(reportTotals.eEpf),
-            Math.round(reportTotals.eEsi),
-            Math.round(reportTotals.gross),
-            Math.round(reportTotals.epf),
-            Math.round(reportTotals.ded - reportTotals.epf),
-            Math.round(reportTotals.ded),
+            ...visibleComponents.map(c => Math.round(filteredSalaries.reduce((acc, s) => acc + c.getValue(s, getEmployeeInfo(s.employeeId)), 0))),
             Math.round(reportTotals.net)
         ];
 
@@ -930,6 +1304,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             startY: finalY, tableWidth: 250, theme: 'grid', styles: { font: fontMain, fontSize: 8 },
             headStyles: { font: fontMain, fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
+
+        const hasTds = reportTotals.tds > 0 || filteredSalaries.some(s => (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0));
 
         const fundsToSubmitBody: any[] = [
             ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge], 
@@ -1228,8 +1604,9 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const headers = [
             'SR.', 'STAFF NAME', 'DESIGNATION', 'CONTRACT TYPE', 
             'BASIC SALARY', 'INCREMENT', 'REVISED BASIC', 'PAYABLE DAYS', 
-            'PRORATED SALARY', 'EMPLOYER EPF', 'EMPLOYER ESI', 'GROSS SALARY', 
-            'EMPLOYEE EPF', 'EMPLOYEE ESI / TDS', 'TOTAL DEDUCTIONS', 'NET PAY',
+            'PRORATED SALARY', 
+            ...visibleComponents.map(c => c.label.toUpperCase()), 
+            'NET PAY',
             'STATUS'
         ];
         if (showRemarks) {
@@ -1239,10 +1616,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const dataRows: any[] = [];
 
         filteredSalaries.forEach((s, i) => {
-            const rowIndex = i + 3; // Grouped bill heading + column heading precede the employee rows.
             const emp = getEmployeeInfo(s.employeeId);
-            const isVanContractor = emp?.calculationSource === 'Monthly Rent' || (emp?.fleet && emp.fleet.length > 0) || (s.fleetBreakdown && s.fleetBreakdown.length > 0);
-            
             const adj = s.salaryAdjustment;
             const baseAmount = Math.round(Number(s.baseAmount) || 0);
             let inc = 0;
@@ -1251,59 +1625,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 if (adj.type === 'decrease') inc = -inc;
             }
             const revisedBase = baseAmount + inc;
-            const eEpf = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
-            const eEsi = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
-            const empEpf = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
-            
-            let empEsi = isVanContractor ? 0 : Math.round((s.deductions || []).filter(d => d.name.toLowerCase() !== 'epf').reduce((sum, d) => sum + (Number(d.value) || 0), 0));
-            let totalDed = empEpf + empEsi;
-
-            if (isVanContractor) {
-                const vanTds = s.tdsDeduction !== undefined && s.tdsDeduction > 0 
-                    ? Math.round(s.tdsDeduction) 
-                    : (s.fleetBreakdown && s.fleetBreakdown.length > 0 
-                        ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
-                        : Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01)));
-                empEsi = vanTds;
-                totalDed = vanTds;
-            }
-
-            const prorated = Math.round(s.basicSalary);
-            const gross = Math.round(s.grossSalary);
-            const net = Math.round(gross - totalDed);
-
-            const epfEarning = s.earnings?.find(e => e.name.toLowerCase() === 'employer epf');
-            const hasEmployerEpf = !isVanContractor && (eEpf > 0 || (epfEarning && epfEarning.isApplicable !== false && Number(epfEarning.value) > 0));
-            const prorationBase = Math.max(0, Number(s.basicSalary) || 0);
-            const epfRate = prorationBase > 0 && eEpf > 0 ? eEpf / Math.min(prorationBase, 15000) : (epfEarning && epfEarning.isApplicable !== false ? 0.12 : 0);
-
-            const esiEarning = s.earnings?.find(e => e.name.toLowerCase() === 'employer esi');
-            const hasEmployerEsi = !isVanContractor && (eEsi > 0 || (esiEarning && esiEarning.isApplicable !== false && Number(esiEarning.value) > 0));
-            const esiRate = prorationBase > 0 && eEsi > 0 ? eEsi / prorationBase : (esiEarning && esiEarning.isApplicable !== false ? 0.04 : 0);
-
-            const epfDeduction = s.deductions?.find(d => d.name.toLowerCase() === 'epf');
-            const hasEmpEpf = !isVanContractor && (empEpf > 0 || (epfDeduction && epfDeduction.isApplicable !== false));
-
-            const otherDeductions = s.deductions?.filter(d => d.name.toLowerCase() !== 'epf') || [];
-            const hasEmpEsi = !isVanContractor && otherDeductions.some(d => Number(d.value) > 0 || d.isApplicable !== false);
-            const empEsiRate = prorationBase > 0 && empEsi > 0 ? empEsi / prorationBase : (hasEmpEsi ? 0.04 : 0);
-
-            const employerEpfCell = hasEmployerEpf
-                ? { t: 'n', f: `ROUND(MIN(I${rowIndex}, 15000)*${epfRate}, 0)`, v: eEpf }
-                : 0;
-
-            const employerEsiCell = hasEmployerEsi
-                ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${esiRate}, 0), 0)`, v: eEsi }
-                : 0;
-
-            const employeeEpfRate = prorationBase > 0 && empEpf > 0 ? empEpf / prorationBase : (hasEmpEpf ? 0.24 : 0);
-            const employeeEpfCell = hasEmpEpf
-                ? { t: 'n', f: `ROUND(MIN(I${rowIndex}, 15000)*${prorationBase > 0 && empEpf > 0 ? empEpf / Math.min(prorationBase, 15000) : employeeEpfRate}, 0)`, v: empEpf }
-                : 0;
-
-            const employeeEsiCell = (isVanContractor || hasEmpEsi)
-                ? { t: 'n', f: `ROUND(I${rowIndex}*${(isVanContractor ? (prorationBase > 0 && empEsi > 0 ? empEsi / prorationBase : 0.01) : empEsiRate)}, 0)`, v: empEsi }
-                : 0;
 
             const totalDaysVal = Number(s.totalDays) || 30;
             const lwpVal = Number(s.lwp || 0);
@@ -1311,23 +1632,18 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 ? Number(s.payableDays)
                 : Math.max(0, totalDaysVal - lwpVal);
 
-            const row = [
+            const row: any[] = [
                 i + 1,
-                emp?.name || 'Staff',
-                emp?.designation || 'N/A',
+                (emp?.name || 'Staff').toUpperCase(),
+                (emp?.designation || 'N/A').toUpperCase(),
                 getExpiryLabel(emp),
                 baseAmount,
                 inc,
-                { t: 'n', f: `E${rowIndex}+F${rowIndex}`, v: revisedBase },
+                revisedBase,
                 computedExcelPayableDays,
-                { t: 'n', f: `ROUND(G${rowIndex}*(H${rowIndex}/${s.totalDays || 30}), 0)`, v: prorated },
-                employerEpfCell,
-                employerEsiCell,
-                { t: 'n', f: `I${rowIndex}+J${rowIndex}+K${rowIndex}`, v: gross },
-                employeeEpfCell,
-                employeeEsiCell,
-                { t: 'n', f: `SUM(M${rowIndex}:N${rowIndex})`, v: totalDed },
-                { t: 'n', f: `L${rowIndex}-O${rowIndex}`, v: net },
+                Math.round(s.basicSalary || 0),
+                ...visibleComponents.map(c => Math.round(c.getValue(s, emp))),
+                Math.round(s.netSalary || 0),
                 (s.status || 'draft').toUpperCase()
             ];
 
@@ -1339,20 +1655,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         });
 
         const totalRowIdx = dataRows.length + 3;
-        const totalRow = [
+        const totalRow: any[] = [
             'TOTAL', '', '', '',
-            { t: 'n', f: `SUM(E3:E${totalRowIdx - 1})`, v: Math.round(reportTotals.base) },
-            { t: 'n', f: `SUM(F3:F${totalRowIdx - 1})`, v: Math.round(reportTotals.inc) },
-            { t: 'n', f: `SUM(G3:G${totalRowIdx - 1})`, v: Math.round(reportTotals.rev) },
+            Math.round(reportTotals.base),
+            Math.round(reportTotals.inc),
+            Math.round(reportTotals.rev),
             '',
-            { t: 'n', f: `SUM(I3:I${totalRowIdx - 1})`, v: Math.round(reportTotals.pro) },
-            { t: 'n', f: `SUM(J3:J${totalRowIdx - 1})`, v: Math.round(reportTotals.eEpf) },
-            { t: 'n', f: `SUM(K3:K${totalRowIdx - 1})`, v: Math.round(reportTotals.eEsi) },
-            { t: 'n', f: `SUM(L3:L${totalRowIdx - 1})`, v: Math.round(reportTotals.gross) },
-            { t: 'n', f: `SUM(M3:M${totalRowIdx - 1})`, v: Math.round(reportTotals.epf) },
-            { t: 'n', f: `SUM(N3:N${totalRowIdx - 1})`, v: Math.round(reportTotals.ded - reportTotals.epf) },
-            { t: 'n', f: `SUM(O3:O${totalRowIdx - 1})`, v: Math.round(reportTotals.ded) },
-            { t: 'n', f: `SUM(P3:P${totalRowIdx - 1})`, v: Math.round(reportTotals.net) },
+            Math.round(reportTotals.pro),
+            ...visibleComponents.map(c => Math.round(filteredSalaries.reduce((acc, s) => acc + c.getValue(s, getEmployeeInfo(s.employeeId)), 0))),
+            Math.round(reportTotals.net),
             docState.toUpperCase()
         ];
         if (showRemarks) {
@@ -1360,19 +1671,25 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         }
 
         const emptyRow = headers.map(() => '');
-        const groupedHeader = ['EMPLOYEE DETAILS', '', '', '', 'SALARY MATRIX', '', '', '', '', 'EMPLOYER SHARE', '', 'GROSS SALARY', 'DEDUCTIONS', '', 'TOTAL DEDUCTIONS', 'NET PAY', 'STATUS'];
+        const groupedHeader = [
+            'EMPLOYEE DETAILS', '', '', '',
+            'SALARY MATRIX', '', '', '', '',
+            ...visibleComponents.map(c => c.shortLabel.toUpperCase()),
+            'NET PAY',
+            'STATUS'
+        ];
         if (showRemarks) groupedHeader.push('REMARKS');
 
         // Summary Breakdown section with formulas
         const summaryHeader = ['SALARY BREAKDOWN SUMMARY', 'AMOUNT (INR)'];
-        const summaryRow1 = ['Aggregate Gross Salary', { t: 'n', f: `L${totalRowIdx}`, v: Math.round(reportTotals.gross) }];
-        const summaryRow2 = ['EPF Admin Charges (EPF / 24)', { t: 'n', f: `ROUND(M${totalRowIdx}/24, 0)`, v: Math.round(reportTotals.epf / 24) }];
-        const summaryRow3 = ['Grand Institutional Cost', { t: 'n', f: `ROUND(L${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0), 0)`, v: Math.round(reportTotals.gross + reportTotals.epf / 24) }];
+        const summaryRow1 = ['Aggregate Gross Salary', Math.round(reportTotals.gross)];
+        const summaryRow2 = ['EPF Admin Charges (EPF / 24)', Math.round(reportTotals.epf / 24)];
+        const summaryRow3 = ['Grand Institutional Cost', Math.round(reportTotals.gross + reportTotals.epf / 24)];
 
         const remittanceHeader = ['FUNDS TO SUBMIT (EPF / ESI / TDS)', 'AMOUNT (INR)'];
-        const remittanceRow1 = ['Total EPF Remittance (EPF Ded. + Admin)', { t: 'n', f: `ROUND(M${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0), 0)`, v: Math.round(reportTotals.epf + reportTotals.epf / 24) }];
-        const remittanceRow2 = ['Total ESI Remittance (ESI Ded.)', { t: 'n', f: `ROUND(N${totalRowIdx}, 0)`, v: Math.round(reportTotals.esi + reportTotals.tds) }];
-        const remittanceRow3 = ['Total Compliance Fund', { t: 'n', f: `ROUND(M${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0)+N${totalRowIdx}, 0)`, v: Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds) }];
+        const remittanceRow1 = ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf + reportTotals.epf / 24)];
+        const remittanceRow2 = ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi + reportTotals.tds)];
+        const remittanceRow3 = ['Total Compliance Fund', Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds)];
 
         const allSheetRows = [
             groupedHeader,
@@ -1585,7 +1902,16 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                             }}
                         />
 
+                        <Button 
+                            variant="outline" 
+                            className="rounded-2xl font-bold h-12 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-sm" 
+                            onClick={() => setIsRearrangeOpen(true)}
+                        >
+                            <SlidersHorizontal className="mr-2 h-4 w-4 text-primary" /> Rearrange Columns
+                        </Button>
+
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
+                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" /> Export Excel</Button>
                         {hasVanContractors && (
                             <Button 
                                 variant="outline" 
@@ -1596,7 +1922,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                             </Button>
                         )}
 
-                        {isAdmin && isReviewMode && (
+                        {isAdmin && isReviewMode && statusFilter !== 'approved' && exportState !== 'Approved' && (
                             <Button className="rounded-2xl font-black h-12 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleCommitAll} disabled={isSavingAll}>
                                 {isSavingAll ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2 text-amber-400" />}
                                 Authorize Batch
@@ -1633,10 +1959,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                         {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
-                                <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-                                    <SelectTrigger className="h-12 rounded-2xl bg-white border-none font-bold w-28 shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">{[2024, 2025, 2026].map(y => <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}</SelectContent>
-                                </Select>
+                                <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 border border-slate-200 rounded-2xl h-12 text-slate-700 shadow-inner">
+                                    <Lock className="h-3.5 w-3.5 text-slate-400" />
+                                    <div className="flex flex-col">
+                                        <span className="text-[7px] font-black uppercase text-slate-400 tracking-wider">Financial Year</span>
+                                        <span className="text-xs font-black text-slate-800">FY {profileFy} (Auto)</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div className="grid gap-2 text-slate-900">
@@ -1708,9 +2037,20 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                         isAdmin={isAdmin}
                         showRemarks={showRemarks}
                         boxSize={boxSize}
+                        isApproved={exportState === 'Approved' || statusFilter === 'approved'}
+                        visibleComponents={visibleComponents}
+                        reportTotals={reportTotals}
                     />
                 </Suspense>
             </div>
+
+            <RearrangeColumnsDialog
+                open={isRearrangeOpen}
+                onOpenChange={setIsRearrangeOpen}
+                columnOrder={componentOrder}
+                onSaveOrder={handleSaveComponentOrder}
+                visibleComponents={visibleComponents}
+            />
 
             <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 text-slate-900">
                 <Card className="rounded-[2rem] border-2 border-dashed bg-primary/5 text-slate-900 overflow-hidden">
