@@ -347,9 +347,9 @@ export default function SchoolCustomizationPage() {
       <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 p-6 text-white md:p-8 shadow-sm">
         <div className="flex items-center gap-3">
           <Palette className="h-7 w-7 text-violet-300" />
-          <Badge variant="secondary">Branch Customization & Report Engine</Badge>
+          <Badge variant="secondary">Institutional Reports & Export Settings</Badge>
         </div>
-        <h1 className="mt-3 text-2xl font-black md:text-4xl">School Customization & Report Designer</h1>
+        <h1 className="mt-3 text-2xl font-black md:text-4xl">Reports Templates</h1>
         <p className="mt-2 max-w-3xl text-sm text-slate-200">
           Manage school identity, certified letterheads, and customize all Excel and PDF exports generated across all 10
           application modules with real-time live preview.
