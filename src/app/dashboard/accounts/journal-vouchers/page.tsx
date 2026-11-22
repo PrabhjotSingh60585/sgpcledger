@@ -39,14 +39,34 @@ import {
   FileText,
   X,
   ExternalLink,
-  History
+  History,
+  RotateCcw,
+  Send,
+  Coins,
+  ArrowRight,
+  ArrowDownUp
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { JournalVoucher, JournalVoucherEntry, VoucherAttachment, DayBookEntry } from '@/lib/types';
+import { 
+  JournalVoucher, 
+  JournalVoucherEntry, 
+  VoucherAttachment, 
+  DayBookEntry,
+  VoucherLifecycleStatus,
+  VoucherAuditTrailEntry 
+} from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts, saveStoredAccounts, getStoredDayBook, saveStoredDayBook } from '@/lib/accounts-store';
+import {
+  LIFECYCLE_STAGES,
+  canTransitionVoucher,
+  executeVoucherTransition,
+  generateReversalVoucher,
+  generateContraVoucher,
+  isVoucherDeletable
+} from '@/lib/accounting/voucher-lifecycle-manager';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -260,6 +280,24 @@ export default function JournalVouchersPage() {
     { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
     { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
   ]);
+
+  // Lifecycle & Contra / Reversal State (Phase 1B)
+  const [createAction, setCreateAction] = useState<VoucherLifecycleStatus>('Posted');
+  const [isReversalOpen, setIsReversalOpen] = useState(false);
+  const [voucherToReverse, setVoucherToReverse] = useState<JournalVoucher | null>(null);
+  const [reversalReason, setReversalReason] = useState('');
+  const [reversalDate, setReversalDate] = useState(() => new Date().toISOString().split('T')[0]);
+
+  const [isContraOpen, setIsContraOpen] = useState(false);
+  const [contraFromAccountId, setContraFromAccountId] = useState('');
+  const [contraToAccountId, setContraToAccountId] = useState('');
+  const [contraAmount, setContraAmount] = useState('');
+  const [contraDate, setContraDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [contraNarration, setContraNarration] = useState('');
+  const [contraRef, setContraRef] = useState('');
+
+  const [isAuditTrailOpen, setIsAuditTrailOpen] = useState(false);
+  const [voucherForAudit, setVoucherForAudit] = useState<JournalVoucher | null>(null);
 
   // Selected file preview modal (for viewing full image/pdf in dialog)
   const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
@@ -492,6 +530,23 @@ export default function JournalVouchersPage() {
     });
     const isExpenseVch = isHistoricalExpense || hasExpenseLine;
 
+    const userDisplay = currentUserProfile?.displayName || currentUser?.email || 'Chief Accountant';
+    const userId = currentUser?.uid || 'usr_current';
+    const initialStatus = createAction;
+    const nowIso = new Date().toISOString();
+
+    const initialAudit: VoucherAuditTrailEntry = {
+      id: `aud-${Date.now()}-created`,
+      voucherId: `jv-${Date.now()}`,
+      fromStatus: 'Draft',
+      toStatus: initialStatus,
+      action: initialStatus === 'Draft' ? 'CREATED_DRAFT' : initialStatus === 'Submitted' ? 'SUBMITTED' : 'POSTED',
+      performedByUserId: userId,
+      performedByUserName: userDisplay,
+      timestamp: nowIso,
+      reason: `Voucher created with lifecycle status: ${initialStatus}`,
+    };
+
     const newVoucher: JournalVoucher = {
       id: `jv-${Date.now()}`,
       voucherNumber: nextVchNumber,
@@ -501,55 +556,67 @@ export default function JournalVouchersPage() {
       entries: roundedLines,
       totalDebit: roundedTotalDebit,
       totalCredit: roundedTotalCredit,
-      status: 'Posted',
-      preparedBy: 'Chief Accountant',
-      createdAt: new Date().toISOString(),
+      status: initialStatus,
+      preparedBy: userDisplay,
+      postedBy: initialStatus === 'Posted' ? userDisplay : undefined,
+      postedAt: initialStatus === 'Posted' ? nowIso : undefined,
+      submittedBy: initialStatus === 'Submitted' ? userDisplay : undefined,
+      submittedAt: initialStatus === 'Submitted' ? nowIso : undefined,
+      isLocked: initialStatus === 'Posted',
+      lockedAt: initialStatus === 'Posted' ? nowIso : undefined,
+      lockedBy: initialStatus === 'Posted' ? userDisplay : undefined,
+      createdAt: nowIso,
       isHistorical: isHistoricalExpense,
       isExpense: isExpenseVch,
       attachments: formAttachments.length > 0 ? formAttachments : undefined,
+      auditTrail: [initialAudit],
     };
 
     const updated = [newVoucher, ...vouchers];
     handleSave(updated);
-    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), newVoucher, 1));
 
-    // When the historical/expense voucher has bills/supporting evidence, sync it to Day Book
-    // so it shows up in daily registers with the attached documents and popover viewer
-    if (isExpenseVch) {
-      try {
-        const currentDayBook = getStoredDayBook();
-        const primaryDebit = roundedLines.find(l => l.debit > 0)?.accountName || 'Expense Account';
-        const primaryCredit = roundedLines.find(l => l.credit > 0)?.accountName || 'Cash in Hand';
-        const dayBookEntry: DayBookEntry = {
-          id: `db-jv-${newVoucher.id}`,
-          date: formDate,
-          time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-          voucherNumber: nextVchNumber,
-          voucherNo: nextVchNumber,
-          voucherType: 'Payment',
-          type: 'Payment',
-          debitAccount: primaryDebit,
-          creditAccount: primaryCredit,
-          accountHead: primaryDebit,
-          particulars: `${isHistoricalExpense ? '[Historical Expense JV] ' : '[JV Expense] '}${formNarration.trim()}${formRef ? ` (Ref: ${formRef})` : ''}`,
-          paymentMode: primaryCredit.toLowerCase().includes('bank') ? 'Bank' : 'Cash',
-          chequeOrRefNo: formRef.trim() || undefined,
-          amount: roundedTotalDebit,
-          sourceType: 'voucher',
-          sourceId: newVoucher.id,
-          branchId: currentBranchId || currentUserProfile?.branchId,
-          attachments: formAttachments.length > 0 ? formAttachments : undefined,
-          isHistorical: isHistoricalExpense,
-        };
-        saveStoredDayBook([dayBookEntry, ...currentDayBook]);
-      } catch (dbErr) {
-        console.warn('Could not mirror JV to Day Book:', dbErr);
+    // ONLY apply balance updates and Day Book mirror if status is 'Posted'
+    if (initialStatus === 'Posted') {
+      saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), newVoucher, 1));
+
+      // When the historical/expense voucher has bills/supporting evidence, sync it to Day Book
+      // so it shows up in daily registers with the attached documents and popover viewer
+      if (isExpenseVch) {
+        try {
+          const currentDayBook = getStoredDayBook();
+          const primaryDebit = roundedLines.find(l => l.debit > 0)?.accountName || 'Expense Account';
+          const primaryCredit = roundedLines.find(l => l.credit > 0)?.accountName || 'Cash in Hand';
+          const dayBookEntry: DayBookEntry = {
+            id: `db-jv-${newVoucher.id}`,
+            date: formDate,
+            time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            voucherNumber: nextVchNumber,
+            voucherNo: nextVchNumber,
+            voucherType: 'Payment',
+            type: 'Payment',
+            debitAccount: primaryDebit,
+            creditAccount: primaryCredit,
+            accountHead: primaryDebit,
+            particulars: `${isHistoricalExpense ? '[Historical Expense JV] ' : '[JV Expense] '}${formNarration.trim()}${formRef ? ` (Ref: ${formRef})` : ''}`,
+            paymentMode: primaryCredit.toLowerCase().includes('bank') ? 'Bank' : 'Cash',
+            chequeOrRefNo: formRef.trim() || undefined,
+            amount: roundedTotalDebit,
+            sourceType: 'voucher',
+            sourceId: newVoucher.id,
+            branchId: currentBranchId || currentUserProfile?.branchId,
+            attachments: formAttachments.length > 0 ? formAttachments : undefined,
+            isHistorical: isHistoricalExpense,
+          };
+          saveStoredDayBook([dayBookEntry, ...currentDayBook]);
+        } catch (dbErr) {
+          console.warn('Could not mirror JV to Day Book:', dbErr);
+        }
       }
     }
 
     toast({ 
-      title: 'Voucher Posted', 
-      description: `${nextVchNumber} posted successfully in double-entry ledger${isExpenseVch ? ' and mirrored to Day Book' : ''}.` 
+      title: initialStatus === 'Posted' ? 'Voucher Posted' : initialStatus === 'Submitted' ? 'Voucher Submitted' : 'Draft Saved', 
+      description: `${nextVchNumber} recorded with status '${initialStatus}'${initialStatus === 'Posted' && isExpenseVch ? ' and mirrored to Day Book' : ''}.` 
     });
     setIsCreateOpen(false);
 
@@ -558,11 +625,228 @@ export default function JournalVouchersPage() {
     setFormRef('');
     setFormNarration('');
     setIsHistoricalExpense(false);
+    setCreateAction('Posted');
     setFormAttachments([]);
     setLines([
       { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
       { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
     ]);
+  };
+
+  // Lifecycle Transition Handler
+  const handleTransitionStatus = (voucher: JournalVoucher, targetStatus: VoucherLifecycleStatus) => {
+    if (String(voucher.id).startsWith('server-jv:')) {
+      toast({ variant: 'destructive', title: 'Server Journal', description: 'Server-synchronized journals cannot be modified.' });
+      return;
+    }
+    const check = canTransitionVoucher(voucher.status, targetStatus);
+    if (!check.allowed) {
+      toast({ variant: 'destructive', title: 'Transition Not Allowed', description: check.reason });
+      return;
+    }
+
+    try {
+      const userObj = {
+        id: currentUser?.uid,
+        displayName: currentUserProfile?.displayName || currentUser?.email || 'Chief Accountant',
+        email: currentUser?.email || undefined,
+      };
+      const updatedVoucher = executeVoucherTransition(voucher, targetStatus, userObj);
+
+      // If transitioning to Posted, update account balances and Day Book
+      if (targetStatus === 'Posted' && voucher.status !== 'Posted') {
+        saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), updatedVoucher, 1));
+
+        if (updatedVoucher.isExpense) {
+          try {
+            const currentDayBook = getStoredDayBook();
+            const primaryDebit = updatedVoucher.entries.find(l => l.debit > 0)?.accountName || 'Expense Account';
+            const primaryCredit = updatedVoucher.entries.find(l => l.credit > 0)?.accountName || 'Cash in Hand';
+            const dayBookEntry: DayBookEntry = {
+              id: `db-jv-${updatedVoucher.id}`,
+              date: updatedVoucher.date,
+              time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+              voucherNumber: updatedVoucher.voucherNumber,
+              voucherNo: updatedVoucher.voucherNumber,
+              voucherType: 'Payment',
+              type: 'Payment',
+              debitAccount: primaryDebit,
+              creditAccount: primaryCredit,
+              accountHead: primaryDebit,
+              particulars: `${updatedVoucher.isHistorical ? '[Historical Expense JV] ' : '[JV Expense] '}${updatedVoucher.narration}${updatedVoucher.referenceNumber ? ` (Ref: ${updatedVoucher.referenceNumber})` : ''}`,
+              paymentMode: primaryCredit.toLowerCase().includes('bank') ? 'Bank' : 'Cash',
+              chequeOrRefNo: updatedVoucher.referenceNumber || undefined,
+              amount: updatedVoucher.totalDebit,
+              sourceType: 'voucher',
+              sourceId: updatedVoucher.id,
+              branchId: currentBranchId || currentUserProfile?.branchId,
+              attachments: updatedVoucher.attachments,
+              isHistorical: updatedVoucher.isHistorical,
+            };
+            saveStoredDayBook([dayBookEntry, ...currentDayBook]);
+          } catch (dbErr) {
+            console.warn('Could not mirror JV to Day Book:', dbErr);
+          }
+        }
+      }
+
+      const updated = vouchers.map(v => v.id === voucher.id ? updatedVoucher : v);
+      handleSave(updated);
+      toast({
+        title: `Voucher Status: ${targetStatus}`,
+        description: `Voucher ${voucher.voucherNumber} transitioned to ${targetStatus}.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Transition Failed', description: err.message });
+    }
+  };
+
+  // Formal Reversal Voucher Handler
+  const handleExecuteReversal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voucherToReverse) return;
+    if (!reversalReason.trim()) {
+      toast({ variant: 'destructive', title: 'Reason Required', description: 'Mandatory audit reason is required to reverse a voucher.' });
+      return;
+    }
+
+    try {
+      const voucherYear = new Date(reversalDate).getFullYear();
+      const prefix = `JV-REV-${voucherYear}-`;
+      const highestSequence = vouchers.reduce((highest, voucher) => {
+        const number = String(voucher.voucherNumber || '');
+        if (!number.startsWith(prefix)) return highest;
+        const parsed = Number(number.slice(prefix.length));
+        return Number.isFinite(parsed) && parsed > highest ? parsed : highest;
+      }, 0);
+      const nextRevNumber = `${prefix}${String(highestSequence + 1).padStart(4, '0')}`;
+
+      const userObj = {
+        id: currentUser?.uid,
+        displayName: currentUserProfile?.displayName || currentUser?.email || 'Authorized Auditor',
+        email: currentUser?.email || undefined,
+      };
+
+      const { originalVoucherUpdated, reversalVoucher, reversalDayBookEntry } = generateReversalVoucher({
+        originalVoucher: voucherToReverse,
+        user: userObj,
+        reason: reversalReason.trim(),
+        reversalDate,
+        nextVoucherNumber: nextRevNumber,
+      });
+
+      // Update account balances: apply the reversal voucher entries
+      saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), reversalVoucher, 1));
+
+      // Mirror reversal to Day Book if present
+      if (reversalDayBookEntry) {
+        try {
+          const currentDayBook = getStoredDayBook();
+          saveStoredDayBook([reversalDayBookEntry, ...currentDayBook]);
+        } catch (dbErr) {
+          console.warn('Could not mirror reversal to Day Book:', dbErr);
+        }
+      }
+
+      const updated = [
+        reversalVoucher,
+        ...vouchers.map(v => v.id === voucherToReverse.id ? originalVoucherUpdated : v),
+      ];
+      handleSave(updated);
+
+      toast({
+        title: 'Reversal Voucher Posted 🔄',
+        description: `Voucher ${nextRevNumber} created, formally reversing ${voucherToReverse.voucherNumber}.`,
+      });
+
+      setIsReversalOpen(false);
+      setVoucherToReverse(null);
+      setReversalReason('');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Reversal Error', description: err.message });
+    }
+  };
+
+  // Institutional Contra Voucher Handler
+  const handleCreateContra = (e: React.FormEvent) => {
+    e.preventDefault();
+    const numAmount = parseFloat(contraAmount);
+    if (!numAmount || numAmount <= 0) {
+      toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please enter a valid transfer amount.' });
+      return;
+    }
+    if (!contraFromAccountId || !contraToAccountId) {
+      toast({ variant: 'destructive', title: 'Accounts Required', description: 'Select both source and destination accounts.' });
+      return;
+    }
+    if (contraFromAccountId === contraToAccountId) {
+      toast({ variant: 'destructive', title: 'Duplicate Account', description: 'Source and destination accounts must be different.' });
+      return;
+    }
+
+    const fromAcc = accounts.find(a => a.id === contraFromAccountId);
+    const toAcc = accounts.find(a => a.id === contraToAccountId);
+    if (!fromAcc || !toAcc) {
+      toast({ variant: 'destructive', title: 'Account Not Found', description: 'Selected accounts could not be verified.' });
+      return;
+    }
+
+    try {
+      const voucherYear = new Date(contraDate).getFullYear();
+      const prefix = `CONTRA-${voucherYear}-`;
+      const highestSequence = vouchers.reduce((highest, voucher) => {
+        const number = String(voucher.voucherNumber || '');
+        if (!number.startsWith(prefix)) return highest;
+        const parsed = Number(number.slice(prefix.length));
+        return Number.isFinite(parsed) && parsed > highest ? parsed : highest;
+      }, 0);
+      const nextContraNumber = `${prefix}${String(highestSequence + 1).padStart(4, '0')}`;
+
+      const userObj = {
+        id: currentUser?.uid,
+        displayName: currentUserProfile?.displayName || currentUser?.email || 'Chief Accountant',
+        email: currentUser?.email || undefined,
+      };
+
+      const { voucher: contraVoucher, dayBookEntry } = generateContraVoucher({
+        fromAccount: fromAcc,
+        toAccount: toAcc,
+        amount: fromPaise(toPaise(numAmount)),
+        date: contraDate,
+        narration: contraNarration.trim(),
+        refNo: contraRef.trim() || undefined,
+        user: userObj,
+        branchId: currentBranchId || currentUserProfile?.branchId,
+        nextVoucherNumber: nextContraNumber,
+      });
+
+      // Update balances
+      saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), contraVoucher, 1));
+
+      // Mirror to Day Book
+      try {
+        const currentDayBook = getStoredDayBook();
+        saveStoredDayBook([dayBookEntry, ...currentDayBook]);
+      } catch (dbErr) {
+        console.warn('Could not mirror Contra to Day Book:', dbErr);
+      }
+
+      handleSave([contraVoucher, ...vouchers]);
+
+      toast({
+        title: 'Contra Voucher Posted 🏦',
+        description: `Contra entry ${nextContraNumber} transferred ${currencyFormatter.format(numAmount)} from ${fromAcc.name} to ${toAcc.name}.`,
+      });
+
+      setIsContraOpen(false);
+      setContraFromAccountId('');
+      setContraToAccountId('');
+      setContraAmount('');
+      setContraNarration('');
+      setContraRef('');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Contra Error', description: err.message });
+    }
   };
 
   const [selectedVoucherIds, setSelectedVoucherIds] = useState<string[]>([]);
@@ -632,75 +916,58 @@ export default function JournalVouchersPage() {
     });
   };
 
-  // Delete all unlocked vouchers (Bulk Clean / Delete All)
+  // Delete all unlocked draft vouchers (Audit Rule: Non-drafts require formal reversal)
   const handleDeleteAllUnlocked = () => {
-    const deletable = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked);
-    const lockedCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && v.isLocked).length;
+    const drafts = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked && v.status === 'Draft');
+    const nonDraftsCount = vouchers.filter(v => !String(v.id).startsWith('server-jv:') && !v.isLocked && v.status !== 'Draft').length;
 
-    if (deletable.length === 0) {
+    if (drafts.length === 0) {
       toast({
         variant: 'destructive',
-        title: 'Cannot Delete',
-        description: lockedCount > 0 
-          ? `All ${lockedCount} vouchers are locked. Unlock them first if you wish to remove them.`
-          : 'No editable journal vouchers to delete.',
+        title: 'No Deletable Drafts',
+        description: nonDraftsCount > 0 
+          ? `There are ${nonDraftsCount} non-draft vouchers. Financial audit rules strictly prohibit deleting non-draft vouchers in-place. Use formal Reversal Vouchers.`
+          : 'No draft journal vouchers to delete.',
       });
       return;
     }
 
-    if (!confirm(`Are you sure you want to delete ${deletable.length} unlocked journal vouchers? ${lockedCount > 0 ? `(${lockedCount} locked vouchers will be safely preserved).` : ''}`)) {
+    if (!confirm(`Are you sure you want to delete ${drafts.length} draft vouchers? Non-draft posted vouchers are permanently preserved by audit rules.`)) {
       return;
     }
 
-    // Revert balance changes for all deleted vouchers
-    let currentAccounts = getStoredAccounts();
-    deletable.forEach(voucher => {
-      if (voucher.status !== 'Draft' && voucher.status !== 'Voided') {
-        currentAccounts = applyVoucherToBalances(currentAccounts, voucher, -1);
-      }
-    });
-    saveStoredAccounts(currentAccounts);
-
-    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked);
+    const remaining = vouchers.filter(v => String(v.id).startsWith('server-jv:') || v.isLocked || v.status !== 'Draft');
     handleSave(remaining);
     setSelectedVoucherIds([]);
     toast({
-      title: 'Vouchers Removed',
-      description: `Deleted ${deletable.length} unlocked voucher(s). Account balances updated.`,
+      title: 'Drafts Removed',
+      description: `Deleted ${drafts.length} draft voucher(s). All posted ledger entries remain protected.`,
     });
   };
 
-  // Delete selected vouchers
+  // Delete selected draft vouchers
   const handleDeleteSelected = () => {
     if (selectedVoucherIds.length === 0) return;
     const selectedVouchers = vouchers.filter(v => selectedVoucherIds.includes(v.id));
-    const lockedSelected = selectedVouchers.filter(v => v.isLocked || String(v.id).startsWith('server-jv:'));
+    const nonDraftSelected = selectedVouchers.filter(v => v.status !== 'Draft');
     
-    if (lockedSelected.length > 0) {
+    if (nonDraftSelected.length > 0) {
       toast({
         variant: 'destructive',
-        title: 'Locked Vouchers Selected',
-        description: `${lockedSelected.length} of the selected voucher(s) are locked or server-controlled and cannot be deleted. Unlock them first.`,
+        title: 'Audit Rule: Non-Drafts Selected',
+        description: `${nonDraftSelected.length} of the selected voucher(s) have been submitted or posted. Only Drafts can be deleted. Use Reversal Voucher for posted entries.`,
       });
       return;
     }
 
-    if (!confirm(`Delete ${selectedVouchers.length} selected journal voucher(s)?`)) return;
-
-    let currentAccounts = getStoredAccounts();
-    selectedVouchers.forEach(voucher => {
-      if (voucher.status !== 'Draft' && voucher.status !== 'Voided') {
-        currentAccounts = applyVoucherToBalances(currentAccounts, voucher, -1);
-      }
-    });
-    saveStoredAccounts(currentAccounts);
+    if (!confirm(`Delete ${selectedVouchers.length} selected draft journal voucher(s)?`)) return;
 
     const remaining = vouchers.filter(v => !selectedVoucherIds.includes(v.id));
     handleSave(remaining);
     setSelectedVoucherIds([]);
     toast({
-      title: 'Selected Vouchers Deleted',
-      description: `Successfully deleted ${selectedVouchers.length} voucher(s).`,
+      title: 'Selected Drafts Deleted',
+      description: `Successfully deleted ${selectedVouchers.length} draft voucher(s).`,
     });
   };
 
@@ -743,59 +1010,36 @@ export default function JournalVouchersPage() {
 
   const handleDelete = (id: string, vchNo: string) => {
     if (String(id).startsWith('server-jv:')) {
-      toast({ variant: 'destructive', title: 'Server Journal Is Read-Only', description: 'Server-posted accounting journals cannot be voided from the legacy voucher screen. Use the audited reversal workflow.' });
+      toast({ variant: 'destructive', title: 'Server Journal Is Read-Only', description: 'Server-posted accounting journals cannot be deleted or voided from the voucher screen.' });
       return;
     }
     const target = vouchers.find(v => v.id === id);
     if (!target) return;
-    if (target.isLocked) {
-      toast({ variant: 'destructive', title: 'Voucher Is Locked 🔒', description: `${vchNo} is locked. You must unlock it before deleting or reversing.` });
-      return;
-    }
-    if (target.status === 'Voided') {
-      toast({ variant: 'destructive', title: 'Already Voided', description: 'This voucher has already been voided and cannot be changed again.' });
-      return;
-    }
-    const isPosted = target.status !== 'Draft';
-    const message = isPosted
-      ? `Void ${vchNo} by creating a permanent reversal? The original voucher will remain in the audit trail.`
-      : `Delete draft ${vchNo}? Drafts have no posted ledger effect.`;
-    if (!confirm(message)) return;
 
-    if (!isPosted) {
-      handleSave(vouchers.filter(v => v.id !== id));
-      toast({ title: 'Draft Deleted', description: `${vchNo} draft removed.` });
+    if (target.isLocked && target.status === 'Draft') {
+      toast({ variant: 'destructive', title: 'Draft Is Locked 🔒', description: `${vchNo} is locked. Unlock before removing.` });
       return;
     }
 
-    const reversalId = `jv-reversal-${target.id}`;
-    if (vouchers.some(v => v.id === reversalId)) {
-      toast({ variant: 'destructive', title: 'Reversal Already Exists', description: 'A reversal for this voucher is already recorded.' });
+    // AUDIT GUARD: Only drafts can be deleted!
+    if (!isVoucherDeletable(target)) {
+      toast({
+        variant: 'destructive',
+        title: 'Audit Rule: Deletion Prohibited 🛡️',
+        description: `Vouchers in '${target.status}' state cannot be deleted in-place because they affect official general ledger balances. Please use the Reversal Voucher (ਉਲਟਾਉਣਾ) workflow to issue an audited reversing entry.`,
+      });
+      // Offer opening reversal dialog directly if Posted or Reconciled
+      if ((target.status === 'Posted' || target.status === 'Reconciled') && !target.isReversal && !target.reversedByVoucherId) {
+        setVoucherToReverse(target);
+        setIsReversalOpen(true);
+      }
       return;
     }
-    const reversal: JournalVoucher = {
-      ...target,
-      id: reversalId,
-      voucherNumber: `JV-REV-${target.voucherNumber}`,
-      referenceNumber: target.voucherNumber,
-      narration: `Reversal of ${target.voucherNumber}: ${target.narration}`,
-      entries: target.entries.map((line, index) => ({
-        ...line,
-        id: `rev-${index + 1}-${line.id}`,
-        debit: Number(line.credit || 0),
-        credit: Number(line.debit || 0),
-        particulars: `Reversal: ${line.particulars || target.narration}`,
-      })),
-      status: 'Posted',
-      preparedBy: 'System Reversal',
-      createdAt: new Date().toISOString(),
-    };
-    const voidedOriginal: JournalVoucher = { ...target, status: 'Voided' };
-    handleSave([reversal, ...vouchers.map(v => v.id === id ? voidedOriginal : v)]);
-    // Apply the reversal once to the legacy balance cache. The original and its
-    // reversal remain visible in the register, so reports can audit the net-zero pair.
-    saveStoredAccounts(applyVoucherToBalances(getStoredAccounts(), target, -1));
-    toast({ title: 'Voucher Reversed', description: `${vchNo} retained as voided; ${reversal.voucherNumber} records the reversing entry.` });
+
+    if (!confirm(`Delete Draft Voucher ${vchNo}? Drafts have no posted ledger effect.`)) return;
+
+    handleSave(vouchers.filter(v => v.id !== id));
+    toast({ title: 'Draft Removed', description: `${vchNo} draft deleted.` });
   };
 
   const filteredVouchers = useMemo(() => {
@@ -871,6 +1115,16 @@ export default function JournalVouchersPage() {
               <span>Delete All (Unlocked)</span>
             </Button>
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsContraOpen(true)}
+            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-500/50 hover:bg-emerald-50 text-emerald-800 shadow-sm flex items-center gap-1.5"
+          >
+            <Coins className="h-4 w-4 text-emerald-600" />
+            <span>New Contra Voucher (ਕੰਟਰਾ)</span>
+          </Button>
 
           <Link href="/dashboard/accounts/tally-integration">
             <Button
@@ -1159,17 +1413,32 @@ export default function JournalVouchersPage() {
                   )}
                 </div>
 
-                <DialogFooter className="pt-2">
-                  <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-xl font-bold">
-                    Cancel
-                  </Button>
-                  <Button 
-                    type="submit" 
-                    disabled={!isBalanced}
-                    className="rounded-xl font-bold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-50"
-                  >
-                    Post Journal Voucher
-                  </Button>
+                <DialogFooter className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-3 border-t">
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500 shrink-0">Lifecycle Status:</Label>
+                    <Select value={createAction} onValueChange={(val: any) => setCreateAction(val)}>
+                      <SelectTrigger className="h-8 w-48 rounded-xl font-bold text-xs bg-slate-50 border-slate-300">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="text-xs">
+                        <SelectItem value="Posted">Posted (ਬਹੀ ਵਿੱਚ ਦਰਜ)</SelectItem>
+                        <SelectItem value="Submitted">Submitted (ਜਾਂਚ ਲਈ ਪੇਸ਼)</SelectItem>
+                        <SelectItem value="Draft">Draft (ਕੱਚਾ ਖਰੜਾ)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-xl font-bold">
+                      Cancel
+                    </Button>
+                    <Button 
+                      type="submit" 
+                      disabled={!isBalanced}
+                      className="rounded-xl font-bold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-50"
+                    >
+                      {createAction === 'Posted' ? 'Post Journal Voucher' : createAction === 'Submitted' ? 'Submit for Review' : 'Save as Draft'}
+                    </Button>
+                  </div>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -1192,14 +1461,18 @@ export default function JournalVouchersPage() {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 rounded-xl font-bold text-xs w-40">
+              <SelectTrigger className="h-10 rounded-xl font-bold text-xs w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Statuses</SelectItem>
-                <SelectItem value="POSTED">Posted</SelectItem>
-                <SelectItem value="APPROVED">Approved</SelectItem>
-                <SelectItem value="DRAFT">Draft</SelectItem>
+                <SelectItem value="ALL">All Statuses ({vouchers.length})</SelectItem>
+                <SelectItem value="POSTED">Posted ({vouchers.filter(v => v.status === 'Posted').length})</SelectItem>
+                <SelectItem value="RECONCILED">Reconciled ({vouchers.filter(v => v.status === 'Reconciled').length})</SelectItem>
+                <SelectItem value="APPROVED">Approved ({vouchers.filter(v => v.status === 'Approved').length})</SelectItem>
+                <SelectItem value="SUBMITTED">Submitted ({vouchers.filter(v => v.status === 'Submitted').length})</SelectItem>
+                <SelectItem value="DRAFT">Draft ({vouchers.filter(v => v.status === 'Draft').length})</SelectItem>
+                <SelectItem value="REVERSED">Reversed ({vouchers.filter(v => v.status === 'Reversed').length})</SelectItem>
+                <SelectItem value="CLOSED">Closed ({vouchers.filter(v => v.status === 'Closed').length})</SelectItem>
               </SelectContent>
             </Select>
 
@@ -1416,26 +1689,118 @@ export default function JournalVouchersPage() {
 
                       <TableCell className="text-center">
                         <div className="flex flex-col items-center gap-1">
-                          <Badge variant="outline" className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                            jv.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' :
-                            'bg-amber-50 text-amber-700 border-amber-300'
-                          }`}>
-                            {jv.status}
-                          </Badge>
-                          {jv.isLocked ? (
-                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[8px] font-black uppercase px-1.5 py-0 flex items-center gap-0.5">
-                              <Lock className="h-2.5 w-2.5" /> Locked
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-slate-500 border-slate-200 text-[8px] font-black uppercase px-1.5 py-0">
-                              Unlocked
-                            </Badge>
-                          )}
+                          {(() => {
+                            const stageMeta = LIFECYCLE_STAGES[jv.status || 'Draft'] || LIFECYCLE_STAGES['Draft'];
+                            return (
+                              <Badge 
+                                variant={stageMeta.badgeVariant} 
+                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 ${stageMeta.badgeClass}`}
+                                title={stageMeta.description}
+                              >
+                                <span>{stageMeta.label}</span>
+                                <span className="text-[8px] font-normal opacity-80">({stageMeta.punjabi})</span>
+                              </Badge>
+                            );
+                          })()}
+                          <div className="flex items-center gap-1 flex-wrap justify-center">
+                            {jv.isReversal && (
+                              <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[8px] font-black uppercase px-1 py-0">
+                                Reversal (ਉਲਟਾ)
+                              </Badge>
+                            )}
+                            {jv.reversedByVoucherId && (
+                              <Badge className="bg-slate-200 text-slate-700 text-[8px] font-bold uppercase px-1 py-0" title={`Reversed by ${jv.reversedByVoucherNumber || jv.reversedByVoucherId}`}>
+                                Reversed
+                              </Badge>
+                            )}
+                            {jv.voucherType === 'Contra' && (
+                              <Badge className="bg-teal-100 text-teal-800 border-teal-300 text-[8px] font-black uppercase px-1 py-0">
+                                Contra
+                              </Badge>
+                            )}
+                            {jv.isLocked ? (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[8px] font-black uppercase px-1.5 py-0 flex items-center gap-0.5">
+                                <Lock className="h-2.5 w-2.5" /> Locked
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-slate-500 border-slate-200 text-[8px] font-black uppercase px-1.5 py-0">
+                                Unlocked
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1 flex-wrap">
+                          {/* TRANSITION BUTTONS FOR DRAFT / SUBMITTED / APPROVED */}
+                          {!isServer && jv.status === 'Draft' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-[10px] font-black uppercase rounded-lg border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 flex items-center gap-1 shadow-xs"
+                              onClick={() => handleTransitionStatus(jv, 'Submitted')}
+                              title="Submit for checker review"
+                            >
+                              <Send className="h-3 w-3" />
+                              <span>Submit</span>
+                            </Button>
+                          )}
+                          {!isServer && jv.status === 'Submitted' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-[10px] font-black uppercase rounded-lg border-blue-400 bg-blue-50 text-blue-900 hover:bg-blue-100 flex items-center gap-1 shadow-xs"
+                              onClick={() => handleTransitionStatus(jv, 'Approved')}
+                              title="Sanction & Approve voucher"
+                            >
+                              <CheckSquare className="h-3 w-3" />
+                              <span>Approve</span>
+                            </Button>
+                          )}
+                          {!isServer && jv.status === 'Approved' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-[10px] font-black uppercase rounded-lg border-emerald-500 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 flex items-center gap-1 shadow-xs"
+                              onClick={() => handleTransitionStatus(jv, 'Posted')}
+                              title="Post to General Ledger"
+                            >
+                              <Save className="h-3 w-3" />
+                              <span>Post</span>
+                            </Button>
+                          )}
+
+                          {/* REVERSAL VOUCHER ACTION (POSTED OR RECONCILED) */}
+                          {!isServer && (jv.status === 'Posted' || jv.status === 'Reconciled') && !jv.isReversal && !jv.reversedByVoucherId && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50"
+                              onClick={() => {
+                                setVoucherToReverse(jv);
+                                setIsReversalOpen(true);
+                              }}
+                              title="Issue formal Reversal Voucher (ਉਲਟਾਉਣਾ)"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+
+                          {/* AUDIT TRAIL TIMELINE */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-lg text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                            onClick={() => {
+                              setVoucherForAudit(jv);
+                              setIsAuditTrailOpen(true);
+                            }}
+                            title="View Voucher Audit Trail"
+                          >
+                            <History className="h-3.5 w-3.5" />
+                          </Button>
+
                           {/* LOCK / UNLOCK TOGGLE FOR EACH VOUCHER */}
                           <Button
                             variant="ghost"
@@ -1478,10 +1843,18 @@ export default function JournalVouchersPage() {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            disabled={jv.isLocked || isServer}
+                            disabled={isServer || (jv.status !== 'Draft' && !jv.isLocked)}
                             className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed"
                             onClick={() => handleDelete(jv.id, jv.voucherNumber)}
-                            title={jv.isLocked ? "Voucher is locked. Unlock to delete" : "Void / Delete Voucher"}
+                            title={
+                              isServer 
+                                ? "Server journal is read-only" 
+                                : jv.status !== 'Draft' 
+                                ? "Non-draft vouchers cannot be deleted. Click Reversal to reverse." 
+                                : jv.isLocked 
+                                ? "Draft is locked. Unlock to delete." 
+                                : "Delete Draft Voucher"
+                            }
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1674,6 +2047,388 @@ export default function JournalVouchersPage() {
               Close
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 1. FORMAL REVERSAL VOUCHER MODAL */}
+      <Dialog open={isReversalOpen} onOpenChange={open => {
+        setIsReversalOpen(open);
+        if (!open) {
+          setVoucherToReverse(null);
+          setReversalReason('');
+        }
+      }}>
+        <DialogContent className="max-w-[650px] rounded-3xl p-6">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-black">
+                <RotateCcw className="h-4 w-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  Issue Reversal Voucher (ਉਲਟਾਉਣਾ ਵਾਊਚਰ)
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  Financial GAAP & SGPC Directorate Audit Guard
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {voucherToReverse && (
+            <form onSubmit={handleExecuteReversal} className="space-y-4 pt-2">
+              {/* ORIGINAL VOUCHER SUMMARY */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-500">Target Voucher:</span>
+                  <span className="font-mono font-black text-slate-900">{voucherToReverse.voucherNumber}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-500">Original Date:</span>
+                  <span className="font-mono text-slate-700">{voucherToReverse.date}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-500">Voucher Total:</span>
+                  <span className="font-mono font-black text-rose-700">{currencyFormatter.format(voucherToReverse.totalDebit)}</span>
+                </div>
+                <div className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+                  <span className="font-bold">Original Purpose: </span>
+                  <span>{voucherToReverse.narration}</span>
+                </div>
+              </div>
+
+              {/* AUDIT COMPLIANCE NOTICE */}
+              <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-300 text-xs text-amber-900 space-y-1">
+                <p className="font-black flex items-center gap-1 text-[11px] uppercase tracking-wide">
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-700" /> Immutable Double-Entry Reversal Policy
+                </p>
+                <p className="text-[11px] leading-relaxed text-amber-800">
+                  This action will generate an exact inverted double-entry voucher (Debits ⇄ Credits) and link both vouchers bidirectionally. The original voucher remains visible in audit registers with status <strong>Reversed</strong>.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Reversal Date *</Label>
+                <Input 
+                  type="date"
+                  value={reversalDate}
+                  onChange={e => setReversalDate(e.target.value)}
+                  required
+                  className="h-10 rounded-xl font-bold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  Mandatory Audit Reason (ਰੱਦ ਕਰਨ ਦਾ ਲਾਜ਼ਮੀ ਕਾਰਨ) *
+                </Label>
+                <textarea
+                  rows={3}
+                  value={reversalReason}
+                  onChange={e => setReversalReason(e.target.value)}
+                  placeholder="Specify why this entry is being reversed (e.g., Wrong ledger head passed in error, bank cheque dishonoured, duplicate sanction)..."
+                  required
+                  className="w-full rounded-2xl border border-slate-300 p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+                <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                  <span className="text-[10px] text-slate-400 font-bold">Quick Reasons:</span>
+                  {[
+                    'Data entry error in account head',
+                    'Duplicate transaction recorded',
+                    'Sanction cancelled by SGPC Directorate',
+                    'Bank cheque dishonoured / cancelled',
+                  ].map(quick => (
+                    <button
+                      key={quick}
+                      type="button"
+                      onClick={() => setReversalReason(quick)}
+                      className="text-[10px] px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold"
+                    >
+                      {quick}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <DialogFooter className="pt-3 border-t">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setIsReversalOpen(false)} 
+                  className="rounded-xl font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={!reversalReason.trim()}
+                  className="rounded-xl font-bold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
+                >
+                  Confirm & Post Reversal Entry
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 2. INSTITUTIONAL CONTRA VOUCHER MODAL */}
+      <Dialog open={isContraOpen} onOpenChange={setIsContraOpen}>
+        <DialogContent className="max-w-[700px] rounded-3xl p-6">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+                <Coins className="h-4 w-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  New Institutional Contra Voucher (ਕੰਟਰਾ ਵਾਊਚਰ)
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  Cash-to-Bank, Bank-to-Cash, or Inter-Bank account transfers
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateContra} className="space-y-4 pt-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Transfer Date *</Label>
+                <Input 
+                  type="date"
+                  value={contraDate}
+                  onChange={e => setContraDate(e.target.value)}
+                  required
+                  className="h-10 rounded-xl font-bold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Transfer Amount (₹) *</Label>
+                <Input 
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0.01"
+                  value={contraAmount}
+                  onChange={e => setContraAmount(e.target.value)}
+                  required
+                  className="h-10 rounded-xl font-mono font-bold"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+              {/* SOURCE ACCOUNT (FROM) */}
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1">
+                  <span>Source Account (From - Credit / ਜਮ੍ਹਾਂ) *</span>
+                </Label>
+                <Select value={contraFromAccountId} onValueChange={setContraFromAccountId}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-white">
+                    <SelectValue placeholder="Select Source Account" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {accounts.map(acc => (
+                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                        {acc.code} - {acc.name} ({acc.category})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-slate-400">Account funds will be deducted from</p>
+              </div>
+
+              {/* DESTINATION ACCOUNT (TO) */}
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1">
+                  <span>Destination Account (To - Debit / ਨਾਮ) *</span>
+                </Label>
+                <Select value={contraToAccountId} onValueChange={setContraToAccountId}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-white">
+                    <SelectValue placeholder="Select Destination Account" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {accounts.map(acc => (
+                      <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                        {acc.code} - {acc.name} ({acc.category})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-slate-400">Account funds will be deposited into</p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Cheque / Reference / UTR Number</Label>
+              <Input 
+                placeholder="e.g. CHQ-448102 or NEFT/RTGS Ref" 
+                value={contraRef}
+                onChange={e => setContraRef(e.target.value)}
+                className="h-10 rounded-xl font-medium"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Narration (ਵਿਸਤਾਰ) *</Label>
+              <textarea
+                rows={2}
+                value={contraNarration}
+                onChange={e => setContraNarration(e.target.value)}
+                placeholder="Being cash deposited into Bank A/c / Being funds transferred from main account to branch fee account..."
+                required
+                className="w-full rounded-2xl border border-slate-300 p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <DialogFooter className="pt-3 border-t">
+              <Button type="button" variant="outline" onClick={() => setIsContraOpen(false)} className="rounded-xl font-bold">
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={!contraAmount || !contraFromAccountId || !contraToAccountId || contraFromAccountId === contraToAccountId}
+                className="rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50"
+              >
+                Post Contra Voucher
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* 3. VOUCHER AUDIT TRAIL TIMELINE MODAL */}
+      <Dialog open={isAuditTrailOpen} onOpenChange={open => {
+        setIsAuditTrailOpen(open);
+        if (!open) setVoucherForAudit(null);
+      }}>
+        <DialogContent className="max-w-[700px] rounded-3xl p-6 max-h-[85vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-black">
+                <History className="h-4 w-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  Voucher Audit Trail & Lifecycle History
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  {voucherForAudit?.voucherNumber} · Immutable financial ledger audit log
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {voucherForAudit && (
+            <div className="space-y-4 pt-2">
+              {/* CURRENT STATUS SUMMARY */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs">
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Current Status</span>
+                  <Badge variant="outline" className="font-bold text-[10px] mt-0.5">
+                    {voucherForAudit.status}
+                  </Badge>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Voucher Date</span>
+                  <span className="font-mono font-bold text-slate-800">{voucherForAudit.date}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Total Value</span>
+                  <span className="font-mono font-black text-slate-900">{currencyFormatter.format(voucherForAudit.totalDebit)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Lock State</span>
+                  <span className="font-bold text-slate-700">{voucherForAudit.isLocked ? '🔒 Locked' : '🔓 Unlocked'}</span>
+                </div>
+              </div>
+
+              {/* REVERSAL METADATA IF APPLICABLE */}
+              {voucherForAudit.isReversal && voucherForAudit.reversalOfVoucherNumber && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+                  <p className="font-bold flex items-center gap-1 text-[11px] uppercase">
+                    <RotateCcw className="h-3.5 w-3.5 text-rose-600" /> Reversal Voucher Linkage
+                  </p>
+                  <p className="text-[11px]">
+                    This voucher reverses original voucher: <strong>{voucherForAudit.reversalOfVoucherNumber}</strong>.
+                    Reason: <em>{voucherForAudit.reversalReason || 'Correction'}</em>
+                  </p>
+                </div>
+              )}
+              {voucherForAudit.reversedByVoucherNumber && (
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                  <p className="font-bold flex items-center gap-1 text-[11px] uppercase">
+                    <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Reversed by Later Entry
+                  </p>
+                  <p className="text-[11px]">
+                    This voucher was formally reversed by: <strong>{voucherForAudit.reversedByVoucherNumber}</strong>.
+                  </p>
+                </div>
+              )}
+
+              {/* TIMELINE OF AUDIT TRAIL ENTRIES */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-600">
+                  Lifecycle Event Timeline ({voucherForAudit.auditTrail?.length || 1})
+                </h4>
+
+                <div className="space-y-2 border-l-2 border-indigo-200 pl-4 ml-2">
+                  {voucherForAudit.auditTrail && voucherForAudit.auditTrail.length > 0 ? (
+                    voucherForAudit.auditTrail.map((entry, idx) => (
+                      <div key={entry.id || idx} className="relative pb-3 text-xs space-y-1">
+                        <div className="absolute -left-[23px] top-1 h-3.5 w-3.5 rounded-full bg-indigo-600 border-2 border-white ring-2 ring-indigo-200" />
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="font-black text-slate-900 uppercase tracking-wide text-[11px]">
+                            {entry.action.replace('_', ' ')}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {new Date(entry.timestamp).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="text-slate-600">
+                          {entry.fromStatus !== entry.toStatus ? (
+                            <span className="font-semibold text-slate-700">
+                              Status: {entry.fromStatus} → {entry.toStatus}
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-slate-700">Status: {entry.toStatus}</span>
+                          )}
+                          {' · '}
+                          <span>By: <strong className="text-slate-800">{entry.performedByUserName}</strong></span>
+                        </div>
+                        {entry.reason && (
+                          <p className="text-slate-500 italic text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100">
+                            "{entry.reason}"
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="relative pb-2 text-xs space-y-1">
+                      <div className="absolute -left-[23px] top-1 h-3.5 w-3.5 rounded-full bg-indigo-600 border-2 border-white ring-2 ring-indigo-200" />
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-slate-900 uppercase tracking-wide text-[11px]">CREATED & RECORDED</span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {voucherForAudit.createdAt ? new Date(voucherForAudit.createdAt).toLocaleString('en-IN') : voucherForAudit.date}
+                        </span>
+                      </div>
+                      <p className="text-slate-600">
+                        Voucher {voucherForAudit.voucherNumber} prepared by {voucherForAudit.preparedBy || 'Chief Accountant'}. Initial status: {voucherForAudit.status}.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <DialogFooter className="pt-3 border-t">
+                <Button type="button" onClick={() => setIsAuditTrailOpen(false)} className="rounded-xl font-bold">
+                  Close Audit Trail
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

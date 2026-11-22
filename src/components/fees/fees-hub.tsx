@@ -62,7 +62,8 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { StudentFeeLedger } from './student-fee-ledger';\nimport { resolveStudentFeePosition } from '@/lib/fee-calculation';
+import { StudentFeeLedger } from './student-fee-ledger';
+import { resolveStudentFeePosition } from '@/lib/fee-calculation';
 import { AddStudentDialog } from './add-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { AddClassDialog } from './add-class-dialog';
@@ -152,7 +153,7 @@ const feeActionTabs: {
 
 export function FeesHub() {
     const db = useFirestore();
-    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile, currentUser, allUsers, employees, updateFeeStructure } = useData();
+    const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserRole, currentUserProfile, currentUser, allUsers, employees, updateFeeStructure } = useData();
     const { toast } = useToast();
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
     const [configTab, setConfigTab] = React.useState('fee_structures');
@@ -165,7 +166,9 @@ export function FeesHub() {
     const [pendingOnlineCount, setPendingOnlineCount] = React.useState<number>(0);
     const [activeAction, setActiveAction] = React.useState<FeeActionTab>('collect');
     const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
-    const [feeStudentSearch, setFeeStudentSearch] = React.useState('');\n    const [feeClassFilter, setFeeClassFilter] = React.useState('all');\n    const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
+    const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
+    const [feeClassFilter, setFeeClassFilter] = React.useState('all');
+    const [feeBalanceFilter, setFeeBalanceFilter] = React.useState('all');
     const [isCounterClosedToday, setIsCounterClosedToday] = React.useState(false);
 
     const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
@@ -893,7 +896,8 @@ export function FeesHub() {
                         </div>
                         <div className="mt-6 divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden shadow-xs">
                             {feeStudentResults.length > 0 ? feeStudentResults.map(student => {
-                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;\n                                const position = resolveStudentFeePosition({ student, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: 12 });
+                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;
+                                const position = resolveStudentFeePosition({ student, studentReceipts: receipts, classFees, feeStructures, feeDiscounts, monthsElapsed: 12 });
                                 return (
                                     <button
                                         key={student.id}

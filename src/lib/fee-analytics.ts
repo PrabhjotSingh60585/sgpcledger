@@ -62,7 +62,20 @@ export type FeeAnalytics = {
     averageReceipt: number;
     classesWithDues: number;
   };
-  breakdown: { transportDemand: number; transportCollected: number; transportOutstanding: number; transportDiscount: number; tuitionDiscount: number; fineApplied: number; fineWaived: number; fineCollected: number; fineOutstanding: number; otherCollected: number; unallocatedReceipts: number };\n  classes: FeeClassAnalytics[];
+  breakdown: {
+    transportDemand: number;
+    transportCollected: number;
+    transportOutstanding: number;
+    transportDiscount: number;
+    tuitionDiscount: number;
+    fineApplied: number;
+    fineWaived: number;
+    fineCollected: number;
+    fineOutstanding: number;
+    otherCollected: number;
+    unallocatedReceipts: number;
+  };
+  classes: FeeClassAnalytics[];
   modes: FeeModeAnalytics[];
   months: FeeMonthAnalytics[];
   buckets: {
@@ -207,7 +220,20 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
-  let totalConcessions = 0;\n  const breakdown = { transportDemand: 0, transportCollected: 0, transportOutstanding: 0, transportDiscount: 0, tuitionDiscount: 0, fineApplied: 0, fineWaived: 0, fineCollected: 0, fineOutstanding: 0, otherCollected: 0, unallocatedReceipts: 0 };
+  let totalConcessions = 0;
+  const breakdown = {
+    transportDemand: 0,
+    transportCollected: 0,
+    transportOutstanding: 0,
+    transportDiscount: 0,
+    tuitionDiscount: 0,
+    fineApplied: 0,
+    fineWaived: 0,
+    fineCollected: 0,
+    fineOutstanding: 0,
+    otherCollected: 0,
+    unallocatedReceipts: 0,
+  };
 
   students.forEach(student => {
     const position = resolveStudentFeePosition({
@@ -350,6 +376,7 @@ export function buildFeeAnalytics(input: FeeAnalyticsInput): FeeAnalytics {
       averageReceipt: receipts.length > 0 ? Math.round(totalCollected / receipts.length) : 0,
       classesWithDues: classes.filter(row => row.outstanding > 0).length,
     },
+    breakdown,
     classes,
     modes,
     months,

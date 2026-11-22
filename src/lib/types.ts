@@ -2868,6 +2868,41 @@ export type VoucherAttachment = {
   docType?: 'bill' | 'store_receipt' | 'supporting_evidence' | 'sanction_order' | 'quotation' | 'other';
 };
 
+export type VoucherLifecycleStatus = 
+  | 'Draft' 
+  | 'Submitted' 
+  | 'Approved' 
+  | 'Posted' 
+  | 'Reconciled' 
+  | 'Closed' 
+  | 'Voided' 
+  | 'Reversed';
+
+export type VoucherAuditAction = 
+  | 'CREATED'
+  | 'CREATED_DRAFT'
+  | 'SUBMITTED'
+  | 'APPROVED'
+  | 'POSTED'
+  | 'RECONCILED'
+  | 'REVERSED'
+  | 'CLOSED'
+  | 'VOIDED'
+  | 'MODIFIED';
+
+export interface VoucherAuditTrailEntry {
+  id: string;
+  voucherId: string;
+  fromStatus?: VoucherLifecycleStatus | string;
+  toStatus: VoucherLifecycleStatus;
+  action: VoucherAuditAction;
+  performedByUserId: string;
+  performedByUserName: string;
+  timestamp: string;
+  reason?: string;
+  notes?: string;
+}
+
 export type JournalVoucher = {
   id: string;
   voucherNumber: string;
@@ -2877,9 +2912,18 @@ export type JournalVoucher = {
   entries: JournalVoucherEntry[];
   totalDebit: number;
   totalCredit: number;
-  status: 'Draft' | 'Posted' | 'Approved' | 'Voided';
+  status: VoucherLifecycleStatus;
   preparedBy: string;
   approvedBy?: string;
+  submittedBy?: string;
+  submittedAt?: string;
+  approvedAt?: string;
+  postedBy?: string;
+  postedAt?: string;
+  reconciledAt?: string;
+  reconciledBy?: string;
+  closedAt?: string;
+  closedBy?: string;
   branchId?: string;
   createdAt: string;
   isLocked?: boolean;
@@ -2887,7 +2931,23 @@ export type JournalVoucher = {
   lockedBy?: string;
   isHistorical?: boolean;
   isExpense?: boolean;
+  voucherType?: 'Journal' | 'Contra' | 'Payment' | 'Receipt' | 'Reversal';
   attachments?: VoucherAttachment[];
+  
+  // Phase 1B: Universal Transaction Lifecycle & Reversal Traceability
+  isReversal?: boolean;
+  reversalOfVoucherId?: string;
+  reversalOfVoucherNumber?: string;
+  reversedByVoucherId?: string;
+  reversedByVoucherNumber?: string;
+  reversalReason?: string;
+  auditTrail?: VoucherAuditTrailEntry[];
+  
+  // Multi-Source ERP Traceability
+  sourceModule?: 'fee_receipt' | 'salary_disbursement' | 'vendor_bill' | 'staff_advance' | 'cheque_entry' | 'bank_statement' | 'manual' | 'tally';
+  sourceRecordId?: string;
+  sourceReferenceNo?: string;
+
   /** Set when a Tally reconciliation adopted the Tally date for this voucher. */
   dateAdoption?: {
     previousDate: string;
@@ -2929,6 +2989,8 @@ export type DayBookEntry = {
   accountingSource?: 'TALLY' | 'ERP' | 'MANUAL';
   attachments?: VoucherAttachment[];
   isHistorical?: boolean;
+  isReversal?: boolean;
+  reversalOfVoucherNo?: string;
   /** Set when a Tally reconciliation adopted the Tally date for this row. */
   dateAdoption?: {
     previousDate: string;
