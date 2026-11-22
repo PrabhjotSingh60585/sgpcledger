@@ -28,6 +28,13 @@ const fs = require('fs');
 const { spawn, exec } = require('child_process');
 const crypto = require('crypto');
 
+let biometricDirectManager = null;
+try {
+  biometricDirectManager = require('./scripts/desktop/biometric-direct-manager.js');
+} catch (e) {
+  console.warn('[SGPC Desktop] Notice loading biometricDirectManager:', e.message);
+}
+
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
@@ -274,6 +281,12 @@ function setupBiometricStorage() {
   const userDataDir = app.getPath('userData');
   const userBioConfig = path.join(userDataDir, 'biometric.config.json');
   const userBioDb = path.join(userDataDir, 'local_biometric_db.json');
+
+  if (biometricDirectManager) {
+    try {
+      biometricDirectManager.initQueueStorage(userDataDir);
+    } catch (_) {}
+  }
 
   const bundledBioConfig = path.join(__dirname, 'biometric.config.json');
   const bundledBioDb = path.join(__dirname, 'local_biometric_db.json');
@@ -2318,6 +2331,35 @@ ipcMain.handle('ota:apply-patch', async (event, customZip) => {
 });
 ipcMain.handle('ota:launch-updater', () => launchRapidUpdater());
 ipcMain.handle('sac:trust-publisher', () => trustPublisherCert());
+
+// Privileged Biometric Hardware & Offline Queue IPC
+ipcMain.handle('biometric:test-tcp', async (event, { ip, port, timeoutMs } = {}) => {
+  if (biometricDirectManager) {
+    return biometricDirectManager.testTcpConnection(ip, port, timeoutMs);
+  }
+  return { success: false, error: 'Desktop biometric manager not loaded' };
+});
+
+ipcMain.handle('biometric:queue-status', async () => {
+  if (biometricDirectManager) {
+    return biometricDirectManager.getQueueStatus();
+  }
+  return { pendingCount: 0, deliveredCount: 0, lastSyncTime: null, lastError: 'Manager unavailable' };
+});
+
+ipcMain.handle('biometric:flush-queue', async (event, { cloudUrl, apiKey, branchId } = {}) => {
+  if (biometricDirectManager) {
+    return biometricDirectManager.flushQueueToCloud(cloudUrl, apiKey, branchId);
+  }
+  return { success: false, error: 'Desktop biometric manager not loaded' };
+});
+
+ipcMain.handle('biometric:enqueue-punch', async (event, punch) => {
+  if (biometricDirectManager) {
+    return biometricDirectManager.enqueueOfflinePunch(punch);
+  }
+  return false;
+});
 
 // App lifecycle
 app.on('ready', () => {

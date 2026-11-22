@@ -13,4 +13,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('download-completed', handler);
     return () => ipcRenderer.removeListener('download-completed', handler);
   },
+  // Privileged Biometric Hardware & Offline Queue APIs
+  testBiometricTcp: (ip, port, timeoutMs) =>
+    ipcRenderer.invoke('biometric:test-tcp', { ip, port, timeoutMs }),
+  getBiometricQueueStatus: () => ipcRenderer.invoke('biometric:queue-status'),
+  flushBiometricQueue: (cloudUrl, apiKey, branchId) =>
+    ipcRenderer.invoke('biometric:flush-queue', { cloudUrl, apiKey, branchId }),
+  enqueueBiometricPunch: (punch) => ipcRenderer.invoke('biometric:enqueue-punch', punch),
 });

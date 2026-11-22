@@ -7,5 +7,5 @@ test('RealTime bridge files exist and preserve separate vendor and SGPC credenti
  assert.match(bridge,/REALTIME_API_KEY/);
  assert.match(bridge,/SGPC_API_KEY/);
  assert.match(bridge,/queue.json/);
- assert.match(bridge,/api\\/biometric\\/sync/);
+ assert.match(bridge, /\/api\/biometric\/sync/);
 });

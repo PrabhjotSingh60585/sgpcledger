@@ -2652,7 +2652,11 @@ export type AttendanceLogSource =
   | 'API_PUSH'
   | 'DIRECT_PULL'
   | 'ADMS_PUSH'
-  | 'QR_CODE';
+  | 'QR_CODE'
+  | 'online_api'
+  | 'cloud_fk'
+  | 'desktop_direct_tcp'
+  | 'desktop_embedded_fk';
 
 /**
  * Raw biometric punch stored in Firestore `attendance_logs`.
@@ -2695,6 +2699,7 @@ export type BiometricDevice = {
   pushVersion?: string;
   status: 'online' | 'offline' | 'pending_authorization';
   allowlisted: boolean;
+  connectionType?: 'cloud_api' | 'cloud_fk' | 'tcp_direct' | 'embedded_fk' | string;
   lastSeenAt?: string;
   lastPunchAt?: string;
   totalPunchesReceived?: number;
