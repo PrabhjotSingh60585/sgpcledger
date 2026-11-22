@@ -67,6 +67,10 @@ import {
   generateContraVoucher,
   isVoucherDeletable
 } from '@/lib/accounting/voucher-lifecycle-manager';
+import {
+  computeVoucherDiff,
+  VoucherVersionDiff
+} from '@/lib/accounting/transaction-version-diff';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -298,6 +302,37 @@ export default function JournalVouchersPage() {
 
   const [isAuditTrailOpen, setIsAuditTrailOpen] = useState(false);
   const [voucherForAudit, setVoucherForAudit] = useState<JournalVoucher | null>(null);
+
+  // Version Diff & Transaction Comparison State (Phase 1D)
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
+  const [diffPair, setDiffPair] = useState<{ baseline: JournalVoucher; current: JournalVoucher } | null>(null);
+
+  const handleOpenDiff = (voucher: JournalVoucher) => {
+    let baseline: JournalVoucher | undefined;
+    let current: JournalVoucher | undefined;
+
+    if (voucher.isReversal && (voucher.reversalOfVoucherId || voucher.reversalOfVoucherNumber)) {
+      const original = vouchers.find(v => v.id === voucher.reversalOfVoucherId || v.voucherNumber === voucher.reversalOfVoucherNumber);
+      if (original) {
+        baseline = original;
+        current = voucher;
+      }
+    } else if (voucher.reversedByVoucherId || voucher.reversedByVoucherNumber) {
+      const reversal = vouchers.find(v => v.id === voucher.reversedByVoucherId || v.voucherNumber === voucher.reversedByVoucherNumber);
+      if (reversal) {
+        baseline = voucher;
+        current = reversal;
+      }
+    }
+
+    if (!baseline || !current) {
+      baseline = voucher;
+      current = voucher;
+    }
+
+    setDiffPair({ baseline, current });
+    setIsDiffModalOpen(true);
+  };
 
   // Selected file preview modal (for viewing full image/pdf in dialog)
   const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
@@ -1801,6 +1836,17 @@ export default function JournalVouchersPage() {
                             <History className="h-3.5 w-3.5" />
                           </Button>
 
+                          {/* VERSION DIFF & COMPARISON (PHASE 1D) */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-lg text-teal-600 hover:text-teal-800 hover:bg-teal-50"
+                            onClick={() => handleOpenDiff(jv)}
+                            title="Side-by-Side Version Diff & Audit Comparison"
+                          >
+                            <ArrowDownUp className="h-3.5 w-3.5" />
+                          </Button>
+
                           {/* LOCK / UNLOCK TOGGLE FOR EACH VOUCHER */}
                           <Button
                             variant="ghost"
@@ -2429,6 +2475,176 @@ export default function JournalVouchersPage() {
               </DialogFooter>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 4. TRANSACTION VERSION COMPARISON & AUDIT DIFF MODAL (PHASE 1D) */}
+      <Dialog open={isDiffModalOpen} onOpenChange={open => {
+        setIsDiffModalOpen(open);
+        if (!open) setDiffPair(null);
+      }}>
+        <DialogContent className="max-w-4xl rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center gap-2">
+              <div className="h-9 w-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-black">
+                <ArrowDownUp className="h-4 w-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-black uppercase text-slate-900">
+                  Transaction Version Diff &amp; Audit Traceability
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  Side-by-side ledger mutation analysis and reversal verification
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {diffPair && (() => {
+            const diff = computeVoucherDiff(diffPair.baseline, diffPair.current);
+            return (
+              <div className="space-y-4 pt-2">
+                {/* SUMMARY BANNER */}
+                <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
+                  diff.isReversalPair 
+                    ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950' 
+                    : diff.hasChanges 
+                    ? 'bg-amber-50/80 border-amber-300 text-amber-950' 
+                    : 'bg-slate-50 border-slate-200 text-slate-800'
+                }`}>
+                  <div className="flex items-center justify-between font-black text-xs uppercase tracking-wide">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      {diff.isReversalPair ? 'Audited Reversal Pair' : 'Version Comparison Summary'}
+                    </span>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      Net Ledger Drift: ₹{diff.netLedgerDrift.toFixed(2)}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] leading-relaxed">
+                    {diff.summary}
+                  </p>
+                </div>
+
+                {/* SIDE-BY-SIDE HEADER DIFF */}
+                <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-100 p-2 text-[10px] font-black uppercase text-slate-600 tracking-wider">
+                    Header &amp; Sanction Metadata
+                  </div>
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {diff.headerDiffs.map(field => (
+                      <div key={field.field} className={`grid grid-cols-3 p-2.5 items-center ${field.changed ? 'bg-amber-50/40' : ''}`}>
+                        <span className="font-bold text-slate-600">{field.label}</span>
+                        <span className="font-mono text-slate-800">
+                          {field.v1Value}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {field.changed ? (
+                            <>
+                              <ArrowRight className="h-3 w-3 text-amber-600 shrink-0" />
+                              <span className="font-mono font-black text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">
+                                {field.v2Value}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-mono text-slate-400">— (Identical)</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* SIDE-BY-SIDE LINE ITEM ENTRIES DIFF */}
+                <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-100 p-2 text-[10px] font-black uppercase text-slate-600 tracking-wider flex items-center justify-between">
+                    <span>Double-Entry Line Comparison</span>
+                    <span className="font-mono text-[9px] text-slate-500">
+                      Baseline: {diffPair.baseline.voucherNumber} ⇄ Current: {diffPair.current.voucherNumber}
+                    </span>
+                  </div>
+                  <Table>
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        <TableHead className="w-[40px] text-[10px] font-black uppercase">#</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase">Account Head &amp; Note</TableHead>
+                        <TableHead className="w-[140px] text-[10px] font-black uppercase text-right">
+                          {diffPair.baseline.voucherNumber} (Dr / Cr)
+                        </TableHead>
+                        <TableHead className="w-[140px] text-[10px] font-black uppercase text-right">
+                          {diffPair.current.voucherNumber} (Dr / Cr)
+                        </TableHead>
+                        <TableHead className="w-[110px] text-[10px] font-black uppercase text-center">Audit Relation</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {diff.lineDiffs.map(line => (
+                        <TableRow key={line.lineNumber} className={
+                          line.changeType === 'inverted' ? 'bg-emerald-50/30' :
+                          line.changeType === 'modified' ? 'bg-amber-50/30' :
+                          line.changeType === 'removed' ? 'bg-rose-50/30' :
+                          line.changeType === 'added' ? 'bg-blue-50/30' : ''
+                        }>
+                          <TableCell className="font-mono text-xs font-bold text-slate-400">
+                            {line.lineNumber}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-bold text-slate-900">{line.accountName}</div>
+                            {line.v1Particulars && (
+                              <div className="text-[10px] text-slate-500">{line.v1Particulars}</div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            <div>Dr: {currencyFormatter.format(line.v1Debit)}</div>
+                            <div className="text-slate-400 text-[10px]">Cr: {currencyFormatter.format(line.v1Credit)}</div>
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs font-black">
+                            <div className={line.changeType === 'inverted' ? 'text-teal-700' : ''}>
+                              Dr: {currencyFormatter.format(line.v2Debit)}
+                            </div>
+                            <div className="text-slate-500 text-[10px]">Cr: {currencyFormatter.format(line.v2Credit)}</div>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {line.changeType === 'inverted' && (
+                              <Badge className="bg-teal-100 text-teal-800 border-teal-300 text-[8px] font-black uppercase">
+                                Inverted (ਉਲਟ)
+                              </Badge>
+                            )}
+                            {line.changeType === 'unchanged' && (
+                              <Badge variant="outline" className="text-slate-400 text-[8px] uppercase">
+                                Match
+                              </Badge>
+                            )}
+                            {line.changeType === 'modified' && (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[8px] font-black uppercase">
+                                Modified
+                              </Badge>
+                            )}
+                            {line.changeType === 'added' && (
+                              <Badge className="bg-blue-100 text-blue-800 border-blue-300 text-[8px] font-black uppercase">
+                                Added
+                              </Badge>
+                            )}
+                            {line.changeType === 'removed' && (
+                              <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[8px] font-black uppercase">
+                                Removed
+                              </Badge>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <DialogFooter className="pt-3 border-t">
+                  <Button type="button" onClick={() => setIsDiffModalOpen(false)} className="rounded-xl font-bold">
+                    Close Comparison
+                  </Button>
+                </DialogFooter>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

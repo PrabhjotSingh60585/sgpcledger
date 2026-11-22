@@ -7,12 +7,13 @@ import { ExpensesTable } from '@/components/expenses/expenses-table';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3 } from 'lucide-react';
+import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat } from 'lucide-react';
 import { format, startOfMonth, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderClient } from './purchase-order-client';
 import { VendorDirectoryTab } from './vendor-directory-tab';
+import { RecurringObligationsTab } from './recurring-obligations-tab';
 import { CreatePurchaseOrderDialog } from './create-po-dialog';
 import { PurchaseExecutiveDashboard } from '@/components/bill-management/purchase-executive-dashboard';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
@@ -410,12 +411,24 @@ export function BillManagementClient() {
                         <span>Signature Matrix</span>
                     </TabsTrigger>
                 )}
+                <TabsTrigger 
+                    value="recurring" 
+                    className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-teal-600 data-[state=active]:shadow-sm"
+                >
+                    <Repeat className="h-3.5 w-3.5 text-teal-500" />
+                    <span>Recurring Obligations (ਮਿਆਦੀ)</span>
+                </TabsTrigger>
           </TabsList>
         </div>
 
         {/* Executive Purchase Control Desk */}
         <TabsContent value="purchase-dashboard" className="m-0 focus-visible:ring-0">
           <PurchaseExecutiveDashboard />
+        </TabsContent>
+
+        {/* Phase 1C: Recurring Obligations Generator */}
+        <TabsContent value="recurring" className="m-0 focus-visible:ring-0">
+          <RecurringObligationsTab />
         </TabsContent>
 
         {canAccessPurchaseWorkflow && (

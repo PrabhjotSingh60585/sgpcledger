@@ -79,6 +79,7 @@ import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-conne
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
+import { PeriodClosingTab } from '@/components/accounting/period-closing-tab';
 import { useFinancialYear } from '@/context/financial-year-context';
 
 export const dynamic = 'force-dynamic';
@@ -125,6 +126,7 @@ export type AccountsActiveTab =
   | 'audit'
   | 'bank_email_connector'
   | 'event_log'
+  | 'period_closing'
   | 'approvals';
 
 export default function AccountsHubPage() {
@@ -683,6 +685,7 @@ export default function AccountsHubPage() {
     { id: 'brs', label: 'BRS Reconciliation', icon: Scale, count: null },
     { id: 'reports_audit', label: 'Financial Reports & Audit', icon: BarChart3, count: health.balanced ? '🟢' : '⚖️' },
     { id: 'bank_accounts', label: 'Bank Desk', icon: Landmark, count: bankAndCashStats.bankCount > 0 ? `${bankAndCashStats.bankCount}` : null },
+    { id: 'period_closing', label: 'Period Closing & Year-End', icon: Lock, count: null },
   ];
 
   return (
@@ -1947,6 +1950,16 @@ export default function AccountsHubPage() {
       {/* TAB: COMPUTERIZED ACCOUNTING EVENT LOG */}
       {activeTab === 'event_log' && (
         <AccountingEventLogView />
+      )}
+
+      {/* TAB: GUIDED PERIOD CLOSING & YEAR-END WIZARD */}
+      {activeTab === 'period_closing' && (
+        <PeriodClosingTab
+          currentBranchId={effectiveActiveBranchId}
+          currentUserProfile={currentUserProfile}
+          branches={branches}
+          onNavigateTab={(tab) => setActiveTab(tab as AccountsActiveTab)}
+        />
       )}
 
       {/* TAB: BRANCH AUDIT & ACCOUNTING INACCURACIES INSPECTOR */}

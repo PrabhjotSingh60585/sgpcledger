@@ -19,6 +19,7 @@
     "test:reports": "node scripts/enterprise-reports-expansion.test.js",
     "test:brs": "node --test scripts/bank-reconciliation-automation.test.js",
     "test:lifecycle": "node --test scripts/voucher-lifecycle-automation.test.js",
+    "test:phases-1cde": "node --test scripts/accounting-suite-phases-1c-1d-1e.test.js",
     "test:phase7": "node --test scripts/phase7-school-erp.test.js",
     "test:phase8": "node --test scripts/phase8-administration.test.js",
     "test:phase11": "node --test scripts/phase11-integrations.test.js",
