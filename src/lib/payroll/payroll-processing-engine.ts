@@ -303,21 +303,17 @@ export function generateSalaryJournalLines(summary: {
 }
 
 /**
- * Storage Helpers with Preloaded Initial Institutional Data
+ * Storage Helpers — Only Genuine Institutional Records (No Demo Data)
  */
 export function getStoredPayrollRuns(): PayrollRunRecord[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_PAYROLL_RUNS);
-    if (!raw) {
-      const initial = generateDefaultPayrollRuns();
-      saveStoredPayrollRuns(initial);
-      return initial;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return generateDefaultPayrollRuns();
+    return [];
   }
 }
 
@@ -335,12 +331,9 @@ export function getStoredSalaryRevisions(): SalaryRevisionRecord[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_REVISIONS);
-    if (!raw) {
-      const initial = generateDefaultRevisions();
-      saveStoredSalaryRevisions(initial);
-      return initial;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -360,12 +353,9 @@ export function getStoredStaffClaims(): StaffReimbursementClaim[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_CLAIMS);
-    if (!raw) {
-      const initial = generateDefaultClaims();
-      saveStoredStaffClaims(initial);
-      return initial;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -419,139 +409,4 @@ export function saveStoredFinalSettlements(settlements: FinalSettlementRecord[])
   } catch (err) {
     console.error('Failed to save final settlements:', err);
   }
-}
-
-// --------------------------------------------------------------------------
-// Default Institutional Records
-// --------------------------------------------------------------------------
-
-function generateDefaultPayrollRuns(): PayrollRunRecord[] {
-  return [
-    {
-      id: 'RUN-2026-04-ALL',
-      branchId: 'central',
-      month: 4,
-      year: 2026,
-      monthName: 'April 2026',
-      payGroup: 'all',
-      runType: 'REGULAR_MONTHLY',
-      status: 'APPROVED',
-      employeeCount: 29,
-      grossTotal: 402000,
-      totalDeductions: 38500,
-      netPayable: 363500,
-      holdCount: 0,
-      holdAmount: 0,
-      validations: [],
-      budgetComparison: {
-        allocatedMonthlyBudget: 420000,
-        actualSalaryBill: 402000,
-        variance: -18000,
-        isOverBudget: false,
-      },
-      createdAt: '2026-04-28T10:00:00.000Z',
-      updatedAt: '2026-04-30T16:00:00.000Z',
-      approvedAt: '2026-04-30T17:30:00.000Z',
-      approvedBy: 'Secretary Education',
-    },
-    {
-      id: 'RUN-2026-05-ALL',
-      branchId: 'central',
-      month: 5,
-      year: 2026,
-      monthName: 'May 2026',
-      payGroup: 'all',
-      runType: 'REGULAR_MONTHLY',
-      status: 'DRAFT',
-      employeeCount: 29,
-      grossTotal: 402000,
-      totalDeductions: 38500,
-      netPayable: 363500,
-      holdCount: 1,
-      holdAmount: 18500,
-      validations: [
-        {
-          id: 'VAL-01',
-          employeeId: 'EMP-T-04',
-          employeeName: 'Jaspreet Kaur (TGT Science)',
-          category: 'ATTENDANCE',
-          severity: 'WARNING',
-          message: '2 days unapproved leave pending principal authorization.',
-          suggestedFix: 'Verify leave slip in Leave Desk before finalizing deductions.',
-        },
-      ],
-      budgetComparison: {
-        allocatedMonthlyBudget: 420000,
-        actualSalaryBill: 402000,
-        variance: -18000,
-        isOverBudget: false,
-      },
-      createdAt: '2026-05-20T10:00:00.000Z',
-      updatedAt: '2026-05-20T10:00:00.000Z',
-    },
-  ];
-}
-
-function generateDefaultRevisions(): SalaryRevisionRecord[] {
-  return [
-    {
-      id: 'REV-2026-001',
-      employeeId: 'EMP-T-01',
-      employeeName: 'S. Gurmeet Singh',
-      designation: 'PGT Punjabi Literature',
-      payGroup: 'teaching',
-      effectiveDate: '2026-04-01',
-      previousGross: 38000,
-      revisedGross: 41500,
-      incrementPercentage: 9.2,
-      arrearsAmount: 3500,
-      reason: 'Annual SGPC institutional scale revision and 5-year tenure increment',
-      approvedBy: 'Directorate of Education',
-      createdAt: '2026-04-10T12:00:00.000Z',
-    },
-    {
-      id: 'REV-2026-002',
-      employeeId: 'EMP-NT-02',
-      employeeName: 'Bhai Harpal Singh',
-      designation: 'Head Accountant & Cashier',
-      payGroup: 'non_teaching',
-      effectiveDate: '2026-04-01',
-      previousGross: 28500,
-      revisedGross: 31000,
-      incrementPercentage: 8.7,
-      arrearsAmount: 2500,
-      reason: 'Promotional scale enhancement approved by Local Managing Committee',
-      approvedBy: 'Principal & Manager',
-      createdAt: '2026-04-12T14:30:00.000Z',
-    },
-  ];
-}
-
-function generateDefaultClaims(): StaffReimbursementClaim[] {
-  return [
-    {
-      id: 'CLM-2026-01',
-      employeeId: 'EMP-T-02',
-      employeeName: 'S. Harbhajan Singh (DPE)',
-      category: 'TRAVEL',
-      amount: 2450,
-      claimDate: '2026-05-12',
-      billRef: 'TKT-NR-89472',
-      description: 'Zonal Inter-School Gatka Competition travel and refreshments for 14 students',
-      status: 'APPROVED',
-      approvedBy: 'Principal',
-      payrollCycle: '2026-05',
-    },
-    {
-      id: 'CLM-2026-02',
-      employeeId: 'EMP-NT-03',
-      employeeName: 'Balwinder Singh (Lab Tech)',
-      category: 'STATIONERY',
-      amount: 1850,
-      claimDate: '2026-05-15',
-      billRef: 'INV-AMR-3482',
-      description: 'Chemistry lab glassware and litmus paper emergency purchase',
-      status: 'PENDING',
-    },
-  ];
 }

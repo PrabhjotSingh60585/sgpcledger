@@ -76,9 +76,9 @@ export function ClaimsLoansDesk({ advances = [], employees = [], currentUserProf
   const [fnfStaffName, setFnfStaffName] = useState('');
   const [fnfDesignation, setFnfDesignation] = useState('');
   const [fnfGratuity, setFnfGratuity] = useState('0');
-  const [fnfLeaveDays, setFnfLeaveDays] = useState('18');
-  const [fnfLeaveAmount, setFnfLeaveAmount] = useState('22500');
-  const [fnfAdvanceDues, setFnfAdvanceDues] = useState('5000');
+  const [fnfLeaveDays, setFnfLeaveDays] = useState('0');
+  const [fnfLeaveAmount, setFnfLeaveAmount] = useState('0');
+  const [fnfAdvanceDues, setFnfAdvanceDues] = useState('0');
 
   // Handle create claim
   const handleCreateClaim = () => {

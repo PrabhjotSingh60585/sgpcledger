@@ -62,16 +62,16 @@ export function SalaryRevisionsDesk({ currentUserProfile }: SalaryRevisionsDeskP
   const [revEmpName, setRevEmpName] = useState('');
   const [revDesignation, setRevDesignation] = useState('');
   const [revPayGroup, setRevPayGroup] = useState<PayGroup>('teaching');
-  const [revPrevGross, setRevPrevGross] = useState('38000');
-  const [revNewGross, setRevNewGross] = useState('41500');
-  const [revEffectiveDate, setRevEffectiveDate] = useState('2026-04-01');
-  const [revReason, setRevReason] = useState('Annual SGPC institutional scale increment');
+  const [revPrevGross, setRevPrevGross] = useState('');
+  const [revNewGross, setRevNewGross] = useState('');
+  const [revEffectiveDate, setRevEffectiveDate] = useState(new Date().toISOString().slice(0, 10));
+  const [revReason, setRevReason] = useState('');
 
   // New Hold Dialog
   const [isHoldOpen, setIsHoldOpen] = useState(false);
   const [holdEmpName, setHoldEmpName] = useState('');
-  const [holdAmount, setHoldAmount] = useState('18500');
-  const [holdReason, setHoldReason] = useState('Pending disciplinary verification or audit clearance');
+  const [holdAmount, setHoldAmount] = useState('');
+  const [holdReason, setHoldReason] = useState('');
 
   // Handle Add Revision
   const handleCreateRevision = () => {

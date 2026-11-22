@@ -26,6 +26,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 import { resolveAuthenticatedBranchName, useReportContext } from '@/lib/reporting';
@@ -153,7 +154,7 @@ export default function TaxComplianceReportsPage() {
       const cess = Number(pd.cess) || 0;
       const totGst = cgst + sgst + igst + cess;
       return [
-        pd.purchaseDate ? format(new Date(pd.purchaseDate), 'yyyy-MM-dd') : '',
+        safeFormat(pd.purchaseDate, 'yyyy-MM-dd', ''),
         pd.billNumber || '',
         vendor?.name || 'Unknown',
         pd.gstin || vendor?.gstin || 'Unregistered',
@@ -256,7 +257,7 @@ export default function TaxComplianceReportsPage() {
         const cess = Number(pd.cess) || 0;
         const totGst = cgst + sgst + igst + cess;
         return [
-          pd.purchaseDate ? format(new Date(pd.purchaseDate), 'dd-MM-yy') : '',
+          safeFormat(pd.purchaseDate, 'dd-MM-yy', ''),
           pd.billNumber || '',
           vendor?.name || 'Unknown',
           pd.gstin || vendor?.gstin || 'Unregistered',
@@ -490,7 +491,7 @@ export default function TaxComplianceReportsPage() {
                     return (
                       <TableRow key={po.id} className="hover:bg-slate-50 transition-colors">
                         <TableCell className="font-bold text-xs">
-                          {pd.purchaseDate ? format(new Date(pd.purchaseDate), 'dd MMM yyyy') : '-'}
+                          {safeFormat(pd.purchaseDate, 'dd MMM yyyy', '-')}
                         </TableCell>
                         <TableCell className="font-mono font-bold text-xs text-indigo-700">
                           {pd.billNumber}

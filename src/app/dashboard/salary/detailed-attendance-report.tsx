@@ -1158,10 +1158,17 @@ export default function DetailedAttendanceReport({
                 if (worked < 0) worked += 1440;
                 const late = shiftStart !== null && input !== null ? Math.max(0, input - shiftStart) : 0;
                 const overtime = Math.max(0, worked - shiftMinutes);
+                const safeParsedDate = () => {
+                    if (!record.date) return null;
+                    const clean = String(record.date).trim().replace(/\//g, '-');
+                    const d = new Date(clean.includes('T') ? clean : `${clean}T00:00:00`);
+                    return isNaN(d.getTime()) ? null : d;
+                };
+                const parsedDate = safeParsedDate();
                 rows.push([
                     emp.srNo || '', emp.name, emp.biometricId || '', getGroupName(emp.groupId),
-                    format(new Date(`${record.date}T00:00:00`), 'dd MMM yyyy'),
-                    format(new Date(`${record.date}T00:00:00`), 'EEE'), record.status,
+                    parsedDate ? format(parsedDate, 'dd MMM yyyy') : (record.date || '—'),
+                    parsedDate ? format(parsedDate, 'EEE') : '—', record.status,
                     record.inTime, record.outTime,
                     worked ? `${Math.floor(worked / 60)}h ${worked % 60}m` : '', late, overtime,
                     getShiftName(emp.shiftId), record.remarks || '',

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter as SummaryFooter } from '@/components/ui/table';
 import type { BankDetail, Advance } from '@/lib/types';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { Button } from '@/components/ui/button';
 import { Download, Edit, Trash2, Loader2 } from 'lucide-react';
 import jsPDF from 'jspdf';
@@ -114,7 +115,7 @@ function OpeningBalancesContent() {
 
         const head = [['Date', 'Description', 'Type', 'Amount']];
         const body = combinedOpeningBalances.map(item => [
-            format(new Date(item.date), 'dd-MM-yyyy'),
+            safeFormat(item.date, 'dd-MM-yyyy'),
             item.description,
             item.type,
             currencyFormatter.format(item.amount)
@@ -197,7 +198,7 @@ function OpeningBalancesContent() {
                             {combinedOpeningBalances.length > 0 ? (
                                 combinedOpeningBalances.map(item => (
                                     <TableRow key={item.id}>
-                                        <TableCell>{format(new Date(item.date), 'dd-MM-yyyy')}</TableCell>
+                                        <TableCell>{safeFormat(item.date, 'dd-MM-yyyy')}</TableCell>
                                         <TableCell>{item.description}</TableCell>
                                         <TableCell><Badge variant="secondary">{item.type}</Badge></TableCell>
                                         <TableCell className="text-right font-semibold">{currencyFormatter.format(item.amount)}</TableCell>

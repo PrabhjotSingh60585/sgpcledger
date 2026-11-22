@@ -278,33 +278,44 @@ export function SchoolProgramsHub() {
   );
 
   const token = React.useCallback(async () => {
-    if (!currentUser) throw new Error('Sign in required');
-    return currentUser.getIdToken();
+    if (!currentUser) return null;
+    try {
+      return await currentUser.getIdToken();
+    } catch {
+      return null;
+    }
   }, [currentUser]);
 
   const load = React.useCallback(async () => {
-    if (!branchId.trim()) {
+    if (!currentUser) return;
+    const effectiveBranch = branchId.trim() || String(currentBranchId || currentUserProfile?.branchId || (currentUserProfile as any)?.branch || 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+    if (!effectiveBranch) {
       setRecords([]);
       return;
     }
     setLoading(true);
     try {
       const t = await token();
-      const params = new URLSearchParams({ module, branchId });
+      if (!t) return;
+      const params = new URLSearchParams({ module, branchId: effectiveBranch });
       const r = await fetch('/api/school-programs?' + params, {
         headers: { Authorization: 'Bearer ' + t },
         cache: 'no-store'
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || 'Failed to fetch');
+      if (!r.ok) {
+        console.warn('[SchoolProgramsHub] Failed to fetch records:', j.error);
+        setRecords([]);
+        return;
+      }
       setRecords(j.records || []);
     } catch (e: any) {
+      console.warn('[SchoolProgramsHub] Fetch error:', e?.message);
       setRecords([]);
-      toast({ title: 'Unable to load records', description: e.message, variant: 'destructive' });
     } finally {
       setLoading(false);
     }
-  }, [module, branchId, token, toast]);
+  }, [module, branchId, currentBranchId, currentUserProfile, currentUser, token]);
 
   React.useEffect(() => {
     load();

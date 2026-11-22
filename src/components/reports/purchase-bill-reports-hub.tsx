@@ -33,6 +33,17 @@ import {
 import { generateSingleBillDossierPdf } from '@/lib/pdf/bill-dossier-pdf';
 import JSZip from 'jszip';
 
+function safeFormatDate(raw: any, fmt: string = 'dd/MM/yyyy', fallback: string = 'N/A'): string {
+  if (!raw) return fallback;
+  try {
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return String(raw);
+    return format(d, fmt);
+  } catch {
+    return String(raw);
+  }
+}
+
 export function PurchaseBillReportsHub() {
   const { bills = [], expenses = [], branches = [], currentUserProfile } = useData();
   const { toast } = useToast();
@@ -424,7 +435,7 @@ export function PurchaseBillReportsHub() {
                         <div className="text-[10px] text-muted-foreground line-clamp-1">{bill.description || 'General store/purchase entry'}</div>
                       </TableCell>
                       <TableCell className="text-xs font-medium text-muted-foreground">
-                        {bill.billDate ? format(new Date(bill.billDate), 'dd/MM/yyyy') : 'N/A'}
+                        {safeFormatDate(bill.billDate, 'dd/MM/yyyy')}
                       </TableCell>
                       <TableCell>
                         {bill.storeReceiptStatus === 'fully_received' ? (

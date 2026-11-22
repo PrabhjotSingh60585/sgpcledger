@@ -1,38 +1,71 @@
 'use client';
 
 import * as React from 'react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import SalaryTab from './salary-tab';
+import EmployeesTab from './employees-tab';
+import SalarySetupTab from './salary-setup-tab';
+import ManageTab from './manage-tab';
 import { useData } from '@/context/data-context';
-import { SalaryDesk3Workspace } from '@/components/salary/salary-desk-3-workspace';
+import FullReviewTab from './full-review-tab';
+import DetailedAttendanceReport from './detailed-attendance-report';
+import ApplyTab from './apply-tab';
+import SalaryAuditTab from './salary-audit-tab';
+import { UserProfile, Salary } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
+import DraftsTab from './drafts-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
-import { Button } from '@/components/ui/button';
+import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+import { PayrollRunWizard } from '@/components/salary/payroll-run-wizard';
+import { SalaryRevisionsDesk } from '@/components/salary/salary-revisions-desk';
+import { ClaimsLoansDesk } from '@/components/salary/claims-loans-desk';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import Link from 'next/link';
+import {
+  Filter,
+  X,
+  FileText,
+  FileSpreadsheet,
+  ExternalLink,
+  Wallet,
+  Users,
+  LayoutDashboard,
+  Clock,
+  Settings2,
+  BarChart3,
+  ClipboardCheck,
+  AlertCircle,
+  RefreshCw,
+  Loader2,
+  Lock,
+  Calculator,
+  ShieldCheck,
+  Send,
+  Fingerprint,
+  PanelRightClose,
+  SlidersHorizontal,
+  ChevronRight,
+  History,
+  Sparkles,
+  TrendingUp,
+  Coins,
+} from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { Wallet, History, Filter, X, AlertCircle, Loader2 } from 'lucide-react';
+
 import { useSearchParams, useRouter } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
-
-function mapTabToWorkspace(tab: string | null | undefined): string {
-  if (!tab) return 'payroll';
-  const t = tab.toLowerCase().trim();
-  if (['process', 'drafts', 'employees', 'attendance', 'attendance-spreadsheet', 'calculator', 'payroll'].includes(t)) {
-    return 'payroll';
-  }
-  if (['setup', 'config', 'apply', 'structure', 'increments', 'revisions', 'roster'].includes(t)) {
-    return 'setup';
-  }
-  if (['claims', 'loans', 'settlements', 'advances', 'claims_loans', 'fnf'].includes(t)) {
-    return 'claims_loans';
-  }
-  if (['audit', 'review', 'approvals', 'exceptions', 'validation'].includes(t)) {
-    return 'audit';
-  }
-  if (['reports', 'bank', 'neft', 'acquittance', 'returns'].includes(t)) {
-    return 'reports';
-  }
-  return 'payroll';
-}
 
 export default function SalaryManagementPage() {
   const {
@@ -43,19 +76,26 @@ export default function SalaryManagementPage() {
     safeNonAdminUsers,
     currentUserProfile,
     salaries,
+    getEntityName,
+    getUserName,
     isLoading,
+    currentUser,
   } = useData();
-
   const searchParams = useSearchParams();
   const router = useRouter();
   const isAdmin = currentUserRole === 'admin';
   const isExecutive = currentUserRole === 'executive';
   const canScopeBranch = isAdmin || isExecutive;
+  const isBranch = currentUserRole === 'branch';
 
   const initialTabFromUrl = searchParams?.get('tab');
-  const [activeTab, setActiveTab] = React.useState<string>(() => mapTabToWorkspace(initialTabFromUrl));
+  // Admin & Executive default to Final Review; branch/staff to Staff Data
+  const [activeTab, setActiveTab] = React.useState(
+    initialTabFromUrl || (isAdmin || isExecutive ? 'review' : 'employees')
+  );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
+  const [isWizardModalOpen, setIsWizardModalOpen] = React.useState(false);
 
   // Sync active tab if URL query changes
   React.useEffect(() => {
@@ -66,14 +106,21 @@ export default function SalaryManagementPage() {
       } else if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
         router.replace('/dashboard/reports/pending-salaries');
       } else {
-        setActiveTab(mapTabToWorkspace(tabParam));
+        setActiveTab(tabParam);
       }
     }
   }, [router, searchParams]);
 
-  const handleTabChange = (newTab: string) => {
-    setActiveTab(newTab);
-    router.replace(`/dashboard/salary?tab=${newTab}`, { scroll: false });
+  // Reactively set default tab once role resolves from context (handles late hydration)
+  React.useEffect(() => {
+    if (!searchParams?.get('tab')) {
+      if (isAdmin || isExecutive) setActiveTab((prev: string) => (prev === 'employees' || prev === 'approvals' ? 'review' : prev));
+    }
+  }, [isAdmin, isExecutive, searchParams]);
+
+  const handleEditRequest = (id: string) => {
+    setSalaryToEditId(id);
+    setActiveTab('process');
   };
 
   const selectedUser = React.useMemo(() => {
@@ -82,6 +129,54 @@ export default function SalaryManagementPage() {
     }
     return null;
   }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
+
+  const isBabaAjapalUser =
+    currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com' ||
+    currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com';
+
+  const tabs = React.useMemo(() => {
+    const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+
+    // Central administrators: attendance review tools appear before Final Review.
+    if (isAdmin) {
+      return [
+        { value: 'attendance', label: 'Attendance Matrix Grid', icon: Clock },
+        { value: 'attendance-spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'revisions', label: 'Revisions & Arrears', icon: TrendingUp },
+        { value: 'claims_loans', label: 'Claims & F&F', icon: Coins },
+        { value: 'setup', label: 'Structure Setup', icon: Settings2 },
+        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+      ];
+    } else if (isBranch || isBabaAjapalUser) {
+      return [
+        { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'attendance', label: 'Attendance Matrix', icon: Clock },
+        { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'revisions', label: 'Revisions', icon: TrendingUp },
+        { value: 'claims_loans', label: 'Claims', icon: Coins },
+        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+      ];
+    } else {
+      return [
+        can('canManageSalaryEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
+        can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'wizard', label: 'Payroll Wizard', icon: Sparkles },
+        can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
+        can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'revisions', label: 'Revisions', icon: TrendingUp },
+        { value: 'claims_loans', label: 'Claims', icon: Coins },
+      ].filter(Boolean) as { value: string; label: string; icon: any }[];
+    }
+  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
 
   if (isLoading) {
     return (
@@ -103,17 +198,26 @@ export default function SalaryManagementPage() {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
             <Wallet className="h-3 w-3" />
-            SGPC Salary Desk 3.0 · Enterprise Payroll Control
+            SGPC Salary Desk · Institutional Payroll Platform
           </div>
           <h1 className="text-2xl font-black tracking-tight md:text-3xl text-slate-900 dark:text-slate-50">
             {isAdmin ? 'Salary Audit & Payroll' : 'Salary Desk (ਤਨਖਾਹ ਡੈਸਕ)'}
           </h1>
           <p className="text-muted-foreground font-medium text-xs md:text-sm">
-            Automated monthly payroll runs, salary revision logs, claims & loan recoveries, and audit compliance.
+            Manage institutional staff salaries, attendance deductions, allowances, and authorized disbursements.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="default"
+            className="h-9 rounded-xl font-black text-xs gap-1.5 bg-gradient-to-r from-purple-700 to-indigo-700 text-white shadow-md hover:from-purple-800 hover:to-indigo-800 transition-all active:scale-95"
+            onClick={() => setIsWizardModalOpen(true)}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span>Payroll Run Wizard</span>
+          </Button>
+
           <ImportSalaryDialog
             defaultMode="historical"
             trigger={
@@ -126,12 +230,12 @@ export default function SalaryManagementPage() {
               </Button>
             }
             onImportSuccess={() => {
-              setActiveTab('payroll');
+              setActiveTab('process');
             }}
           />
           <ImportSalaryDialog
             onImportSuccess={() => {
-              setActiveTab('payroll');
+              setActiveTab('process');
             }}
           />
           <ExportStaffExcelDialog />
@@ -171,24 +275,119 @@ export default function SalaryManagementPage() {
         <AlertCircle className="h-3.5 w-3.5 text-emerald-600" />
         <AlertTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Institutional Notice</AlertTitle>
         <AlertDescription className="text-xs font-medium">
-          Biometric attendance punches and approved leaves automatically synchronize into the monthly payroll calculation engine.
+          Biometric attendance punches and approved leaves automatically synchronize into the monthly salary calculation engine.
         </AlertDescription>
       </Alert>
 
-      {/* Salary Desk 3.0 Master Workspace */}
-      <SalaryDesk3Workspace
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        currentUserRole={currentUserRole}
-        currentUserProfile={currentUserProfile}
-        selectedUser={selectedUser}
-        employees={safeNonAdminUsers}
-        salaries={salaries}
-        salaryToEditId={salaryToEditId}
-        setSalaryToEditId={setSalaryToEditId}
-        selectedSalaryId={selectedSalaryId}
-        setSelectedSalaryId={setSelectedSalaryId}
-      />
+      {/* Guided Payroll Run Wizard Modal Overlay */}
+      <Dialog open={isWizardModalOpen} onOpenChange={setIsWizardModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl p-6 sm:p-8">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-purple-600" />
+              Payroll Run Automation Wizard
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Guided end-to-end processing: Attendance verification, Pre-payroll validation, Calculations, Audit approval, and Double-entry GL posting.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="pt-2">
+            <PayrollRunWizard
+              currentUserRole={currentUserRole}
+              currentUserProfile={currentUserProfile}
+              onComplete={() => {
+                setIsWizardModalOpen(false);
+                setActiveTab('review');
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Tabs value={activeTab} onValueChange={(val: string) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+            {tabs.map((tab: any) => {
+              const TabIcon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className={cn(
+                    "flex-1 min-w-[125px] flex items-center justify-center gap-2.5 h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black transition-all shrink-0 sm:shrink",
+                    "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md"
+                  )}
+                >
+                  <div className={cn(
+                    "h-7 w-7 rounded-lg flex items-center justify-center transition-all",
+                    activeTab === tab.value ? "bg-primary text-white" : "bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  )}>
+                    {TabIcon && <TabIcon className="h-4 w-4 md:h-4.5 md:w-4.5" />}
+                  </div>
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </div>
+
+        <div className="pt-2">
+          <TabsContent value="setup" className="m-0 focus-visible:ring-0">
+            <SalarySetupTab />
+          </TabsContent>
+          <TabsContent value="config" className="m-0 focus-visible:ring-0">
+            <SalarySetupTab />
+          </TabsContent>
+          <TabsContent value="apply" className="m-0 focus-visible:ring-0">
+            <SalarySetupTab />
+          </TabsContent>
+          <TabsContent value="employees" className="m-0 focus-visible:ring-0">
+            <EmployeesTab />
+          </TabsContent>
+          {isAdmin && (
+            <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
+              <DetailedAttendanceReport />
+            </TabsContent>
+          )}
+          {isAdmin && (
+            <TabsContent value="attendance-spreadsheet" className="m-0 focus-visible:ring-0">
+              <AttendanceSpreadsheetDialog isEmbedded />
+            </TabsContent>
+          )}
+          <TabsContent value="process" className="m-0 focus-visible:ring-0">
+            <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />
+          </TabsContent>
+          <TabsContent value="drafts" className="m-0 focus-visible:ring-0">
+            <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
+          </TabsContent>
+          <TabsContent value="review" className="m-0 focus-visible:ring-0">
+            <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
+          </TabsContent>
+          <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
+            <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
+          </TabsContent>
+          <TabsContent value="audit" className="m-0 focus-visible:ring-0">
+            <SalaryAuditTab />
+          </TabsContent>
+
+          {/* New Zoho-inspired automation tabs */}
+          <TabsContent value="wizard" className="m-0 focus-visible:ring-0">
+            <Card className="rounded-[2.5rem] p-6 border-slate-200/80 shadow-md">
+              <PayrollRunWizard
+                currentUserRole={currentUserRole}
+                currentUserProfile={currentUserProfile}
+                onComplete={() => setActiveTab('review')}
+              />
+            </Card>
+          </TabsContent>
+          <TabsContent value="revisions" className="m-0 focus-visible:ring-0">
+            <SalaryRevisionsDesk currentUserProfile={currentUserProfile} />
+          </TabsContent>
+          <TabsContent value="claims_loans" className="m-0 focus-visible:ring-0">
+            <ClaimsLoansDesk currentUserProfile={currentUserProfile} />
+          </TabsContent>
+        </div>
+      </Tabs>
     </div>
   );
 }

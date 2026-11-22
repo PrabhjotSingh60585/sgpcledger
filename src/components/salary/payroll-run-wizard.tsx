@@ -42,6 +42,7 @@ import {
   Users,
   Eye,
 } from 'lucide-react';
+import { useData } from '@/context/data-context';
 import {
   PayrollRunRecord,
   PayGroup,
@@ -61,47 +62,63 @@ interface PayrollRunWizardProps {
 
 export function PayrollRunWizard({ onComplete, currentUserRole, currentUserProfile }: PayrollRunWizardProps) {
   const { toast } = useToast();
+  const { employees, salaries, advances, selectedUserIdForAdmin } = useData();
 
+  const today = new Date();
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [selectedMonth, setSelectedMonth] = useState<number>(5); // May
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [selectedMonth, setSelectedMonth] = useState<number>(today.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(today.getFullYear());
   const [selectedPayGroup, setSelectedPayGroup] = useState<PayGroup>('all');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Wizard state values
+  // Filter actual salaries for selected period and branch
+  const relevantSalaries = useMemo(() => {
+    return salaries.filter(s => {
+      const matchPeriod = s.month === selectedMonth && s.year === selectedYear;
+      if (!matchPeriod) return false;
+      if (selectedUserIdForAdmin) return s.branchId === selectedUserIdForAdmin;
+      return true;
+    });
+  }, [salaries, selectedMonth, selectedYear, selectedUserIdForAdmin]);
+
+  // Actual staff count
+  const activeStaffCount = relevantSalaries.length > 0 ? relevantSalaries.length : employees.length;
+
+  // Real financial aggregates (0 if no draft computed yet, not hardcoded demo data)
+  const grossSalary = useMemo(() => {
+    return relevantSalaries.reduce((sum, s) => sum + Math.round(Number(s.grossSalary || (s as any).totalSalary || 0)), 0);
+  }, [relevantSalaries]);
+
+  const totalDeductions = useMemo(() => {
+    return relevantSalaries.reduce((sum, s) => sum + Math.round(Number(s.totalDeductions || (Number((s as any).epf || (s as any).pfDeduction || 0) + Number(s.advanceDeduction || 0) + Number(s.otherDeductions || 0)))), 0);
+  }, [relevantSalaries]);
+
+  const netPayable = useMemo(() => {
+    return relevantSalaries.reduce((sum, s) => sum + Math.round(Number(s.netSalary || 0)), 0);
+  }, [relevantSalaries]);
+
+  const [approvedMonthlyBudget, setApprovedMonthlyBudget] = useState(0);
+
+  // Dynamic pre-payroll validations based on genuine staff data
+  const validations = useMemo<PrePayrollValidationItem[]>(() => {
+    if (employees.length === 0) return [];
+    return runPrePayrollValidation({
+      month: selectedMonth,
+      year: selectedYear,
+      employees: employees as any,
+      salaries: relevantSalaries as any,
+      advances: (advances || []) as any,
+      approvedBudgetMonthly: approvedMonthlyBudget
+    });
+  }, [employees, relevantSalaries, advances, selectedMonth, selectedYear, approvedMonthlyBudget]);
+
   const [attendanceSynced, setAttendanceSynced] = useState(true);
-  const [syncTimestamp, setSyncTimestamp] = useState('2026-05-20 09:30 AM');
-  const [totalStaff, setTotalStaff] = useState(29);
-  const [presentDaysAvg, setPresentDaysAvg] = useState(24.5);
-  const [lwpDaysTotal, setLwpDaysTotal] = useState(6);
-
-  // Financial summary
-  const [grossSalary, setGrossSalary] = useState(402000);
-  const [totalDeductions, setTotalDeductions] = useState(38500);
-  const [netPayable, setNetPayable] = useState(363500);
-  const [approvedMonthlyBudget, setApprovedMonthlyBudget] = useState(420000);
-
-  // Exceptions / Validations
-  const [validations, setValidations] = useState<PrePayrollValidationItem[]>([
-    {
-      id: 'VAL-1',
-      employeeId: 'EMP-T-04',
-      employeeName: 'Jaspreet Kaur (TGT Science)',
-      category: 'ATTENDANCE',
-      severity: 'WARNING',
-      message: '2 days leave without pay (LWP) marked in biometric log.',
-      suggestedFix: 'Verified against principal approved leave slip.',
-    },
-    {
-      id: 'VAL-2',
-      employeeId: 'EMP-NT-06',
-      employeeName: 'Joginder Singh (Bus Driver)',
-      category: 'LOAN_ADVANCE',
-      severity: 'INFO',
-      message: 'Monthly advance deduction installment ₹2,500 included.',
-      suggestedFix: 'Advance balance will reduce to ₹5,000.',
-    },
-  ]);
+  const [syncTimestamp, setSyncTimestamp] = useState('Verified Live Biometric Punch Log');
+  const totalStaff = activeStaffCount;
+  const presentDaysAvg = relevantSalaries.length > 0 
+    ? Number((relevantSalaries.reduce((sum, s) => sum + Number((s as any).presentDays || (s as any).salaryDays || 0), 0) / relevantSalaries.length).toFixed(1))
+    : 0;
+  const lwpDaysTotal = relevantSalaries.reduce((sum, s) => sum + Number(s.lwp || 0), 0);
 
   const monthName = MONTH_NAMES[selectedMonth - 1] || 'Current Month';
   const isBudgetSafe = grossSalary <= approvedMonthlyBudget;

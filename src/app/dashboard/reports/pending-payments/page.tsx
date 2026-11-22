@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
@@ -55,7 +56,7 @@ function PendingPaymentsContent() {
         ];
 
         const body = pendingExpenses.map(exp => [
-            format(new Date(exp.date), 'dd-MM-yyyy'),
+            safeFormat(exp.date, 'dd-MM-yyyy'),
             getUserName(exp.userId),
             getEntityName(exp.partyId),
             exp.description,
@@ -102,7 +103,7 @@ function PendingPaymentsContent() {
                             {pendingExpenses.length > 0 ? (
                                 pendingExpenses.map(exp => (
                                     <TableRow key={exp.id}>
-                                        <TableCell>{format(new Date(exp.date), 'dd MMM, yyyy')}</TableCell>
+                                        <TableCell>{safeFormat(exp.date, 'dd MMM, yyyy')}</TableCell>
                                         <TableCell>{getUserName(exp.userId)}</TableCell>
                                         <TableCell>{getEntityName(exp.partyId)}</TableCell>
                                         <TableCell>{exp.description}</TableCell>

@@ -48,10 +48,7 @@ export const UNIFIED_REPORT_CATEGORIES = [
   'Students & Admissions',
   'Academics & Teaching',
   'Purchase, Inventory & Assets',
-  'Transport & Fleet',
   'Administration & Governance',
-  'Audit, Security & Compliance',
-  'Executive & Multi-Branch',
 ] as const;
 
 export type UnifiedReportCategory = typeof UNIFIED_REPORT_CATEGORIES[number];
@@ -142,33 +139,12 @@ export const CATEGORY_METADATA: Record<UnifiedReportCategory, CategoryMeta> = {
     icon: Warehouse,
     description: 'Store material inventory, deadstock audits, vendor purchase registers, bills, fixed asset registers, and depreciation.',
   },
-  'Transport & Fleet': {
-    id: 'Transport & Fleet',
-    name: 'Transport & Fleet',
-    punjabi: 'ਟਰਾਂਸਪੋਰਟ ਅਤੇ ਵਾਹਨ ਪ੍ਰਬੰਧਨ',
-    icon: Bus,
-    description: 'Bus route passenger manifests, route-wise fee recovery, vehicle fitness, and fuel consumption logs.',
-  },
   'Administration & Governance': {
     id: 'Administration & Governance',
     name: 'Administration & Governance',
     punjabi: 'ਪ੍ਰਸ਼ਾਸਨ ਅਤੇ ਪੱਤਰ ਵਿਹਾਰ',
     icon: ClipboardCheck,
     description: 'Managing committee resolutions, inspection checklists, Inward/Outward Dak Master Diary, circulars, and duty rosters.',
-  },
-  'Audit, Security & Compliance': {
-    id: 'Audit, Security & Compliance',
-    name: 'Audit, Security & Compliance',
-    punjabi: 'ਆਡਿਟ, ਸੁਰੱਖਿਆ ਅਤੇ ਨਿਯਮਾਵਲੀ',
-    icon: ShieldCheck,
-    description: '13-Annexure SGPC Internal Audit Hub, voucher sequence audits, cash limit 269ST, RBAC, and 2FA compliance.',
-  },
-  'Executive & Multi-Branch': {
-    id: 'Executive & Multi-Branch',
-    name: 'Executive & Multi-Branch',
-    punjabi: 'ਡਾਇਰੈਕਟੋਰੇਟ ਅਤੇ ਬਹੁ-ਸ਼ਾਖਾ ਸਮੀਖਿਆ',
-    icon: Network,
-    description: 'Consolidated 50-Institution Balance Sheet, inter-branch fund remittances, annual KPI reviews, and surplus/deficit trends.',
   },
 };
 
@@ -446,31 +422,6 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     category: 'Purchase, Inventory & Assets',
     isExisting: true,
   },
-
-  // 9. Audit, Security & Compliance
-  {
-    id: 'orig_internal_audit_hub',
-    title: 'Internal Audit Hub',
-    description: 'Upload & synthesize 13 Annexure Internal Audit Report spreadsheets into official SGPC PDF audit registers.',
-    format: 'PDF',
-    href: '/dashboard/reports/internal-audit-hub',
-    icon: ShieldCheck,
-    category: 'Audit, Security & Compliance',
-    badge: 'Internal Audit',
-    isExisting: true,
-  },
-
-  // 10. Executive & Multi-Branch
-  {
-    id: 'orig_variance_forecast',
-    title: 'Institutional Variance & Forecast',
-    description: 'Financial and operational variance tracking, quarterly expenditure velocity, and year-end forecasts.',
-    format: 'PDF / LIVE',
-    href: '/dashboard/reports/variance-forecast',
-    icon: TrendingUp,
-    category: 'Executive & Multi-Branch',
-    isExisting: true,
-  },
 ];
 
 /**
@@ -551,24 +502,13 @@ export function mapDefinitionToCategory(def: ReportDefinition): UnifiedReportCat
     return 'Purchase, Inventory & Assets';
   }
 
-  // 11. Transport & Fleet
-  if (id.startsWith('transport_') || id.includes('vehicle') || id.includes('bus') || cat.includes('transport')) {
-    return 'Transport & Fleet';
-  }
-
-  // 12. Administration & Governance (Administration, Dak & Dispatch)
+  // Administration & Governance (Administration, Dak, Dispatch, Audit & Security)
   if (
     id.startsWith('admin_') ||
     mod === 'admin_audit' ||
     id.includes('dispatch') ||
     id.includes('dak') ||
-    cat.includes('dispatch')
-  ) {
-    return 'Administration & Governance';
-  }
-
-  // 13. Audit, Security & Compliance (Internal Audit, Statutory, RBAC, 2FA)
-  if (
+    cat.includes('dispatch') ||
     id.startsWith('sec_') ||
     id.includes('audit') ||
     id.includes('compliance') ||
@@ -579,10 +519,10 @@ export function mapDefinitionToCategory(def: ReportDefinition): UnifiedReportCat
     cat.includes('audit') ||
     cat.includes('security')
   ) {
-    return 'Audit, Security & Compliance';
+    return 'Administration & Governance';
   }
 
-  // 14. Executive & Multi-Branch (Directorate, Multi-Branch, Institutional Performance)
+  // Budget, Grants & Executive Variance
   if (
     id.startsWith('exec_') ||
     id.startsWith('perf_') ||
@@ -590,7 +530,12 @@ export function mapDefinitionToCategory(def: ReportDefinition): UnifiedReportCat
     cat.includes('executive') ||
     cat.includes('performance')
   ) {
-    return 'Executive & Multi-Branch';
+    return 'Budget & Grants';
+  }
+
+  // Fallback for fleet or vehicle items into Purchase & Assets
+  if (id.startsWith('transport_') || id.includes('vehicle') || id.includes('bus') || cat.includes('transport')) {
+    return 'Purchase, Inventory & Assets';
   }
 
   return 'All Reports';

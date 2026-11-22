@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import type { Party, Advance, Expense } from '@/lib/types';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { Button } from '@/components/ui/button';
 import { Loader2, Printer, Download, FileSpreadsheet } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -34,7 +35,7 @@ const LedgerRow = ({ transaction, getEntityName }: { transaction: LedgerTransact
 
     return (
         <TableRow>
-            <TableCell>{format(new Date(transaction.date), 'dd MMM, yyyy')}</TableCell>
+            <TableCell>{safeFormat(transaction.date, 'dd MMM, yyyy')}</TableCell>
             <TableCell>{description}</TableCell>
             <TableCell className='text-right text-green-600'>{isAdvance ? currencyFormatter.format(amount) : '-'}</TableCell>
             <TableCell className='text-right text-red-600'>{isAdvance ? '-' : currencyFormatter.format(amount)}</TableCell>
@@ -150,7 +151,7 @@ function LedgerReportContent() {
           const amt = isAdv ? (t as Advance).approvedAmount || t.amount : t.amount;
           const desc = isAdv ? `${(t as Advance).type === 'manual_credit' ? 'Manual Credit' : 'Advance/Budget'}: ${(t as Advance).budget}` : t.description;
           detailRows.push([
-            format(new Date(t.date), 'yyyy-MM-dd'),
+            safeFormat(t.date, 'yyyy-MM-dd', String(t.date || '')),
             partyTitle,
             desc,
             isAdv ? 'ADVANCE' : 'EXPENSE',

@@ -54,7 +54,7 @@ test('Unified Report Center: Mandatory Preservation of All 22 Original Sub-Repor
   }
 });
 
-test('Unified Report Center: Exactly 15 Consolidated Vertical Categories Defined', () => {
+test('Unified Report Center: Clean Consolidated Vertical Categories Defined', () => {
   const catalogContent = fs.readFileSync(catalogPath, 'utf8');
   const expectedCategories = [
     'All Reports',
@@ -68,16 +68,24 @@ test('Unified Report Center: Exactly 15 Consolidated Vertical Categories Defined
     'Students & Admissions',
     'Academics & Teaching',
     'Purchase, Inventory & Assets',
-    'Transport & Fleet',
     'Administration & Governance',
-    'Audit, Security & Compliance',
-    'Executive & Multi-Branch',
   ];
 
   for (const cat of expectedCategories) {
     assert.ok(
       catalogContent.includes(`'${cat}'`),
       `Category '${cat}' must be present in UNIFIED_REPORT_CATEGORIES`
+    );
+  }
+
+  // Ensure removed categories are not in UNIFIED_REPORT_CATEGORIES array
+  const removedCategories = ['Executive & Multi-Branch', 'Audit, Security & Compliance', 'Transport & Fleet'];
+  const arrayMatch = catalogContent.match(/export const UNIFIED_REPORT_CATEGORIES = \[([\s\S]*?)\] as const;/);
+  assert.ok(arrayMatch, 'UNIFIED_REPORT_CATEGORIES array found');
+  for (const rem of removedCategories) {
+    assert.ok(
+      !arrayMatch[1].includes(`'${rem}'`),
+      `Category '${rem}' must be removed from UNIFIED_REPORT_CATEGORIES`
     );
   }
 });
@@ -88,11 +96,13 @@ test('Unified Report Center: Preserved Original Reports Registered in Catalog', 
   // Verify representative original reports are registered
   assert.ok(catalogContent.includes('Monthly Attendance Bill'), 'Monthly Attendance Bill preserved');
   assert.ok(catalogContent.includes('Consolidated Salary Bill'), 'Consolidated Salary Bill preserved');
-  assert.ok(catalogContent.includes('Internal Audit Hub'), 'Internal Audit Hub preserved');
   assert.ok(catalogContent.includes('Pending Salaries & Arrears Schedule'), 'Pending Salaries preserved');
   assert.ok(catalogContent.includes('General Ledger & Vouchers'), 'General Ledger preserved');
   assert.ok(catalogContent.includes('Fee Reports Suite & QR Audit Hub'), 'Fee Reports Suite preserved');
   assert.ok(catalogContent.includes('SGPC Comparative Budget Proforma (੬੧ ਮੱਦਾਂ)'), 'Budget Proforma preserved');
+
+  // Verify removed categories and items per user directive
+  assert.ok(!catalogContent.includes('Transport Route & Bus Fee Register'), 'Transport Route register removed per user instruction');
 });
 
 test('Unified Report Center: No Operational Slide Redirect Entries in Report Catalog', () => {

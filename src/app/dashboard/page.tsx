@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
@@ -10,10 +11,12 @@ import { useData } from '@/context/data-context';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw, ShieldCheck, Sparkles, Headphones } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuarter, min, max, isValid, parseISO } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
 import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
@@ -76,6 +79,7 @@ export default function DashboardPage() {
   const canScopeBranch = isCentralOversight;
   const roleType = (isActualSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
   const [activeTab, setActiveTab] = React.useState('overview');
+  const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');
@@ -306,9 +310,31 @@ export default function DashboardPage() {
       <TabsContent value="overview" className="space-y-6 md:space-y-10 mt-0">
       <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6 md:gap-8">
         <div className="space-y-1">
-            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
-                <LayoutGrid className="h-3 w-3" />
-                Institutional Command Center
+            <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
+                    <LayoutGrid className="h-3 w-3" />
+                    Institutional Command Center
+                </div>
+                <Badge className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 font-black text-[10px] gap-1 py-0.5 px-2">
+                    <Sparkles className="h-3 w-3 animate-pulse text-amber-500" /> SGPC LEDGER 2.0
+                </Badge>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setWhatsNewOpen(true)}
+                    className="h-6 px-2 text-[10px] rounded-lg border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 font-bold gap-1"
+                >
+                    <Sparkles className="h-2.5 w-2.5 text-amber-500" /> What's New 2.0
+                </Button>
+                <Link href="/dashboard/help">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[10px] rounded-lg border-cyan-500/40 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-500/10 font-bold gap-1"
+                    >
+                        <Headphones className="h-2.5 w-2.5 text-cyan-500" /> Help Desk
+                    </Button>
+                </Link>
             </div>
             <h1 className="text-3xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
                 {isCentralOversight ? (isPunjabi ? 'ਸੰਸਥਾਗਤ ਕਮਾਂਡ ਹੱਬ' : 'Consolidated Hub') : (isPunjabi ? 'ਸ਼ਾਖਾ ਸੰਖੇਪ ਜਾਣਕਾਰੀ' : 'Branch Overview')}
@@ -445,6 +471,7 @@ export default function DashboardPage() {
               <FeesHub />
           </TabsContent>
       )}
+      <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
     </Tabs>
   );
 }

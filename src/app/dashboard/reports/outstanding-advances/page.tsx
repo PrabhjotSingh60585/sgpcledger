@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Download, Loader2, Printer } from 'lucide-react';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
@@ -74,7 +75,7 @@ function OutstandingAdvancesContent() {
             }
 
             return [
-                format(new Date(adv.date), 'dd-MM-yyyy'),
+                safeFormat(adv.date, 'dd-MM-yyyy'),
                 getUserName(adv.userId),
                 purposeCell,
                 currencyFormatter.format(adv.approvedAmount || adv.amount),
@@ -131,7 +132,7 @@ function OutstandingAdvancesContent() {
                                     const budgetHeadBalance = getBudgetHeadBalance(adv.budgetHeadId);
                                     return (
                                         <TableRow key={adv.id}>
-                                            <TableCell>{format(new Date(adv.date), 'dd MMM, yyyy')}</TableCell>
+                                            <TableCell>{safeFormat(adv.date, 'dd MMM, yyyy')}</TableCell>
                                             <TableCell>{getUserName(adv.userId)}</TableCell>
                                             <TableCell>
                                                 <p className='font-bold'>{adv.budget}</p>
