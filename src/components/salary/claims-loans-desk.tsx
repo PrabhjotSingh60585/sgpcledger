@@ -257,6 +257,13 @@ export function ClaimsLoansDesk({ advances = [], employees = [], currentUserProf
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
+                  {claims.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-8 px-4 text-center text-slate-500">
+                        No reimbursement claims recorded. Genuine staff claims will appear here when submitted.
+                      </td>
+                    </tr>
+                  )}
                   {claims.map(claim => {
                     const isApproved = claim.status === 'APPROVED' || claim.status === 'INCLUDED_IN_PAYROLL';
 
