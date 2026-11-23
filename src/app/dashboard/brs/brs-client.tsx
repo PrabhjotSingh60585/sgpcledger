@@ -60,6 +60,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
+import { safeFormatDate } from '@/lib/safe-date';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -337,6 +338,11 @@ function resolveBankAssetGLAccount(bankName: string, accountNumber: string, acco
   return accountsList[0];
 }
 
+function editDateValue(value: unknown): string {
+    // Keep the stored calendar day when opening an ISO timestamp for editing.
+    return safeFormatDate(typeof value === 'string' ? value.split('T')[0] : value, 'yyyy-MM-dd', '');
+}
+
 function EditCashBookDialog({ entry }: { entry: CashBookEntry }) {
     const { updateCashBookEntry } = useData();
     const { toast } = useToast();
@@ -367,7 +373,7 @@ function EditCashBookDialog({ entry }: { entry: CashBookEntry }) {
             <DialogContent className="rounded-[2rem] border-none shadow-2xl text-slate-900">
                 <DialogHeader><DialogTitle className="text-xl font-black">Edit Office Entry</DialogTitle></DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={entry.entryDate.split('T')[0]} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={editDateValue(entry.entryDate)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Entry Type</Label><Select name="type" defaultValue={entry.entryType}><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="Receipt" className='font-bold'>Receipt (Inflow)</SelectItem><SelectItem value="Payment" className='font-bold'>Payment (Outflow)</SelectItem></SelectContent></Select></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount</Label><Input type="number" name="amount" required step="0.01" defaultValue={Math.abs(entry.amount)} className="h-11 rounded-2xl bg-primary/5 border-none font-black text-lg text-primary shadow-inner" /></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Description</Label><Input name="description" required defaultValue={entry.description} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
@@ -409,7 +415,7 @@ function EditBankTransactionDialog({ transaction }: { transaction: BankStatement
             <DialogContent className="rounded-[2.5rem] border-none shadow-2xl text-slate-900">
                 <DialogHeader><DialogTitle className="text-xl font-black">Edit Bank Record</DialogTitle></DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={transaction.transactionDate.split('T')[0]} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={editDateValue(transaction.transactionDate)} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</Label><Select name="type" defaultValue={transaction.type}><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="Deposit" className='font-bold'>Deposit (+)</SelectItem><SelectItem value="Withdrawal" className='font-bold'>Withdrawal (-)</SelectItem></SelectContent></Select></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount</Label><Input type="number" name="amount" required step="0.01" defaultValue={Math.abs(transaction.amount)} className="h-11 rounded-2xl bg-primary/5 border-none font-black text-lg text-primary shadow-inner" /></div>
                     <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Particulars</Label><Input name="description" required defaultValue={transaction.description} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
@@ -1406,10 +1412,10 @@ export function BRSClient() {
                     {(bankStatementUploads || []).map((upload) => {
                       const account = (bankDetails || []).find((item) => item.id === upload.bankAccountId);
                       return <TableRow key={upload.id}>
-                        <TableCell>{upload.uploadDate ? format(new Date(upload.uploadDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell>{safeFormatDate(upload.uploadDate, 'dd MMM yyyy', '—')}</TableCell>
                         <TableCell>{safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.displayName || safeNonAdminUsers.find((user) => user.uid === upload.branchId || user.uid === upload.uploadedByUserId)?.email || upload.branchId || '—'}</TableCell>
                         <TableCell><div className="font-semibold">{account?.bankName || 'Bank account'}</div><div className="text-xs text-muted-foreground">{account?.accountNumber ? `••••${String(account.accountNumber).slice(-4)}` : upload.fileName}</div></TableCell>
-                        <TableCell className="whitespace-nowrap">{upload.periodStartDate ? format(new Date(upload.periodStartDate), 'dd MMM yyyy') : '—'} – {upload.periodEndDate ? format(new Date(upload.periodEndDate), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell className="whitespace-nowrap">{safeFormatDate(upload.periodStartDate, 'dd MMM yyyy', '—')} – {safeFormatDate(upload.periodEndDate, 'dd MMM yyyy', '—')}</TableCell>
                         <TableCell className="text-right">{currencyFormatter.format(Number(upload.startingBalance) || 0)}</TableCell>
                         <TableCell className="text-right font-semibold">{currencyFormatter.format(Number(upload.endingBalance) || 0)}</TableCell>
                         <TableCell><Badge variant={upload.status === 'Processed' ? 'secondary' : 'outline'}>{upload.status}</Badge></TableCell>
@@ -1629,7 +1635,7 @@ export function BRSClient() {
                                 <TableBody>
                                     {reconData?.cashTxs.map(tx => (
                                         <TableRow key={tx.id} className="border-muted/50 hover:bg-primary/5 transition-colors text-slate-900">
-                                            <TableCell className="font-bold text-xs pl-8">{format(new Date(tx.entryDate), 'dd MMM yyyy')}</TableCell>
+                                            <TableCell className="font-bold text-xs pl-8">{safeFormatDate(tx.entryDate, 'dd MMM yyyy', '—')}</TableCell>
                                             <TableCell className="font-bold text-sm text-slate-700 uppercase tracking-tight">{tx.description}</TableCell>
                                             <TableCell className="font-mono text-[10px] font-black uppercase text-primary/60">{tx.internalReference}</TableCell>
                                             <TableCell className={cn("text-right font-black text-sm", tx.amount > 0 ? "text-green-600" : "text-destructive")}>
@@ -1683,7 +1689,7 @@ export function BRSClient() {
                     <TableHeader className="bg-muted/50"><TableRow className="border-none"><TableHead className="pl-8 text-[10px] font-black uppercase py-4">Date</TableHead><TableHead className="text-[10px] font-black uppercase">Particulars</TableHead><TableHead className="text-right text-[10px] font-black uppercase pr-8">Amount</TableHead>{!isAdmin && <TableHead className="w-10"></TableHead>}</TableRow></TableHeader>
                     <TableBody>{reconData?.unmatchedBank.map(bt => (
                         <TableRow key={bt.id} className="bg-amber-50/30 hover:bg-primary/5 border-amber-100/50 transition-colors text-slate-900">
-                            <TableCell className="pl-8 font-bold text-xs">{format(new Date(bt.transactionDate), 'dd/MM/yy')}</TableCell>
+                            <TableCell className="pl-8 font-bold text-xs">{safeFormatDate(bt.transactionDate, 'dd/MM/yy', '—')}</TableCell>
                             <TableCell className="font-bold text-xs text-amber-900 uppercase tracking-tight">{bt.description}</TableCell>
                             <TableCell className="text-right font-black text-xs text-primary pr-8">{currencyFormatter.format(bt.amount)}</TableCell>
                             {!isAdmin && (
@@ -1716,7 +1722,7 @@ export function BRSClient() {
                     <TableHeader className="bg-muted/50"><TableRow className="border-none"><TableHead className="pl-8 text-[10px] font-black uppercase py-4">Date</TableHead><TableHead className="text-[10px] font-black uppercase">Particulars</TableHead><TableHead className="text-right text-[10px] font-black uppercase pr-8">Amount</TableHead>{!isAdmin && <TableHead className="w-10"></TableHead>}</TableRow></TableHeader>
                     <TableBody>{reconData?.unmatchedCash.map(ct => (
                         <TableRow key={ct.id} className="bg-amber-50/30 hover:bg-primary/5 border-amber-100/50 transition-colors text-slate-900">
-                            <TableCell className="pl-8 font-bold text-xs">{format(new Date(ct.entryDate), 'dd/MM/yy')}</TableCell>
+                            <TableCell className="pl-8 font-bold text-xs">{safeFormatDate(ct.entryDate, 'dd/MM/yy', '—')}</TableCell>
                             <TableCell className="font-bold text-xs text-amber-900 uppercase tracking-tight">{ct.description}</TableCell>
                             <TableCell className="text-right font-black text-xs text-slate-900 pr-8">{currencyFormatter.format(ct.amount)}</TableCell>
                             {!isAdmin && (
@@ -1815,14 +1821,14 @@ export function BRSClient() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="font-black text-xs uppercase tracking-tight text-slate-900 line-clamp-1">{pair.bank.description}</div>
-                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.bank.transactionDate), 'dd MMM yyyy')}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{safeFormatDate(pair.bank.transactionDate, 'dd MMM yyyy', '—')}</div>
                                         {pair.bank.bankReferenceNumber && (
                                             <div className="text-[9px] font-mono text-muted-foreground">Ref: {pair.bank.bankReferenceNumber}</div>
                                         )}
                                     </TableCell>
                                     <TableCell>
                                         <div className="font-black text-xs uppercase tracking-tight text-slate-900 line-clamp-1">{pair.cash.description}</div>
-                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.cash.entryDate), 'dd MMM yyyy')}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{safeFormatDate(pair.cash.entryDate, 'dd MMM yyyy', '—')}</div>
                                         {details?.reasons?.[0] && (
                                             <div className="text-[9px] text-emerald-700 dark:text-emerald-400 font-medium line-clamp-1">
                                                 {details.reasons[0]}
@@ -1932,8 +1938,8 @@ export function BRSClient() {
                         <TableBody>
                             {(reconciliationEntries || []).map(re => (
                                 <TableRow key={re.id} className="border-muted/50 hover:bg-primary/5 transition-all text-slate-900">
-                                    <TableCell className="font-black text-xs pl-8">{format(new Date(re.reconciliationDate), 'dd/MM/yyyy')}</TableCell>
-                                    <TableCell className="font-bold text-xs uppercase text-muted-foreground/80">{format(new Date(re.periodStartDate), 'MMM yy')} — {format(new Date(re.periodEndDate), 'MMM yy')}</TableCell>
+                                    <TableCell className="font-black text-xs pl-8">{safeFormatDate(re.reconciliationDate, 'dd/MM/yyyy', '—')}</TableCell>
+                                    <TableCell className="font-bold text-xs uppercase text-muted-foreground/80">{safeFormatDate(re.periodStartDate, 'MMM yy', '—')} — {safeFormatDate(re.periodEndDate, 'MMM yy', '—')}</TableCell>
                                     <TableCell className="text-right font-black text-sm text-primary">{currencyFormatter.format(re.bankStatementEndingBalance - re.cashBookEndingBalance)}</TableCell>
                                     <TableCell className="text-center"><Badge variant="outline" className="rounded-full font-black uppercase text-[9px] px-3 border-primary/20 text-primary bg-primary/5">{re.status}</Badge></TableCell>
                                     <TableCell className="text-right pr-8"><Button variant="ghost" size="sm" className="rounded-xl font-black text-[10px] uppercase text-primary hover:bg-primary/10 transition-all">Verify Report <ChevronRight className="ml-1 h-3 w-3"/></Button></TableCell>
