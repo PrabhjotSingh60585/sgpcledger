@@ -27,7 +27,7 @@
     "test:rbac": "node --test scripts/rbac-migration.test.js",
     "test:biometric": "node --test scripts/biometric-separation.test.js scripts/biometric-adms.test.js scripts/realtime-fkserver-verification.test.js scripts/realtime-api-bridge.test.cjs",
     "test:bridge-kit": "node --test scripts/biometric-bridge-kit.test.mjs",
-    "test:accounting": "node --test scripts/accounting-integration.test.js",
+    "test:accounting": "node --test scripts/accounting-integration.test.js scripts/tally-direct-expense-readonly.test.js",
     "test:control-engine": "node --test scripts/financial-control-engine.test.js",
     "test:workflow": "node --test scripts/workflow-permissions.test.js",
     "test:rules": "node scripts/test-firestore-rules.js",

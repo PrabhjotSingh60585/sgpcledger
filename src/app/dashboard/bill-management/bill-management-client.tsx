@@ -1,11 +1,8 @@
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AddExpenseDialog } from '@/components/expenses/add-expense-dialog';
+import { TallyDirectExpensesLedger } from '@/components/expenses/tally-direct-expenses-ledger';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ExpensesTable } from '@/components/expenses/expenses-table';
-import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat, Printer } from 'lucide-react';
 import { printBillSanctionLetter } from '@/lib/print-letter-service';
@@ -18,7 +15,6 @@ import { RecurringObligationsTab } from './recurring-obligations-tab';
 import { CreatePurchaseOrderDialog } from './create-po-dialog';
 import { PurchaseExecutiveDashboard } from '@/components/bill-management/purchase-executive-dashboard';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Image from 'next/image';
 import { SignatureMatrixTab } from './signature-matrix-tab';
 import { Input } from '@/components/ui/input';
@@ -37,7 +33,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function BillManagementClient() {
-  const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
+  const { expenses, getEntityName, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
   const { toast } = useToast();
   
   // Fixed Assets hands over a repair challan through ?repairChallan=<id> so the
@@ -59,8 +55,7 @@ export function BillManagementClient() {
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
 
   const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
-
+  
   // PERMISSION CHECK
   const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
   
@@ -74,13 +69,6 @@ export function BillManagementClient() {
     start: startOfDay(parseISO(startDate)),
     end: endOfDay(parseISO(endDate))
   }), [startDate, endDate]);
-
-  const directExpenses = React.useMemo(() => {
-    return (expenses || [])
-        .filter(e => !e.poId)
-        .filter(e => isWithinInterval(new Date(e.date), dateInterval))
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [expenses, dateInterval]);
 
   const vendorParties = React.useMemo(() => {
     return (parties || []).filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
@@ -108,140 +96,6 @@ export function BillManagementClient() {
         vendorCount: vendorParties.length
     };
   }, [purchaseOrders, expenses, dateInterval, vendorParties]);
-
-  const expenseColumns = React.useMemo(() => [
-    { accessorKey: 'branchId', header: 'Branch / ID', cell: ({ row }: any) => {
-      const branch = branches.find((item: any) => item.id === row.original.branchId || item.branchId === row.original.branchId);
-      return <div><div className="font-semibold">{branch?.name || branch?.branchName || 'Branch'}</div><div className="font-mono text-[10px] text-muted-foreground">{row.original.branchId || '—'}</div></div>;
-    } },
-    { accessorKey: 'date', header: 'Date', cell: ({ row }: any) => format(new Date(row.original.date), 'dd MMM, yyyy') },
-    { accessorKey: 'partyId', header: 'Expense For', cell: ({ row }: any) => getEntityName(row.original.partyId) },
-    { accessorKey: 'description', header: 'Description' },
-    { accessorKey: 'amount', header: 'Amount', cell: ({ row }: any) => currencyFormatter.format(row.original.amount) },
-    { accessorKey: 'paymentMode', header: 'Payment Mode', cell: ({ row }: any) => <Badge variant="outline" className="text-[10px] font-black uppercase">{row.original.paymentMode}</Badge> },
-    {
-      id: 'actions',
-      header: () => <div className="text-right">Actions</div>,
-      cell: ({ row }: any) => {
-        const expense = row.original;
-        const branch = branches.find((item: any) => item.id === expense.branchId || item.branchId === expense.branchId);
-        const partyName = getEntityName(expense.partyId);
-
-        if (isAdmin) {
-          return (
-            <div className="flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
-                className="h-7 px-2 text-[10px] font-black rounded-lg border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 gap-1 shadow-sm"
-                title="Print Expense Disbursement Voucher & Sanction Letter"
-              >
-                <Printer className="h-3 w-3 text-emerald-600" />
-                <span>Print</span>
-              </Button>
-              <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary">Auditor View</Badge>
-            </div>
-          );
-        }
-        
-        if (!canAccessDirectExpense) {
-          return (
-            <div className="flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
-                className="h-7 px-2 text-[10px] font-black rounded-lg border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 gap-1 shadow-sm"
-                title="Print Expense Disbursement Voucher & Sanction Letter"
-              >
-                <Printer className="h-3 w-3 text-emerald-600" />
-                <span>Print</span>
-              </Button>
-              <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">View Only</Badge>
-            </div>
-          );
-        }
-
-        const handleDeleteExpense = async () => {
-          try {
-            await deleteExpense(expense.id, expense.userId);
-            toast({ title: 'Expense Deleted', description: 'The expense record was successfully removed.' });
-          } catch (e: any) {
-            toast({ variant: 'destructive', title: 'Delete Failed', description: e.message || 'Failed to delete expense.' });
-          }
-        };
-
-        return (
-          <div className='flex items-center justify-end gap-1.5'>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
-              className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-black text-[10px] gap-1 px-2.5 shadow-sm"
-              title="Print Expense Disbursement Voucher & Sanction Letter"
-            >
-              <Printer className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Print</span>
-            </Button>
-            <EditExpenseDialog expense={expense} />
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                <AlertDialogHeader>
-                  <AlertDialogTitle className="text-xl font-black">Archive Record?</AlertDialogTitle>
-                  <AlertDialogDescription className="text-sm font-medium">This will permanently remove this expense record from the branch ledger.</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDeleteExpense} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Confirm Delete</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        );
-      },
-    },
-  ], [getEntityName, deleteExpense, isAdmin, canAccessDirectExpense]);
-
-  const billColumns = React.useMemo(() => [
-      { id: 'bill', header: 'Bill', cell: ({ row }: any) => (
-          <a href={row.original.url} target="_blank" rel="noopener noreferrer">
-              <Image src={row.original.url} alt="Bill" width={64} height={64} className="rounded-md object-cover border shadow-sm" />
-          </a>
-      ) },
-      { accessorKey: 'expenseDescription', header: 'Expense Description' },
-      { accessorKey: 'uploadDate', header: 'Upload Date', cell: ({ row }: any) => format(new Date(row.original.uploadDate), 'dd MMM, yyyy')},
-      { accessorKey: 'status', header: 'Status', cell: ({ row }: any) => <Badge variant={row.original.status === 'Passed' ? 'default' : 'secondary'} className="text-[10px] font-black uppercase">{row.original.status}</Badge> }
-  ], []);
-
-  const expensesByParty = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
-        const party = parties.find(p => p.id === expense.partyId);
-        if (party && party.type !== 'Budget Head' && party.type !== 'Grant') {
-            (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
-        }
-        return acc;
-    }, {});
-  }, [directExpenses, parties]);
-
-  const expensesByBudget = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
-        const party = parties.find(p => p.id === expense.partyId);
-        if (party && (party.type === 'Budget Head' || party.type === 'Grant')) {
-             (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
-        }
-        return acc;
-    }, {});
-  }, [directExpenses, parties]);
-
-  const passedBills = React.useMemo(() => (bills || []).filter(b => b.status === 'Passed').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
-  const unpassedBills = React.useMemo(() => (bills || []).filter(b => b.status !== 'Passed' && b.status !== 'Rejected').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
-  const pendingPaymentExpenses = React.useMemo(() => (directExpenses || []).filter(e => e.paymentMode === 'To be Paid'), [directExpenses]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100 pb-16">
@@ -318,9 +172,7 @@ export function BillManagementClient() {
             />
           )}
 
-          {!isAdmin && canAccessDirectExpense && (
-            <AddExpenseDialog />
-          )}
+
         </div>
       </div>
 
@@ -390,7 +242,7 @@ export function BillManagementClient() {
         <Card className="rounded-3xl border shadow-sm bg-white/80 dark:bg-slate-900/80 overflow-hidden backdrop-blur-md">
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-              Period Audit Spend
+              ERP Operational Spend
             </CardTitle>
             <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <Wallet className="h-4 w-4" />
@@ -401,7 +253,7 @@ export function BillManagementClient() {
               {currencyFormatter.format(stats.rangeSpend)}
             </div>
             <p className="text-[11px] font-bold text-muted-foreground mt-1">
-              Finalized disbursements in selected window
+              ERP operational records only; official Tally actuals are in Direct Expenses Ledger
             </p>
           </CardContent>
         </Card>
@@ -443,7 +295,7 @@ export function BillManagementClient() {
                         className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
                     >
                         <Receipt className="h-3.5 w-3.5 text-emerald-500" />
-                        <span>Direct Petty Expenses</span>
+                        <span>Direct Expenses (Tally)</span>
                     </TabsTrigger>
                 )}
                 {canManageSignatureMatrix && (
@@ -487,124 +339,9 @@ export function BillManagementClient() {
         </TabsContent>
 
         {canAccessDirectExpense && (
-            <TabsContent value="direct-expense" className="m-0 focus-visible:ring-0">
-                <div className="space-y-8">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        <div>
-                            <CardTitle className="text-xl font-black">Direct Expense Ledger</CardTitle>
-                            <CardDescription className="font-medium">Small routine expenses not requiring a formal PO cycle.</CardDescription>
-                        </div>
-                    </div>
-                    
-                    <Tabs defaultValue="list" className="w-full space-y-6">
-                        <div className="bg-muted/50 p-1 rounded-2xl inline-flex">
-                            <TabsList className="bg-transparent border-none">
-                                <TabsTrigger value="list" className="data-[state=active]:bg-background rounded-xl px-6 font-bold">All History</TabsTrigger>
-                                <TabsTrigger value="by-party" className="data-[state=active]:bg-background rounded-xl px-6 font-bold">By Party</TabsTrigger>
-                                <TabsTrigger value="by-budget" className="data-[state=active]:bg-background rounded-xl px-6 font-bold">By Budget</TabsTrigger>
-                                <TabsTrigger value="bill-status" className="data-[state=active]:bg-background rounded-xl px-6 font-bold">Bill Status</TabsTrigger>
-                            </TabsList>
-                        </div>
-                        
-                        <TabsContent value="list" className="mt-0">
-                            <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-                                <CardContent className="p-0">
-                                    <ExpensesTable columns={expenseColumns} data={directExpenses} isLoading={!expenses} />
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
-                        
-                        <TabsContent value="by-party" className="mt-0">
-                            <div className="space-y-4">
-                                {Object.keys(expensesByParty).length > 0 ? (
-                                    <Accordion type="single" collapsible className="w-full space-y-3">
-                                        {Object.keys(expensesByParty).map(partyId => (
-                                            <AccordionItem value={partyId} key={partyId} className="border bg-white dark:bg-slate-900 rounded-[2rem] px-6 shadow-sm overflow-hidden">
-                                                <AccordionTrigger className="hover:no-underline py-6">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-xl shadow-inner">
-                                                            {String(getEntityName(partyId) ?? '').trim().charAt(0) || 'V'}
-                                                        </div>
-                                                        <div className="text-left">
-                                                            <p className="font-black text-sm uppercase tracking-tight">{getEntityName(partyId)}</p>
-                                                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{expensesByParty[partyId].length} transactions</p>
-                                                        </div>
-                                                    </div>
-                                                </AccordionTrigger>
-                                                <AccordionContent className="pb-6">
-                                                    <ExpensesTable columns={expenseColumns} data={expensesByParty[partyId]} isLoading={!expenses} />
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        ))}
-                                    </Accordion>
-                                ) : (
-                                    <div className="p-20 text-center text-muted-foreground border-2 border-dashed rounded-[3rem] italic font-medium">No party expenses identified for this window.</div>
-                                )}
-                            </div>
-                        </TabsContent>
-                        
-                        <TabsContent value="by-budget" className="mt-0">
-                            <div className="space-y-4">
-                                {Object.keys(expensesByBudget).length > 0 ? (
-                                    <Accordion type="single" collapsible className="w-full space-y-3">
-                                        {Object.keys(expensesByBudget).map(budgetId => (
-                                            <AccordionItem value={budgetId} key={budgetId} className="border bg-white dark:bg-slate-900 rounded-[2rem] px-6 shadow-sm overflow-hidden">
-                                                <AccordionTrigger className="hover:no-underline py-6">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className="h-12 w-12 rounded-2xl bg-amber-100 flex items-center justify-center font-bold text-amber-700 shadow-inner">
-                                                            <Wallet className="h-6 w-6" />
-                                                        </div>
-                                                        <div className="text-left">
-                                                            <p className="font-black text-sm uppercase tracking-tight">{getEntityName(budgetId)}</p>
-                                                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{expensesByBudget[budgetId].length} records</p>
-                                                        </div>
-                                                    </div>
-                                                </AccordionTrigger>
-                                                <AccordionContent className="pb-6">
-                                                    <ExpensesTable columns={expenseColumns} data={expensesByBudget[budgetId]} isLoading={!expenses} />
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        ))}
-                                    </Accordion>
-                                ) : (
-                                    <div className="p-20 text-center text-muted-foreground border-2 border-dashed rounded-[3rem] italic font-medium">No budget-linked expenses found for this window.</div>
-                                )}
-                            </div>
-                        </TabsContent>
-                        
-                        <TabsContent value="bill-status" className="mt-0 space-y-6">
-                            <Tabs defaultValue="passed" className="space-y-6">
-                                <TabsList className="bg-muted p-1 rounded-xl">
-                                    <TabsTrigger value="passed" className="rounded-lg px-6 font-bold">Passed Bills</TabsTrigger>
-                                    <TabsTrigger value="unpassed" className="rounded-lg px-6 font-bold">Unpassed</TabsTrigger>
-                                    <TabsTrigger value="pending-payment" className="rounded-lg px-6 font-bold">Pending Payment</TabsTrigger>
-                                </TabsList>
-                                <TabsContent value="passed" className="m-0 focus-visible:ring-0">
-                                    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-                                        <CardContent className="p-0">
-                                            <ExpensesTable columns={billColumns} data={passedBills.filter(b => isWithinInterval(new Date(b.uploadDate), dateInterval))} isLoading={!bills} />
-                                        </CardContent>
-                                    </Card>
-                                </TabsContent>
-                                <TabsContent value="unpassed" className="m-0 focus-visible:ring-0">
-                                    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-                                        <CardContent className="p-0">
-                                            <ExpensesTable columns={billColumns} data={unpassedBills.filter(b => isWithinInterval(new Date(b.uploadDate), dateInterval))} isLoading={!bills} />
-                                        </CardContent>
-                                    </Card>
-                                </TabsContent>
-                                <TabsContent value="pending-payment" className="m-0 focus-visible:ring-0">
-                                    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-                                        <CardContent className="p-0">
-                                            <ExpensesTable columns={expenseColumns} data={pendingPaymentExpenses} isLoading={!expenses} />
-                                        </CardContent>
-                                    </Card>
-                                </TabsContent>
-                            </Tabs>
-                        </TabsContent>
-                    </Tabs>
-                </div>
-            </TabsContent>
+          <TabsContent value="direct-expense" className="m-0 focus-visible:ring-0">
+            <TallyDirectExpensesLedger />
+          </TabsContent>
         )}
 
         {canManageSignatureMatrix && (
