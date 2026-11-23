@@ -7,7 +7,7 @@ import { ExpensesTable } from '@/components/expenses/expenses-table';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat, Printer } from 'lucide-react';
+import { Trash2, Lock, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat, Printer } from 'lucide-react';
 import { printBillSanctionLetter } from '@/lib/print-letter-service';
 import { format, startOfMonth, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +25,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { useFirestore } from '@/firebase';
+import { applyDirectExpenseAction } from '@/lib/direct-expense-bulk-action';
+import type { Expense } from '@/lib/types';
 
 import { hasPermission } from '@/lib/permission-presets';
 import { AssetRepairChallan, getRepairChallan } from '@/lib/asset-repair-challan';
@@ -37,8 +40,15 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function BillManagementClient() {
-  const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
+  const { expenses, getEntityName, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
+  const db = useFirestore();
   const { toast } = useToast();
+  const [ledgerTab, setLedgerTab] = React.useState('list');
+  const [billTab, setBillTab] = React.useState('passed');
+  const [confirmation, setConfirmation] = React.useState<{
+    action: 'delete' | 'lock'; targets: Expense[]; scope: string;
+  } | null>(null);
+  const [bulkBusy, setBulkBusy] = React.useState(false);
   
   // Fixed Assets hands over a repair challan through ?repairChallan=<id> so the
   // repair purchase order opens pre-filled for that asset.
@@ -145,7 +155,7 @@ export function BillManagementClient() {
           );
         }
         
-        if (!canAccessDirectExpense) {
+        if (!canAccessDirectExpense || expense.isLocked) {
           return (
             <div className="flex items-center justify-end gap-1.5">
               <Button
@@ -158,15 +168,15 @@ export function BillManagementClient() {
                 <Printer className="h-3 w-3 text-emerald-600" />
                 <span>Print</span>
               </Button>
-              <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">View Only</Badge>
+              <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-500">{expense.isLocked ? 'Locked' : 'View Only'}</Badge>
             </div>
           );
         }
 
         const handleDeleteExpense = async () => {
           try {
-            await deleteExpense(expense.id, expense.userId);
-            toast({ title: 'Expense Deleted', description: 'The expense record was successfully removed.' });
+            const count = await applyDirectExpenseAction(db, 'delete', [expense]);
+            toast({ title: count ? 'Expense deleted' : 'Expense already locked or removed' });
           } catch (e: any) {
             toast({ variant: 'destructive', title: 'Delete Failed', description: e.message || 'Failed to delete expense.' });
           }
@@ -204,7 +214,7 @@ export function BillManagementClient() {
         );
       },
     },
-  ], [getEntityName, deleteExpense, isAdmin, canAccessDirectExpense]);
+  ], [getEntityName, db, branches, toast, isAdmin, canAccessDirectExpense]);
 
   const billColumns = React.useMemo(() => [
       { id: 'bill', header: 'Bill', cell: ({ row }: any) => (
@@ -212,14 +222,18 @@ export function BillManagementClient() {
               <Image src={row.original.url} alt="Bill" width={64} height={64} className="rounded-md object-cover border shadow-sm" />
           </a>
       ) },
-      { accessorKey: 'expenseDescription', header: 'Expense Description' },
+      { accessorKey: 'expenseDescription', header: 'Expense Description', cell: ({ row }: any) => (
+          <div className="flex items-center gap-2">
+            {row.original.expense ? row.original.expenseDescription : 'No linked expense'}
+            {row.original.expense?.isLocked && <Badge variant="outline">Locked</Badge>}
+          </div>
+      ) },
       { accessorKey: 'uploadDate', header: 'Upload Date', cell: ({ row }: any) => format(new Date(row.original.uploadDate), 'dd MMM, yyyy')},
       { accessorKey: 'status', header: 'Status', cell: ({ row }: any) => <Badge variant={row.original.status === 'Passed' ? 'default' : 'secondary'} className="text-[10px] font-black uppercase">{row.original.status}</Badge> }
   ], []);
 
   const expensesByParty = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
+    return directExpenses.reduce((acc: Record<string, Expense[]>, expense) => {
         const party = parties.find(p => p.id === expense.partyId);
         if (party && party.type !== 'Budget Head' && party.type !== 'Grant') {
             (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
@@ -229,8 +243,7 @@ export function BillManagementClient() {
   }, [directExpenses, parties]);
 
   const expensesByBudget = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
+    return directExpenses.reduce((acc: Record<string, Expense[]>, expense) => {
         const party = parties.find(p => p.id === expense.partyId);
         if (party && (party.type === 'Budget Head' || party.type === 'Grant')) {
              (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
@@ -239,9 +252,51 @@ export function BillManagementClient() {
     }, {});
   }, [directExpenses, parties]);
 
-  const passedBills = React.useMemo(() => (bills || []).filter(b => b.status === 'Passed').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
-  const unpassedBills = React.useMemo(() => (bills || []).filter(b => b.status !== 'Passed' && b.status !== 'Rejected').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
+  const billsInPeriod = React.useMemo(() => {
+    const byExpense = new Map((expenses || []).map(e => [`${e.branchId || e.userId}/${e.id}`, e]));
+    return (bills || []).filter(b => isWithinInterval(new Date(b.uploadDate), dateInterval)).map(b => {
+      const expense = byExpense.get(`${b.branchId || b.userId}/${b.expenseId}`);
+      return { ...b, expense, expenseDescription: getEntityName(expense?.partyId || '') };
+    });
+  }, [bills, expenses, getEntityName, dateInterval]);
+  const passedBills = billsInPeriod.filter(b => b.status === 'Passed');
+  const unpassedBills = billsInPeriod.filter(b => b.status !== 'Passed' && b.status !== 'Rejected');
   const pendingPaymentExpenses = React.useMemo(() => (directExpenses || []).filter(e => e.paymentMode === 'To be Paid'), [directExpenses]);
+
+  let scope = 'All History';
+  let scopedExpenses = directExpenses;
+  if (ledgerTab === 'by-party') {
+    scope = 'By Party (all parties)';
+    scopedExpenses = Object.values(expensesByParty).flat();
+  } else if (ledgerTab === 'by-budget') {
+    scope = 'By Budget (all budget heads)';
+    scopedExpenses = Object.values(expensesByBudget).flat();
+  } else if (ledgerTab === 'bill-status') {
+    if (billTab === 'pending-payment') {
+      scope = 'Pending Payment';
+      scopedExpenses = pendingPaymentExpenses;
+    } else {
+      scope = billTab === 'passed' ? 'Passed Bills (by upload date)' : 'Unpassed Bills (by upload date)';
+      const rows = billTab === 'passed' ? passedBills : unpassedBills;
+      scopedExpenses = [...new Set(rows.flatMap(b => b.expense && !b.expense.poId ? [b.expense] : []))];
+    }
+  }
+  const unlocked = scopedExpenses.filter(e => !e.isLocked);
+
+  async function confirmBulkAction() {
+    if (!confirmation || bulkBusy || isAdmin || !canAccessDirectExpense) return;
+    const { action, targets } = confirmation;
+    setConfirmation(null);
+    setBulkBusy(true);
+    try {
+      const changed = await applyDirectExpenseAction(db, action, targets);
+      toast({ title: `${changed} direct expense${changed === 1 ? '' : 's'} ${action === 'delete' ? 'deleted' : 'locked'}` });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Bulk action interrupted', description: error instanceof Error ? error.message : 'Review the remaining expenses and retry.' });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100 pb-16">
@@ -494,9 +549,40 @@ export function BillManagementClient() {
                             <CardTitle className="text-xl font-black">Direct Expense Ledger</CardTitle>
                             <CardDescription className="font-medium">Small routine expenses not requiring a formal PO cycle.</CardDescription>
                         </div>
+                        {!isAdmin && (
+                          <div className="flex flex-wrap items-center gap-2" aria-busy={bulkBusy}>
+                            <Button size="sm" variant="outline" disabled={bulkBusy || !unlocked.length}
+                              onClick={() => setConfirmation({ action: 'lock', targets: unlocked, scope })}>
+                              <Lock className="mr-2 h-4 w-4" />Lock All
+                            </Button>
+                            <Button size="sm" variant="destructive" disabled={bulkBusy || !unlocked.length}
+                              onClick={() => setConfirmation({ action: 'delete', targets: unlocked, scope })}>
+                              <Trash2 className="mr-2 h-4 w-4" />Delete All
+                            </Button>
+                            <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open) setConfirmation(null); }}>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    {confirmation?.action === 'delete' ? 'Delete' : 'Lock'} {confirmation?.targets.length} unlocked direct expense{confirmation?.targets.length === 1 ? '' : 's'}?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This applies to all eligible expenses in {confirmation?.scope} for the selected branch scope and period ({startDate} to {endDate}), including rows hidden by table searches.
+                                    {' '}{confirmation?.action === 'delete' ? 'Deletion is permanent.' : 'Locked expenses are protected from editing and deletion in this ledger.'}
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={confirmBulkAction}>
+                                    {confirmation?.action === 'delete' ? 'Delete expenses' : 'Lock expenses'}
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        )}
                     </div>
                     
-                    <Tabs defaultValue="list" className="w-full space-y-6">
+                    <Tabs value={ledgerTab} onValueChange={setLedgerTab} className="w-full space-y-6">
                         <div className="bg-muted/50 p-1 rounded-2xl inline-flex">
                             <TabsList className="bg-transparent border-none">
                                 <TabsTrigger value="list" className="data-[state=active]:bg-background rounded-xl px-6 font-bold">All History</TabsTrigger>
@@ -573,7 +659,7 @@ export function BillManagementClient() {
                         </TabsContent>
                         
                         <TabsContent value="bill-status" className="mt-0 space-y-6">
-                            <Tabs defaultValue="passed" className="space-y-6">
+                            <Tabs value={billTab} onValueChange={setBillTab} className="space-y-6">
                                 <TabsList className="bg-muted p-1 rounded-xl">
                                     <TabsTrigger value="passed" className="rounded-lg px-6 font-bold">Passed Bills</TabsTrigger>
                                     <TabsTrigger value="unpassed" className="rounded-lg px-6 font-bold">Unpassed</TabsTrigger>
@@ -582,14 +668,14 @@ export function BillManagementClient() {
                                 <TabsContent value="passed" className="m-0 focus-visible:ring-0">
                                     <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
                                         <CardContent className="p-0">
-                                            <ExpensesTable columns={billColumns} data={passedBills.filter(b => isWithinInterval(new Date(b.uploadDate), dateInterval))} isLoading={!bills} />
+                                            <ExpensesTable columns={billColumns} data={passedBills} isLoading={!bills} />
                                         </CardContent>
                                     </Card>
                                 </TabsContent>
                                 <TabsContent value="unpassed" className="m-0 focus-visible:ring-0">
                                     <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
                                         <CardContent className="p-0">
-                                            <ExpensesTable columns={billColumns} data={unpassedBills.filter(b => isWithinInterval(new Date(b.uploadDate), dateInterval))} isLoading={!bills} />
+                                            <ExpensesTable columns={billColumns} data={unpassedBills} isLoading={!bills} />
                                         </CardContent>
                                     </Card>
                                 </TabsContent>

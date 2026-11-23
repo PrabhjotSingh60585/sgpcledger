@@ -90,7 +90,7 @@ export function EditExpenseDialog({ expense }: { expense: Expense }) {
                 partyId: data.partyId,
                 amount: data.amount,
                 description: data.description,
-            });
+            }, { requireUnlocked: true, branchId: expense.branchId || expense.userId });
             toast({
                 title: 'Expense Updated',
                 description: 'The expense record has been successfully updated.',
@@ -100,7 +100,7 @@ export function EditExpenseDialog({ expense }: { expense: Expense }) {
             toast({
                 variant: 'destructive',
                 title: 'Update Failed',
-                description: 'Could not update the expense. Please try again.',
+                description: error instanceof Error ? error.message : 'Could not update the expense. Please try again.',
             });
         }
     }

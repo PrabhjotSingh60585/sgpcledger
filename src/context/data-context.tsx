@@ -205,7 +205,7 @@ interface DataContextType {
   submitDraftsToSummary: (drafts: Advance[]) => Promise<void>;
   updateAdvance: (advanceId: string, userId: string, updates: Partial<Advance>) => Promise<void>;
   addExpense: (expenseData: Omit<Expense, 'id' | 'userId' | 'status' | 'adjustments' | 'createdBy' | 'branchId'>, party: Party | null) => Promise<void>;
-  updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>) => Promise<void>;
+  updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>, options?: { requireUnlocked: boolean; branchId: string }) => Promise<void>;
   updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status'], remarks?: string) => Promise<void>;
   deleteExpense: (expenseId: string, userId: string) => void;
   deleteAllExpenses: (includeLocked?: boolean) => Promise<void>;
@@ -2291,7 +2291,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const submitDraftsToSummary = React.useCallback(async (dr: Advance[]) => { if (!db || !branchRootId) return; const batch = writeBatch(db); dr.forEach(d => { if (d.status === 'Draft') batch.update(doc(db, 'users', branchRootId, 'advances', d.id), { status: 'IN_SUMMARY' }); }); await batch.commit(); const aid = currentUserProfile?.adminId || allUsers?.find(u => u.role === 'admin')?.uid || '8zH7VYp5CzOTFTowKJiwcPf9f023'; const id = uuidv4(); await setDoc(doc(db, 'users', aid, 'notifications', id), { id, userId: aid, title: "Summary Audit Ready", message: `Branch ${currentUserProfile?.displayName || 'Desk'} has submitted ${dr.length} requisitions for audit.`, type: 'warning', createdAt: new Date().toISOString(), read: false }); }, [db, branchRootId, currentUserProfile, allUsers]);
 
   const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.url || b.dataUrl, fileType: b.fileType, fileName: b.fileName || 'Expense evidence', uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: ['branch', 'branch_manager', 'user', 'staff'].includes(String(currentUserProfile?.role || currentUserRole || '').toLowerCase()) ? 'Draft' : 'Pending', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START, currentUserProfile, currentUserRole]);
-  const updateExpense = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), u); }, [db, branchRootId]);
+  const updateExpense = React.useCallback(async (id: string, uid: string, updates: Partial<Expense>, options?: { requireUnlocked: boolean; branchId: string }) => {
+    const owner = options?.branchId || branchRootId;
+    if (!owner || !db) throw new Error('Branch session not initialized.');
+    const ref = doc(db, 'users', owner, 'expenses', id);
+    if (options?.requireUnlocked) {
+      await runTransaction(db, async transaction => {
+        const expense = await transaction.get(ref);
+        if (expense.data()?.isLocked) throw new Error('This expense is locked.');
+        transaction.update(ref, updates);
+      });
+    } else {
+      await updateDoc(ref, updates);
+    }
+  }, [db, branchRootId]);
   const updateExpenseStatus = React.useCallback(async (id: string, uid: string, s: Expense['status'], remarks?: string) => {
     if (!db || !user) return;
     const expense = (expenses || []).find((item) => item.id === id);
