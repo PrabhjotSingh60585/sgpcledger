@@ -3,8 +3,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TallyDirectExpensesLedger } from '@/components/expenses/tally-direct-expenses-ledger';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ExpensesTable } from '@/components/expenses/expenses-table';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat, Printer } from 'lucide-react';
 import { printBillSanctionLetter } from '@/lib/print-letter-service';
@@ -17,7 +15,6 @@ import { RecurringObligationsTab } from './recurring-obligations-tab';
 import { CreatePurchaseOrderDialog } from './create-po-dialog';
 import { PurchaseExecutiveDashboard } from '@/components/bill-management/purchase-executive-dashboard';
 import { AddPartyDialog } from '@/components/parties/add-party-dialog';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Image from 'next/image';
 import { SignatureMatrixTab } from './signature-matrix-tab';
 import { Input } from '@/components/ui/input';
@@ -36,7 +33,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export function BillManagementClient() {
-  const { expenses, getEntityName, deleteExpense, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
+  const { expenses, getEntityName, bills, parties, currentUserProfile, purchaseOrders, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [], branches = [] } = useData();
   const { toast } = useToast();
   
   // Fixed Assets hands over a repair challan through ?repairChallan=<id> so the
@@ -58,8 +55,7 @@ export function BillManagementClient() {
   const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
 
   const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
-
+  
   // PERMISSION CHECK
   const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
   
@@ -73,13 +69,6 @@ export function BillManagementClient() {
     start: startOfDay(parseISO(startDate)),
     end: endOfDay(parseISO(endDate))
   }), [startDate, endDate]);
-
-  const directExpenses = React.useMemo(() => {
-    return (expenses || [])
-        .filter(e => !e.poId)
-        .filter(e => isWithinInterval(new Date(e.date), dateInterval))
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [expenses, dateInterval]);
 
   const vendorParties = React.useMemo(() => {
     return (parties || []).filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
@@ -107,43 +96,6 @@ export function BillManagementClient() {
         vendorCount: vendorParties.length
     };
   }, [purchaseOrders, expenses, dateInterval, vendorParties]);
-
-  const billColumns = React.useMemo(() => [
-      { id: 'bill', header: 'Bill', cell: ({ row }: any) => (
-          <a href={row.original.url} target="_blank" rel="noopener noreferrer">
-              <Image src={row.original.url} alt="Bill" width={64} height={64} className="rounded-md object-cover border shadow-sm" />
-          </a>
-      ) },
-      { accessorKey: 'expenseDescription', header: 'Expense Description' },
-      { accessorKey: 'uploadDate', header: 'Upload Date', cell: ({ row }: any) => format(new Date(row.original.uploadDate), 'dd MMM, yyyy')},
-      { accessorKey: 'status', header: 'Status', cell: ({ row }: any) => <Badge variant={row.original.status === 'Passed' ? 'default' : 'secondary'} className="text-[10px] font-black uppercase">{row.original.status}</Badge> }
-  ], []);
-
-  const expensesByParty = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
-        const party = parties.find(p => p.id === expense.partyId);
-        if (party && party.type !== 'Budget Head' && party.type !== 'Grant') {
-            (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
-        }
-        return acc;
-    }, {});
-  }, [directExpenses, parties]);
-
-  const expensesByBudget = React.useMemo(() => {
-    if (!directExpenses) return {};
-    return directExpenses.reduce((acc: { [key: string]: any[] }, expense) => {
-        const party = parties.find(p => p.id === expense.partyId);
-        if (party && (party.type === 'Budget Head' || party.type === 'Grant')) {
-             (acc[expense.partyId] = acc[expense.partyId] || []).push(expense);
-        }
-        return acc;
-    }, {});
-  }, [directExpenses, parties]);
-
-  const passedBills = React.useMemo(() => (bills || []).filter(b => b.status === 'Passed').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
-  const unpassedBills = React.useMemo(() => (bills || []).filter(b => b.status !== 'Passed' && b.status !== 'Rejected').map(b => ({...b, expenseDescription: getEntityName(expenses.find(e => e.id === b.expenseId)?.partyId || '')})), [bills, expenses, getEntityName]);
-  const pendingPaymentExpenses = React.useMemo(() => (directExpenses || []).filter(e => e.paymentMode === 'To be Paid'), [directExpenses]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100 pb-16">
@@ -290,7 +242,7 @@ export function BillManagementClient() {
         <Card className="rounded-3xl border shadow-sm bg-white/80 dark:bg-slate-900/80 overflow-hidden backdrop-blur-md">
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-              Period Audit Spend
+              ERP Operational Spend
             </CardTitle>
             <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <Wallet className="h-4 w-4" />
@@ -301,7 +253,7 @@ export function BillManagementClient() {
               {currencyFormatter.format(stats.rangeSpend)}
             </div>
             <p className="text-[11px] font-bold text-muted-foreground mt-1">
-              Finalized disbursements in selected window
+              ERP operational records only; official Tally actuals are in Direct Expenses Ledger
             </p>
           </CardContent>
         </Card>
@@ -343,7 +295,7 @@ export function BillManagementClient() {
                         className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
                     >
                         <Receipt className="h-3.5 w-3.5 text-emerald-500" />
-                        <span>Direct Petty Expenses</span>
+                        <span>Direct Expenses (Tally)</span>
                     </TabsTrigger>
                 )}
                 {canManageSignatureMatrix && (
