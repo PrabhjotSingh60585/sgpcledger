@@ -2,9 +2,8 @@
 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -140,7 +139,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   const [activeColumnControl, setActiveColumnControl] = React.useState<BudgetPdfSliderField>('widthPt');
 
-    const [isUploadingToDrive, setIsUploadingToDrive] = React.useState(false);
+  const [isUploadingToDrive, setIsUploadingToDrive] = React.useState(false);
 
   // Audit control panel open state
   const [showSettingsPanel, setShowSettingsPanel] = React.useState<boolean>(false);
