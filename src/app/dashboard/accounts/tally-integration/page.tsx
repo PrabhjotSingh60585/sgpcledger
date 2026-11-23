@@ -408,7 +408,6 @@ export default function TallyIntegrationPage() {
         // Automatically populate importedLedgers for Step 3 Basic Ledger Mapping so users never re-upload
         setImportedLedgers(ldgs.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent })));
         if (vchs.length === 0 && ldgs.length > 0) {
-          // Auto-switch to Opening Balances Only — file has only master heads (Chart of Accounts)
           toast({
             title: 'Ledger masters ready for review',
             description: `Found ${ldgs.length} ledger masters in ${file.name}. Opening balances will be imported into Chart of Accounts.`,
@@ -1546,7 +1545,7 @@ ${bodyData}
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground" role="status">
-                      {isAnalyzingFile ? `Reading ${currentFile?.name}…` : 'Choose or drop an XML, XLSX, XLS, or CSV export.'}
+                      {isAnalyzingFile ? `Reading ${currentFile?.name}…` : analysisResult && currentFile ? currentFile.name : 'Choose or drop an XML, XLSX, XLS, or CSV export.'}
                     </p>
                     <details className="text-xs text-slate-600">
                       <summary className="cursor-pointer font-medium">Combined exports and backup files</summary>
@@ -1610,9 +1609,9 @@ ${bodyData}
                         </Select>
                       </div>
 
-                      <div className="space-y-1.5">
+                      {importSource === 'combined' && <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Import Mode</Label>
-                        <Select disabled={importSource !== 'combined'} value={importMode} onValueChange={(v: any) => setImportMode(v)}>
+                        <Select value={importMode} onValueChange={(v: any) => setImportMode(v)}>
                           <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                             <SelectValue />
                           </SelectTrigger>
@@ -1622,7 +1621,7 @@ ${bodyData}
                             <SelectItem value="BOTH">Both (Opening Balances + Vouchers)</SelectItem>
                           </SelectContent>
                         </Select>
-                      </div>
+                      </div>}
                     </div>
                   </CardContent>
                 </Card>
