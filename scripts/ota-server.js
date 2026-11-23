@@ -164,7 +164,11 @@ const server = http.createServer((req, res) => {
     pathname === '/api/ota/download' ||
     pathname === '/sgpc-ledger-ota-update.zip'
   ) {
-    const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
+    const zipCandidates = [
+      path.join(assetsDir, 'sgpc-ledger-ota-update.zip'),
+      path.join(rootDir, 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
+    ];
+    const zipPath = zipCandidates.find(p => fs.existsSync(p)) || zipCandidates[0];
     sendFile(res, zipPath);
     return;
   }

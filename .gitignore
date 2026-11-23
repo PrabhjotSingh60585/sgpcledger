@@ -46,8 +46,9 @@ studio-*.json
 *.exe
 assets/*.exe
 assets/*.zip
-!assets/sgpc-ledger-ota-update.zip
-public/assets/
+public/assets/*.exe
+public/assets/*.zip
+!public/assets/sgpc-ledger-ota-update.zip
 Api_Realtime.com/Application/bin/
 Attendance.in/
 sgpcledger/
