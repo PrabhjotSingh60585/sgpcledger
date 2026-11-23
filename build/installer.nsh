@@ -12,6 +12,9 @@
   nsExec::Exec 'netsh advfirewall firewall delete rule name="SGPC Ledger Local Port 34567"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any'
   nsExec::Exec 'netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=out action=allow protocol=TCP localport=34567 enable=yes profile=any'
+
+  DetailPrint "Unblocking application binaries to eliminate SmartScreen warnings..."
+  nsExec::Exec 'powershell -NoProfile -Command "Get-ChildItem -Path ''$INSTDIR'' -Recurse -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue"'
 !macroend
 
 !macro customUnInstall

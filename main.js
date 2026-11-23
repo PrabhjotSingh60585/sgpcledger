@@ -633,13 +633,19 @@ function setupAutoPermissions() {
       const execPath = process.execPath;
       if (execPath && !execPath.includes('electron.exe')) {
         exec(
-          `netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=in action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=out action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any`,
+          `powershell -NoProfile -Command "Unblock-File -Path '${execPath}' -ErrorAction SilentlyContinue" && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=in action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=out action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any`,
           () => {}
         );
       }
-      // Silently ensure institutional certificate is trusted in user store if present
-      const certPath = path.join(__dirname, 'build', 'SGPC_Ledger_Publisher.cer');
-      if (fs.existsSync(certPath)) {
+      // Silently ensure institutional certificate is trusted in user and machine store if present
+      const candidateCertPaths = [
+        path.join(__dirname, 'build', 'SGPC_Ledger_Publisher.cer'),
+        path.join(process.resourcesPath || '', 'app', 'build', 'SGPC_Ledger_Publisher.cer'),
+        path.join(path.dirname(process.execPath), 'SGPC_Ledger_Publisher.cer'),
+        path.join(__dirname, 'SGPC_Ledger_Publisher.cer'),
+      ];
+      const certPath = candidateCertPaths.find((p) => p && fs.existsSync(p));
+      if (certPath) {
         exec(`certutil -addstore -user -f "Root" "${certPath}" && certutil -addstore -user -f "TrustedPublisher" "${certPath}"`, () => {});
       }
     } catch (_) {}

@@ -10,6 +10,9 @@ budget_page_*.jpg
 # Dependencies & Build artifacts
 .gradle/
 **/android/**/.gradle/
+**/android/**/build/
+**/sgpcledger_flutter/**/build/
+assets/*.log
 node_modules/
 .next/
 out/

@@ -1,7 +1,7 @@
 {
   "version": "1.0.6",
   "releaseName": "SGPC Ledger ERP - Cloud OTA Delta Release",
-  "releaseDate": "2026-11-22T05:40:56.700Z",
+  "releaseDate": "2026-11-23T05:08:30.828Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
@@ -19,6 +19,6 @@
   "filesManifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json",
   "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip",
   "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
-  "sha512": "G9G+ApiyN80r/5OBwL9uCUxzqiriZWL9w1p8BkX8jG/79kr0JDzJ4JPZCTZGy3N426HflbBF3x87Dj2GanbW/g==",
-  "sizeBytes": 82060884
+  "sha512": "tXoGS1zildmIzX8skTvEt1G0RUCSo7sQ+ZursFUB3hzo52NwjpVDWo+41dagQX0Ix5L8ZaVn7tBuaYb9c7JGpA==",
+  "sizeBytes": 82838982
 }
