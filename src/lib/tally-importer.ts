@@ -1149,7 +1149,7 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
       const match = Object.keys(row || {}).find(key => aliases.includes(normalizeKey(key)));
       return match ? row[match] : '';
     };
-    const date = parseDate(find(['date', 'voucherdate', 'entrydate', 'txndate', 'postingdate', 'transactiondate', 'dt']));
+    const rawDate = find(['date', 'dateyyyymmdd', 'voucherdate', 'entrydate', 'txndate', 'postingdate', 'transactiondate', 'dt']);
     let vchNo = String(find(['voucherno', 'vouchernumber', 'vno', 'invoiceno', 'transactionid', 'chequeno', 'refno', 'referenceno', 'instrumentno', 'receiptno', 'docno']) || '').trim();
     let vchType = String(find(['vouchertype', 'type', 'vtype', 'entrytype', 'transactiontype']) || 'Journal').trim();
     const debitAcc = String(find(['debitaccount', 'drledger', 'debitledger', 'accountdebited', 'draccount', 'inflowaccount', 'debitaccountinflow']) || '').trim();
@@ -1170,11 +1170,13 @@ export function parseExcelTallyData(rows: any[], companyName: string = 'Tally Ex
     const masterName = String(find(['ledgername', 'accountname', 'ledger', 'mastername']) || '').trim();
     const masterParent = String(find(['tallyparentgroup', 'parentgroup', 'parent', 'group']) || '').trim();
     const masterOpeningBalance = parseAmount(find(['openingbalance', 'openingbal', 'opbalance']));
-    const masterBalanceSide = String(find(['balancetype', 'drcr', 'balanceflag']) || '').trim().toLowerCase();
+    const masterBalanceSide = String(find(['balancetype', 'balancetypedrcr', 'drcr', 'balanceflag']) || '').trim().toLowerCase();
     if (masterName && (masterParent || masterOpeningBalance > 0)) {
       addLedger(masterName, masterBalanceSide.includes('cr') ? 'Cr' : 'Dr', masterParent || 'Unclassified — map before posting', masterOpeningBalance);
+      if (!rawDate && !vchNo && !debitAmt && !creditAmt && !singleAmt) return;
     }
 
+    const date = parseDate(rawDate);
     if (!date) return;
     if (!vchNo) vchNo = 'VCH-' + String(idx + 1).padStart(4, '0');
 
