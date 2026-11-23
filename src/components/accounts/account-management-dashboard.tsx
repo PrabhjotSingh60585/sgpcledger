@@ -69,7 +69,7 @@ import { useFirestore } from '@/firebase';
 import { forceSyncFromServer } from '@/lib/server-accounting-sync';
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { FINANCIAL_SLIDES, type FinancialSlideDefinition } from '@/components/finance-centre/financial-management-centre';
-import { buildIntegratedFinancialLedger, isFiscalYearMatch } from '@/lib/financial-integration';
+import { buildIntegratedFinancialLedger, isFiscalYearMatch, summarizeExpenditureSources } from '@/lib/financial-integration';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getBranchDisplayName } from '@/lib/branch-display';
 
@@ -329,7 +329,8 @@ export function AccountManagementDashboard({
       managementAdvanceFunds = tallyAdvanceDayBook + erpAdvanceDayBook + erpAdvancesModule;
     }
 
-    const totalExpenditure = reportableTransactions.filter(tx => tx.type === 'expenditure').reduce((sum, tx) => sum + tx.amount, 0);
+    const expenditureBySource = summarizeExpenditureSources(reportableTransactions);
+    const totalExpenditure = Object.values(expenditureBySource).reduce((sum, amount) => sum + amount, 0);
 
     // C. Bank & Cash Balance (Actual Physical & Bank Funds in Hand)
     // Dynamic FY Cash & Bank calculation:
@@ -409,6 +410,7 @@ export function AccountManagementDashboard({
     return {
       totalIncome,
       totalExpenditure,
+      expenditureBySource,
       bankTotal,
       cashTotal,
       bankAndCashBalance,
@@ -946,10 +948,18 @@ export function AccountManagementDashboard({
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.totalExpenditure)}
             </h3>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <TrendingDown className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-              <span className="truncate">Operating & Payroll Outflows</span>
-            </div>
+            <details className="text-xs text-slate-600">
+              <summary className="cursor-pointer font-medium">Expenditure by source</summary>
+              <dl className="mt-2 space-y-1">
+                {Object.entries(metrics.expenditureBySource)
+                  .filter(([source, amount]) => amount > 0 || source === (dataSourceFilter === 'TALLY_ONLY' ? 'Tally vouchers' : 'Direct Expense Ledger'))
+                  .map(([source, amount]) => (
+                    <div key={source} className="flex justify-between gap-2">
+                      <dt>{source}</dt><dd className="font-semibold tabular-nums">{currencyFormatter(amount)}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </details>
           </CardContent>
         </Card>
 

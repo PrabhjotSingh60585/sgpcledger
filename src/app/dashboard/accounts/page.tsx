@@ -57,7 +57,7 @@ import {
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
 import { getBranchDisplayName } from '@/lib/branch-display';
-import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
@@ -413,6 +413,19 @@ export default function AccountsHubPage() {
     setDayBook(getStoredDayBook());
     setTallyBatches(getStoredTallyBatches());
   };
+
+  useEffect(() => {
+    const refresh = () => setDayBook(getStoredDayBook());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === DAY_BOOK_STORAGE_KEY || event.key === null) refresh();
+    };
+    window.addEventListener('sgpc:daybook-updated', refresh);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refresh);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     loadLocalData();

@@ -5,7 +5,9 @@ import {
   pushAccountsToServer,
   pushDayBookToServer,
   pushJournalVouchersToServer,
+  DAY_BOOK_STORAGE_KEY,
 } from './server-accounting-sync';
+export { DAY_BOOK_STORAGE_KEY } from './server-accounting-sync';
 
 // ==========================================
 // DEFAULT CHART OF ACCOUNTS (SGPC INSTITUTIONAL) - HEADS ONLY, ALL BALANCES ZEROED
@@ -37,7 +39,6 @@ export const DEFAULT_EVENTS: EventPlan[] = [];
 // ==========================================
 export const ACCOUNTS_STORAGE_KEY = 'sgpc_accounts_heads_v1';
 const JV_STORAGE_KEY = 'sgpc_journal_vouchers_v1';
-const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
 const ARCHIVED_DAY_BOOK_STORAGE_KEY = 'sgpc_archived_day_book_v1';
 const EVENTS_STORAGE_KEY = 'sgpc_events_planner_v1';
 

@@ -72,6 +72,33 @@ export interface CategorySummary {
   percentage: number;
 }
 
+/** Contributions to the Accounts dashboard after branch, period and source filters. */
+export function summarizeExpenditureSources(transactions: FinancialTransaction[]) {
+  const amounts = {
+    'Direct Expense Ledger': 0,
+    'Payroll': 0,
+    'Purchases': 0,
+    'Advances': 0,
+    'Posted Day Book vouchers': 0,
+    'Tally vouchers': 0,
+  };
+  for (const tx of transactions) {
+    if (tx.type !== 'expenditure') continue;
+    switch (tx.source) {
+      case 'expense':
+        amounts[tx.rawEntity?.poId ? 'Purchases' : 'Direct Expense Ledger'] += tx.amount;
+        break;
+      case 'salary': amounts.Payroll += tx.amount; break;
+      case 'purchase_order': amounts.Purchases += tx.amount; break;
+      case 'advance': amounts.Advances += tx.amount; break;
+      case 'day_book':
+        amounts[tx.accountingSource === 'TALLY' ? 'Tally vouchers' : 'Posted Day Book vouchers'] += tx.amount;
+        break;
+    }
+  }
+  return amounts;
+}
+
 export interface PeriodSummary {
   periodLabel: string;
   totalIncome: number;
@@ -477,7 +504,10 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // Track reconciled POs and Advances to avoid double-counting
   const poIdsInExpenses = new Set<string>();
   expenses.forEach(e => {
-    if (e.poId) poIdsInExpenses.add(e.poId);
+    if (branchId && e.branchId && e.branchId !== branchId) return;
+    if (e.poId && !['Draft', 'Rejected'].includes(e.status) && Number(e.amount) > 0) {
+      poIdsInExpenses.add(e.poId);
+    }
   });
 
   const advanceAdjustedAmounts = new Map<string, number>();
@@ -638,15 +668,16 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // Automatic flow: Purchase created -> expenditure -> budget actual -> reports
   // =========================================================================
   purchaseOrders.forEach(po => {
-    // Only include valid purchases, avoid cancelled/draft
-    if (['Draft', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status)) return;
+    // An order alone is a commitment. Count an unvouchered purchase only
+    // when the purchase workflow records payment.
+    if (po.status !== 'Paid' && !(po.status === 'Closed' && po.paymentDetails?.paidAt)) return;
     if (branchId && po.branchId && po.branchId !== branchId) return;
 
     // Check if this purchase is already converted into an Expense voucher.
     // If so, we avoid double counting: the expense voucher will account for it.
     if (poIdsInExpenses.has(po.id)) return;
 
-    const poDate = po.purchaseDetails?.purchaseDate || po.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const poDate = po.paymentDetails?.paidAt?.slice(0, 10) || po.purchaseDetails?.purchaseDate || po.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     
     // Calculate total amount
     let amount = 0;
@@ -923,7 +954,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // income and expenditure totals. The helper is unit-tested independently.
     if (!isDayBookEntryIncludedInFinancialReports(entry)) return;
     if (branchId && entry.branchId && entry.branchId !== branchId) return;
-    const isTallyImport = String(entry.id || '').startsWith('tdb-') || String((entry as any).sourceType || '').toLowerCase() === 'tally';
+    const isTallyImport = entry.accountingSource === 'TALLY' || String(entry.id || '').startsWith('tdb-') || String((entry as any).sourceType || '').toLowerCase() === 'tally';
     const date = entry.date;
     const amount = Number(entry.amount) || 0;
     if (!date || amount <= 0) return;

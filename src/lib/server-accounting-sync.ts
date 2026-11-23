@@ -20,6 +20,8 @@ import {
 import type { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import type { TallyImportBatch } from '@/lib/tally-importer';
 
+export const DAY_BOOK_STORAGE_KEY = 'sgpc_day_book_v1';
+
 // In-memory reference to Firestore instance for background push calls
 let activeFirestoreDb: Firestore | null = null;
 let activeBranchScope: string = 'central';
@@ -235,7 +237,7 @@ export function initServerAccountingSync(
         isReceivingRemoteUpdate = true;
         try {
           if (typeof window !== 'undefined') {
-            window.localStorage.setItem('sgpc_day_book', JSON.stringify(data.entries));
+            window.localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(data.entries));
             window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
           }
         } finally {
@@ -243,12 +245,12 @@ export function initServerAccountingSync(
         }
       }
     } else {
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && window.localStorage.getItem(DAY_BOOK_STORAGE_KEY) === null) {
         const local = window.localStorage.getItem('sgpc_day_book');
         if (local) {
           try {
             const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
+            if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(entry => entry?.branchId === cleanBranch)) {
               pushDayBookToServer(parsed, cleanBranch, db);
             }
           } catch (_) {}
@@ -334,6 +336,7 @@ export async function forceSyncFromServer(
   db: Firestore,
   branchId?: string
 ): Promise<{ accounts: number; dayBook: number; jvs: number; tallyBatches: number }> {
+  const initialScope = activeBranchScope;
   const cleanBranch = (branchId || activeBranchScope || 'central').trim();
 
   let accountsCount = 0;
@@ -356,8 +359,8 @@ export async function forceSyncFromServer(
     if (dbSnap.exists() && Array.isArray(dbSnap.data()?.entries)) {
       const entries = dbSnap.data().entries;
       dayBookCount = entries.length;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('sgpc_day_book', JSON.stringify(entries));
+      if (typeof window !== 'undefined' && activeBranchScope === initialScope) {
+        window.localStorage.setItem(DAY_BOOK_STORAGE_KEY, JSON.stringify(entries));
         window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       }
     }

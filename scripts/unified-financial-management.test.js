@@ -5,6 +5,44 @@ const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 
+test('deleting a direct expense removes its contribution while other expenditure remains traceable', () => {
+  const { buildIntegratedFinancialLedger, summarizeExpenditureSources } = require('../src/lib/financial-integration.ts');
+  const expense = { id: 'expense-1', date: '2026-05-06', amount: 2600, status: 'Approved', branchId: 'school' };
+  const voucher = { date: expense.date, branchId: expense.branchId, voucherType: 'Payment', particulars: 'Transport', amount: 150 };
+  const dayBookEntries = [
+    { ...voucher, id: 'mirror', sourceType: 'expense', sourceId: expense.id, amount: expense.amount },
+    { ...voucher, id: 'local-voucher', sourceType: 'manual', postingStatus: 'posted' },
+    { ...voucher, id: 'imported-voucher', sourceType: 'manual', postingStatus: 'posted', accountingSource: 'TALLY' },
+  ];
+  const summarize = expenses => {
+    const ledger = buildIntegratedFinancialLedger({ expenses, dayBookEntries, branchId: 'school' });
+    return summarizeExpenditureSources(ledger.expenditureTransactions.filter(tx => tx.accountingSource !== 'TALLY'));
+  };
+  assert.equal(summarize([expense])['Direct Expense Ledger'], 2600);
+  const remaining = summarize([]);
+  assert.equal(remaining['Direct Expense Ledger'], 0);
+  assert.equal(remaining['Posted Day Book vouchers'], 150);
+  assert.equal(Object.values(remaining).reduce((sum, amount) => sum + amount, 0), 150);
+});
+
+test('a purchase commitment cannot repopulate expenditure after a voucher is deleted', () => {
+  const { buildIntegratedFinancialLedger } = require('../src/lib/financial-integration.ts');
+  const po = { id: 'po-1', branchId: 'school', createdAt: '2026-04-01', items: [{ estimatedAmount: 6000 }] };
+  const booked = { id: 'bill-1', poId: po.id, branchId: 'school', amount: 5500, date: '2026-05-04', status: 'Approved' };
+  const run = (order, expenses = []) => buildIntegratedFinancialLedger({
+    purchaseOrders: [order], expenses, branchId: 'school',
+  }).expenditureTransactions;
+  for (const status of ['Submitted', 'With Purchase Committee', 'Approved', 'Closed']) {
+    assert.deepEqual(run({ ...po, status }), []);
+  }
+  assert.deepEqual(run({ ...po, status: 'Approved' }, [booked]).map(tx => tx.amount), [5500]);
+  const paid = { ...po, status: 'Paid', paymentDetails: { paidAt: '2026-05-06' } };
+  assert.deepEqual(run(paid, [booked]).map(tx => tx.amount), [5500]);
+  const [payment] = run(paid, [{ ...booked, status: 'Draft' }]);
+  assert.equal(payment.amount, 6000);
+  assert.equal(payment.date, '2026-05-06');
+});
+
 // Mock localStorage for headless test environment if undefined
 if (typeof global.window === 'undefined') {
   const store = new Map();
