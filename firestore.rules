@@ -763,7 +763,10 @@ service cloud.firestore {
 
     match /salaries/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
-      allow delete: if belongsToBranch(resource.data.branchId);
+      // Approved payroll requires server-side branch authorization, journal
+      // checks and an immutable deletion audit before removal.
+      allow delete: if belongsToBranch(resource.data.branchId) &&
+        resource.data.status != 'approved';
       allow create: if belongsToBranch(request.resource.data.branchId) && 
         request.resource.data.status != 'approved';
       allow update: if belongsToBranch(request.resource.data.branchId) && (

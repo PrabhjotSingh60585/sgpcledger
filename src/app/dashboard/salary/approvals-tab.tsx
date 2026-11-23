@@ -185,8 +185,26 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
         await updateSalaryStatus(salaryId, 'draft');
         toast({ title: 'Retracted to Drafts' });
       } else if (action === 'delete') {
-        await deleteSalary(salaryId);
-        toast({ title: 'Salary Record Deleted' });
+        const record = (salaries || []).find(s => s.id === salaryId);
+        if (!record) throw new Error('Salary record was not found.');
+        if (record.status === 'approved') {
+          if (!isBranch) throw new Error('Only the institution branch login can delete approved salary records.');
+          const token = await currentUser?.getIdToken(true);
+          if (!token) throw new Error('Sign in again to delete an approved salary.');
+          const response = await fetch('/api/salary/approved-records/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ salaryId }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Approved salary deletion failed.');
+          }
+          toast({ title: 'Approved Salary Deleted', description: 'The record was removed from this branch and an audit backup was saved.' });
+        } else {
+          await deleteSalary(salaryId);
+          toast({ title: 'Salary Record Deleted' });
+        }
       } else if (action === 'approve') {
         if (!isAdmin) throw new Error("Administrative clearance required to authorize salary.");
         const sal = (salaries || []).find(s => s.id === salaryId);
@@ -279,6 +297,20 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   };
   
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
+
+  // An approved record may only be deleted by its owning branch, never by a
+  // central reviewer or a user seeing a record through createdBy fallback.
+  const canDeleteApprovedSalary = (salary: Salary) => {
+    if (!isBranch || salary.isLocked) return false;
+    const identifiers = [
+      currentUser?.uid,
+      currentUser?.email,
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      currentUserProfile?.email,
+    ].filter(Boolean).map(value => String(value).trim().toLowerCase());
+    return identifiers.includes(String(salary.branchId || '').trim().toLowerCase());
+  };
 
   // CRITICAL: Ensure 'approve', 'reject', and 'hold' are strictly for 'admin' role. Branch is a submitter, not approver.
   const approvalActions = isAdmin 
@@ -482,7 +514,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
                             </div>
                         )}
                     </div>
-                    <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={() => {}} actions={['preview'] as any} showCreatedBy={false} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
+                    <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={isBranch ? ['preview', 'delete'] : ['preview']} canDelete={canDeleteApprovedSalary} showCreatedBy={false} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
                 </AccordionItem>
             </Accordion>
         </CardContent>
