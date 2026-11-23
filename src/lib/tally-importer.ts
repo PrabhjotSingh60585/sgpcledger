@@ -2436,6 +2436,8 @@ export async function commitTallyImportBatch({
     targetModules: targetModulesDisplay,
     openingBalanceSnapshots,
     dateAdoptions,
+    vouchers: (vouchersToPost.length ? vouchersToPost : vouchers).slice(0, 5000),
+    ledgers: ledgers.slice(0, 5000),
   };
   saveStoredTallyBatches([newBatch, ...getStoredTallyBatches()]);
   saveStoredTallyCompanyName(companyName);

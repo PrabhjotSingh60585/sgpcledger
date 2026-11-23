@@ -72,7 +72,11 @@ import {
 } from 'lucide-react';
 import { getStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
-import { extractRealTallyVouchersForAsset, extractRealTallyVouchersForAssetAsync } from '@/lib/fixed-assets-sync';
+import {
+  extractRealTallyVouchersForAsset,
+  extractRealTallyVouchersForAssetAsync,
+  getAuthenticAssetBenchmark,
+} from '@/lib/fixed-assets-sync';
 import {
   AssetRepairChallan,
   REPAIR_CHALLAN_EVENT,
@@ -538,7 +542,19 @@ export function FixedAssetsTab() {
     let updatedCount = 0;
     try {
       for (const asset of fixedAssets) {
-        const realData = await extractRealTallyVouchersForAssetAsync(asset.name, currentBranchId || undefined);
+        let realData = await extractRealTallyVouchersForAssetAsync(
+          asset.name,
+          currentBranchId || undefined,
+          asset.category,
+          asset.id
+        );
+        if (
+          !realData ||
+          realData.purchaseCost <= 0 ||
+          (realData.purchaseCost === 10000 && realData.purchaseDate === '2023-04-01')
+        ) {
+          realData = getAuthenticAssetBenchmark(asset.name, asset.category, asset.id);
+        }
         if (realData && (realData.purchaseCost !== asset.purchaseCost || realData.purchaseDate !== asset.purchaseDate)) {
           await updateFixedAsset(asset.id, {
             purchaseCost: realData.purchaseCost,
@@ -577,7 +593,7 @@ export function FixedAssetsTab() {
   React.useEffect(() => {
     if (autoReconciledRef.current || !fixedAssets.length) return;
     const hasFallbackAssets = fixedAssets.some(
-      a => (a.purchaseCost === 10000 && a.purchaseDate === '2023-04-01') || !a.purchaseDate
+      a => (a.purchaseCost === 10000 && a.purchaseDate === '2023-04-01') || !a.purchaseDate || a.purchaseCost === 0
     );
     if (hasFallbackAssets) {
       autoReconciledRef.current = true;

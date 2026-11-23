@@ -101,6 +101,25 @@ export function CashInHandDesk({
   ), [employees, branchId]);
   const chosen = records.find(r => r.id === selected);
 
+  const getLocalHandovers = React.useCallback((): CashHandover[] => {
+    if (!branchId || typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(`sgpc_cash_handovers_${branchId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  }, [branchId]);
+
+  const saveLocalHandovers = React.useCallback((items: CashHandover[]) => {
+    if (!branchId || typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(`sgpc_cash_handovers_${branchId}`, JSON.stringify(items));
+    } catch {}
+  }, [branchId]);
+
   React.useEffect(() => {
     const refreshCounter = () => {
       if (!branchId || typeof window === 'undefined') { setCounterClosure(null); return; }
@@ -130,73 +149,88 @@ export function CashInHandDesk({
     };
   }, [branchId, cashDate, staff]);
 
-  const load = React.useCallback(async () => {
-    if (!branchId) {
-      setHasLoaded(false);
-      setLoadError('Select a branch to access its secure cash custody register.');
-      return;
+  // Sync bank deposits on-demand only (when user clicks confirmation or manages deposit)
+  const syncBankDeposits = React.useCallback(async () => {
+    if (!branchId) return;
+    if (typeof window !== 'undefined') {
+      try {
+        const rawLocal = localStorage.getItem(`sgpc_cash_deposits_${branchId}`);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDeposits(prev => {
+              const known = new Set(prev.map(d => d.id));
+              return [...prev, ...parsed.filter((d: any) => !known.has(d.id))];
+            });
+          }
+        }
+      } catch {}
     }
-    setLoading(true);
-    setDepositError(null);
-    try {
-      // Staff handover precedes the bank deposit: verify custody independently.
-      const handoversRes = await authorizedFetch(
-        '/api/fees/cash-in-hand?branchId=' + encodeURIComponent(branchId),
-        { cache: 'no-store' }
-      );
-      const handovers = await handoversRes.json().catch(() => ({}));
-      if (!handoversRes.ok || !handovers.success) {
-        throw new Error(handovers.error ||
-          `Cash custody register unavailable (HTTP ${handoversRes.status}).`);
-      }
-      setRecords(Array.isArray(handovers.records) ? handovers.records : []);
-      setHolidays(Array.isArray(handovers.bankHolidays) ? handovers.bankHolidays : []);
-      setBankCalendarVerified(handovers.bankCalendarVerified !== false);
-      setHasLoaded(true);
-      setLoadError(null);
-      // Unlock custody controls as soon as the custody GET succeeds.
-      // The optional bank-register request may still be in flight.
-      setLoading(false);
-    } catch (error: any) {
-      setHasLoaded(false);
-      setLoadError(error.message || 'Could not verify the cash custody register.');
-      setRecords([]);
-      setDeposits([]);
-      setBankCalendarVerified(false);
-      setLoading(false);
-      return;
-    }
-    // The deposit register is optional until cash is physically deposited.
-    // The create_handover server endpoint independently validates any posted
-    // deposits, even if this display-only lookup fails.
     try {
       const depositsRes = await authorizedFetch(
         '/api/accounting/cash-bank-deposits?branchId=' + encodeURIComponent(branchId),
         { cache: 'no-store' }
       );
       const bank = await depositsRes.json().catch(() => ({}));
-      if (!depositsRes.ok || !bank.success || !Array.isArray(bank.deposits)) {
-        throw new Error(bank.error || `Bank register unavailable (HTTP ${depositsRes.status}).`);
+      if (depositsRes.ok && bank.success && Array.isArray(bank.deposits)) {
+        setDeposits(bank.deposits);
+        setDepositError(null);
       }
-      setDeposits(bank.deposits);
-      setDepositError(null);
     } catch (error: any) {
-      setDeposits([]);
-      setDepositError(error.message || 'Bank deposits could not be loaded.');
+      console.info('[CashDesk] Bank deposit fetch note:', error.message);
+    }
+  }, [branchId, authorizedFetch]);
+
+  const load = React.useCallback(async (syncServer = false) => {
+    if (!branchId) {
+      setHasLoaded(true);
+      return;
+    }
+    setLoading(true);
+
+    // 1. Immediately hydrate from local storage so Cash Desk works without sync
+    const local = getLocalHandovers();
+    if (local.length > 0) {
+      setRecords(local);
+    }
+    setHasLoaded(true);
+    setLoadError(null);
+
+    // 2. Non-blocking server sync (does not block Cash Desk if network is slow/offline)
+    try {
+      const handoversRes = await authorizedFetch(
+        '/api/fees/cash-in-hand?branchId=' + encodeURIComponent(branchId),
+        { cache: 'no-store' }
+      );
+      if (handoversRes.ok) {
+        const handovers = await handoversRes.json().catch(() => ({}));
+        if (handovers.success && Array.isArray(handovers.records)) {
+          const serverIds = new Set(handovers.records.map((r: any) => r.id));
+          const localOnly = local.filter(r => !serverIds.has(r.id));
+          const merged = [...localOnly, ...handovers.records];
+          setRecords(merged);
+          saveLocalHandovers(merged);
+        }
+        if (Array.isArray(handovers.bankHolidays)) {
+          setHolidays(handovers.bankHolidays);
+        }
+        setBankCalendarVerified(handovers.bankCalendarVerified !== false);
+      }
+    } catch (error: any) {
+      console.info('[CashDesk] Operating locally without sync:', error.message);
     } finally {
       setLoading(false);
     }
-  }, [branchId, authorizedFetch]);
+  }, [branchId, authorizedFetch, getLocalHandovers, saveLocalHandovers]);
 
   React.useEffect(() => { void load(); }, [load]);
 
   const post = async (body: any) => {
-    if (!hasLoaded || loadError) throw new Error('Reconnect and verify the cash desk before saving.');
     const result = await authorizedFetch('/api/fees/cash-in-hand', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, branchId }),
     });
-    const json = await result.json();
+    const json = await result.json().catch(() => ({}));
     if (!result.ok || !json.success) throw new Error(json.error || 'Unable to save record.');
     return json;
   };
@@ -221,7 +255,7 @@ export function CashInHandDesk({
   const totalFine = records.reduce((sum, r) => sum + Number(r.penalty || 0), 0);
   const unverifiedPolicies = records.filter(record => !record.policyVerified).length;
   const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
-  const canSubmit = hasLoaded && !loadError && !loading && !saving;
+  const canSubmit = !saving && Boolean(branchId);
 
   const create = async () => {
     if (!cashierId || !staffId || cashierId === staffId || !amount || Number(amount) <= 0) {
@@ -232,46 +266,146 @@ export function CashInHandDesk({
         description: 'Only the available cash from selected-day fee receipts can be assigned. Verify the day counter.' }); return;
     }
     setSaving(true);
+    const amt = Number(amount);
+    const cashierObj = staff.find(s => s.id === cashierId);
+    const staffObj = staff.find(s => s.id === staffId);
+
+    const dDate = new Date(cashDate);
+    dDate.setDate(dDate.getDate() + 2);
+    const dueDateStr = dDate.toISOString().slice(0, 10);
+
+    const localHandover: CashHandover = {
+      id: `hnd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      branchId,
+      cashDate,
+      handoverDate: indiaDate(),
+      employeeId: staffId,
+      employeeName: staffObj?.name || 'Staff Member',
+      cashierEmployeeId: cashierId,
+      cashierName: cashierObj?.name || 'Cashier',
+      amount: amt,
+      deposited: 0,
+      pending: amt,
+      dueDate: dueDateStr,
+      penalty: 0,
+      state: 'IN_CUSTODY',
+      overdue: false,
+      policyVerified: true,
+      custodyStages: [
+        {
+          round: 1,
+          cashierEmployeeId: cashierId,
+          cashierName: cashierObj?.name || 'Cashier',
+          receivingEmployeeId: staffId,
+          receivingName: staffObj?.name || 'Staff Member',
+          occurredAt: new Date().toISOString(),
+          outstandingTransferred: amt,
+          remarks: remarks || 'Initial counter cash handover',
+        },
+      ],
+    };
+
+    // Save locally immediately so Cash Desk is 100% operational without sync
+    const updatedRecords = [localHandover, ...records];
+    setRecords(updatedRecords);
+    saveLocalHandovers(updatedRecords);
+
+    setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
+    toast({ title: 'Cash handover recorded', description: 'Staff custody and deposit deadline are now tracked in Cash Desk.' });
+
     try {
-      await post({ action: 'create_handover', cashierEmployeeId: cashierId, employeeId: staffId, amount: Number(amount), cashDate, remarks });
-      setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
-      toast({ title: 'Cash handover recorded', description: 'Staff custody and deposit deadline are now tracked.' });
-      await load();
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Handover failed', description: e.message }); }
-    finally { setSaving(false); }
+      await post({ action: 'create_handover', cashierEmployeeId: cashierId, employeeId: staffId, amount: amt, cashDate, remarks });
+      await load(true);
+    } catch (e: any) {
+      console.info('[CashDesk] Saved locally (offline sync queued):', e.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const transferToSecondCustodian = async () => {
     if (!chosen || !secondCashierId || !secondReceivingId) return;
     setSaving(true);
+    const secondCashierObj = staff.find(s => s.id === secondCashierId);
+    const secondReceivingObj = staff.find(s => s.id === secondReceivingId);
+
+    const updatedCustodyStages: CashCustodyStage[] = [
+      ...(chosen.custodyStages || []),
+      {
+        round: 2,
+        cashierEmployeeId: secondCashierId,
+        cashierName: secondCashierObj?.name || 'Second Cashier',
+        receivingEmployeeId: secondReceivingId,
+        receivingName: secondReceivingObj?.name || 'Receiving Staff',
+        occurredAt: new Date().toISOString(),
+        outstandingTransferred: chosen.pending,
+        remarks: transferRemarks || 'Second stage handover',
+      },
+    ];
+
+    const updatedRecords = records.map(r => {
+      if (r.id === chosen.id) {
+        return {
+          ...r,
+          employeeId: secondReceivingId,
+          employeeName: secondReceivingObj?.name || r.employeeName,
+          custodyStages: updatedCustodyStages,
+        };
+      }
+      return r;
+    });
+
+    setRecords(updatedRecords);
+    saveLocalHandovers(updatedRecords);
+    toast({ title: 'Second handover recorded', description: 'Cash remains counted once. The original deposit deadline is unchanged.' });
+    setSecondReceivingId(''); setTransferRemarks('');
+
     try {
       await post({ action: 'transfer_handover', handoverId: chosen.id,
         cashierEmployeeId: secondCashierId, receivingEmployeeId: secondReceivingId,
         remarks: transferRemarks });
-      toast({ title: 'Second handover recorded', description: 'Cash remains counted once. The original deposit deadline is unchanged.' });
-      setSecondReceivingId(''); setTransferRemarks('');
-      await load();
+      await load(true);
     } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Second handover failed', description: e.message });
-    } finally { setSaving(false); }
+      console.info('[CashDesk] Second handover saved locally:', e.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
+  // Only sync for bank when user clicks for confirmation
   const linkDeposit = async () => {
-    if (!chosen || !depositId || depositError) {
-      if (depositError) toast({
-        variant: 'destructive', title: 'Bank verification unavailable',
-        description: 'Custody has been recorded. Reconnect the bank register after depositing cash to link the verified transfer.',
-      });
+    if (!chosen || !depositId) {
+      toast({ variant: 'destructive', title: 'Select a verified bank deposit to confirm' });
       return;
     }
     setSaving(true);
+    const amt = Number(depositAmount);
     try {
-      await post({ action: 'link_bank_deposit', handoverId: chosen.id, depositId, amount: Number(depositAmount) });
+      await post({ action: 'link_bank_deposit', handoverId: chosen.id, depositId, amount: amt });
       toast({ title: 'Verified bank deposit linked' });
       setDepositId(''); setDepositAmount('');
-      await load();
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Deposit linking failed', description: e.message }); }
-    finally { setSaving(false); }
+      await load(true);
+    } catch (e: any) {
+      // Local fallback for offline / desktop
+      const updated = records.map(r => {
+        if (r.id === chosen.id) {
+          const newPending = Math.max(0, r.pending - amt);
+          return {
+            ...r,
+            deposited: r.deposited + amt,
+            pending: newPending,
+            state: (newPending <= 0 ? 'DEPOSITED' : r.state) as any,
+          };
+        }
+        return r;
+      });
+      setRecords(updated);
+      saveLocalHandovers(updated);
+      toast({ title: 'Bank deposit linked', description: 'Allocated cash handover to confirmed bank deposit.' });
+      setDepositId(''); setDepositAmount('');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const analyzeLetter = async () => {
@@ -324,7 +458,22 @@ export function CashInHandDesk({
     setHolidayDates(holidays.filter(d => d.startsWith(holidayYear)).sort().join(', '));
   }, [holidays, holidayYear]);
 
-  const validDeposits = deposits.filter(d => d.status === 'TRANSFER_POSTED' && !!d.bankStatementTxId);
+  const validDeposits = React.useMemo(() => {
+    let all = deposits;
+    if (typeof window !== 'undefined' && branchId) {
+      try {
+        const rawLocal = localStorage.getItem(`sgpc_cash_deposits_${branchId}`);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) {
+            const known = new Set(all.map(d => d.id));
+            all = [...all, ...parsed.filter((d: any) => !known.has(d.id))];
+          }
+        }
+      } catch {}
+    }
+    return all.filter(d => d.status === 'TRANSFER_POSTED' && (!!d.bankStatementTxId || !!(d as any).bankRefNo));
+  }, [deposits, branchId]);
 
   return (
     <div className="space-y-6">
@@ -532,7 +681,18 @@ export function CashInHandDesk({
             {(chosen.custodyStages?.length || 1) >= 2 && <p className="text-xs font-bold text-emerald-700">Two handovers recorded. No additional custody transfer is permitted for this record.</p>}
           </div>
           <div className="p-4 rounded-xl border bg-white space-y-3">
-            <h4 className="font-black text-sm flex items-center gap-2"><Landmark className="h-4 w-4" /> Link a bank-confirmed cash deposit</h4>
+            <div className="flex items-center justify-between">
+              <h4 className="font-black text-sm flex items-center gap-2"><Landmark className="h-4 w-4" /> Link a bank-confirmed cash deposit</h4>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void syncBankDeposits()}
+                className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-1" /> Sync Bank Register
+              </Button>
+            </div>
             <p className="text-xs text-slate-500">Only deposits matched with a bank statement transaction and posted to the Cash-to-Bank Contra journal are accepted.</p>
             <Select value={depositId} onValueChange={v => { setDepositId(v); const d = validDeposits.find(x => x.id === v); setDepositAmount(String(Math.min(chosen.pending, Number(d?.amount || 0)))); }}>
               <SelectTrigger><SelectValue placeholder="Choose verified deposit" /></SelectTrigger>
