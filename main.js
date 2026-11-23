@@ -914,15 +914,13 @@ const OTA_CLOUD = {
   githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
   // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
   fallbackPatchUrls: [
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/assets/sgpc-ledger-ota-update.zip',
+    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
     'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
     'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
     'http://127.0.0.1:34567/api/ota/download',
     'http://localhost:3000/api/ota/download',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
-    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip',
   ],
 };
 

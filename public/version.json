@@ -18,9 +18,9 @@
     "Universal report printing with clean pagination & hidden tools"
   ],
   "type": "delta_patch",
-  "filesManifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json",
-  "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip",
-  "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
+  "filesManifestUrl": "https://www.sgpcledger.org/files-manifest.json",
+  "patchUrl": "https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip",
+  "manifestUrl": "https://www.sgpcledger.org/version.json",
   "sha512": "sKU7DUE1gYgyC+7BHlTAEKMBR1WbUGm3ybPeYAeLVsNM7rxfw5pmppiZu3xBGMFzuEBydGAN4BSbJhaEbtbiaQ==",
   "sizeBytes": 82923086
 }

@@ -129,6 +129,28 @@ console.log(' - NEXT_TELEMETRY_DISABLED:', env.NEXT_TELEMETRY_DISABLED);
 console.log(' - NODE_OPTIONS:', env.NODE_OPTIONS);
 
 // -------------------------------------------------------------
+// STEP 2.5: Mirror OTA patch archive and manifest to public/ for CDN delivery
+// -------------------------------------------------------------
+try {
+  const otaSrc = path.resolve(process.cwd(), 'assets', 'sgpc-ledger-ota-update.zip');
+  const otaDestDir = path.resolve(process.cwd(), 'public', 'assets');
+  if (fs.existsSync(otaSrc)) {
+    if (!fs.existsSync(otaDestDir)) fs.mkdirSync(otaDestDir, { recursive: true });
+    const otaDest = path.join(otaDestDir, 'sgpc-ledger-ota-update.zip');
+    fs.copyFileSync(otaSrc, otaDest);
+    console.log(`[Vercel Build] ✓ Mirrored OTA patch (${(fs.statSync(otaDest).size / (1024 * 1024)).toFixed(2)} MB) to public/assets/`);
+  }
+  const manifestSrc = path.resolve(process.cwd(), 'files-manifest.json');
+  const manifestDest = path.resolve(process.cwd(), 'public', 'files-manifest.json');
+  if (fs.existsSync(manifestSrc)) {
+    fs.copyFileSync(manifestSrc, manifestDest);
+    console.log('[Vercel Build] ✓ Mirrored files-manifest.json to public/');
+  }
+} catch (err) {
+  console.warn('[Vercel Build] ⚠️ Warning while mirroring OTA assets:', err.message);
+}
+
+// -------------------------------------------------------------
 // STEP 3: Execute Next.js Optimized Build
 // -------------------------------------------------------------
 const startTime = Date.now();
