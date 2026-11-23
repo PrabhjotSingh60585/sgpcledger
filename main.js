@@ -2346,6 +2346,13 @@ ipcMain.handle('biometric:test-tcp', async (event, { ip, port, timeoutMs } = {})
   return { success: false, error: 'Desktop biometric manager not loaded' };
 });
 
+ipcMain.handle('biometric:pull-tcp', async (event, { ip, port, timeoutMs, branchId } = {}) => {
+  if (biometricDirectManager && biometricDirectManager.pullPunchesOverTcp) {
+    return biometricDirectManager.pullPunchesOverTcp(ip, port, timeoutMs, branchId);
+  }
+  return { success: false, count: 0, error: 'Desktop biometric manager not loaded' };
+});
+
 ipcMain.handle('biometric:queue-status', async () => {
   if (biometricDirectManager) {
     return biometricDirectManager.getQueueStatus();

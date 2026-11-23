@@ -265,187 +265,187 @@ export function UnifiedBiometricSetupHub({
             currentBranchId={activeBranchId}
             attendanceMonth={attendanceMonth}
             attendanceYear={attendanceYear}
-            onPunchesPulled={() => {
-              if (onPunchesPulled) onPunchesPulled([], []);
-            }}
+            onAttendancePeriodChange={onAttendancePeriodChange}
+            onPunchesPulled={onPunchesPulled}
           />
         ) : (
-          <WebOnlineBiometricHub
-            currentBranchId={activeBranchId}
-            attendanceMonth={attendanceMonth}
-            attendanceYear={attendanceYear}
-            onPunchesPulled={() => {
-              if (onPunchesPulled) onPunchesPulled([], []);
-            }}
-          />
+          <>
+            <WebOnlineBiometricHub
+              currentBranchId={activeBranchId}
+              attendanceMonth={attendanceMonth}
+              attendanceYear={attendanceYear}
+              onPunchesPulled={() => {
+                if (onPunchesPulled) onPunchesPulled([], []);
+              }}
+            />
+
+            {/* ─── WEB ONLY: MANUAL FILE / USB PEN-DRIVE IMPORT ────── */}
+            <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden mt-6">
+              <CardHeader className="bg-slate-50/70 border-b border-slate-200 p-6 flex flex-row items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="p-2.5 rounded-2xl bg-emerald-100 text-emerald-800">
+                    <HardDrive className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-base text-slate-900 font-black">
+                      Manual Offline File Import (USB Pen Drive / Excel / PDF / .DAT)
+                    </CardTitle>
+                    <CardDescription className="text-xs text-slate-500">
+                      Optional manual backup: Import an exported biometric muster file (.xlsx, .csv, ZKTeco attlog.dat, RealTime .txt/.log, or PDF report).
+                    </CardDescription>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowManualUpload(!showManualUpload)}
+                  className="text-xs font-bold rounded-xl gap-1.5"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {showManualUpload ? 'Hide File Importer' : 'Open File Importer'}
+                </Button>
+              </CardHeader>
+              {showManualUpload && (
+                <CardContent className="p-6 space-y-4">
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50/60 rounded-3xl p-10 text-center cursor-pointer transition-all space-y-3"
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".dat,.txt,.log,.tsv,.csv,.xlsx,.xls,.pdf"
+                      onChange={handleUsbFileChange}
+                      className="hidden"
+                    />
+                    <div className="h-14 w-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                      <Upload className="h-7 w-7" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-black text-slate-900">
+                        {usbFile ? usbFile.name : 'Click to select or drag & drop attendance report / biometric log file'}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Supports PDF reports <code className="text-emerald-700 font-mono font-bold">.pdf</code>, ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Punches are normalized and saved directly to the shared Attendance Matrix for period {attendanceMonth}/{attendanceYear}.
+                      </p>
+                    </div>
+                  </div>
+
+                  {availableUsbPeriods.length > 0 && (
+                    <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                      <div>
+                        <p className="text-sm font-bold text-amber-950">File contains punches for other months:</p>
+                        <p className="mt-1 text-xs text-amber-800">
+                          Choose one of the discovered months to switch the Attendance Matrix and import:
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {availableUsbPeriods.map((period) => (
+                          <Button
+                            key={`${period.year}-${period.month}`}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!usbFile || isParsingUsb}
+                            onClick={() => {
+                              if (!usbFile) return;
+                              onAttendancePeriodChange(period.month, period.year);
+                              void importUsbFile(usbFile, period.month, period.year);
+                            }}
+                            className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100 text-xs"
+                          >
+                            Import {new Date(period.year, period.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {usbSummary && (
+                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="text-xs font-bold text-emerald-800">{usbSummary}</span>
+                    </div>
+                  )}
+                </CardContent>
+              )}
+            </Card>
+
+            {/* ─── USB / SPREADSHEET STAFF MATCHING DIALOG ───────── */}
+            <Dialog open={usbMatchDialogOpen} onOpenChange={setUsbMatchDialogOpen}>
+              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Match Biometric Terminal IDs to Staff</DialogTitle>
+                  <DialogDescription>
+                    Review staff matches for each device ID found in the file. Confirming links each employee&apos;s Biometric ID and synchronizes punches directly to the Attendance Matrix.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-3 py-2">
+                  {usbMatches.map((match) => {
+                    return (
+                      <div
+                        key={match.biometricId}
+                        className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center bg-slate-50/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900">
+                            Terminal Biometric ID: <span className="font-mono text-indigo-700">{match.biometricId}</span>
+                          </p>
+                          <p className="truncate text-xs text-slate-600">Name in file: {match.staffName || 'N/A'}</p>
+                          <p className="text-[11px] text-slate-500 font-semibold">{match.punchDays} punches</p>
+                        </div>
+                        <Select
+                          value={match.employeeId || UNASSIGNED_BIOMETRIC_ID}
+                          onValueChange={(employeeId) =>
+                            setUsbMatches((current) =>
+                              current.map((item) =>
+                                item.biometricId === match.biometricId
+                                  ? { ...item, employeeId: employeeId === UNASSIGNED_BIOMETRIC_ID ? '' : employeeId }
+                                  : item
+                              )
+                            )
+                          }
+                        >
+                          <SelectTrigger className="text-xs bg-white">
+                            <SelectValue placeholder="Select staff member" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={UNASSIGNED_BIOMETRIC_ID}>Select staff member</SelectItem>
+                            <SelectItem value={SKIP_BIOMETRIC_ID}>Skip this device ID</SelectItem>
+                            {employees.map((emp) => (
+                              <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                                {emp.name} {emp.biometricId ? `• Bio ID: ${emp.biometricId}` : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <DialogFooter className="gap-2 sm:gap-0">
+                  <Button variant="outline" onClick={() => setUsbMatchDialogOpen(false)} disabled={isSavingUsb}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={handleSaveUsbMappings}
+                    disabled={isSavingUsb || usbMatches.length === 0}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
+                  >
+                    {isSavingUsb ? 'Saving & Calculating Attendance...' : 'Confirm Matches & Sync Attendance'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </>
         )
       )}
-
-      {/* ─── OPTIONAL MANUAL FILE / USB PEN-DRIVE IMPORT ─────────── */}
-      <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden mt-6">
-        <CardHeader className="bg-slate-50/70 border-b border-slate-200 p-6 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="p-2.5 rounded-2xl bg-emerald-100 text-emerald-800">
-              <HardDrive className="h-5 w-5" />
-            </span>
-            <div>
-              <CardTitle className="text-base text-slate-900 font-black">
-                Manual Offline File Import (USB Pen Drive / Excel / PDF / .DAT)
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Optional manual backup: Import an exported biometric muster file (.xlsx, .csv, ZKTeco attlog.dat, RealTime .txt/.log, or PDF report).
-              </CardDescription>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowManualUpload(!showManualUpload)}
-            className="text-xs font-bold rounded-xl gap-1.5"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            {showManualUpload ? 'Hide File Importer' : 'Open File Importer'}
-          </Button>
-        </CardHeader>
-        {showManualUpload && (
-          <CardContent className="p-6 space-y-4">
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50/60 rounded-3xl p-10 text-center cursor-pointer transition-all space-y-3"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".dat,.txt,.log,.tsv,.csv,.xlsx,.xls,.pdf"
-                onChange={handleUsbFileChange}
-                className="hidden"
-              />
-              <div className="h-14 w-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                <Upload className="h-7 w-7" />
-              </div>
-              <div>
-                <p className="text-sm font-black text-slate-900">
-                  {usbFile ? usbFile.name : 'Click to select or drag & drop attendance report / biometric log file'}
-                </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Supports PDF reports <code className="text-emerald-700 font-mono font-bold">.pdf</code>, ZKTeco <code className="text-emerald-700 font-mono font-bold">attlog.dat</code>, Realtime <code className="text-emerald-700 font-mono font-bold">.txt/.log</code>, Excel <code className="text-emerald-700 font-mono font-bold">.xlsx</code>, CSV, or TSV
-                </p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Punches are normalized and saved directly to the shared Attendance Matrix for period {attendanceMonth}/{attendanceYear}.
-                </p>
-              </div>
-            </div>
-
-            {availableUsbPeriods.length > 0 && (
-              <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <div>
-                  <p className="text-sm font-bold text-amber-950">File contains punches for other months:</p>
-                  <p className="mt-1 text-xs text-amber-800">
-                    Choose one of the discovered months to switch the Attendance Matrix and import:
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {availableUsbPeriods.map((period) => (
-                    <Button
-                      key={`${period.year}-${period.month}`}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={!usbFile || isParsingUsb}
-                      onClick={() => {
-                        if (!usbFile) return;
-                        onAttendancePeriodChange(period.month, period.year);
-                        void importUsbFile(usbFile, period.month, period.year);
-                      }}
-                      className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100 text-xs"
-                    >
-                      Import {new Date(period.year, period.month - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {usbSummary && (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span className="text-xs font-bold text-emerald-800">{usbSummary}</span>
-              </div>
-            )}
-          </CardContent>
-        )}
-      </Card>
-
-      {/* ─── USB / SPREADSHEET STAFF MATCHING DIALOG ─────────────── */}
-      <Dialog open={usbMatchDialogOpen} onOpenChange={setUsbMatchDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Match Biometric Terminal IDs to Staff</DialogTitle>
-            <DialogDescription>
-              Review staff matches for each device ID found in the file. Confirming links each employee&apos;s Biometric ID and synchronizes punches directly to the Attendance Matrix.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2">
-            {usbMatches.map((match) => {
-              const selectedEmployee = employees.find((e) => e.id === match.employeeId);
-              return (
-                <div
-                  key={match.biometricId}
-                  className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center bg-slate-50/50"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900">
-                      Terminal Biometric ID: <span className="font-mono text-indigo-700">{match.biometricId}</span>
-                    </p>
-                    <p className="truncate text-xs text-slate-600">Name in file: {match.staffName || 'N/A'}</p>
-                    <p className="text-[11px] text-slate-500 font-semibold">{match.punchDays} punches</p>
-                  </div>
-                  <Select
-                    value={match.employeeId || UNASSIGNED_BIOMETRIC_ID}
-                    onValueChange={(employeeId) =>
-                      setUsbMatches((current) =>
-                        current.map((item) =>
-                          item.biometricId === match.biometricId
-                            ? { ...item, employeeId: employeeId === UNASSIGNED_BIOMETRIC_ID ? '' : employeeId }
-                            : item
-                        )
-                      )
-                    }
-                  >
-                    <SelectTrigger className="text-xs bg-white">
-                      <SelectValue placeholder="Select staff member" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={UNASSIGNED_BIOMETRIC_ID}>Select staff member</SelectItem>
-                      <SelectItem value={SKIP_BIOMETRIC_ID}>Skip this device ID</SelectItem>
-                      {employees.map((emp) => (
-                        <SelectItem key={emp.id} value={emp.id} className="text-xs">
-                          {emp.name} {emp.biometricId ? `• Bio ID: ${emp.biometricId}` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              );
-            })}
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setUsbMatchDialogOpen(false)} disabled={isSavingUsb}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSaveUsbMappings}
-              disabled={isSavingUsb || usbMatches.length === 0}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
-            >
-              {isSavingUsb ? 'Saving & Calculating Attendance...' : 'Confirm Matches & Sync Attendance'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

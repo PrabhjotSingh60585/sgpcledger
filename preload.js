@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Privileged Biometric Hardware & Offline Queue APIs
   testBiometricTcp: (ip, port, timeoutMs) =>
     ipcRenderer.invoke('biometric:test-tcp', { ip, port, timeoutMs }),
+  pullBiometricTcp: (ip, port, timeoutMs, branchId) =>
+    ipcRenderer.invoke('biometric:pull-tcp', { ip, port, timeoutMs, branchId }),
   getBiometricQueueStatus: () => ipcRenderer.invoke('biometric:queue-status'),
   flushBiometricQueue: (cloudUrl, apiKey, branchId) =>
     ipcRenderer.invoke('biometric:flush-queue', { cloudUrl, apiKey, branchId }),
