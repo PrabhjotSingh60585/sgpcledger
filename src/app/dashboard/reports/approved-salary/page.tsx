@@ -5,9 +5,10 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet, Maximize2, Pencil, Save, Check, Lock, Calendar } from 'lucide-react';
+import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet, Maximize2, Pencil, Save, Check, Lock, Calendar, Trash2 } from 'lucide-react';
 import { uploadApprovedSalaryToDriveAction, exportApprovedSalaryToGoogleSheetsAction } from '@/app/actions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -84,6 +85,37 @@ function ApprovedSalaryReportContent() {
     const [groupFilter, setGroupFilter] = React.useState('all');
     
     const isAdmin = currentUserRole === 'admin';
+    const isBranch = currentUserRole === 'branch';
+    const [deletingSalaryId, setDeletingSalaryId] = React.useState<string | null>(null);
+
+    const canDeleteApprovedSalary = (salary: Salary) => {
+        if (!isBranch || salary.isLocked) return false;
+        const branches = [
+            currentUser?.uid, currentUser?.email, currentUserProfile?.branchId,
+            currentUserProfile?.branchCode, currentUserProfile?.email,
+        ].filter(Boolean).map(value => String(value).trim().toLowerCase());
+        return branches.includes(String(salary.branchId || '').trim().toLowerCase());
+    };
+
+    const handleDeleteApprovedSalary = async (salaryId: string) => {
+        setDeletingSalaryId(salaryId);
+        try {
+            const token = await currentUser?.getIdToken(true);
+            if (!token) throw new Error('Sign in again to delete an approved salary.');
+            const response = await fetch('/api/salary/approved-records/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ salaryId }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success) throw new Error(result.error || 'Could not delete approved salary.');
+            toast({ title: 'Approved Salary Deleted', description: 'Record deleted from the branch; audit backup preserved.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Deletion Blocked', description: error instanceof Error ? error.message : 'Please retry.' });
+        } finally {
+            setDeletingSalaryId(null);
+        }
+    };
 
     const selectedUserSettings = isAdmin && selectedUserIdForAdmin 
         ? allUsers.find(u => u.uid === selectedUserIdForAdmin)?.salaryPdfSettings
@@ -351,7 +383,7 @@ function ApprovedSalaryReportContent() {
                 </div>
                 <div className="flex gap-2 flex-wrap items-center">
                     <Badge variant="outline" className="h-10 rounded-xl px-3.5 bg-emerald-50 text-emerald-800 border-emerald-300 font-black text-xs uppercase flex items-center gap-1.5 shadow-xs">
-                        <Lock className="h-3.5 w-3.5 text-emerald-600" /> Read-Only Sanctioned Records
+                        <Lock className="h-3.5 w-3.5 text-emerald-600" /> {isBranch ? 'Sanctioned Records • Audited Corrections' : 'Read-Only Sanctioned Records'}
                     </Badge>
                     <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleSaveToDrive} disabled={isSavingToDrive || filteredSalaries.length === 0}>
                         {isSavingToDrive ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <HardDrive className="mr-2 h-4 w-4" />}
@@ -440,6 +472,7 @@ function ApprovedSalaryReportContent() {
                                     <TableHead className="font-black text-[10px] uppercase text-slate-900">A/C Number</TableHead>
                                     <TableHead className="font-black text-[10px] uppercase text-slate-900">IFSC Code</TableHead>
                                     <TableHead className='text-right font-black text-[10px] uppercase pr-6 text-slate-900'>Disbursement</TableHead>
+                                    {isBranch && <TableHead className="no-print text-right font-black text-[10px] uppercase pr-6 text-slate-900">Actions</TableHead>}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -462,11 +495,34 @@ function ApprovedSalaryReportContent() {
                                                 <TableCell className='text-right font-black text-primary text-base pr-6 print:text-black tabular-nums'>
                                                     {currencyFormatter.format(Math.round(s.netSalary || 0))}
                                                 </TableCell>
+                                                {isBranch && <TableCell className="no-print text-right pr-6">
+                                                    {canDeleteApprovedSalary(s) ? (
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild>
+                                                                <Button variant="outline" size="sm" disabled={deletingSalaryId !== null} className="h-8 rounded-lg border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-[10px]">
+                                                                    {deletingSalaryId === s.id ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1 h-3.5 w-3.5" />} Delete
+                                                                </Button>
+                                                            </AlertDialogTrigger>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle>Delete Approved Salary?</AlertDialogTitle>
+                                                                    <AlertDialogDescription>
+                                                                        Delete the approved salary for {employee?.name || 'this staff member'} ({s.month}/{s.year})? Only records without posted payroll journals can be deleted. An audit backup will be retained.
+                                                                    </AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                    <AlertDialogAction className="bg-destructive text-white" onClick={() => handleDeleteApprovedSalary(s.id)}>Delete Record</AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    ) : <span className="text-[10px] text-muted-foreground">Protected</span>}
+                                                </TableCell>}
                                             </TableRow>
                                         )
                                     })
                                 ) : (
-                                    <TableRow><TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic font-medium">No approved records identified for this cycle.</TableCell></TableRow>
+                                    <TableRow><TableCell colSpan={isBranch ? 6 : 5} className="h-64 text-center text-muted-foreground italic font-medium">No approved records identified for this cycle.</TableCell></TableRow>
                                 )}
                             </TableBody>
                             {filteredSalaries.length > 0 && (
@@ -474,6 +530,7 @@ function ApprovedSalaryReportContent() {
                                     <TableRow className="font-bold text-base hover:bg-slate-100">
                                         <TableCell colSpan={4} className="text-right py-6 font-black uppercase text-[10px] tracking-widest text-slate-500">Portfolio Total</TableCell>
                                         <TableCell className="text-right font-black text-2xl text-primary pr-6">{currencyFormatter.format(grandTotal)}</TableCell>
+                                        {isBranch && <TableCell className="no-print" />}
                                     </TableRow>
                                 </TableFooter>
                             )}
