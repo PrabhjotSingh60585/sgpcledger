@@ -19,7 +19,7 @@
   ],
   "type": "delta_patch",
   "filesManifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json",
-  "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip",
+  "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip",
   "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
   "sha512": "sKU7DUE1gYgyC+7BHlTAEKMBR1WbUGm3ybPeYAeLVsNM7rxfw5pmppiZu3xBGMFzuEBydGAN4BSbJhaEbtbiaQ==",
   "sizeBytes": 82923086

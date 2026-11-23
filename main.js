@@ -914,9 +914,15 @@ const OTA_CLOUD = {
   githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
   // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
   fallbackPatchUrls: [
+    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/assets/sgpc-ledger-ota-update.zip',
     'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
+    'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
+    'http://127.0.0.1:34567/api/ota/download',
+    'http://localhost:3000/api/ota/download',
     'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
     'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
   ],
 };
 
@@ -1320,6 +1326,26 @@ function promptCloudOtaUpdate(info) {
  *     path (requires sha512 in the cloud manifest).
  */
 async function downloadAndApplyCloudOtaPatch(info) {
+  // ── 0. Check local disk for pre-downloaded or local repo patch ───────────
+  const localCandidates = [
+    path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip'),
+    path.join(process.resourcesPath || '', 'assets', 'sgpc-ledger-ota-update.zip'),
+    path.join(process.resourcesPath || '', '..', 'assets', 'sgpc-ledger-ota-update.zip'),
+    path.join(process.cwd(), 'assets', 'sgpc-ledger-ota-update.zip'),
+    path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip'),
+  ];
+  for (const localZip of localCandidates) {
+    if (fs.existsSync(localZip)) {
+      try {
+        console.log(`[SGPC OTA] Found local patch on disk: ${localZip}`);
+        await applyOtaPatchFromZip(localZip, info.sha512);
+        return;
+      } catch (e) {
+        console.warn(`[SGPC OTA] Local patch application failed from ${localZip}:`, e.message);
+      }
+    }
+  }
+
   // ── Preferred path: direct per-file download, no zip ──────────────────────
   let filesManifest = null;
   try {
