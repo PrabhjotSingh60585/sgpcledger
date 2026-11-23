@@ -70,12 +70,18 @@ export async function GET(request: Request) {
       const voucherType = String(entry.voucherType || entry.type || '').toLowerCase();
       if (!['payment', 'journal'].includes(voucherType)) continue;
       const debit = String(entry.debitAccount || '').trim();
+      const credit = String(entry.creditAccount || '').trim();
       const mappedHead = String(entry.erpBudgetHeadName || '').trim();
-      const isExpense = expenseNames.has(debit.toLowerCase()) ||
+      const debitExpense = expenseNames.has(debit.toLowerCase()) ||
         (mappedHead && expenseNames.has(mappedHead.toLowerCase()));
-      if (!isExpense) { excluded += 1; continue; }
-      const amount = Number(entry.amount);
-      if (!Number.isFinite(amount) || amount <= 0) { excluded += 1; continue; }
+      const creditExpense = expenseNames.has(credit.toLowerCase());
+      // A Day Book row with two expense accounts cannot be safely split
+      // into independent ledger lines: classify it in Tally's JV view first.
+      if (debitExpense === creditExpense) { excluded += 1; continue; }
+      const rawAmount = Number(entry.amount);
+      if (!Number.isFinite(rawAmount) || rawAmount <= 0) { excluded += 1; continue; }
+      // Credit to an expense account reduces actual expenditure.
+      const amount = debitExpense ? rawAmount : -rawAmount;
       const id = String(entry.id || '');
       if (!id || seen.has(id)) { excluded += 1; continue; }
       seen.add(id);
@@ -84,8 +90,8 @@ export async function GET(request: Request) {
         date: String(entry.date || ''),
         voucherNumber: String(entry.tallyVoucherNumber || entry.voucherNumber || entry.voucherNo || ''),
         voucherType: String(entry.voucherType || entry.type || ''),
-        tallyLedger: String(entry.tallyLedgerName || debit),
-        budgetHead: mappedHead || debit,
+        tallyLedger: String(entry.tallyLedgerName || (debitExpense ? debit : credit)),
+        budgetHead: mappedHead || (debitExpense ? debit : credit),
         narration: String(entry.particulars || ''),
         amount,
         paymentMode: String(entry.paymentMode || ''),
