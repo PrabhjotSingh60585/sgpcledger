@@ -5,7 +5,6 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { ExpensesTable } from '@/components/expenses/expenses-table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AddExpenseDialog } from '@/components/expenses/add-expense-dialog';
 import { useData } from '@/context/data-context';
 import type { UserProfile, Bill, Expense } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,8 +20,6 @@ import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
-import { AttachBillAndDocumentsDialog } from '@/components/expenses/attach-bill-and-documents-dialog';
 import { useFirestore } from '@/firebase/provider';
 import { generateSecurePdf } from '@/lib/secure-export';
 
@@ -33,7 +30,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function MyExpensesTab() {
-  const { expenses, currentUser, deleteExpense, currentUserRole, getEntityName } = useData();
+  const { expenses, currentUser, currentUserRole, getEntityName } = useData();
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
 
@@ -48,10 +45,6 @@ function MyExpensesTab() {
     return relevantExpenses.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [expenses, currentUser, isAdmin]);
 
-  const handleDelete = (expense: Expense) => {
-    deleteExpense(expense.id, expense.userId);
-    toast({ title: 'Expense Deleted', description: 'The expense has been successfully removed.' });
-  }
 
   return (
     <Card>
@@ -88,11 +81,6 @@ function MyExpensesTab() {
                     >
                       <Printer className="h-3.5 w-3.5 text-emerald-600" />
                       <span>Print</span>
-                    </Button>
-                    <AttachBillAndDocumentsDialog expense={expense} />
-                    <EditExpenseDialog expense={expense} />
-                    <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDelete(expense)}>
-                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -444,22 +432,18 @@ export default function ExpensesPage() {
             {isAdmin ? 'Users Expenses' : 'Bills & Expenses'}
             </h1>
             <p className='text-muted-foreground'>
-                {isAdmin ? 'Review all expenses booked by users.' : 'Record expenses, manage bills and track payments.'}
+                {isAdmin ? 'Review all expenses booked by users.' : 'Review imported expenses, bills and payment history.'}
             </p>
         </div>
       </div>
       
-      <Tabs defaultValue="book-expense" className="space-y-4">
+      <Tabs defaultValue="my-expenses" className="space-y-4">
         <TabsList>
-            <TabsTrigger value="book-expense">Book Expense</TabsTrigger>
             <TabsTrigger value="my-expenses">My Expenses</TabsTrigger>
             <TabsTrigger value="by-party">Expenses by Party</TabsTrigger>
             <TabsTrigger value="bill-status">Bill Status</TabsTrigger>
             <TabsTrigger value="pending-payments">Pending Payments</TabsTrigger>
         </TabsList>
-        <TabsContent value="book-expense">
-            <AddExpenseDialog />
-        </TabsContent>
         <TabsContent value="my-expenses">
             <MyExpensesTab />
         </TabsContent>
