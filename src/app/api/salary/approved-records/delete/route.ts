@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
     return jsonError('Complete two-factor verification before deleting approved payroll.', 403);
   }
-  const role = String(principal.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const role = String(principal.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const isDesignatedBranch = principal.authEmail === 'babaajapalsingh@gmail.com';
   if (!principal.isBranch || principal.isSuperAdmin || principal.isAdmin ||
       (!BRANCH_LOGIN_ROLES.has(role) && !isDesignatedBranch)) {
