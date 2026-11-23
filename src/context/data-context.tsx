@@ -208,7 +208,7 @@ interface DataContextType {
   updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>) => Promise<void>;
   updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status'], remarks?: string) => Promise<void>;
   deleteExpense: (expenseId: string, userId: string) => void;
-  deleteAllExpenses: () => Promise<void>;
+  deleteAllExpenses: (includeLocked?: boolean) => Promise<void>;
   lockAllExpenses: () => Promise<void>;
   unlockAllExpenses: () => Promise<void>;
   toggleLockExpense: (expenseId: string, isLocked: boolean) => Promise<void>;
@@ -2313,16 +2313,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }),
     });
   }, [db, branchRootId, expenses, user, currentUserProfile, currentUserRole]);
-  const deleteExpense = React.useCallback(async (id: string, uid: string) => { 
-    if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); 
+  const deleteExpense = React.useCallback(async (id: string, uid?: string) => { 
+    if (!db) return;
+    const expense = (expenses || []).find(e => e.id === id);
+    const ownerId = expense?.branchId || expense?.userId || uid || branchRootId;
+    if (ownerId) await deleteDoc(doc(db, 'users', ownerId, 'expenses', id)); 
     try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
-  }, [db, branchRootId]);
+  }, [db, branchRootId, expenses]);
 
-  const deleteAllExpenses = React.useCallback(async () => {
-    if (branchRootId && db && expenses) {
+  const deleteAllExpenses = React.useCallback(async (includeLocked: boolean = false) => {
+    if (!db) return;
+    const targets = (expenses || []).filter(e => includeLocked || !e.isLocked);
+    if (targets.length === 0) return;
+    for (let i = 0; i < targets.length; i += 400) {
+      const chunk = targets.slice(i, i + 400);
       const batch = writeBatch(db);
-      expenses.filter(e => !e.isLocked).forEach(e => {
-        batch.delete(doc(db, 'users', branchRootId, 'expenses', e.id));
+      chunk.forEach(e => {
+        const ownerId = e.branchId || e.userId || branchRootId;
+        if (ownerId) {
+          batch.delete(doc(db, 'users', ownerId, 'expenses', e.id));
+        }
         try { removeLinkedAccountingEntries(e.id); } catch (_) {}
       });
       await batch.commit();
@@ -2330,30 +2340,47 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, expenses]);
 
   const lockAllExpenses = React.useCallback(async () => {
-    if (branchRootId && db && expenses) {
+    if (!db) return;
+    const targets = expenses || [];
+    if (targets.length === 0) return;
+    for (let i = 0; i < targets.length; i += 400) {
+      const chunk = targets.slice(i, i + 400);
       const batch = writeBatch(db);
-      expenses.forEach(e => {
-        batch.update(doc(db, 'users', branchRootId, 'expenses', e.id), { isLocked: true });
+      chunk.forEach(e => {
+        const ownerId = e.branchId || e.userId || branchRootId;
+        if (ownerId) {
+          batch.update(doc(db, 'users', ownerId, 'expenses', e.id), { isLocked: true });
+        }
       });
       await batch.commit();
     }
   }, [db, branchRootId, expenses]);
 
   const unlockAllExpenses = React.useCallback(async () => {
-    if (branchRootId && db && expenses) {
+    if (!db) return;
+    const targets = expenses || [];
+    if (targets.length === 0) return;
+    for (let i = 0; i < targets.length; i += 400) {
+      const chunk = targets.slice(i, i + 400);
       const batch = writeBatch(db);
-      expenses.forEach(e => {
-        batch.update(doc(db, 'users', branchRootId, 'expenses', e.id), { isLocked: false });
+      chunk.forEach(e => {
+        const ownerId = e.branchId || e.userId || branchRootId;
+        if (ownerId) {
+          batch.update(doc(db, 'users', ownerId, 'expenses', e.id), { isLocked: false });
+        }
       });
       await batch.commit();
     }
   }, [db, branchRootId, expenses]);
 
   const toggleLockExpense = React.useCallback(async (id: string, isLocked: boolean) => {
-    if (branchRootId && db) {
-      await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), { isLocked });
+    if (!db) return;
+    const expense = (expenses || []).find(e => e.id === id);
+    const ownerId = expense?.branchId || expense?.userId || branchRootId;
+    if (ownerId) {
+      await updateDoc(doc(db, 'users', ownerId, 'expenses', id), { isLocked });
     }
-  }, [db, branchRootId]);
+  }, [db, branchRootId, expenses]);
 
   const attachBillToExpense = React.useCallback(async (params: {
     expenseId: string;

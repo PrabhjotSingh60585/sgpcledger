@@ -9,7 +9,8 @@ import { AddExpenseDialog } from '@/components/expenses/add-expense-dialog';
 import { useData } from '@/context/data-context';
 import type { UserProfile, Bill, Expense } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Filter, Download, Trash2, Printer, Lock, Unlock, PlusCircle, PenTool, ShieldCheck, AlertCircle, Search, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Filter, Download, Trash2, Printer, Lock, Unlock, PlusCircle, PenTool, ShieldCheck, AlertCircle, Search, ShieldAlert, CheckCircle2, History, Layers, CheckSquare } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { printBillSanctionLetter } from '@/lib/print-letter-service';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
@@ -46,6 +47,7 @@ import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AttachBillAndDocumentsDialog } from '@/components/expenses/attach-bill-and-documents-dialog';
 import { useFirestore } from '@/firebase/provider';
 import { generateSecurePdf } from '@/lib/secure-export';
+import { cn } from '@/lib/utils';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -248,6 +250,7 @@ function MyExpensesTab() {
   const {
     expenses,
     currentUser,
+    currentBranchId,
     deleteExpense,
     deleteAllExpenses,
     lockAllExpenses,
@@ -259,32 +262,80 @@ function MyExpensesTab() {
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [historyScope, setHistoryScope] = React.useState<'all' | 'fy-2026-27' | 'fy-2025-26' | 'this-month' | 'last-30'>('all');
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [isDeletingAll, setIsDeletingAll] = React.useState(false);
   const [isLocking, setIsLocking] = React.useState(false);
+  const [wipeEntireHistoryConfirmed, setWipeEntireHistoryConfirmed] = React.useState(false);
 
   const myExpenses = React.useMemo(() => {
-    let relevantExpenses = expenses || [];
+    let relevant = expenses || [];
     if (isAdmin) {
-      relevantExpenses = relevantExpenses.filter(e => e.userId !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
+      relevant = relevant.filter(e => e.userId !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
     } else {
-      if (!currentUser) return [];
-      relevantExpenses = relevantExpenses.filter(e => e.userId === currentUser.uid);
+      if (currentUser) {
+        relevant = relevant.filter(e => !e.branchId || e.branchId === currentBranchId || e.userId === currentUser.uid);
+      }
     }
+
+    // History scope filtering
+    if (historyScope === 'fy-2026-27') {
+      relevant = relevant.filter(e => {
+        const d = new Date(e.date);
+        return d >= new Date('2026-04-01T00:00:00') && d <= new Date('2027-03-31T23:59:59');
+      });
+    } else if (historyScope === 'fy-2025-26') {
+      relevant = relevant.filter(e => {
+        const d = new Date(e.date);
+        return d >= new Date('2025-04-01T00:00:00') && d <= new Date('2026-03-31T23:59:59');
+      });
+    } else if (historyScope === 'this-month') {
+      const now = new Date();
+      const start = startOfMonth(now);
+      const end = endOfMonth(now);
+      relevant = relevant.filter(e => isWithinInterval(new Date(e.date), { start, end }));
+    } else if (historyScope === 'last-30') {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 30);
+      relevant = relevant.filter(e => new Date(e.date) >= cutoff);
+    }
+    // 'all' preserves complete ledger history!
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      relevantExpenses = relevantExpenses.filter(e =>
+      relevant = relevant.filter(e =>
         (e.description && e.description.toLowerCase().includes(q)) ||
         (e.billNo && e.billNo.toLowerCase().includes(q)) ||
         getEntityName(e.partyId).toLowerCase().includes(q) ||
         String(e.amount).includes(q)
       );
     }
-    return relevantExpenses.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [expenses, currentUser, isAdmin, searchQuery, getEntityName]);
+    return relevant.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [expenses, currentUser, isAdmin, currentBranchId, historyScope, searchQuery, getEntityName]);
 
   const lockedCount = myExpenses.filter(e => e.isLocked).length;
   const unlockedCount = myExpenses.length - lockedCount;
   const totalAmount = myExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+  const isAllSelected = myExpenses.length > 0 && selectedIds.size === myExpenses.length;
+  const isSomeSelected = selectedIds.size > 0 && selectedIds.size < myExpenses.length;
+
+  const handleToggleSelectAll = () => {
+    if (isAllSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(myExpenses.map(e => e.id)));
+    }
+  };
+
+  const handleToggleRow = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const handleDelete = (expense: Expense) => {
     if (expense.isLocked) {
@@ -299,7 +350,7 @@ function MyExpensesTab() {
     setIsLocking(true);
     try {
       await lockAllExpenses();
-      toast({ title: 'All Expenses Locked', description: 'All direct expense ledger records are now locked against editing or deletion.' });
+      toast({ title: 'All History Locked', description: 'All direct expense ledger records across history are now locked against editing or deletion.' });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Lock Failed', description: err.message });
     } finally {
@@ -311,7 +362,7 @@ function MyExpensesTab() {
     setIsLocking(true);
     try {
       await unlockAllExpenses();
-      toast({ title: 'All Expenses Unlocked', description: 'All direct expense ledger records have been unlocked.' });
+      toast({ title: 'All History Unlocked', description: 'All direct expense ledger records across history have been unlocked.' });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Unlock Failed', description: err.message });
     } finally {
@@ -319,16 +370,34 @@ function MyExpensesTab() {
     }
   };
 
-  const handleDeleteAll = async () => {
+  const handleDeleteAllUnlocked = async () => {
     setIsDeletingAll(true);
     try {
-      await deleteAllExpenses();
+      await deleteAllExpenses(false);
       toast({
-        title: 'All Expenses Deleted',
-        description: `Unlocked direct expense entries have been removed. ${lockedCount > 0 ? `(${lockedCount} locked entries were preserved)` : ''}`
+        title: 'Unlocked Expenses Deleted',
+        description: `Unlocked direct expense entries deleted. ${lockedCount > 0 ? `(${lockedCount} locked entries were preserved)` : ''}`
       });
+      setSelectedIds(new Set());
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Delete All Failed', description: err.message });
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
+    } finally {
+      setIsDeletingAll(false);
+    }
+  };
+
+  const handleDeleteEntireHistory = async () => {
+    setIsDeletingAll(true);
+    try {
+      await deleteAllExpenses(true);
+      toast({
+        title: 'Entire Expense History Deleted',
+        description: 'All historical direct expense records (locked and unlocked) have been wiped from the ledger.'
+      });
+      setSelectedIds(new Set());
+      setWipeEntireHistoryConfirmed(false);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Wipe History Failed', description: err.message });
     } finally {
       setIsDeletingAll(false);
     }
@@ -346,117 +415,280 @@ function MyExpensesTab() {
     }
   };
 
+  const handleLockSelected = async () => {
+    if (selectedIds.size === 0) return;
+    setIsLocking(true);
+    try {
+      for (const id of Array.from(selectedIds)) {
+        await toggleLockExpense(id, true);
+      }
+      toast({ title: 'Selected Records Locked', description: `${selectedIds.size} selected records are now locked.` });
+    } finally {
+      setIsLocking(false);
+    }
+  };
+
+  const handleUnlockSelected = async () => {
+    if (selectedIds.size === 0) return;
+    setIsLocking(true);
+    try {
+      for (const id of Array.from(selectedIds)) {
+        await toggleLockExpense(id, false);
+      }
+      toast({ title: 'Selected Records Unlocked', description: `${selectedIds.size} selected records have been unlocked.` });
+    } finally {
+      setIsLocking(false);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) return;
+    setIsDeletingAll(true);
+    try {
+      let deleted = 0;
+      for (const id of Array.from(selectedIds)) {
+        const item = myExpenses.find(e => e.id === id);
+        if (item && !item.isLocked) {
+          deleteExpense(item.id, item.userId);
+          deleted++;
+        }
+      }
+      toast({ title: 'Selected Records Deleted', description: `${deleted} unlocked records were deleted.` });
+      setSelectedIds(new Set());
+    } finally {
+      setIsDeletingAll(false);
+    }
+  };
+
   return (
     <Card className="rounded-3xl border shadow-sm">
-      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
-        <div>
-          <CardTitle className="text-xl font-black flex items-center gap-2">
-            Direct Expense Ledger
-            <Badge className="bg-primary/10 text-primary border-none text-xs font-bold">
-              {myExpenses.length} Records
-            </Badge>
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Recorded direct operational expense vouchers, petty cash dispatches, and ledger line items. Total: ₹{totalAmount.toLocaleString('en-IN')}
-          </CardDescription>
-        </div>
+      <CardHeader className="flex flex-col gap-4 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <CardTitle className="text-xl font-black flex items-center gap-2">
+              Direct Expense Ledger
+              <Badge className="bg-primary/10 text-primary border-none text-xs font-bold">
+                {myExpenses.length} Records
+              </Badge>
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Recorded operational expense vouchers, direct payments, and ledger line items. Total: ₹{totalAmount.toLocaleString('en-IN')}
+            </CardDescription>
+          </div>
 
-        {/* Action Controls: Enter Manually, Lock All, Unlock All, Delete All */}
-        <div className="flex flex-wrap items-center gap-2">
-          <ManualExpenseEntryDialog />
+          {/* Action Controls: Enter Manually, Lock All, Unlock All, Delete All */}
+          <div className="flex flex-wrap items-center gap-2">
+            <ManualExpenseEntryDialog />
 
-          {lockedCount < myExpenses.length ? (
+            {/* Lock All History */}
             <Button
               size="sm"
               variant="outline"
               onClick={handleLockAll}
               disabled={isLocking || myExpenses.length === 0}
               className="h-9 rounded-xl font-bold text-xs gap-1.5 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 shadow-sm"
-              title="Lock all direct expense vouchers against modification"
+              title="Lock all records across history against modification"
             >
               <Lock className="h-4 w-4 text-amber-600" />
-              <span>Lock All</span>
+              <span>Lock All History ({lockedCount})</span>
             </Button>
-          ) : (
+
+            {/* Unlock All History */}
             <Button
               size="sm"
               variant="outline"
               onClick={handleUnlockAll}
-              disabled={isLocking || myExpenses.length === 0}
+              disabled={isLocking || lockedCount === 0}
               className="h-9 rounded-xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-slate-50 hover:bg-slate-100 shadow-sm"
               title="Unlock all direct expense vouchers"
             >
               <Unlock className="h-4 w-4 text-slate-600" />
-              <span>Unlock All</span>
+              <span>Unlock All History</span>
             </Button>
-          )}
 
-          {/* Delete All with Confirmation */}
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={isDeletingAll || unlockedCount === 0}
-                className="h-9 rounded-xl font-bold text-xs gap-1.5 border-red-200 text-red-700 bg-red-50 hover:bg-red-100 shadow-sm"
-                title="Delete all unlocked direct expense records from ledger"
-              >
-                <Trash2 className="h-4 w-4 text-red-600" />
-                <span>Delete All</span>
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="rounded-3xl">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-xl font-black text-red-700 flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-red-600" />
-                  Delete All Direct Expenses?
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-xs space-y-2">
-                  <p>
-                    Are you sure you want to permanently delete all {unlockedCount} unlocked direct expense records from this ledger?
-                  </p>
-                  {lockedCount > 0 && (
-                    <p className="font-bold text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200">
-                      🛡️ {lockedCount} locked expense(s) are protected and will NOT be deleted.
-                    </p>
-                  )}
-                  <p className="text-muted-foreground">
-                    This action cannot be undone. Associated accounting vouchers will also be synchronized.
-                  </p>
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="rounded-xl text-xs">Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleDeleteAll}
-                  className="rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
+            {/* Comprehensive Delete All Dialog */}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isDeletingAll || myExpenses.length === 0}
+                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-red-200 text-red-700 bg-red-50 hover:bg-red-100 shadow-sm"
+                  title="Delete records from ledger"
                 >
-                  Yes, Delete All Unlocked Expenses
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      </CardHeader>
+                  <Trash2 className="h-4 w-4 text-red-600" />
+                  <span>Delete All</span>
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="rounded-3xl max-w-lg">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="text-xl font-black text-red-700 flex items-center gap-2">
+                    <ShieldAlert className="h-5 w-5 text-red-600" />
+                    Direct Expense Ledger Deletion Hub
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="text-xs space-y-3">
+                    <p>
+                      You are about to delete records from the Direct Expense Ledger. Select your preferred deletion mode:
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-center">
+                      <div className="bg-slate-100 dark:bg-slate-800 p-2.5 rounded-xl">
+                        <span className="block text-[10px] font-bold text-muted-foreground uppercase">Active (Unlocked)</span>
+                        <span className="text-lg font-black text-slate-900 dark:text-slate-100">{unlockedCount}</span>
+                      </div>
+                      <div className="bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200">
+                        <span className="block text-[10px] font-bold text-amber-700 uppercase">Protected (Locked)</span>
+                        <span className="text-lg font-black text-amber-800 dark:text-amber-300">{lockedCount}</span>
+                      </div>
+                    </div>
 
-      <CardContent className="space-y-4">
-        {/* Search Bar */}
-        <div className="flex items-center gap-2 max-w-sm">
-          <div className="relative w-full">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search expenses, bill no, description..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-xl"
-            />
+                    <div className="p-3 bg-red-50 dark:bg-red-950/30 rounded-xl border border-red-200 text-red-900 dark:text-red-300 space-y-2">
+                      <div className="flex items-center gap-2 font-bold text-xs">
+                        <Checkbox
+                          id="wipe-history-checkbox"
+                          checked={wipeEntireHistoryConfirmed}
+                          onCheckedChange={(checked) => setWipeEntireHistoryConfirmed(Boolean(checked))}
+                        />
+                        <Label htmlFor="wipe-history-checkbox" className="cursor-pointer text-xs font-bold text-red-800 dark:text-red-300">
+                          Force Wipe ALL HISTORY (Unlock &amp; Delete all {myExpenses.length} records)
+                        </Label>
+                      </div>
+                      <p className="text-[11px] text-red-700 dark:text-red-400 pl-6">
+                        Warning: This will override locks and permanently delete every expense record in this ledger.
+                      </p>
+                    </div>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+                  <AlertDialogCancel className="rounded-xl text-xs" onClick={() => setWipeEntireHistoryConfirmed(false)}>
+                    Cancel
+                  </AlertDialogCancel>
+                  {wipeEntireHistoryConfirmed ? (
+                    <AlertDialogAction
+                      onClick={handleDeleteEntireHistory}
+                      className="rounded-xl text-xs font-black bg-red-700 hover:bg-red-800 text-white"
+                    >
+                      Permanently Wipe ALL History ({myExpenses.length} Records)
+                    </AlertDialogAction>
+                  ) : (
+                    <AlertDialogAction
+                      onClick={handleDeleteAllUnlocked}
+                      disabled={unlockedCount === 0}
+                      className="rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      Delete {unlockedCount} Unlocked Records
+                    </AlertDialogAction>
+                  )}
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
 
+        {/* Filters and Search Bar: All History Scope Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-xl border">
+              <History className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[10px] font-bold uppercase text-muted-foreground">Scope:</span>
+              <Select value={historyScope} onValueChange={(val: any) => setHistoryScope(val)}>
+                <SelectTrigger className="h-7 border-none bg-transparent font-bold text-xs w-48 focus:ring-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="all" className="font-black text-xs text-primary">All History (Entire Ledger)</SelectItem>
+                  <SelectItem value="fy-2026-27" className="font-bold text-xs">FY 2026-2027</SelectItem>
+                  <SelectItem value="fy-2025-26" className="font-bold text-xs">FY 2025-2026</SelectItem>
+                  <SelectItem value="this-month" className="text-xs">Current Month</SelectItem>
+                  <SelectItem value="last-30" className="text-xs">Last 30 Days</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search description, bill no, head..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-xs rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+            <span>Showing {myExpenses.length} entries</span>
+            <span>•</span>
+            <span className="text-amber-700 font-bold">{lockedCount} Locked</span>
+            <span>•</span>
+            <span className="text-emerald-700 font-bold">{unlockedCount} Active</span>
+          </div>
+        </div>
+
+        {/* Bulk Action Bar when records are selected */}
+        {selectedIds.size > 0 && (
+          <div className="flex items-center justify-between p-3 rounded-2xl bg-primary/10 border border-primary/20 animate-in fade-in duration-200">
+            <div className="flex items-center gap-2">
+              <CheckSquare className="h-4 w-4 text-primary" />
+              <span className="text-xs font-bold text-primary">
+                {selectedIds.size} record{selectedIds.size > 1 ? 's' : ''} selected
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleLockSelected}
+                disabled={isLocking}
+                className="h-8 rounded-xl text-xs font-bold border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 gap-1.5"
+              >
+                <Lock className="h-3.5 w-3.5 text-amber-600" />
+                <span>Lock Selected</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleUnlockSelected}
+                disabled={isLocking}
+                className="h-8 rounded-xl text-xs font-bold border-slate-300 gap-1.5"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                <span>Unlock Selected</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={handleDeleteSelected}
+                disabled={isDeletingAll}
+                className="h-8 rounded-xl text-xs font-bold gap-1.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete Selected</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setSelectedIds(new Set())}
+                className="h-8 rounded-xl text-xs"
+              >
+                Clear
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardHeader>
+
+      <CardContent className="space-y-4">
         <div className="rounded-2xl border overflow-hidden">
           <Table>
             <TableHeader className="bg-slate-50 dark:bg-slate-800/60">
               <TableRow>
+                <TableHead className="w-10 text-center">
+                  <Checkbox
+                    checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
+                    onCheckedChange={handleToggleSelectAll}
+                    aria-label="Select all rows"
+                  />
+                </TableHead>
                 <TableHead className="font-bold text-xs">Date</TableHead>
                 <TableHead className="font-bold text-xs">Voucher/Bill</TableHead>
                 <TableHead className="font-bold text-xs">Party / Budget Head</TableHead>
@@ -469,70 +701,86 @@ function MyExpensesTab() {
             </TableHeader>
             <TableBody>
               {myExpenses.length > 0 ? (
-                myExpenses.map(expense => (
-                  <TableRow key={expense.id} className={expense.isLocked ? "bg-slate-50/50 dark:bg-slate-900/30" : ""}>
-                    <TableCell className="text-xs font-medium">{format(new Date(expense.date), 'dd MMM, yyyy')}</TableCell>
-                    <TableCell className="text-xs font-mono font-bold text-slate-700">{expense.billNo || '-'}</TableCell>
-                    <TableCell className="text-xs font-bold text-slate-900"><PartyNameCell partyId={expense.partyId} /></TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{expense.category || 'Direct Expense'}</TableCell>
-                    <TableCell className="text-xs max-w-xs truncate">{expense.description}</TableCell>
-                    <TableCell className="text-right font-mono font-bold text-xs">{currencyFormatter.format(expense.amount)}</TableCell>
-                    <TableCell className="text-center">
-                      {expense.isLocked ? (
-                        <Badge variant="outline" className="text-amber-700 bg-amber-50 border-amber-200 text-[10px] gap-1 font-bold">
-                          <Lock className="w-3 h-3 text-amber-600" /> Locked
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 text-[10px] gap-1">
-                          <Unlock className="w-3 h-3 text-slate-400" /> Active
-                        </Badge>
+                myExpenses.map(expense => {
+                  const isSelected = selectedIds.has(expense.id);
+                  return (
+                    <TableRow
+                      key={expense.id}
+                      className={cn(
+                        expense.isLocked ? "bg-slate-50/50 dark:bg-slate-900/30" : "",
+                        isSelected ? "bg-primary/5" : ""
                       )}
-                    </TableCell>
-                    <TableCell className="flex justify-end gap-1.5">
-                      {/* Individual Lock / Unlock toggle */}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => handleToggleLock(expense)}
-                        className="h-8 w-8 rounded-lg"
-                        title={expense.isLocked ? 'Unlock this record' : 'Lock this record'}
-                      >
+                    >
+                      <TableCell className="text-center">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => handleToggleRow(expense.id)}
+                          aria-label={`Select expense ${expense.id}`}
+                        />
+                      </TableCell>
+                      <TableCell className="text-xs font-medium whitespace-nowrap">{format(new Date(expense.date), 'dd MMM, yyyy')}</TableCell>
+                      <TableCell className="text-xs font-mono font-bold text-slate-700">{expense.billNo || '-'}</TableCell>
+                      <TableCell className="text-xs font-bold text-slate-900"><PartyNameCell partyId={expense.partyId} /></TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{expense.category || 'Direct Expense'}</TableCell>
+                      <TableCell className="text-xs max-w-xs truncate">{expense.description}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-xs whitespace-nowrap">{currencyFormatter.format(expense.amount)}</TableCell>
+                      <TableCell className="text-center">
                         {expense.isLocked ? (
-                          <Lock className="h-4 w-4 text-amber-600" />
+                          <Badge variant="outline" className="text-amber-700 bg-amber-50 border-amber-200 text-[10px] gap-1 font-bold">
+                            <Lock className="w-3 h-3 text-amber-600" /> Locked
+                          </Badge>
                         ) : (
-                          <Unlock className="h-4 w-4 text-slate-400 hover:text-slate-700" />
+                          <Badge variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 text-[10px] gap-1">
+                            <Unlock className="w-3 h-3 text-slate-400" /> Active
+                          </Badge>
                         )}
-                      </Button>
+                      </TableCell>
+                      <TableCell className="flex justify-end gap-1.5">
+                        {/* Individual Lock / Unlock toggle */}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleToggleLock(expense)}
+                          className="h-8 w-8 rounded-lg"
+                          title={expense.isLocked ? 'Unlock this record' : 'Lock this record'}
+                        >
+                          {expense.isLocked ? (
+                            <Lock className="h-4 w-4 text-amber-600" />
+                          ) : (
+                            <Unlock className="h-4 w-4 text-slate-400 hover:text-slate-700" />
+                          )}
+                        </Button>
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => printBillSanctionLetter(expense, { partyName: getEntityName(expense.partyId) })}
-                        className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-bold text-xs gap-1 px-2.5 shadow-sm"
-                        title="Print Expense Disbursement Voucher"
-                      >
-                        <Printer className="h-3.5 w-3.5 text-emerald-600" />
-                        <span className="hidden sm:inline">Print</span>
-                      </Button>
-                      <AttachBillAndDocumentsDialog expense={expense} />
-                      {!expense.isLocked && <EditExpenseDialog expense={expense} />}
-                      <Button
-                        variant="destructive"
-                        size="icon"
-                        className="h-8 w-8 rounded-lg"
-                        disabled={Boolean(expense.isLocked)}
-                        onClick={() => handleDelete(expense)}
-                        title={expense.isLocked ? 'Record is locked' : 'Delete expense'}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => printBillSanctionLetter(expense, { partyName: getEntityName(expense.partyId) })}
+                          className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-bold text-xs gap-1 px-2.5 shadow-sm"
+                          title="Print Expense Disbursement Voucher"
+                        >
+                          <Printer className="h-3.5 w-3.5 text-emerald-600" />
+                          <span className="hidden sm:inline">Print</span>
+                        </Button>
+                        <AttachBillAndDocumentsDialog expense={expense} />
+                        {!expense.isLocked && <EditExpenseDialog expense={expense} />}
+                        <Button
+                          variant="destructive"
+                          size="icon"
+                          className="h-8 w-8 rounded-lg"
+                          disabled={Boolean(expense.isLocked)}
+                          onClick={() => handleDelete(expense)}
+                          title={expense.isLocked ? 'Record is locked' : 'Delete expense'}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-24 text-center text-muted-foreground text-xs">
-                    No direct expenses recorded yet. Use &quot;Enter Manually&quot; or &quot;Book Expense / Bill&quot; to begin.
+                  <TableCell colSpan={9} className="h-24 text-center text-muted-foreground text-xs">
+                    No direct expenses recorded yet in this scope. Use &quot;Enter Manually&quot; or select &quot;All History&quot; to begin.
                   </TableCell>
                 </TableRow>
               )}
