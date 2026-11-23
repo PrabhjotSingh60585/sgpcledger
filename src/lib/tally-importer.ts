@@ -414,7 +414,9 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
   // B. Check for Excel or CSV export
   if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.csv')) {
     const buffer = await file.arrayBuffer();
-    const wb = XLSX.read(buffer, { type: 'array' });
+    // Keep CSV dates and voucher numbers as written. Spreadsheet date inference
+    // can shift an ISO date by one day in a non-UTC timezone.
+    const wb = XLSX.read(buffer, { type: 'array', raw: fileName.endsWith('.csv') });
     const firstSheet = wb.Sheets[wb.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
     return {
@@ -498,7 +500,7 @@ export async function detectAndAnalyzeTallyFile(file: File): Promise<{
       const excelEntry = fileNames.find(f => f.toLowerCase().endsWith('.xlsx') || f.toLowerCase().endsWith('.xls') || f.toLowerCase().endsWith('.csv'));
       if (excelEntry) {
         const excelBuf = await zip.files[excelEntry].async('arraybuffer');
-        const wb = XLSX.read(excelBuf, { type: 'array' });
+        const wb = XLSX.read(excelBuf, { type: 'array', raw: excelEntry.toLowerCase().endsWith('.csv') });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
         return {
           format: 'SUPPORTED_ZIP_CONTAINER',
