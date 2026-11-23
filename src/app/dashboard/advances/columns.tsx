@@ -4,7 +4,8 @@ import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Advance } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
-import { Edit, Trash2, Check, X, Lock, Unlock, Undo, Send, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Edit, Trash2, Check, X, Lock, Unlock, Undo, Send, FileText, ShieldAlert, ShieldCheck, Printer } from 'lucide-react';
+import { printCustomOfficialLetter, numberToWordsINR } from '@/lib/print-letter-service';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
@@ -82,6 +83,37 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
 
     return (
         <div className='flex items-center justify-end gap-2'>
+            <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                    printCustomOfficialLetter({
+                        title: 'Institutional Grant & Advance Release Sanction',
+                        subtitle: `Sanction Order for ${advance.budget || 'Institutional Advance'} (Ref: ${advance.id.slice(0, 8).toUpperCase()})`,
+                        refNo: `SGPC/ADV/${advance.id.slice(0, 8).toUpperCase()}`,
+                        date: format(new Date(advance.date), 'dd MMMM yyyy'),
+                        recipient: `${(advance as any).recipientName || (advance as any).employeeName || 'Beneficiary Officer / Department'}\nDesignation: Institutional Advance Holder\nUnit: SGPC Central Directorate`,
+                        budgetHead: advance.budget || 'Approved Advance Head',
+                        paymentMode: (advance as any).paymentMode || 'Direct Bank Disbursement',
+                        amount: advance.amount,
+                        amountInWords: numberToWordsINR(advance.amount),
+                        statusBadge: advance.status,
+                        content: `Sanction is hereby accorded for the release of financial advance/grant detailed below in accordance with SGPC Financial Regulations. The recipient must submit original bills and complete utilization certificate within the stipulated audit period.`,
+                        signatoryName: 'Secretary / Central Accounts Officer',
+                        signatoryRole: 'Directorate of Finance & Audits, SGPC Sri Amritsar',
+                        notes: [
+                            'All disbursements must be strictly utilized for approved purpose only.',
+                            'Adjustment voucher with stamped receipts must be submitted within 30 days.',
+                            'Unspent balance if any must be refunded to the central treasury promptly.'
+                        ]
+                    });
+                }}
+                className="h-8 rounded-xl border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-800 font-bold text-xs gap-1 px-2.5 shadow-sm"
+                title="Print Advance Sanction Letter"
+            >
+                <Printer className="h-3.5 w-3.5 text-amber-600" />
+                <span>Letter</span>
+            </Button>
             {!isSettled && advance.status === 'Approved' && !advance.isLocked && !isAdmin && canManageAdvances && <SettleAdvanceDialog advance={advance} />}
             {advance.status === 'Draft' && !isAdmin && canManageAdvances && (
                 <>

@@ -246,6 +246,31 @@
     .no-print, [data-sidebar], header, nav, .floating-dock, button, [role="dialog"][data-state="open"] .no-print { 
       display: none !important; 
     }
+    /* SGPC Official Letter Sheet Print Optimization */
+    body:has(.sgpc-official-letter-sheet) [role="dialog"] {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      max-height: none !important;
+      background: white !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+    }
+    body:has(.sgpc-official-letter-sheet) .sgpc-official-letter-sheet {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 6mm !important;
+      border: none !important;
+      box-shadow: none !important;
+      page-break-after: avoid;
+    }
     body, html, #__next, main { 
       background: white !important; 
       color: #0f172a !important;

@@ -7,7 +7,8 @@ import { ExpensesTable } from '@/components/expenses/expenses-table';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat } from 'lucide-react';
+import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck, BarChart3, Repeat, Printer } from 'lucide-react';
+import { printBillSanctionLetter } from '@/lib/print-letter-service';
 import { format, startOfMonth, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -123,10 +124,43 @@ export function BillManagementClient() {
       header: () => <div className="text-right">Actions</div>,
       cell: ({ row }: any) => {
         const expense = row.original;
-        if (isAdmin) return <div className="text-right"><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary">Auditor View</Badge></div>;
+        const branch = branches.find((item: any) => item.id === expense.branchId || item.branchId === expense.branchId);
+        const partyName = getEntityName(expense.partyId);
+
+        if (isAdmin) {
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
+                className="h-7 px-2 text-[10px] font-black rounded-lg border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 gap-1 shadow-sm"
+                title="Print Expense Disbursement Voucher & Sanction Letter"
+              >
+                <Printer className="h-3 w-3 text-emerald-600" />
+                <span>Print</span>
+              </Button>
+              <Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary">Auditor View</Badge>
+            </div>
+          );
+        }
         
         if (!canAccessDirectExpense) {
-          return <div className="text-right"><Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">View Only</Badge></div>;
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
+                className="h-7 px-2 text-[10px] font-black rounded-lg border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 gap-1 shadow-sm"
+                title="Print Expense Disbursement Voucher & Sanction Letter"
+              >
+                <Printer className="h-3 w-3 text-emerald-600" />
+                <span>Print</span>
+              </Button>
+              <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">View Only</Badge>
+            </div>
+          );
         }
 
         const handleDeleteExpense = async () => {
@@ -139,7 +173,17 @@ export function BillManagementClient() {
         };
 
         return (
-          <div className='flex items-center justify-end'>
+          <div className='flex items-center justify-end gap-1.5'>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => printBillSanctionLetter(expense, { branchName: branch?.name || branch?.branchName, partyName })}
+              className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-black text-[10px] gap-1 px-2.5 shadow-sm"
+              title="Print Expense Disbursement Voucher & Sanction Letter"
+            >
+              <Printer className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Print</span>
+            </Button>
             <EditExpenseDialog expense={expense} />
             <AlertDialog>
               <AlertDialogTrigger asChild>

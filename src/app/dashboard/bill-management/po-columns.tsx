@@ -6,7 +6,8 @@ import { useData } from '@/context/data-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
-import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound, Lock, Unlock } from 'lucide-react';
+import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound, Lock, Unlock, Printer } from 'lucide-react';
+import { printPurchaseOrderLetter } from '@/lib/print-letter-service';
 import { 
   AlertDialog, 
   AlertDialogAction, 
@@ -138,6 +139,15 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     if (isAdmin) {
         return (
             <div className="text-right flex items-center justify-end gap-2">
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => printPurchaseOrderLetter(po, { branchName })}
+                    className="h-8 rounded-xl font-black text-[10px] border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 shadow-sm"
+                    title="Print Official PO Sanction Letter"
+                >
+                    <Printer className="h-3.5 w-3.5 mr-1 text-indigo-600" /> Print Letter
+                </Button>
                 {po.status === 'Submitted' && (
                     <Button variant="outline" size="sm" onClick={handleForwardToBranch} className="h-8 rounded-xl font-bold border-blue-200 text-blue-700 hover:bg-blue-50">
                         <Send className="h-4 w-4 mr-2" /> Forward to Branch
@@ -196,6 +206,15 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     
     return (
       <div className="text-right flex items-center justify-end gap-2">
+        <Button
+            size="sm"
+            variant="outline"
+            onClick={() => printPurchaseOrderLetter(po, { branchName })}
+            className="h-8 rounded-xl font-black text-[10px] border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 shadow-sm"
+            title="Print Official PO Sanction Letter"
+        >
+            <Printer className="h-3.5 w-3.5 mr-1 text-indigo-600" /> Letter
+        </Button>
         {po.status === 'Draft' && canCreatePO && (
             <>
                 <Button variant="outline" size="sm" onClick={handleSubmit} className="rounded-xl font-black h-8 text-[10px] uppercase border-primary/20 text-primary hover:bg-primary/5 transition-all active:scale-95"><Send className='h-3.5 w-3.5 mr-1.5'/>Submit</Button>

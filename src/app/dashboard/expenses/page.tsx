@@ -9,7 +9,8 @@ import { AddExpenseDialog } from '@/components/expenses/add-expense-dialog';
 import { useData } from '@/context/data-context';
 import type { UserProfile, Bill, Expense } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Filter, Download, Trash2 } from 'lucide-react';
+import { Filter, Download, Trash2, Printer } from 'lucide-react';
+import { printBillSanctionLetter } from '@/lib/print-letter-service';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,7 +33,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function MyExpensesTab() {
-  const { expenses, currentUser, deleteExpense, currentUserRole } = useData();
+  const { expenses, currentUser, deleteExpense, currentUserRole, getEntityName } = useData();
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
 
@@ -78,6 +79,16 @@ function MyExpensesTab() {
                   <TableCell>{expense.description}</TableCell>
                   <TableCell className="text-right">{currencyFormatter.format(expense.amount)}</TableCell>
                   <TableCell className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => printBillSanctionLetter(expense, { partyName: getEntityName(expense.partyId) })}
+                      className="h-8 rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-bold text-xs gap-1 px-2.5 shadow-sm"
+                      title="Print Expense Disbursement Voucher"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Print</span>
+                    </Button>
                     <AttachBillAndDocumentsDialog expense={expense} />
                     <EditExpenseDialog expense={expense} />
                     <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDelete(expense)}>

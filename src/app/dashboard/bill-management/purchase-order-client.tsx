@@ -34,8 +34,10 @@ import {
     Boxes,
     Zap,
     Download,
-    FileCheck2
+    FileCheck2,
+    Printer
 } from 'lucide-react';
+import { printCustomOfficialLetter } from '@/lib/print-letter-service';
 import Image from 'next/image';
 import type { PurchaseOrder } from '@/lib/types';
 import { isPdf, openDocument } from '@/lib/utils';
@@ -266,6 +268,24 @@ export function PurchaseOrderClient() {
                             <span className="text-[11px] font-mono text-slate-300">
                                 {filteredSteps.length} workflow stages
                             </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    printCustomOfficialLetter({
+                                        title: 'SGPC Institutional Procurement & Official Letter Desk',
+                                        subtitle: 'Central Procurement Sanction Order & Dispatch Memo',
+                                        branchName: currentUserProfile?.branchId || 'Directorate of Education & Finance',
+                                        budgetHead: 'General Institutional Fund / Sanctioned Budget',
+                                        content: 'Official procurement letter issued under the authority of SGPC Central Directorate. This official correspondence certifies budgetary concurrence, compliance with financial rules, and authorized vendor fulfillment.'
+                                    });
+                                }}
+                                className="h-6 rounded-lg bg-white/10 hover:bg-white/20 text-white border-white/20 text-[10px] font-black gap-1 px-2.5 transition-all shadow-sm"
+                            >
+                                <Printer className="h-3 w-3 text-amber-300" />
+                                <span>Official Letter Desk</span>
+                            </Button>
                         </div>
                         <h2 className="text-lg font-black uppercase tracking-tight mt-1.5">
                             Purchase &amp; Procurement Dashboard
