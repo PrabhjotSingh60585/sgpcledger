@@ -125,7 +125,7 @@
     "typescript": "^5"
   },
   "description": "SGPC Institutional Ledger ERP",
-  "author": "SGPC IT Division",
+  "author": "Prabhjot Singh",
   "overrides": {
     "jwks-rsa": {
       "jose": "4.15.9"

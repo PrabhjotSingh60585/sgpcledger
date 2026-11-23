@@ -158,8 +158,8 @@ const stagingPkg = {
   // Installer version is locked to the repository release version so the
   // installer, OTA delta and cloud manifest can never drift apart.
   version: rootPkg.version,
-  description: 'SGPC Institutional Ledger ERP - Official SGPC IT Division Desktop Suite',
-  author: 'SGPC IT & Digital Systems Architecture - Prabhjot Singh',
+  description: 'SGPC Institutional Ledger ERP - Official Desktop Suite',
+  author: 'Prabhjot Singh',
   publisher: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
   main: 'main.js',
   devDependencies: {
@@ -225,7 +225,7 @@ const builderConfig = {
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
     shortcutName: 'SGPC Institutional Ledger ERP',
-    uninstallDisplayName: 'SGPC Institutional Ledger ERP (SGPC IT)',
+    uninstallDisplayName: 'SGPC Institutional Ledger ERP',
     runAfterFinish: true,
   },
   publish: null,
@@ -259,7 +259,7 @@ if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
-// Copy NSIS installer if generated
+// Copy NSIS installer and generated installer files
 if (fs.existsSync(outputDir)) {
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
@@ -274,14 +274,32 @@ if (fs.existsSync(outputDir)) {
   }
 }
 
-// Also copy direct standalone executable from win-unpacked
-const unpackedExe = path.join(outputDir, 'win-unpacked', 'SGPC Ledger.exe');
-if (fs.existsSync(unpackedExe)) {
-  const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
-  fs.copyFileSync(unpackedExe, destDirectExe);
-  const stats = fs.statSync(destDirectExe);
-  const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-  console.log(`Copied standalone executable SGPC Ledger.exe (${sizeMb} MB) to assets/ directory!`);
+// Also copy direct standalone executable from win-unpacked and generate Portable ZIP
+const unpackedDir = path.join(outputDir, 'win-unpacked');
+if (fs.existsSync(unpackedDir)) {
+  const unpackedExe = path.join(unpackedDir, 'SGPC Ledger.exe');
+  if (fs.existsSync(unpackedExe)) {
+    const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
+    fs.copyFileSync(unpackedExe, destDirectExe);
+    const stats = fs.statSync(destDirectExe);
+    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+    console.log(`Copied standalone executable SGPC Ledger.exe (${sizeMb} MB) to assets/ directory!`);
+  }
+
+  const portableZip = path.join(assetsDir, 'SGPC Ledger Portable.zip');
+  if (fs.existsSync(portableZip)) {
+    try { fs.unlinkSync(portableZip); } catch (_) {}
+  }
+  console.log('Generating SGPC Ledger Portable.zip from unpacked binaries...');
+  try {
+    const psZip = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${unpackedDir}', '${portableZip}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
+    execSync(psZip, { stdio: 'inherit' });
+    const stats = fs.statSync(portableZip);
+    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+    console.log(`Successfully created SGPC Ledger Portable.zip (${sizeMb} MB) in assets/!`);
+  } catch (err) {
+    console.warn('Notice: Portable ZIP compression notice:', err.message);
+  }
 }
 
 // 7. Automatically generate OTA delta package and lightweight SGPC Ledger Update.exe

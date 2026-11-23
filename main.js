@@ -69,7 +69,7 @@ const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
   role: 'Supreme System Architect & Super Administrator',
   institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
-  division: 'SGPC IT & Digital Systems Architecture',
+  division: 'Digital Systems Architecture',
   email: 'babaajapalsingh@gmail.com',
   altEmail: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
@@ -910,17 +910,34 @@ function launchRapidUpdater() {
 let lastReachableOtaBase = null;
 
 const OTA_CLOUD = {
+  // Release manifest sources (first reachable source wins)
+  manifestUrls: [
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/version.json',
+    'https://www.sgpcledger.org/version.json',
+    'https://sgpcledger.org/version.json',
+  ],
+  // Direct-file manifest (preferred — avoids any ZIP download/extract entirely)
+  filesManifestUrls: [
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/files-manifest.json',
+    'https://www.sgpcledger.org/files-manifest.json',
+    'https://sgpcledger.org/files-manifest.json',
+  ],
   // Base raw URL for individual file downloads from the GitHub repository
   githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
   // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
   fallbackPatchUrls: [
     'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
     'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/assets/sgpc-ledger-ota-update.zip',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/assets/sgpc-ledger-ota-update.zip',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip',
     'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
     'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
     'http://127.0.0.1:34567/api/ota/download',
     'http://localhost:3000/api/ota/download',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/assets/sgpc-ledger-ota-update.zip',
   ],
 };
 
@@ -1202,15 +1219,20 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
     }
   }
 
+  // If any critical file failed, do not relaunch with a broken state — return false to fallback to ZIP
+  if (failed > 0) {
+    console.warn(`[SGPC OTA] ${failed} file(s) failed during direct cloud delivery. Triggering complete ZIP patch fallback.`);
+    return false;
+  }
+
   const summary =
     `Cloud OTA v${cloudVersion} applied directly (no ZIP download).\n\n` +
     `✓ Files updated: ${applied}\n` +
     `⊘ Skipped (protected): ${skipped}\n` +
-    (failed > 0 ? `✗ Failed: ${failed}\n  ${failures.slice(0, 5).join('\n  ')}\n` : '') +
     `\nThe application will restart now to load the changes.`;
 
   dialog.showMessageBoxSync(mainWindow, {
-    type: failed > 0 ? 'warning' : 'info',
+    type: 'info',
     title: 'Cloud OTA Update Applied',
     message: `SGPC Ledger Updated to v${cloudVersion}!`,
     detail: summary,
@@ -1220,6 +1242,7 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
 
   app.relaunch();
   app.exit(0);
+  return true;
 }
 
 /**
@@ -1352,8 +1375,9 @@ async function downloadAndApplyCloudOtaPatch(info) {
 
   if (filesManifest && Array.isArray(filesManifest) && filesManifest.length > 0) {
     console.log('[SGPC OTA] Using direct file-download engine (no ZIP).');
-    await downloadAndApplyFilesManifest(filesManifest, info.cloudVersion || info.version || 'latest');
-    return;
+    const ok = await downloadAndApplyFilesManifest(filesManifest, info.cloudVersion || info.version || 'latest');
+    if (ok) return;
+    console.warn('[SGPC OTA] Direct file manifest had missing or unserved files — falling back to complete ZIP patch.');
   }
 
   // ── Fallback: legacy ZIP download (only when files manifest unavailable) ──
