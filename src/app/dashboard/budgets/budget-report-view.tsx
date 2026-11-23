@@ -5,61 +5,20 @@ import { createPortal } from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter
-} from '@/components/ui/dialog';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
-import {
-  Printer,
-  FileSpreadsheet,
-  FileDown,
-  ShieldCheck,
-  Languages,
-  Settings2,
-  Edit3,
-  Trash2,
-  Check,
-  Search,
-  Save,
-  RotateCcw,
-  CloudUpload,
-  HardDrive,
-  Building2,
-  Columns,
-  Layers,
-  Loader2,
-  Maximize2,
-  Minimize2
-} from 'lucide-react';
+import { Printer, FileSpreadsheet, FileDown, ShieldCheck, Languages, Settings2, Trash2, Save, RotateCcw, HardDrive, Columns, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import type {
   BudgetDocument,
   BudgetHeadRow,
   BudgetRowOverrides,
-  BudgetHeadRowOverride,
   BudgetColumnHeaderOverrides,
   BudgetMetadataOverrides
 } from '@/types/budget-builder';
 import type { PdfSettings, BudgetPdfColumnKey, BudgetPdfColumnFormat } from '@/lib/types';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf, BUDGET_PDF_COLUMNS } from '@/lib/budget-storage';
 import { uploadBudgetReportToDriveAction } from '@/app/actions';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
 import { useReportContext } from '@/lib/reporting';
@@ -88,6 +47,34 @@ const defaultBudgetPdfSettings: PdfSettings = {
   orientation: 'landscape'
 };
 
+
+type BudgetPdfSliderField = 'widthPt' | 'heightPt' | 'paddingPt' | 'fontSizePt';
+
+const BUDGET_PDF_SLIDER_FIELDS: ReadonlyArray<{
+  key: BudgetPdfSliderField;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+}> = [
+  { key: 'widthPt', label: 'Width', min: 12, max: 300, step: 1 },
+  { key: 'heightPt', label: 'Min Height', min: 0, max: 100, step: 1 },
+  { key: 'paddingPt', label: 'Padding', min: 0, max: 20, step: 0.5 },
+  { key: 'fontSizePt', label: 'Font Size', min: 4, max: 20, step: 0.5 },
+];
+
+const BUDGET_PDF_COLUMN_GROUPS: ReadonlyArray<{ label: string; keys: ReadonlyArray<BudgetPdfColumnKey> }> = [
+  { label: 'S.No', keys: ['sNo'] },
+  { label: 'Account Heads', keys: ['accountHead'] },
+  { label: 'All Previous Years', keys: ['previousYear1', 'previousYear2', 'previousYear3'] },
+  { label: 'Q1 to Q3', keys: ['q1', 'q2', 'q3'] },
+  { label: 'Q1 + Q2 + Q3 Total', keys: ['q1q2q3'] },
+  { label: 'Q4', keys: ['q4'] },
+  { label: 'Financial Year Total', keys: ['fyTotal'] },
+  { label: 'Approved Budget', keys: ['approved'] },
+  { label: 'Demand Next Year', keys: ['demand'] },
+];
+
 export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const { toast } = useToast();
   const { exportPdf } = useReportContext();
@@ -107,7 +94,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   });
 
   // Column and Row overrides
-  const [rowOverrides, setRowOverrides] = React.useState<BudgetRowOverrides>(() => {
+  const [rowOverrides] = React.useState<BudgetRowOverrides>(() => {
     try {
       const key = `sgpc_approved_budget_overrides_${budget.budgetId}`;
       const saved = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
@@ -117,7 +104,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   });
 
   // Column Header overrides (Previous Years, Quarters Q1-Q4, Final Total, Approved, Demand)
-  const [columnHeaderOverrides, setColumnHeaderOverrides] = React.useState<BudgetColumnHeaderOverrides>(() => {
+  const [columnHeaderOverrides] = React.useState<BudgetColumnHeaderOverrides>(() => {
     try {
       const key = `sgpc_approved_budget_col_headers_${budget.budgetId}`;
       const saved = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
@@ -127,7 +114,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   });
 
   // Institutional and Budget metadata overrides
-  const [metadataOverrides, setMetadataOverrides] = React.useState<BudgetMetadataOverrides>(() => {
+  const [metadataOverrides] = React.useState<BudgetMetadataOverrides>(() => {
     try {
       const key = `sgpc_approved_budget_metadata_${budget.budgetId}`;
       const saved = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
@@ -136,21 +123,24 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     return {};
   });
 
-  // Per-column adjustments affect PDF geometry only; budget records stay untouched.
-  const updateBudgetPdfColumn = (
-    column: BudgetPdfColumnKey,
+  // Grouped controls update PDF-only formatting for each underlying column.
+  const updateBudgetPdfGroup = (
+    columns: ReadonlyArray<BudgetPdfColumnKey>,
     field: keyof BudgetPdfColumnFormat,
-    value: number | BudgetPdfColumnFormat['align'] | undefined
+    value: number | BudgetPdfColumnFormat['align']
   ) => {
     setPdfSettings(previous => {
-      const next: Record<string, number | string | undefined> = { ...(previous.budgetColumns?.[column] ?? {}) };
-      if (value === undefined) delete next[field];
-      else next[field] = value;
-      return { ...previous, budgetColumns: { ...(previous.budgetColumns ?? {}), [column]: next as BudgetPdfColumnFormat } };
+      const budgetColumns = { ...(previous.budgetColumns ?? {}) };
+      columns.forEach(column => {
+        budgetColumns[column] = { ...(budgetColumns[column] ?? {}), [field]: value };
+      });
+      return { ...previous, budgetColumns };
     });
   };
 
-  const [isUploadingToDrive, setIsUploadingToDrive] = React.useState(false);
+  const [activeColumnControl, setActiveColumnControl] = React.useState<BudgetPdfSliderField>('widthPt');
+
+    const [isUploadingToDrive, setIsUploadingToDrive] = React.useState(false);
 
   // Audit control panel open state
   const [showSettingsPanel, setShowSettingsPanel] = React.useState<boolean>(false);
@@ -344,8 +334,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       toast({
         title: isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਅਤੇ ਕਾਲਮ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ' : 'PDF Format & Column Settings Saved',
         description: isPunjabi
-          ? 'ਸਾਰੇ ਕਾਲਮ ਹੈਡਰਾਂ, ਕਤਾਰਾਂ ਅਤੇ ਪ੍ਰਿੰਟ ਸਕੇਲਿੰਗ ਦੇ ਨਿਯਮ ਸਫਲਤਾਪੂਰਵਕ ਸੁਰੱਖਿਅਤ ਹੋ ਗਏ ਹਨ।'
-          : 'PDF & table format settings, custom column headers, and row overrides saved with zero compromise.'
+          ? 'ਪੀ.ਡੀ.ਐਫ਼ ਕਾਲਮਾਂ ਅਤੇ ਪ੍ਰਿੰਟ ਫਾਰਮੈਟ ਦੀਆਂ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈਆਂ ਹਨ।'
+          : 'PDF layout, typography and column group settings saved. Budget records remain unchanged.'
       });
     } catch (err: any) {
       toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
@@ -362,50 +352,6 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     } catch {}
   };
 
-
-  const handleApplyOverrides = (
-    newOverrides: BudgetRowOverrides,
-    newColHeaders?: BudgetColumnHeaderOverrides,
-    newMeta?: BudgetMetadataOverrides
-  ) => {
-    setRowOverrides(newOverrides);
-    if (newColHeaders) setColumnHeaderOverrides(newColHeaders);
-    if (newMeta) setMetadataOverrides(newMeta);
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(`sgpc_approved_budget_overrides_${budget.budgetId}`, JSON.stringify(newOverrides));
-        if (newColHeaders) {
-          window.localStorage.setItem(`sgpc_approved_budget_col_headers_${budget.budgetId}`, JSON.stringify(newColHeaders));
-        }
-        if (newMeta) {
-          window.localStorage.setItem(`sgpc_approved_budget_metadata_${budget.budgetId}`, JSON.stringify(newMeta));
-        }
-      }
-      toast({
-        title: isPunjabi ? 'ਕਾਲਮ ਅਤੇ ਕਤਾਰ ਸੋਧਾਂ ਲਾਗੂ' : 'Overrides Applied',
-        description: isPunjabi
-          ? 'ਬਜਟ ਮੱਦਾਂ ਅਤੇ ਕਾਲਮ ਹੈਡਰਾਂ ਦੇ ਨਵੇਂ ਮੁੱਲ ਰਿਪੋਰਟ, ਪੀ.ਡੀ.ਐਫ਼ ਅਤੇ ਐਕਸਲ ਵਿੱਚ ਲਾਗੂ ਹੋ ਗਏ ਹਨ।'
-          : 'All column headers, row figures, and details applied to Table, PDF & Excel.'
-      });
-    } catch {}
-  };
-
-  const handleResetOverrides = () => {
-    setRowOverrides({});
-    setColumnHeaderOverrides({});
-    setMetadataOverrides({});
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(`sgpc_approved_budget_overrides_${budget.budgetId}`);
-        window.localStorage.removeItem(`sgpc_approved_budget_col_headers_${budget.budgetId}`);
-        window.localStorage.removeItem(`sgpc_approved_budget_metadata_${budget.budgetId}`);
-      }
-      toast({
-        title: 'Overrides Cleared',
-        description: 'All manual column headers, row figures, and details have been cleared.'
-      });
-    } catch {}
-  };
 
   // Export handlers
   const handleExportExcel = () => {
@@ -534,11 +480,6 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     );
   };
 
-  const activeOverridesCount =
-    Object.keys(rowOverrides).length +
-    Object.keys(columnHeaderOverrides).filter(k => Boolean((columnHeaderOverrides as any)[k])).length +
-    Object.keys(metadataOverrides).filter(k => Boolean((metadataOverrides as any)[k])).length;
-
   // On-screen table cell styles dynamically bound to pdfSettings
   const headerCellStyle: React.CSSProperties = {
     fontWeight: pdfSettings.isHeaderBold ? 'bold' : 'normal',
@@ -663,23 +604,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           >
             <Settings2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>{isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟ ਸੈਟਿੰਗਾਂ' : 'PDF Format Settings'}</span>
-            {activeOverridesCount > 0 && (
-              <Badge className="bg-amber-500 text-white text-[9px] h-4 px-1.5 ml-0.5 rounded-full font-black">
-                {activeOverridesCount}
-              </Badge>
-            )}
           </Button>
-
-          {/* Override All Details Dialog Button */}
-          <OverrideBudgetDetailsDialog
-            budget={budget}
-            historicalHeaders={historicalHeaders}
-            currentOverrides={rowOverrides}
-            columnHeaderOverrides={columnHeaderOverrides}
-            metadataOverrides={metadataOverrides}
-            onApplyOverrides={handleApplyOverrides}
-            onResetOverrides={handleResetOverrides}
-          />
+          
 
           {/* Save Button on Upper Header (No Compromise) */}
           <Button
@@ -743,15 +669,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               {isPunjabi ? 'ਆਡਿਟ ਕੰਟਰੋਲ ਪੈਨਲ ਅਤੇ ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟਿੰਗ ਮੈਟ੍ਰਿਕਸ' : 'Audit Control Panel & PDF Formatting Matrix'}
             </CardTitle>
             <div className="flex items-center gap-3">
-              <OverrideBudgetDetailsDialog
-                budget={budget}
-                historicalHeaders={historicalHeaders}
-                currentOverrides={rowOverrides}
-                columnHeaderOverrides={columnHeaderOverrides}
-                metadataOverrides={metadataOverrides}
-                onApplyOverrides={handleApplyOverrides}
-                onResetOverrides={handleResetOverrides}
-              />
+              
               <Button
                 size="sm"
                 onClick={handleSaveAllSettings}
@@ -857,15 +775,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <Label className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
                     Save &amp; Reset Control Hub
                   </Label>
-                  {activeOverridesCount > 0 && (
-                    <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[10px]">
-                      {activeOverridesCount} Modified
-                    </Badge>
-                  )}
                 </div>
                 <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-3">
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-                    All slider adjustments, typography toggles, and row/column overrides take immediate effect on screen, and are burned into generated PDF and Excel exports.
+                    Grouped sliders change the generated PDF column geometry and typography only. Existing budget data and approvals are preserved. Save to keep your PDF preferences.
                   </p>
                   <div className="pt-2 flex flex-col gap-2.5">
                     <Button
@@ -887,16 +800,17 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
               </div>
             </div>
 
-            {/* All thirteen columns are configurable independently in the PDF renderer. */}
+            {/* Responsive PDF formatting matrix: each group slider updates its physical columns. */}
             <div className="border-t border-slate-200 dark:border-slate-800 pt-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Label className="text-sm font-black text-amber-800 dark:text-amber-400 flex items-center gap-2">
-                    <Columns className="h-4 w-4" /> All Column PDF Formatting
+                    <Columns className="h-4 w-4" /> PDF Column Formatting Matrix
                   </Label>
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    Configure all 13 columns: width, minimum cell height, padding, font size and alignment.
-                    Units are PDF points (pt). Row height expands if text needs more space; oversized widths fit to page.
+                    Choose a format property, then adjust each column group with its own slider.
+                    Previous Years and Q1–Q3 update together; their totals and Q4 have separate controls.
+                    Values use PDF points (pt) and do not change approved budget data.
                   </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" className="text-xs font-bold h-8"
@@ -904,70 +818,84 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reset Column Layouts
                 </Button>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                <table className="w-full min-w-[900px] text-xs">
-                  <thead className="bg-slate-900 text-white">
-                    <tr>
-                      <th className="text-left px-3 py-3">Column</th>
-                      <th className="text-left px-3 py-3">Width (pt)</th>
-                      <th className="text-left px-3 py-3">Min Height (pt)</th>
-                      <th className="text-left px-3 py-3">Padding (pt)</th>
-                      <th className="text-left px-3 py-3">Font Size (pt)</th>
-                      <th className="text-left px-3 py-3">Alignment</th>
-                      <th className="px-2 py-3">Reset</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {BUDGET_PDF_COLUMNS.map((column, index) => {
-                      const format = pdfSettings.budgetColumns?.[column.key];
-                      const fields = [
-                        { key: 'widthPt', value: column.width, min: 12, max: 300, step: 1 },
-                        { key: 'heightPt', value: pdfSettings.minCellHeight || 0, min: 0, max: 100, step: 1 },
-                        { key: 'paddingPt', value: pdfSettings.cellPadding, min: 0, max: 20, step: 0.5 },
-                        { key: 'fontSizePt', value: pdfSettings.fontSize, min: 4, max: 20, step: 0.5 },
-                      ] as const;
-                      return (
-                        <tr key={column.key} className={index % 2 ? 'bg-slate-50 dark:bg-slate-800/30' : 'bg-white dark:bg-slate-900'}>
-                          <th scope="row" className="px-3 py-2 font-bold whitespace-nowrap text-left">{column.label}</th>
-                          {fields.map(field => (
-                            <td key={field.key} className="px-2 py-2">
-                              <Input type="number" aria-label={`${column.label} ${field.key}`} min={field.min}
-                                max={field.max} step={field.step}
-                                value={format?.[field.key] ?? field.value}
-                                onChange={e => {
-                                  const raw = e.target.value;
-                                  updateBudgetPdfColumn(column.key, field.key,
-                                    raw === '' ? undefined : Math.max(field.min, Math.min(field.max, Number(raw))));
-                                }}
-                                className="h-8 w-24 bg-white dark:bg-slate-950 text-xs font-mono" />
-                            </td>
-                          ))}
-                          <td className="px-2 py-2">
-                            <select aria-label={`${column.label} alignment`}
-                              className="h-8 rounded-md border border-input bg-background px-2 w-full text-xs"
-                              value={format?.align ?? (pdfSettings.isAllTextCentered ? 'center' : column.align)}
-                              onChange={e => updateBudgetPdfColumn(column.key, 'align', e.target.value as BudgetPdfColumnFormat['align'])}>
-                              <option value="left">Left</option>
-                              <option value="center">Center</option>
-                              <option value="right">Right</option>
-                            </select>
-                          </td>
-                          <td className="px-2 py-2 text-center">
-                            <Button type="button" variant="ghost" size="sm" className="h-8 px-2"
-                              title={`Reset ${column.label}`}
-                              onClick={() => setPdfSettings(previous => {
-                                const budgetColumns = { ...(previous.budgetColumns ?? {}) };
-                                delete budgetColumns[column.key];
-                                return { ...previous, budgetColumns };
-                              })}>
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+
+              <div role="group" aria-label="PDF column formatting property" className="flex flex-wrap gap-2">
+                {BUDGET_PDF_SLIDER_FIELDS.map(control => (
+                  <Button
+                    type="button"
+                    key={control.key}
+                    size="sm"
+                    variant={activeColumnControl === control.key ? 'default' : 'outline'}
+                    aria-pressed={activeColumnControl === control.key}
+                    className={cn('rounded-xl text-xs font-bold', activeColumnControl === control.key && 'bg-amber-600 hover:bg-amber-700 text-white')}
+                    onClick={() => setActiveColumnControl(control.key)}
+                  >
+                    {control.label}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {BUDGET_PDF_COLUMN_GROUPS.map(group => {
+                  const control = BUDGET_PDF_SLIDER_FIELDS.find(item => item.key === activeColumnControl)!;
+                  const firstColumn = BUDGET_PDF_COLUMNS.find(item => item.key === group.keys[0])!;
+                  const currentFormat = pdfSettings.budgetColumns?.[group.keys[0]];
+                  const fallback = activeColumnControl === 'widthPt' ? firstColumn.width
+                    : activeColumnControl === 'heightPt' ? (pdfSettings.minCellHeight || 0)
+                    : activeColumnControl === 'paddingPt' ? pdfSettings.cellPadding
+                    : pdfSettings.fontSize;
+                  const currentValue = currentFormat?.[activeColumnControl] ?? fallback;
+                  const alignment = currentFormat?.align ?? (pdfSettings.isAllTextCentered ? 'center' : firstColumn.align);
+
+                  return (
+                    <div key={group.keys[0]} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 space-y-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-black text-slate-900 dark:text-slate-100">{group.label}</p>
+                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                            {group.keys.length === 1 ? '1 PDF column' : `${group.keys.length} PDF columns linked`}
+                          </p>
+                        </div>
+                        <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
+                          title={`Reset ${group.label} formatting`}
+                          aria-label={`Reset ${group.label} formatting`}
+                          onClick={() => setPdfSettings(previous => {
+                            const budgetColumns = { ...(previous.budgetColumns ?? {}) };
+                            group.keys.forEach(key => { delete budgetColumns[key]; });
+                            return { ...previous, budgetColumns };
+                          })}>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-2.5">
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span>{control.label}</span>
+                          <span className="font-mono text-amber-700 dark:text-amber-400">{currentValue} pt</span>
+                        </div>
+                        <Slider
+                          aria-label={`${group.label} ${control.label}`}
+                          min={control.min}
+                          max={control.max}
+                          step={control.step}
+                          value={[currentValue]}
+                          onValueChange={values => updateBudgetPdfGroup(group.keys, activeColumnControl, values[0])}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[11px] font-semibold" htmlFor={`pdf-alignment-${group.keys[0]}`}>Alignment</Label>
+                        <select id={`pdf-alignment-${group.keys[0]}`}
+                          aria-label={`${group.label} alignment`}
+                          className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                          value={alignment}
+                          onChange={event => updateBudgetPdfGroup(group.keys, 'align', event.target.value as BudgetPdfColumnFormat['align'])}>
+                          <option value="left">Left</option>
+                          <option value="center">Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </CardContent>
@@ -1420,511 +1348,4 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   return isBudgetFullScreen && typeof document !== 'undefined'
     ? createPortal(budgetWorkspace, document.body)
     : budgetWorkspace;
-}
-
-// Full Interactive Column & Row Overrides Dialog (Matches Advance Summary OverrideAllDetailsDialog)
-function OverrideBudgetDetailsDialog({
-  budget,
-  historicalHeaders,
-  currentOverrides,
-  columnHeaderOverrides,
-  metadataOverrides,
-  onApplyOverrides,
-  onResetOverrides,
-}: {
-  budget: BudgetDocument;
-  historicalHeaders: string[];
-  currentOverrides: BudgetRowOverrides;
-  columnHeaderOverrides: BudgetColumnHeaderOverrides;
-  metadataOverrides: BudgetMetadataOverrides;
-  onApplyOverrides: (
-    o: BudgetRowOverrides,
-    c?: BudgetColumnHeaderOverrides,
-    m?: BudgetMetadataOverrides
-  ) => void;
-  onResetOverrides: () => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const [draftOverrides, setDraftOverrides] = React.useState<BudgetRowOverrides>(currentOverrides);
-  const [draftColHeaders, setDraftColHeaders] = React.useState<BudgetColumnHeaderOverrides>(columnHeaderOverrides);
-  const [draftMeta, setDraftMeta] = React.useState<BudgetMetadataOverrides>(metadataOverrides);
-  const [searchQuery, setSearchQuery] = React.useState('');
-  const [activeTab, setActiveTab] = React.useState<'rows' | 'headers' | 'metadata'>('rows');
-
-  React.useEffect(() => {
-    if (open) {
-      setDraftOverrides(JSON.parse(JSON.stringify(currentOverrides || {})));
-      setDraftColHeaders(JSON.parse(JSON.stringify(columnHeaderOverrides || {})));
-      setDraftMeta(JSON.parse(JSON.stringify(metadataOverrides || {})));
-    }
-  }, [open, currentOverrides, columnHeaderOverrides, metadataOverrides]);
-
-  const handleFieldChange = (headId: string, field: keyof BudgetHeadRowOverride, val: any) => {
-    setDraftOverrides(prev => {
-      const next = { ...(prev || {}) };
-      const current = { ...(next[headId] || {}) };
-      (current as any)[field] = val;
-      next[headId] = current;
-      return next;
-    });
-  };
-
-  const handleHistoricalYearChange = (headId: string, yearKey: string, val: any) => {
-    setDraftOverrides(prev => {
-      const next = { ...(prev || {}) };
-      const current = { ...(next[headId] || {}) };
-      const curYears = { ...(current.historicalYears || {}) };
-      if (val === undefined || val === '') {
-        delete curYears[yearKey];
-      } else {
-        curYears[yearKey] = Number(val);
-      }
-      current.historicalYears = curYears;
-      next[headId] = current;
-      return next;
-    });
-  };
-
-  const allHeads = React.useMemo(() => {
-    return (budget.heads || []).slice().sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [budget.heads]);
-
-  const filteredHeads = React.useMemo(() => {
-    if (!searchQuery.trim()) return allHeads;
-    const q = searchQuery.toLowerCase();
-    return allHeads.filter(h =>
-      h.punjabiName.toLowerCase().includes(q) ||
-      h.englishName.toLowerCase().includes(q) ||
-      String(h.sortOrder).includes(q) ||
-      h.category.toLowerCase().includes(q)
-    );
-  }, [allHeads, searchQuery]);
-
-  const activeCount =
-    Object.keys(draftOverrides).length +
-    Object.keys(draftColHeaders).filter(k => Boolean((draftColHeaders as any)[k])).length +
-    Object.keys(draftMeta).filter(k => Boolean((draftMeta as any)[k])).length;
-
-  const handleSave = () => {
-    onApplyOverrides(draftOverrides, draftColHeaders, draftMeta);
-    setOpen(false);
-  };
-
-  const handleClear = () => {
-    onResetOverrides();
-    setOpen(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-xl font-bold h-9 px-4 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 shadow-sm gap-2 text-xs"
-        >
-          <Edit3 className="h-3.5 w-3.5 text-amber-600" />
-          <span>Override All Details</span>
-          {activeCount > 0 && (
-            <Badge className="bg-amber-600 text-white text-[9px] h-4 px-1.5 ml-0.5 font-black">
-              {activeCount}
-            </Badge>
-          )}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-[96vw] lg:max-w-[1450px] max-h-[92vh] flex flex-col rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900 bg-white dark:bg-slate-900 dark:text-slate-100">
-        <DialogHeader className="p-6 md:p-8 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 border-b shrink-0 flex flex-row items-center justify-between">
-          <div>
-            <DialogTitle className="text-xl md:text-2xl font-black flex items-center gap-3 text-amber-950 dark:text-amber-400">
-              <Edit3 className="h-6 w-6 text-amber-600" />
-              Approved Budget Override Control Hub (Every Column, Row &amp; Detail)
-            </DialogTitle>
-            <DialogDescription className="font-medium text-slate-600 dark:text-slate-400 mt-1 text-xs">
-              Override column header names, historical year actuals, quarterly allocations, approved totals, and institutional metadata.
-            </DialogDescription>
-          </div>
-          <Badge className="bg-amber-600 text-white text-xs font-black px-3 py-1">
-            {activeCount} Items Modified
-          </Badge>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          <Tabs defaultValue="rows" className="w-full">
-            <TabsList className="grid grid-cols-3 max-w-md h-10 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-4">
-              <TabsTrigger value="rows" className="rounded-lg text-xs font-bold gap-1.5">
-                <Layers className="h-3.5 w-3.5" />
-                Row Figures
-              </TabsTrigger>
-              <TabsTrigger value="headers" className="rounded-lg text-xs font-bold gap-1.5">
-                <Columns className="h-3.5 w-3.5" />
-                Column Headers
-              </TabsTrigger>
-              <TabsTrigger value="metadata" className="rounded-lg text-xs font-bold gap-1.5">
-                <Building2 className="h-3.5 w-3.5" />
-                Budget Details
-              </TabsTrigger>
-            </TabsList>
-
-            {/* TAB 1: ROW FIGURES */}
-            <TabsContent value="rows" className="space-y-4 m-0">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="relative w-full sm:w-80">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search budget head by name or S.No..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="pl-9 h-10 rounded-xl bg-muted/40 border-none font-bold text-xs"
-                  />
-                </div>
-                <div className="text-xs font-bold text-muted-foreground">
-                  Showing {filteredHeads.length} of {allHeads.length} budget heads. Leave blank to retain calculated value.
-                </div>
-              </div>
-
-              <div className="border rounded-2xl overflow-hidden shadow-sm max-h-[50vh] overflow-y-auto">
-                <Table>
-                  <TableHeader className="bg-slate-900 text-white sticky top-0 z-20">
-                    <TableRow className="border-none text-[9px] uppercase tracking-wider font-black">
-                      <TableHead className="text-white w-12 text-center">Sr</TableHead>
-                      <TableHead className="text-white min-w-[200px]">Head Name</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear1 || historicalHeaders[0]}</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear2 || historicalHeaders[1]}</TableHead>
-                      <TableHead className="text-white min-w-[100px] text-right">{draftColHeaders.previousYear3 || historicalHeaders[2]}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q1 || 'Q1'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q2 || 'Q2'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q3 || 'Q3'}</TableHead>
-                      <TableHead className="text-white min-w-[90px] text-right">{draftColHeaders.q4 || 'Q4'}</TableHead>
-                      <TableHead className="text-white min-w-[110px] text-right bg-amber-900/60">{draftColHeaders.approved || 'Approved'}</TableHead>
-                      <TableHead className="text-white min-w-[110px] text-right">{draftColHeaders.demand || 'Demand'}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="text-xs font-medium">
-                    {filteredHeads.map(h => {
-                      const ov = draftOverrides[h.headId] || {};
-                      const y1Orig = h.historicalYears[historicalHeaders[0]] || 0;
-                      const y2Orig = h.historicalYears[historicalHeaders[1]] || 0;
-                      const y3Orig = h.historicalYears[historicalHeaders[2]] || 0;
-
-                      return (
-                        <TableRow key={h.headId} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50 border-b">
-                          <TableCell className="font-bold text-center text-slate-500">
-                            <Input
-                              type="number"
-                              placeholder={String(h.sortOrder)}
-                              value={ov.sortOrder !== undefined ? ov.sortOrder : ''}
-                              onChange={e => handleFieldChange(h.headId, 'sortOrder', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-14 text-center text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell className="font-black text-slate-900 dark:text-slate-100 text-xs">
-                            <div className="font-bold">{h.punjabiName}</div>
-                            <div className="text-[10px] text-slate-500 font-normal">{h.englishName}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y1Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[0]] !== undefined ? ov.historicalYears[historicalHeaders[0]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[0], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y2Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[1]] !== undefined ? ov.historicalYears[historicalHeaders[1]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[1], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(y3Orig)}
-                              value={ov.historicalYears?.[historicalHeaders[2]] !== undefined ? ov.historicalYears[historicalHeaders[2]] : ''}
-                              onChange={e => handleHistoricalYearChange(h.headId, historicalHeaders[2], e.target.value)}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q1 || 0)}
-                              value={ov.q1 !== undefined ? ov.q1 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q1', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q2 || 0)}
-                              value={ov.q2 !== undefined ? ov.q2 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q2', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q3 || 0)}
-                              value={ov.q3 !== undefined ? ov.q3 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q3', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.q4 || 0)}
-                              value={ov.q4 !== undefined ? ov.q4 : ''}
-                              onChange={e => handleFieldChange(h.headId, 'q4', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-20 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.approvedAmount || 0)}
-                              value={ov.approvedAmount !== undefined ? ov.approvedAmount : ''}
-                              onChange={e => handleFieldChange(h.headId, 'approvedAmount', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-amber-50/60 dark:bg-slate-800 text-amber-900 dark:text-amber-400 border-amber-300"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              placeholder={String(h.demandNextYear || h.proposedAmount || 0)}
-                              value={ov.demandNextYear !== undefined ? ov.demandNextYear : ''}
-                              onChange={e => handleFieldChange(h.headId, 'demandNextYear', e.target.value === '' ? undefined : Number(e.target.value))}
-                              className="h-8 w-24 text-right text-xs font-mono font-bold bg-white dark:bg-slate-800"
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-
-            {/* TAB 2: COLUMN HEADER NAMES */}
-            <TabsContent value="headers" className="space-y-4 m-0">
-              <div className="p-4 bg-amber-50/60 dark:bg-slate-800/50 rounded-2xl border border-amber-200/60 dark:border-slate-700">
-                <p className="text-xs text-amber-950 dark:text-amber-300 font-medium">
-                  Customize the exact labels printed across each column header in the on-screen table, PDF exports, and Excel workbooks.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">S.No Column Header</Label>
-                  <Input
-                    placeholder="S.No / ਲੜੀ"
-                    value={draftColHeaders.sNo || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, sNo: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Account Head Column Header</Label>
-                  <Input
-                    placeholder="Account Head / ਨਾਮ ਖਾਤਾ"
-                    value={draftColHeaders.accountHead || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, accountHead: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 1 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[0]}
-                    value={draftColHeaders.previousYear1 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear1: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 2 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[1]}
-                    value={draftColHeaders.previousYear2 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear2: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Previous Year 3 Header</Label>
-                  <Input
-                    placeholder={historicalHeaders[2]}
-                    value={draftColHeaders.previousYear3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, previousYear3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q1 Header</Label>
-                  <Input
-                    placeholder="Q1 / ਤਿਮਾਹੀ ੧"
-                    value={draftColHeaders.q1 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q1: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q2 Header</Label>
-                  <Input
-                    placeholder="Q2 / ਤਿਮਾਹੀ ੨"
-                    value={draftColHeaders.q2 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q2: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q3 Header</Label>
-                  <Input
-                    placeholder="Q3 / ਤਿਮਾਹੀ ੩"
-                    value={draftColHeaders.q3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q1+Q2+Q3 (9 Months) Header</Label>
-                  <Input
-                    placeholder="Q1+Q2+Q3 / ੯ ਮਹੀਨੇ ਜੋੜ"
-                    value={draftColHeaders.q1q2q3 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q1q2q3: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Q4 Header</Label>
-                  <Input
-                    placeholder="Q4 / ਤਿਮਾਹੀ ੪"
-                    value={draftColHeaders.q4 || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, q4: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Final Total Header</Label>
-                  <Input
-                    placeholder={`${budget.financialYear} Total / ਸਾਲਾਨਾ ਕੁੱਲ`}
-                    value={draftColHeaders.fyTotal || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, fyTotal: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Approved Budget Header</Label>
-                  <Input
-                    placeholder="Approved Budget / ਪ੍ਰਵਾਨਿਤ ਬਜਟ"
-                    value={draftColHeaders.approved || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, approved: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Demand Next Year Header</Label>
-                  <Input
-                    placeholder="Demand Next Year / ਅਗਲੇ ਸਾਲ ਮੰਗ"
-                    value={draftColHeaders.demand || ''}
-                    onChange={e => setDraftColHeaders(prev => ({ ...prev, demand: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-            </TabsContent>
-
-            {/* TAB 3: INSTITUTIONAL & BUDGET DETAILS */}
-            <TabsContent value="metadata" className="space-y-4 m-0">
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  Override top-level institutional identifiers printed on official headers, verification records, and reports.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Institution Name</Label>
-                  <Input
-                    placeholder={budget.institutionName || budget.budgetHead}
-                    value={draftMeta.institutionName || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, institutionName: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Budget Name</Label>
-                  <Input
-                    placeholder={budget.budgetName}
-                    value={draftMeta.budgetName || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, budgetName: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Budget Head</Label>
-                  <Input
-                    placeholder={budget.budgetHead}
-                    value={draftMeta.budgetHead || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, budgetHead: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Financial Year</Label>
-                  <Input
-                    placeholder={budget.financialYear}
-                    value={draftMeta.financialYear || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, financialYear: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Version</Label>
-                  <Input
-                    placeholder={String(budget.version)}
-                    value={draftMeta.version !== undefined ? String(draftMeta.version) : ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, version: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">Official Status</Label>
-                  <Input
-                    placeholder={budget.status}
-                    value={draftMeta.status || ''}
-                    onChange={e => setDraftMeta(prev => ({ ...prev, status: e.target.value }))}
-                    className="h-9 text-xs font-bold bg-white dark:bg-slate-800"
-                  />
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        <DialogFooter className="p-6 bg-muted/20 dark:bg-slate-800/40 border-t shrink-0 flex flex-row items-center justify-between">
-          <Button
-            variant="ghost"
-            className="rounded-xl font-black text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-            onClick={handleClear}
-          >
-            <Trash2 className="h-4 w-4 mr-1.5" /> Reset All Overrides
-          </Button>
-          <div className="flex gap-3">
-            <Button variant="outline" className="rounded-xl font-bold px-6" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button className="rounded-xl font-black px-8 shadow-xl bg-amber-600 hover:bg-amber-700 text-white" onClick={handleSave}>
-              <Check className="h-4 w-4 mr-1.5" /> Commit &amp; Apply Overrides
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }
