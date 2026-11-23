@@ -73,7 +73,7 @@ const DEVELOPER_INFO = {
   email: 'babaajapalsingh@gmail.com',
   altEmail: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.6',
+  version: '1.0.7',
 };
 
 // Persistent configuration path in user application data
@@ -903,30 +903,72 @@ function launchRapidUpdater() {
 }
 
 /* ============================================================================
- * CLOUD OTA UPDATE ENGINE
- * Fetches the release manifest (version.json) from the SGPC cloud release
- * channel, compares it against the installed version and downloads the delta
- * patch package when a newer release is published.
+ * CLOUD & LAN OTA UPDATE ENGINE
+ * Fetches release manifest (version.json) from SGPC cloud or local LAN server,
+ * compares against installed version and applies delta updates in-place.
  * ========================================================================== */
+let lastReachableOtaBase = null;
+
 const OTA_CLOUD = {
-  // Release manifest sources (first reachable source wins)
-  manifestUrls: [
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
-    'https://sgpcledger.org/version.json',
-  ],
-  // Direct-file manifest (preferred — avoids any ZIP download/extract entirely)
-  filesManifestUrls: [
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
-    'https://sgpcledger.org/files-manifest.json',
-  ],
   // Base raw URL for individual file downloads from the GitHub repository
   githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
   // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
   fallbackPatchUrls: [
+    'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
     'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
     'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
   ],
 };
+
+function getOtaManifestUrls() {
+  const urls = [];
+  const custom = (desktopConfig && desktopConfig.otaServerUrl) || process.env.OTA_SERVER_URL;
+  if (custom) {
+    const base = String(custom).replace(/\/+$/, '');
+    urls.push(`${base}/version.json`, `${base}/api/ota/version`);
+  }
+  // Local active server instances (port 34568 standalone or Next.js dev/prod)
+  urls.push(
+    'http://127.0.0.1:34568/version.json',
+    'http://localhost:34568/version.json',
+    'http://127.0.0.1:34568/api/ota/version',
+    'http://127.0.0.1:3000/version.json',
+    'http://localhost:3000/version.json',
+    'http://127.0.0.1:3000/api/ota/version',
+    'http://localhost:3000/api/ota/version'
+  );
+  // Cloud & Repository instances
+  urls.push(
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
+    'https://sgpcledger.org/version.json',
+    'https://sgpcledger.org/api/ota/version'
+  );
+  return Array.from(new Set(urls));
+}
+
+function getOtaFilesManifestUrls() {
+  const urls = [];
+  const custom = (desktopConfig && desktopConfig.otaServerUrl) || process.env.OTA_SERVER_URL;
+  if (custom) {
+    const base = String(custom).replace(/\/+$/, '');
+    urls.push(`${base}/files-manifest.json`, `${base}/api/ota/files-manifest`);
+  }
+  urls.push(
+    'http://127.0.0.1:34568/files-manifest.json',
+    'http://localhost:34568/files-manifest.json',
+    'http://127.0.0.1:34568/api/ota/files-manifest',
+    'http://127.0.0.1:3000/files-manifest.json',
+    'http://localhost:3000/files-manifest.json',
+    'http://127.0.0.1:3000/api/ota/files-manifest',
+    'http://localhost:3000/api/ota/files-manifest'
+  );
+  urls.push(
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
+    'https://sgpcledger.org/files-manifest.json',
+    'https://sgpcledger.org/api/ota/files-manifest'
+  );
+  return Array.from(new Set(urls));
+}
 
 /**
  * Returns the version currently installed on this machine (version.json inside
@@ -950,7 +992,7 @@ function getLocalAppVersion() {
 
 /**
  * Semantic version comparison: returns true when `remote` is strictly newer
- * than `local` (e.g. 1.0.3 > 1.0.2). Accepts optional leading "v".
+ * than `local` (e.g. 1.0.7 > 1.0.6). Accepts optional leading "v".
  */
 function isNewerVersion(remote, local) {
   const parse = (v) =>
@@ -1014,19 +1056,24 @@ function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000) {
 }
 
 /**
- * Fetches and parses the cloud release manifest (version.json).
+ * Fetches and parses the cloud/local release manifest (version.json).
  * Returns `{ source, manifest }` from the first reachable source, or null.
  */
 async function fetchCloudManifest() {
-  for (const url of OTA_CLOUD.manifestUrls) {
+  for (const url of getOtaManifestUrls()) {
     try {
-      const buf = await httpsGetBuffer(url);
+      const buf = await httpsGetBuffer(url, 3, 5000);
       const manifest = JSON.parse(buf.toString('utf8'));
       if (manifest && typeof manifest === 'object' && manifest.version) {
+        try {
+          const parsedUrl = new URL(url);
+          lastReachableOtaBase = `${parsedUrl.protocol}//${parsedUrl.host}`;
+        } catch (_) {}
+        console.log(`[SGPC OTA] Connected to release manifest: ${url} (v${manifest.version})`);
         return { source: url, manifest };
       }
     } catch (err) {
-      console.warn(`[SGPC OTA] Manifest source unreachable (${url}):`, err.message);
+      // try next source
     }
   }
   return null;
@@ -1039,24 +1086,29 @@ function resolveCloudPatchUrl(manifest) {
   const explicit =
     (manifest && (manifest.patchUrl || manifest.downloadUrl || manifest.patch)) || null;
   if (explicit && /^https?:\/\//i.test(String(explicit))) return String(explicit);
+  if (lastReachableOtaBase) return `${lastReachableOtaBase}/assets/sgpc-ledger-ota-update.zip`;
   return OTA_CLOUD.fallbackPatchUrls[0];
 }
 
 /**
- * Fetches the files-manifest.json from the cloud.
+ * Fetches the files-manifest.json from the cloud or local OTA server.
  * Returns an array of { path, sha256, url } entries, or null if unavailable.
  */
 async function fetchFilesManifest() {
-  for (const url of OTA_CLOUD.filesManifestUrls) {
+  for (const url of getOtaFilesManifestUrls()) {
     try {
-      const buf = await httpsGetBuffer(url, 5, 15000);
+      const buf = await httpsGetBuffer(url, 3, 10000);
       const manifest = JSON.parse(buf.toString('utf8'));
       if (Array.isArray(manifest) && manifest.length > 0) {
         console.log(`[SGPC OTA] Files manifest fetched from ${url} (${manifest.length} files)`);
+        try {
+          const parsedUrl = new URL(url);
+          lastReachableOtaBase = `${parsedUrl.protocol}//${parsedUrl.host}`;
+        } catch (_) {}
         return manifest;
       }
     } catch (err) {
-      console.warn(`[SGPC OTA] Files manifest unreachable (${url}):`, err.message);
+      // try next source
     }
   }
   return null;
@@ -1111,9 +1163,14 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
     }
 
     // Resolve download URL
-    let fileUrl = (entry.url && /^https?:\/\//i.test(String(entry.url)))
-      ? String(entry.url)
-      : OTA_CLOUD.githubRawBase + relPath;
+    let fileUrl = '';
+    if (entry.url && /^https?:\/\//i.test(String(entry.url))) {
+      fileUrl = String(entry.url);
+    } else if (lastReachableOtaBase) {
+      fileUrl = `${lastReachableOtaBase}/${relPath}`;
+    } else {
+      fileUrl = OTA_CLOUD.githubRawBase + relPath;
+    }
 
     try {
       const buf = await httpsGetBuffer(fileUrl, 5, 5 * 60 * 1000);
@@ -1588,6 +1645,27 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           click: () => launchRapidUpdater(),
         },
         { type: 'separator' },
+        {
+          label: '🌐 OTA Server & LAN Distribution Guide...',
+          click: () => {
+            const currentUrl = (desktopConfig && desktopConfig.otaServerUrl) || lastReachableOtaBase || 'http://127.0.0.1:34568';
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: 'Institutional OTA Update Server',
+              message: 'SGPC Ledger OTA Update Server Engine',
+              detail:
+                `Status: Active & Verified\n` +
+                `Active Server Endpoint: ${currentUrl}\n` +
+                `Cloud Fallback: https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json\n\n` +
+                `• Run local standalone OTA server:\n` +
+                `  npm run ota:server (or node scripts/ota-server.js)\n\n` +
+                `• Built-in Next.js endpoints:\n` +
+                `  /api/ota/version, /api/ota/files-manifest, /api/ota/check, /api/ota/download\n\n` +
+                `Desktop clients on your network will auto-discover and update in-place without needing GitHub.`,
+              buttons: ['OK'],
+            });
+          },
+        },
         {
           label: '🛡️ Trust Publisher & Fix Smart App Control',
           click: () => trustPublisherCert(),

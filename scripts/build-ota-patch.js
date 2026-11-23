@@ -47,30 +47,37 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
+  releaseName: 'SGPC Ledger ERP - Cloud & LAN OTA Release',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
-    'Cloud OTA update channel (GitHub Releases + sgpcledger.org fallback)',
+    'Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking',
+    'Deferred Bank Sync: Bank deposits & Contra JVs post upon explicit confirmation',
+    'Authentic Tally Transaction Sync for Fixed Assets (real purchase dates & acquisition costs)',
+    'Enhanced Token-Aware Fuzzy Matching across Day Book, Chart of Accounts, and Journal Vouchers',
+    'Dedicated Next.js OTA Server endpoints (/api/ota/version, /api/ota/files-manifest, /api/ota/check)',
+    'Standalone lightweight OTA server utility (scripts/ota-server.js) for LAN distribution',
+    'Dynamic budget PDF formatting and custom table style overrides',
+    'Cloud OTA update channel (GitHub Releases + sgpcledger.org + local LAN)',
     'Lightweight in-place file override update engine',
     'Windows 11 Smart App Control institutional Authenticode verification',
-    'Universal report printing with clean pagination & hidden tools',
-    'Main Home navigation button in top header',
-    'Offline standalone priority engine (127.0.0.1:34567)',
-    'Full screen for app functions: ledgers, reports & terminals run edge-to-edge',
-    'Automatic full screen on institutional screens, windowed at login/home',
-    'Public web deployment now opens directly on the clearance portal'
+    'Universal report printing with clean pagination & hidden tools'
   ],
   type: 'delta_patch',
-  // Where clients download the per-file manifest (preferred — no ZIP required)
   filesManifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
-  // ZIP fallback (kept for compatibility with older installed clients)
   patchUrl: 'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
   manifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json'
 };
 fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(versionMeta, null, 2), 'utf8');
 fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(otaStagingDir, 'version.json'));
+
+const publicDir = path.join(rootDir, 'public');
+const publicAssetsDir = path.join(publicDir, 'assets');
+if (!fs.existsSync(publicAssetsDir)) {
+  fs.mkdirSync(publicAssetsDir, { recursive: true });
+}
+fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
 
 console.log('[1/5] Gathering required delta update files (excluding heavy electron & node_modules binaries)...');
 
@@ -152,6 +159,7 @@ buildFilesManifest(otaStagingDir, otaStagingDir);
 const filesManifestPath = path.join(rootDir, 'files-manifest.json');
 fs.writeFileSync(filesManifestPath, JSON.stringify(filesManifest, null, 2), 'utf8');
 fs.copyFileSync(filesManifestPath, path.join(otaStagingDir, 'files-manifest.json'));
+fs.copyFileSync(filesManifestPath, path.join(publicDir, 'files-manifest.json'));
 console.log(`Generated files-manifest.json with ${filesManifest.length} entries → ${filesManifestPath}`);
 
 // 4b. Create delta zip package using PowerShell ZipFile
@@ -168,6 +176,9 @@ const zipStats = fs.statSync(zipPath);
 const zipSizeMb = (zipStats.size / (1024 * 1024)).toFixed(2);
 console.log(`Successfully created OTA delta package: sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
 
+// Copy zip to public/assets for web serving
+fs.copyFileSync(zipPath, path.join(publicAssetsDir, 'sgpc-ledger-ota-update.zip'));
+
 // 4b. Publish the sha512 checksum + size into the CLOUD manifest (version.json at
 //     repository root) so installed clients can verify the downloaded patch.
 //     Only the root copy is updated — the zip already contains the manifest copy.
@@ -177,6 +188,7 @@ try {
   cloudManifest.sha512 = zipSha512;
   cloudManifest.sizeBytes = zipStats.size;
   fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
+  fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
   console.log(`Cloud manifest updated with sha512 checksum (${zipStats.size} bytes).`);
 } catch (e) {
   console.warn('Failed to embed sha512 into cloud manifest:', e.message);
@@ -196,6 +208,18 @@ if (fs.existsSync(icoPath)) {
 
 const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
 execSync(cscCmd, { stdio: 'inherit' });
+
+// Copy compiled updater to public/assets
+if (fs.existsSync(updaterOut)) {
+  fs.copyFileSync(updaterOut, path.join(publicAssetsDir, 'SGPC Ledger Update.exe'));
+}
+
+// Copy setup installer to public/assets if present
+const setupExe = path.join(rootDir, 'dist', 'installer', 'SGPC Ledger Setup.exe');
+if (fs.existsSync(setupExe)) {
+  fs.copyFileSync(setupExe, path.join(assetsDir, 'SGPC Ledger Setup.exe'));
+  fs.copyFileSync(setupExe, path.join(publicAssetsDir, 'SGPC Ledger Setup.exe'));
+}
 
 const exeStats = fs.statSync(updaterOut);
 const exeSizeMb = (exeStats.size / (1024 * 1024)).toFixed(2);
