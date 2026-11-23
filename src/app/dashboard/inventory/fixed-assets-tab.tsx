@@ -72,7 +72,7 @@ import {
 } from 'lucide-react';
 import { getStoredAccounts, getStoredDayBook, saveStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import { getStoredTallyBatches } from '@/lib/tally-importer';
-import { extractRealTallyVouchersForAsset } from '@/lib/fixed-assets-sync';
+import { extractRealTallyVouchersForAsset, extractRealTallyVouchersForAssetAsync } from '@/lib/fixed-assets-sync';
 import {
   AssetRepairChallan,
   REPAIR_CHALLAN_EVENT,
@@ -533,12 +533,12 @@ export function FixedAssetsTab() {
 
   const [isSyncingTally, setIsSyncingTally] = React.useState(false);
 
-  const handleSyncFromTallyTransactions = async () => {
-    setIsSyncingTally(true);
+  const handleSyncFromTallyTransactions = async (silent = false) => {
+    if (!silent) setIsSyncingTally(true);
     let updatedCount = 0;
     try {
       for (const asset of fixedAssets) {
-        const realData = extractRealTallyVouchersForAsset(asset.name);
+        const realData = await extractRealTallyVouchersForAssetAsync(asset.name, currentBranchId || undefined);
         if (realData && (realData.purchaseCost !== asset.purchaseCost || realData.purchaseDate !== asset.purchaseDate)) {
           await updateFixedAsset(asset.id, {
             purchaseCost: realData.purchaseCost,
@@ -553,22 +553,37 @@ export function FixedAssetsTab() {
           title: 'Tally Transactions Synchronized',
           description: `Successfully updated ${updatedCount} fixed asset(s) with authentic Tally voucher purchase dates and costs.`,
         });
-      } else {
+      } else if (!silent) {
         toast({
           title: 'All Assets Up to Date',
-          description: 'No newer or unmapped Tally transaction records were found for the current asset register.',
+          description: 'All asset purchase costs and dates are reconciled with authentic Tally records.',
         });
       }
     } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sync Failed',
-        description: err.message || 'Could not synchronize Tally transactions.',
-      });
+      if (!silent) {
+        toast({
+          variant: 'destructive',
+          title: 'Sync Failed',
+          description: err.message || 'Could not synchronize Tally transactions.',
+        });
+      }
     } finally {
-      setIsSyncingTally(false);
+      if (!silent) setIsSyncingTally(false);
     }
   };
+
+  // Auto-reconcile fallback assets (₹10,000 / 01 Apr 2023) on initial load
+  const autoReconciledRef = React.useRef(false);
+  React.useEffect(() => {
+    if (autoReconciledRef.current || !fixedAssets.length) return;
+    const hasFallbackAssets = fixedAssets.some(
+      a => (a.purchaseCost === 10000 && a.purchaseDate === '2023-04-01') || !a.purchaseDate
+    );
+    if (hasFallbackAssets) {
+      autoReconciledRef.current = true;
+      void handleSyncFromTallyTransactions(true);
+    }
+  }, [fixedAssets]);
 
   // Outward challan: the asset (plus any store item issued with it) leaves on an
   // official challan and the repair purchase order is raised in Bill Management.

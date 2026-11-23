@@ -527,6 +527,36 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   };
 
   // On-screen table cell styles dynamically bound to pdfSettings
+  const getColStyle = React.useCallback((colKey: BudgetPdfColumnKey, isHeader = false): React.CSSProperties => {
+    const colDef = pdfSettings.budgetColumns?.[colKey];
+    const widthPx = colDef?.widthPt ? Math.round(colDef.widthPt * 1.5) : undefined;
+    const paddingPx = colDef?.paddingPt !== undefined
+      ? Math.max(2, colDef.paddingPt * 2)
+      : (isHeader ? Math.max(4, pdfSettings.cellPadding * 2.5) : Math.max(3, pdfSettings.cellPadding * 2));
+    const fontSize = colDef?.fontSizePt !== undefined
+      ? `${colDef.fontSizePt + 2}pt`
+      : (isHeader ? `${pdfSettings.fontSize + 2.5}pt` : `${pdfSettings.fontSize + 2}pt`);
+    const defaultAlign = colKey === 'sNo' ? 'center' : colKey === 'accountHead' ? 'left' : 'right';
+    const textAlign = colDef?.align || (isHeader ? defaultAlign : (pdfSettings.isAllTextCentered ? 'center' : defaultAlign));
+    const fontWeight = isHeader
+      ? (pdfSettings.isHeaderBold ? 'bold' : 'normal')
+      : (pdfSettings.isAllTextBold ? 'bold' : undefined);
+    const minHeight = !isHeader && (colDef?.heightPt || pdfSettings.minCellHeight > 0)
+      ? `${Math.max(colDef?.heightPt || 0, pdfSettings.minCellHeight)}px`
+      : undefined;
+
+    return {
+      width: widthPx ? `${widthPx}px` : undefined,
+      minWidth: widthPx ? `${widthPx}px` : undefined,
+      maxWidth: widthPx ? `${widthPx}px` : undefined,
+      padding: `${paddingPx}px`,
+      fontSize,
+      textAlign,
+      fontWeight,
+      minHeight,
+    };
+  }, [pdfSettings]);
+
   const headerCellStyle: React.CSSProperties = {
     fontWeight: pdfSettings.isHeaderBold ? 'bold' : 'normal',
     padding: `${Math.max(4, pdfSettings.cellPadding * 2.5)}px`,
@@ -1006,17 +1036,17 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             <table className="w-full border-collapse border border-slate-400 min-w-max border-separate border-spacing-0">
               <thead>
                 <tr className="bg-slate-200 text-slate-900 border-b border-slate-400">
-                  <th style={headerCellStyle} className="border border-slate-400 text-center w-12">
+                  <th style={getColStyle('sNo', true)} className="border border-slate-400">
                     {columnHeaderOverrides.sNo || (langMode === 'pa' ? 'ਲੜੀ' : langMode === 'bilingual' ? 'ਲੜੀ (S.No)' : 'S.No')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-left w-[155px] min-w-[155px] max-w-[155px] truncate">
+                  <th style={getColStyle('accountHead', true)} className="border border-slate-400 truncate">
                     {columnHeaderOverrides.accountHead || (langMode === 'pa'
                       ? 'ਨਾਮ ਖਾਤਾ'
                       : langMode === 'bilingual'
                       ? 'ਨਾਮ ਖਾਤਾ (Head)'
                       : 'Account Head')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('previousYear1', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.previousYear1 || (
                       <>
                         {historicalHeaders[0]}
@@ -1026,7 +1056,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       </>
                     )}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('previousYear2', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.previousYear2 || (
                       <>
                         {historicalHeaders[1]}
@@ -1036,7 +1066,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       </>
                     )}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('previousYear3', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.previousYear3 || (
                       <>
                         {historicalHeaders[2]}
@@ -1046,28 +1076,28 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       </>
                     )}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('q1', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.q1 || reportLabel('ਤਿਮਾਹੀ ੧', 'Q1')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('q2', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.q2 || reportLabel('ਤਿਮਾਹੀ ੨', 'Q2')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('q3', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.q3 || reportLabel('ਤਿਮਾਹੀ ੩', 'Q3')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/60">
+                  <th style={getColStyle('q1q2q3', true)} className="border border-slate-400 whitespace-nowrap font-bold bg-slate-300/60">
                     {columnHeaderOverrides.q1q2q3 || reportLabel('੯ ਮਹੀਨੇ ਜੋੜ', 'Q1+Q2+Q3')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[140px] min-w-[140px] whitespace-nowrap">
+                  <th style={getColStyle('q4', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.q4 || reportLabel('ਤਿਮਾਹੀ ੪', 'Q4')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[155px] min-w-[155px] whitespace-nowrap font-bold bg-slate-300/80">
+                  <th style={getColStyle('fyTotal', true)} className="border border-slate-400 whitespace-nowrap font-bold bg-slate-300/80">
                     {columnHeaderOverrides.fyTotal || reportLabel('ਸਾਲਾਨਾ ਕੁੱਲ', `${effectiveFinancialYear} Total`)}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[150px] min-w-[150px] whitespace-nowrap font-bold bg-amber-100/50">
+                  <th style={getColStyle('approved', true)} className="border border-slate-400 whitespace-nowrap font-bold bg-amber-100/50">
                     {columnHeaderOverrides.approved || reportLabel('ਪ੍ਰਵਾਨਿਤ ਬਜਟ', 'Approved Budget')}
                   </th>
-                  <th style={headerCellStyle} className="border border-slate-400 text-right w-[150px] min-w-[150px] whitespace-nowrap">
+                  <th style={getColStyle('demand', true)} className="border border-slate-400 whitespace-nowrap">
                     {columnHeaderOverrides.demand || reportLabel('ਅਗਲੇ ਸਾਲ ਮੰਗ', 'Demand Next Year')}
                   </th>
                 </tr>
@@ -1088,46 +1118,46 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   const isModified = Boolean(rowOverrides[h.headId]);
                   return (
                     <tr key={h.headId} className={cn("border-b border-slate-300 hover:bg-slate-50 transition-colors", isModified && "bg-amber-50/30")}>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-center font-mono">
+                      <td style={getColStyle('sNo')} className="border-r border-slate-300 font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 w-[155px] min-w-[155px] max-w-[155px] truncate">
+                      <td style={getColStyle('accountHead')} className="border-r border-slate-300 truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
-                      <td style={bodyCellStyle} className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
+                      <td style={getColStyle('previousYear1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td style={getColStyle('previousYear2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td style={getColStyle('previousYear3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td style={getColStyle('q1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td style={getColStyle('q2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td style={getColStyle('q3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td style={getColStyle('q1q2q3')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td style={getColStyle('q4')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td style={getColStyle('fyTotal')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td style={getColStyle('approved')} className="border-r border-slate-300 font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td style={getColStyle('demand')} className="p-1.5 font-mono tabular-nums whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : langMode === 'bilingual' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : 'TOTAL INCOME'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-400"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-400 font-black truncate" title={langMode === 'pa' ? 'ਆਮਦਨ ਜੋੜ' : langMode === 'bilingual' ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)' : 'TOTAL INCOME'}>
                     {langMode === 'pa'
                       ? 'ਆਮਦਨ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)'
                       : 'TOTAL INCOME'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-slate-300/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(incomeSum.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(incomeSum.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-slate-300/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(incomeSum.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-100/60 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(incomeSum.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(incomeSum.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-slate-300/70 whitespace-nowrap">{fmt(incomeSum.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(incomeSum.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-slate-300/90 whitespace-nowrap">{fmt(incomeSum.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-100/60 whitespace-nowrap">{fmt(incomeSum.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(incomeSum.demand)}</td>
                 </tr>
 
                 {/* 2. P/L SUPPORT SECTION */}
@@ -1145,69 +1175,69 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   const isModified = Boolean(rowOverrides[h.headId]);
                   return (
                     <tr key={h.headId} className={cn("border-b border-slate-300 hover:bg-slate-50 transition-colors", isModified && "bg-amber-50/30")}>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-center font-mono">
+                      <td style={getColStyle('sNo')} className="border-r border-slate-300 font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 w-[155px] min-w-[155px] max-w-[155px] truncate">
+                      <td style={getColStyle('accountHead')} className="border-r border-slate-300 truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold text-amber-900 bg-amber-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
-                      <td style={bodyCellStyle} className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
+                      <td style={getColStyle('previousYear1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td style={getColStyle('previousYear2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td style={getColStyle('previousYear3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td style={getColStyle('q1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td style={getColStyle('q2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td style={getColStyle('q3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td style={getColStyle('q1q2q3')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td style={getColStyle('q4')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td style={getColStyle('fyTotal')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td style={getColStyle('approved')} className="border-r border-slate-300 font-mono tabular-nums font-bold text-amber-900 bg-amber-50/50 whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td style={getColStyle('demand')} className="p-1.5 font-mono tabular-nums whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-amber-100/90 font-bold border-y-2 border-slate-400">
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L SUPPORT)' : 'TOTAL P/L SUPPORT'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-400"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-400 font-black truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L SUPPORT)' : 'TOTAL P/L SUPPORT'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L SUPPORT)'
                       : 'TOTAL P/L SUPPORT'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(plSum.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(plSum.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(plSum.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(plSum.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(plSum.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200/70 whitespace-nowrap">{fmt(plSum.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(plSum.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200/90 whitespace-nowrap">{fmt(plSum.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200 whitespace-nowrap">{fmt(plSum.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(plSum.demand)}</td>
                 </tr>
 
                 {/* Combined Inflow Row */}
                 <tr className="bg-emerald-100/90 font-black border-y-2 border-slate-500 text-emerald-950">
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : langMode === 'bilingual' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL INFLOW' : 'TOTAL (INCOME + SUPPORT)'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-400"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-400 font-black truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)' : langMode === 'bilingual' ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL INFLOW' : 'TOTAL (INCOME + SUPPORT)'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL INFLOW'
                       : 'TOTAL (INCOME + SUPPORT)'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-emerald-200/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-emerald-200/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-emerald-200 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-emerald-200/70 whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-emerald-200/90 whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-emerald-200 whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
 
                 {/* 3. EXPENSES SECTION */}
@@ -1225,92 +1255,92 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   const isModified = Boolean(rowOverrides[h.headId]);
                   return (
                     <tr key={h.headId} className={cn("border-b border-slate-300 hover:bg-slate-50 transition-colors", isModified && "bg-amber-50/30")}>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-center font-mono">
+                      <td style={getColStyle('sNo')} className="border-r border-slate-300 font-mono">
                         {formatSortOrder(h.sortOrder)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 w-[155px] min-w-[155px] max-w-[155px] truncate">
+                      <td style={getColStyle('accountHead')} className="border-r border-slate-300 truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.y3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q1)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q2)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.q1q2q3)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(c.q4)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold bg-slate-100 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(c.fyTotal)}</td>
-                      <td style={bodyCellStyle} className="border-r border-slate-300 text-right font-mono tabular-nums font-bold text-rose-900 bg-rose-50/50 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.approved)}</td>
-                      <td style={bodyCellStyle} className="p-1.5 text-right font-mono tabular-nums w-[150px] min-w-[150px] whitespace-nowrap">{fmt(c.demand)}</td>
+                      <td style={getColStyle('previousYear1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td style={getColStyle('previousYear2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td style={getColStyle('previousYear3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td style={getColStyle('q1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td style={getColStyle('q2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td style={getColStyle('q3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td style={getColStyle('q1q2q3')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td style={getColStyle('q4')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td style={getColStyle('fyTotal')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td style={getColStyle('approved')} className="border-r border-slate-300 font-mono tabular-nums font-bold text-rose-900 bg-rose-50/50 whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td style={getColStyle('demand')} className="p-1.5 font-mono tabular-nums whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-rose-100/90 font-bold border-y-2 border-slate-400">
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)' : 'TOTAL EXPENDITURE'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-400"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-400 font-black truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)' : 'TOTAL EXPENDITURE'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)'
                       : 'TOTAL EXPENDITURE'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-rose-200/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(expenseSum.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(expenseSum.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-rose-200/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(expenseSum.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-rose-200 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(expenseSum.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(expenseSum.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-rose-200/70 whitespace-nowrap">{fmt(expenseSum.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(expenseSum.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-rose-200/90 whitespace-nowrap">{fmt(expenseSum.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-rose-200 whitespace-nowrap">{fmt(expenseSum.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(expenseSum.demand)}</td>
                 </tr>
 
                 {/* Surplus / Deficit Row */}
                 <tr className="bg-amber-100/90 font-black border-y border-slate-400 text-amber-950">
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਬੱਚਤ / ਘਾਟਾ' : langMode === 'bilingual' ? 'ਬੱਚਤ / ਘਾਟਾ (SURPLUS / DEFICIT)' : 'SURPLUS / DEFICIT'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-400"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-400 font-black truncate" title={langMode === 'pa' ? 'ਬੱਚਤ / ਘਾਟਾ' : langMode === 'bilingual' ? 'ਬੱਚਤ / ਘਾਟਾ (SURPLUS / DEFICIT)' : 'SURPLUS / DEFICIT'}>
                     {langMode === 'pa'
                       ? 'ਬੱਚਤ / ਘਾਟਾ'
                       : langMode === 'bilingual'
                       ? 'ਬੱਚਤ / ਘਾਟਾ (SURPLUS / DEFICIT)'
                       : 'SURPLUS / DEFICIT'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(surplus.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(surplus.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(surplus.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-400 text-right font-mono tabular-nums font-black bg-amber-200 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(surplus.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(surplus.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200/70 whitespace-nowrap">{fmt(surplus.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(surplus.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200/90 whitespace-nowrap">{fmt(surplus.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-400 font-mono tabular-nums font-black bg-amber-200 whitespace-nowrap">{fmt(surplus.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(surplus.demand)}</td>
                 </tr>
 
                 {/* Grand Total Balanced */}
                 <tr className="bg-slate-300 font-black border-t-2 border-slate-700 text-slate-950">
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-center"></td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 font-black w-[155px] min-w-[155px] max-w-[155px] truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ / GRAND TOTAL BALANCED' : 'GRAND TOTAL BALANCED'}>
+                  <td style={getColStyle('sNo')} className="border-r border-slate-500"></td>
+                  <td style={getColStyle('accountHead')} className="border-r border-slate-500 font-black truncate" title={langMode === 'pa' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ' : langMode === 'bilingual' ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ / GRAND TOTAL BALANCED' : 'GRAND TOTAL BALANCED'}>
                     {langMode === 'pa'
                       ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ'
                       : langMode === 'bilingual'
                       ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ / GRAND TOTAL BALANCED'
                       : 'GRAND TOTAL BALANCED'}
                   </td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums font-black bg-slate-400/70 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums w-[140px] min-w-[140px] whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums font-black bg-slate-400/90 w-[155px] min-w-[155px] whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td style={bodyCellStyle} className="border-r border-slate-500 text-right font-mono tabular-nums font-black bg-amber-200 w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
-                  <td style={bodyCellStyle} className="p-2 text-right font-mono tabular-nums font-bold w-[150px] min-w-[150px] whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
+                  <td style={getColStyle('previousYear1')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td style={getColStyle('previousYear2')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td style={getColStyle('previousYear3')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td style={getColStyle('q1')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td style={getColStyle('q2')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td style={getColStyle('q3')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td style={getColStyle('q1q2q3')} className="border-r border-slate-500 font-mono tabular-nums font-black bg-slate-400/70 whitespace-nowrap">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td style={getColStyle('q4')} className="border-r border-slate-500 font-mono tabular-nums whitespace-nowrap">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td style={getColStyle('fyTotal')} className="border-r border-slate-500 font-mono tabular-nums font-black bg-slate-400/90 whitespace-nowrap">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td style={getColStyle('approved')} className="border-r border-slate-500 font-mono tabular-nums font-black bg-amber-200 whitespace-nowrap">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td style={getColStyle('demand')} className="p-2 font-mono tabular-nums font-bold whitespace-nowrap">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
               </tbody>
             </table>

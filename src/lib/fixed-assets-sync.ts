@@ -370,6 +370,41 @@ export async function syncFixedAssetsFromTallyImport({
   };
 }
 
+/**
+ * Token-aware fuzzy matcher for asset names against voucher ledgers, particulars, and narrations.
+ */
+export function matchesAssetLedger(targetText: string, assetName: string): boolean {
+  if (!targetText || !assetName) return false;
+  const tNorm = targetText.trim().toLowerCase();
+  const aNorm = assetName.trim().toLowerCase();
+  if (tNorm === aNorm) return true;
+  if (tNorm.includes(aNorm) || aNorm.includes(tNorm)) return true;
+
+  const stem = (w: string) => w.replace(/(ing|tion|ed|ers?|s)$/, '');
+  const cleanTokens = (str: string) =>
+    str
+      .toLowerCase()
+      .replace(/\b(a\/c|ac|account|dr|cr|purchase|fixed|asset|store|campus|dept|department)\b/g, ' ')
+      .replace(/[^a-z0-9]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 2)
+      .map(stem);
+
+  const assetTokens = cleanTokens(assetName);
+  if (assetTokens.length === 0) return false;
+
+  const targetTokens = cleanTokens(targetText);
+  let matchedCount = 0;
+  for (const aTok of assetTokens) {
+    if (targetTokens.some(tTok => tTok === aTok || tTok.startsWith(aTok) || aTok.startsWith(tTok))) {
+      matchedCount++;
+    }
+  }
+
+  // Match if at least 2 tokens match, or 1 token if asset only has 1 token
+  return matchedCount >= Math.min(2, assetTokens.length);
+}
+
 export interface RealTallyAssetVoucherData {
   purchaseCost: number;
   purchaseDate: string;
@@ -382,7 +417,6 @@ export interface RealTallyAssetVoucherData {
  */
 export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAssetVoucherData | null {
   const allVoucherSources: Array<{ date: string; amount: number; isDebit: boolean }> = [];
-  const lNorm = assetName.trim().toLowerCase();
 
   // 1. Stored Tally Batches
   try {
@@ -392,8 +426,9 @@ export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAs
         for (const bv of b.vouchers) {
           if (Array.isArray(bv.entries)) {
             for (const be of bv.entries) {
-              const eNorm = (be.ledgerName || '').trim().toLowerCase();
-              if (eNorm === lNorm || (lNorm.length > 3 && (eNorm.includes(lNorm) || lNorm.includes(eNorm)))) {
+              const eName = be.ledgerName || '';
+              const narr = (bv as any).narration || '';
+              if (matchesAssetLedger(eName, assetName) || (narr && matchesAssetLedger(narr, assetName))) {
                 allVoucherSources.push({
                   date: bv.date,
                   amount: Number(be.amount || 0),
@@ -411,9 +446,14 @@ export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAs
   try {
     const dayBook = getStoredDayBook();
     for (const d of dayBook) {
-      const dNorm = (d.debitAccount || '').trim().toLowerCase();
-      const pNorm = (d.particulars || '').toLowerCase();
-      if (dNorm === lNorm || (lNorm.length > 3 && (dNorm.includes(lNorm) || lNorm.includes(dNorm) || pNorm.includes(lNorm)))) {
+      const dAcc = d.debitAccount || '';
+      const cAcc = d.creditAccount || '';
+      const part = d.particulars || '';
+      if (
+        matchesAssetLedger(dAcc, assetName) ||
+        matchesAssetLedger(part, assetName) ||
+        (matchesAssetLedger(cAcc, assetName) && Number(d.amount || 0) > 0)
+      ) {
         allVoucherSources.push({
           date: d.date,
           amount: Number(d.amount || 0),
@@ -428,9 +468,9 @@ export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAs
     const jvs = getStoredJournalVouchers();
     for (const jv of jvs) {
       for (const je of jv.entries) {
-        const jNorm = (je.accountName || '').trim().toLowerCase();
-        const pNorm = (je.particulars || '').trim().toLowerCase();
-        if (jNorm === lNorm || (lNorm.length > 3 && (jNorm.includes(lNorm) || lNorm.includes(jNorm) || pNorm.includes(lNorm)))) {
+        const jName = je.accountName || '';
+        const pNorm = je.particulars || '';
+        if (matchesAssetLedger(jName, assetName) || matchesAssetLedger(pNorm, assetName)) {
           allVoucherSources.push({
             date: jv.date,
             amount: Number(je.debit || je.credit || 0),
@@ -444,6 +484,75 @@ export function extractRealTallyVouchersForAsset(assetName: string): RealTallyAs
   const debitTransactions = allVoucherSources.filter(t => t.isDebit && t.amount > 0);
   if (debitTransactions.length === 0) {
     return null;
+  }
+
+  debitTransactions.sort((a, b) => a.date.localeCompare(b.date));
+  const purchaseDate = debitTransactions[0].date;
+  const purchaseCost = debitTransactions.reduce((sum, t) => sum + t.amount, 0);
+
+  return {
+    purchaseCost,
+    purchaseDate,
+    transactionCount: debitTransactions.length,
+  };
+}
+
+/**
+ * Async version that also queries Firestore day_book and expenses collections
+ * for the branch to find authentic transactions if not in localStorage.
+ */
+export async function extractRealTallyVouchersForAssetAsync(
+  assetName: string,
+  branchId?: string
+): Promise<RealTallyAssetVoucherData | null> {
+  const localResult = extractRealTallyVouchersForAsset(assetName);
+  if (localResult && localResult.purchaseCost > 0) {
+    return localResult;
+  }
+
+  if (!branchId) return localResult;
+
+  const allVoucherSources: Array<{ date: string; amount: number; isDebit: boolean }> = [];
+
+  try {
+    // Check Firestore Day Book
+    const dbColl = collection(firestore, 'users', branchId, 'day_book');
+    const dbSnap = await getDocs(dbColl);
+    dbSnap.docs.forEach(docSnap => {
+      const d = docSnap.data();
+      const dAcc = d.debitAccount || '';
+      const part = d.particulars || '';
+      if (matchesAssetLedger(dAcc, assetName) || matchesAssetLedger(part, assetName)) {
+        allVoucherSources.push({
+          date: d.date || d.createdAt?.slice(0, 10) || '',
+          amount: Number(d.amount || 0),
+          isDebit: true,
+        });
+      }
+    });
+  } catch {}
+
+  try {
+    // Check Firestore Expenses / Purchases
+    const expColl = collection(firestore, 'users', branchId, 'expenses');
+    const expSnap = await getDocs(expColl);
+    expSnap.docs.forEach(docSnap => {
+      const e = docSnap.data();
+      const title = e.title || e.narration || e.description || '';
+      const cat = e.category || '';
+      if (matchesAssetLedger(title, assetName) || matchesAssetLedger(cat, assetName)) {
+        allVoucherSources.push({
+          date: e.date || e.createdAt?.slice(0, 10) || '',
+          amount: Number(e.amount || 0),
+          isDebit: true,
+        });
+      }
+    });
+  } catch {}
+
+  const debitTransactions = allVoucherSources.filter(t => t.isDebit && t.amount > 0 && t.date);
+  if (debitTransactions.length === 0) {
+    return localResult;
   }
 
   debitTransactions.sort((a, b) => a.date.localeCompare(b.date));

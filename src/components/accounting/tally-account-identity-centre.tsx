@@ -123,67 +123,47 @@ export function TallyAccountIdentityCentre({
       updatedAt: string;
     }> = [];
 
-    // 1. SGPC Official Approved Budget Heads (from Master Heads & Fiscal Budgets)
-    SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
-      list.push({
-        id: `acc-${h.headId}`,
-        code: h.headCode,
-        name: h.englishName,
-        punjabiName: h.punjabiName,
-        category: h.category === 'income' ? 'Income' : 'Expense',
-        subCategory: h.subCategory || (h.category === 'income' ? 'Institutional Revenue' : 'Operating Expense'),
-        groupSection: 'BUDGET_HEADS',
-        currentBalance: 0,
-        openingBalance: 0,
-        balanceType: h.category === 'income' ? 'Cr' : 'Dr',
-        isActive: true,
-        createdAt: '2026-04-01T00:00:00.000Z',
-        updatedAt: '2026-04-01T00:00:00.000Z',
-      });
-    });
-
-    // 1b. Approved Fiscal Budgets & Documents from Budget Management (Firestore & Local Budget Register)
+    // 1. SGPC Approved Budget Heads (from Budget Management) & Official Master Catalog Heads
     const localBudgets = getLocalBudgets();
+    const approvedHeadCodeSet = new Set<string>();
+    const approvedHeadNameSet = new Set<string>();
+
+    // 1a. Prioritize Authentic Approved Budget Heads from Budget Management (active/approved budget)
     localBudgets.forEach(doc => {
-      const isApprovedOrActive = ['APPROVED', 'REGISTERED', 'ACTIVE'].includes(doc.status);
+      const isApprovedOrActive = ['APPROVED', 'REGISTERED', 'ACTIVE'].includes(String(doc.status || '').toUpperCase());
       if (doc.heads && doc.heads.length > 0) {
         doc.heads.forEach(h => {
           const hName = h.englishName || h.punjabiName;
           const approvedAmt = Number(h.approvedAmount || h.proposedAmount || 0);
-          if (hName) {
-            const existing = list.find(item =>
-              item.code === h.headCode ||
-              item.id === `acc-${h.headId}` ||
-              item.name.toLowerCase() === hName.toLowerCase()
-            );
-            if (existing) {
-              if (approvedAmt > 0) existing.currentBalance = approvedAmt;
-              if (h.punjabiName && !existing.punjabiName) existing.punjabiName = h.punjabiName;
-            } else {
-              list.push({
-                id: `budget-head-${h.headCode || h.headId}`,
-                code: h.headCode || 'BUDGET',
-                name: hName,
-                punjabiName: h.punjabiName,
-                category: h.category === 'income' ? 'Income' : 'Expense',
-                subCategory: `Budget Management (${doc.financialYear || selectedFinancialYear || 'Approved'})`,
-                groupSection: 'BUDGET_HEADS',
-                currentBalance: approvedAmt,
-                openingBalance: Number(h.openingAmount || 0),
-                balanceType: h.category === 'income' ? 'Cr' : 'Dr',
-                isActive: isApprovedOrActive,
-                createdAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
-                updatedAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
-              });
-            }
+          if (hName && (isApprovedOrActive || approvedAmt > 0)) {
+            if (h.headCode) approvedHeadCodeSet.add(h.headCode.toUpperCase());
+            approvedHeadNameSet.add(hName.toLowerCase());
+            list.push({
+              id: `acc-${h.headId}`,
+              code: h.headCode || 'BUDGET',
+              name: hName,
+              punjabiName: h.punjabiName,
+              category: h.category === 'income' ? 'Income' : 'Expense',
+              subCategory: `Budget Management (${doc.financialYear || selectedFinancialYear || 'Approved'})`,
+              groupSection: 'BUDGET_HEADS',
+              currentBalance: approvedAmt,
+              openingBalance: Number(h.openingAmount || 0),
+              balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+              isActive: true,
+              createdAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
+              updatedAt: doc.preparationDate || '2026-04-01T00:00:00.000Z',
+            });
           }
         });
       }
     });
 
+    // 1b. Additional Fiscal Budgets from Context
     (fiscalBudgets || []).forEach((b: any) => {
       const bHead = b.headName || b.name || b.budgetHead;
       if (bHead && !list.some(existing => existing.name.toLowerCase() === bHead.toLowerCase())) {
+        if (b.headCode) approvedHeadCodeSet.add(b.headCode.toUpperCase());
+        approvedHeadNameSet.add(bHead.toLowerCase());
         list.push({
           id: b.id || `budget-${b.headCode || Math.random().toString(36).slice(2, 6)}`,
           code: b.headCode || b.code || 'BUDGET',
@@ -198,6 +178,29 @@ export function TallyAccountIdentityCentre({
           isActive: b.status ? b.status.toLowerCase() === 'approved' : true,
           createdAt: b.createdAt || '2026-04-01T00:00:00.000Z',
           updatedAt: b.updatedAt || '2026-04-01T00:00:00.000Z',
+        });
+      }
+    });
+
+    // 1c. All Other Standard SGPC Master Account Heads (Available for manual mapping override)
+    SGPC_OFFICIAL_ACCOUNT_HEADS.forEach(h => {
+      const alreadyInApproved = (h.headCode && approvedHeadCodeSet.has(h.headCode.toUpperCase())) ||
+        approvedHeadNameSet.has(h.englishName.toLowerCase());
+      if (!alreadyInApproved) {
+        list.push({
+          id: `acc-${h.headId}`,
+          code: h.headCode,
+          name: h.englishName,
+          punjabiName: h.punjabiName,
+          category: h.category === 'income' ? 'Income' : 'Expense',
+          subCategory: h.subCategory || (h.category === 'income' ? 'Institutional Revenue' : 'Operating Expense'),
+          groupSection: 'BUDGET_HEADS',
+          currentBalance: 0,
+          openingBalance: 0,
+          balanceType: h.category === 'income' ? 'Cr' : 'Dr',
+          isActive: true,
+          createdAt: '2026-04-01T00:00:00.000Z',
+          updatedAt: '2026-04-01T00:00:00.000Z',
         });
       }
     });
@@ -859,45 +862,115 @@ export function TallyAccountIdentityCentre({
 
                             // Calculate top probable SGPC budget head suggestions based on Tally ledger name & group
                             const budgetHeads = erpAccounts.filter(a => a.groupSection === 'BUDGET_HEADS');
+                            const normalizeWord = (w: string) =>
+                              w.toLowerCase()
+                                .replace(/(ing|tion|ed|ers?|s)$/, '')
+                                .trim();
+
                             const cleanLedgerWords = m.tallyLedgerName
                               .toLowerCase()
                               .replace(/\b(a\/c|ac|account|exp|expenses|fund|charges|ledger|dr|cr)\b/g, ' ')
                               .replace(/[^a-z0-9]/g, ' ')
                               .split(/\s+/)
-                              .filter(w => w.length >= 3);
+                              .filter(w => w.length >= 2)
+                              .map(normalizeWord);
 
                             const groupWords = (m.tallyGroup || '')
                               .toLowerCase()
                               .replace(/\b(indirect|direct|expenses|incomes|account|primary)\b/g, ' ')
                               .replace(/[^a-z0-9]/g, ' ')
                               .split(/\s+/)
-                              .filter(w => w.length >= 3);
+                              .filter(w => w.length >= 2)
+                              .map(normalizeWord);
+
+                            // Synonyms dictionary for accounting ledger words
+                            const SYNONYMS: Record<string, string[]> = {
+                              build: ['construct', 'civil', 'renovat', 'hostel', 'mainten', 'repair', 'structur'],
+                              construct: ['build', 'civil', 'renovat', 'hostel', 'repair'],
+                              civil: ['build', 'construct', 'renovat', 'repair'],
+                              salari: ['staff', 'pay', 'allow', 'remuner', 'epf', 'welfar'],
+                              staff: ['salari', 'pay', 'allow', 'remuner'],
+                              power: ['electr', 'solar', 'energi', 'util', 'generat'],
+                              electr: ['power', 'solar', 'energi', 'util', 'generat'],
+                              diesel: ['generat', 'fuel', 'vehicl', 'bu'],
+                              stationeri: ['print', 'regist', 'paper', 'comput'],
+                              print: ['stationeri', 'regist', 'literatur'],
+                              fee: ['tuit', 'admiss', 'annual', 'student'],
+                              langar: ['provis', 'flour', 'dairi', 'ration', 'milk'],
+                              comput: ['it', 'softwar', 'digit', 'system'],
+                            };
 
                             const scoredBudgetHeads = budgetHeads.map(head => {
-                              const headLower = (head.name + ' ' + (head.code || '')).toLowerCase();
+                              const headNameNorm = head.name.toLowerCase();
+                              const headCodeNorm = (head.code || '').toLowerCase();
+                              const headCombined = `${headNameNorm} ${headCodeNorm}`;
                               let score = 0;
+
+                              // Exact phrase match
+                              const rawLedgerLower = m.tallyLedgerName.toLowerCase().replace(/\b(a\/c|ac)\b/g, '').trim();
+                              if (rawLedgerLower.length >= 3 && (headNameNorm.includes(rawLedgerLower) || rawLedgerLower.includes(headNameNorm))) {
+                                score += 100;
+                              }
+
                               for (const word of cleanLedgerWords) {
-                                if (headLower.includes(word)) {
-                                  score += 25;
+                                if (word.length < 2) continue;
+                                if (headCombined.includes(word)) {
+                                  score += 35;
+                                } else {
+                                  if (headCombined.split(/\s+/).some(hw => hw.startsWith(word) || word.startsWith(hw))) {
+                                    score += 20;
+                                  }
+                                }
+                                const syns = SYNONYMS[word] || [];
+                                for (const syn of syns) {
+                                  if (headCombined.includes(syn)) {
+                                    score += 25;
+                                  }
                                 }
                               }
+
                               for (const gWord of groupWords) {
-                                if (headLower.includes(gWord)) {
+                                if (gWord.length >= 2 && headCombined.includes(gWord)) {
                                   score += 10;
                                 }
                               }
+
+                              // Priority bonus for heads approved in Budget Management
+                              if (head.subCategory?.includes('Budget Management') || head.currentBalance > 0) {
+                                score += 15;
+                              }
+
                               return { head, score };
                             });
 
-                            const probableHeads = scoredBudgetHeads
+                            // Top 5 probable suggested heads (sorted descending)
+                            const topMatches = scoredBudgetHeads
                               .filter(item => item.score > 0)
                               .sort((a, b) => b.score - a.score)
                               .slice(0, 5)
                               .map(item => item.head);
 
-                            // Remaining budget heads that are not in top 5 suggestions
-                            const remainingBudgetHeads = budgetHeads.filter(
-                              h => !probableHeads.some(p => p.id === h.id)
+                            // Always guarantee top 5 suggestions
+                            const probableHeads = [...topMatches];
+                            if (probableHeads.length < 5) {
+                              for (const h of budgetHeads) {
+                                if (!probableHeads.some(p => p.id === h.id)) {
+                                  probableHeads.push(h);
+                                  if (probableHeads.length >= 5) break;
+                                }
+                              }
+                            }
+
+                            // Approved heads from Budget Management (excluding top 5 suggestions)
+                            const approvedBudgetHeads = budgetHeads.filter(
+                              h => (h.subCategory?.includes('Budget Management') || h.currentBalance > 0) &&
+                                !probableHeads.some(p => p.id === h.id)
+                            );
+
+                            // Other standard master heads (excluding top 5 and approved)
+                            const otherMasterHeads = budgetHeads.filter(
+                              h => !probableHeads.some(p => p.id === h.id) &&
+                                !approvedBudgetHeads.some(a => a.id === h.id)
                             );
 
                             return (
@@ -929,21 +1002,37 @@ export function TallyAccountIdentityCentre({
                                     </SelectGroup>
                                   )}
 
-                                  {/* Section 1: All Approved Budget Heads (or Remaining) */}
-                                  <SelectGroup>
-                                    <SelectLabel className="text-[10px] font-black uppercase text-blue-700 tracking-wider bg-blue-50/70 py-1 px-2 rounded-md my-1">
-                                      📊 {probableHeads.length > 0 ? 'Other Approved Budget Heads' : 'Approved Budget Heads'}
-                                    </SelectLabel>
-                                    {(probableHeads.length > 0 ? remainingBudgetHeads : budgetHeads).map(acc => (
-                                      <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
-                                        {acc.name} {acc.code ? `(${acc.code})` : ''}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectGroup>
+                                  {/* Section 1: Approved Budget Heads from Budget Management */}
+                                  {approvedBudgetHeads.length > 0 && (
+                                    <SelectGroup>
+                                      <SelectLabel className="text-[10px] font-black uppercase text-emerald-700 tracking-wider bg-emerald-50/70 py-1 px-2 rounded-md my-1">
+                                        🏛️ Approved Budget Heads (from Budget Management)
+                                      </SelectLabel>
+                                      {approvedBudgetHeads.map(acc => (
+                                        <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium text-emerald-950 dark:text-emerald-100">
+                                          {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  )}
 
-                                  {/* Section 2: Real Institutional Bank Accounts */}
+                                  {/* Section 2: Other Master Budget Heads (Select to Override) */}
+                                  {otherMasterHeads.length > 0 && (
+                                    <SelectGroup>
+                                      <SelectLabel className="text-[10px] font-black uppercase text-blue-700 tracking-wider bg-blue-50/70 py-1 px-2 rounded-md my-1">
+                                        📋 Other Master Budget Heads (Select to Override)
+                                      </SelectLabel>
+                                      {otherMasterHeads.map(acc => (
+                                        <SelectItem key={acc.id} value={acc.id} className="text-xs font-medium">
+                                          {acc.name} {acc.code ? `(${acc.code})` : ''}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  )}
+
+                                  {/* Section 3: Real Institutional Bank Accounts */}
                                   <SelectGroup>
-                                    <SelectLabel className="text-[10px] font-black uppercase text-emerald-700 tracking-wider bg-emerald-50/70 py-1 px-2 rounded-md my-1">
+                                    <SelectLabel className="text-[10px] font-black uppercase text-teal-700 tracking-wider bg-teal-50/70 py-1 px-2 rounded-md my-1">
                                       🏦 Institutional Bank &amp; Cash Accounts
                                     </SelectLabel>
                                     {erpAccounts.filter(a => a.groupSection === 'BANK_ACCOUNTS').map(acc => (
@@ -953,7 +1042,7 @@ export function TallyAccountIdentityCentre({
                                     ))}
                                   </SelectGroup>
 
-                                  {/* Section 3: Beneficiaries, Vendors, Grants & Parties */}
+                                  {/* Section 4: Beneficiaries, Vendors, Grants & Parties */}
                                   <SelectGroup>
                                     <SelectLabel className="text-[10px] font-black uppercase text-purple-700 tracking-wider bg-purple-50/70 py-1 px-2 rounded-md my-1">
                                       🤝 Beneficiaries, Parties &amp; Grants
