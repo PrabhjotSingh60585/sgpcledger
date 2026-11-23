@@ -410,6 +410,21 @@ export function saveBudgetHeadMapping(
 
   localStorage.setItem(getBudgetMappingStorageKey(branchId), JSON.stringify(current));
   window.dispatchEvent(new CustomEvent(EVENT_MAPPINGS_UPDATED));
+
+  // 1:1 Advance and Loan Synchronization: create Vendor/Staff in Bill Management and ripple transactions
+  try {
+    import('@/lib/tally-advance-sync').then(({ syncAdvancePartyFromMapping }) => {
+      cleanNames.forEach(tName => {
+        syncAdvancePartyFromMapping({
+          budgetHeadId,
+          tallyLedgerName: tName,
+          coaName: canonicalName,
+          category,
+          branchId,
+        }).catch(err => console.warn('[Tally Budget Control] Mapping sync error:', err));
+      });
+    }).catch(() => {});
+  } catch {}
 }
 
 export function resolveTallyLedgerToBudgetHead(

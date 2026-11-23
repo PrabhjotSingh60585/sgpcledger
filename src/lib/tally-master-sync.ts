@@ -2,6 +2,7 @@
 
 import { getStoredAccounts, saveStoredAccounts } from './accounts-store';
 import { normalizeLedgerName, roundToPaise } from './tally-matching-engine';
+import { isTallyAdvanceOrLoanLedger, classifyAdvancePartyType } from './tally-advance-sync';
 import type { AccountCategory, AccountHead, BankDetail, FixedAsset, Party } from './types';
 
 /**
@@ -436,9 +437,13 @@ export function proposePartiesFromTallyLedgers(
 
     const amount = roundToPaise(ledger.openingBalance || 0);
     const budgetHeadSrNo = kind === 'Budget Head' ? numericCode(ledger.code) || nextBudgetHeadSrNo++ : undefined;
+    const effectiveKind: PartyCreateKind =
+      (kind === 'Vendor' || kind === 'Staff') && isTallyAdvanceOrLoanLedger(ledger.name, ledger.group)
+        ? classifyAdvancePartyType(ledger.name, ledger.group)
+        : kind;
     const party: Omit<Party, 'id' | 'userId' | 'branchId'> = {
       name: ledger.name.trim(),
-      type: kind,
+      type: effectiveKind,
       category: ledger.category || ledger.group || undefined,
       nature: kind === 'Grant' ? 'Income' : 'Expense',
       email: ledger.email || undefined,

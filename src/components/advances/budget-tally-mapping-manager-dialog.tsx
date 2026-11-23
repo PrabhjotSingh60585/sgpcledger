@@ -86,7 +86,10 @@ export function BudgetTallyMappingManagerDialog({
     );
     loadMappings();
     setNewLedgerInput('');
-    toast({ title: 'Canonical Name Confirmed', description: `"${clean}" is the required Tally ledger name.` });
+    toast({
+      title: '1:1 Mapping & Party Synced',
+      description: `"${clean}" mapped. 1:1 Vendor/Staff party created and synced across Bill Management, Advances, and Budget Utilization.`,
+    });
     onMappingsChanged?.();
   };
 

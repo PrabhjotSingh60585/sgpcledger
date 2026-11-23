@@ -2409,6 +2409,24 @@ export async function commitTallyImportBatch({
     console.warn('[Tally Importer] Fixed assets inventory sync note:', assetErr);
   }
 
+  // Automatically 1:1 sync Advances and Loans to Bill Management, Advances, Vendor Transactions, and Budget Utilization
+  let advancesSyncMessage = '';
+  try {
+    const { syncAdvancesAndLoansFromTallyImport } = await import('@/lib/tally-advance-sync');
+    const advSyncResult = await syncAdvancesAndLoansFromTallyImport({
+      ledgers,
+      vouchers,
+      branchId: currentBranchId,
+      userId: currentUserName,
+      companyName,
+    });
+    if (advSyncResult.createdPartiesCount > 0 || advSyncResult.createdAdvancesCount > 0 || advSyncResult.budgetHeadsUpdatedCount > 0) {
+      advancesSyncMessage = ` Synchronized ${advSyncResult.createdPartiesCount} advance parties (Vendor/Staff), ${advSyncResult.createdAdvancesCount} advance vouchers in Bill Management, and updated ${advSyncResult.budgetHeadsUpdatedCount} budget heads.`;
+    }
+  } catch (advErr) {
+    console.warn('[Tally Importer] Advances & Loans 1:1 sync note:', advErr);
+  }
+
   const newBatch: TallyImportBatch = {
     id: batchId,
     importedAt: new Date().toISOString(),
