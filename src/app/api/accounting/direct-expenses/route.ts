@@ -44,8 +44,8 @@ export async function GET(request: Request) {
   if (!FINANCE_ROLES.has(role) || norm(profile.status || 'active') !== 'active') {
     return respond('Finance permission is required.', 403);
   }
-  if (!(await hasCompletedAccountingTwoFactor(request, principal))) {
-    return respond('Complete two-factor verification before viewing the ledger.', 403);
+  if (profile.twoFactorEnabled !== true || !(await hasCompletedAccountingTwoFactor(request, principal))) {
+    return respond('Enable and complete two-factor verification before viewing the ledger.', 403);
   }
 
   const branchId = new URL(request.url).searchParams.get('branchId')?.trim() || '';
