@@ -122,6 +122,9 @@ const getFinancialYearDates = (financialYear: string) => {
   };
 };
 
+type ImportSource = 'masters' | 'transactions' | 'combined';
+const exportFormats = '.xml,.xlsx,.xls,.csv';
+
 export default function TallyIntegrationPage() {
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -209,7 +212,9 @@ export default function TallyIntegrationPage() {
   // GUIDED TALLY IMPORT WORKFLOW STATES (Steps 1 to 5)
   // =========================================================================
   const [importStep, setImportStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [dragOver, setDragOver] = useState(false);
+  const [dragOver, setDragOver] = useState<ImportSource | null>(null);
+  const [importSource, setImportSource] = useState<ImportSource | null>(null);
+  const processingFile = useRef(false);
   const [isAnalyzingFile, setIsAnalyzingFile] = useState(false);
   const [currentFile, setCurrentFile] = useState<File | null>(null);
 
@@ -347,7 +352,10 @@ export default function TallyIntegrationPage() {
   // =========================================================================
   // FILE SELECTION & FORMAT DETECTION
   // =========================================================================
-  const handleProcessFile = async (file: File) => {
+  const handleProcessFile = async (file: File, source: ImportSource) => {
+    if (processingFile.current) return;
+    processingFile.current = true;
+    setImportSource(source);
     setCurrentFile(file);
     setIsAnalyzingFile(true);
     setAnalysisResult(null);
@@ -356,6 +364,9 @@ export default function TallyIntegrationPage() {
     setRawVouchers([]);
     setMappedLedgers([]);
     setValidatedVouchers([]);
+    setImportedLedgers([]);
+    setPreflightDecisions([]);
+    setReplaceDefaultChartOfAccounts(false);
     setValidationStats({
       validCount: 0,
       unbalancedCount: 0,
@@ -366,8 +377,10 @@ export default function TallyIntegrationPage() {
     });
 
     try {
+      if (source !== 'combined' && !/\.(xml|xlsx?|csv)$/i.test(file.name)) {
+        throw new Error('Choose a Tally XML export, Excel workbook, or CSV file.');
+      }
       const result = await detectAndAnalyzeTallyFile(file);
-      setAnalysisResult(result);
 
       if (result.canDirectImport) {
         let ldgs: ParsedTallyLedger[] = [];
@@ -383,15 +396,21 @@ export default function TallyIntegrationPage() {
           ldgs = parsed.ledgers;
           vchs = parsed.vouchers;
         }
+        if (source === 'masters' && (!ldgs.length || vchs.length)) {
+          throw new Error(vchs.length ? 'This file contains vouchers. Choose Import Transactions or use the combined export option.' : 'No ledger masters found. Choose a ledger master export.');
+        }
+        if (source === 'transactions' && !vchs.length) {
+          throw new Error('No vouchers found. Choose a transaction export or Day Book file.');
+        }
+        setImportMode(source === 'transactions' ? 'HISTORICAL_TRANSACTIONS' : vchs.length ? 'BOTH' : 'OPENING_BALANCES_ONLY');
         setRawLedgers(ldgs);
         setRawVouchers(vchs);
         // Automatically populate importedLedgers for Step 3 Basic Ledger Mapping so users never re-upload
         setImportedLedgers(ldgs.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent })));
         if (vchs.length === 0 && ldgs.length > 0) {
           // Auto-switch to Opening Balances Only — file has only master heads (Chart of Accounts)
-          setImportMode('OPENING_BALANCES_ONLY');
           toast({
-            title: 'Ledger masters found, but no vouchers detected',
+            title: 'Ledger masters ready for review',
             description: `Found ${ldgs.length} ledger masters in ${file.name}. Opening balances will be imported into Chart of Accounts.`,
           });
         } else if (vchs.length > 0) {
@@ -401,6 +420,7 @@ export default function TallyIntegrationPage() {
           });
         }
       }
+      setAnalysisResult(result);
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -408,15 +428,16 @@ export default function TallyIntegrationPage() {
         description: err.message || 'Could not analyze file structure.',
       });
     } finally {
+      processingFile.current = false;
       setIsAnalyzingFile(false);
     }
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = (e: React.DragEvent, source: ImportSource) => {
     e.preventDefault();
-    setDragOver(false);
+    setDragOver(null);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleProcessFile(e.dataTransfer.files[0]);
+      handleProcessFile(e.dataTransfer.files[0], source);
     }
   };
 
@@ -896,7 +917,7 @@ export default function TallyIntegrationPage() {
         currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
         currentUserName: currentUserProfile?.name || 'Administrator',
         importMode,
-        targetModules: selectedTargetModules,
+        targetModules: importSource === 'masters' ? ['CHART_OF_ACCOUNTS'] : selectedTargetModules,
         replaceDefaultChartOfAccounts,
         existingEntries: preflightExistingEntries,
         dateToleranceDays: DEFAULT_TALLY_DATE_TOLERANCE_DAYS,
@@ -1056,6 +1077,7 @@ export default function TallyIntegrationPage() {
   const handleResetWorkflow = () => {
     setImportStep(1);
     setCurrentFile(null);
+    setImportSource(null);
     setAnalysisResult(null);
     setRawLedgers([]);
     setRawVouchers([]);
@@ -1438,7 +1460,7 @@ ${bodyData}
           <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               {[
-                { step: 1, title: 'Upload & Detect', desc: 'Binary/XML/Excel inspection' },
+                { step: 1, title: 'Choose export', desc: 'Masters or transactions' },
                 { step: 2, title: 'Preview & Extract', desc: 'Vouchers & Master Heads' },
                 { step: 3, title: 'Ledger Mapping', desc: 'Chart of Accounts linkage' },
                 { step: 4, title: 'Validation & BRS', desc: 'Debit/Credit & duplicates' },
@@ -1489,64 +1511,66 @@ ${bodyData}
                   <CardHeader className="p-5 pb-3 border-b bg-slate-50">
                     <CardTitle className="text-base font-black uppercase text-slate-900 flex items-center gap-2">
                       <UploadCloud className="h-5 w-5 text-orange-600" />
-                      Upload Tally Accounting Archive or Export
+                      Import from Tally
                     </CardTitle>
                     <CardDescription className="text-xs font-medium">
-                      Accepts <code>.zip</code> (Tally company backup folders), <code>.xml</code> (Tally Prime/ERP9 exports), and <code>.xlsx / .xls / .csv</code> (Spreadsheet DayBooks).
+                      Choose a master or transaction export to review before posting.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-6 space-y-6">
-                    {/* DROPZONE */}
-                    <div
-                      onDragOver={e => {
-                        e.preventDefault();
-                        setDragOver(true);
-                      }}
-                      onDragLeave={() => setDragOver(false)}
-                      onDrop={handleDrop}
-                      className={`border-2 border-dashed rounded-3xl p-8 text-center transition-all cursor-pointer ${dragOver
-                        ? 'border-orange-500 bg-orange-50/70 scale-[0.99]'
-                        : 'border-slate-300 hover:border-orange-400 hover:bg-slate-50/60'
-                        }`}
-                      onClick={() => document.getElementById('tally-file-input')?.click()}
-                    >
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(['masters', 'transactions'] as const).map(source => (
+                        <label
+                          key={source}
+                          onDragOver={event => { event.preventDefault(); setDragOver(source); }}
+                          onDragLeave={() => setDragOver(null)}
+                          onDrop={event => handleDrop(event, source)}
+                          className={`relative flex flex-col gap-2 rounded-2xl border-2 border-dashed p-5 focus-within:ring-2 focus-within:ring-orange-500 ${dragOver === source ? 'border-orange-500 bg-orange-50' : 'border-slate-300 hover:border-orange-400'}`}
+                        >
+                          {source === 'masters' ? <Layers className="h-6 w-6 text-orange-600" /> : <FileSpreadsheet className="h-6 w-6 text-orange-600" />}
+                          <span className="font-bold text-slate-900">{source === 'masters' ? 'Import Masters' : 'Import Transactions'}</span>
+                          <span className="text-xs text-slate-600">{source === 'masters' ? 'Ledger accounts and opening balances' : 'Vouchers and Day Book entries'}</span>
+                          <input
+                            type="file"
+                            aria-label={source === 'masters' ? 'Import Masters' : 'Import Transactions'}
+                            accept={exportFormats}
+                            disabled={isAnalyzingFile}
+                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-wait"
+                            onChange={event => {
+                              const file = event.currentTarget.files?.[0];
+                              event.currentTarget.value = '';
+                              if (file) void handleProcessFile(file, source);
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground" role="status">
+                      {isAnalyzingFile ? `Reading ${currentFile?.name}…` : 'Choose or drop an XML, XLSX, XLS, or CSV export.'}
+                    </p>
+                    <details className="text-xs text-slate-600">
+                      <summary className="cursor-pointer font-medium">Combined exports and backup files</summary>
                       <input
-                        id="tally-file-input"
                         type="file"
-                        accept=".zip,.xml,.xlsx,.xls,.csv"
-                        className="hidden"
-                        onChange={e => {
-                          if (e.target.files && e.target.files[0]) {
-                            handleProcessFile(e.target.files[0]);
-                          }
+                        aria-label="Choose combined export or backup"
+                        accept={`${exportFormats},.zip`}
+                        disabled={isAnalyzingFile}
+                        className="mt-3 block max-w-full"
+                        onChange={event => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = '';
+                          if (file) void handleProcessFile(file, 'combined');
                         }}
                       />
-                      <div className="h-16 w-16 mx-auto rounded-3xl bg-orange-500/10 text-orange-600 flex items-center justify-center mb-3">
-                        {isAnalyzingFile ? (
-                          <Loader2 className="h-8 w-8 animate-spin" />
-                        ) : (
-                          <UploadCloud className="h-8 w-8" />
-                        )}
-                      </div>
-                      <p className="font-black text-sm text-slate-800 uppercase tracking-tight">
-                        {isAnalyzingFile ? 'Deeply Inspecting Tally Data Structure...' : 'Drag & Drop your Tally ZIP, XML, or Excel file here'}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        or click to browse from your computer (e.g. <code>010000.zip</code>)
-                      </p>
-                      <div className="flex items-center justify-center gap-2 mt-4">
-                        <Badge variant="outline" className="font-mono text-[9px]">ZIP (Tally Backups)</Badge>
-                        <Badge variant="outline" className="font-mono text-[9px]">XML (TallyPrime Masters & Vouchers)</Badge>
-                        <Badge variant="outline" className="font-mono text-[9px]">XLSX / CSV (DayBook Sheets)</Badge>
-                      </div>
-                    </div>
+                    </details>
 
                     {/* CONFIGURATION SELECTORS */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Target Modules</Label>
                         <Select
-                          value={selectedTargetModules[0] || 'ALL_MODULES'}
+                          disabled={importSource === 'masters'}
+                          value={importSource === 'masters' ? 'CHART_OF_ACCOUNTS' : selectedTargetModules[0] || 'ALL_MODULES'}
                           onValueChange={(v: any) => setSelectedTargetModules([v])}
                         >
                           <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-orange-50/50 border-orange-200 text-orange-950">
@@ -1588,7 +1612,7 @@ ${bodyData}
 
                       <div className="space-y-1.5">
                         <Label className="text-[10px] font-black uppercase text-slate-600 tracking-wider">Import Mode</Label>
-                        <Select value={importMode} onValueChange={(v: any) => setImportMode(v)}>
+                        <Select disabled={importSource !== 'combined'} value={importMode} onValueChange={(v: any) => setImportMode(v)}>
                           <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                             <SelectValue />
                           </SelectTrigger>
@@ -2943,7 +2967,7 @@ ${bodyData}
                   Upload & Multi-Year File Detection
                 </h3>
                 <div className="text-xs text-slate-600 space-y-2 leading-relaxed">
-                  <p>Drag and drop your exported <code>.xml</code>, <code>.xlsx</code>, or Tally backup <code>.zip</code> into the Import Centre.</p>
+                  <p>Choose <strong>Import Masters</strong> for ledger accounts and opening balances, or <strong>Import Transactions</strong> for vouchers and Day Book entries.</p>
                   <ul className="list-disc pl-4 space-y-1 text-[11px]">
                     <li>The system instantly identifies your company name, tally release, and total transactions.</li>
                     <li>Multi-year transactions (e.g. 2024-25, 2025-26, 2026-27) are automatically segregated by financial year.</li>
