@@ -495,13 +495,24 @@ export function BRSClient() {
   const allJournalVouchers = React.useMemo(() => [...serverVouchers, ...journalVouchersList], [serverVouchers, journalVouchersList]);
 
   React.useEffect(() => {
-    try {
-      setAccountsList(getStoredAccounts());
-      setDayBookList(getStoredDayBook());
-      setJournalVouchersList(getStoredJournalVouchers());
-    } catch (err) {
-      console.warn('Could not read stored accounts data:', err);
-    }
+    const refreshLocalAccounts = () => {
+      try {
+        setAccountsList(getStoredAccounts());
+        setDayBookList(getStoredDayBook());
+        setJournalVouchersList(getStoredJournalVouchers());
+      } catch (err) {
+        console.warn('Could not read stored accounts data:', err);
+      }
+    };
+    refreshLocalAccounts();
+    window.addEventListener('sgpc:daybook-updated', refreshLocalAccounts);
+    window.addEventListener('sgpc:accounts-updated', refreshLocalAccounts);
+    window.addEventListener('sgpc:reconciliation-updated', refreshLocalAccounts);
+    return () => {
+      window.removeEventListener('sgpc:daybook-updated', refreshLocalAccounts);
+      window.removeEventListener('sgpc:accounts-updated', refreshLocalAccounts);
+      window.removeEventListener('sgpc:reconciliation-updated', refreshLocalAccounts);
+    };
   }, []);
 
   // Listen to authoritative server-posted journals from Firestore

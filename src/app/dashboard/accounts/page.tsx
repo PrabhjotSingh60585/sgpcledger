@@ -415,14 +415,22 @@ export default function AccountsHubPage() {
   };
 
   useEffect(() => {
-    const refresh = () => setDayBook(getStoredDayBook());
+    const refresh = () => {
+      setDayBook(getStoredDayBook());
+      setAccounts(getStoredAccounts());
+      setVouchers(getStoredJournalVouchers());
+    };
     const onStorage = (event: StorageEvent) => {
       if (event.key === DAY_BOOK_STORAGE_KEY || event.key === null) refresh();
     };
     window.addEventListener('sgpc:daybook-updated', refresh);
+    window.addEventListener('sgpc:accounts-updated', refresh);
+    window.addEventListener('sgpc:transactions-updated', refresh);
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('sgpc:daybook-updated', refresh);
+      window.removeEventListener('sgpc:accounts-updated', refresh);
+      window.removeEventListener('sgpc:transactions-updated', refresh);
       window.removeEventListener('storage', onStorage);
     };
   }, []);

@@ -30,6 +30,7 @@ import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage
 import { postStudentFeeReceiptToAccounts } from '@/lib/academic-accounts-bridge';
 import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
 import { removeLinkedAccountingEntries } from '@/lib/accounts-store';
+import { purgeLinkedAccountingAndBrsEntries } from '@/lib/accounting-purge-service';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -2086,7 +2087,47 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, branchRootId, sanitizeUpdate]);
   const updateParty = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'parties', id), sanitizeUpdate(u)); }, [db, branchRootId, sanitizeUpdate]);
-  const deleteParty = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'parties', id)); }, [db, branchRootId]);
+  const deleteParty = React.useCallback(async (id: string, uid: string) => {
+    if (branchRootId && db) {
+      const party = (parties || []).find(p => p.id === id);
+      const partyName = party?.name;
+
+      // 1. Delete party document from branch registry
+      await deleteDoc(doc(db, 'users', branchRootId, 'parties', id));
+
+      // 2. Cascade delete linked advances for this party
+      const linkedAdvances = (advances || []).filter(a => a.partyId === id || (partyName && a.partyId === partyName));
+      for (const adv of linkedAdvances) {
+        const owner = adv.branchId || branchRootId;
+        try { await deleteDoc(doc(db, 'users', owner, 'advances', adv.id)); } catch (_) {}
+        await purgeLinkedAccountingAndBrsEntries({ targetId: adv.id, targetType: 'advance', branchId: owner, db });
+      }
+
+      // 3. Cascade delete linked expenses for this party
+      const linkedExpenses = (expenses || []).filter(e => e.partyId === id || (partyName && (e.partyId === partyName || e.firmName === partyName)));
+      for (const exp of linkedExpenses) {
+        const owner = exp.branchId || exp.userId || branchRootId;
+        try { await deleteDoc(doc(db, 'users', owner, 'expenses', exp.id)); } catch (_) {}
+        await purgeLinkedAccountingAndBrsEntries({ targetId: exp.id, targetType: 'expense', branchId: owner, db });
+      }
+
+      // 4. Cascade delete linked salaries if party was an employee/staff
+      const linkedSalaries = (salaries || []).filter(s => s.employeeId === id || (partyName && s.employeeId === partyName));
+      for (const sal of linkedSalaries) {
+        try { await deleteDoc(doc(db, 'salaries', sal.id)); } catch (_) {}
+        await purgeLinkedAccountingAndBrsEntries({ targetId: sal.id, targetType: 'salary', branchId: sal.branchId || branchRootId, db });
+      }
+
+      // 5. Purge accounting, DayBook, Unified Transactions and BRS for the party itself
+      await purgeLinkedAccountingAndBrsEntries({
+        targetId: id,
+        targetType: 'party',
+        partyName,
+        branchId: branchRootId,
+        db,
+      });
+    }
+  }, [db, branchRootId, parties, advances, expenses, salaries]);
   const updateEmployee = React.useCallback(async (id: string, u: any) => {
     const cleanUpdates = sanitizeUpdate(u);
     let clientSucceeded = false;
@@ -2259,9 +2300,35 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteAdvance = React.useCallback(async (id: string, userId: string) => { 
     const advance = (advances || []).find((item) => item.id === id);
     const ownerBranchId = advance?.branchId || userId || branchRootId;
-    if (db && ownerBranchId) await deleteDoc(doc(db, 'users', ownerBranchId, 'advances', id));
-    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
-  }, [db, branchRootId, advances]);
+    if (db && ownerBranchId) {
+      await deleteDoc(doc(db, 'users', ownerBranchId, 'advances', id));
+    }
+
+    // Clean up any linked or auto-generated expenses (e.g., exp_tally_${id} or expenses with adjustments referencing id)
+    const linkedExpenses = (expenses || []).filter(e => e.id === `exp_tally_${id}` || e.id === `exp-tally-${id}` || (e.adjustments && e.adjustments.some((adj: any) => adj.advanceId === id)));
+    for (const exp of linkedExpenses) {
+      if (db && ownerBranchId) {
+        try { await deleteDoc(doc(db, 'users', ownerBranchId, 'expenses', exp.id)); } catch (_) {}
+      }
+      await purgeLinkedAccountingAndBrsEntries({ targetId: exp.id, targetType: 'expense', branchId: ownerBranchId, db });
+    }
+
+    // Decrement utilizedAmount from budgetHead if applicable
+    if (advance && advance.budgetHeadId && db && ownerBranchId) {
+      try {
+        const bhRef = doc(db, 'users', ownerBranchId, 'parties', advance.budgetHeadId);
+        const bhSnap = await getDoc(bhRef);
+        if (bhSnap.exists()) {
+          const curUtil = Number(bhSnap.data().utilizedAmount || 0);
+          const advAmt = Number(advance.approvedAmount || advance.amount || 0);
+          await updateDoc(bhRef, { utilizedAmount: Math.max(0, curUtil - advAmt) });
+        }
+      } catch (_) {}
+    }
+
+    // Cascade purge across DayBook, Unified Transactions, JVs, Server Journals, BRS
+    await purgeLinkedAccountingAndBrsEntries({ targetId: id, targetType: 'advance', branchId: ownerBranchId, db });
+  }, [db, branchRootId, advances, expenses]);
   const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
     if (!db) return;
     const existingAdvance = (advances || []).find((item) => item.id === id);
@@ -2331,7 +2398,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const expense = (expenses || []).find(e => e.id === id);
     const ownerId = expense?.branchId || expense?.userId || uid || branchRootId;
     if (ownerId) await deleteDoc(doc(db, 'users', ownerId, 'expenses', id)); 
-    try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+    await purgeLinkedAccountingAndBrsEntries({ targetId: id, targetType: 'expense', branchId: ownerId, db });
   }, [db, branchRootId, expenses]);
 
   const deleteAllExpenses = React.useCallback(async (includeLocked: boolean = false) => {
@@ -2346,9 +2413,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         if (ownerId) {
           batch.delete(doc(db, 'users', ownerId, 'expenses', e.id));
         }
-        try { removeLinkedAccountingEntries(e.id); } catch (_) {}
       });
       await batch.commit();
+      for (const e of chunk) {
+        const ownerId = e.branchId || e.userId || branchRootId;
+        await purgeLinkedAccountingAndBrsEntries({ targetId: e.id, targetType: 'expense', branchId: ownerId, db });
+      }
     }
   }, [db, branchRootId, expenses]);
 
@@ -2595,7 +2665,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, branches, employees, user, sanitizeUpdate]);
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
-  const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
+  const deleteSalary = React.useCallback(async (id: string) => { 
+    const salary = (salaries || []).find(s => s.id === id);
+    const branchId = salary?.branchId || branchRootId;
+    if (db) await deleteDoc(doc(db, 'salaries', id)); 
+    await purgeLinkedAccountingAndBrsEntries({ targetId: id, targetType: 'salary', branchId, db });
+  }, [db, salaries, branchRootId]);
   const syncApprovedSalaryAccrual = React.useCallback(async (salaryIds: string[]) => {
     if (!user || !salaryIds.length) return;
     try {
@@ -2742,11 +2817,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const deleteAllApprovedSalariesForAllUsers = React.useCallback(async () => {
     if (db && salaries) {
+      const targets = salaries.filter(s => s.status === 'approved' && !s.isLocked);
       const batch = writeBatch(db);
-      salaries.filter(s => s.status === 'approved' && !s.isLocked).forEach(s => batch.delete(doc(db, 'salaries', s.id)));
+      targets.forEach(s => batch.delete(doc(db, 'salaries', s.id)));
       await batch.commit();
+
+      for (const s of targets) {
+        await purgeLinkedAccountingAndBrsEntries({ targetId: s.id, targetType: 'salary', branchId: s.branchId || branchRootId, db });
+      }
     }
-  }, [db, salaries]);
+  }, [db, salaries, branchRootId]);
 
   const updateAllDraftsToReview = React.useCallback(async () => {
     if (db && salaries && user) {
@@ -2764,14 +2844,19 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const deleteAllDraftSalaries = React.useCallback(async (uid: string) => {
     if (db && salaries) {
-      const batch = writeBatch(db);
-      salaries.filter(s => s.status === 'draft' && (
+      const targets = salaries.filter(s => s.status === 'draft' && (
         s.createdBy === uid ||
         s.branchId === uid ||
         s.branchId === branchRootId ||
         s.branchId === 'babaajapalsingh@gmail.com'
-      )).forEach(s => batch.delete(doc(db, 'salaries', s.id)));
+      ));
+      const batch = writeBatch(db);
+      targets.forEach(s => batch.delete(doc(db, 'salaries', s.id)));
       await batch.commit();
+
+      for (const s of targets) {
+        await purgeLinkedAccountingAndBrsEntries({ targetId: s.id, targetType: 'salary', branchId: s.branchId || branchRootId, db });
+      }
     }
   }, [db, salaries, branchRootId]);
 
