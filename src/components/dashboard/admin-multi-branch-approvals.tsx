@@ -75,7 +75,7 @@ export function AdminMultiBranchApprovalsHub() {
   const [selectedModule, setSelectedModule] = React.useState<ModuleFilter>('All');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState<string>('all');
-  
+
   // Dialog state for approval/rejection comments
   const [actionModal, setActionModal] = React.useState<{
     open: boolean;
@@ -365,7 +365,7 @@ export function AdminMultiBranchApprovalsHub() {
       if (isSyn) {
         // Direct operational record handling
         if (req.module === 'Salary' && refId) {
-          const nextStatus = actionModal.action === 'Approved' ? 'approved' : actionModal.action === 'Rejected' ? 'draft' : 'review';
+          const nextStatus = actionModal.action === 'Approved' ? 'approved' : actionModal.action === 'Rejected' ? 'rejected' : 'review';
           await updateSalaryStatus(refId, nextStatus);
         } else if (req.module === 'Advance' && refId && bId) {
           const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
@@ -583,7 +583,7 @@ export function AdminMultiBranchApprovalsHub() {
                         const linked = allRequests.filter((request: any) =>
                           request.branchId === r.branchId &&
                           (request.referenceId === r.id || request.referenceId === r.batchId ||
-                           request.sourceId === r.id || request.relatedId === r.id)
+                            request.sourceId === r.id || request.relatedId === r.id)
                         );
                         return <TableRow key={r.sourceType + '-' + (r.id || index)}>
                           <TableCell>{r.sourceType}</TableCell>
@@ -970,8 +970,8 @@ export function AdminMultiBranchApprovalsHub() {
                 actionModal.action === 'Approved'
                   ? 'bg-emerald-600 hover:bg-emerald-700'
                   : actionModal.action === 'Rejected'
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-amber-600 hover:bg-amber-700'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
               )}
             >
               {isProcessing ? 'Recording...' : `Confirm ${actionModal.action}`}

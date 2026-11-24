@@ -1,26 +1,26 @@
 {
-  "version": "1.0.7",
+  "version": "2.1.0",
   "releaseName": "SGPC Ledger ERP - Cloud & LAN OTA Release",
-  "releaseDate": "2026-11-23T08:33:10.465Z",
+  "releaseDate": "2026-11-24T14:45:57.945Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
     "Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking",
     "Deferred Bank Sync: Bank deposits & Contra JVs post upon explicit confirmation",
     "Authentic Tally Transaction Sync for Fixed Assets (real purchase dates & acquisition costs)",
-    "Enhanced Token-Aware Fuzzy Matching across Day Book, Chart of Accounts, and Journal Vouchers",
+    "Approved budget custom column header formatting matrix directly inside PDF Settings Panel",
+    "Portable ZIP distribution and NSIS full-package Windows installer",
     "Dedicated Next.js OTA Server endpoints (/api/ota/version, /api/ota/files-manifest, /api/ota/check)",
     "Standalone lightweight OTA server utility (scripts/ota-server.js) for LAN distribution",
-    "Dynamic budget PDF formatting and custom table style overrides",
     "Cloud OTA update channel (GitHub Releases + sgpcledger.org + local LAN)",
     "Lightweight in-place file override update engine",
     "Windows 11 Smart App Control institutional Authenticode verification",
     "Universal report printing with clean pagination & hidden tools"
   ],
   "type": "delta_patch",
-  "filesManifestUrl": "https://www.sgpcledger.org/files-manifest.json",
-  "patchUrl": "https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip",
-  "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "sKU7DUE1gYgyC+7BHlTAEKMBR1WbUGm3ybPeYAeLVsNM7rxfw5pmppiZu3xBGMFzuEBydGAN4BSbJhaEbtbiaQ==",
-  "sizeBytes": 82923086
+  "filesManifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json",
+  "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip",
+  "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
+  "sha512": "01dfWXHB7mBJx8yLni/LGRbXN2+Fh95UYST7RsU8aVH5xrAk1HxpOlGSG18GMsDJYq0rvG4Q1rVD0z4pUVMmDg==",
+  "sizeBytes": 230401743
 }

@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '1.0.7',
+        version: '2.1.0',
         releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
         releaseDate: new Date().toISOString(),
         features: [

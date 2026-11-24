@@ -28,7 +28,7 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '1.0.7',
+        version: '2.1.0',
         releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
