@@ -6,7 +6,9 @@ import { useData } from '@/context/data-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
-import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound, Lock, Unlock, Printer } from 'lucide-react';
+import { Edit, Trash2, Check, Send, X, FileSearch, User, Users, ShieldAlert, ChevronRight, Copy, KeyRound, Lock, Unlock, Printer, ShieldCheck } from 'lucide-react';
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
 import { printPurchaseOrderLetter } from '@/lib/print-letter-service';
 import { 
   AlertDialog, 
@@ -267,6 +269,27 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
         )}
         {po.status === 'Approved' && canPayment && (
             <RecordPaymentDialog po={po} />
+        )}
+        {(po.status === 'Approved' || po.status === 'Paid') && (
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+                        <ShieldCheck className="h-3 w-3 mr-1 text-indigo-600" /> Control
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl p-0 border-none bg-transparent">
+                    <TransactionControlPanel
+                        sourceId={po.id}
+                        sourceModule="purchase"
+                        branchId={po.branchId || 'main'}
+                        authorizedAmount={totalAmount}
+                        status={po.status}
+                        subtitle={`PO: ${po.purpose || poNumber}`}
+                        paymentReference={po.paymentDetails?.transactionRef}
+                        tallyVoucherReference={(po as any).tallyVoucherReference}
+                    />
+                </DialogContent>
+            </Dialog>
         )}
         {po.status === 'Paid' && (
             <div className="flex items-center gap-1.5">

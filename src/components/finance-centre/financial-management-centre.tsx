@@ -116,6 +116,7 @@ import { CentralExceptionControlDesk } from '@/components/accounting/central-exc
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
 import { AccountingAutomationControlCentre, type AccountingAutomationTab } from '@/components/accounting/accounting-automation-control-centre';
+import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
 
 export interface FinancialSlideDefinition {
   id: string;
@@ -441,7 +442,7 @@ export function FinancialManagementCentre() {
   const [automationTab, setAutomationTab] = useState<AccountingAutomationTab>('automation');
 
   // Active Slide Workbench Sub-Tabs
-  const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions'>('reconcile');
+  const [workbenchSubTab, setWorkbenchSubTab] = useState<'reconcile' | 'operations' | 'accounts' | 'transactions' | 'settlement_control'>('reconcile');
 
   // Feature Finder Search Query
   const [featureSearchQuery, setFeatureSearchQuery] = useState('');
@@ -2322,6 +2323,23 @@ export function FinancialManagementCentre() {
                     {slideTransactions.length}
                   </Badge>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkbenchSubTab('settlement_control')}
+                  className={cn(
+                    'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0',
+                    workbenchSubTab === 'settlement_control'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  )}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Verified Settlement Desk</span>
+                  <Badge className={cn('text-[9px] font-mono px-1.5 py-0', workbenchSubTab === 'settlement_control' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800')}>
+                    Control
+                  </Badge>
+                </button>
               </div>
 
               {/* ── SUB-TAB 1: LIVE SENTINEL & RECONCILE ───────────────────────── */}
@@ -2763,6 +2781,60 @@ export function FinancialManagementCentre() {
                       </table>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* ── SUB-TAB 5: VERIFIED SETTLEMENT & POSTING CONTROL ───────── */}
+              {workbenchSubTab === 'settlement_control' && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-black tracking-tight flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                        Slide {activeSlide.sequence} Financial Posting &amp; Bank Settlement Control Desk
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        Golden Accounting Rule: An approved obligation creates a liability or commitment. Liquid funds (Bank/Cash) strictly require verified payment evidence.
+                      </p>
+                    </div>
+                    <Badge className="bg-emerald-500 text-slate-950 font-black text-xs uppercase px-2.5 py-1 self-start sm:self-auto">
+                      Phase 3 Active
+                    </Badge>
+                  </div>
+
+                  <TransactionControlPanel
+                    sourceId={`SLIDE-${activeSlide.id}-${activeSlide.sequence}`}
+                    sourceModule={
+                      activeSlide.id === '09'
+                        ? 'salary'
+                        : activeSlide.id === '07'
+                        ? 'advance'
+                        : activeSlide.id === '08'
+                        ? 'purchase'
+                        : 'vendor_bill'
+                    }
+                    title={`${activeSlide.title.toUpperCase()} SETTLEMENT CONTROL`}
+                    subtitle={`Slide ${activeSlide.sequence} • ${activeSlide.punjabi} • Branch Scope: ${effectiveActiveBranchId}`}
+                    branchId={effectiveActiveBranchId || 'main'}
+                    authorizedAmount={
+                      activeSlide.id === '09'
+                        ? Number(salaryGross || 85000)
+                        : activeSlide.id === '07'
+                        ? Number(settleAmount || 15000)
+                        : activeSlide.id === '08'
+                        ? Number(budgetCheckAmount || 25000)
+                        : Number(slideDerivative.totalDebit || 50000)
+                    }
+                    status="Approved"
+                    budgetHeadName={budgetCheckHeadId || 'General Institutional Budget'}
+                    onSettlementSuccess={() => {
+                      refreshAllRecords();
+                      toast({
+                        title: 'Settlement Synchronized',
+                        description: 'Double-entry day book and master account balances updated in real time.',
+                      });
+                    }}
+                  />
                 </div>
               )}
             </CardContent>

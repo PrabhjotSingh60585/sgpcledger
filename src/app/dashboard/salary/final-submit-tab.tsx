@@ -47,6 +47,7 @@ import { BookOpen, Landmark, AlertTriangle, ShieldCheck, Scale, ArrowRight } fro
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
+import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
 import { cn } from '@/lib/utils';
 
 
@@ -540,7 +541,7 @@ const SalaryTable = ({
     allSalaries: Salary[],
     getEmployee: (id: string) => Employee | undefined,
     onAction: (salaryId: string, action: 'submit' | 'delete' | 'retract' | 'hold', reason?: string) => void,
-    actions: ('submit' | 'delete' | 'retract' | 'hold' | 'preview' | 'downloadPdf')[],
+    actions: ('submit' | 'delete' | 'retract' | 'hold' | 'preview' | 'downloadPdf' | 'control')[],
     onDownloadPdf?: (salary: Salary) => void;
 }) => (
     <Table>
@@ -615,6 +616,26 @@ const SalaryTable = ({
                             {actions.length > 0 && (
                                 <TableCell className="flex justify-end gap-2">
                                      {actions.includes('preview') && employee && <SalaryPreviewDialog salary={salary} employee={employee} />}
+                                     {actions.includes('control') && (
+                                         <Dialog>
+                                             <DialogTrigger asChild>
+                                                 <Button variant="outline" size="sm" className="h-9 px-2.5 text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+                                                     <ShieldCheck className="h-3.5 w-3.5 mr-1 text-indigo-600" /> Control
+                                                 </Button>
+                                             </DialogTrigger>
+                                             <DialogContent className="max-w-2xl p-0 border-none bg-transparent">
+                                                 <TransactionControlPanel
+                                                     sourceId={salary.id}
+                                                     sourceModule="salary"
+                                                     branchId={salary.branchId || 'main'}
+                                                     authorizedAmount={Number(salary.netSalary || salary.grossSalary || 0)}
+                                                     status={salary.status}
+                                                     subtitle={`Staff: ${employee?.name || salary.employeeId || 'Staff Member'} (${salary.month}/${salary.year})`}
+                                                     budgetHeadName="Staff Payroll, Salaries & Gratuity"
+                                                 />
+                                             </DialogContent>
+                                         </Dialog>
+                                     )}
                                      {actions.includes('downloadPdf') && employee && (
                                          <Button variant="outline" size="icon" className="h-9 w-9 border-rose-300 text-rose-700 hover:bg-rose-50" title="Download individual salary slip PDF" onClick={() => onDownloadPdf?.(salary)}>
                                              <FileText className="h-4 w-4" />
@@ -935,7 +956,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                             )}
                         </div>
                         <AccordionContent>
-                            <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
+                            <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'control', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>

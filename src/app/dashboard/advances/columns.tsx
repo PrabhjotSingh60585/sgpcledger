@@ -9,6 +9,8 @@ import { printCustomOfficialLetter, numberToWordsINR } from '@/lib/print-letter-
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
 import { SettleAdvanceDialog } from '@/components/advances/settle-advance-dialog';
 import {
   AlertDialog,
@@ -115,6 +117,27 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                 <span>Letter</span>
             </Button>
             {!isSettled && advance.status === 'Approved' && !advance.isLocked && !isAdmin && canManageAdvances && <SettleAdvanceDialog advance={advance} />}
+            {advance.status === 'Approved' && (
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+                            <ShieldCheck className="h-3.5 w-3.5 mr-1 text-indigo-600" /> Control
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl p-0 border-none bg-transparent">
+                        <TransactionControlPanel
+                            sourceId={advance.id}
+                            sourceModule="advance"
+                            branchId={advance.branchId || 'main'}
+                            authorizedAmount={Number(advance.amount || 0)}
+                            status={advance.status}
+                            subtitle={`Advance: ${advance.purpose || advance.description || 'Staff Advance'}`}
+                            paymentReference={(advance as any).paymentReference}
+                            tallyVoucherReference={(advance as any).tallyVoucherReference}
+                        />
+                    </DialogContent>
+                </Dialog>
+            )}
             {advance.status === 'Draft' && !isAdmin && canManageAdvances && (
                 <>
                     <Button variant="outline" size="sm" onClick={() => onViewInSummary(advance)}>
