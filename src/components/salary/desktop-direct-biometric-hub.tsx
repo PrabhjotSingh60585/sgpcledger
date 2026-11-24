@@ -690,32 +690,45 @@ export function DesktopDirectBiometricHub({
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="text-[11px] font-bold text-slate-500 uppercase">Web Path</div>
-                <div className="font-mono text-sm font-black text-emerald-700">/Default.aspx</div>
-                <div className="text-[10px] text-slate-500">RealTime standard endpoint</div>
+                <div className="font-mono text-sm font-black text-emerald-700">/index.php or /Default.aspx</div>
+                <div className="text-[10px] text-slate-500">RealTime SDK standard endpoint</div>
               </div>
             </div>
 
             <div className="p-5 rounded-2xl bg-slate-900 text-white space-y-3">
               <div className="text-xs font-black uppercase text-emerald-400">
-                Machine Setup in Terminal Menu (Comm / Web Server)
+                Machine Setup in Terminal Menu (Comm / Web Server / Cloud)
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
                   <span className="text-slate-400 text-[10px] block">Server IP</span>
-                  <span className="font-mono text-white font-bold">IP of this PC</span>
+                  <span className="font-mono text-white font-bold">PC IPv4 (from ipconfig)</span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
                   <span className="text-slate-400 text-[10px] block">Server Port</span>
-                  <span className="font-mono text-white font-bold">34567</span>
+                  <span className="font-mono text-white font-bold">34567 (or 3000/8000)</span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
                   <span className="text-slate-400 text-[10px] block">Server Path</span>
-                  <span className="font-mono text-emerald-300 font-bold">/Default.aspx</span>
+                  <span className="font-mono text-emerald-300 font-bold">/index.php</span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
                   <span className="text-slate-400 text-[10px] block">Device ID</span>
-                  <span className="font-mono text-white font-bold">1</span>
+                  <span className="font-mono text-white font-bold">1 (or machine serial)</span>
                 </div>
+              </div>
+
+              <div className="mt-4 p-4 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-1.5 text-xs text-slate-300">
+                <div className="font-bold text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  Quick PC &amp; Biometric Machine Wi-Fi Setup Flow
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
+                  <li><strong>Same Wi-Fi:</strong> Connect both PC/laptop and biometric terminal to the same local Wi-Fi router.</li>
+                  <li><strong>Find PC IP:</strong> Open CMD / PowerShell, run <code className="text-emerald-300 bg-slate-950 px-1 py-0.5 rounded font-mono">ipconfig</code>, copy IPv4 Address (e.g. 192.168.1.100).</li>
+                  <li><strong>Test Reachability:</strong> Run <code className="text-emerald-300 bg-slate-950 px-1 py-0.5 rounded font-mono">ping [MACHINE-IP]</code> to verify zero packet loss.</li>
+                  <li><strong>Direct Sync:</strong> When staff scan their finger/face, the terminal pushes an instant HTTP POST to <code className="text-emerald-300 bg-slate-950 px-1 py-0.5 rounded font-mono">/index.php</code> with code <code className="text-emerald-300 font-mono">realtime_glog</code>, updating SGPC Ledger attendance in real time.</li>
+                </ol>
               </div>
             </div>
           </CardContent>

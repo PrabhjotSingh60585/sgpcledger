@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { getBiometricDbPath, getBiometricConfigPath } from './local-biometric-db';
 import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
 
@@ -31,17 +32,26 @@ export interface FkPunchRecord {
 export function parseFkCommBuffer(buffer: Buffer): { jsonPayload: any; binaryData: Buffer | null } | null {
   if (!buffer || buffer.length < 4) return null;
 
+  // 1. Support Gzipped payload (0x1f 0x8b) sent by RealTime machines
+  let rawBuf = buffer;
+  if (rawBuf.length >= 2 && rawBuf[0] === 0x1f && rawBuf[1] === 0x8b) {
+    try {
+      rawBuf = zlib.gunzipSync(rawBuf);
+    } catch (_) {}
+  }
+
+  // 2. BSCommBuffer with 4-byte little endian JSON length prefix
   try {
-    const jsonLen = buffer.readInt32LE(0);
-    if (jsonLen > 0 && jsonLen <= buffer.length - 4) {
-      const jsonStr = buffer.toString('utf8', 4, 4 + jsonLen);
+    const jsonLen = rawBuf.readInt32LE(0);
+    if (jsonLen > 0 && jsonLen <= rawBuf.length - 4) {
+      const jsonStr = rawBuf.toString('utf8', 4, 4 + jsonLen);
       const jsonPayload = JSON.parse(jsonStr);
       let binaryData: Buffer | null = null;
       const binOffset = 4 + jsonLen;
-      if (buffer.length >= binOffset + 4) {
-        const binLen = buffer.readInt32LE(binOffset);
-        if (binLen > 0 && buffer.length >= binOffset + 4 + binLen) {
-          binaryData = buffer.subarray(binOffset + 4, binOffset + 4 + binLen);
+      if (rawBuf.length >= binOffset + 4) {
+        const binLen = rawBuf.readInt32LE(binOffset);
+        if (binLen > 0 && rawBuf.length >= binOffset + 4 + binLen) {
+          binaryData = rawBuf.subarray(binOffset + 4, binOffset + 4 + binLen);
         }
       }
       return { jsonPayload, binaryData };
@@ -50,9 +60,39 @@ export function parseFkCommBuffer(buffer: Buffer): { jsonPayload: any; binaryDat
     // If not standard BSCommBuffer, fall through
   }
 
-  // Fallback: Check if the buffer is a raw UTF-8 JSON string
+  // 3. Leading JSON extraction (brace-aware parser matching RealTime SDK extractLeadingJson)
   try {
-    const text = buffer.toString('utf8').trim();
+    const start = rawBuf.indexOf(0x7b); // '{'
+    if (start !== -1) {
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      for (let i = start; i < rawBuf.length; i++) {
+        const b = rawBuf[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (b === 0x5c) esc = true; // '\'
+          else if (b === 0x22) inStr = false; // '"'
+          continue;
+        }
+        if (b === 0x22) inStr = true;
+        else if (b === 0x7b) depth++;
+        else if (b === 0x7d) {
+          depth--;
+          if (depth === 0) {
+            const jsonText = rawBuf.toString('utf8', start, i + 1);
+            const jsonPayload = JSON.parse(jsonText);
+            const remaining = rawBuf.subarray(i + 1);
+            return { jsonPayload, binaryData: remaining.length > 0 ? remaining : null };
+          }
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 4. Fallback: Check if the buffer is a raw UTF-8 JSON string
+  try {
+    const text = rawBuf.toString('utf8').trim();
     if (text.startsWith('{') || text.startsWith('[')) {
       return { jsonPayload: JSON.parse(text), binaryData: null };
     }

@@ -101,6 +101,10 @@ const nextConfig: NextConfig = {
         destination: '/api/biometric/realtime-fkweb',
       },
       {
+        source: '/index.php',
+        destination: '/api/biometric/realtime-fkweb',
+      },
+      {
         source: '/iclock/:path*.aspx',
         destination: '/iclock/:path*',
       },
