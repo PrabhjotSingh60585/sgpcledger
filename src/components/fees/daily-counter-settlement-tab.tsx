@@ -44,6 +44,7 @@ import { useToast } from '@/hooks/use-toast';
 import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 import { Switch } from '@/components/ui/switch';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
+import { registerFinancialEvidence } from '@/lib/evidence/central-evidence-service';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -88,6 +89,15 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
   const [depositSlipUrl, setDepositSlipUrl] = React.useState<string>('');
   const [depositRemarks, setDepositRemarks] = React.useState<string>('');
   const [isSubmittingDeposit, setIsSubmittingDeposit] = React.useState<boolean>(false);
+
+  // Dual Counter Closure State (Method A: Bank Confirmation vs Method B: Cash Handover vs Mixed)
+  const [isCloseCounterDialogOpen, setIsCloseCounterDialogOpen] = React.useState<boolean>(false);
+  const [closureMethod, setClosureMethod] = React.useState<'bank_deposit' | 'cash_handover' | 'mixed'>('bank_deposit');
+  const [closureBankId, setClosureBankId] = React.useState<string>('');
+  const [closureDepositAmount, setClosureDepositAmount] = React.useState<string>('');
+  const [closureBankRef, setClosureBankRef] = React.useState<string>('');
+  const [closureEvidenceSource, setClosureEvidenceSource] = React.useState<'stamped_slip' | 'bank_statement' | 'gmail'>('stamped_slip');
+  const [closureEvidenceRef, setClosureEvidenceRef] = React.useState<string>('');
 
   const [cashApiError, setCashApiError] = React.useState<string | null>(null);
   const [loadingCashApi, setLoadingCashApi] = React.useState(false);
@@ -534,6 +544,83 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
         // Credit student fee account
         const feeAcc = currentAccounts.find(a => /student fee|fee collection/i.test(a.name));
         if (feeAcc) feeAcc.currentBalance = (feeAcc.currentBalance || 0) + unpostedOnlineTotal;
+      }
+
+      // 3. Voucher 3: Contra Cash-to-Bank Transfer (Method A or Mixed Closure)
+      const depositAmt = closureMethod === 'bank_deposit' ? systemCash : (closureMethod === 'mixed' ? (Number(closureDepositAmount) || 0) : 0);
+      if (depositAmt > 0) {
+        const destBank = (bankDetails || []).find((b) => b.id === closureBankId) || bankDetails?.[0];
+        const bankAccountName = destBank?.bankName || 'Management Bank Account';
+
+        newVouchers.push({
+          id: `fee-contra-${settlementDate}-${timestamp}`,
+          date: settlementDate,
+          time: '04:15 PM',
+          voucherNumber: `CONTRA-DEP-${settlementDate.replace(/-/g, '')}`,
+          voucherType: 'Contra',
+          debitAccount: bankAccountName,
+          creditAccount: 'Cash in Hand (General Golak & Counter)',
+          particulars: `Contra Transfer: Fee Counter Cash deposited into ${bankAccountName}. Evidence Ref: ${closureBankRef || 'Bank Deposit Slip'}. Zero duplicate fee revenue.`,
+          paymentMode: 'Bank',
+          amount: depositAmt,
+          sourceType: 'fee_counter_deposit',
+          sourceId: `counter_dep_${settlementDate}`,
+          branchId: settlementBranchId,
+          isContra: true,
+        });
+
+        const bankAcc = currentAccounts.find((a) => a.id === closureBankId || /management bank|state bank|punjab/i.test(a.name));
+        if (bankAcc) bankAcc.currentBalance = (bankAcc.currentBalance || 0) + depositAmt;
+        const cashAcc = currentAccounts.find((a) => /cash in hand|counter cash|rokar/i.test(a.name));
+        if (cashAcc) cashAcc.currentBalance = Math.max(0, (cashAcc.currentBalance || 0) - depositAmt);
+
+        // Register evidence in Central Evidence Service
+        try {
+          registerFinancialEvidence({
+            fileName: `Counter_Deposit_Slip_${settlementDate}.pdf`,
+            fileSize: 2048,
+            mimeType: 'application/pdf',
+            branchId: settlementBranchId,
+            financialYear: '2026-2027',
+            sourceModule: 'fee',
+            sourceRecordId: `counter_dep_${settlementDate}`,
+            evidenceType: closureEvidenceSource === 'stamped_slip' ? 'deposit_receipt' : closureEvidenceSource === 'bank_statement' ? 'bank_statement' : 'gmail_credit',
+            uploadedBy: cashierName || 'Cashier',
+            notes: `Method A Counter Closure Bank Deposit: ${inr(depositAmt)} into ${bankAccountName} (Ref: ${closureBankRef || 'Confirmed'})`,
+          });
+        } catch (evErr) {
+          console.warn('[DailySettlement] Evidence registration notice:', evErr);
+        }
+      }
+
+      // 4. Record Physical Cash Custody Transfer (Method B or Mixed Closure)
+      const handoverAmt = closureMethod === 'cash_handover' ? systemCash : (closureMethod === 'mixed' ? Math.max(0, systemCash - depositAmt) : 0);
+      if (handoverAmt > 0) {
+        try {
+          const rawCustody = localStorage.getItem('sgpc_cash_custody_v1') || '[]';
+          const custodyRecords = JSON.parse(rawCustody);
+          const deadlineDate = new Date();
+          deadlineDate.setDate(deadlineDate.getDate() + 2); // 2 business days allowed
+
+          custodyRecords.unshift({
+            id: `CUSTODY-${settlementDate}-${timestamp}`,
+            branchId: settlementBranchId,
+            date: settlementDate,
+            handoverAt: new Date().toISOString(),
+            cashierEmployeeId,
+            cashierName,
+            custodyHolderEmployeeId: handoverEmployeeId,
+            custodyHolderName: handoverTo,
+            amount: handoverAmt,
+            status: 'IN_CUSTODY',
+            depositDeadline: deadlineDate.toISOString().slice(0, 10),
+            finePolicy: '₹10 per ₹1,000 per day penalty applies after 2 days',
+            notes: cashierRemarks || 'Fee counter cash transferred to authorized staff member for safe custody',
+          });
+          localStorage.setItem('sgpc_cash_custody_v1', JSON.stringify(custodyRecords));
+        } catch (custodyErr) {
+          console.warn('[DailySettlement] Custody record notice:', custodyErr);
+        }
       }
 
       // Save to DayBook & Accounts
@@ -1054,12 +1141,30 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               ) : (
                 <Button
                   type="button"
-                  onClick={handleCloseCounterAndPost}
+                  onClick={() => {
+                    if (systemTotal <= 0) {
+                      toast({ variant: 'destructive', title: 'Zero Collections', description: 'No fee collections recorded for the selected settlement date.' });
+                      return;
+                    }
+                    if (systemCash > 0 && physicalTotal <= 0) {
+                      toast({ variant: 'destructive', title: 'Physical Cash Denominations Mandatory', description: 'You must count and enter physical note and coin denominations before closing the fee counter.' });
+                      return;
+                    }
+                    if (variance !== 0 && !cashierRemarks.trim()) {
+                      toast({ variant: 'destructive', title: 'Discrepancy Remark Required', description: `Cash variance of ${inr(variance)} detected. Please provide an explanation in Closing Remarks.` });
+                      return;
+                    }
+                    if (bankDetails && bankDetails.length > 0 && !closureBankId) {
+                      setClosureBankId(bankDetails[0].id);
+                    }
+                    setClosureDepositAmount(String(systemCash));
+                    setIsCloseCounterDialogOpen(true);
+                  }}
                   disabled={isPostingVouchers || systemTotal <= 0 || !cashierName || !handoverTo}
                   className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  {isPostingVouchers ? 'Posting to Accounting...' : `Close Counter & Post 2 Vouchers (${inr(systemTotal)})`}
+                  {isPostingVouchers ? 'Posting to Accounting...' : `Close Fee Counter (${inr(systemTotal)})`}
                 </Button>
               )}
             </div>
@@ -1179,6 +1284,171 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
             >
               <Check className="h-4 w-4" />
               {isSubmittingDeposit ? 'Posting Contra Transfer…' : 'Confirm & Post Contra JV'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Method A / Method B / Method C Daily Counter Closure Dialog */}
+      <Dialog open={isCloseCounterDialogOpen} onOpenChange={setIsCloseCounterDialogOpen}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black uppercase text-slate-800">
+              <ShieldCheck className="h-5 w-5 text-amber-600" />
+              Dual Counter Closure Workflow
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-medium">
+              Select verified closure mode for fee collections. Total: {inr(systemTotal)} (Cash: {inr(systemCash)}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setClosureMethod('bank_deposit')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  closureMethod === 'bank_deposit'
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="text-[11px] font-black text-slate-900">Method A</div>
+                <div className="text-[10px] text-emerald-700 font-bold">Bank Confirmation</div>
+                <div className="text-[9px] text-slate-500 mt-1 leading-tight">Same-day bank deposit with Contra voucher</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setClosureMethod('cash_handover')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  closureMethod === 'cash_handover'
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="text-[11px] font-black text-slate-900">Method B</div>
+                <div className="text-[10px] text-indigo-700 font-bold">Cash Handover</div>
+                <div className="text-[9px] text-slate-500 mt-1 leading-tight">Custody transfer to Head Cashier with fine policy</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setClosureMethod('mixed')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  closureMethod === 'mixed'
+                    ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/30'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="text-[11px] font-black text-slate-900">Method C</div>
+                <div className="text-[10px] text-amber-700 font-bold">Mixed Closure</div>
+                <div className="text-[9px] text-slate-500 mt-1 leading-tight">Partial bank deposit + partial cashier custody</div>
+              </button>
+            </div>
+
+            {/* Method A: Bank Details */}
+            {(closureMethod === 'bank_deposit' || closureMethod === 'mixed') && (
+              <div className="space-y-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[11px] font-black uppercase text-slate-700 flex items-center justify-between">
+                  <span>Bank Deposit Details</span>
+                  <Badge variant="outline" className="text-[9px] font-mono">Contra Voucher</Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-600">Select Bank Account *</Label>
+                    <Select value={closureBankId} onValueChange={setClosureBankId}>
+                      <SelectTrigger className="h-9 rounded-xl text-xs">
+                        <SelectValue placeholder="Choose bank account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {bankDetails?.map(b => (
+                          <SelectItem key={b.id} value={b.id} className="text-xs">
+                            {b.bankName} - {b.accountNumber} ({b.accountType})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-600">Deposit Amount (₹) *</Label>
+                    <Input
+                      type="number"
+                      value={closureDepositAmount}
+                      onChange={e => setClosureDepositAmount(e.target.value)}
+                      max={systemCash}
+                      className="h-9 rounded-xl font-mono text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-600">UTR / Scroll Reference *</Label>
+                    <Input
+                      value={closureBankRef}
+                      onChange={e => setClosureBankRef(e.target.value)}
+                      placeholder="e.g. UTR-FEE-82910"
+                      className="h-9 rounded-xl text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-black uppercase text-slate-600">Bank Evidence Source</Label>
+                    <Select value={closureEvidenceSource} onValueChange={(v: any) => setClosureEvidenceSource(v)}>
+                      <SelectTrigger className="h-9 rounded-xl text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="stamped_slip" className="text-xs">Bank-Stamped Deposit Slip</SelectItem>
+                        <SelectItem value="bank_statement" className="text-xs">Bank Statement Credit</SelectItem>
+                        <SelectItem value="gmail" className="text-xs">Bank SMS / Email Alert</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Method B or C: Cash Handover Policy Details */}
+            {(closureMethod === 'cash_handover' || closureMethod === 'mixed') && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl space-y-2">
+                <div className="flex items-center gap-2 text-xs font-black text-amber-800 dark:text-amber-300 uppercase">
+                  <AlertCircle className="h-4 w-4" />
+                  Cash Custody & Fine Policy
+                </div>
+                <div className="text-[10px] text-amber-700 dark:text-amber-400 space-y-1">
+                  <p>• Cash Custodian: <strong className="text-slate-800 dark:text-slate-200">{handoverTo}</strong> (from Counter Cashier {cashierName}).</p>
+                  <p>• Amount in Custody: <strong className="text-slate-800 dark:text-slate-200 font-mono">{inr(closureMethod === 'mixed' ? Math.max(0, systemCash - (Number(closureDepositAmount) || 0)) : systemCash)}</strong></p>
+                  <p>• Deposit Deadline: Next Banking Business Day by 12:00 PM.</p>
+                  <p className="font-bold text-red-600 dark:text-red-400">• Overdue Fine Rule: ₹10 per ₹1,000 per day after deadline until verified deposit slip is submitted.</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsCloseCounterDialogOpen(false)}
+              className="rounded-xl text-xs h-9 px-4 font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                isPostingVouchers ||
+                ((closureMethod === 'bank_deposit' || closureMethod === 'mixed') && (!closureBankId || !closureBankRef.trim() || Number(closureDepositAmount) <= 0))
+              }
+              onClick={handleCloseCounterAndPost}
+              className="rounded-xl text-xs h-9 px-5 font-black bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white gap-1.5"
+            >
+              <Check className="h-4 w-4" />
+              {isPostingVouchers ? 'Closing Counter...' : 'Authorize Counter Closure'}
             </Button>
           </DialogFooter>
         </DialogContent>

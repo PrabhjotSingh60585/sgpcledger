@@ -20,6 +20,7 @@ import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spre
 import { PayrollRunWizard } from '@/components/salary/payroll-run-wizard';
 import { SalaryRevisionsDesk } from '@/components/salary/salary-revisions-desk';
 import { ClaimsLoansDesk } from '@/components/salary/claims-loans-desk';
+import { SalaryDisbursementDesk } from '@/components/salary/salary-disbursement-desk';
 import {
   Dialog,
   DialogContent,
@@ -56,6 +57,7 @@ import {
   Sparkles,
   TrendingUp,
   Coins,
+  Landmark,
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -167,6 +169,7 @@ export default function SalaryManagementPage() {
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -178,10 +181,11 @@ export default function SalaryManagementPage() {
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'attendance', label: 'Attendance', icon: Clock },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ];
     } else {
@@ -192,6 +196,7 @@ export default function SalaryManagementPage() {
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
@@ -386,6 +391,9 @@ export default function SalaryManagementPage() {
           </TabsContent>
           <TabsContent value="review" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
+          </TabsContent>
+          <TabsContent value="disbursement" className="m-0 focus-visible:ring-0">
+            <SalaryDisbursementDesk />
           </TabsContent>
           <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
