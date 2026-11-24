@@ -34,7 +34,7 @@ export function summarizeFeeCounterReceipts<T extends CounterReceipt>(
   const deduped = new Map<string, T>();
   for (const [index, row] of (receipts || []).entries()) {
     if (!branchId || row.branchId !== branchId) continue;
-    if (String(row.status || '').toLowerCase() === 'cancelled') continue;
+    if (row.isDeleted || (row as any).deleted || ['cancelled', 'deleted', 'void', 'reversed'].includes(String(row.status || '').toLowerCase())) continue;
     const date = String(row.receiptDate || row.transactionDate || row.receivedOn || '').slice(0, 10);
     if (date !== collectionDate) continue;
     // Same receipt id may arrive from more than one client-side subscription.

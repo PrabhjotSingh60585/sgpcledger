@@ -3609,9 +3609,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (db) {
       // Check if counter is closed for the receipt date - if so, require admin permission with explanation
       const todayStr = format(new Date(), 'yyyy-MM-dd');
+      let receiptDate = todayStr;
+      let receiptMode = 'cash';
+      let receiptAmount = 0;
       try {
         const receiptDoc = await getDoc(doc(db, 'student_receipts', id));
-        const receiptDate = receiptDoc.data()?.transactionDate ? new Date(receiptDoc.data()!.transactionDate).toISOString().split('T')[0] : todayStr;
+        if (receiptDoc.exists()) {
+          const rData = receiptDoc.data();
+          receiptDate = rData?.transactionDate ? new Date(rData.transactionDate).toISOString().split('T')[0] : (rData?.receiptDate || todayStr);
+          receiptMode = String(rData?.mode || rData?.paymentMode || 'cash').toLowerCase();
+          receiptAmount = Number(rData?.amountPaid || rData?.amount || 0);
+        }
         const counterClosedKey = `sgpc_fee_counter_closed_${branchRootId || 'central'}_${receiptDate}`;
         const counterClosed = localStorage.getItem(counterClosedKey);
         
@@ -3619,7 +3627,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           toast({ 
             variant: 'destructive', 
             title: 'Receipt Locked - Deletion Restricted', 
-            description: 'This receipt cannot be deleted after counter settlement. Please provide an explanation and contact admin for permission to delete this receipt.' 
+            description: 'This receipt cannot be deleted after counter settlement. Reopen the counter in Counter Settlement to adjust or delete this receipt.' 
           });
           return;
         }
@@ -3629,6 +3637,75 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       
       await deleteDoc(doc(db, 'student_receipts', id)); 
       try { removeLinkedAccountingEntries(id); } catch (e) { console.warn('Sync daybook delete notice:', e); }
+
+      // Auto-adjust cash in hand, custody records, and counter snapshots when receipts on the same day are deleted after opening counter
+      if (receiptMode === 'cash' && receiptAmount > 0 && typeof window !== 'undefined') {
+        try {
+          const bId = branchRootId || 'central';
+          // 1. Adjust branch cash handovers
+          const handoverKey = `sgpc_cash_handovers_${bId}`;
+          const rawHandovers = localStorage.getItem(handoverKey);
+          if (rawHandovers) {
+            const list = JSON.parse(rawHandovers);
+            if (Array.isArray(list)) {
+              let rem = receiptAmount;
+              const updated = list.map((r: any) => {
+                if (r.cashDate === receiptDate && rem > 0) {
+                  const deduct = Math.min(Number(r.amount || 0), rem);
+                  rem -= deduct;
+                  const newAmt = Math.max(0, Number(r.amount || 0) - deduct);
+                  const newPending = Math.max(0, Number(r.pending || 0) - deduct);
+                  return { ...r, amount: newAmt, pending: newPending };
+                }
+                return r;
+              }).filter((r: any) => Number(r.amount || 0) > 0);
+              localStorage.setItem(handoverKey, JSON.stringify(updated));
+            }
+          }
+
+          // 2. Adjust general custody records
+          const rawCustody = localStorage.getItem('sgpc_cash_custody_v1');
+          if (rawCustody) {
+            const list = JSON.parse(rawCustody);
+            if (Array.isArray(list)) {
+              let rem = receiptAmount;
+              const updated = list.map((c: any) => {
+                if (c.date === receiptDate && rem > 0) {
+                  const deduct = Math.min(Number(c.amount || 0), rem);
+                  rem -= deduct;
+                  return { ...c, amount: Math.max(0, Number(c.amount || 0) - deduct) };
+                }
+                return c;
+              }).filter((c: any) => Number(c.amount || 0) > 0);
+              localStorage.setItem('sgpc_cash_custody_v1', JSON.stringify(updated));
+            }
+          }
+
+          // 3. Adjust counter snapshot if closed/reopened
+          const closedKey = `sgpc_fee_counter_closed_${bId}_${receiptDate}`;
+          const rawSnapshot = localStorage.getItem(closedKey);
+          if (rawSnapshot) {
+            try {
+              const snap = JSON.parse(rawSnapshot);
+              if (snap) {
+                snap.systemCash = Math.max(0, Number(snap.systemCash || 0) - receiptAmount);
+                snap.total = Math.max(0, Number(snap.total || 0) - receiptAmount);
+                localStorage.setItem(closedKey, JSON.stringify(snap));
+              }
+            } catch {}
+          }
+
+          // 4. Dispatch global events so UI desks automatically update
+          window.dispatchEvent(new CustomEvent('sgpc:cash-in-hand-updated', {
+            detail: { date: receiptDate, deletedAmount: receiptAmount, branchId: bId }
+          }));
+          window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
+            detail: { date: receiptDate, branchId: bId }
+          }));
+        } catch (adjErr) {
+          console.warn('Auto-adjusting cash custody after receipt deletion notice:', adjErr);
+        }
+      }
     }
   }, [db, currentUserRole, branchRootId]);
   const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {

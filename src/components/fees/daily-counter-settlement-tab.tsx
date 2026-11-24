@@ -179,12 +179,21 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const closed = localStorage.getItem(counterStorageKey);
-      setCounterClosedState(!!closed);
-    } catch {
-      setCounterClosedState(false);
-    }
+    const updateCloseState = () => {
+      try {
+        const closed = localStorage.getItem(counterStorageKey);
+        setCounterClosedState(!!closed);
+      } catch {
+        setCounterClosedState(false);
+      }
+    };
+    updateCloseState();
+    window.addEventListener('sgpc:counter-settlement-updated', updateCloseState);
+    window.addEventListener('sgpc:cash-in-hand-updated', updateCloseState);
+    return () => {
+      window.removeEventListener('sgpc:counter-settlement-updated', updateCloseState);
+      window.removeEventListener('sgpc:cash-in-hand-updated', updateCloseState);
+    };
   }, [counterStorageKey]);
 
   // Physical Cash Denominations

@@ -209,70 +209,9 @@ export async function POST(request: Request) {
   }
 
 
-  // A second physical handover transfers responsibility for the SAME outstanding cash.
-  // No new fee income, penalty, or cash allocation is created.
+  // Second cashier-to-staff handover has been decommissioned. Single custodian workflow is enforced.
   if (action === 'transfer_handover') {
-    const handoverId = clean(body.handoverId);
-    const cashierEmployeeId = clean(body.cashierEmployeeId);
-    const receivingEmployeeId = clean(body.receivingEmployeeId);
-    const remarks = clean(body.remarks, 1200);
-    if (!handoverId || !cashierEmployeeId || !receivingEmployeeId ||
-        cashierEmployeeId === receivingEmployeeId) {
-      return fail('Second handover requires the current custodian and a different receiving staff member.');
-    }
-    const nextStaffSnap = await db.collection('employees').doc(receivingEmployeeId).get();
-    if (!nextStaffSnap.exists) return fail('Second receiving employee was not found.', 404);
-    const nextStaff: any = nextStaffSnap.data();
-    if (clean(nextStaff.branchId) !== branchId || String(nextStaff.status || '').toLowerCase() !== 'active') {
-      return fail('Second receiving official must be an active employee of this branch.', 403);
-    }
-    const handoverRef = db.collection(coll).doc(handoverId);
-    try {
-      const updated = await db.runTransaction(async tx => {
-        const snapshot = await tx.get(handoverRef);
-        if (!snapshot.exists) throw new Error('Cash handover not found.');
-        const row: any = snapshot.data();
-        if (row.branchId !== branchId) throw new Error('Cross-branch custody transfer denied.');
-        const previousStages = Array.isArray(row.custodyStages) && row.custodyStages.length
-          ? row.custodyStages
-          : [{
-              round: 1, cashierEmployeeId: row.cashierEmployeeId || '',
-              cashierName: row.cashierName || 'Previously recorded',
-              receivingEmployeeId: row.employeeId, receivingName: row.employeeName,
-              occurredAt: row.createdAt || row.handoverDate + 'T00:00:00.000Z',
-              remarks: row.remarks || '',
-            }];
-        if (previousStages.length >= 2) throw new Error('Two handovers have already been recorded for this cash.');
-        if (row.employeeId !== cashierEmployeeId) {
-          throw new Error('The second cashier must be the staff member holding the cash from round one.');
-        }
-        const allocated = (Array.isArray(row.allocations) ? row.allocations : [])
-          .reduce((sum: number, allocation: any) => sum + Number(allocation.amount || 0), 0);
-        if (allocated >= Number(row.amount || 0) - 0.001) {
-          throw new Error('Fully deposited cash cannot be handed over again.');
-        }
-        const stage = {
-          round: 2 as const, cashierEmployeeId, cashierName: clean(row.employeeName),
-          receivingEmployeeId, receivingName: clean(nextStaff.name || nextStaff.fullName),
-          occurredAt: time, remarks,
-          outstandingTransferred: Math.round((Number(row.amount || 0) - allocated) * 100) / 100,
-          recordedBy: principal.uid,
-        };
-        tx.update(handoverRef, {
-          custodyStages: [...previousStages, stage],
-          employeeId: receivingEmployeeId,
-          employeeName: stage.receivingName,
-          employeeDesignation: clean(nextStaff.designation),
-          lastCustodyTransferredAt: time, updatedAt: time,
-        });
-        tx.create(db.collection('cash_in_hand_audit').doc(), {
-          branchId, recordId: handoverId, action: 'TRANSFER_CASH_CUSTODY_ROUND_2',
-          actorUid: principal.uid, at: time, details: stage,
-        });
-        return stage;
-      });
-      return NextResponse.json({ success: true, transfer: updated });
-    } catch (error: any) { return fail(error.message || 'Second handover could not be recorded.', 409); }
+    return fail('Second cashier-to-staff handover feature has been removed.', 400);
   }
 
   if (action === 'link_bank_deposit') {
