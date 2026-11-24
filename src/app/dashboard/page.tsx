@@ -349,7 +349,7 @@ export default function DashboardPage() {
                     onClick={() => setWhatsNewOpen(true)}
                     className="h-6 px-2 text-[10px] rounded-lg border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 font-bold gap-1"
                 >
-                    <Sparkles className="h-2.5 w-2.5 text-amber-500" /> What's New 2.0
+                    <Sparkles className="h-2.5 w-2.5 text-amber-500 animate-pulse" /> What's New 2.1
                 </Button>
                 <Link href="/dashboard/help">
                     <Button

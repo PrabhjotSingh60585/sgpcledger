@@ -453,7 +453,7 @@ export default function HomePage() {
             onClick={() => setWhatsNewOpen(true)}
             className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
           >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 2.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 2.1 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
           </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
