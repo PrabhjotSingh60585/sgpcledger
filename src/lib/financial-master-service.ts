@@ -468,8 +468,8 @@ export async function recordUnifiedTransaction(
     creditAccountId,
     referenceNumber,
     tallyVoucherReference,
-    approvalStatus = 'Approved',
-    paymentStatus = 'Paid',
+    approvalStatus = 'Pending',
+    paymentStatus = 'Unpaid',
     user = 'System Officer',
     auditReason,
   } = params;
@@ -546,20 +546,37 @@ export async function recordUnifiedTransaction(
     createdBy: user,
   };
 
-  // 3. Atomically update Master Account Balances
+  // 3. Atomically update Master Account Balances with Liquidity Protection
+  // Liquid funds (Bank/Cash) must NEVER move without verified payment settlement ('Paid' or 'Reconciled').
+  const isPaymentSettled = paymentStatus === 'Paid' || paymentStatus === 'Reconciled';
+  const isLiquidAccount = (acc: AccountHead) => {
+    const sub = (acc.subCategory || '').toLowerCase();
+    const name = (acc.name || '').toLowerCase();
+    return sub.includes('bank') || sub.includes('cash') || name.includes('bank') || name.includes('cash') || (acc.category === 'Asset' && (sub.includes('treasury') || sub.includes('current assets - bank')));
+  };
+
+  const debitIsLiquid = isLiquidAccount(debitAccount);
+  const creditIsLiquid = isLiquidAccount(creditAccount);
+  const hasLiquidSide = debitIsLiquid || creditIsLiquid;
+
   const accounts = getStoredAccounts();
   const dIndex = accounts.findIndex((a) => a.id === debitAccount.id);
   const cIndex = accounts.findIndex((a) => a.id === creditAccount.id);
 
   if (dIndex >= 0) {
-    // Normal debit side increases Assets & Expenses, decreases Liabilities, Equity & Income
-    const isNormalDr = accounts[dIndex].category === 'Asset' || accounts[dIndex].category === 'Expense';
-    accounts[dIndex].currentBalance += isNormalDr ? amount : -amount;
+    // If the transaction involves bank or cash movement, only mutate ledger balances
+    // when payment is verified and cleared ('Paid' or 'Reconciled').
+    // Accruals and non-cash obligations update normally under double-entry rules.
+    if (!hasLiquidSide || isPaymentSettled) {
+      const isNormalDr = accounts[dIndex].category === 'Asset' || accounts[dIndex].category === 'Expense';
+      accounts[dIndex].currentBalance += isNormalDr ? amount : -amount;
+    }
   }
   if (cIndex >= 0) {
-    // Normal credit side increases Liabilities, Equity & Income, decreases Assets & Expenses
-    const isNormalCr = accounts[cIndex].category === 'Liability' || accounts[cIndex].category === 'Equity' || accounts[cIndex].category === 'Income';
-    accounts[cIndex].currentBalance += isNormalCr ? amount : -amount;
+    if (!hasLiquidSide || isPaymentSettled) {
+      const isNormalCr = accounts[cIndex].category === 'Liability' || accounts[cIndex].category === 'Equity' || accounts[cIndex].category === 'Income';
+      accounts[cIndex].currentBalance += isNormalCr ? amount : -amount;
+    }
   }
   saveStoredAccounts(accounts);
 
@@ -571,23 +588,34 @@ export async function recordUnifiedTransaction(
   // 5. Post to DayBook (Double-entry Register)
   try {
     const dayBook = getStoredDayBook();
-    const isPayment = debitAccount.category === 'Expense' || debitAccount.category === 'Asset';
+    const isDebitExpenseOrAsset = debitAccount.category === 'Expense' || debitAccount.category === 'Asset';
+    
+    // An entry is ONLY a confirmed Payment or Receipt in Day Book if money has actually moved (Paid/Reconciled).
+    // Unsettled / Pending / Accrual entries are recorded as 'Journal' vouchers so bank registers stay true.
+    let voucherType: 'Payment' | 'Receipt' | 'Journal' = 'Journal';
+    if (isPaymentSettled && (debitIsLiquid || creditIsLiquid)) {
+      voucherType = isDebitExpenseOrAsset ? 'Payment' : 'Receipt';
+    }
+
     const dayBookEntry: DayBookEntry = {
       id: `db-${transactionId}`,
       date: transactionDate,
       voucherNumber: referenceNumber || transactionId,
-      voucherType: isPayment ? 'Payment' : 'Receipt',
-      type: isPayment ? 'Payment' : 'Receipt',
+      voucherType,
+      type: voucherType,
       debitAccount: debitAccount.name,
       creditAccount: creditAccount.name,
       accountHead: debitAccount.name,
       particulars: narration,
-      paymentMode: debitAccount.subCategory.includes('Cash') ? 'Cash' : 'Bank',
+      paymentMode: (debitIsLiquid || creditIsLiquid)
+        ? (debitAccount.subCategory.includes('Cash') || creditAccount.subCategory.includes('Cash') ? 'Cash' : 'Bank')
+        : 'Journal',
       amount,
       sourceType: sourceModule === 'fee_collection' ? 'fee' : sourceModule === 'advance_disbursement' ? 'advance' : 'voucher',
       sourceId: transactionId,
       branchId,
-    };
+      status: isPaymentSettled ? 'Cleared' : 'Pending',
+    } as any;
     dayBook.unshift(dayBookEntry);
     saveStoredDayBook(dayBook);
   } catch (err) {

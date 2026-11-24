@@ -32,7 +32,7 @@ const paymentFormSchema = z.object({
 type FormValues = z.infer<typeof paymentFormSchema>;
 
 export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, addExpense, addCheque, bankDetails, parties, currentUser, currentUserProfile, allUsers, employees, getUserName } = useData();
+  const { updatePurchaseOrder, addExpense, updateExpense, expenses, addCheque, bankDetails, parties, currentUser, currentUserProfile, allUsers, employees, getUserName } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -51,7 +51,8 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
       // 1. Calculate total amount
       const totalAmount = (po.purchaseDetails?.items || []).reduce((sum, item) => sum + (item.quantity * item.rate), 0);
       
-      // 2. Add to Expenses Ledger
+      // 2. Prevent duplicate expense recognition if an expense is already booked for this PO
+      const existingExpense = (expenses || []).find(e => e.poId === po.id);
       const budgetHead = parties.find(p => p.id === po.budgetHeadId);
       
       const billDocs = po.documents.filter(d => d.type === 'Vendor Bill');
@@ -62,7 +63,16 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           status: 'Passed' as const
       }));
 
-      await addExpense({
+      if (existingExpense) {
+        await updateExpense(existingExpense.id, existingExpense.userId, {
+          paymentMode: data.mode === 'Cheque' ? 'Bank' : data.mode,
+          billStatus: 'Passed Bill',
+          bankAccountId: data.mode !== 'Cash' ? data.bankAccountId : null,
+          transactionRef: data.transactionRef,
+          sourceBank: data.sourceBank,
+        } as any);
+      } else {
+        await addExpense({
           poId: po.id,
           partyId: po.budgetHeadId || '',
           date: new Date(data.paidAt).toISOString(),
@@ -75,9 +85,10 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           autoAdjust: true,
           transactionRef: data.transactionRef,
           sourceBank: data.sourceBank,
-      } as any, budgetHead || null);
+        } as any, budgetHead || null);
+      }
 
-      // 3. Automatically synchronize to Cheque Register if mode is Cheque
+      // 3. Automatically synchronize to Cheque Register if mode is Cheque (Status = Issued, NOT Cleared)
       if (data.mode === 'Cheque') {
         const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
         const bankName = data.sourceBank || bank?.bankName || 'Institutional Bank';
@@ -88,8 +99,8 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           amount: totalAmount,
           partyId: po.budgetHeadId || '',
           bankName: bankName,
-          status: 'Cleared',
-          description: `Disbursement for Purchase Order: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()})`,
+          status: 'Issued',
+          description: `Disbursement for Purchase Order: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()}) (Issued - Awaiting Bank Clearance)`,
         } as any);
       }
 

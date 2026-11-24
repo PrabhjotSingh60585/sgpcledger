@@ -47,6 +47,7 @@ import { BookOpen, Landmark, AlertTriangle, ShieldCheck, Scale, ArrowRight } fro
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
+import { cn } from '@/lib/utils';
 
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -120,7 +121,9 @@ function PostSalaryJournalDialog({
 }: PostSalaryJournalDialogProps) {
   const { toast } = useToast();
   const [isPosting, setIsPosting] = React.useState(false);
+  const [postingMode, setPostingMode] = React.useState<'ACCRUAL_ONLY' | 'ACCRUAL_AND_DISBURSEMENT'>('ACCRUAL_ONLY');
   const [bankAccountId, setBankAccountId] = React.useState('');
+  const [paymentRef, setPaymentRef] = React.useState('');
   const [disbursedInput, setDisbursedInput] = React.useState('');
   const [holdReason, setHoldReason] = React.useState('Bank liquidity limit / fund shortage; balance held as liability');
 
@@ -162,9 +165,9 @@ function PostSalaryJournalDialog({
     }
   }, [open, totalNetApproved, bankAccounts, bankAccountId]);
 
-  const numericDisbursed = Math.max(0, Math.min(totalNetApproved, Number(disbursedInput) || 0));
-  const heldSalaryLiability = Math.max(0, totalNetApproved - numericDisbursed);
-  const hasFundShortage = heldSalaryLiability > 0;
+  const numericDisbursed = postingMode === 'ACCRUAL_ONLY' ? 0 : Math.max(0, Math.min(totalNetApproved, Number(disbursedInput) || 0));
+  const heldSalaryLiability = postingMode === 'ACCRUAL_ONLY' ? totalNetApproved : Math.max(0, totalNetApproved - numericDisbursed);
+  const hasFundShortage = postingMode === 'ACCRUAL_AND_DISBURSEMENT' && heldSalaryLiability > 0;
 
   const salaryExpenseAcc = accounts.find(a => /salary|staff payment|honorarium/i.test(a.name) && a.category === 'Expense') || 
     accounts.find(a => a.category === 'Expense') || 
@@ -184,13 +187,18 @@ function PostSalaryJournalDialog({
     setIsPosting(true);
     try {
       const voucherId = 'JV-SAL-' + Date.now().toString().slice(-6);
+      const isAccrualOnly = postingMode === 'ACCRUAL_ONLY';
+      const voucherNarration = isAccrualOnly
+        ? `[Monthly Payroll Accrual Recognized] Sanctioned salary for ${approvedSalaries.length} staff members. Gross: ₹${totalGross.toLocaleString('en-IN')}, Net Salary Liability: ₹${totalNetApproved.toLocaleString('en-IN')}. (Bank disbursement pending verified transfer).`
+        : `[Monthly Payroll Disbursed & Liability Booking] Sanctioned salary for ${approvedSalaries.length} staff members. Gross: ₹${totalGross.toLocaleString('en-IN')}, Bank Transfer: ₹${numericDisbursed.toLocaleString('en-IN')}${paymentRef ? ` (Ref: ${paymentRef})` : ''}${hasFundShortage ? `, Held Salary Liability: ₹${heldSalaryLiability.toLocaleString('en-IN')} (${holdReason})` : ''}`;
+
       const newVoucher = {
         id: voucherId,
         voucherNumber: voucherId,
         voucherType: 'Journal',
         date: new Date().toISOString().split('T')[0],
         reference: 'PAYROLL-' + new Date().toISOString().slice(0, 7),
-        narration: '[Monthly Payroll Disbursed & Liability Booking] Sanctioned salary for ' + approvedSalaries.length + ' staff members. Gross: ₹' + totalGross.toLocaleString('en-IN') + ', Bank Transfer: ₹' + numericDisbursed.toLocaleString('en-IN') + (hasFundShortage ? ', Held Salary Liability: ₹' + heldSalaryLiability.toLocaleString('en-IN') + ' (' + holdReason + ')' : ''),
+        narration: voucherNarration,
         branchId: branchId || 'main_branch',
         totalDebit: totalGross,
         totalCredit: totalGross,
@@ -224,19 +232,21 @@ function PostSalaryJournalDialog({
             credit: totalDeductions,
             narration: 'Salary advance & welfare deduction recovery',
           }] : []),
-          ...(numericDisbursed > 0 ? [{
+          ...(!isAccrualOnly && numericDisbursed > 0 ? [{
             accountId: selectedBankAcc.id,
             accountName: selectedBankAcc.name,
             debit: 0,
             credit: numericDisbursed,
-            narration: 'Actual salary payment debited from ' + selectedBankAcc.name,
+            narration: 'Actual salary payment debited from ' + selectedBankAcc.name + (paymentRef ? ` (Ref: ${paymentRef})` : ''),
           }] : []),
           ...(heldSalaryLiability > 0 ? [{
             accountId: salaryPayableLiabilityAcc.id,
             accountName: salaryPayableLiabilityAcc.name,
             debit: 0,
             credit: heldSalaryLiability,
-            narration: 'Undisbursed salary held due to fund shortage: ' + holdReason,
+            narration: isAccrualOnly
+              ? 'Net salary payable to staff (Accrual recognized, awaiting verified bank transfer)'
+              : 'Undisbursed salary held due to fund shortage: ' + holdReason,
           }] : []),
         ],
         createdAt: new Date().toISOString(),
@@ -253,14 +263,17 @@ function PostSalaryJournalDialog({
           heldSalaryLiability,
           numericDisbursed,
           totalNetApproved,
+          postingMode,
           timestamp: new Date().toISOString(),
         }));
         window.dispatchEvent(new CustomEvent('sgpc-salary-voucher-posted'));
       }
 
       toast({
-        title: 'Payroll Posted to Journal 🎉',
-        description: 'Balanced voucher ' + voucherId + ' created. Bank debited: ₹' + numericDisbursed.toLocaleString('en-IN') + (hasFundShortage ? ', Held Salary Liability: ₹' + heldSalaryLiability.toLocaleString('en-IN') : '') + '.',
+        title: isAccrualOnly ? 'Payroll Accrual Recognized 🎉' : 'Payroll Posted to Journal 🎉',
+        description: isAccrualOnly
+          ? `Accrual voucher ${voucherId} created. Salary Liability: ₹${totalNetApproved.toLocaleString('en-IN')}. Bank balance untouched (₹0 movement).`
+          : `Balanced voucher ${voucherId} created. Bank debited: ₹${numericDisbursed.toLocaleString('en-IN')}${hasFundShortage ? `, Held Liability: ₹${heldSalaryLiability.toLocaleString('en-IN')}` : ''}.`,
       });
       onSuccess?.();
       onOpenChange(false);
@@ -311,76 +324,133 @@ function PostSalaryJournalDialog({
             </div>
           </div>
 
-          {/* Bank Account Selection */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <Landmark className="h-3.5 w-3.5 text-blue-600" />
-              Disbursing Bank Account
-            </Label>
-            <Select value={bankAccountId} onValueChange={setBankAccountId}>
-              <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-slate-50">
-                <SelectValue placeholder="Select Bank Account" />
-              </SelectTrigger>
-              <SelectContent>
-                {bankAccounts.map(b => (
-                  <SelectItem key={b.id} value={b.id} className="text-xs font-bold">
-                    {b.name} ({b.code || 'Bank'})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {/* Posting Mode Selector: Accrual vs Verified Bank Disbursement */}
+          <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setPostingMode('ACCRUAL_ONLY')}
+              className={cn(
+                "py-2.5 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer",
+                postingMode === 'ACCRUAL_ONLY'
+                  ? "bg-white text-indigo-950 shadow-sm border border-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              <span>1. Accrual Recognition (Standard)</span>
+              <span className="text-[10px] font-medium text-slate-500">Dr Expense / Cr Payable (Bank: ₹0)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPostingMode('ACCRUAL_AND_DISBURSEMENT')}
+              className={cn(
+                "py-2.5 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer",
+                postingMode === 'ACCRUAL_AND_DISBURSEMENT'
+                  ? "bg-white text-emerald-950 shadow-sm border border-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              <span>2. Verified Bank Disbursement</span>
+              <span className="text-[10px] font-medium text-slate-500">Dr Expense / Cr Bank (With UTR/Ref)</span>
+            </button>
           </div>
 
-          {/* Actual Bank Disbursed Amount & Less Fund Adjustment */}
-          <div className="space-y-1.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <div className="flex items-center justify-between">
-              <Label className="text-xs font-black text-slate-900">
-                Actual Bank Disbursed / Cleared Amount (₹)
-              </Label>
-              <span className="text-[11px] font-bold text-muted-foreground">
-                Approved Net: ₹{currencyFormatter.format(totalNetApproved)}
-              </span>
-            </div>
-            <div className="relative">
-              <Input
-                type="number"
-                min={0}
-                max={totalNetApproved}
-                value={disbursedInput}
-                onChange={e => setDisbursedInput(e.target.value)}
-                placeholder="Enter amount cleared by bank"
-                className="h-10 rounded-xl font-mono font-bold text-sm bg-white"
-              />
-            </div>
-            <p className="text-[10px] text-slate-500 font-medium">
-              If the bank has insufficient funds or transfers only a partial amount, enter the actual debited amount. The remaining balance will automatically be booked as an outstanding liability under <strong>Salary Payable / Held Salary Liability</strong>.
-            </p>
-          </div>
-
-          {/* Held Salary / Fund Shortage Alert */}
-          {hasFundShortage && (
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2 animate-in fade-in-50">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                  Bank Fund Shortage / Held Salary Detected: ₹{currencyFormatter.format(heldSalaryLiability)}
-                </span>
-                <Badge variant="outline" className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-black">
-                  Active Liability
-                </Badge>
+          {postingMode === 'ACCRUAL_ONLY' ? (
+            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-black text-indigo-950">
+                <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                Accrual Recognition Mode (SGPC Core Principle)
               </div>
-              <p className="text-[11px] text-amber-800 leading-relaxed">
-                Because bank balance is less than approved salary, <strong>₹{currencyFormatter.format(numericDisbursed)}</strong> will credit the Bank Account, and the remaining <strong>₹{currencyFormatter.format(heldSalaryLiability)}</strong> will credit <strong>{salaryPayableLiabilityAcc.name}</strong> as an unsettled obligation.
+              <p className="text-[11px] text-indigo-900/80 leading-relaxed">
+                Posts authorized salary expenditure and statutory liabilities without prematurely moving bank or treasury balances. <strong>₹{currencyFormatter.format(totalNetApproved)}</strong> will be booked under <strong>{salaryPayableLiabilityAcc.name}</strong> until confirmed bank payment evidence is verified.
               </p>
-              <div className="pt-1">
-                <Label className="text-[11px] font-bold text-amber-900">Reason for Holding Salary:</Label>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Bank Account Selection */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Landmark className="h-3.5 w-3.5 text-blue-600" />
+                  Disbursing Bank Account
+                </Label>
+                <Select value={bankAccountId} onValueChange={setBankAccountId}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-slate-50">
+                    <SelectValue placeholder="Select Bank Account" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bankAccounts.map(b => (
+                      <SelectItem key={b.id} value={b.id} className="text-xs font-bold">
+                        {b.name} ({b.code || 'Bank'})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Payment Verification Reference */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700">
+                  Payment Verification Reference / UTR / Cheque No.
+                </Label>
                 <Input
-                  value={holdReason}
-                  onChange={e => setHoldReason(e.target.value)}
-                  className="h-8 text-xs font-medium rounded-xl mt-1 bg-white border-amber-200"
-                  placeholder="e.g. Bank fund shortage / temporary liquidity limit"
+                  value={paymentRef}
+                  onChange={e => setPaymentRef(e.target.value)}
+                  placeholder="e.g. UTR-20261124-9841 or Cheque #440192"
+                  className="h-10 rounded-xl text-xs bg-slate-50"
                 />
               </div>
+
+              {/* Actual Bank Disbursed Amount & Less Fund Adjustment */}
+              <div className="space-y-1.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-black text-slate-900">
+                    Actual Bank Disbursed / Cleared Amount (₹)
+                  </Label>
+                  <span className="text-[11px] font-bold text-muted-foreground">
+                    Approved Net: ₹{currencyFormatter.format(totalNetApproved)}
+                  </span>
+                </div>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={totalNetApproved}
+                    value={disbursedInput}
+                    onChange={e => setDisbursedInput(e.target.value)}
+                    placeholder="Enter amount cleared by bank"
+                    className="h-10 rounded-xl font-mono font-bold text-sm bg-white"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-500 font-medium">
+                  If the bank transfers only a partial amount, enter the actual debited amount. The remaining balance will automatically be booked as an outstanding liability under <strong>{salaryPayableLiabilityAcc.name}</strong>.
+                </p>
+              </div>
+
+              {/* Held Salary / Fund Shortage Alert */}
+              {hasFundShortage && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2 animate-in fade-in-50">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      Bank Fund Shortage / Held Salary Detected: ₹{currencyFormatter.format(heldSalaryLiability)}
+                    </span>
+                    <Badge variant="outline" className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-black">
+                      Active Liability
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    Because bank balance is less than approved salary, <strong>₹{currencyFormatter.format(numericDisbursed)}</strong> will credit the Bank Account, and the remaining <strong>₹{currencyFormatter.format(heldSalaryLiability)}</strong> will credit <strong>{salaryPayableLiabilityAcc.name}</strong> as an unsettled obligation.
+                  </p>
+                  <div className="pt-1">
+                    <Label className="text-[11px] font-bold text-amber-900">Reason for Holding Salary:</Label>
+                    <Input
+                      value={holdReason}
+                      onChange={e => setHoldReason(e.target.value)}
+                      className="h-8 text-xs font-medium rounded-xl mt-1 bg-white border-amber-200"
+                      placeholder="e.g. Bank fund shortage / temporary liquidity limit"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -415,15 +485,24 @@ function PostSalaryJournalDialog({
                   <span>₹{currencyFormatter.format(totalDeductions)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-emerald-800 font-bold">
-                <span>[Cr] {selectedBankAcc.name} (Disbursed)</span>
-                <span>₹{currencyFormatter.format(numericDisbursed)}</span>
-              </div>
-              {heldSalaryLiability > 0 && (
-                <div className="flex justify-between text-amber-700 font-bold bg-amber-50/60 px-1 py-0.5 rounded">
-                  <span>[Cr] {salaryPayableLiabilityAcc.name} (Held)</span>
-                  <span>₹{currencyFormatter.format(heldSalaryLiability)}</span>
+              {postingMode === 'ACCRUAL_ONLY' ? (
+                <div className="flex justify-between text-indigo-900 font-bold bg-indigo-50/60 px-1 py-0.5 rounded">
+                  <span>[Cr] {salaryPayableLiabilityAcc.name} (Net Payable)</span>
+                  <span>₹{currencyFormatter.format(totalNetApproved)}</span>
                 </div>
+              ) : (
+                <>
+                  <div className="flex justify-between text-emerald-800 font-bold">
+                    <span>[Cr] {selectedBankAcc.name} (Disbursed)</span>
+                    <span>₹{currencyFormatter.format(numericDisbursed)}</span>
+                  </div>
+                  {heldSalaryLiability > 0 && (
+                    <div className="flex justify-between text-amber-700 font-bold bg-amber-50/60 px-1 py-0.5 rounded">
+                      <span>[Cr] {salaryPayableLiabilityAcc.name} (Held)</span>
+                      <span>₹{currencyFormatter.format(heldSalaryLiability)}</span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -722,7 +801,10 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
 
       const accounts = getStoredAccounts();
       const salaryExpenseAcc = accounts.find(a => /salary|staff payment|honorarium/i.test(a.name) && a.category === 'Expense') || accounts.find(a => a.category === 'Expense') || { id: 'acc-salary-exp', name: 'Staff Salary Expense' };
-      const bankAcc = accounts.find(a => a.subCategory === 'Bank Accounts' && a.isActive) || accounts.find(a => a.category === 'Asset' && /bank/i.test(a.name)) || { id: 'acc-bank-main', name: 'State Bank of India (Treasury A/c)' };
+      const salaryPayableAcc = accounts.find(a => 
+        a.category === 'Liability' && 
+        (a.accountGroup === 'Salary Payable' || /salary payable|held salary/i.test(a.name))
+      ) || { id: 'acc-2050', name: 'Salary Payable Liability', code: '2050' };
 
       const voucherId = `JV-SAL-${Date.now().toString().slice(-6)}`;
       const newVoucher = {
@@ -731,7 +813,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
         voucherType: 'Journal' as const,
         date: new Date().toISOString().split('T')[0],
         reference: `PAYROLL-${new Date().toISOString().slice(0, 7)}`,
-        narration: `[Monthly Payroll Disbursed] Sanctioned salary for ${approvedSalaries.length} staff members. Gross: ₹${totalGross.toLocaleString('en-IN')}, Net Bank: ₹${totalNet.toLocaleString('en-IN')}`,
+        narration: `[Monthly Payroll Accrual Recognized] Sanctioned salary for ${approvedSalaries.length} staff members. Gross: ₹${totalGross.toLocaleString('en-IN')}, Net Salary Liability: ₹${totalNet.toLocaleString('en-IN')}. (Bank disbursement pending verified transfer).`,
         branchId: currentUserProfile?.branchId || 'main_branch',
         totalDebit: totalGross,
         totalCredit: totalGross,
@@ -742,7 +824,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
             accountName: salaryExpenseAcc.name,
             debit: totalGross,
             credit: 0,
-            narration: 'Gross staff salary expense',
+            narration: 'Gross staff salary expense authorized',
           },
           ...(totalPf > 0 ? [{
             accountId: 'acc-pf-payable',
@@ -766,11 +848,11 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
             narration: 'Salary advance & welfare deduction recovery',
           }] : []),
           {
-            accountId: bankAcc.id,
-            accountName: bankAcc.name,
+            accountId: salaryPayableAcc.id,
+            accountName: salaryPayableAcc.name,
             debit: 0,
             credit: totalNet,
-            narration: 'Net salary payable / bank disbursement',
+            narration: 'Net salary payable to staff (Accrual recognized, awaiting verified bank transfer)',
           },
         ],
         createdAt: new Date().toISOString(),

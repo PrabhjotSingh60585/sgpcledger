@@ -688,8 +688,8 @@ export function AddExpenseDialog() {
           amount: item.amount,
           partyId: item.partyId,
           bankName: bank?.name || 'Institutional Treasury / Bank Account',
-          status: 'Cleared',
-          description: item.description || 'Expense disbursement via cheque',
+          status: 'Issued',
+          description: item.description || 'Expense disbursement via cheque (Issued - Awaiting Clearance)',
         } as any);
       }
 
