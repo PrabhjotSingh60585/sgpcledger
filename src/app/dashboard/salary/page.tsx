@@ -95,12 +95,12 @@ export default function SalaryManagementPage() {
     (['setup', 'config', 'apply'].includes(initialTabFromUrl || '')
       ? 'setup'
       : initialTabFromUrl === 'revisions' || initialTabFromUrl === 'claims_loans'
-      ? 'revisions_claims'
-      : initialTabFromUrl === 'wizard'
-      ? 'setup'
-      : initialTabFromUrl === 'attendance-spreadsheet'
-      ? 'attendance'
-      : initialTabFromUrl) || 'setup'
+        ? 'revisions_claims'
+        : initialTabFromUrl === 'wizard'
+          ? 'setup'
+          : initialTabFromUrl === 'attendance-spreadsheet'
+            ? 'attendance'
+            : initialTabFromUrl) || 'setup'
   );
   const [attendanceView, setAttendanceView] = React.useState<'matrix' | 'sheet'>(
     initialTabFromUrl === 'attendance-spreadsheet' ? 'sheet' : 'matrix'

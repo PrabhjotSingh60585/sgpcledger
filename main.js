@@ -17,7 +17,7 @@ const {
   BrowserWindow = electronModule?.BrowserWindow,
   dialog = electronModule?.dialog,
   Menu = electronModule?.Menu,
-  shell = electronModule?.shell || (function() { try { return require('electron/common')?.shell; } catch (_) { return null; } })(),
+  shell = electronModule?.shell || (function () { try { return require('electron/common')?.shell; } catch (_) { return null; } })(),
   session = electronModule?.session,
   ipcMain = electronModule?.ipcMain,
 } = electronModule || {};
@@ -103,7 +103,7 @@ function loadDesktopConfig() {
       fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
-  } catch (_) {}
+  } catch (_) { }
   return {
     cloudUrl: 'https://sgpcledger.org',
     mode: 'local', // 100% offline standalone engine, no dependency on external web address
@@ -178,8 +178,8 @@ function setRendererFullScreenFlag(active) {
       ` document.dispatchEvent(new Event('sgpc-fullscreen-change')); } catch (e) {} return true; })();`,
       true
     );
-    if (task && typeof task.catch === 'function') task.catch(() => {});
-  } catch (_) {}
+    if (task && typeof task.catch === 'function') task.catch(() => { });
+  } catch (_) { }
 }
 
 function applyAutoFullScreenForUrl(rawUrl) {
@@ -252,7 +252,7 @@ function loadEnvironmentVariables() {
           }
         });
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Non-secret defaults only. Credentials are NEVER embedded here: secrets that
@@ -285,7 +285,7 @@ function setupBiometricStorage() {
   if (biometricDirectManager) {
     try {
       biometricDirectManager.initQueueStorage(userDataDir);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   const bundledBioConfig = path.join(__dirname, 'biometric.config.json');
@@ -294,7 +294,7 @@ function setupBiometricStorage() {
   // Copy bundled config to user AppData if missing
   if (!fs.existsSync(userBioConfig)) {
     if (fs.existsSync(bundledBioConfig)) {
-      try { fs.copyFileSync(bundledBioConfig, userBioConfig); } catch (_) {}
+      try { fs.copyFileSync(bundledBioConfig, userBioConfig); } catch (_) { }
     } else {
       const defaultBio = {
         apiEnabled: true,
@@ -303,16 +303,16 @@ function setupBiometricStorage() {
         machine: { ip: "192.168.018.198", port: 5005 },
         mysql: { host: "127.0.0.1", user: "root", password: "", database: "sgpc ledger", port: 3306, table: "AttendanceLogs" }
       };
-      try { fs.writeFileSync(userBioConfig, JSON.stringify(defaultBio, null, 2), 'utf8'); } catch (_) {}
+      try { fs.writeFileSync(userBioConfig, JSON.stringify(defaultBio, null, 2), 'utf8'); } catch (_) { }
     }
   }
 
   // Copy bundled or update db in user AppData if bundled has more records
   if (!fs.existsSync(userBioDb)) {
     if (fs.existsSync(bundledBioDb)) {
-      try { fs.copyFileSync(bundledBioDb, userBioDb); } catch (_) {}
+      try { fs.copyFileSync(bundledBioDb, userBioDb); } catch (_) { }
     } else {
-      try { fs.writeFileSync(userBioDb, JSON.stringify({ punches: [] }, null, 2), 'utf8'); } catch (_) {}
+      try { fs.writeFileSync(userBioDb, JSON.stringify({ punches: [] }, null, 2), 'utf8'); } catch (_) { }
     }
   } else if (fs.existsSync(bundledBioDb)) {
     try {
@@ -321,7 +321,7 @@ function setupBiometricStorage() {
       if ((bundled.punches?.length || 0) > (user.punches?.length || 0)) {
         fs.copyFileSync(bundledBioDb, userBioDb);
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Start embedded/portable MySQL service without requiring XAMPP
@@ -333,10 +333,10 @@ function setupBiometricStorage() {
     const standaloneBioConfig = path.join(standaloneDir, 'biometric.config.json');
     const standaloneBioDb = path.join(standaloneDir, 'local_biometric_db.json');
     if (!fs.existsSync(standaloneBioConfig) && fs.existsSync(userBioConfig)) {
-      try { fs.copyFileSync(userBioConfig, standaloneBioConfig); } catch (_) {}
+      try { fs.copyFileSync(userBioConfig, standaloneBioConfig); } catch (_) { }
     }
     if (fs.existsSync(userBioDb)) {
-      try { fs.copyFileSync(userBioDb, standaloneBioDb); } catch (_) {}
+      try { fs.copyFileSync(userBioDb, standaloneBioDb); } catch (_) { }
     }
   }
 }
@@ -440,7 +440,7 @@ function initEmbeddedMySQLService() {
           setTimeout(() => {
             provisionAttendanceDatabaseTables();
           }, 3000);
-        } catch (_) {}
+        } catch (_) { }
       } else {
         console.log('[SGPC Desktop] Standalone mode: using internal local biometric engine.');
       }
@@ -461,7 +461,7 @@ async function provisionAttendanceDatabaseTables() {
     } catch (_) {
       try {
         mysql2 = require(path.join(__dirname, '.next', 'standalone', 'node_modules', 'mysql2', 'promise'));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (!mysql2) return;
@@ -621,7 +621,7 @@ function setupAutoPermissions() {
                 }
               }));
             }
-          `).catch(() => {});
+          `).catch(() => { });
         }
       });
     });
@@ -634,7 +634,7 @@ function setupAutoPermissions() {
       if (execPath && !execPath.includes('electron.exe')) {
         exec(
           `powershell -NoProfile -Command "Unblock-File -Path '${execPath}' -ErrorAction SilentlyContinue" && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=in action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger ERP" dir=out action=allow program="${execPath}" enable=yes profile=any && netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any`,
-          () => {}
+          () => { }
         );
       }
       // Silently ensure institutional certificate is trusted in user and machine store if present
@@ -646,9 +646,9 @@ function setupAutoPermissions() {
       ];
       const certPath = candidateCertPaths.find((p) => p && fs.existsSync(p));
       if (certPath) {
-        exec(`certutil -addstore -user -f "Root" "${certPath}" && certutil -addstore -user -f "TrustedPublisher" "${certPath}"`, () => {});
+        exec(`certutil -addstore -user -f "Root" "${certPath}" && certutil -addstore -user -f "TrustedPublisher" "${certPath}"`, () => { });
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 }
 
@@ -661,7 +661,7 @@ async function restartApp(reason = 'User Requested Restart') {
     if (session.defaultSession) {
       await session.defaultSession.clearCache();
     }
-  } catch (_) {}
+  } catch (_) { }
   app.relaunch();
   app.exit(0);
 }
@@ -810,7 +810,7 @@ try {
         { stdio: 'pipe', windowsHide: true }
       );
     } finally {
-      try { fs.unlinkSync(psFile); } catch (_) {}
+      try { fs.unlinkSync(psFile); } catch (_) { }
     }
 
     dialog.showMessageBoxSync(mainWindow, {
@@ -848,7 +848,7 @@ function promptApplyOtaUpdate() {
     let digest = '(unavailable)';
     try {
       digest = fileSha512Base64(result[0]);
-    } catch (_) {}
+    } catch (_) { }
     const proceed = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
       title: 'Unverified OTA Patch',
@@ -1003,7 +1003,7 @@ function getLocalAppVersion() {
         const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
         if (parsed && parsed.version) return String(parsed.version);
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   return String(DEVELOPER_INFO.version || '1.0.0');
 }
@@ -1086,7 +1086,7 @@ async function fetchCloudManifest() {
         try {
           const parsedUrl = new URL(url);
           lastReachableOtaBase = `${parsedUrl.protocol}//${parsedUrl.host}`;
-        } catch (_) {}
+        } catch (_) { }
         console.log(`[SGPC OTA] Connected to release manifest: ${url} (v${manifest.version})`);
         return { source: url, manifest };
       }
@@ -1122,7 +1122,7 @@ async function fetchFilesManifest() {
         try {
           const parsedUrl = new URL(url);
           lastReachableOtaBase = `${parsedUrl.protocol}//${parsedUrl.host}`;
-        } catch (_) {}
+        } catch (_) { }
         return manifest;
       }
     } catch (err) {
@@ -1173,7 +1173,7 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
     // Path-traversal guard: resolved destination must remain inside targetDir
     const destPath = path.resolve(targetDir, relPath);
     if (!destPath.startsWith(path.resolve(targetDir) + path.sep) &&
-        destPath !== path.resolve(targetDir)) {
+      destPath !== path.resolve(targetDir)) {
       console.warn(`[SGPC OTA] Path traversal blocked: ${relPath}`);
       failed++;
       failures.push(relPath + ' (path traversal rejected)');
@@ -1368,7 +1368,7 @@ async function downloadAndApplyCloudOtaPatch(info) {
   let filesManifest = null;
   try {
     filesManifest = await fetchFilesManifest();
-  } catch (_) {}
+  } catch (_) { }
 
   if (filesManifest && Array.isArray(filesManifest) && filesManifest.length > 0) {
     console.log('[SGPC OTA] Using direct file-download engine (no ZIP).');
@@ -1444,7 +1444,7 @@ function scheduleCloudOtaAutoCheck() {
         console.warn('[SGPC OTA] Silent auto-check failed:', err && err.message);
       }
     }, 12000);
-  } catch (_) {}
+  } catch (_) { }
 }
 
 /**
@@ -1861,10 +1861,9 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
                 `Architecture: ${process.arch} (${process.platform})\n` +
                 `User AppData Directory: ${app.getPath('userData')}\n` +
                 `Local Standalone Engine: ${isLocalServerRunning ? 'Active (Port 34567)' : 'Standby'}\n` +
-                `Cloud Credentials: ${
-                  missingRuntimeCredentials.length
-                    ? 'NOT CONFIGURED (missing: ' + missingRuntimeCredentials.join(', ') + ')'
-                    : 'All required credentials configured'
+                `Cloud Credentials: ${missingRuntimeCredentials.length
+                  ? 'NOT CONFIGURED (missing: ' + missingRuntimeCredentials.join(', ') + ')'
+                  : 'All required credentials configured'
                 }\n` +
                 `Lead Developer: Prabhjot Singh`,
               buttons: ['OK'],
@@ -1918,7 +1917,7 @@ function ensureStandaloneAssets() {
       if (fs.lstatSync(srcPath).isDirectory()) {
         copyFolderRecursiveSync(srcPath, destPath);
       } else if (!fs.existsSync(destPath)) {
-        try { fs.copyFileSync(srcPath, destPath); } catch (_) {}
+        try { fs.copyFileSync(srcPath, destPath); } catch (_) { }
       }
     }
   };
@@ -2106,7 +2105,7 @@ function loadPrimaryUrl() {
     };
 
     req.on('timeout', () => {
-      try { req.destroy(new Error('timeout')); } catch (_) {}
+      try { req.destroy(new Error('timeout')); } catch (_) { }
       retry();
     });
 
@@ -2195,8 +2194,8 @@ function createWindow() {
   ].find((p) => p && fs.existsSync(p));
   if (fallbackSplash) {
     try {
-      mainWindow.loadFile(fallbackSplash).catch(() => {});
-    } catch (_) {}
+      mainWindow.loadFile(fallbackSplash).catch(() => { });
+    } catch (_) { }
   }
 
   // 2. Seamless Presentation: Splash screen introduces all app features with animated cards
@@ -2213,7 +2212,7 @@ function createWindow() {
     if (splashWindow && !splashWindow.isDestroyed()) {
       try {
         splashWindow.close();
-      } catch (_) {}
+      } catch (_) { }
       splashWindow = null;
     }
   };
@@ -2538,11 +2537,11 @@ app.on('before-quit', () => {
   if (serverProcess) {
     try {
       serverProcess.kill();
-    } catch (_) {}
+    } catch (_) { }
   }
   if (embeddedMysqlProcess) {
     try {
       embeddedMysqlProcess.kill();
-    } catch (_) {}
+    } catch (_) { }
   }
 });

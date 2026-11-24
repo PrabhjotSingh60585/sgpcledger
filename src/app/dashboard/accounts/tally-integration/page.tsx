@@ -98,6 +98,7 @@ import {
 } from '@/lib/accounting/tally-import-preflight';
 import { TallyPreflightReview } from '@/components/accounting/tally-preflight-review';
 import type { TallyDateAdoption } from '@/lib/accounting/tally-date-adoption';
+import { CoaGeneratorDesk } from '@/components/accounting/coa-generator-desk';
 import type { AccountingPeriod } from '@/lib/accounting-integration';
 import { useFirestore } from '@/firebase/provider';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -1424,6 +1425,14 @@ ${bodyData}
           >
             <History className="h-4 w-4 mr-2" />
             Import History & Rollback ({importBatches.length})
+          </TabsTrigger>
+          {/* 4. Smart Mapping & COA Generator */}
+          <TabsTrigger
+            value="coa_generator"
+            className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm"
+          >
+            <Sparkles className="h-4 w-4 mr-2 text-amber-500" />
+            Punjabi Mapping & COA Generator
           </TabsTrigger>
           {/* 5. Export SGPC to Tally XML */}
           <TabsTrigger
@@ -3488,6 +3497,13 @@ ${bodyData}
               </Card>
             </div>
           </div>
+        </TabsContent>
+
+        {/* =========================================================================
+            TAB: SMART PUNJABI MAPPING & COA GENERATOR
+           ========================================================================= */}
+        <TabsContent value="coa_generator" className="space-y-6 m-0">
+          <CoaGeneratorDesk />
         </TabsContent>
       </Tabs>
       {/* Reset Pre-existing Chart of Accounts Dialog */}

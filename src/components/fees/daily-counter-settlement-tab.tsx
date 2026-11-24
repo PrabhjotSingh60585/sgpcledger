@@ -10,14 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { 
-  Coins, 
-  CheckCircle2, 
-  AlertCircle, 
-  Printer, 
-  Calendar, 
-  UserCheck, 
-  ShieldCheck, 
+import {
+  Coins,
+  CheckCircle2,
+  AlertCircle,
+  Printer,
+  Calendar,
+  UserCheck,
+  ShieldCheck,
   Wallet,
   RotateCcw,
   Landmark,
@@ -117,7 +117,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
     if (typeof window === 'undefined' || !settlementBranchId) return;
     try {
       localStorage.setItem(`sgpc_cash_deposits_${settlementBranchId}`, JSON.stringify(deposits));
-    } catch {}
+    } catch { }
   }, [settlementBranchId]);
 
   // Server-side accounting APIs verify Firebase bearer tokens, branch scope and 2FA.
@@ -218,7 +218,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
   // Filter receipts for the selected date
   const receiptSummary = React.useMemo(() =>
     summarizeFeeCounterReceipts(studentReceipts || [], settlementBranchId, settlementDate),
-  [studentReceipts, settlementDate, settlementBranchId]);
+    [studentReceipts, settlementDate, settlementBranchId]);
   const dayReceipts = receiptSummary.receipts;
 
   // System Collection Aggregates
@@ -654,7 +654,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               isLocked: true,
               lockedAt: new Date().toISOString(),
               lockedBy: cashierName || currentUserProfile?.displayName || 'Counter Settlement Closure',
-            }).catch(() => {});
+            }).catch(() => { });
           }
         });
       } catch (lockErr) {
@@ -694,7 +694,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
             isLocked: false,
             lockedAt: '',
             lockedBy: '',
-          }).catch(() => {});
+          }).catch(() => { });
         }
       });
     } catch (unlockErr) {
@@ -766,7 +766,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
                 slipUrl: depositSlipUrl.trim(),
                 slipNotes: depositRemarks.trim(),
               }),
-            }).catch(() => {});
+            }).catch(() => { });
           }
           await authorizedCashFetch('/api/accounting/cash-bank-deposits', {
             method: 'POST',
@@ -777,7 +777,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               bankRefNo: depositBankRef.trim(),
               auditReason: 'Physical cash counter collection deposited into bank account',
             }),
-          }).catch(() => {});
+          }).catch(() => { });
         }
       } catch (syncErr: any) {
         console.info('[DailySettlement] Bank API sync offline or unauthenticated, recording deposit locally:', syncErr.message);
@@ -1042,7 +1042,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
           <Card className="rounded-3xl border-slate-200 bg-white shadow-sm p-6 space-y-5">
             <div>
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">Shift &amp; Date Selection</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Settlement is locked to today. Select the cashier and staff member receiving the handover.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Settlement is locked to today. Select the cashier and staff member receiving the handover.</p>
             </div>
 
             <div className="space-y-3">
@@ -1307,11 +1307,10 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               <button
                 type="button"
                 onClick={() => setClosureMethod('bank_deposit')}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  closureMethod === 'bank_deposit'
-                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className={`p-3 rounded-xl border text-left transition-all ${closureMethod === 'bank_deposit'
+                  ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
               >
                 <div className="text-[11px] font-black text-slate-900">Method A</div>
                 <div className="text-[10px] text-emerald-700 font-bold">Bank Confirmation</div>
@@ -1321,11 +1320,10 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               <button
                 type="button"
                 onClick={() => setClosureMethod('cash_handover')}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  closureMethod === 'cash_handover'
-                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className={`p-3 rounded-xl border text-left transition-all ${closureMethod === 'cash_handover'
+                  ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
               >
                 <div className="text-[11px] font-black text-slate-900">Method B</div>
                 <div className="text-[10px] text-indigo-700 font-bold">Cash Handover</div>
@@ -1335,11 +1333,10 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
               <button
                 type="button"
                 onClick={() => setClosureMethod('mixed')}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  closureMethod === 'mixed'
-                    ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/30'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className={`p-3 rounded-xl border text-left transition-all ${closureMethod === 'mixed'
+                  ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/30'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
               >
                 <div className="text-[11px] font-black text-slate-900">Method C</div>
                 <div className="text-[10px] text-amber-700 font-bold">Mixed Closure</div>
