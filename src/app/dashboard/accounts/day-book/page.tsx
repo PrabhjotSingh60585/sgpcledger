@@ -45,6 +45,7 @@ import {
   Trash2,
   Paperclip,
   Receipt,
+  ShieldAlert,
   X
 } from 'lucide-react';
 import Link from 'next/link';
@@ -696,6 +697,17 @@ export default function DayBookPage() {
       return;
     }
 
+    // Cash in Hand must strictly update from counter settlement, never manual entries
+    const isCashInHand = (name: string) => /cash in hand|counter cash|rokar|general golak/i.test(name);
+    if (isCashInHand(debitAccount.name) || isCashInHand(creditAccount.name)) {
+      toast({
+        variant: 'destructive',
+        title: 'Manual Cash in Hand Entry Blocked',
+        description: 'Cash in Hand cannot be modified manually. All cash movements must originate exclusively from Fee Counter settlements or verified bank deposits.',
+      });
+      return;
+    }
+
     const postDate = dateFilterMode === 'single' ? selectedDate : endDate || todayStr;
     const newVoucherNumber = `${formData.voucherType.substring(0, 3).toUpperCase()}-${postDate.replace(/-/g, '')}-${String(dateEntries.length + 1).padStart(3, '0')}`;
     const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -1024,11 +1036,14 @@ export default function DayBookPage() {
                         <SelectValue placeholder="Select Debit Account" />
                       </SelectTrigger>
                       <SelectContent className="max-h-60">
-                        {accounts.map(a => (
-                          <SelectItem key={a.id} value={a.name} className="text-xs">
-                            {a.code} - {a.name}
-                          </SelectItem>
-                        ))}
+                        {accounts.map(a => {
+                          const isCash = /cash in hand|counter cash|rokar|general golak/i.test(a.name);
+                          return (
+                            <SelectItem key={a.id} value={a.name} disabled={isCash} className="text-xs">
+                              {a.code} - {a.name} {isCash ? '(Counter Only - Manual Blocked)' : ''}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1043,14 +1058,24 @@ export default function DayBookPage() {
                         <SelectValue placeholder="Select Credit Account" />
                       </SelectTrigger>
                       <SelectContent className="max-h-60">
-                        {accounts.map(a => (
-                          <SelectItem key={a.id} value={a.name} className="text-xs">
-                            {a.code} - {a.name}
-                          </SelectItem>
-                        ))}
+                        {accounts.map(a => {
+                          const isCash = /cash in hand|counter cash|rokar|general golak/i.test(a.name);
+                          return (
+                            <SelectItem key={a.id} value={a.name} disabled={isCash} className="text-xs">
+                              {a.code} - {a.name} {isCash ? '(Counter Only - Manual Blocked)' : ''}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900 flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>Statutory Cash Policy:</strong> Cash in Hand updates strictly from Fee Counter daily closures. Manual journal creation for Cash in Hand is blocked.
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

@@ -537,6 +537,17 @@ export default function JournalVouchersPage() {
       return;
     }
 
+    // Cash in Hand must strictly update from counter settlement, never manual entries
+    const isCashInHand = (name: string) => /cash in hand|counter cash|rokar|general golak/i.test(name);
+    if (lines.some(l => isCashInHand(l.accountName))) {
+      toast({
+        variant: 'destructive',
+        title: 'Manual Cash in Hand Entry Blocked',
+        description: 'Cash in Hand cannot be modified manually through journal vouchers. All cash movements must originate exclusively from Fee Counter settlements or verified bank deposits.',
+      });
+      return;
+    }
+
     // Serial numbers follow the highest voucher already recorded for the year, so
     // deleting an older voucher can never make the next one reuse its number.
     const voucherYear = new Date().getFullYear();
@@ -1244,11 +1255,14 @@ export default function JournalVouchersPage() {
                                 <SelectValue placeholder="Select Account" />
                               </SelectTrigger>
                               <SelectContent className="max-h-60">
-                                {accounts.map(a => (
-                                  <SelectItem key={a.id} value={a.id} className="text-xs">
-                                    {a.code} - {a.name} ({a.category})
-                                  </SelectItem>
-                                ))}
+                                {accounts.map(a => {
+                                  const isCash = /cash in hand|counter cash|rokar|general golak/i.test(a.name);
+                                  return (
+                                    <SelectItem key={a.id} value={a.id} disabled={isCash} className="text-xs">
+                                      {a.code} - {a.name} ({a.category}) {isCash ? '· Counter Only' : ''}
+                                    </SelectItem>
+                                  );
+                                })}
                               </SelectContent>
                             </Select>
                           </TableCell>

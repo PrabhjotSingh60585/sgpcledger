@@ -261,6 +261,45 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   const systemTotal = systemCash + systemOnline + systemCheque;
 
+  // Active Overdue Custody and Late Fine Summary
+  const overdueCustodySummary = React.useMemo(() => {
+    if (typeof window === 'undefined') return { count: 0, pending: 0, penalty: 0 };
+    try {
+      const rawBranch = localStorage.getItem(`sgpc_cash_handovers_${settlementBranchId}`);
+      const rawGeneral = localStorage.getItem('sgpc_cash_custody_v1');
+      let combined: any[] = [];
+      if (rawBranch) {
+        const parsed = JSON.parse(rawBranch);
+        if (Array.isArray(parsed)) combined = [...combined, ...parsed];
+      }
+      if (rawGeneral) {
+        const parsed = JSON.parse(rawGeneral);
+        if (Array.isArray(parsed)) combined = [...combined, ...parsed];
+      }
+      const todayMs = new Date(settlementDate).getTime();
+      let count = 0;
+      let pending = 0;
+      let penalty = 0;
+      const seenIds = new Set<string>();
+
+      for (const r of combined) {
+        if (!r || !r.id || seenIds.has(r.id)) continue;
+        seenIds.add(r.id);
+        const dueMs = new Date(r.dueDate || r.depositDeadline || '').getTime();
+        const remPending = Number(r.pending !== undefined ? r.pending : r.amount || 0);
+        if (dueMs && todayMs > dueMs && remPending > 0 && !r.waiver?.approvedAt) {
+          count++;
+          pending += remPending;
+          const daysLate = Math.max(0, Math.ceil((todayMs - dueMs) / (1000 * 60 * 60 * 24)));
+          penalty += Math.round(daysLate * (remPending / 1000) * 10);
+        }
+      }
+      return { count, pending, penalty };
+    } catch {
+      return { count: 0, pending: 0, penalty: 0 };
+    }
+  }, [settlementBranchId, settlementDate]);
+
   // Reconciliation Variance (Physical Cash - System Cash)
   const variance = physicalTotal - systemCash;
   const isBalanced = physicalTotal > 0 && variance === 0;
@@ -847,13 +886,40 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   return (
     <div className="space-y-6">
+      {/* Delayed Bank Deposit Overdue Fine Alert */}
+      {overdueCustodySummary.count > 0 && (
+        <div className="rounded-2xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 shadow-sm flex flex-wrap items-center justify-between gap-3 animate-in fade-in">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-6 w-6 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <Badge variant="destructive" className="bg-rose-700 font-bold uppercase text-[10px]">
+                  ⚠️ Delayed Bank Deposit Fine Alert
+                </Badge>
+                <span className="text-xs font-bold text-rose-900">
+                  {overdueCustodySummary.count} Previous Cash Handover(s) Past Deposit Deadline
+                </span>
+              </div>
+              <p className="text-xs text-rose-900">
+                Undeposited cash in staff custody: <strong className="font-mono">{inr(overdueCustodySummary.pending)}</strong>. 
+                Statutory delayed deposit penalty accrued: <strong className="text-rose-700 font-mono text-sm">{inr(overdueCustodySummary.penalty)}</strong> (assessed at ₹10 per ₹1,000 per day).
+              </p>
+            </div>
+          </div>
+          <Button type="button" onClick={onOpenCashInHand} disabled={!onOpenCashInHand}
+            className="rounded-xl bg-rose-700 text-white hover:bg-rose-800 text-xs font-bold shrink-0">
+            Confirm Bank Deposit & Settle Fine
+          </Button>
+        </div>
+      )}
+
       {/* Counter collections remain the source of cash; custody is managed in Cash in Hand. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3">
         <div className="space-y-0.5">
-          <p className="text-xs font-black text-indigo-950">Fee Counter → Cash in Hand</p>
+          <p className="text-xs font-black text-indigo-950">Fee Counter → Cash in Hand (No Manual Day Book Entry)</p>
           <p className="text-[11px] text-indigo-800">
             {counterClosedState ? 'Counter closed locally; cash receipts can be assigned to a staff custodian.' : 'Count and close the counter, then record any undeposited cash in Cash in Hand.'}
-            {' '}No second fee income is created during handover.
+            {' '}Cash in Hand updates strictly from Fee Counter. Manual day book entries are blocked.
           </p>
         </div>
         <Button type="button" onClick={onOpenCashInHand} disabled={!onOpenCashInHand}
@@ -1419,8 +1485,9 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
                 <div className="text-[10px] text-amber-700 dark:text-amber-400 space-y-1">
                   <p>• Cash Custodian: <strong className="text-slate-800 dark:text-slate-200">{handoverTo}</strong> (from Counter Cashier {cashierName}).</p>
                   <p>• Amount in Custody: <strong className="text-slate-800 dark:text-slate-200 font-mono">{inr(closureMethod === 'mixed' ? Math.max(0, systemCash - (Number(closureDepositAmount) || 0)) : systemCash)}</strong></p>
-                  <p>• Deposit Deadline: Next Banking Business Day by 12:00 PM.</p>
-                  <p className="font-bold text-red-600 dark:text-red-400">• Overdue Fine Rule: ₹10 per ₹1,000 per day after deadline until verified deposit slip is submitted.</p>
+                  <p>• Deposit Deadline: Next Banking Business Day by 12:00 PM (Max 2 business days).</p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-200">• Direct Counter Integration: Cash in Hand updates exclusively from this closure. Manual day-book entry is blocked.</p>
+                  <p className="font-bold text-red-600 dark:text-red-400">• Later Deposit Confirmation Fine Alert: Deposits confirmed past deadline automatically assess a penalty of ₹10 per ₹1,000 per day.</p>
                 </div>
               </div>
             )}

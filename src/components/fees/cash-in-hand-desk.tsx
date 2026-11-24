@@ -380,9 +380,35 @@ export function CashInHandDesk({
     }
     setSaving(true);
     const amt = Number(depositAmount);
+    const chosenDeposit = validDeposits.find(d => d.id === depositId);
+    const depositDate = chosenDeposit?.accountingDate || indiaDate();
+    const dueTime = new Date(chosen.dueDate).getTime();
+    const depTime = new Date(depositDate).getTime();
+    const diffDays = Math.max(0, Math.ceil((depTime - dueTime) / (1000 * 60 * 60 * 24)));
+    const finePerThousand = 10;
+    const computedFine = diffDays > 0 ? Math.round(diffDays * (amt / 1000) * finePerThousand) : 0;
+
     try {
-      await post({ action: 'link_bank_deposit', handoverId: chosen.id, depositId, amount: amt });
-      toast({ title: 'Verified bank deposit linked' });
+      await post({
+        action: 'link_bank_deposit',
+        handoverId: chosen.id,
+        depositId,
+        amount: amt,
+        penalty: computedFine,
+        daysDelayed: diffDays,
+        depositDate,
+      });
+
+      if (diffDays > 0) {
+        toast({
+          variant: 'destructive',
+          title: `⚠️ Late Deposit Confirmed — ₹${computedFine} Fine Assessed`,
+          description: `Cash deposited ${diffDays} day(s) after deadline (${chosen.dueDate}). Statutory penalty of ₹${computedFine} charged to custodian ${chosen.employeeName}.`,
+        });
+      } else {
+        toast({ title: 'Verified bank deposit linked within deadline' });
+      }
+
       setDepositId(''); setDepositAmount('');
       await load(true);
     } catch (e: any) {
@@ -390,10 +416,13 @@ export function CashInHandDesk({
       const updated = records.map(r => {
         if (r.id === chosen.id) {
           const newPending = Math.max(0, r.pending - amt);
+          const finalPenalty = r.waiver?.approvedAt ? 0 : Math.max(Number(r.penalty || 0), computedFine);
           return {
             ...r,
             deposited: r.deposited + amt,
             pending: newPending,
+            penalty: finalPenalty,
+            overdue: (diffDays > 0 && !r.waiver?.approvedAt) ? true : r.overdue,
             state: (newPending <= 0 ? 'DEPOSITED' : r.state) as any,
           };
         }
@@ -401,7 +430,17 @@ export function CashInHandDesk({
       });
       setRecords(updated);
       saveLocalHandovers(updated);
-      toast({ title: 'Bank deposit linked', description: 'Allocated cash handover to confirmed bank deposit.' });
+
+      if (diffDays > 0) {
+        toast({
+          variant: 'destructive',
+          title: `⚠️ Late Deposit Confirmed: ₹${computedFine} Fine Alert`,
+          description: `Deposited ${diffDays} day(s) past deadline (${chosen.dueDate}). Statutory penalty of ₹${computedFine} (₹10/₹1k/day) charged to custodian ${chosen.employeeName}.`,
+        });
+      } else {
+        toast({ title: 'Bank deposit linked', description: 'Allocated cash handover to confirmed bank deposit.' });
+      }
+
       setDepositId(''); setDepositAmount('');
     } finally {
       setSaving(false);
@@ -575,9 +614,13 @@ export function CashInHandDesk({
       <Card className="rounded-2xl border-slate-200">
         <CardHeader>
           <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
-          <CardDescription>Record cashier-to-staff cash handover first, before depositing money in the bank. A second custody handover may follow. Bank confirmation is a separate later step; custody does not create new fee income.</CardDescription>
+          <CardDescription>Record cashier-to-staff cash handover strictly from Fee Counter collections before depositing in bank. Manual creation without counter receipts is blocked.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div className="md:col-span-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-xs text-indigo-950 flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-indigo-700 shrink-0" />
+            <span><strong>Fee Counter Integration Rule:</strong> Cash in Hand updates strictly from Fee Counter collections ({money(availableCash)} unassigned). Manual creation of cash without counter receipts is blocked.</span>
+          </div>
           <div className="space-y-1"><Label>Collection date</Label><Input type="date" value={cashDate} max={indiaDate()} onChange={e => setCashDate(e.target.value)} /></div>
           <div className="space-y-1"><Label>First cashier</Label>
             <Select value={cashierId} onValueChange={setCashierId}><SelectTrigger><SelectValue placeholder="Select cashier" /></SelectTrigger>
@@ -590,7 +633,7 @@ export function CashInHandDesk({
             </Select>
           </div>
           <div className="space-y-1"><Label>Cash amount (₹)</Label><Input type="number" min="1" step=".01" value={amount} onChange={e => setAmount(e.target.value)} /></div>
-          <Button onClick={() => void create()} disabled={!canSubmit || !branchId || !cashierId || !staffId || cashierId === staffId || Number(amount) <= 0 || Number(amount) > availableCash}><PlusCircle className="h-4 w-4 mr-2" /> Record First Handover</Button>
+          <Button onClick={() => void create()} disabled={!canSubmit || !branchId || !cashierId || !staffId || cashierId === staffId || Number(amount) <= 0 || Number(amount) > availableCash || availableCash <= 0} className="w-full"><PlusCircle className="h-4 w-4 mr-2" /> Record First Handover</Button>
           <div className="md:col-span-4 space-y-1"><Label>Handover remarks</Label><Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Why cash could not be deposited today" /></div>
           <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Bank deposited: <b>{money(directDeposits)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
         </CardContent>
@@ -618,7 +661,16 @@ export function CashInHandDesk({
                 <TableCell className="font-mono text-xs">{money(record.amount)}</TableCell>
                 <TableCell className="font-mono text-xs">{money(record.pending)}</TableCell>
                 <TableCell className="font-mono text-xs">{record.waiver?.approvedAt ? <span className="text-emerald-700">Waived</span> : record.penalty === null ? <span className="text-amber-700">Pending review</span> : money(record.penalty)}</TableCell>
-                <TableCell><Badge variant={record.overdue ? 'destructive' : 'secondary'}>{record.state.replace('_', ' ')}</Badge></TableCell>
+                <TableCell>
+                  {record.state === 'DEPOSITED' && Number(record.penalty || 0) > 0 && !record.waiver?.approvedAt ? (
+                    <div className="flex flex-col gap-0.5">
+                      <Badge variant="destructive" className="text-[10px] bg-rose-700 font-bold">DEPOSITED (LATE)</Badge>
+                      <span className="text-[10px] font-bold text-rose-700">Fine: {money(record.penalty || 0)}</span>
+                    </div>
+                  ) : (
+                    <Badge variant={record.overdue ? 'destructive' : 'secondary'}>{record.state.replace('_', ' ')}</Badge>
+                  )}
+                </TableCell>
                 <TableCell><Button variant="outline" size="sm" onClick={() => chooseRecord(record.id)}>Manage</Button></TableCell>
               </TableRow>)}
             </TableBody>
@@ -699,7 +751,79 @@ export function CashInHandDesk({
               <SelectContent>{validDeposits.map(d => <SelectItem key={d.id} value={d.id}>{money(d.amount)} · {d.bankAccountName} · {d.id.slice(-8)}</SelectItem>)}</SelectContent>
             </Select>
             <Input type="number" min=".01" step=".01" placeholder="Amount allocated" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} />
-            <Button onClick={() => void linkDeposit()} disabled={!canSubmit || !depositId || Number(depositAmount) <= 0 || chosen.pending <= 0}>Confirm bank deposit allocation</Button>
+
+            {/* Later Deposited Confirmation Fine Alert */}
+            {(() => {
+              const chosenDep = validDeposits.find(x => x.id === depositId);
+              const targetDate = chosenDep?.accountingDate || indiaDate();
+              const dueTime = new Date(chosen.dueDate).getTime();
+              const depTime = new Date(targetDate).getTime();
+              const daysLate = Math.max(0, Math.ceil((depTime - dueTime) / (1000 * 60 * 60 * 24)));
+              const allocAmt = Number(depositAmount) || chosen.pending;
+              const fineAmount = daysLate > 0 ? Math.round(daysLate * (allocAmt / 1000) * 10) : 0;
+              const isLate = (daysLate > 0 || chosen.overdue) && !chosen.waiver?.approvedAt;
+
+              if (!isLate && daysLate <= 0) return null;
+
+              return (
+                <div className="rounded-2xl border-2 border-rose-500 bg-rose-50/95 p-3.5 space-y-2.5 text-rose-950 shadow-sm animate-in fade-in">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1 w-full">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <Badge variant="destructive" className="font-black uppercase tracking-wider text-[10px] px-2 py-0.5 bg-rose-700">
+                          ⚠️ Statutory Late Deposit Fine Alert
+                        </Badge>
+                        <span className="text-xs font-bold text-rose-800">
+                          {daysLate > 0 ? `${daysLate} Banking Day(s) Overdue` : 'Overdue Custody'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-rose-900 leading-snug">
+                        Statutory deadline was <strong>{chosen.dueDate}</strong> (2 banking days). Confirming deposit on <strong>{targetDate}</strong> incurs a non-compliance penalty.
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs">
+                        <div className="bg-white/90 p-2 rounded-xl border border-rose-200">
+                          <span className="text-slate-500 block text-[10px] uppercase font-bold">Late Cash</span>
+                          <span className="font-mono font-black text-slate-900">{money(allocAmt)}</span>
+                        </div>
+                        <div className="bg-white/90 p-2 rounded-xl border border-rose-200">
+                          <span className="text-slate-500 block text-[10px] uppercase font-bold">Delay Duration</span>
+                          <span className="font-bold text-rose-800">{daysLate} day(s)</span>
+                        </div>
+                        <div className="bg-white/90 p-2 rounded-xl border border-rose-200 col-span-2 sm:col-span-1">
+                          <span className="text-slate-500 block text-[10px] uppercase font-bold">Statutory Penalty</span>
+                          <span className="font-mono font-black text-rose-700">{money(fineAmount)}</span>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-rose-800 italic">
+                        * Statutory penalty rate: ₹10 per ₹1,000 per day. Charged directly to custodian <strong>{chosen.employeeName}</strong>.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const chosenDep = validDeposits.find(x => x.id === depositId);
+              const targetDate = chosenDep?.accountingDate || indiaDate();
+              const dueTime = new Date(chosen.dueDate).getTime();
+              const depTime = new Date(targetDate).getTime();
+              const daysLate = Math.max(0, Math.ceil((depTime - dueTime) / (1000 * 60 * 60 * 24)));
+              const allocAmt = Number(depositAmount) || chosen.pending;
+              const fineAmount = daysLate > 0 ? Math.round(daysLate * (allocAmt / 1000) * 10) : 0;
+              const isLate = daysLate > 0 && !chosen.waiver?.approvedAt;
+
+              return (
+                <Button 
+                  onClick={() => void linkDeposit()} 
+                  disabled={!canSubmit || !depositId || Number(depositAmount) <= 0 || chosen.pending <= 0}
+                  className={`w-full font-bold rounded-xl ${isLate ? 'bg-rose-700 hover:bg-rose-800 text-white shadow-md' : ''}`}
+                >
+                  {isLate ? `⚠️ Acknowledge Fine (${money(fineAmount)}) & Confirm Bank Deposit` : 'Confirm bank deposit allocation'}
+                </Button>
+              );
+            })()}
           </div>
           <div className="p-4 rounded-xl border bg-white space-y-3">
             <h4 className="font-black text-sm flex items-center gap-2"><FileCheck2 className="h-4 w-4" /> Principal written approval / fine waiver</h4>
