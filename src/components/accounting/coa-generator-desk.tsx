@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -47,7 +47,7 @@ import {
   SmartMappingFilter,
   PunjabiBudgetHeadMappingItem,
 } from '@/lib/accounting/smart-punjabi-mapping';
-import { getStoredTallyAccountMappings } from '@/lib/tally-account-identity-service';
+import { getStoredTallyAccountMappings, saveTallyAccountMappings, TallyAccountMapping } from '@/lib/tally-account-identity-service';
 
 export function CoaGeneratorDesk() {
   const { toast } = useToast();
@@ -80,9 +80,97 @@ export function CoaGeneratorDesk() {
   const [xmlExportMode, setXmlExportMode] = useState<'complete' | 'missing_only' | 'punjabi_budget_only'>('complete');
 
   // Existing Tally Mappings
-  const existingMappings = useMemo(() => {
+  const [existingMappings, setExistingMappings] = useState<TallyAccountMapping[]>(() => {
     return getStoredTallyAccountMappings();
-  }, []);
+  });
+
+  const handleUpdateHeadMapping = (headCode: string, tallyLedgerName: string, group?: string) => {
+    const head = approvedPunjabiHeads.find(h => h.headCode === headCode);
+    if (!head) return;
+
+    const newMappings = [...existingMappings];
+    const existingIdx = newMappings.findIndex(m => m.erpAccountCode === headCode || m.erpBudgetHeadId === head.headId);
+
+    const now = new Date().toISOString();
+    const updatedRecord: TallyAccountMapping = {
+      id: existingIdx >= 0 ? newMappings[existingIdx].id : `tally-map-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      tallyLedgerName,
+      tallyGroup: group || 'Direct Expenses',
+      erpAccountId: `acc-${head.headCode.toLowerCase()}`,
+      erpAccountName: head.punjabiName,
+      erpAccountCode: head.headCode,
+      erpBudgetHeadId: head.headId,
+      erpBudgetHeadName: head.punjabiName,
+      confidence: 1.0,
+      matchType: 'manual',
+      status: 'approved',
+      branchId: currentUserProfile?.branchId || 'main',
+      financialYear: 'ALL',
+      createdAt: existingIdx >= 0 ? newMappings[existingIdx].createdAt : now,
+      updatedAt: now,
+    };
+
+    if (existingIdx >= 0) {
+      newMappings[existingIdx] = updatedRecord;
+    } else {
+      newMappings.push(updatedRecord);
+    }
+
+    saveTallyAccountMappings(newMappings);
+    setExistingMappings(newMappings);
+    toast({
+      title: 'Mapping Saved',
+      description: `Mapped ${head.punjabiName} to Tally ledger "${tallyLedgerName}".`,
+    });
+  };
+
+  const handleConfirmAllAvailable = () => {
+    const availableItems = mappingRows.filter(r => r.status === 'Available' && r.tallyLedgerName);
+    if (availableItems.length === 0) {
+      toast({
+        title: 'No Available Matches',
+        description: 'All compatible heads are already mapped or have no matches.',
+      });
+      return;
+    }
+
+    const newMappings = [...existingMappings];
+    const now = new Date().toISOString();
+
+    availableItems.forEach(head => {
+      const existingIdx = newMappings.findIndex(m => m.erpAccountCode === head.headCode || m.erpBudgetHeadId === head.headId);
+      const updatedRecord: TallyAccountMapping = {
+        id: existingIdx >= 0 ? newMappings[existingIdx].id : `tally-map-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        tallyLedgerName: head.tallyLedgerName!,
+        tallyGroup: head.tallyGroup || 'Direct Expenses',
+        erpAccountId: `acc-${head.headCode.toLowerCase()}`,
+        erpAccountName: head.punjabiName,
+        erpAccountCode: head.headCode,
+        erpBudgetHeadId: head.headId,
+        erpBudgetHeadName: head.punjabiName,
+        confidence: head.matchScore || 0.95,
+        matchType: 'manual',
+        status: 'approved',
+        branchId: currentUserProfile?.branchId || 'main',
+        financialYear: 'ALL',
+        createdAt: existingIdx >= 0 ? newMappings[existingIdx].createdAt : now,
+        updatedAt: now,
+      };
+
+      if (existingIdx >= 0) {
+        newMappings[existingIdx] = updatedRecord;
+      } else {
+        newMappings.push(updatedRecord);
+      }
+    });
+
+    saveTallyAccountMappings(newMappings);
+    setExistingMappings(newMappings);
+    toast({
+      title: 'Batch Mapping Complete',
+      description: `Successfully mapped ${availableItems.length} Punjabi budget heads to candidate Tally ledgers.`,
+    });
+  };
 
   // Generate COA Data
   const { ledgers, summary } = useMemo(() => {
@@ -310,8 +398,20 @@ export function CoaGeneratorDesk() {
               </Select>
             </div>
 
-            <div className="text-[11px] text-slate-500 font-medium">
-              Showing <strong className="text-slate-800">{mappingRows.length}</strong> heads
+            <div className="flex items-center gap-2">
+              {stats.availableMatchesCount > 0 && (
+                <Button
+                  size="sm"
+                  onClick={handleConfirmAllAvailable}
+                  className="rounded-xl font-bold text-xs bg-amber-600 hover:bg-amber-700 text-white h-9 px-3 gap-1.5 shadow-sm"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-200" />
+                  Map All Available ({stats.availableMatchesCount})
+                </Button>
+              )}
+              <div className="text-[11px] text-slate-500 font-medium">
+                Showing <strong className="text-slate-800">{mappingRows.length}</strong> heads
+              </div>
             </div>
           </div>
 
@@ -358,8 +458,52 @@ export function CoaGeneratorDesk() {
                             {head.category === 'income' ? 'Direct Income' : 'Direct/Indirect Expense'}
                           </Badge>
                         </td>
-                        <td className="py-3 px-4 font-medium text-slate-700">
-                          {head.tallyLedgerName || <span className="text-slate-400 italic">None</span>}
+                        <td className="py-3 px-4 font-medium text-slate-700 min-w-[200px]">
+                          {head.status === 'Mapped' ? (
+                            <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                              <span>{head.tallyLedgerName}</span>
+                              <Badge variant="outline" className="text-[9px] text-slate-500 font-mono">
+                                {head.tallyGroup || 'Tally'}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <Select
+                              value={head.tallyLedgerName || ''}
+                              onValueChange={(val) => {
+                                const cand = head.probableCandidates?.find(c => c.ledgerName === val);
+                                handleUpdateHeadMapping(head.headCode, val, cand?.group);
+                              }}
+                            >
+                              <SelectTrigger className="h-8 w-full max-w-xs text-xs font-semibold rounded-xl border-slate-300 bg-white">
+                                <SelectValue placeholder="Select from probable Tally ledgers..." />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-64">
+                                {head.probableCandidates && head.probableCandidates.length > 0 ? (
+                                  <SelectGroup>
+                                    <SelectLabel className="text-[10px] font-black uppercase text-amber-700 bg-amber-50 py-1 px-2 rounded">
+                                      ✨ Top {head.probableCandidates.length} Probable Matches
+                                    </SelectLabel>
+                                    {head.probableCandidates.map(c => (
+                                      <SelectItem key={c.ledgerName} value={c.ledgerName} className="text-xs font-medium">
+                                        ⭐ {c.ledgerName} ({Math.round(c.score * 100)}%)
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                ) : null}
+
+                                <SelectGroup>
+                                  <SelectLabel className="text-[10px] font-black uppercase text-slate-500 bg-slate-50 py-1 px-2 rounded">
+                                    All Imported Tally Ledgers
+                                  </SelectLabel>
+                                  {existingMappings.map(m => (
+                                    <SelectItem key={m.id} value={m.tallyLedgerName} className="text-xs">
+                                      {m.tallyLedgerName} {m.tallyGroup ? `(${m.tallyGroup})` : ''}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          )}
                         </td>
                         <td className="py-3 px-4">
                           {head.status === 'Mapped' && (
@@ -387,10 +531,9 @@ export function CoaGeneratorDesk() {
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                toast({
-                                  title: 'Mapping Confirmed',
-                                  description: `Mapped ${head.punjabiName} to Tally ledger "${head.tallyLedgerName}".`,
-                                });
+                                if (head.tallyLedgerName) {
+                                  handleUpdateHeadMapping(head.headCode, head.tallyLedgerName, head.tallyGroup);
+                                }
                               }}
                               className="h-7 px-2.5 rounded-lg text-[10px] font-bold text-amber-700 border-amber-300 hover:bg-amber-50"
                             >

@@ -27,6 +27,13 @@ import type { BudgetMasterHead } from '@/types/budget-builder';
 import type { TallyLedgerInput } from '@/lib/tally-master-sync';
 import type { TallyAccountMapping } from '@/lib/tally-account-identity-service';
 
+export interface ProbableTallyCandidate {
+  ledgerName: string;
+  group?: string;
+  score: number;
+  reason: string;
+}
+
 export interface PunjabiBudgetHeadMappingItem {
   headId: string;
   headCode: string;
@@ -42,6 +49,8 @@ export interface PunjabiBudgetHeadMappingItem {
   matchScore?: number;
   matchReason?: string;
   hasActivity?: boolean;
+  /** Top 5 probable candidate Tally ledgers computed by multi-tier matching */
+  probableCandidates?: ProbableTallyCandidate[];
 }
 
 export type SmartMappingFilter =
@@ -113,20 +122,22 @@ export function getApprovedPunjabiBudgetHeads(customBudgetHeads?: BudgetMasterHe
 }
 
 /**
- * Determines whether a Tally ledger is compatible with an approved Punjabi Budget Head.
+ * Determines whether a Tally ledger is compatible with an approved Punjabi Budget Head,
+ * and returns top scored candidates.
  */
-export function findCompatibleTallyLedger(
+export function findTopCompatibleTallyLedgers(
   head: PunjabiBudgetHeadMappingItem,
   tallyLedgers: Array<{ name: string; group?: string }>
-): { ledgerName?: string; group?: string; score: number; reason: string } | null {
+): ProbableTallyCandidate[] {
   const patterns = PUNJABI_COMPATIBILITY_PATTERNS[head.headCode] || [];
   const alias = head.internalEnglishAlias.toLowerCase();
   const aliasTokens = alias.split(/\s+/).filter(t => t.length > 2);
 
-  let bestMatch: { ledgerName: string; group?: string; score: number; reason: string } | null = null;
+  const scored: ProbableTallyCandidate[] = [];
 
   for (const ldg of tallyLedgers) {
     const ldgName = ldg.name.trim();
+    if (!ldgName) continue;
     const ldgLower = ldgName.toLowerCase();
     const ldgGroup = (ldg.group || '').toLowerCase();
 
@@ -143,44 +154,63 @@ export function findCompatibleTallyLedger(
       continue;
     }
 
-    // 1. Direct Regex Pattern Match
-    for (const pat of patterns) {
-      if (pat.test(ldgLower)) {
-        return {
-          ledgerName: ldgName,
-          group: ldg.group,
-          score: 0.95,
-          reason: `Matched compatible pattern for ${head.headCode}`,
-        };
+    let score = 0;
+    let reason = '';
+
+    // 1. Exact alias match
+    if (ldgLower === alias) {
+      score = 0.99;
+      reason = 'Exact match on ledger name';
+    } else {
+      // 2. Direct Regex Pattern Match
+      for (const pat of patterns) {
+        if (pat.test(ldgLower)) {
+          score = 0.95;
+          reason = `Pattern match for ${head.headCode}`;
+          break;
+        }
+      }
+
+      // 3. Token overlap with internal alias
+      if (score === 0) {
+        const matchedTokens = aliasTokens.filter(t => ldgLower.includes(t));
+        if (matchedTokens.length > 0) {
+          const ratio = matchedTokens.length / aliasTokens.length;
+          if (ratio >= 0.5) {
+            score = 0.7 + ratio * 0.2;
+            reason = `Keyword overlap: ${matchedTokens.join(', ')}`;
+          }
+        }
+      }
+
+      // 4. Group alignment nudge
+      if (score === 0 && ((isIncomeHead && isIncomeGroup) || (isExpenseHead && isExpenseGroup))) {
+        score = 0.45;
+        reason = `Matching group category: ${ldg.group || 'Direct'}`;
       }
     }
 
-    // 2. Exact or near-exact match on internal English alias
-    if (ldgLower === alias) {
-      return {
+    if (score > 0) {
+      scored.push({
         ledgerName: ldgName,
         group: ldg.group,
-        score: 0.98,
-        reason: 'Exact alias match',
-      };
-    }
-
-    // 3. Token overlap with internal alias
-    const matchedTokens = aliasTokens.filter(t => ldgLower.includes(t));
-    if (matchedTokens.length > 0 && matchedTokens.length === aliasTokens.length) {
-      const score = 0.85;
-      if (!bestMatch || score > bestMatch.score) {
-        bestMatch = {
-          ledgerName: ldgName,
-          group: ldg.group,
-          score,
-          reason: `Token overlap: ${matchedTokens.join(', ')}`,
-        };
-      }
+        score: Number(score.toFixed(2)),
+        reason,
+      });
     }
   }
 
-  return bestMatch;
+  // Sort descending by score and pick top 5
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 5);
+}
+
+export function findCompatibleTallyLedger(
+  head: PunjabiBudgetHeadMappingItem,
+  tallyLedgers: Array<{ name: string; group?: string }>
+): { ledgerName?: string; group?: string; score: number; reason: string } | null {
+  const top = findTopCompatibleTallyLedgers(head, tallyLedgers);
+  return top.length > 0 ? top[0] : null;
 }
 
 /**
@@ -252,7 +282,8 @@ export function computeSmartPunjabiMappings(options: {
     }
 
     // Check for compatible candidates in imported Tally COA
-    const match = findCompatibleTallyLedger(head, tallyLedgers);
+    const topCandidates = findTopCompatibleTallyLedgers(head, tallyLedgers);
+    const match = topCandidates.length > 0 ? topCandidates[0] : null;
     if (match) {
       return {
         ...head,
@@ -262,6 +293,7 @@ export function computeSmartPunjabiMappings(options: {
         matchScore: match.score,
         matchReason: match.reason,
         hasActivity,
+        probableCandidates: topCandidates,
       };
     }
 
@@ -269,6 +301,7 @@ export function computeSmartPunjabiMappings(options: {
       ...head,
       status: 'Missing',
       hasActivity,
+      probableCandidates: topCandidates,
     };
   });
 
