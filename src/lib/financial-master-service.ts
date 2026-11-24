@@ -210,6 +210,20 @@ export function validateAccountTransactionEligibility(
         }
       }
     }
+
+    // 5. Grant disbursement: Credit must be an authorized Bank or Cash Account
+    if (mod === 'grant_disbursement') {
+      if (options.action === 'credit') {
+        const isBankOrCash = cat === 'Asset' && (subCat.includes('bank') || accName.includes('bank') || subCat.includes('cash'));
+        if (!isBankOrCash) {
+          return {
+            allowed: false,
+            reason: `Grant disbursement credit must be an authorized Bank or Cash Account. Account '${account.name}' is not authorized.`,
+            account,
+          };
+        }
+      }
+    }
   }
 
   // Transaction permissions check
@@ -421,7 +435,24 @@ export function getMasterSalaryPayableLedgers(branchId?: string): AccountHead[] 
       a.category === 'Liability' &&
       (a.subCategory.toLowerCase().includes('salary') ||
         a.name.toLowerCase().includes('salary') ||
-        a.accountGroup === 'Salary Payable')
+        a.accountGroup === 'Salary Payable' ||
+        a.id === 'acc-2050')
+  );
+}
+
+export function getMasterCreditorsLedgers(branchId?: string): AccountHead[] {
+  const accounts = getAllMasterAccounts(branchId);
+  return accounts.filter(
+    (a) =>
+      a.category === 'Liability' &&
+      (a.subCategory.toLowerCase().includes('creditor') ||
+        a.subCategory.toLowerCase().includes('payable') ||
+        a.subCategory.toLowerCase().includes('vendor') ||
+        a.name.toLowerCase().includes('creditor') ||
+        a.name.toLowerCase().includes('vendor') ||
+        a.name.toLowerCase().includes('payable') ||
+        a.accountGroup === 'Sundry Creditors' ||
+        a.id === 'acc-2010')
   );
 }
 

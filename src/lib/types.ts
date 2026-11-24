@@ -2842,6 +2842,7 @@ export type UnifiedFinancialTransaction = {
     | 'advance_settlement'
     | 'bill_payment'
     | 'purchase_payment'
+    | 'grant_disbursement'
     | 'bank_transfer'
     | 'bank_adjustment'
     | 'tally_import'
