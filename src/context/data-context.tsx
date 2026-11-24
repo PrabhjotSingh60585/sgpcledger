@@ -2308,7 +2308,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (advance?.userId) candidatePaths.add(advance.userId);
       if (userId) candidatePaths.add(userId);
       if (branchRootId) candidatePaths.add(branchRootId);
-      if (currentBranchId) candidatePaths.add(currentBranchId);
       if (user?.uid) candidatePaths.add(user.uid);
       if (currentUserProfile?.branchId) candidatePaths.add(currentUserProfile.branchId);
       candidatePaths.add('babaajapalsingh@gmail.com');
@@ -2353,7 +2352,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
       window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
     }
-  }, [db, branchRootId, advances, expenses, currentBranchId, user, currentUserProfile]);
+  }, [db, branchRootId, advances, expenses, user, currentUserProfile]);
   const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
     if (!db) return;
     const existingAdvance = (advances || []).find((item) => item.id === id);
