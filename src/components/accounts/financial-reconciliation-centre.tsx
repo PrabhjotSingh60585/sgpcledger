@@ -94,40 +94,52 @@ export function FinancialReconciliationCentre() {
   const journalVouchers = React.useMemo(() => getStoredJournalVouchers(), [refreshKey]);
   const chartOfAccounts = React.useMemo(() => getStoredAccounts(), [refreshKey]);
 
-  // Map dayBook and journal vouchers into unified types
+  // Map dayBook and journal vouchers into unified types (Phase 4: Shield unverified/pending and reversed records)
   const importedRows: ImportedTransactionRow[] = React.useMemo(() => {
-    return dayBookRows.map((row: any) => ({
-      id: row.id,
-      sourceType: (row.accountingSource === 'TALLY' ? 'TALLY' : 'BANK_STATEMENT') as any,
-      date: row.date || new Date().toISOString().slice(0, 10),
-      amount: Number(row.amount || row.debit || row.credit || 0),
-      type: (row.type?.toUpperCase() === 'PAYMENT' ? 'PAYMENT' : row.type?.toUpperCase() === 'CONTRA' ? 'CONTRA' : 'RECEIPT') as any,
-      referenceNo: row.referenceNo || row.chequeNo || row.utrNumber,
-      voucherNo: row.voucherNo || row.id,
-      accountName: row.accountName || row.ledgerName || row.particulars,
-      accountCode: row.accountCode,
-      description: row.narration || row.description || row.particulars,
-      branchId: row.branchId || currentBranchId,
-      rawPayload: row,
-    }));
+    return dayBookRows
+      .filter((row: any) => {
+        if (row.isReversed) return false;
+        if (row.status === 'Pending' || row.status === 'Rejected' || row.status === 'Draft') return false;
+        return true;
+      })
+      .map((row: any) => ({
+        id: row.id,
+        sourceType: (row.accountingSource === 'TALLY' ? 'TALLY' : 'BANK_STATEMENT') as any,
+        date: row.date || new Date().toISOString().slice(0, 10),
+        amount: Number(row.amount || row.debit || row.credit || 0),
+        type: (row.type?.toUpperCase() === 'PAYMENT' ? 'PAYMENT' : row.type?.toUpperCase() === 'CONTRA' ? 'CONTRA' : 'RECEIPT') as any,
+        referenceNo: row.referenceNo || row.chequeNo || row.utrNumber,
+        voucherNo: row.voucherNo || row.id,
+        accountName: row.accountName || row.ledgerName || row.particulars,
+        accountCode: row.accountCode,
+        description: row.narration || row.description || row.particulars,
+        branchId: row.branchId || currentBranchId,
+        rawPayload: row,
+      }));
   }, [dayBookRows, currentBranchId]);
 
   const ledgerCandidates: LedgerRecordedTransaction[] = React.useMemo(() => {
-    return journalVouchers.map((jv: any) => ({
-      id: jv.id,
-      journalEntryId: jv.id,
-      voucherNumber: jv.voucherNo || jv.voucherNumber || jv.id,
-      referenceNo: jv.referenceNo || jv.refNo,
-      date: jv.date || new Date().toISOString().slice(0, 10),
-      amount: Number(jv.amount || jv.totalDebit || 0),
-      type: (jv.type?.toUpperCase() === 'PAYMENT' ? 'PAYMENT' : 'RECEIPT') as any,
-      accountName: jv.accountName || (jv.lines?.[0]?.accountName) || 'General Ledger',
-      accountCode: jv.accountCode || (jv.lines?.[0]?.accountId),
-      narration: jv.narration || jv.description,
-      branchId: jv.branchId || currentBranchId,
-      isPosted: jv.status === 'Posted' || jv.isPosted === true,
-      status: jv.status || 'Posted',
-    }));
+    return journalVouchers
+      .filter((jv: any) => {
+        if (jv.isReversed) return false;
+        if (jv.status === 'Draft' || jv.status === 'Pending') return false;
+        return true;
+      })
+      .map((jv: any) => ({
+        id: jv.id,
+        journalEntryId: jv.id,
+        voucherNumber: jv.voucherNo || jv.voucherNumber || jv.id,
+        referenceNo: jv.referenceNo || jv.refNo,
+        date: jv.date || new Date().toISOString().slice(0, 10),
+        amount: Number(jv.amount || jv.totalDebit || 0),
+        type: (jv.type?.toUpperCase() === 'PAYMENT' ? 'PAYMENT' : 'RECEIPT') as any,
+        accountName: jv.accountName || (jv.lines?.[0]?.accountName) || 'General Ledger',
+        accountCode: jv.accountCode || (jv.lines?.[0]?.accountId),
+        narration: jv.narration || jv.description,
+        branchId: jv.branchId || currentBranchId,
+        isPosted: jv.status === 'Posted' || jv.isPosted === true,
+        status: jv.status || 'Posted',
+      }));
   }, [journalVouchers, currentBranchId]);
 
   // Run the Intelligent Reconciliation Engine

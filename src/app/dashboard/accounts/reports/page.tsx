@@ -74,6 +74,8 @@ export default function AccountsReportsPage() {
   const [reportFromDate, setReportFromDate] = useState('');
   const [reportToDate, setReportToDate] = useState('');
   const [showZeroBalance, setShowZeroBalance] = useState(false);
+  const [accountingBasis, setAccountingBasis] = useState<'accrual' | 'cash'>('accrual');
+  const [settlementFilter, setSettlementFilter] = useState<'all' | 'settled' | 'outstanding'>('all');
   const [trialBalanceSearchTerm, setTrialBalanceSearchTerm] = useState('');
   const [trialBalanceCategory, setTrialBalanceCategory] = useState('ALL');
   const [balanceSheetCategory, setBalanceSheetCategory] = useState('ALL');
@@ -188,17 +190,92 @@ export default function AccountsReportsPage() {
     }
   }, []);
 
+  // Phase 4: Filtered accounting vouchers based on Accounting Basis & Settlement Status
+  const { filteredJvs, filteredServerJournals, filteredDayBook } = useMemo(() => {
+    // 1. Filter JVs
+    const jvsFiltered = jvs.filter((jv) => {
+      if ((jv as any).isReversed) return false;
+      if (settlementFilter === 'settled') {
+        const isSettled = jv.status === 'Posted' || (jv as any).paymentStatus === 'Paid' || (jv as any).paymentStatus === 'Reconciled';
+        if (!isSettled) return false;
+      } else if (settlementFilter === 'outstanding') {
+        const isOutstanding = jv.status === 'Approved' || (jv as any).paymentStatus === 'Pending';
+        if (!isOutstanding) return false;
+      }
+
+      if (accountingBasis === 'cash') {
+        // Cash basis only records movements involving cash/bank liquid accounts
+        const touchesLiquid = jv.entries.some((entry) => {
+          const acc = accounts.find((a) => a.id === entry.accountId);
+          if (!acc) return false;
+          return acc.category === 'Asset' && (acc.subCategory.toLowerCase().includes('bank') || acc.subCategory.toLowerCase().includes('cash'));
+        });
+        if (!touchesLiquid) return false;
+      }
+      return true;
+    });
+
+    // 2. Filter Server Journals
+    const serverJournalsFiltered = serverJournalEntries.filter((sj) => {
+      if ((sj as any).isReversed) return false;
+      if (settlementFilter === 'settled') {
+        const isSettled = sj.status === 'posted';
+        if (!isSettled) return false;
+      } else if (settlementFilter === 'outstanding') {
+        return false;
+      }
+
+      if (accountingBasis === 'cash') {
+        const touchesLiquid = sj.lines.some((line) => {
+          const acc = accounts.find((a) => a.id === line.accountId);
+          if (!acc) return false;
+          return acc.category === 'Asset' && (acc.subCategory.toLowerCase().includes('bank') || acc.subCategory.toLowerCase().includes('cash'));
+        });
+        if (!touchesLiquid) return false;
+      }
+      return true;
+    });
+
+    // 3. Filter Day Book entries
+    const dayBookFiltered = dayBook.filter((entry) => {
+      if ((entry as any).isReversed) return false;
+      const status = String((entry as any).status || (entry as any).postingStatus || '').toLowerCase();
+      if (['draft', 'rejected', 'pending'].includes(status)) return false;
+
+      if (settlementFilter === 'settled') {
+        const isSettled = ['cleared', 'posted', 'reconciled'].includes(status) || ['cash', 'upi', 'bank', 'online'].includes(String(entry.paymentMode || '').toLowerCase());
+        if (!isSettled) return false;
+      } else if (settlementFilter === 'outstanding') {
+        const isOutstanding = status === 'pending' || (entry as any).paymentStatus === 'Pending';
+        if (!isOutstanding) return false;
+      }
+
+      if (accountingBasis === 'cash') {
+        const debitAcc = accounts.find((a) => a.name.trim().toLowerCase() === entry.debitAccount.trim().toLowerCase());
+        const creditAcc = accounts.find((a) => a.name.trim().toLowerCase() === entry.creditAccount.trim().toLowerCase());
+        const touchesLiquid =
+          (debitAcc && debitAcc.category === 'Asset' && (debitAcc.subCategory.toLowerCase().includes('bank') || debitAcc.subCategory.toLowerCase().includes('cash'))) ||
+          (creditAcc && creditAcc.category === 'Asset' && (creditAcc.subCategory.toLowerCase().includes('bank') || creditAcc.subCategory.toLowerCase().includes('cash'))) ||
+          ['cash', 'upi', 'bank_transfer', 'cheque'].includes(String(entry.paymentMode || '').toLowerCase());
+        if (!touchesLiquid) return false;
+      }
+      return true;
+    });
+
+    return { filteredJvs: jvsFiltered, filteredServerJournals: serverJournalsFiltered, filteredDayBook: dayBookFiltered };
+  }, [jvs, serverJournalEntries, dayBook, accounts, accountingBasis, settlementFilter]);
+
   // Trial Balance — Tally-style: opening balance, debit/credit movements, then
   // closing balance. Day Book rows that duplicate a posted journal voucher are
   // counted once, so imported vouchers are never double-posted.
   const trialBalance = useMemo(() => buildTallyTrialBalance({
     accounts,
-    journalVouchers: jvs,
-    serverJournals: serverJournalEntries,
-    dayBookEntries: dayBook,
+    journalVouchers: filteredJvs,
+    serverJournals: filteredServerJournals,
+    dayBookEntries: filteredDayBook,
     fromDate: reportPeriod.startDate,
     asOfDate: reportPeriod.endDate,
-  }), [accounts, jvs, serverJournalEntries, dayBook, reportPeriod.startDate, reportPeriod.endDate]);
+  }), [accounts, filteredJvs, filteredServerJournals, filteredDayBook, reportPeriod.startDate, reportPeriod.endDate]);
   const trialBalanceRows = trialBalance.rows;
 
   const filteredTrialBalanceRows = useMemo(() => {
@@ -349,7 +426,7 @@ export default function AccountsReportsPage() {
 
     // General Ledger is built from posted journal lines and legacy Day Book entries.
     // Only match Day Book names exactly to avoid accidental partial-name collisions.
-    jvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date <= reportPeriod.endDate).forEach(jv => {
+    filteredJvs.filter(jv => (jv.status === 'Posted' || jv.status === 'Approved') && jv.date <= reportPeriod.endDate).forEach(jv => {
       jv.entries.filter(entry => entry.accountId === selectedAccount.id).forEach(entry => {
         const signed = debitNormal ? entry.debit - entry.credit : entry.credit - entry.debit;
         list.push({
@@ -365,7 +442,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    serverJournalEntries.filter(entry => entry.accountingDate <= reportPeriod.endDate).forEach(journal => {
+    filteredServerJournals.filter(entry => entry.accountingDate <= reportPeriod.endDate).forEach(journal => {
       journal.lines.filter(line => line.accountId === selectedAccount.id).forEach(line => {
         list.push({
           date: journal.accountingDate,
@@ -379,7 +456,7 @@ export default function AccountsReportsPage() {
       });
     });
 
-    dayBook.filter(entry => isDayBookEntryIncludedInFinancialReports(entry) && entry.date <= reportPeriod.endDate).forEach(entry => {
+    filteredDayBook.filter(entry => isDayBookEntryIncludedInFinancialReports(entry) && entry.date <= reportPeriod.endDate).forEach(entry => {
       const isDebit = entry.debitAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       const isCredit = entry.creditAccount.trim().toLowerCase() === selectedAccount.name.trim().toLowerCase();
       if (!isDebit && !isCredit) return;
@@ -423,7 +500,7 @@ export default function AccountsReportsPage() {
       order: -1,
     };
     return [openingRow, ...periodTransactions];
-  }, [selectedAccount, dayBook, jvs, serverJournalEntries, reportPeriod.startDate, reportPeriod.endDate]);
+  }, [selectedAccount, filteredDayBook, filteredJvs, filteredServerJournals, reportPeriod.startDate, reportPeriod.endDate]);
 
   const parseLedgerStatement = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1071,8 +1148,38 @@ export default function AccountsReportsPage() {
           <Label htmlFor="accounts-report-to" className="text-[10px] font-bold uppercase">To Date</Label>
           <Input id="accounts-report-to" type="date" value={reportToDate} onChange={(event) => setReportToDate(event.target.value)} className="h-9 w-[160px] rounded-xl text-xs" />
         </div>
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase text-slate-700">Accounting Basis</Label>
+          <Select value={accountingBasis} onValueChange={(v: 'accrual' | 'cash') => setAccountingBasis(v)}>
+            <SelectTrigger className="h-9 w-[185px] rounded-xl text-xs font-semibold">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="accrual">Accrual Basis (Recognized)</SelectItem>
+              <SelectItem value="cash">Cash / Realized Basis</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[10px] font-bold uppercase text-slate-700">Settlement Filter</Label>
+          <Select value={settlementFilter} onValueChange={(v: 'all' | 'settled' | 'outstanding') => setSettlementFilter(v)}>
+            <SelectTrigger className="h-9 w-[170px] rounded-xl text-xs font-semibold">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Vouchers</SelectItem>
+              <SelectItem value="settled">Paid / Settled Only</SelectItem>
+              <SelectItem value="outstanding">Outstanding Payables</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {(reportFromDate || reportToDate) && <Button size="sm" variant="ghost" className="h-9 rounded-xl" onClick={() => { setReportFromDate(''); setReportToDate(''); }}>Clear Dates</Button>}
-        <Badge variant="outline" className="ml-auto h-8 rounded-lg px-3 text-xs">Period: {reportPeriod.startDate} to {reportPeriod.endDate}</Badge>
+        <div className="ml-auto flex items-center gap-2">
+          <Badge variant="secondary" className="h-8 rounded-lg px-2.5 text-[11px] font-mono bg-slate-100 text-slate-700">
+            {accountingBasis === 'cash' ? '💵 Cash Basis' : '📑 Accrual Basis'} • {settlementFilter === 'all' ? 'All' : settlementFilter === 'settled' ? 'Settled' : 'Outstanding'}
+          </Badge>
+          <Badge variant="outline" className="h-8 rounded-lg px-3 text-xs">Period: {reportPeriod.startDate} to {reportPeriod.endDate}</Badge>
+        </div>
       </div>
 
       {/* TABS CONTROLLER */}
@@ -1652,9 +1759,9 @@ export default function AccountsReportsPage() {
         <TabsContent value="entry-reconciliation" className="space-y-4">
           <TallyReadinessGuard featureName="Tally ⇄ ERP Entry Matching & Reconciliation">
             <TallyErpEntryReconciliationTab
-              journalVouchers={jvs}
-              dayBookEntries={dayBook}
-              serverJournals={serverJournalEntries}
+              journalVouchers={filteredJvs}
+              dayBookEntries={filteredDayBook}
+              serverJournals={filteredServerJournals}
             />
           </TallyReadinessGuard>
         </TabsContent>

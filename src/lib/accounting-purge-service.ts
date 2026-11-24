@@ -11,6 +11,11 @@ import {
   getStoredUnifiedTransactions,
   saveStoredUnifiedTransactions,
 } from './financial-master-service';
+import {
+  getStoredSettlementRecords,
+  saveStoredSettlementRecords,
+  VerifiedSettlementRecord,
+} from './financial-settlement-service';
 import { pushDayBookToServer } from './server-accounting-sync';
 import type { DayBookEntry, JournalVoucher, AccountHead, UnifiedFinancialTransaction } from './types';
 
@@ -28,6 +33,7 @@ export interface PurgeResult {
   removedJVsCount: number;
   removedServerJournalsCount: number;
   unreconciledBrsCount: number;
+  removedSettlementCount?: number;
 }
 
 /**
@@ -176,6 +182,8 @@ export async function purgeLinkedAccountingAndBrsEntries(options: PurgeOptions):
         const metaRecId = clean(meta.recipientId);
         const metaRecName = clean(meta.recipientName);
         const metaPartyId = clean(meta.partyId);
+        const metaSrcId = clean(meta.sourceId);
+        const metaSetlId = clean(meta.settlementId);
 
         if (targetClean && (
           txId === targetClean ||
@@ -185,7 +193,9 @@ export async function purgeLinkedAccountingAndBrsEntries(options: PurgeOptions):
           metaAdv === targetClean ||
           metaSal === targetClean ||
           metaRecId === targetClean ||
-          metaPartyId === targetClean
+          metaPartyId === targetClean ||
+          metaSrcId === targetClean ||
+          metaSetlId.includes(targetClean)
         )) {
           return false; // Remove
         }
@@ -240,6 +250,45 @@ export async function purgeLinkedAccountingAndBrsEntries(options: PurgeOptions):
       }
     } catch (err) {
       console.warn('[AccountingPurge] Error cleaning Journal Vouchers:', err);
+    }
+  }
+
+  // =========================================================================
+  // 3B. LOCAL STORAGE: SETTLEMENT REGISTRY PURGE
+  // =========================================================================
+  if (typeof window !== 'undefined') {
+    try {
+      const allSettlements = getStoredSettlementRecords();
+      const remainingSettlements = allSettlements.filter((s: VerifiedSettlementRecord) => {
+        const sId = clean(s.sourceId);
+        const setlId = clean(s.settlementId);
+        const ref = clean(s.paymentReference);
+        const nar = clean(s.narration);
+
+        if (targetClean && (
+          sId === targetClean ||
+          sId.includes(targetClean) ||
+          setlId.includes(targetClean) ||
+          ref.includes(targetClean) ||
+          nar.includes(targetClean)
+        )) {
+          return false;
+        }
+
+        if (targetType === 'party' && partyClean) {
+          if (nar.includes(partyClean) || clean(s.actorName).includes(partyClean)) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      if (remainingSettlements.length !== allSettlements.length) {
+        result.removedSettlementCount = allSettlements.length - remainingSettlements.length;
+        saveStoredSettlementRecords(remainingSettlements);
+      }
+    } catch (err) {
+      console.warn('[AccountingPurge] Error cleaning Settlement Registry:', err);
     }
   }
 
