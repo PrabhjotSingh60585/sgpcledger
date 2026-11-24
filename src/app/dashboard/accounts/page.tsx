@@ -56,6 +56,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
+import { CoaGeneratorDesk } from '@/components/accounting/coa-generator-desk';
 import { getBranchDisplayName } from '@/lib/branch-display';
 import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
 import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
@@ -699,6 +700,7 @@ export default function AccountsHubPage() {
     badgeColor?: string;
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
+    { id: 'tally_reconciliation', label: 'Tally Import & Mapping', icon: Sparkles, count: `${tallyBatches.length > 0 ? `${tallyBatches.length}` : 'New'}`, isHighlight: true, badgeColor: 'bg-orange-600 text-white' },
     { id: 'chart_of_accounts', label: 'Chart of Accounts & Groups', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'vouchers', label: 'Journal Voucher Reports', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
@@ -1756,38 +1758,37 @@ export default function AccountsHubPage() {
       )}
 
       {/* TAB 6: TALLY IMPORT & SYNC — REDIRECT TO DEDICATED ACCOUNTING INTEGRATION */}
+      {/* TAB: TALLY IMPORT, SMART PUNJABI MAPPING & COA GENERATOR */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <Card className="rounded-3xl border-orange-200/80 bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 shadow-sm overflow-hidden p-6 sm:p-8">
-            <div className="max-w-2xl space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-black shadow-lg shadow-orange-600/25">
-                  <FileSpreadsheet className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-black text-slate-900">Accounting Integration &amp; Tally Desk</h3>
-                  <p className="text-xs font-semibold text-slate-500">5-Step File Import, Identity Mapping, Tally XML Export &amp; Batch Sync</p>
-                </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-5 rounded-3xl border border-orange-200/80 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-black shadow-md shadow-orange-600/20">
+                <FileSpreadsheet className="h-5 w-5" />
               </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Tally and ERP sync is unified into the dedicated <strong className="text-slate-900">Accounting Integration</strong> slide. 
-                Use it to import Day Book / Trial Balance spreadsheets or Tally XML, map ledgers, export a Tally interchange file, and manage rollbacks.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link href="/dashboard/accounting-integration">
-                  <Button className="h-11 px-6 rounded-2xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2">
-                    <span>Open Accounting Integration Dashboard</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/dashboard/accounts?tab=chart_of_accounts">
-                  <Button variant="outline" className="h-11 px-5 rounded-2xl text-xs font-bold border-slate-300">
-                    View Chart of Accounts &amp; Groups
-                  </Button>
-                </Link>
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <span>Accounting Integration: Smart Punjabi Mapping &amp; Tally Master Centre</span>
+                  <Badge className="bg-orange-600 text-white font-mono text-[9px] uppercase">Unlocked</Badge>
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  Seamlessly bridge imported Tally Chart of Accounts with original Punjabi budget heads, generate missing masters, and synchronize accounting vouchers.
+                </p>
               </div>
             </div>
-          </Card>
+
+            <div className="flex items-center gap-2">
+              <Link href="/dashboard/accounts/tally-integration">
+                <Button className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5">
+                  <span>Full 5-Step Tally Wizard</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Embedded Modern Smart Punjabi Mapping & COA Generator */}
+          <CoaGeneratorDesk />
         </div>
       )}
 

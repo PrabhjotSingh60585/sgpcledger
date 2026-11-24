@@ -267,6 +267,7 @@ export default function TallyIntegrationPage() {
   });
 
   // Table filters & searches
+  const [step3SubView, setStep3SubView] = useState<'punjabi_smart_mapping' | 'coa_generator' | 'tally_identity'>('punjabi_smart_mapping');
   const [voucherSearch, setVoucherSearch] = useState('');
   const [voucherTypeFilter, setVoucherTypeFilter] = useState('ALL');
   const [ledgerSearch, setLedgerSearch] = useState('');
@@ -2261,43 +2262,97 @@ ${bodyData}
                 </Badge>
               </div>
 
-              {/* Direct Basic Ledger Mapping Component */}
-              <div className="space-y-6">
-                <TallyAccountIdentityCentre
-                  importedLedgers={
-                    importedLedgers.length > 0
-                      ? importedLedgers
-                      : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
-                  }
-                  onMappingComplete={(mappings) => {
-                    const idMap = new Map<string, TallyAccountMapping>();
-                    mappings.forEach(m => {
-                      if (m.tallyLedgerName && m.status !== 'rejected') {
-                        const clean = m.tallyLedgerName.trim().toLowerCase();
-                        idMap.set(clean, m);
-                        idMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
-                      }
-                    });
-
-                    setMappedLedgers(prev => (prev.length > 0 ? prev : rawLedgers).map(l => {
-                      const clean = l.tallyName.trim().toLowerCase();
-                      const match = idMap.get(clean) || idMap.get(clean.replace(/[^a-z0-9]/g, ''));
-                      if (match && match.erpAccountId) {
-                        return {
-                          ...l,
-                          mappedAccountId: match.erpAccountId,
-                          mappedAccountName: match.erpAccountName,
-                          mappedAccountCode: match.erpAccountCode || l.mappedAccountCode,
-                          confidence: Math.round((match.confidence || 1) * 100),
-                          matchType: (match.matchType === 'exact' ? 'exact' : 'manual') as any,
-                          isNewAccountProposed: false,
-                        };
-                      }
-                      return l;
-                    }));
-                  }}
-                />
+              {/* Step 3 Sub-View Selector Tabs */}
+              <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setStep3SubView('punjabi_smart_mapping')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase transition-all ${
+                    step3SubView === 'punjabi_smart_mapping'
+                      ? 'bg-white text-orange-600 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                  Smart Punjabi Budget Mapping
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep3SubView('coa_generator')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase transition-all ${
+                    step3SubView === 'coa_generator'
+                      ? 'bg-white text-orange-600 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5 text-indigo-500" />
+                  COA Generator & Missing Ledgers
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep3SubView('tally_identity')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase transition-all ${
+                    step3SubView === 'tally_identity'
+                      ? 'bg-white text-orange-600 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <GitMerge className="h-3.5 w-3.5 text-slate-500" />
+                  Detailed Tally Account Identity Linker
+                </button>
               </div>
+
+              {/* Sub-View Content */}
+              {step3SubView === 'punjabi_smart_mapping' && (
+                <div className="space-y-4">
+                  <CoaGeneratorDesk />
+                </div>
+              )}
+
+              {step3SubView === 'coa_generator' && (
+                <div className="space-y-4">
+                  <CoaGeneratorDesk />
+                </div>
+              )}
+
+              {step3SubView === 'tally_identity' && (
+                <div className="space-y-6">
+                  <TallyAccountIdentityCentre
+                    importedLedgers={
+                      importedLedgers.length > 0
+                        ? importedLedgers
+                        : rawLedgers.map(l => ({ name: l.tallyName, group: l.tallyGroup || l.tallyParent }))
+                    }
+                    onMappingComplete={(mappings) => {
+                      const idMap = new Map<string, TallyAccountMapping>();
+                      mappings.forEach(m => {
+                        if (m.tallyLedgerName && m.status !== 'rejected') {
+                          const clean = m.tallyLedgerName.trim().toLowerCase();
+                          idMap.set(clean, m);
+                          idMap.set(clean.replace(/[^a-z0-9]/g, ''), m);
+                        }
+                      });
+
+                      setMappedLedgers(prev => (prev.length > 0 ? prev : rawLedgers).map(l => {
+                        const clean = l.tallyName.trim().toLowerCase();
+                        const match = idMap.get(clean) || idMap.get(clean.replace(/[^a-z0-9]/g, ''));
+                        if (match && match.erpAccountId) {
+                          return {
+                            ...l,
+                            mappedAccountId: match.erpAccountId,
+                            mappedAccountName: match.erpAccountName,
+                            mappedAccountCode: match.erpAccountCode || l.mappedAccountCode,
+                            confidence: Math.round((match.confidence || 1) * 100),
+                            matchType: (match.matchType === 'exact' ? 'exact' : 'manual') as any,
+                            isNewAccountProposed: false,
+                          };
+                        }
+                        return l;
+                      }));
+                    }}
+                  />
+                </div>
+              )}
 
               {/* Navigation Controls */}
               <div className="flex items-center justify-between pt-2">
