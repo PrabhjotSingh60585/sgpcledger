@@ -163,16 +163,25 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Salary Setup is first; both attendance tools live in one Attendance tab.
+    // Logical payroll lifecycle sequence:
+    // 1. Setup & Configuration (Salary Structures, Shifts, Groups, Master Setup)
+    // 2. Staff Data (Employee directory, bank accounts, designations)
+    // 3. Attendance (Biometric logs, daily attendance register)
+    // 4. Calculator (Monthly payroll calculation, earnings, deductions)
+    // 5. My Drafts (Saved batch drafts pending review)
+    // 6. Final Review & Approvals (Audit checks, principal & auditor approvals)
+    // 7. Salary Disbursement (Bank evidence matching, UTRs, verified payment posting)
+    // 8. Revisions & Claims (Arrears, loan recovery, claims)
+    // 9. Salary Audit & Reports (Historical payroll audit & analysis)
     if (isAdmin) {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
-        { value: 'attendance', label: 'Attendance', icon: Clock },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
       ];
@@ -181,23 +190,24 @@ export default function SalaryManagementPage() {
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'attendance', label: 'Attendance', icon: Clock },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
-        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
+        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
       ];
     } else {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         can('canManageSalaryEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
+        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
