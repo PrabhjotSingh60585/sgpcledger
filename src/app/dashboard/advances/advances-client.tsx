@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import type { Advance, UserProfile } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Filter, HandCoins, Search, ArrowRight, Send, Trash2, Edit, ChevronRight, X, LayoutGrid, Calendar, PlusCircle, Wallet, CalendarDays, FileDown } from 'lucide-react';
+import { Filter, HandCoins, Search, ArrowRight, Send, Trash2, Edit, ChevronRight, X, LayoutGrid, Calendar, PlusCircle, Wallet, CalendarDays, FileDown, FileSpreadsheet, Lock, Unlock, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,18 @@ import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { format, subMonths, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -48,6 +60,7 @@ export function AdvancesClient() {
         isLoading, 
         submitDraftsToSummary, 
         deleteAdvance, 
+        updateAdvance,
         parties, 
         currentBranchId 
     } = useData();
@@ -166,6 +179,449 @@ export function AdvancesClient() {
             },
         });
         doc.save(`approved-advance-summary-${group.userId}-${group.period}.pdf`);
+    };
+
+    const downloadApprovedAdvanceSummaryExcel = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
+        const monthLabel = format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy');
+        const entity = getEntityName(group.userId);
+        const headers = [
+            'S.No', 'Request / Reference ID', 'Request Date', 'Budget Head',
+            'Purpose / Description', 'Requested (INR)', 'Approved (INR)', 'Adjusted (INR)',
+            'Remaining (INR)', 'Approval Date', 'Approved By', 'Lock Status', 'Remarks'
+        ];
+        const rows = group.items.map((a, index) => {
+            const approved = Number(a.approvedAmount ?? a.amount) || 0;
+            const adjusted = Number(a.adjustedAmount) || 0;
+            return [
+                index + 1,
+                a.requestId || a.id,
+                a.date || '',
+                a.budget || '',
+                a.purpose || a.description || '',
+                Number(a.amount) || 0,
+                approved,
+                adjusted,
+                approved - adjusted,
+                a.approvedAt ? format(new Date(a.approvedAt), 'yyyy-MM-dd') : '',
+                a.approvedBy || '',
+                a.isLocked ? 'Locked' : 'Unlocked',
+                a.remarks || '',
+            ];
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet([
+            [`APPROVED ADVANCE SUMMARY — ${entity}`],
+            [`Approval Period: ${monthLabel} | Total Records: ${group.items.length} | Total Approved: INR ${group.total.toLocaleString('en-IN')}`],
+            [],
+            headers,
+            ...rows,
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Approved Advances');
+        XLSX.writeFile(wb, `approved-advance-summary-${group.userId}-${group.period}.xlsx`);
+        toast({ title: 'Excel Exported', description: `Exported approved advances summary for ${monthLabel}.` });
+    };
+
+    const handleLockAdvanceGroup = async (group: { items: Advance[]; period: string }, isLocked: boolean) => {
+        try {
+            for (const item of group.items) {
+                await updateAdvance(item.id, item.userId, { isLocked });
+            }
+            toast({
+                title: isLocked ? 'Summary Locked' : 'Summary Unlocked',
+                description: `${group.items.length} advance record(s) for ${group.period} have been ${isLocked ? 'locked' : 'unlocked'}.`
+            });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Lock Error', description: err.message || 'Failed to update lock status.' });
+        }
+    };
+
+    const handleDeleteAdvanceGroup = async (group: { items: Advance[]; period: string }) => {
+        try {
+            for (const item of group.items) {
+                await deleteAdvance(item.id, item.userId);
+            }
+            toast({
+                title: 'Summary Deleted',
+                description: `Successfully deleted ${group.items.length} approved advance record(s) for ${group.period}.`
+            });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Delete Error', description: err.message || 'Failed to delete summary records.' });
+        }
+    };
+
+    const handleLockAllAdvances = async (groups: { items: Advance[] }[], isLocked: boolean) => {
+        const allItems = groups.flatMap(g => g.items);
+        if (!allItems.length) return;
+        try {
+            for (const item of allItems) {
+                await updateAdvance(item.id, item.userId, { isLocked });
+            }
+            toast({
+                title: isLocked ? 'All Advances Locked' : 'All Advances Unlocked',
+                description: `${allItems.length} advance record(s) have been ${isLocked ? 'locked' : 'unlocked'}.`
+            });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Bulk Lock Error', description: err.message || 'Failed to update lock status.' });
+        }
+    };
+
+    const handleDeleteAllAdvances = async (groups: { items: Advance[] }[]) => {
+        const allItems = groups.flatMap(g => g.items);
+        if (!allItems.length) return;
+        try {
+            for (const item of allItems) {
+                await deleteAdvance(item.id, item.userId);
+            }
+            toast({
+                title: 'All Advances Deleted',
+                description: `Successfully deleted ${allItems.length} approved advance record(s).`
+            });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Bulk Delete Error', description: err.message || 'Failed to delete all advance records.' });
+        }
+    };
+
+    const [expandedSummaryKeys, setExpandedSummaryKeys] = React.useState<Record<string, boolean>>({});
+    const toggleSummaryExpand = (key: string) => {
+        setExpandedSummaryKeys(prev => ({ ...prev, [key]: !prev[key] }));
+    };
+
+    const branchApprovedSummaryGroups = React.useMemo(() => {
+        const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser?.uid);
+        const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
+        return approvedSummaryGroups.map(group => ({
+            ...group,
+            items: group.items.filter(a => 
+                a.userId === currentUser?.uid || 
+                (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
+                a.branchId === targetBranch ||
+                a.branchId === 'babaajapalsingh@gmail.com'
+            ),
+        })).filter(g => g.items.length > 0).map(g => ({
+            ...g,
+            total: g.items.reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0),
+        }));
+    }, [approvedSummaryGroups, currentBranchId, currentUserProfile, currentUser, isBabaAjapal]);
+
+    const renderPreviousApprovedSummaryContent = (groups: typeof approvedSummaryGroups, titlePrefix: string) => {
+        const totalRecords = groups.reduce((acc, g) => acc + g.items.length, 0);
+        const totalApprovedAmount = groups.reduce((acc, g) => acc + g.total, 0);
+        const totalAdjustedAmount = groups.reduce((acc, g) => acc + g.items.reduce((s, a) => s + (Number(a.adjustedAmount) || 0), 0), 0);
+        const totalBalanceAmount = totalApprovedAmount - totalAdjustedAmount;
+
+        return (
+            <div className="space-y-6">
+                {/* Executive KPI Summary Strip */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                    <Card className="rounded-2xl border-slate-200 bg-gradient-to-br from-slate-50 to-white shadow-xs p-4">
+                        <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Approved Cycles</span>
+                        <h4 className="text-2xl font-black text-slate-900 mt-1">{groups.length} Months</h4>
+                        <p className="text-[10px] text-slate-500 font-semibold">{totalRecords} Total Advances</p>
+                    </Card>
+                    <Card className="rounded-2xl border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white shadow-xs p-4">
+                        <span className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">Sanctioned Amount</span>
+                        <h4 className="text-2xl font-black text-emerald-950 font-mono mt-1">{currencyFormatter.format(totalApprovedAmount)}</h4>
+                        <p className="text-[10px] text-emerald-700 font-semibold">Authorized Disbursements</p>
+                    </Card>
+                    <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-50/60 to-white shadow-xs p-4">
+                        <span className="text-[10px] font-black uppercase text-blue-700 tracking-wider">Adjusted / Recovered</span>
+                        <h4 className="text-2xl font-black text-blue-950 font-mono mt-1">{currencyFormatter.format(totalAdjustedAmount)}</h4>
+                        <p className="text-[10px] text-blue-700 font-semibold">Expense Settlement Vouchers</p>
+                    </Card>
+                    <Card className="rounded-2xl border-amber-200 bg-gradient-to-br from-amber-50/60 to-white shadow-xs p-4">
+                        <span className="text-[10px] font-black uppercase text-amber-700 tracking-wider">Outstanding Balance</span>
+                        <h4 className="text-2xl font-black text-amber-950 font-mono mt-1">{currencyFormatter.format(totalBalanceAmount)}</h4>
+                        <p className="text-[10px] text-amber-700 font-semibold">Pending Full Recovery</p>
+                    </Card>
+                </div>
+
+                {/* Bulk Action Controls */}
+                <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="p-4 md:p-5 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                        <div>
+                            <CardTitle className="text-base font-black flex items-center gap-2">
+                                <FileSpreadsheet className="h-5 w-5 text-emerald-600" /> {titlePrefix}
+                            </CardTitle>
+                            <CardDescription className="text-xs">
+                                Official PDF and Excel summary exports with bulk and individual lock and deletion controls.
+                            </CardDescription>
+                        </div>
+                        {groups.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleLockAllAdvances(groups, true)}
+                                    className="h-8 rounded-xl font-bold text-xs gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
+                                >
+                                    <Lock className="h-3.5 w-3.5 text-amber-600" /> Lock All ({totalRecords})
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleLockAllAdvances(groups, false)}
+                                    className="h-8 rounded-xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100"
+                                >
+                                    <Unlock className="h-3.5 w-3.5 text-emerald-600" /> Unlock All
+                                </Button>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            className="h-8 rounded-xl font-bold text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" /> Delete All Summaries
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle className="text-xl font-black text-rose-700 flex items-center gap-2">
+                                                <Trash2 className="h-5 w-5" /> Delete All {totalRecords} Approved Advances?
+                                            </AlertDialogTitle>
+                                            <AlertDialogDescription className="font-medium text-sm text-slate-600 space-y-2">
+                                                <p>This will permanently delete all {totalRecords} approved advance records across {groups.length} cycle(s), even if locked.</p>
+                                                <p className="font-bold text-rose-800">Branch & Admin Override: Linked recovery schedules will be cleared and an audit archive maintained.</p>
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                            <AlertDialogAction
+                                                onClick={() => handleDeleteAllAdvances(groups)}
+                                                className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white"
+                                            >
+                                                Confirm Delete All
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                            </div>
+                        )}
+                    </CardHeader>
+                    <CardContent className="p-4 md:p-6 space-y-4">
+                        {groups.length === 0 ? (
+                            <div className="py-16 text-center text-muted-foreground border-2 border-dashed rounded-2xl">
+                                <FileSpreadsheet className="h-10 w-10 mx-auto opacity-20 mb-2" />
+                                <p className="font-bold text-sm">No Approved Advance Summaries Found</p>
+                                <p className="text-xs text-slate-500 mt-1">Once advances are approved in monthly cycles, their summaries with PDF and Excel downloads will be archived here.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {groups.map(group => {
+                                    const isExpanded = expandedSummaryKeys[group.key] ?? false;
+                                    const groupAdjusted = group.items.reduce((sum, a) => sum + (Number(a.adjustedAmount) || 0), 0);
+                                    const groupBalance = group.total - groupAdjusted;
+                                    const allLocked = group.items.every(a => a.isLocked);
+
+                                    return (
+                                        <Card key={group.key} className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+                                            <div className="p-4 bg-slate-50/70 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <h4 className="text-base font-black text-slate-900">{getEntityName(group.userId)}</h4>
+                                                        <Badge variant="outline" className="font-black text-xs bg-white text-slate-800">
+                                                            {format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy')}
+                                                        </Badge>
+                                                        {allLocked ? (
+                                                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-bold text-[10px] gap-1">
+                                                                <Lock className="h-3 w-3" /> Locked
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="outline" className="text-slate-600 font-bold text-[10px] gap-1">
+                                                                <Unlock className="h-3 w-3" /> Unlocked
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                                                        <span>Records: <strong>{group.items.length}</strong></span>
+                                                        <span>•</span>
+                                                        <span>Approved: <strong className="text-emerald-700 font-mono">{currencyFormatter.format(group.total)}</strong></span>
+                                                        <span>•</span>
+                                                        <span>Adjusted: <strong className="text-blue-700 font-mono">{currencyFormatter.format(groupAdjusted)}</strong></span>
+                                                        <span>•</span>
+                                                        <span>Remaining: <strong className="text-amber-700 font-mono">{currencyFormatter.format(groupBalance)}</strong></span>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() => downloadApprovedAdvanceSummaryPdf(group)}
+                                                        className="h-8 rounded-xl font-bold text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                                    >
+                                                        <FileDown className="h-3.5 w-3.5" /> PDF
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => downloadApprovedAdvanceSummaryExcel(group)}
+                                                        className="h-8 rounded-xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs"
+                                                    >
+                                                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Excel
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => handleLockAdvanceGroup(group, !allLocked)}
+                                                        className="h-8 rounded-xl font-bold text-xs gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
+                                                    >
+                                                        {allLocked ? <Unlock className="h-3.5 w-3.5 text-amber-600" /> : <Lock className="h-3.5 w-3.5 text-amber-600" />}
+                                                        {allLocked ? 'Unlock' : 'Lock'}
+                                                    </Button>
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="destructive"
+                                                                className="h-8 rounded-xl font-bold text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" /> Delete
+                                                            </Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle className="text-xl font-black text-rose-700 flex items-center gap-2">
+                                                                    <Trash2 className="h-5 w-5" /> Delete Summary ({group.period})?
+                                                                </AlertDialogTitle>
+                                                                <AlertDialogDescription className="font-medium text-sm text-slate-600">
+                                                                    This will permanently delete all {group.items.length} approved advance records in this monthly summary ({currencyFormatter.format(group.total)}), even if locked.
+                                                                </AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction
+                                                                    onClick={() => handleDeleteAdvanceGroup(group)}
+                                                                    className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white"
+                                                                >
+                                                                    Confirm Delete Summary
+                                                                </AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        onClick={() => toggleSummaryExpand(group.key)}
+                                                        className="h-8 px-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900"
+                                                    >
+                                                        {isExpanded ? <ChevronUp className="h-4 w-4 mr-1" /> : <ChevronDown className="h-4 w-4 mr-1" />}
+                                                        {isExpanded ? 'Hide' : 'View'} ({group.items.length})
+                                                    </Button>
+                                                </div>
+                                            </div>
+
+                                            {/* Expandable Individual Records Table */}
+                                            {isExpanded && (
+                                                <div className="overflow-x-auto border-t bg-white">
+                                                    <Table>
+                                                        <TableHeader className="bg-slate-50">
+                                                            <TableRow>
+                                                                <TableHead className="w-12 text-center text-[10px] font-black uppercase">S.No</TableHead>
+                                                                <TableHead className="text-[10px] font-black uppercase">Date</TableHead>
+                                                                <TableHead className="text-[10px] font-black uppercase">Ref ID</TableHead>
+                                                                <TableHead className="text-[10px] font-black uppercase">Budget Head</TableHead>
+                                                                <TableHead className="text-[10px] font-black uppercase">Purpose / Beneficiary</TableHead>
+                                                                <TableHead className="text-right text-[10px] font-black uppercase">Requested</TableHead>
+                                                                <TableHead className="text-right text-[10px] font-black uppercase">Approved</TableHead>
+                                                                <TableHead className="text-right text-[10px] font-black uppercase">Adjusted</TableHead>
+                                                                <TableHead className="text-right text-[10px] font-black uppercase">Remaining</TableHead>
+                                                                <TableHead className="text-center text-[10px] font-black uppercase">Status</TableHead>
+                                                                <TableHead className="text-right text-[10px] font-black uppercase pr-4">Actions</TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {group.items.map((a, idx) => {
+                                                                const approvedAmt = Number(a.approvedAmount ?? a.amount) || 0;
+                                                                const adjustedAmt = Number(a.adjustedAmount) || 0;
+                                                                const remainingAmt = approvedAmt - adjustedAmt;
+
+                                                                return (
+                                                                    <TableRow key={a.id} className="text-xs hover:bg-slate-50/70">
+                                                                        <TableCell className="text-center font-bold text-slate-500">{idx + 1}</TableCell>
+                                                                        <TableCell className="font-semibold text-slate-700 whitespace-nowrap">{a.date || ''}</TableCell>
+                                                                        <TableCell className="font-mono text-[11px] text-slate-600">{a.requestId || a.id.slice(-8)}</TableCell>
+                                                                        <TableCell className="font-bold text-slate-900">{a.budget || 'General Head'}</TableCell>
+                                                                        <TableCell className="max-w-[180px] truncate" title={a.purpose || a.description || ''}>{a.purpose || a.description || '—'}</TableCell>
+                                                                        <TableCell className="text-right font-mono text-slate-600">{currencyFormatter.format(Number(a.amount) || 0)}</TableCell>
+                                                                        <TableCell className="text-right font-mono font-bold text-emerald-700">{currencyFormatter.format(approvedAmt)}</TableCell>
+                                                                        <TableCell className="text-right font-mono text-blue-700">{currencyFormatter.format(adjustedAmt)}</TableCell>
+                                                                        <TableCell className="text-right font-mono font-bold text-amber-700">{currencyFormatter.format(remainingAmt)}</TableCell>
+                                                                        <TableCell className="text-center">
+                                                                            {a.isLocked ? (
+                                                                                <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-bold text-[9px] px-1.5 py-0.5 gap-0.5">
+                                                                                    <Lock className="h-2.5 w-2.5" /> Locked
+                                                                                </Badge>
+                                                                            ) : (
+                                                                                <Badge variant="outline" className="text-slate-600 font-bold text-[9px] px-1.5 py-0.5 gap-0.5">
+                                                                                    <Unlock className="h-2.5 w-2.5" /> Open
+                                                                                </Badge>
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right pr-4">
+                                                                            <div className="flex items-center justify-end gap-1">
+                                                                                <Button
+                                                                                    size="icon"
+                                                                                    variant="ghost"
+                                                                                    onClick={async () => {
+                                                                                        await updateAdvance(a.id, a.userId, { isLocked: !a.isLocked });
+                                                                                        toast({ title: a.isLocked ? 'Advance Unlocked' : 'Advance Locked' });
+                                                                                    }}
+                                                                                    className="h-7 w-7 text-amber-700 hover:bg-amber-50 rounded-lg"
+                                                                                    title={a.isLocked ? 'Unlock Advance' : 'Lock Advance'}
+                                                                                >
+                                                                                    {a.isLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                                                                                </Button>
+                                                                                <AlertDialog>
+                                                                                    <AlertDialogTrigger asChild>
+                                                                                        <Button
+                                                                                            size="icon"
+                                                                                            variant="ghost"
+                                                                                            className="h-7 w-7 text-destructive hover:bg-rose-50 rounded-lg"
+                                                                                            title="Delete Advance"
+                                                                                        >
+                                                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                                                        </Button>
+                                                                                    </AlertDialogTrigger>
+                                                                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                                                                        <AlertDialogHeader>
+                                                                                            <AlertDialogTitle className="text-xl font-black text-rose-700">Delete Approved Advance?</AlertDialogTitle>
+                                                                                            <AlertDialogDescription className="font-medium text-sm text-slate-600">
+                                                                                                This advance record ({currencyFormatter.format(approvedAmt)}) will be permanently deleted, even if locked.
+                                                                                            </AlertDialogDescription>
+                                                                                        </AlertDialogHeader>
+                                                                                        <AlertDialogFooter>
+                                                                                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                                                            <AlertDialogAction
+                                                                                                onClick={async () => {
+                                                                                                    await deleteAdvance(a.id, a.userId);
+                                                                                                    toast({ title: 'Advance Deleted' });
+                                                                                                }}
+                                                                                                className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white"
+                                                                                            >
+                                                                                                Delete
+                                                                                            </AlertDialogAction>
+                                                                                        </AlertDialogFooter>
+                                                                                    </AlertDialogContent>
+                                                                                </AlertDialog>
+                                                                            </div>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            })}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            )}
+                                        </Card>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        );
     };
 
     const handleDeleteDraft = async (advance: Advance) => {
@@ -437,8 +893,8 @@ export function AdvancesClient() {
                                 Monthly Summaries
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{totalSummaries}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="approved-pdfs" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                Approved Summary PDFs
+                            <TabsTrigger value="approved-summary" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
+                                Previous Approved Summary
                                 <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{approvedSummaryGroups.length}</Badge>
                             </TabsTrigger>
                             <TabsTrigger value="requests" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
@@ -484,33 +940,8 @@ export function AdvancesClient() {
                         )}
                     </TabsContent>
 
-                    <TabsContent value="approved-pdfs" className="m-0 focus-visible:ring-0">
-                        <Card className="border-emerald-200 dark:border-emerald-900 shadow-sm">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><FileDown className="h-5 w-5 text-emerald-600" /> Approved Advance Summary Archive</CardTitle>
-                                <CardDescription>Download current or historical approved summaries as read-only PDFs. The report reproduces recorded amounts and adjustment/recovery values without editing deductions.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {approvedSummaryGroups.length ? (
-                                    <div className="space-y-3">
-                                        {approvedSummaryGroups.map(group => (
-                                            <div key={group.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 bg-background">
-                                                <div className="space-y-1">
-                                                    <div className="font-bold">{getEntityName(group.userId)}</div>
-                                                    <div className="text-sm text-muted-foreground">{format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy')} · {group.items.length} approved record(s)</div>
-                                                    <div className="text-sm font-black text-emerald-700">Approved total: {currencyFormatter.format(group.total)}</div>
-                                                </div>
-                                                <Button onClick={() => downloadApprovedAdvanceSummaryPdf(group)} className="gap-2 shrink-0">
-                                                    <FileDown className="h-4 w-4" /> Download PDF
-                                                </Button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="py-12 text-center text-muted-foreground">No approved advance records are available for PDF export yet.</div>
-                                )}
-                            </CardContent>
-                        </Card>
+                    <TabsContent value="approved-summary" className="m-0 focus-visible:ring-0">
+                        {renderPreviousApprovedSummaryContent(approvedSummaryGroups, 'Institutional Approved Advance Summary Archive')}
                     </TabsContent>
 
                     <TabsContent value="requests" className="m-0 focus-visible:ring-0">
@@ -566,6 +997,9 @@ export function AdvancesClient() {
                                     Awaiting Approval <Badge variant="destructive" className="ml-2 text-[10px] font-black">{awaitingApprovalAdvances.length}</Badge>
                                 </TabsTrigger>
                                 <TabsTrigger value="approved" className="flex-1 min-w-[110px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">Approved</TabsTrigger>
+                                <TabsTrigger value="approved-summary" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
+                                    Previous Approved Summary <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{branchApprovedSummaryGroups.length}</Badge>
+                                </TabsTrigger>
                             </TabsList>
                         </div>
 
@@ -688,6 +1122,10 @@ export function AdvancesClient() {
                                     )}
                                 />
                             </Card>
+                        </TabsContent>
+
+                        <TabsContent value="approved-summary" className="m-0 focus-visible:ring-0">
+                            {renderPreviousApprovedSummaryContent(branchApprovedSummaryGroups, 'Branch Approved Advance Summaries')}
                         </TabsContent>
                     </Tabs>
                 </Card>

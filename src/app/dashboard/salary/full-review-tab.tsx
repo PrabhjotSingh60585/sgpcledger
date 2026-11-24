@@ -989,8 +989,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
       if (action === 'edit' && onEdit) onEdit(salaryId);
       else if (action === 'submit') await updateSalaryStatus(salaryId, 'submitted');
       else if (action === 'delete') await deleteSalary(salaryId);
-      else if (action === 'lock' && isAdmin) await lockSalary(salaryId, true);
-      else if (action === 'unlock' && isAdmin) await lockSalary(salaryId, false);
+      else if (action === 'lock') await lockSalary(salaryId, true);
+      else if (action === 'unlock') await lockSalary(salaryId, false);
       else if (action === 'retract') await updateSalaryStatus(salaryId, 'draft');
       else if (action === 'hold' && reason) { const salary = salaries.find(s => s.id === salaryId); if (salary) await updateSalaryStatus(salaryId, 'pending', { pendingReason: reason, lwp: salary.totalDays }); }
       else if (action === 'approve') {
@@ -1000,6 +1000,54 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
       else if (action === 'reject') await updateSalaryStatus(salaryId, 'draft');
       toast({ title: 'Audit Success' });
     } catch (error: any) { toast({ variant: 'destructive', title: 'Audit Error', description: error.message }); }
+  };
+
+  const [isProcessingBulkApproved, setIsProcessingBulkApproved] = React.useState(false);
+
+  const handleLockAllApproved = async (locked: boolean) => {
+    if (!approvedSalaries.length) return;
+    setIsProcessingBulkApproved(true);
+    try {
+      for (const sal of approvedSalaries) {
+        await lockSalary(sal.id, locked);
+      }
+      toast({
+        title: locked ? 'All Approved Salaries Locked' : 'All Approved Salaries Unlocked',
+        description: `Successfully ${locked ? 'locked' : 'unlocked'} ${approvedSalaries.length} approved salary record(s).`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Bulk Lock Error',
+        description: err.message || 'Failed to update lock status on records.',
+      });
+    } finally {
+      setIsProcessingBulkApproved(false);
+    }
+  };
+
+  const handleDeleteAllApproved = async () => {
+    if (!approvedSalaries.length) return;
+    setIsProcessingBulkApproved(true);
+    try {
+      let count = 0;
+      for (const sal of approvedSalaries) {
+        await deleteSalary(sal.id);
+        count++;
+      }
+      toast({
+        title: 'All Approved Salaries Deleted',
+        description: `Successfully deleted ${count} approved salary record(s).`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Bulk Delete Error',
+        description: err.message || 'Failed to delete all approved salary records.',
+      });
+    } finally {
+      setIsProcessingBulkApproved(false);
+    }
   };
 
   const handleSubmitAllDrafts = async () => {
@@ -1881,7 +1929,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                     </div>
                                 </AccordionTrigger>
                                 {approvedSalaries.length > 0 && (
-                                    <div className="mr-8 flex items-center gap-2">
+                                    <div className="mr-8 flex flex-wrap items-center gap-2">
                                         <Button
                                           size="sm"
                                           variant="outline"
@@ -1901,11 +1949,68 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                           {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                                           Download QR PDF
                                         </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={(e) => { e.stopPropagation(); handleLockAllApproved(true); }}
+                                          disabled={isProcessingBulkApproved || approvedSalaries.length === 0}
+                                          className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-xs"
+                                          title="Lock all approved salaries to prevent changes"
+                                        >
+                                          <Lock className="h-3.5 w-3.5 text-amber-600" />
+                                          Lock All ({approvedSalaries.length})
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={(e) => { e.stopPropagation(); handleLockAllApproved(false); }}
+                                          disabled={isProcessingBulkApproved || approvedSalaries.length === 0}
+                                          className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs"
+                                          title="Unlock all approved salaries for adjustments"
+                                        >
+                                          <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                                          Unlock All
+                                        </Button>
+                                        <AlertDialog>
+                                          <AlertDialogTrigger asChild>
+                                            <Button
+                                              size="sm"
+                                              variant="destructive"
+                                              onClick={(e) => e.stopPropagation()}
+                                              disabled={isProcessingBulkApproved || approvedSalaries.length === 0}
+                                              className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                                              title="Delete all approved salaries in this cycle"
+                                            >
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                              Delete All ({approvedSalaries.length})
+                                            </Button>
+                                          </AlertDialogTrigger>
+                                          <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                            <AlertDialogHeader>
+                                              <AlertDialogTitle className="text-xl font-black text-rose-700 flex items-center gap-2">
+                                                <Trash2 className="h-5 w-5" /> Delete All {approvedSalaries.length} Approved Salaries?
+                                              </AlertDialogTitle>
+                                              <AlertDialogDescription className="font-medium text-sm text-slate-600 space-y-2">
+                                                <p>This will permanently delete all {approvedSalaries.length} approved salary records in the current view/cycle (even if locked).</p>
+                                                <p className="font-bold text-rose-800">Branch & Admin Override: Linked accounting entries will be removed and an audit archive retained.</p>
+                                              </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                              <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                              <AlertDialogAction
+                                                onClick={handleDeleteAllApproved}
+                                                className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white shadow-lg"
+                                              >
+                                                Confirm Delete All
+                                              </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                          </AlertDialogContent>
+                                        </AlertDialog>
                                     </div>
                                 )}
                             </div>
                             <AccordionContent className="p-8 text-slate-900">
-                                <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={isAdmin ? ['preview', 'delete', 'lock', 'unlock'] : ['preview']} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                                <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={['preview', 'delete', 'lock', 'unlock']} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
                             </AccordionContent>
                         </AccordionItem>
                     )}
