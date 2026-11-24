@@ -169,10 +169,10 @@ export default function SalaryManagementPage() {
     // 3. Attendance (Biometric logs, daily attendance register)
     // 4. Calculator (Monthly payroll calculation, earnings, deductions)
     // 5. My Drafts (Saved batch drafts pending review)
-    // 6. Final Review & Approvals (Audit checks, principal & auditor approvals)
-    // 7. Salary Disbursement (Bank evidence matching, UTRs, verified payment posting)
-    // 8. Revisions & Claims (Arrears, loan recovery, claims)
-    // 9. Salary Audit & Reports (Historical payroll audit & analysis)
+    // 6. Salary Audit (Historical payroll audit & analysis)
+    // 7. Final Review & Approvals (Audit checks, principal & auditor approvals)
+    // 8. Salary Disbursement (Bank evidence matching, UTRs, verified payment posting)
+    // 9. Revisions & Claims (Arrears, loan recovery, claims)
     if (isAdmin) {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
@@ -180,10 +180,10 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
-        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
@@ -192,10 +192,10 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
-        { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
       ];
     } else {
       return [
@@ -204,10 +204,10 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
-        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit & Matching', icon: BarChart3 },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
