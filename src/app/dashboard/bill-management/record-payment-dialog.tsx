@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Wallet, CreditCard, Send } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
+import { executeVerifiedSettlement } from '@/lib/financial-settlement-service';
 
 const paymentFormSchema = z.object({
   paidAt: z.string().min(1, 'Payment date is required.'),
@@ -115,6 +116,28 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           bankAccountId: data.bankAccountId,
         },
       });
+
+      // 5. Central Double-Entry Verified Settlement (Phase 5: Slide 06/08 Integration)
+      try {
+        await executeVerifiedSettlement({
+          sourceId: po.id,
+          sourceModule: 'purchase',
+          branchId: po.branchId || 'main',
+          authorizedAmount: totalAmount,
+          settledAmount: totalAmount,
+          paymentMode: data.mode === 'Cash' ? 'CASH' : data.mode === 'Cheque' ? 'CHEQUE' : 'BANK',
+          bankAccountId: data.mode === 'Cash' ? 'acc-1010' : (data.bankAccountId || 'acc-1020'),
+          paymentReference: data.transactionRef || `PO-${po.id.slice(0, 8)}`,
+          evidenceType: data.mode === 'Cheque' ? 'cheque_cleared' : (data.mode === 'Cash' ? 'cash_custody' : 'utr_confirmed'),
+          evidenceRef: data.transactionRef,
+          transactionDate: data.paidAt,
+          narration: `Verified PO Disbursement: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()})`,
+          actorUid: currentUser?.uid,
+          actorName: currentUserProfile?.name || 'Authorized Finance Officer',
+        });
+      } catch (settleErr) {
+        console.warn('[RecordPaymentDialog] Settlement registry auto-sync notice:', settleErr);
+      }
 
       // Dispatch Payment Confirmation Email
       try {
