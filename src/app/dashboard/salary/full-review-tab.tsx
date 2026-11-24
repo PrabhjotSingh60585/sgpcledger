@@ -1035,6 +1035,11 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         await deleteSalary(sal.id);
         count++;
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgpc:salary-updated'));
+        window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+        window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+      }
       toast({
         title: 'All Approved Salaries Deleted',
         description: `Successfully deleted ${count} approved salary record(s).`,

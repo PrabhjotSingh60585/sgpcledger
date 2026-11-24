@@ -776,6 +776,8 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // 6. EXPENDITURE: SALARIES (Salary)
   // =========================================================================
   salaries.forEach(sal => {
+    if (!sal) return;
+    if ((sal as any).isDeleted || (sal as any).deleted || sal.status === 'deleted') return;
     if (!['approved', 'submitted'].includes(sal.status)) return;
     if (branchId && sal.branchId && sal.branchId !== branchId) return;
 
@@ -828,7 +830,14 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // Advances disburse funds. When fully adjusted, expense accounts for it.
   // =========================================================================
   advances.forEach(adv => {
-    if (['Draft', 'Rejected'].includes(adv.status)) return;
+    if (!adv) return;
+    // Exclude soft-deleted or purged records
+    if ((adv as any).isDeleted || (adv as any).deleted || adv.status === 'Deleted') return;
+    // Exclude manual credit and opening balance records (these are opening balance sheet entries, never operational cash expenditures)
+    if (adv.type === 'manual_credit' || (adv as any).isManualCredit) return;
+    if (adv.budget === 'Opening Balance' || adv.description === 'Bank Opening Balance' || (adv.purpose && /opening balance/i.test(adv.purpose))) return;
+    // Only approved, disbursed, or settled advances represent actual disbursements
+    if (!['Approved', 'Disbursed', 'Settled'].includes(adv.status)) return;
     if (branchId && adv.branchId && adv.branchId !== branchId) return;
 
     const advDate = adv.date || new Date().toISOString().slice(0, 10);

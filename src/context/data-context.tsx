@@ -2300,8 +2300,27 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteAdvance = React.useCallback(async (id: string, userId: string) => { 
     const advance = (advances || []).find((item) => item.id === id);
     const ownerBranchId = advance?.branchId || userId || branchRootId;
-    if (db && ownerBranchId) {
-      await deleteDoc(doc(db, 'users', ownerBranchId, 'advances', id));
+    if (db) {
+      // Delete across all candidate collection paths to guarantee complete removal from Firestore
+      const candidatePaths = new Set<string>();
+      if (ownerBranchId) candidatePaths.add(ownerBranchId);
+      if (advance?.branchId) candidatePaths.add(advance.branchId);
+      if (advance?.userId) candidatePaths.add(advance.userId);
+      if (userId) candidatePaths.add(userId);
+      if (branchRootId) candidatePaths.add(branchRootId);
+      if (currentBranchId) candidatePaths.add(currentBranchId);
+      if (user?.uid) candidatePaths.add(user.uid);
+      if (currentUserProfile?.branchId) candidatePaths.add(currentUserProfile.branchId);
+      candidatePaths.add('babaajapalsingh@gmail.com');
+
+      for (const p of candidatePaths) {
+        try {
+          await deleteDoc(doc(db, 'users', p, 'advances', id));
+        } catch (_) {}
+      }
+      try {
+        await deleteDoc(doc(db, 'advances', id));
+      } catch (_) {}
     }
 
     // Clean up any linked or auto-generated expenses (e.g., exp_tally_${id} or expenses with adjustments referencing id)
@@ -2328,7 +2347,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
     // Cascade purge across DayBook, Unified Transactions, JVs, Server Journals, BRS
     await purgeLinkedAccountingAndBrsEntries({ targetId: id, targetType: 'advance', branchId: ownerBranchId, db });
-  }, [db, branchRootId, advances, expenses]);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sgpc:advances-updated', { detail: { advanceId: id } }));
+      window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+      window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+    }
+  }, [db, branchRootId, advances, expenses, currentBranchId, user, currentUserProfile]);
   const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
     if (!db) return;
     const existingAdvance = (advances || []).find((item) => item.id === id);

@@ -102,7 +102,11 @@ export async function purgeLinkedAccountingAndBrsEntries(options: PurgeOptions):
 
         // Advance specific prefixes
         if (targetType === 'advance' && targetClean) {
-          if (vNum.includes(`adv-${targetClean}`) || part.includes(`advance #${targetClean}`) || part.includes(targetClean)) {
+          const sType = clean(e.sourceType);
+          if (sType === 'advance' && (sId === targetClean || sId.includes(targetClean) || eId === targetClean || eId.includes(targetClean))) {
+            return true;
+          }
+          if (vNum.includes(`adv-${targetClean}`) || part.includes(`advance #${targetClean}`) || part.includes(targetClean) || sId === targetClean || advId === targetClean) {
             return true;
           }
         }

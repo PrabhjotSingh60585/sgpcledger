@@ -176,6 +176,28 @@ export function AccountManagementDashboard({
   }, [selectedUserIdForAdmin, currentBranchId]);
 
   useEffect(() => {
+    const handleUpdate = () => {
+      const now = new Date();
+      setLastUpdated(
+        now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+        ', ' +
+        now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+      );
+      if (onRefreshData) {
+        onRefreshData();
+      }
+    };
+    window.addEventListener('sgpc:advances-updated', handleUpdate);
+    window.addEventListener('sgpc:salary-updated', handleUpdate);
+    window.addEventListener('sgpc:daybook-updated', handleUpdate);
+    return () => {
+      window.removeEventListener('sgpc:advances-updated', handleUpdate);
+      window.removeEventListener('sgpc:salary-updated', handleUpdate);
+      window.removeEventListener('sgpc:daybook-updated', handleUpdate);
+    };
+  }, [onRefreshData]);
+
+  useEffect(() => {
     setMounted(true);
     const now = new Date();
     setLastUpdated(
@@ -317,7 +339,17 @@ export function AccountManagementDashboard({
     ).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     const erpAdvancesModule = (advances || []).filter(
-      (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && ['Approved', 'Disbursed', 'Settled'].includes(String(a.status))
+      (a) =>
+        matchesBranch(a.branchId) &&
+        matchesFinancialYear(a) &&
+        ['Approved', 'Disbursed', 'Settled'].includes(String(a.status)) &&
+        a.type !== 'manual_credit' &&
+        !(a as any).isManualCredit &&
+        a.budget !== 'Opening Balance' &&
+        a.description !== 'Bank Opening Balance' &&
+        !(a.purpose && /opening balance/i.test(a.purpose)) &&
+        !(a as any).isDeleted &&
+        !(a as any).deleted
     ).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
     let managementAdvanceFunds = 0;
@@ -397,7 +429,16 @@ export function AccountManagementDashboard({
       (b) => matchesBranch(b.branchId) && matchesFinancialYear(b) && (b.status === 'pending' || b.status === 'review')
     );
     const pendingAdvances = (advances || []).filter(
-      (a) => matchesBranch(a.branchId) && matchesFinancialYear(a) && a.status === 'Pending'
+      (a) =>
+        matchesBranch(a.branchId) &&
+        matchesFinancialYear(a) &&
+        (a.status === 'Pending' || a.status === 'IN_SUMMARY') &&
+        a.type !== 'manual_credit' &&
+        !(a as any).isManualCredit &&
+        a.budget !== 'Opening Balance' &&
+        a.description !== 'Bank Opening Balance' &&
+        !(a as any).isDeleted &&
+        !(a as any).deleted
     );
     const pendingPOs = (purchaseOrders || []).filter(
       (po) => matchesBranch(po.branchId) && matchesFinancialYear(po) && ['pending', 'submitted', 'draft'].includes(String(po.status).toLowerCase())

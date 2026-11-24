@@ -120,7 +120,16 @@ export function AdvancesClient() {
     // Immutable, downloadable archive of approved advance summaries grouped by owner and approval month.
     const approvedSummaryGroups = React.useMemo(() => {
         const groups = new Map<string, { key: string; userId: string; period: string; items: Advance[] }>();
-        (advances || []).filter(a => a.status === 'Approved').forEach(a => {
+        (advances || []).filter(a =>
+            ['Approved', 'Disbursed', 'Settled'].includes(a.status) &&
+            a.type !== 'manual_credit' &&
+            !(a as any).isManualCredit &&
+            a.budget !== 'Opening Balance' &&
+            a.description !== 'Bank Opening Balance' &&
+            !(a.purpose && /opening balance/i.test(a.purpose)) &&
+            !(a as any).isDeleted &&
+            !(a as any).deleted
+        ).forEach(a => {
             const rawDate = a.approvedAt || a.date;
             const parsed = new Date(rawDate);
             if (Number.isNaN(parsed.getTime())) return;
@@ -241,6 +250,11 @@ export function AdvancesClient() {
             for (const item of group.items) {
                 await deleteAdvance(item.id, item.userId);
             }
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sgpc:advances-updated'));
+                window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+                window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
+            }
             toast({
                 title: 'Summary Deleted',
                 description: `Successfully deleted ${group.items.length} approved advance record(s) for ${group.period}.`
@@ -272,6 +286,11 @@ export function AdvancesClient() {
         try {
             for (const item of allItems) {
                 await deleteAdvance(item.id, item.userId);
+            }
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('sgpc:advances-updated'));
+                window.dispatchEvent(new CustomEvent('sgpc:daybook-updated'));
+                window.dispatchEvent(new CustomEvent('sgpc:accounts-updated'));
             }
             toast({
                 title: 'All Advances Deleted',
