@@ -68,8 +68,15 @@ export function calculateExactGrantBalances(
   const committedAmount = committedFromPermissions + committedFromPOs;
 
   // 4. Actual Realized Posted Expenditure (Expenses attached to this grant)
+  // Submitted or pending expenses are strictly excluded from actual expenditure
   const grantExpenses = expenses.filter(e => e.partyId === grantId || e.grantId === grantId);
-  const validExpenses = grantExpenses.filter(e => !['Draft', 'Rejected'].includes(e.status));
+  const validExpenses = grantExpenses.filter(e => {
+    const s = String(e.status || '').trim();
+    const bs = String(e.billStatus || '').trim();
+    if (['Draft', 'Rejected', 'Submitted', 'Pending', 'With Accountant', 'Unpassed Bill', 'under_review'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    return ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase()) ||
+           ['Passed Bill', 'Approved', 'Paid'].some(x => x.toLowerCase() === bs.toLowerCase());
+  });
   const actualExpenditure = validExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
   // 5. Payments Made
@@ -205,14 +212,16 @@ export function validateGrantAdvanceCeiling(
 ): GrantAdvanceCeilingValidation {
   const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
 
-  // Filter valid, non-rejected advances linked to this grant
-  const grantAdvances = existingAdvances.filter(a =>
-    !['Draft', 'Rejected'].includes(a.status) &&
-    ((a as any).grantId === grant.id ||
+  // Filter valid, non-rejected, approved advances linked to this grant
+  const grantAdvances = existingAdvances.filter(a => {
+    const s = String(a.status || '').trim();
+    if (['Draft', 'Rejected', 'Pending', 'Submitted', 'IN_SUMMARY'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    if (!['Approved', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    return ((a as any).grantId === grant.id ||
       a.budgetHeadId === grant.id ||
       a.partyId === grant.id ||
-      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))))
-  );
+      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))));
+  });
 
   const existingAdvancesTotal = grantAdvances.reduce(
     (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
@@ -302,14 +311,16 @@ export function calculateGrantAdvancePosition(
   const grantId = grant.id;
   const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
 
-  // 1. Linked Advances (approved, in-summary, closed, or active)
-  const linkedAdvances = advances.filter(a =>
-    !['Draft', 'Rejected'].includes(a.status) &&
-    ((a as any).grantId === grantId ||
+  // 1. Linked Advances (approved, settled, or active disbursements)
+  const linkedAdvances = advances.filter(a => {
+    const s = String(a.status || '').trim();
+    if (['Draft', 'Rejected', 'Pending', 'Submitted', 'IN_SUMMARY'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    if (!['Approved', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    return ((a as any).grantId === grantId ||
       a.budgetHeadId === grantId ||
       a.partyId === grantId ||
-      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))))
-  );
+      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))));
+  });
 
   const totalAdvancesReceived = linkedAdvances.reduce(
     (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
@@ -323,7 +334,12 @@ export function calculateGrantAdvancePosition(
 
   // 2. Linked Expenses & Bills (Direct match to grant OR matched via advance adjustments)
   const linkedExpenses = expenses.filter(e => {
-    if (['Draft', 'Rejected'].includes(e.status)) return false;
+    const s = String(e.status || '').trim();
+    const bs = String(e.billStatus || '').trim();
+    if (['Draft', 'Rejected', 'Submitted', 'Pending', 'With Accountant', 'Unpassed Bill', 'under_review'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
+    const isApproved = ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase()) ||
+                       ['Passed Bill', 'Approved', 'Paid'].some(x => x.toLowerCase() === bs.toLowerCase());
+    if (!isApproved) return false;
     const matchesGrant = e.partyId === grantId || e.grantId === grantId || (e as any).budgetHeadId === grantId;
     const hasAdvanceAdjustment = (e.adjustments || []).some(adj => linkedAdvances.some(a => a.id === adj.advanceId));
     return matchesGrant || hasAdvanceAdjustment;

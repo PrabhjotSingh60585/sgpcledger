@@ -63,6 +63,11 @@ export interface FinancialTransaction {
   status: string;
   linkedEntityId?: string;
   rawEntity?: any;
+  /**
+   * Whether this transaction represents a budget encumbrance / commitment only
+   * (e.g. approved salary sanction) rather than a cash/bank payment disbursement.
+   */
+  isBudgetCommitmentOnly?: boolean;
 }
 
 export interface CategorySummary {
@@ -84,6 +89,7 @@ export function summarizeExpenditureSources(transactions: FinancialTransaction[]
   };
   for (const tx of transactions) {
     if (tx.type !== 'expenditure') continue;
+    if (tx.isBudgetCommitmentOnly) continue;
     switch (tx.source) {
       case 'expense':
         amounts[tx.rawEntity?.poId ? 'Purchases' : 'Direct Expense Ledger'] += tx.amount;
@@ -728,9 +734,20 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
 
   // =========================================================================
   // 5. EXPENDITURE: DIRECT EXPENSES & BILLS (Expense)
+  // Strict Governance: Submitted or pending expenses must NEVER touch accounts
+  // or expenditure totals. Only approved, passed, or paid bills qualify.
   // =========================================================================
   expenses.forEach(exp => {
-    if (['Draft', 'Rejected'].includes(exp.status)) return;
+    if (!exp) return;
+    if ((exp as any).isDeleted || (exp as any).deleted) return;
+    const expStatus = String(exp.status || '').trim();
+    const billStatus = String(exp.billStatus || '').trim();
+
+    // Strictly exclude draft, pending, submitted, or unpassed items
+    if (['Draft', 'Rejected', 'Submitted', 'Pending', 'With Accountant', 'Unpassed Bill', 'under_review'].some(s => s.toLowerCase() === expStatus.toLowerCase())) return;
+    const isApprovedOrPassed = ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(s => s.toLowerCase() === expStatus.toLowerCase()) ||
+                               ['Passed Bill', 'Approved', 'Paid'].some(s => s.toLowerCase() === billStatus.toLowerCase());
+    if (!isApprovedOrPassed) return;
     if (branchId && exp.branchId && exp.branchId !== branchId) return;
 
     const expDate = exp.date || new Date().toISOString().slice(0, 10);
@@ -769,16 +786,28 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       status: exp.status || 'Approved',
       linkedEntityId: exp.id,
       rawEntity: exp,
+      isBudgetCommitmentOnly: false,
     });
   });
 
   // =========================================================================
   // 6. EXPENDITURE: SALARIES (Salary)
+  // Core Institutional Mandate:
+  // 1. Submitted / Draft / Review / Pending / Rejected salaries are strictly excluded from accounts.
+  // 2. Approved salaries UTILIZE THE BUDGET (Staff Salaries SGPC-SCH-01), but are NOT the source
+  //    of truth for amount-based cash/bank accounts entries until disbursed.
+  // 3. Salary disbursement posts the journal voucher (Dr Salary Payable / Cr Bank) and creates
+  //    the financial payment entry in the expenditure ledger.
   // =========================================================================
+  const budgetUtilizationCommitments: FinancialTransaction[] = [];
+
   salaries.forEach(sal => {
     if (!sal) return;
     if ((sal as any).isDeleted || (sal as any).deleted || sal.status === 'deleted') return;
-    if (!['approved', 'submitted'].includes(sal.status)) return;
+    const salStatus = String(sal.status || '').toLowerCase().trim();
+
+    // Submitted, review, pending, or draft records have zero financial/accounts authority
+    if (!['approved', 'disbursed'].includes(salStatus)) return;
     if (branchId && sal.branchId && sal.branchId !== branchId) return;
 
     const year = sal.year || 2026;
@@ -800,9 +829,13 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
 
     const emp = sal.employeeId ? employeeMap.get(sal.employeeId) : undefined;
     const empTitle = emp ? `${emp.srNo ? `${emp.srNo}. ` : ''}${emp.name}${emp.designation ? ` (${emp.designation})` : ''}` : (sal.description || 'Staff Member');
-    const salaryDetails = `Staff Salary: ${empTitle} - ${monthName} (Gross: ₹${(Number(sal.grossSalary) || Number(sal.baseAmount) || 0).toLocaleString('en-IN')}, Net: ₹${amount.toLocaleString('en-IN')})`;
+    const isDisbursed = salStatus === 'disbursed' || Boolean((sal as any).isDisbursed);
 
-    expenditureTransactions.push({
+    const salaryDetails = isDisbursed
+      ? `Staff Salary Disbursement: ${empTitle} - ${monthName} (Gross: ₹${(Number(sal.grossSalary) || Number(sal.baseAmount) || 0).toLocaleString('en-IN')}, Net: ₹${amount.toLocaleString('en-IN')})`
+      : `Approved Salary Sanction [Budget Encumbrance]: ${empTitle} - ${monthName} (Gross: ₹${(Number(sal.grossSalary) || Number(sal.baseAmount) || 0).toLocaleString('en-IN')}, Net: ₹${amount.toLocaleString('en-IN')})`;
+
+    const tx: FinancialTransaction = {
       id: `exp-sal-${sal.id}`,
       type: 'expenditure',
       source: 'salary',
@@ -818,16 +851,26 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       particulars: salaryDetails,
       referenceNo: `SAL-${year}-${String(month).padStart(2, '0')}-${sal.id.slice(0, 6).toUpperCase()}`,
       branchId: sal.branchId || branchId || 'main',
-      paymentMode: 'Bank Transfer / Direct Disbursal',
+      paymentMode: isDisbursed ? 'Bank Transfer / Direct Disbursal' : 'Pending Bank Disbursement',
       status: sal.status,
       linkedEntityId: sal.id,
       rawEntity: sal,
-    });
+      isBudgetCommitmentOnly: !isDisbursed,
+    };
+
+    // Both approved and disbursed salaries UTILIZE THE BUDGET
+    budgetUtilizationCommitments.push(tx);
+
+    // ONLY disbursed salary creates an amount-based payment entry in the expenditure ledger!
+    if (isDisbursed) {
+      expenditureTransactions.push(tx);
+    }
   });
 
   // =========================================================================
   // 7. EXPENDITURE: ADVANCES (Advance - Unadjusted Component)
   // Advances disburse funds. When fully adjusted, expense accounts for it.
+  // Submitted, Draft, Pending, or IN_SUMMARY advances must NEVER count as expenditure.
   // =========================================================================
   advances.forEach(adv => {
     if (!adv) return;
@@ -836,8 +879,12 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // Exclude manual credit and opening balance records (these are opening balance sheet entries, never operational cash expenditures)
     if (adv.type === 'manual_credit' || (adv as any).isManualCredit) return;
     if (adv.budget === 'Opening Balance' || adv.description === 'Bank Opening Balance' || (adv.purpose && /opening balance/i.test(adv.purpose))) return;
+
+    // Strictly exclude Draft, Pending, Submitted, IN_SUMMARY advances
+    const advStatus = String(adv.status || '').trim();
+    if (['Draft', 'Pending', 'Submitted', 'IN_SUMMARY', 'Rejected', 'Cancelled', 'Deleted'].some(s => s.toLowerCase() === advStatus.toLowerCase())) return;
     // Only approved, disbursed, or settled advances represent actual disbursements
-    if (!['Approved', 'Disbursed', 'Settled'].includes(adv.status)) return;
+    if (!['Approved', 'Disbursed', 'Settled'].some(s => s.toLowerCase() === advStatus.toLowerCase())) return;
     if (branchId && adv.branchId && adv.branchId !== branchId) return;
 
     const advDate = adv.date || new Date().toISOString().slice(0, 10);
@@ -882,6 +929,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       status: adv.status,
       linkedEntityId: adv.id,
       rawEntity: adv,
+      isBudgetCommitmentOnly: false,
     });
   });
 
@@ -1079,9 +1127,17 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     (a, b) => b.date.localeCompare(a.date)
   );
 
+  // Budget utilization includes all verified expenditures PLUS approved salary commitments
+  // (which encumber/utilize the budget before bank disbursement).
+  const budgetUtilizationTransactions = [
+    ...reportableExpenditure,
+    ...budgetUtilizationCommitments.filter(tx => tx.isBudgetCommitmentOnly && !suppressedErpIds.has(tx.id)),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+
   return {
     incomeTransactions: reportableIncome,
     expenditureTransactions: reportableExpenditure,
+    budgetUtilizationTransactions,
     allTransactions,
   };
 }
@@ -1094,6 +1150,7 @@ export function aggregateCategories(transactions: FinancialTransaction[]): Categ
   let total = 0;
 
   transactions.forEach(t => {
+    if (t.isBudgetCommitmentOnly) return;
     const cat = t.category || 'General';
     const curr = map.get(cat) || { amount: 0, count: 0 };
     curr.amount += t.amount;
@@ -1144,7 +1201,7 @@ export function computeIncomeAndExpenditureStatement(
 ): PeriodSummary {
   const filtered = filterTransactionsByPeriod(allTransactions, fiscalYear, periodType);
   const incomeTx = filtered.filter(t => t.type === 'income');
-  const expenseTx = filtered.filter(t => t.type === 'expenditure');
+  const expenseTx = filtered.filter(t => t.type === 'expenditure' && !t.isBudgetCommitmentOnly);
 
   const totalIncome = incomeTx.reduce((sum, t) => sum + t.amount, 0);
   const totalExpenditure = expenseTx.reduce((sum, t) => sum + t.amount, 0);
@@ -1175,14 +1232,17 @@ export function computeIncomeAndExpenditureStatement(
 
 /**
  * Computes live Budget vs Actuals using the exact same underlying transactions.
+ * Approved salary commitments and realized expenditures utilize the budget.
  */
 export function computeBudgetVsActual(
   fiscalBudgets: FiscalBudget[],
   transactions: FinancialTransaction[],
-  fiscalYear: string = getFiscalYear()
+  fiscalYear: string = getFiscalYear(),
+  additionalBudgetCommitments: FinancialTransaction[] = []
 ): BudgetVsActualItem[] {
   const fyBudgets = (fiscalBudgets || []).filter(b => isFiscalYearMatch(b.fiscalYear, fiscalYear));
-  const fyTransactions = transactions.filter(t => isFiscalYearMatch(t.fiscalYear, fiscalYear));
+  const combinedTransactions = [...transactions, ...additionalBudgetCommitments];
+  const fyTransactions = combinedTransactions.filter(t => isFiscalYearMatch(t.fiscalYear, fiscalYear));
 
   return fyBudgets.map(b => {
     const normHeadName = normalize(b.budgetHeadName);

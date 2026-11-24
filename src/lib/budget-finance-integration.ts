@@ -139,7 +139,7 @@ export function fetchFinanceDataSnapshot(params: {
     return year === sourceStart && month >= 3 || year === sourceStart + 1 && month < 3;
   };
   const validSalaries = rawSalaries.filter(s => !params.branchId || !s.branchId || s.branchId === params.branchId)
-    .filter(s => String(s.status || '').toLowerCase() === 'approved' && isInSourceYear(`${s.year}-${String(s.month || 1).padStart(2, '0')}-01`));
+    .filter(s => ['approved', 'disbursed'].includes(String(s.status || '').toLowerCase()) && isInSourceYear(`${s.year}-${String(s.month || 1).padStart(2, '0')}-01`));
   const totalSalarySpent = validSalaries.reduce((sum, s) => sum + (Number(s.netSalary || s.amount || 0)), 0);
   const activeStaffCount = Array.isArray(params.employees)
     ? params.employees.filter(e => e.status === 'Active' && (!params.branchId || !e.branchId || e.branchId === params.branchId)).length
@@ -154,13 +154,16 @@ export function fetchFinanceDataSnapshot(params: {
 
   // 5. Advances & Settlements: SEPARATE ADVANCE POSITION
   // Invariant: Advances are NOT counted as expenses until properly settled or classified!
+  // Submitted, Draft, Pending, or IN_SUMMARY advances must never count as sanctioned/settled disbursements.
   const rawAdvances = Array.isArray(params.advances) ? params.advances : [];
   let totalSanctioned = 0;
   let totalSettled = 0;
   let pendingCount = 0;
 
   rawAdvances.forEach(adv => {
-    if (adv.status === 'Cancelled' || adv.status === 'Rejected') return;
+    const advStatus = String(adv.status || '').trim();
+    if (['Draft', 'Pending', 'Submitted', 'IN_SUMMARY', 'Rejected', 'Cancelled', 'Deleted'].some(st => st.toLowerCase() === advStatus.toLowerCase())) return;
+    if (!['Approved', 'Disbursed', 'Settled'].some(st => st.toLowerCase() === advStatus.toLowerCase())) return;
     const amount = Number(adv.amount || adv.sanctionedAmount || 0);
     const settled = Number(adv.settledAmount || (adv.status === 'Settled' ? amount : 0));
     totalSanctioned += amount;
@@ -170,9 +173,16 @@ export function fetchFinanceDataSnapshot(params: {
   const outstandingAdvance = Math.max(0, totalSanctioned - totalSettled);
 
   // 6. Purchase & Bills (Actual Procurement)
+  // Only approved/passed/paid bills qualify. Submitted or pending bills must NOT count as approved expenditure.
   const rawBills = Array.isArray(params.bills) ? params.bills : [];
   const validBills = rawBills.filter(b => !params.branchId || !b.branchId || b.branchId === params.branchId)
-    .filter(b => b.status !== 'Rejected' && b.status !== 'Cancelled' && isInSourceYear(b.date || b.createdAt));
+    .filter(b => {
+      const bStatus = String(b.status || '').trim();
+      const isApproved = ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(st => st.toLowerCase() === bStatus.toLowerCase());
+      if (!isApproved) return false;
+      if (['Draft', 'Rejected', 'Submitted', 'Pending', 'Under Review'].some(st => st.toLowerCase() === bStatus.toLowerCase())) return false;
+      return isInSourceYear(b.date || b.createdAt);
+    });
   const approvedBillsTotal = validBills.reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || 0)), 0);
 
   // 7. Actual Expenses & Head Expenditure Map

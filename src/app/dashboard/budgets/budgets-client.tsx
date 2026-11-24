@@ -239,7 +239,8 @@ export function BudgetsClient() {
   }, [currentUserProfile, currentUser]);
 
   // Integrated non-duplicated financial ledger for transaction actuals
-  const { allTransactions } = React.useMemo(() => {
+  // Approved salaries utilize the budget; actual disbursement posts the journal voucher.
+  const { allTransactions, budgetUtilizationTransactions } = React.useMemo(() => {
     return buildIntegratedFinancialLedger({
       studentReceipts,
       donations,
@@ -279,8 +280,8 @@ export function BudgetsClient() {
   }, [budgets, selectedBudgetId]);
 
   const activeBudget = React.useMemo(() => {
-    return calculateBudgetActualsFromLedger(activeBudgetRaw, allTransactions || []);
-  }, [activeBudgetRaw, allTransactions]);
+    return calculateBudgetActualsFromLedger(activeBudgetRaw, budgetUtilizationTransactions || allTransactions || []);
+  }, [activeBudgetRaw, budgetUtilizationTransactions, allTransactions]);
   const canManageBudgetLocks = currentUserRole === 'admin' &&
     currentUserProfile?.twoFactorEnabled === true &&
     twoFactorPassedForBudget &&

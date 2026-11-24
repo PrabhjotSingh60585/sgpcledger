@@ -239,7 +239,7 @@ interface DataContextType {
   lockAllEmployees: () => Promise<void>;
   unlockAllEmployees: () => Promise<void>;
   deleteSalary: (salaryId: string) => Promise<void>;
-  updateSalaryStatus: (salaryId: string, status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending', updates?: Partial<Salary>) => Promise<void>;
+  updateSalaryStatus: (salaryId: string, status: 'draft' | 'review' | 'submitted' | 'approved' | 'disbursed' | 'pending', updates?: Partial<Salary>) => Promise<void>;
   lockSalary: (salaryId: string, locked?: boolean) => Promise<void>;
   approveAllSalaries: () => Promise<void>;
   submitAllDraftsForApproval: () => Promise<void>;
@@ -2816,8 +2816,19 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await syncApprovedSalaryAccrual([id]);
       return;
     }
+    if (s === 'disbursed') {
+      const now = new Date().toISOString();
+      await updateDoc(doc(db, 'salaries', id), {
+        ...u,
+        status: 'disbursed',
+        isDisbursed: true,
+        disbursedAt: u?.disbursedAt || now,
+        disbursedBy: u?.disbursedBy || user?.uid || currentUserProfile?.uid || 'payroll_disbursement',
+      });
+      return;
+    }
     await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
-  }, [db, approveSalaryRecord, syncApprovedSalaryAccrual]);
+  }, [db, approveSalaryRecord, syncApprovedSalaryAccrual, user, currentUserProfile]);
   const lockSalary = React.useCallback(async (id: string, locked = true) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: locked }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => {
     if (!db || !salaries) return;

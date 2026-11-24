@@ -43,7 +43,7 @@ const inr = (amount: number) =>
   }).format(amount);
 
 export function SalaryDisbursementDesk() {
-  const { salaries, employees, currentUserProfile, currentBranchId, bankDetails } = useData();
+  const { salaries, employees, currentUserProfile, currentBranchId, bankDetails, updateSalaryStatus } = useData();
   const { toast } = useToast();
 
   const [activeEvidenceType, setActiveEvidenceType] = useState<'letter' | 'statement' | 'gmail'>('letter');
@@ -215,6 +215,18 @@ export function SalaryDisbursementDesk() {
       });
 
       if (res.success) {
+        // Mark settled salary records as disbursed
+        for (const item of matchedItems) {
+          try {
+            await updateSalaryStatus?.(item.salaryId, 'disbursed', {
+              isDisbursed: true,
+              disbursedAt: new Date().toISOString(),
+              disbursementVoucherId: batchRef,
+            });
+          } catch (e) {
+            console.warn(`[Salary Disbursement] Could not update status for salary ${item.salaryId}:`, e);
+          }
+        }
         toast({
           title: 'Verified Salary Settlement Posted 🟢',
           description: `Successfully posted ${inr(verifiedAmount)} to general ledger (Dr Salary Payable / Cr Bank). ${matchData.summary.pendingCount} staff remain pending.`,

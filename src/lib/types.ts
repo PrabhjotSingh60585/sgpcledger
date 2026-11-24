@@ -964,9 +964,13 @@ export type Salary = {
   otherDeductions: number;
   netSalary: number;
   netPayable?: number;
-  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending' | 'rejected' | 'returned_for_correction';
+  status: 'draft' | 'review' | 'submitted' | 'approved' | 'disbursed' | 'pending' | 'rejected' | 'returned_for_correction';
   auditRemarks?: string;
   isLocked?: boolean;
+  isDisbursed?: boolean;
+  disbursedAt?: string;
+  disbursedBy?: string;
+  disbursementVoucherId?: string;
   pendingReason?: string | null;
   createdBy: string;
   approvedBy?: string;

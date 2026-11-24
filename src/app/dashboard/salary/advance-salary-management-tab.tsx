@@ -59,11 +59,11 @@ export default function AdvanceSalaryManagementTab() {
   }, [advances, parties]);
 
   const pendingSalaryAdvances = React.useMemo(() => {
-    return salaryAdvances.filter(a => a.status === 'Draft' || a.status === 'IN_SUMMARY' || a.status === 'Pending');
+    return salaryAdvances.filter(a => ['draft', 'in_summary', 'pending', 'submitted'].includes(String(a.status || '').toLowerCase()));
   }, [salaryAdvances]);
 
   const approvedSalaryAdvances = React.useMemo(() => {
-    return salaryAdvances.filter(a => a.status === 'Approved');
+    return salaryAdvances.filter(a => ['approved', 'disbursed'].includes(String(a.status || '').toLowerCase()));
   }, [salaryAdvances]);
 
   const handleApprove = async (advance: Advance) => {
