@@ -89,7 +89,7 @@ function ApprovedSalaryReportContent() {
     const [deletingSalaryId, setDeletingSalaryId] = React.useState<string | null>(null);
 
     const canDeleteApprovedSalary = (salary: Salary) => {
-        if (!isBranch || salary.isLocked) return false;
+        if (!isBranch) return false;
         const branches = [
             currentUser?.uid, currentUser?.email, currentUserProfile?.branchId,
             currentUserProfile?.branchCode, currentUserProfile?.email,

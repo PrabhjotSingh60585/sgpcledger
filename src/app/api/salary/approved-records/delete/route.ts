@@ -66,9 +66,7 @@ export async function POST(request: Request) {
       if (String(salary.status || '').toLowerCase() !== 'approved') {
         return { status: 409, error: 'This action only deletes approved salary records.' };
       }
-      if (salary.isLocked) {
-        return { status: 409, error: 'Locked approved salary records cannot be deleted.' };
-      }
+      // Allow branch deletion of approved salary even if locked.
       const event = eventSnapshot.exists ? eventSnapshot.data() || {} : {};
       const isPosted = journalSnapshot.exists ||
         String(event.postingStatus || '').toLowerCase() === 'posted' ||

@@ -79,12 +79,16 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
     }, [updateAdvance, advance.id, advance.userId, toast]);
 
 
-    if (advance.isLocked && !isAdmin) {
-        return <Badge variant="secondary"><Lock className="mr-2 h-3 w-3" /> Locked</Badge>;
-    }
+    // Allow branch and authorized users to view/delete advance even if locked
+    const isLockedNonAdmin = advance.isLocked && !isAdmin;
 
     return (
         <div className='flex items-center justify-end gap-2'>
+            {advance.isLocked && (
+                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 text-[10px] font-bold px-1.5 py-0.5 flex items-center gap-1">
+                    <Lock className="h-3 w-3" /> Locked
+                </Badge>
+            )}
             <Button
                 size="sm"
                 variant="outline"
@@ -215,10 +219,10 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                     </AlertDialogContent>
                 </AlertDialog>
             )}
-            {isAdmin && (
+            {(isAdmin || canManageAdvances) && (
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="icon" className="h-8 w-8" disabled={advance.isLocked}>
+                        <Button variant="destructive" size="icon" className="h-8 w-8" title="Delete Advance">
                             <Trash2 className="h-4 w-4" />
                         </Button>
                     </AlertDialogTrigger>

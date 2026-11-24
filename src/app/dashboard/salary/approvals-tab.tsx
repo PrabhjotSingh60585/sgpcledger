@@ -298,10 +298,10 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  // An approved record may only be deleted by its owning branch, never by a
-  // central reviewer or a user seeing a record through createdBy fallback.
+  // An approved record may be deleted by its owning branch, even if locked,
+  // provided no accounting journal has been posted.
   const canDeleteApprovedSalary = (salary: Salary) => {
-    if (!isBranch || salary.isLocked) return false;
+    if (!isBranch) return false;
     const identifiers = [
       currentUser?.uid,
       currentUser?.email,
