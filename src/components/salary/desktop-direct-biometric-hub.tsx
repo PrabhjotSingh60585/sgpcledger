@@ -75,8 +75,8 @@ export function DesktopDirectBiometricHub({
   const { toast } = useToast();
   const { employees = [], saveBiometricData, updateEmployee } = useData();
 
-  // 4 Desktop-Eligible Tabs
-  const [activeSubTab, setActiveSubTab] = useState<'lan-tcp' | 'embedded-fk' | 'offline-mode' | 'offline-queue'>('lan-tcp');
+  // 2 Primary Supported Methods + Diagnostics (Default to Native SDK Push)
+  const [activeSubTab, setActiveSubTab] = useState<'lan-tcp' | 'embedded-fk' | 'offline-mode' | 'offline-queue'>('embedded-fk');
 
   // Direct LAN Socket State
   const [machineIp, setMachineIp] = useState<string>('192.168.018.198');
@@ -446,105 +446,89 @@ export function DesktopDirectBiometricHub({
           </div>
         </div>
 
-        {/* ─── 4 DESKTOP-ELIGIBLE TABS ───────────────────────── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('lan-tcp')}
-            className={`text-left p-3.5 rounded-2xl border transition-all ${
-              activeSubTab === 'lan-tcp'
-                ? 'bg-indigo-950/90 border-indigo-400 shadow-md ring-1 ring-indigo-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-2 rounded-xl bg-indigo-900/60 text-indigo-300">
-                <Network className="h-4 w-4" />
-              </span>
-              <Badge className="bg-indigo-900/80 text-indigo-200 border-indigo-500/40 text-[9px] font-bold uppercase">
-                Direct TCP
-              </Badge>
-            </div>
-            <div className="text-xs font-black uppercase text-white">Direct LAN TCP/IP Socket</div>
-            <div className="text-[11px] text-indigo-300 font-bold mt-0.5">Port 5005 / 4370</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-1">
-              Test & Pull punches directly
-            </div>
-          </button>
-
+        {/* ─── 2 PRIMARY SUPPORTED METHODS ───────────────────────── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pt-6 border-t border-slate-800">
           <button
             type="button"
             onClick={() => setActiveSubTab('embedded-fk')}
-            className={`text-left p-3.5 rounded-2xl border transition-all ${
+            className={`text-left p-4 rounded-2xl border transition-all ${
               activeSubTab === 'embedded-fk'
-                ? 'bg-emerald-950/90 border-emerald-400 shadow-md ring-1 ring-emerald-400'
+                ? 'bg-emerald-950/90 border-emerald-400 shadow-md ring-2 ring-emerald-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="p-2 rounded-xl bg-emerald-900/60 text-emerald-300">
-                <Radio className="h-4 w-4" />
+              <span className="p-2.5 rounded-xl bg-emerald-900/60 text-emerald-300">
+                <Radio className="h-5 w-5" />
               </span>
-              <Badge className="bg-emerald-900/80 text-emerald-200 border-emerald-500/40 text-[9px] font-bold uppercase">
-                Receiver
+              <Badge className="bg-emerald-900/80 text-emerald-200 border-emerald-500/40 text-[10px] font-bold uppercase tracking-wider">
+                Method 1 • Recommended Native SDK
               </Badge>
             </div>
-            <div className="text-xs font-black uppercase text-white">Embedded Local FK Server</div>
-            <div className="text-[11px] text-emerald-300 font-bold mt-0.5">Local Port 34567</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-1">
-              Machine push to /Default.aspx
+            <div className="text-sm font-black text-white">Direct RealTime Machine Wi-Fi / LAN Push (Native SDK Method)</div>
+            <div className="text-xs text-emerald-300 font-bold mt-1">Automatic Real-Time Sync via /index.php (Port 34567/8000)</div>
+            <div className="text-[11px] text-slate-400 mt-1">
+              Embedded Local FK Server • RealTime biometric machine pushes punches directly over local network
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSubTab('offline-mode')}
-            className={`text-left p-3.5 rounded-2xl border transition-all ${
+            className={`text-left p-4 rounded-2xl border transition-all ${
               activeSubTab === 'offline-mode'
-                ? 'bg-purple-950/90 border-purple-400 shadow-md ring-1 ring-purple-400'
+                ? 'bg-purple-950/90 border-purple-400 shadow-md ring-2 ring-purple-400'
                 : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="p-2 rounded-xl bg-purple-900/60 text-purple-300">
-                <HardDrive className="h-4 w-4" />
+              <span className="p-2.5 rounded-xl bg-purple-900/60 text-purple-300">
+                <HardDrive className="h-5 w-5" />
               </span>
-              <Badge className="bg-purple-900/80 text-purple-200 border-purple-500/40 text-[9px] font-bold uppercase">
-                Offline Mode
+              <Badge className="bg-purple-900/80 text-purple-200 border-purple-500/40 text-[10px] font-bold uppercase tracking-wider">
+                Method 2 • Offline Importer
               </Badge>
             </div>
-            <div className="text-xs font-black uppercase text-white">Offline Mode (USB / Files)</div>
-            <div className="text-[11px] text-purple-300 font-bold mt-0.5">DAT · TXT · Excel · PDF</div>
-            <div className="text-[10px] text-slate-400 font-mono mt-1">
-              Pen drive & offline files
+            <div className="text-sm font-black text-white">Offline File &amp; USB Pen Drive Import (Offline Mode)</div>
+            <div className="text-xs text-purple-300 font-bold mt-1">DAT · TXT · Excel · PDF Pen Drive Import</div>
+            <div className="text-[11px] text-slate-400 mt-1">
+              Zero-network manual backup • Direct file parsing with automated staff ID matching
             </div>
           </button>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('offline-queue')}
-            className={`text-left p-3.5 rounded-2xl border transition-all ${
-              activeSubTab === 'offline-queue'
-                ? 'bg-amber-950/90 border-amber-400 shadow-md ring-1 ring-amber-400'
-                : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="p-2 rounded-xl bg-amber-900/60 text-amber-300">
-                <Layers className="h-4 w-4" />
-              </span>
-              <Badge className="bg-amber-900/80 text-amber-200 border-amber-500/40 text-[9px] font-bold uppercase">
-                Queue & Sync
-              </Badge>
-            </div>
-            <div className="text-xs font-black uppercase text-white">Offline Queue & Cloud Sync</div>
-            <div className="text-[11px] text-amber-300 font-bold mt-0.5">
-              {queueStatus.pendingCount} Pending
-            </div>
-            <div className="text-[10px] text-slate-400 font-mono mt-1">
-              Auto cloud upload when online
-            </div>
-          </button>
+        {/* ─── OPTIONAL DIAGNOSTICS & QUEUE BAR ─────────────────── */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-800/60 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-slate-400">Diagnostic Utilities:</span>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('lan-tcp')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                activeSubTab === 'lan-tcp'
+                  ? 'bg-indigo-900/80 text-indigo-200 border border-indigo-500/60'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              Direct LAN TCP/IP Socket Probe
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('offline-queue')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                activeSubTab === 'offline-queue'
+                  ? 'bg-amber-900/80 text-amber-200 border border-amber-500/60'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              Offline Queue &amp; Cloud Sync ({queueStatus.pendingCount} queued)
+            </button>
+          </div>
+
+          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono">
+            <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            Receiver Active: 127.0.0.1:34567/index.php
+          </div>
         </div>
 
         {tcpMessage && (
@@ -656,21 +640,21 @@ export function DesktopDirectBiometricHub({
         </Card>
       )}
 
-      {/* ─── TAB 2: EMBEDDED LOCAL FK SERVER ─────────────────── */}
+      {/* ─── TAB 2: EMBEDDED LOCAL FK SERVER (NATIVE SDK PUSH) ─────── */}
       {activeSubTab === 'embedded-fk' && (
         <Card className="rounded-3xl border-emerald-100 shadow-sm overflow-hidden">
           <CardHeader className="bg-gradient-to-r from-emerald-50/70 to-white border-b border-emerald-100 pb-4">
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-base text-slate-900 font-black">
-                  Embedded Local FK Server Receiver
+                  Method 1: Direct RealTime Machine Wi-Fi / LAN Push (Native SDK Method)
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  RealTime biometric machines on the same local subnet push punches directly into SGPC Ledger Desktop.
+                  Embedded Local FK Server • RealTime biometric machine pushes live punches directly over local network to /index.php or /Default.aspx.
                 </CardDescription>
               </div>
               <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-xs font-bold">
-                Active on Port 34567
+                Active on Port 34567 / 8000
               </Badge>
             </div>
           </CardHeader>
@@ -742,7 +726,7 @@ export function DesktopDirectBiometricHub({
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-base text-slate-900 font-black">
-                  Offline Mode: USB Pen Drive &amp; File Importer
+                  Method 2: Offline File &amp; USB Pen Drive Import (Offline Mode)
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Import exported attendance records from USB flash drives, ZKTeco attlog.dat, RealTime text files, Excel sheets, or PDF reports.
