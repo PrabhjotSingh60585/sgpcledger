@@ -66,20 +66,29 @@ export default function DashboardPage() {
   // ── Canonical role resolution (single source of truth) ───────────────────
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-  // iadesgpc@gmail.com is the Internal Audit account which uses the admin role but must not be treated as Super Admin
-  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
+  const isActualSuperAdmin = portalId === 'developer' || (isSuperAdmin && portalId !== 'auditor');
 
   // Derived booleans kept for backward-compat with child components
   const isAdmin      = portalId === 'auditor';
   const isExecutive  = portalId === 'secretary_education' || portalId === 'assistant_director';
   const isPrincipal  = portalId === 'principal';
   const isBranch     = portalId === 'branch';
-  const isCentralOversight = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office' || String(currentUserRole || '').toLowerCase().includes('admin') || cleanEmail === 'iadesgpc@gmail.com';
+  const isCentralOversight = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || portalId === 'developer' || portalId === 'head_office';
   const canAccessApprovals = isCentralOversight || isPrincipal || isBranch;
   const canScopeBranch = isCentralOversight;
-  const roleType = (isActualSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
+  const roleType = (isActualSuperAdmin ? 'superadmin' : isPrincipal ? 'principal' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
   const [activeTab, setActiveTab] = React.useState('overview');
   const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
+
+  // Canonical Auditor routing: /dashboard/auditor is the dedicated Auditor Command Centre
+  React.useEffect(() => {
+    if (portalId === 'auditor') {
+      const requestedTab = searchParams.get('tab');
+      if (!requestedTab || requestedTab === 'overview') {
+        router.replace('/dashboard/auditor');
+      }
+    }
+  }, [portalId, searchParams, router]);
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');

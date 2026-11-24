@@ -68,7 +68,7 @@ export function AdminMultiBranchApprovalsHub() {
   const db = useFirestore();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'pending' | 'matrix' | 'cross_branch' | 'history' | 'source_records'>('pending');
+  const [activeTab, setActiveTab] = React.useState<string>('my_queue');
   const [selectedModule, setSelectedModule] = React.useState<ModuleFilter>('All');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState<string>('all');
@@ -113,21 +113,71 @@ export function AdminMultiBranchApprovalsHub() {
 
   // Filter pending and all requests
   const allRequests = approvalRequests || [];
-  const pendingRequests = React.useMemo(() => {
-    return allRequests.filter(r => r.status === 'Pending');
+
+  // Canonical Status Categorization
+  const myQueueRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const status = String(r.status || '').toLowerCase();
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
+      return status === 'pending_auditor' || stage === 'Pending_Admin' ||
+        (status === 'pending' && !stage.startsWith('Pending_Principal') && !stage.startsWith('Pending_Secretary'));
+    });
   }, [allRequests]);
 
+  const pendingInstitutionRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const status = String(r.status || '').toLowerCase();
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
+      return status === 'pending_branch_review' || status === 'pending_principal' || stage === 'Pending_Principal' || status === 'submitted';
+    });
+  }, [allRequests]);
+
+  const pendingSecretaryRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const status = String(r.status || '').toLowerCase();
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
+      return status === 'pending_secretary' || stage === 'Pending_Secretary_Education';
+    });
+  }, [allRequests]);
+
+  const approvedUnpaidRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const status = String(r.status || '').toLowerCase();
+      const disb = String((r as any).disbursementStatus || '').toLowerCase();
+      return (status === 'approved' || status === 'branch_approved') &&
+        (!disb || disb === 'unpaid' || disb === 'pending');
+    });
+  }, [allRequests]);
+
+  const disbursementRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const disb = String((r as any).disbursementStatus || '').toLowerCase();
+      return disb === 'partially_disbursed' || disb === 'disbursement_verified' || disb === 'verified';
+    });
+  }, [allRequests]);
+
+  const accountingRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const acct = String((r as any).accountingStatus || '').toLowerCase();
+      return acct === 'posted' || acct === 'reconciled' || acct === 'accounting_pending' || !!(r as any).postedToTally;
+    });
+  }, [allRequests]);
+
+  const returnedRejectedRequests = React.useMemo(() => {
+    return allRequests.filter(r => {
+      const status = String(r.status || '').toLowerCase();
+      return status === 'rejected' || status === 'returned_for_correction' || status === 'sent back';
+    });
+  }, [allRequests]);
+
+  const pendingRequests = myQueueRequests;
   const approvedRequests = React.useMemo(() => {
-    return allRequests.filter(r => r.status === 'Approved');
+    return allRequests.filter(r => String(r.status || '').toLowerCase() === 'approved');
   }, [allRequests]);
 
-  const rejectedRequests = React.useMemo(() => {
-    return allRequests.filter(r => r.status === 'Rejected');
-  }, [allRequests]);
-
-  // Filtered pending requests according to user filters
-  const filteredPending = React.useMemo(() => {
-    return pendingRequests.filter(req => {
+  // Generic filter for request lists
+  const filterRequestList = React.useCallback((items: ApprovalRequest[]) => {
+    return items.filter(req => {
       const matchMod = selectedModule === 'All' || req.module === selectedModule;
       const selectedBranch = branchAccounts.find((branch: any) => branch.uid === branchFilter);
       const selectedBranchKeys = [branchFilter, selectedBranch?.branchId, selectedBranch?.branchCode].filter(Boolean);
@@ -142,7 +192,16 @@ export function AdminMultiBranchApprovalsHub() {
 
       return matchMod && matchBranch && matchSearch;
     });
-  }, [pendingRequests, selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts]);
+  }, [selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts]);
+
+  const filteredMyQueue = React.useMemo(() => filterRequestList(myQueueRequests), [filterRequestList, myQueueRequests]);
+  const filteredPendingInstitutions = React.useMemo(() => filterRequestList(pendingInstitutionRequests), [filterRequestList, pendingInstitutionRequests]);
+  const filteredPendingSecretary = React.useMemo(() => filterRequestList(pendingSecretaryRequests), [filterRequestList, pendingSecretaryRequests]);
+  const filteredApprovedUnpaid = React.useMemo(() => filterRequestList(approvedUnpaidRequests), [filterRequestList, approvedUnpaidRequests]);
+  const filteredDisbursement = React.useMemo(() => filterRequestList(disbursementRequests), [filterRequestList, disbursementRequests]);
+  const filteredAccounting = React.useMemo(() => filterRequestList(accountingRequests), [filterRequestList, accountingRequests]);
+  const filteredReturnedRejected = React.useMemo(() => filterRequestList(returnedRejectedRequests), [filterRequestList, returnedRejectedRequests]);
+  const filteredPending = filteredMyQueue;
 
   // Aggregate stats across all branches
   const totalPendingAmount = React.useMemo(() => {
@@ -312,21 +371,46 @@ export function AdminMultiBranchApprovalsHub() {
       {/* Main Command Workspace */}
       <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-2 rounded-2xl border shadow-sm">
-          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap">
-            <TabsTrigger value="pending" className="gap-2 text-xs font-bold rounded-lg py-2">
+          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl h-auto flex flex-wrap gap-1">
+            <TabsTrigger value="my_queue" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Clock className="h-3.5 w-3.5 text-amber-500" />
-              Pending Queue ({filteredPending.length})
+              My Approval Queue ({filteredMyQueue.length})
+            </TabsTrigger>
+            <TabsTrigger value="pending_institutions" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <Building2 className="h-3.5 w-3.5 text-blue-500" />
+              Pending at Institutions ({filteredPendingInstitutions.length})
+            </TabsTrigger>
+            <TabsTrigger value="pending_secretary" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <ShieldCheck className="h-3.5 w-3.5 text-purple-500" />
+              Pending at Secretary ({filteredPendingSecretary.length})
+            </TabsTrigger>
+            <TabsTrigger value="approved_unpaid" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <Wallet className="h-3.5 w-3.5 text-emerald-500" />
+              Approved – Unpaid ({filteredApprovedUnpaid.length})
+            </TabsTrigger>
+            <TabsTrigger value="disbursement" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-teal-500" />
+              Disbursement Verification ({filteredDisbursement.length})
+            </TabsTrigger>
+            <TabsTrigger value="accounting" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <Layers className="h-3.5 w-3.5 text-indigo-500" />
+              Accounting & Reconciliation ({filteredAccounting.length})
+            </TabsTrigger>
+            <TabsTrigger value="returned_rejected" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <XCircle className="h-3.5 w-3.5 text-rose-500" />
+              Returned & Rejected ({filteredReturnedRejected.length})
+            </TabsTrigger>
+            <TabsTrigger value="history" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
+              Complete Audit History ({approvedRequests.length})
+            </TabsTrigger>
+            <TabsTrigger value="source_records" className="gap-2 text-xs font-bold rounded-lg py-2">
+              <FileText className="h-3.5 w-3.5" />
+              Salary & Advance Source Records
             </TabsTrigger>
             <TabsTrigger value="cross_branch" className="gap-2 text-xs font-bold rounded-lg py-2">
               <Building2 className="h-3.5 w-3.5 text-indigo-500" />
               All Branches Overview
-            </TabsTrigger>
-            <TabsTrigger value="source_records" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <FileText className="h-3.5 w-3.5" /> Salary & Advance Source Records
-            </TabsTrigger>
-            <TabsTrigger value="history" className="gap-2 text-xs font-bold rounded-lg py-2">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              Audit Log ({approvedRequests.length})
             </TabsTrigger>
           </TabsList>
 
@@ -387,192 +471,173 @@ export function AdminMultiBranchApprovalsHub() {
           </Card>
         </TabsContent>
 
-        {/* TAB 1: PENDING SANCTION QUEUE */}
-        <TabsContent value="pending" className="space-y-4">
-          {/* Module Filter Chips & Search Bar */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border shadow-sm">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave'] as ModuleFilter[]).map((mod) => {
-                const count = mod === 'All' ? pendingRequests.length : moduleBreakdown[mod] || 0;
-                const isSelected = selectedModule === mod;
-                return (
-                  <Button
-                    key={mod}
-                    size="sm"
-                    variant={isSelected ? 'default' : 'outline'}
-                    onClick={() => setSelectedModule(mod)}
-                    className={cn(
-                      'rounded-xl text-xs font-bold h-8 transition-all',
-                      isSelected ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
-                    )}
-                  >
-                    {mod} {count > 0 && <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white/20">{count}</span>}
-                  </Button>
-                );
-              })}
-            </div>
+        {/* Helper filter toolbar for all workflow tabs */}
+        {(() => {
+          const filterToolbar = (
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border shadow-sm">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave'] as ModuleFilter[]).map((mod) => {
+                  const count = mod === 'All' ? allRequests.length : (allRequests.filter(r => r.module === mod).length);
+                  const isSelected = selectedModule === mod;
+                  return (
+                    <Button
+                      key={mod}
+                      size="sm"
+                      variant={isSelected ? 'default' : 'outline'}
+                      onClick={() => setSelectedModule(mod)}
+                      className={cn(
+                        'rounded-xl text-xs font-bold h-8 transition-all',
+                        isSelected ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm' : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                      )}
+                    >
+                      {mod} {count > 0 && <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white/20">{count}</span>}
+                    </Button>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center gap-2">
-              {/* Branch Selector Dropdown */}
-              <Select value={branchFilter} onValueChange={setBranchFilter}>
-                <SelectTrigger className="w-[180px] h-9 text-xs rounded-xl font-bold bg-slate-50 dark:bg-slate-800 border">
-                  <SelectValue placeholder="All Branches" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl shadow-xl">
-                  <SelectItem value="all" className="font-bold">All Branches ({distinctBranchesWithPending})</SelectItem>
-                  {branchAccounts.map((b: any) => (
-                    <SelectItem key={b.uid} value={b.uid}>
-                      {b.displayName || b.name || b.email}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <Select value={branchFilter} onValueChange={setBranchFilter}>
+                  <SelectTrigger className="w-[180px] h-9 text-xs rounded-xl font-bold bg-slate-50 dark:bg-slate-800 border">
+                    <SelectValue placeholder="All Branches" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-xl">
+                    <SelectItem value="all" className="font-bold">All Branches</SelectItem>
+                    {branchAccounts.map((b: any) => (
+                      <SelectItem key={b.uid} value={b.uid}>
+                        {b.displayName || b.name || b.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-              {/* Search input */}
-              <div className="relative w-full sm:w-56">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search reference, title..."
-                  className="pl-8 text-xs h-9 rounded-xl font-medium bg-slate-50 dark:bg-slate-800 border"
-                />
+                <div className="relative w-full sm:w-56">
+                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search reference, title..."
+                    className="pl-8 text-xs h-9 rounded-xl font-medium bg-slate-50 dark:bg-slate-800 border"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          );
 
-          {/* Pending Items List */}
-          {filteredPending.length === 0 ? (
-            <Card className="rounded-3xl border-dashed border-2 p-12 text-center bg-slate-50/50 dark:bg-slate-900/50">
-              <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto mb-3 opacity-60" />
-              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                Approvals Inbox Cleared
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                No items are currently awaiting sanction under the active filters. When branches submit purchase orders, salary batches, or advances, they will appear here.
-              </p>
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {filteredPending.map((req) => {
-                const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
-                const totalSteps = def?.steps.length || 3;
-                const currentStep = req.currentStepIndex + 1;
-                const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
-                const modStyle = moduleColors[req.module] || moduleColors.Advance;
-                const ModIcon = modStyle.icon;
-                const branchLabel = getBranchLabel(req.branchId);
+          const renderItemsList = (items: ApprovalRequest[], emptyMsg: string, canSanction: boolean) => (
+            <div className="space-y-4">
+              {filterToolbar}
+              {items.length === 0 ? (
+                <Card className="rounded-3xl border-dashed border-2 p-12 text-center bg-slate-50/50 dark:bg-slate-900/50">
+                  <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto mb-3 opacity-60" />
+                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Queue Cleared</h3>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{emptyMsg}</p>
+                </Card>
+              ) : (
+                <div className="space-y-3">
+                  {items.map((req) => {
+                    const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+                    const totalSteps = def?.steps.length || 3;
+                    const currentStep = (req.currentStepIndex || 0) + 1;
+                    const currentRole = def?.steps[req.currentStepIndex || 0]?.role || req.status || 'Reviewing Authority';
+                    const modStyle = moduleColors[req.module] || moduleColors.Advance;
+                    const ModIcon = modStyle.icon;
+                    const branchLabel = getBranchLabel(req.branchId);
 
-                return (
-                  <Card
-                    key={req.id}
-                    className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all overflow-hidden bg-white dark:bg-slate-900"
-                  >
-                    <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                      {/* Left: Metadata & Descriptions */}
-                      <div className="space-y-2 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge
-                            className={cn(
-                              'text-[10px] font-black uppercase px-2 py-0.5 rounded-lg border gap-1',
-                              modStyle.bg,
-                              modStyle.text,
-                              modStyle.border
-                            )}
-                          >
-                            <ModIcon className="h-3 w-3" />
-                            {req.module}
-                          </Badge>
-
-                          <Badge variant="outline" className="text-[10px] font-bold rounded-lg border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 gap-1">
-                            <Building2 className="h-3 w-3 text-indigo-500" />
-                            {branchLabel}
-                          </Badge>
-
-                          <span className="font-mono text-[10px] text-muted-foreground font-semibold">
-                            Ref: {req.referenceId}
-                          </span>
-
-                          <span className="text-[10px] text-muted-foreground">
-                            • {format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')}
-                          </span>
-                        </div>
-
-                        <div>
-                          <h4 className="text-base font-black text-slate-900 dark:text-slate-50 tracking-tight leading-snug">
-                            {req.referenceTitle}
-                          </h4>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            Initiated by: <span className="font-semibold text-slate-700 dark:text-slate-300">{req.requestedByName}</span>
-                          </p>
-                        </div>
-
-                        {/* Visual Step Progress */}
-                        <div className="flex items-center gap-2 pt-1 max-w-md">
-                          <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">
-                            Tier {currentStep}/{totalSteps}:
-                          </span>
-                          <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
-                            <div
-                              className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all rounded-full"
-                              style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-                            />
+                    return (
+                      <Card
+                        key={req.id}
+                        className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all overflow-hidden bg-white dark:bg-slate-900"
+                      >
+                        <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-2 flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Badge className={cn('text-[10px] font-black uppercase px-2 py-0.5 rounded-lg border gap-1', modStyle.bg, modStyle.text, modStyle.border)}>
+                                <ModIcon className="h-3 w-3" />
+                                {req.module}
+                              </Badge>
+                              <Badge variant="outline" className="text-[10px] font-bold rounded-lg border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 gap-1">
+                                <Building2 className="h-3 w-3 text-indigo-500" />
+                                {branchLabel}
+                              </Badge>
+                              <span className="font-mono text-[10px] text-muted-foreground font-semibold">Ref: {req.referenceId}</span>
+                              <span className="text-[10px] text-muted-foreground">• {format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')}</span>
+                              <Badge variant="secondary" className="text-[10px] font-bold">{req.status}</Badge>
+                            </div>
+                            <div>
+                              <h4 className="text-base font-black text-slate-900 dark:text-slate-50 tracking-tight leading-snug">{req.referenceTitle}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                Initiated by: <span className="font-semibold text-slate-700 dark:text-slate-300">{req.requestedByName}</span>
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 pt-1 max-w-md">
+                              <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Stage:</span>
+                              <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0 truncate max-w-[200px]">{currentRole}</span>
+                            </div>
                           </div>
-                          <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0 truncate max-w-[140px]">
-                            {currentRole}
-                          </span>
+
+                          <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
+                            <div className="text-left lg:text-right">
+                              <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">Sanction Amount</span>
+                              <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 font-mono">₹{Number(req.amount || 0).toLocaleString('en-IN')}</span>
+                            </div>
+
+                            {canSanction ? (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Button size="sm" variant="outline" onClick={() => openActionDialog(req, 'Rejected')} className="h-8 px-2.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl border-rose-200">
+                                  <XCircle className="h-3.5 w-3.5 mr-1" />Reject
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => openActionDialog(req, 'Sent Back')} className="h-8 px-2.5 text-xs font-bold text-amber-700 hover:text-amber-800 hover:bg-amber-50 rounded-xl border-amber-200">
+                                  <RotateCcw className="h-3.5 w-3.5 mr-1" />Send Back
+                                </Button>
+                                <Button size="sm" onClick={() => openActionDialog(req, 'Approved')} className="h-8 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">
+                                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" />Approve Sanction
+                                </Button>
+                              </div>
+                            ) : (
+                              <Badge variant="outline" className="text-xs font-bold px-3 py-1 bg-slate-50 border-slate-200">
+                                Stage Monitored
+                              </Badge>
+                            )}
+                          </div>
                         </div>
-                      </div>
-
-                      {/* Right: Amount & Action Buttons */}
-                      <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
-                        <div className="text-left lg:text-right">
-                          <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider block">
-                            Sanction Amount
-                          </span>
-                          <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 font-mono">
-                            ₹{Number(req.amount || 0).toLocaleString('en-IN')}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openActionDialog(req, 'Rejected')}
-                            className="h-8 px-2.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl border-rose-200 dark:border-rose-900"
-                          >
-                            <XCircle className="h-3.5 w-3.5 mr-1" />
-                            Reject
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openActionDialog(req, 'Sent Back')}
-                            className="h-8 px-2.5 text-xs font-bold text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-xl border-amber-200 dark:border-amber-900"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                            Send Back
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            onClick={() => openActionDialog(req, 'Approved')}
-                            className="h-8 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                            {currentStep === totalSteps ? 'Final Sanction' : 'Approve Tier'}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </TabsContent>
+          );
+
+          return (
+            <>
+              <TabsContent value="my_queue" className="space-y-4">
+                {renderItemsList(filteredMyQueue, 'No items are currently awaiting your sanction.', true)}
+              </TabsContent>
+              <TabsContent value="pending" className="space-y-4">
+                {renderItemsList(filteredMyQueue, 'No items are currently awaiting your sanction.', true)}
+              </TabsContent>
+              <TabsContent value="pending_institutions" className="space-y-4">
+                {renderItemsList(filteredPendingInstitutions, 'No items currently pending at branch or principal review.', false)}
+              </TabsContent>
+              <TabsContent value="pending_secretary" className="space-y-4">
+                {renderItemsList(filteredPendingSecretary, 'No high-value items (>= ₹5,000) currently pending at Secretary Education.', false)}
+              </TabsContent>
+              <TabsContent value="approved_unpaid" className="space-y-4">
+                {renderItemsList(filteredApprovedUnpaid, 'No approved items currently awaiting disbursement.', false)}
+              </TabsContent>
+              <TabsContent value="disbursement" className="space-y-4">
+                {renderItemsList(filteredDisbursement, 'No items currently in disbursement verification.', false)}
+              </TabsContent>
+              <TabsContent value="accounting" className="space-y-4">
+                {renderItemsList(filteredAccounting, 'No items currently pending accounting reconciliation or posting.', false)}
+              </TabsContent>
+              <TabsContent value="returned_rejected" className="space-y-4">
+                {renderItemsList(filteredReturnedRejected, 'No returned or rejected submissions.', false)}
+              </TabsContent>
+            </>
+          );
+        })()}
 
         {/* TAB 2: CROSS-BRANCH INVENTORY & EXPENDITURE CONSOLIDATION */}
         <TabsContent value="cross_branch" className="space-y-4">

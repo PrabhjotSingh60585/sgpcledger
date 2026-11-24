@@ -12,35 +12,12 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isSignedIn() &&
-        !(request.auth.token.email != null &&
-          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com') && (
-        request.auth.uid in [
-          '8zH7VYp5CzOTFTowKJiwcPf9f023',
-          'qfNmMOdLBFcvGv5whZusePkRSpF2',
-          'c5krDomKW1eoQac5ErLAoz0WJzn1',
-          'prabhjotsinghmusic-superadmin'
-        ] ||
-        (request.auth.token.email != null && (
-          request.auth.token.email.lower() in [
-            'prabhjotsinghmusic@gmail.com',
-            'prabhjotsinghmsuic@gmail.com',
-            'prabhjotsinghmusis@gmail.com',
-            'prabhjotsinghmusic2@gmail.com'
-          ]
-        )) ||
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          (
-            currentProfile().data.get('role', '') == 'superadmin' ||
-            currentProfile().data.get('role', '') == 'super-admin'
-          )
-        )
-      ) && (
-        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) || (
-          currentProfile().data.get('status', 'active') != 'deleted' &&
-          currentProfile().data.get('status', 'active') != 'suspended'
-        )
-      );
+          currentProfile().data.get('role', '') in ['superadmin', 'super-admin', 'developer']
+        ) &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function currentProfile() {
@@ -58,42 +35,48 @@ service cloud.firestore {
     function isSecretaryEducation() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') in ['executive', 'secretary_education', 'assistant_director'] &&
+        currentProfile().data.get('role', '') in ['executive', 'secretary_education'] &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
+    function isAssistantDirector() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('role', '') == 'assistant_director' &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
+    function isPrincipal() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('role', '') == 'principal' &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isAdmin() {
-      // Operational Admin is distinct from Super Admin and must have an active Admin profile.
+      // Operational Auditor / Admin
       return isSignedIn() &&
-        !(request.auth.token.email != null &&
-          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com') &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
-          currentProfile().data.get('role', '') == 'admin' ||
-          (request.auth.token.email != null &&
-            request.auth.token.email.lower() == 'iadesgpc@gmail.com'
-          )
+          currentProfile().data.get('role', '') in ['admin', 'auditor']
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isExecutive() {
-      return isActiveUser() &&
-        currentProfile().data.get('role', '') in ['executive', 'assistant_director'];
+      return isSecretaryEducation() || isAssistantDirector();
     }
 
     function isBranch() {
-      // Branch authority must come from a real Branch profile; Super Admin does not inherit it.
+      // Branch authority comes from an active Branch profile; Super Admin does not inherit it.
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
-          currentProfile().data.get('role', '') == 'branch' ||
-          currentProfile().data.get('role', '') == 'branch_manager' ||
-          (request.auth.token.email != null &&
-            (request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-             request.auth.token.email.lower() == 'babaajapalsingh@gamil.com'))
+          currentProfile().data.get('role', '') in ['branch', 'branch_manager', 'branch_head', 'branch_admin']
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';

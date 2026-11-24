@@ -14,7 +14,23 @@ export interface WorkflowSubmissionPayload {
   title: string;
   amount?: number;
   data: Record<string, any>;
-  status: 'pending_branch_review' | 'branch_approved' | 'returned_for_correction' | 'rejected' | 'escalated_to_ho';
+  status:
+    | 'pending_branch_review'
+    | 'pending_principal'
+    | 'pending_auditor'
+    | 'pending_secretary'
+    | 'approved'
+    | 'branch_approved'
+    | 'awaiting_disbursement'
+    | 'partially_disbursed'
+    | 'disbursement_verified'
+    | 'accounting_pending'
+    | 'posted'
+    | 'reconciled'
+    | 'returned_for_correction'
+    | 'rejected'
+    | 'escalated_to_ho'
+    | string;
   createdAt: string;
   updatedAt: string;
   history: WorkflowSubmissionHistoryItem[];

@@ -48,6 +48,7 @@ import {
   isBranchDirectlyUnlocked,
   BranchUnlockKeyRecord,
 } from '@/lib/branch-unlock-key';
+import { resolvePortalId } from '@/lib/portal-registry';
 
 /**
  * Read-first institutional audit landing page & Accounting Inspector.
@@ -72,12 +73,53 @@ export function AuditorControlCentrePage() {
     isProfileLoading,
   } = useData();
 
-  const isAdmin = String(currentUserRole || currentUserProfile?.role || '').toLowerCase() === 'admin';
+  const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
+  const isAdmin = portalId === 'auditor' || portalId === 'developer' || String(currentUserRole || '').toLowerCase().includes('admin');
   const [showAll, setShowAll] = React.useState(false);
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState<string>('ALL');
   const [inaccuracySearch, setInaccuracySearch] = React.useState<string>('');
   const [postingExceptions, setPostingExceptions] = React.useState<any[]>([]);
   const [serverJournals, setServerJournals] = React.useState<any[]>([]);
+
+  // Institutional Data Health & Workflow Reconciliation Engine
+  const branchHealthMetrics = React.useMemo(() => {
+    return (branches || []).map((b: any) => {
+      const bId = b.id || b.branchId || b.branchCode;
+      const bName = b.branchName || b.name || b.schoolName || bId;
+      const bSalaries = salaries.filter((s: any) => s.branchId === bId || s.branchCode === bId);
+      const bAdvances = advances.filter((a: any) => a.branchId === bId || a.branchCode === bId);
+      const bRequests = approvalRequests.filter((r: any) => r.branchId === bId);
+
+      const totalSourceRecords = bSalaries.length + bAdvances.length;
+      let missingWorkflows = 0;
+      let matchedWorkflows = 0;
+      [...bSalaries, ...bAdvances].forEach((rec: any) => {
+        const found = bRequests.some((r: any) =>
+          r.referenceId === rec.id || r.referenceId === rec.batchId ||
+          r.sourceId === rec.id || r.relatedId === rec.id
+        );
+        if (found) matchedWorkflows++;
+        else missingWorkflows++;
+      });
+
+      const syncPct = totalSourceRecords === 0 ? 100 : Math.round((matchedWorkflows / totalSourceRecords) * 100);
+      const status: 'Healthy' | 'Attention' | 'Critical' =
+        missingWorkflows === 0 ? 'Healthy' : missingWorkflows > 5 ? 'Critical' : 'Attention';
+
+      return {
+        branchId: bId,
+        branchName: bName,
+        totalSourceRecords,
+        salaryCount: bSalaries.length,
+        advanceCount: bAdvances.length,
+        approvalRequestsCount: bRequests.length,
+        matchedWorkflows,
+        missingWorkflows,
+        syncPct,
+        status,
+      };
+    });
+  }, [branches, salaries, advances, approvalRequests]);
 
   // Dispatch Notice to Branch State
   const [noticeTarget, setNoticeTarget] = React.useState<any | null>(null);
@@ -933,6 +975,94 @@ export function AuditorControlCentrePage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ─── INSTITUTIONAL DATA HEALTH & WORKFLOW RECONCILIATION MONITOR ─── */}
+      <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <CardHeader className="p-6 bg-slate-50/80 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-indigo-600" />
+                <CardTitle className="text-lg font-black text-slate-900">
+                  Institutional Data Health & Workflow Reconciliation
+                </CardTitle>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Cross-references branch source records against central approval index to prevent orphaned financial entries.
+              </p>
+            </div>
+            <Badge variant="outline" className="w-fit text-xs font-bold border-indigo-200 text-indigo-700 bg-indigo-50">
+              {branchHealthMetrics.filter(b => b.status === 'Healthy').length} of {branchHealthMetrics.length || branches.length} Institutions Healthy
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-6">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 font-bold uppercase tracking-wider text-[10px] text-slate-500 border-b">
+                <tr>
+                  <th className="p-3">Institution / Branch</th>
+                  <th className="p-3">Source Payroll Records</th>
+                  <th className="p-3">Source Advance Records</th>
+                  <th className="p-3">Central Approval Index</th>
+                  <th className="p-3">Sync Fidelity</th>
+                  <th className="p-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {branchHealthMetrics.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                      No branch institutional records currently registered.
+                    </td>
+                  </tr>
+                ) : (
+                  branchHealthMetrics.map((bh) => (
+                    <tr key={bh.branchId} className="hover:bg-slate-50/50">
+                      <td className="p-3">
+                        <div className="font-bold text-slate-900">{bh.branchName}</div>
+                        <div className="font-mono text-[10px] text-slate-400">{bh.branchId}</div>
+                      </td>
+                      <td className="p-3 font-semibold text-slate-700">{bh.salaryCount}</td>
+                      <td className="p-3 font-semibold text-slate-700">{bh.advanceCount}</td>
+                      <td className="p-3 font-semibold text-slate-700">{bh.approvalRequestsCount}</td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 w-20 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={cn(
+                                'h-full transition-all',
+                                bh.syncPct >= 90 ? 'bg-emerald-500' : bh.syncPct >= 50 ? 'bg-amber-500' : 'bg-rose-500'
+                              )}
+                              style={{ width: `${bh.syncPct}%` }}
+                            />
+                          </div>
+                          <span className="font-bold text-slate-800 tabular-nums">{bh.syncPct}%</span>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] font-black uppercase px-2 py-0.5 rounded-lg border',
+                            bh.status === 'Healthy'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : bh.status === 'Attention'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          )}
+                        >
+                          {bh.status === 'Healthy' ? 'Synced (Healthy)' : bh.status === 'Attention' ? `${bh.missingWorkflows} Unindexed` : 'Action Required'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </CardContent>
       </Card>

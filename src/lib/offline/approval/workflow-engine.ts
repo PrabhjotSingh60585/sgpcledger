@@ -46,7 +46,7 @@ export class ApprovalWorkflowEngine {
    * Evaluates the required approval stages based on the ₹5,000 threshold
    */
   public static getRequiredStages(amount: number): ApprovalStage[] {
-    if (amount > this.SECRETARY_APPROVAL_THRESHOLD) {
+    if (amount >= this.SECRETARY_APPROVAL_THRESHOLD) {
       return ['Pending_Principal', 'Pending_Admin', 'Pending_Secretary_Education', 'Approved'];
     }
     return ['Pending_Principal', 'Pending_Admin', 'Approved'];
@@ -56,7 +56,7 @@ export class ApprovalWorkflowEngine {
    * Determines the next approval stage for a valid approval action
    */
   public static getNextApprovalStage(currentStage: ApprovalStage, amount: number): ApprovalStage {
-    const exceedsThreshold = amount > this.SECRETARY_APPROVAL_THRESHOLD;
+    const exceedsThreshold = amount >= this.SECRETARY_APPROVAL_THRESHOLD;
 
     switch (currentStage) {
       case 'Draft':
@@ -97,10 +97,10 @@ export class ApprovalWorkflowEngine {
         return normRole === 'admin' || normRole === 'auditor';
 
       case 'Pending_Secretary_Education':
+        // Secretary Education (or executive equivalent); Assistant Director is academic oversight only
         return (
           normRole === 'executive' ||
-          normRole === 'secretary_education' ||
-          normRole === 'assistant_director'
+          normRole === 'secretary_education'
         );
 
       default:
@@ -121,10 +121,19 @@ export class ApprovalWorkflowEngine {
     },
     reason?: string
   ): ApprovalRequest {
-    // Non-negotiable: Super Admin is governance-only and cannot approve operational expenses
+    // Non-negotiable: Developer / Super Admin is governance-only and cannot approve operational expenses
     const normRole = actor.role.toLowerCase().replace(/[\s-]/g, '_');
-    if (normRole === 'superadmin' || normRole === 'super_admin') {
-      throw new Error('Super Admin has zero operational approval authority; must use Auditor or Admin role.');
+    if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer') {
+      throw new Error('Developer / Super Admin has zero operational approval authority; system governance only.');
+    }
+
+    if (action === 'approve') {
+      if (normRole === 'assistant_director') {
+        throw new Error('Assistant Director has academic oversight only; financial sanction is restricted to Secretary Education.');
+      }
+      if ((request as any).creatorUid && actor.uid === (request as any).creatorUid) {
+        throw new Error('Self-approval is strictly prohibited.');
+      }
     }
 
     if (action === 'submit') {

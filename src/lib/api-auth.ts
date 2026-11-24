@@ -1,5 +1,6 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { UserProfile } from '@/lib/types';
+import { resolvePortalId, type PortalId } from '@/lib/portal-registry';
 
 export const SUPER_ADMIN_UIDS = [
   '8zH7VYp5CzOTFTowKJiwcPf9f023',
@@ -17,10 +18,17 @@ export const SUPER_ADMIN_EMAILS = [
 export type AdminRequestContext = {
   uid: string;
   profile: UserProfile;
+  canonicalRole: PortalId;
   isSuperAdmin: boolean;
   isAdmin: boolean;
   isExecutive: boolean;
   isBranch: boolean;
+  isPrincipal: boolean;
+  isAuditor: boolean;
+  isSecretaryEducation: boolean;
+  isAssistantDirector: boolean;
+  isHeadOffice: boolean;
+  isDeveloper: boolean;
   /** Email from the verified ID token — profile.email can be missing or stale. */
   authEmail: string | null;
 };
@@ -120,17 +128,28 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       } catch (_) {}
     }
 
-    const isExecutive = !isDesignatedBranch && (profile?.role === 'executive' || profile?.role === 'secretary_education' || profile?.role === 'assistant_director');
-    const isAdmin = !isDesignatedBranch && (
-      profile?.role === 'admin' ||
-      decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' ||
-      profile?.email?.toLowerCase() === 'iadesgpc@gmail.com'
+    const rawRole = String(profile?.role || decodedToken.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const resolvedPortal = resolvePortalId(rawRole);
+    const canonicalRole: PortalId = resolvedPortal || (
+      isSuperAdmin ? 'developer' :
+      (profile?.role === 'admin' || decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com') ? 'auditor' :
+      isDesignatedBranch ? 'branch' : 'staff'
     );
-    const isBranch = isDesignatedBranch || (!isAdmin && !isExecutive && !isSuperAdmin && (
-      ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(String(profile?.role || '').toLowerCase().replace(/[\s-]+/g, '_'))
-    ));
 
-    if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
+    const isDeveloper = canonicalRole === 'developer';
+    const isSecretaryEducation = canonicalRole === 'secretary_education';
+    const isAssistantDirector = canonicalRole === 'assistant_director';
+    const isAuditor = canonicalRole === 'auditor';
+    const isHeadOffice = canonicalRole === 'head_office';
+    const isPrincipal = canonicalRole === 'principal';
+    const isExecutive = isSecretaryEducation || isAssistantDirector || profile?.role === 'executive';
+    const isAdmin = isAuditor || profile?.role === 'admin';
+    const isBranch = canonicalRole === 'branch' || isDesignatedBranch || (
+      !isAdmin && !isExecutive && !isSuperAdmin && !isPrincipal && !isHeadOffice &&
+      ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(rawRole)
+    );
+
+    if (!profile) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
     // Sensitive APIs using this shared authorization helper require proof of
@@ -145,10 +164,17 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     return {
       uid: decodedToken.uid,
       profile,
+      canonicalRole,
       isSuperAdmin,
       isAdmin,
       isExecutive,
       isBranch,
+      isPrincipal,
+      isAuditor,
+      isSecretaryEducation,
+      isAssistantDirector,
+      isHeadOffice,
+      isDeveloper,
       authEmail: decodedToken.email?.toLowerCase() || null,
     };
   } catch {

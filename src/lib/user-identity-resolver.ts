@@ -227,20 +227,17 @@ export async function cleanupAccidentalEmailUserDoc(
 export const CANONICAL_ROLES = {
   SUPER_ADMIN: {
     role: 'superadmin' as const,
-    emails: ['prabhjotsinghmsuic@gmail.com', 'prabhjotsinghmusic@gmail.com', 'prabhjotsinghmusis@gmail.com', 'prabhjotsinghmusic2@gmail.com'],
-    title: 'Super Administrator (Root Authority)',
-    responsibility: 'Creates and manages Institutional Admin accounts',
+    title: 'Super Administrator / Developer (Root Technical Authority)',
+    responsibility: 'Technical governance and system configuration',
   },
   ADMIN: {
     role: 'admin' as const,
-    emails: ['iadesgpc@gmail.com'],
     title: 'Institutional Admin / Internal Auditor',
-    responsibility: 'Creates and manages Branch desk accounts',
+    responsibility: 'Central financial audit and multi-branch approval queue',
   },
   BRANCH: {
     role: 'branch' as const,
-    emails: ['babaajapalsingh@gmail.com', 'babaajapalsingh@gamil.com'],
-    title: 'Branch Desk Manager',
+    title: 'Branch Desk Manager / Principal',
     responsibility: 'Creates and manages Staff users under that branch',
   },
   STAFF: {
@@ -255,32 +252,16 @@ export function resolveCanonicalRole(
   existingRole?: string | null,
   branchId?: string | null
 ): 'superadmin' | 'admin' | 'branch' | 'user' {
-  const cleanEmail = (email || '').trim().toLowerCase();
+  const normRole = String(existingRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 
-  // iadesgpc@gmail.com is strictly Central Admin / Internal Auditor
-  if (cleanEmail === 'iadesgpc@gmail.com') {
-    return 'admin';
-  }
-
-  // 1. Super Admin mapping
-  if (
-    CANONICAL_ROLES.SUPER_ADMIN.emails.includes(cleanEmail) ||
-    existingRole === 'superadmin' ||
-    existingRole === 'super-admin'
-  ) {
+  if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer' || normRole === 'root') {
     return 'superadmin';
   }
-
-  // 2. Admin mapping
-  if (CANONICAL_ROLES.ADMIN.emails.includes(cleanEmail) || existingRole === 'admin') {
+  if (normRole === 'admin' || normRole === 'auditor' || normRole === 'internal_auditor') {
     return 'admin';
   }
-
-  // 3. Branch mapping
-  if (CANONICAL_ROLES.BRANCH.emails.includes(cleanEmail) || existingRole === 'branch') {
+  if (normRole === 'branch' || normRole === 'branch_manager' || normRole === 'principal') {
     return 'branch';
   }
-
-  // 4. Staff (users created by branch / under branch)
   return 'user';
 }

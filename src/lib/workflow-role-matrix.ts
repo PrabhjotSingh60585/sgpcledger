@@ -2,36 +2,97 @@
 
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 
-export type AppCanonicalRole = 'super-admin' | 'admin' | 'branch' | 'staff';
+export type AppCanonicalRole =
+  | 'developer'
+  | 'secretary_education'
+  | 'assistant_director'
+  | 'auditor'
+  | 'head_office'
+  | 'principal'
+  | 'branch'
+  | 'staff'
+  | 'student'
+  | 'super-admin'
+  | 'admin';
 
 export const CANONICAL_ROLES: { id: AppCanonicalRole; label: string; punjabi: string; badgeColor: string; description: string }[] = [
   {
-    id: 'super-admin',
-    label: 'Super Admin',
-    punjabi: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕ',
-    badgeColor: 'bg-purple-600 text-white',
-    description: 'Full visibility, global control, workflow rules & final sanction authority',
+    id: 'developer',
+    label: 'Developer / Technical Governance',
+    punjabi: 'ਤਕਨੀਕੀ ਮੁਖੀ (ਸਿਸਟਮ ਪ੍ਰਬੰਧਕ)',
+    badgeColor: 'bg-purple-700 text-white',
+    description: 'Technical governance, backups, API diagnostics & workflow configuration. Zero operational approval authority.',
   },
   {
-    id: 'admin',
-    label: 'Admin',
-    punjabi: 'ਕੇਂਦਰੀ ਪ੍ਰਸ਼ਾਸਕ',
+    id: 'secretary_education',
+    label: 'Secretary Education',
+    punjabi: 'ਸਕੱਤਰ ਸਿੱਖਿਆ',
+    badgeColor: 'bg-indigo-700 text-white',
+    description: 'Executive sanction for amounts >= ₹5,000, institutional policy, budgets & final authority.',
+  },
+  {
+    id: 'assistant_director',
+    label: 'Assistant Director',
+    punjabi: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ',
+    badgeColor: 'bg-cyan-700 text-white',
+    description: 'Academic oversight, inspections, syllabus compliance & student-teacher performance.',
+  },
+  {
+    id: 'auditor',
+    label: 'Auditor Control Centre',
+    punjabi: 'ਕੇਂਦਰੀ ਆਡੀਟਰ / ਲੇਖਾ ਨਿਰੀਖਕ',
     badgeColor: 'bg-blue-600 text-white',
-    description: 'Central oversight, institutional audit, branch monitoring & review desk',
+    description: 'Central financial audit, multi-branch approval queue, disbursement verification & accounting inspector.',
+  },
+  {
+    id: 'head_office',
+    label: 'Head Office',
+    punjabi: 'ਮੁੱਖ ਦਫ਼ਤਰ',
+    badgeColor: 'bg-amber-700 text-white',
+    description: 'Department-specific administration (Establishment, HR, Finance, Grants, Dispatch, Procurement).',
+  },
+  {
+    id: 'principal',
+    label: 'Principal',
+    punjabi: 'ਪ੍ਰਿੰਸੀਪਲ',
+    badgeColor: 'bg-teal-700 text-white',
+    description: 'Institutional authorization, branch operations & Stage-1 approval for own institution.',
   },
   {
     id: 'branch',
-    label: 'Branch',
+    label: 'Branch / Institution Head',
     punjabi: 'ਸੰਸਥਾ / ਸ਼ਾਖਾ ਮੁਖੀ',
     badgeColor: 'bg-emerald-600 text-white',
-    description: 'Branch management, local staff supervision & primary approvals',
+    description: 'Branch management, local staff supervision & primary verification.',
   },
   {
     id: 'staff',
-    label: 'Staff',
+    label: 'Staff Member',
     punjabi: 'ਕਰਮਚਾਰੀ',
     badgeColor: 'bg-slate-700 text-white',
-    description: 'Assigned to branch, creation of records & submission to branch desk',
+    description: 'Assigned to branch, creation of records & submission to branch desk.',
+  },
+  {
+    id: 'student',
+    label: 'Student / Parent',
+    punjabi: 'ਵਿਦਿਆਰਥੀ / ਮਾਪੇ',
+    badgeColor: 'bg-violet-600 text-white',
+    description: 'Own academic and fee services.',
+  },
+  // Legacy aliases mapped for full compatibility with existing components
+  {
+    id: 'super-admin',
+    label: 'Super Admin (Legacy Alias)',
+    punjabi: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕ',
+    badgeColor: 'bg-purple-600 text-white',
+    description: 'Technical administration — redirects to Developer Portal.',
+  },
+  {
+    id: 'admin',
+    label: 'Admin (Legacy Alias)',
+    punjabi: 'ਕੇਂਦਰੀ ਪ੍ਰਸ਼ਾਸਕ',
+    badgeColor: 'bg-blue-600 text-white',
+    description: 'Auditor & central administration — redirects to Auditor Control Centre.',
   },
 ];
 

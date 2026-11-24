@@ -39,11 +39,14 @@ const ROLE_ALIAS_MAP: Record<string, PortalId> = {
   executive:            'secretary_education',
   secretary:            'secretary_education',
   secretary_education:  'secretary_education',
+  secretariat:          'secretary_education',
   // Assistant Director (also stored as 'executive' in older accounts — resolved via profile.role)
   assistant_director:   'assistant_director',
+  assistant_director_education: 'assistant_director',
   // Auditor / Central Admin
   admin:                'auditor',
   auditor:              'auditor',
+  administrator:        'auditor',
   internal_auditor:     'auditor',
   // Head Office
   head_office:          'head_office',
@@ -54,10 +57,14 @@ const ROLE_ALIAS_MAP: Record<string, PortalId> = {
   branch:               'branch',
   branch_manager:       'branch',
   branch_head:          'branch',
+  branch_admin:         'branch',
   // Staff / Employee
   staff:                'staff',
   employee:             'staff',
   user:                 'staff',
+  teacher:              'staff',
+  accountant:           'staff',
+  clerk:                'staff',
   // Student / Parent
   student:              'student',
   parent:               'student',
@@ -72,11 +79,14 @@ function normalizeRoleKey(raw: string): string {
  * Resolve a raw role string (and optional profile.role) to a canonical PortalId.
  * profile.role takes precedence for roles that share the same `currentUserRole` value
  * (e.g. assistant_director vs secretary_education both have effectiveRole='executive').
+ *
+ * Security rule: Unknown, suspended, or unassigned accounts receive access denied (null / unknown),
+ * never an automatic Staff Portal fallback.
  */
 export function resolvePortalId(
   effectiveRole: string | null | undefined,
   profileRole?: string | null | undefined
-): PortalId {
+): PortalId | null {
   if (profileRole) {
     const norm = normalizeRoleKey(profileRole);
     if (ROLE_ALIAS_MAP[norm]) return ROLE_ALIAS_MAP[norm];
@@ -85,7 +95,19 @@ export function resolvePortalId(
     const norm = normalizeRoleKey(effectiveRole);
     if (ROLE_ALIAS_MAP[norm]) return ROLE_ALIAS_MAP[norm];
   }
-  return 'staff'; // default-deny: unknowns land in lowest-privilege portal
+  return null; // Strict default-deny: unknowns receive access denied
+}
+
+/**
+ * Safe variant of resolvePortalId that returns 'unknown' instead of null
+ * for UI components that require a non-null string value.
+ */
+export function resolvePortalIdSafe(
+  effectiveRole: string | null | undefined,
+  profileRole?: string | null | undefined
+): PortalId | 'unknown' {
+  const resolved = resolvePortalId(effectiveRole, profileRole);
+  return resolved || 'unknown';
 }
 
 // ─── Portal Capability Shape ─────────────────────────────────────────────────
@@ -93,7 +115,7 @@ export function resolvePortalId(
 export interface PortalCapabilities {
   // Approval workflow
   canApproveOperational: boolean;   // approve bills, salary, advances
-  canApproveLargeAmounts: boolean;  // additional gate for amounts > ₹5,000
+  canApproveLargeAmounts: boolean;  // additional gate for amounts >= ₹5,000
   readonly canSelfApprove: false;   // ALWAYS false — architectural constant
   // Financial modules
   canPostAccounting: boolean;
@@ -132,16 +154,16 @@ export interface PortalDefinition {
 // ─── Approval Thresholds (non-negotiable constants) ──────────────────────────
 
 export const APPROVAL_THRESHOLDS = {
-  /** Bills ≤ this amount only require Principal + Auditor/Admin */
+  /** Bills < this amount only require Principal + Auditor/Admin */
   LARGE_AMOUNT_INR: 5_000,
-  /** Ordered stages for amounts ≤ ₹5,000 */
+  /** Ordered stages for amounts < ₹5,000 */
   STANDARD_CHAIN:      ['principal', 'auditor'] as PortalId[],
-  /** Ordered stages for amounts > ₹5,000 (Secretary Education is final gate) */
+  /** Ordered stages for amounts >= ₹5,000 (Secretary Education is final gate) */
   LARGE_AMOUNT_CHAIN:  ['principal', 'auditor', 'secretary_education'] as PortalId[],
 } as const;
 
 export function requiresLargeAmountApproval(amountInRupees: number): boolean {
-  return amountInRupees > APPROVAL_THRESHOLDS.LARGE_AMOUNT_INR;
+  return amountInRupees >= APPROVAL_THRESHOLDS.LARGE_AMOUNT_INR;
 }
 
 export function getApprovalChain(amountInRupees: number): readonly PortalId[] {
@@ -187,9 +209,12 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     homeRoute: '/dashboard/super-admin',
     capabilities: {
       ...BASE,
-      canViewCrossbranchData:    true, // read-only audit
+      canViewCrossbranchData:    true, // read-only technical audit
       canAccessGovernanceEngine: true,
-      // Zero operational approvals or postings — architectural guarantee
+      // Zero operational approvals or financial postings — architectural guarantee
+      canApproveOperational:     false,
+      canApproveLargeAmounts:    false,
+      canPostAccounting:         false,
     },
   },
 
@@ -201,7 +226,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     capabilities: {
       ...BASE,
       canApproveOperational:   true,
-      canApproveLargeAmounts:  true, // final gate for amounts > ₹5,000
+      canApproveLargeAmounts:  true, // final gate for amounts >= ₹5,000
       canPostAccounting:       true,
       canViewCrossbranchData:  true,
       canManageBudgets:        true,
@@ -223,17 +248,18 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     homeRoute: '/dashboard/assistant-director',
     capabilities: {
       ...BASE,
-      canApproveOperational:   true,
-      canApproveLargeAmounts:  false, // Secretary Education is the final gate
-      canPostAccounting:       true,
+      // Academic oversight only — no financial approvals or accounting posting by default
+      canApproveOperational:   false,
+      canApproveLargeAmounts:  false,
+      canPostAccounting:       false,
       canViewCrossbranchData:  true,
-      canManageBudgets:        true,
-      canManageSalary:         true,
-      canManageAdvances:       true,
+      canManageBudgets:        false,
+      canManageSalary:         false,
+      canManageAdvances:       false,
       canManageLeaves:         true,
-      canManageFees:           true,
+      canManageFees:           false,
       canViewStudentData:      true,
-      canManagePurchaseOrders: true,
+      canManagePurchaseOrders: false,
       canViewOwnPayslip:       true,
       canRequestLeave:         true,
     },
@@ -241,13 +267,13 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
 
   auditor: {
     id: 'auditor',
-    label: 'Auditor / Admin',
-    labelPunjabi: 'ਆਡੀਟਰ / ਐਡਮਿਨ',
-    homeRoute: '/dashboard',
+    label: 'Auditor Control Centre',
+    labelPunjabi: 'ਆਡੀਟਰ ਕੰਟਰੋਲ ਸੈਂਟਰ',
+    homeRoute: '/dashboard/auditor',
     capabilities: {
       ...BASE,
       canApproveOperational:        true,
-      canApproveLargeAmounts:       false, // Secretary Education handles final stage
+      canApproveLargeAmounts:       false, // Secretary Education handles final stage >= ₹5,000
       canPostAccounting:            true,
       canManageBankReconciliation:  true,
       canViewCrossbranchData:       true,

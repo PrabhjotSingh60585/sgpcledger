@@ -74,27 +74,73 @@ export class PermissionResolver {
     const email = String(user.email || '').toLowerCase().trim();
     const designation = String(user.designation || '').toUpperCase().trim();
 
-    // 1. Super-Admin / Developer Bypass
-    const isSuperAdmin =
+    // 1. Developer / Super-Admin — Technical Governance Only
+    const isDeveloper =
       role === 'super-admin' ||
       role === 'superadmin' ||
-      email === 'mysticalgop@gmail.com' ||
-      email === 'admin@sgpc.net';
+      role === 'developer' ||
+      role === 'root';
 
-    if (isSuperAdmin) {
-      return { allowed: true, reason: 'Super-admin full clearance', source: 'super-admin' };
+    if (isDeveloper) {
+      // Developer has technical clearance, but ZERO operational approval or financial posting authority
+      if (action === 'approve' || action === 'post') {
+        return {
+          allowed: false,
+          reason: 'Developer / Super Admin has zero operational approval or financial posting authority (Architectural Governance Rule)',
+          source: 'denied',
+        };
+      }
+      return { allowed: true, reason: 'Developer technical system clearance', source: 'super-admin' };
     }
 
-    // 2. Admin / Head Office
-    const isAdmin =
+    // 2. Auditor / Internal Auditor
+    const isAuditor =
       role === 'admin' ||
-      email === 'iadesgpc@gmail.com' ||
-      designation.includes('INTERNAL AUDITOR') ||
-      designation.includes('SECRETARY');
+      role === 'auditor' ||
+      role === 'internal_auditor' ||
+      designation.includes('INTERNAL AUDITOR');
 
-    if (isAdmin) {
-      // Admins have broad access, except if an explicit override locks a feature
-      return { allowed: true, reason: 'Admin role clearance', source: 'role-default' };
+    if (isAuditor) {
+      return { allowed: true, reason: 'Auditor central scrutiny and approval clearance', source: 'role-default' };
+    }
+
+    // 2B. Secretary Education (Executive Sanctions)
+    const isSecretary =
+      role === 'executive' ||
+      role === 'secretary_education' ||
+      role === 'secretary' ||
+      designation.includes('SECRETARY EDUCATION');
+
+    if (isSecretary) {
+      return { allowed: true, reason: 'Secretary Education executive sanction clearance', source: 'role-default' };
+    }
+
+    // 2C. Assistant Director (Academic Oversight Only)
+    const isAssistantDirector =
+      role === 'assistant_director' ||
+      role === 'assistant-director' ||
+      designation.includes('ASSISTANT DIRECTOR');
+
+    if (isAssistantDirector) {
+      // Operational financial approvals blocked by default; academic supervision allowed
+      if (action === 'approve' || action === 'post') {
+        return {
+          allowed: false,
+          reason: 'Assistant Director has academic oversight only; operational and financial sanction requires Auditor / Secretary approval',
+          source: 'denied',
+        };
+      }
+      return { allowed: true, reason: 'Assistant Director academic supervision clearance', source: 'role-default' };
+    }
+
+    // 2D. Principal (Institutional Approval for Own Institution)
+    const isPrincipal =
+      role === 'principal' ||
+      designation.includes('PRINCIPAL') ||
+      designation.includes('HEADMASTER');
+
+    if (isPrincipal) {
+      return { allowed: true, reason: 'Principal institutional approval clearance', source: 'role-default' };
     }
 
     // 3. Admin Boundary Ceiling Check (Mandatory for Branch & Staff)
