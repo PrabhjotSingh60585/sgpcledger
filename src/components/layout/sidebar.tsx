@@ -618,7 +618,7 @@ export function AppSidebar() {
             tab: 'fee_management',
             href: '/dashboard/fee-management',
             label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management',
-            icon: Banknote,
+            icon: Receipt,
             color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800',
           },
           {
@@ -792,7 +792,6 @@ export function AppSidebar() {
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟ ਪ੍ਰਬੰਧਨ' : 'Grant Management', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        ...(canAccessApprovals ? [{ href: '/dashboard/bills-approval', label: isPunjabi ? 'ਬਿੱਲ ਮਨਜ਼ੂਰੀਆਂ' : 'Bills Approval Desk', icon: ShieldCheck, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700', notificationCount: pendingApprovalsCount, roles: ['admin', 'superadmin', 'super-admin', 'auditor', 'executive', 'developer', 'head_office'], featureId: 'procurement' }] : []),
         { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਟ੍ਰਾਂਸਪੋਰਟ ਪ੍ਰਬੰਧਨ' : 'Transport Management', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' }
 
@@ -1023,7 +1022,6 @@ export function AppSidebar() {
         '/dashboard/budgets',
         '/dashboard/grant',
         '/dashboard/bill-management',
-        '/dashboard/bills-approval',
         '/dashboard/inventory',
         '/dashboard/fleet',
       ]),

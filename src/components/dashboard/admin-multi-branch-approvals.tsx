@@ -63,6 +63,9 @@ export function AdminMultiBranchApprovalsHub() {
     expenses,
     purchaseOrders,
     leaveRequests,
+    updateSalaryStatus,
+    updateAdvance,
+    updateExpenseStatus,
   } = useData();
 
   const db = useFirestore();
@@ -122,16 +125,112 @@ export function AdminMultiBranchApprovalsHub() {
     return branchNameMap.get(branchId) || branchId;
   }, [branchNameMap]);
 
-  // Filter pending and all requests
-  const allRequests = approvalRequests || [];
+  // Unify formal approvalRequests with branch-submitted operational records (Salaries, Advances, Expenses)
+  // so that records submitted by branches are immediately visible and actionable in Admin / Auditor hub
+  const allRequests = React.useMemo(() => {
+    const formalList = approvalRequests || [];
+    const synthesized: ApprovalRequest[] = [];
+
+    // Helper set of already linked reference IDs to prevent duplicate listing
+    const registeredRefIds = new Set<string>();
+    formalList.forEach(r => {
+      if (r.referenceId) registeredRefIds.add(r.referenceId);
+      if ((r as any).sourceId) registeredRefIds.add((r as any).sourceId);
+    });
+
+    // 1. Synthesize submitted salaries
+    (salaries || []).forEach(s => {
+      if ((s.status === 'submitted' || s.status === 'review') && !registeredRefIds.has(s.id)) {
+        synthesized.push({
+          id: `syn-sal-${s.id}`,
+          referenceId: s.id,
+          module: 'Salary',
+          branchId: s.branchId || (s as any).createdBy || 'babaajapalsingh@gmail.com',
+          amount: Number(s.netSalary || s.netPayable || 0),
+          requestedBy: (s as any).createdBy || s.branchId || 'Branch',
+          requestedByName: (s as any).employeeName || (s as any).createdByName || 'Branch Staff',
+          status: 'Pending',
+          approvalStage: 'admin',
+          currentStepIndex: 1,
+          referenceTitle: `Salary Batch: ${(s as any).employeeName || (s as any).staffName || 'Staff'} (${(s as any).month || (s as any).monthName || ''} ${(s as any).year || ''})`,
+          createdAt: (s as any).createdAt || (s as any).updatedAt || new Date().toISOString(),
+          updatedAt: (s as any).updatedAt || new Date().toISOString(),
+          history: [],
+          isSynthesized: true,
+          sourceType: 'salary',
+        } as any);
+      }
+    });
+
+    // 2. Synthesize submitted advances
+    (advances || []).forEach(a => {
+      if (a.status === 'IN_SUMMARY' && !registeredRefIds.has(a.id)) {
+        synthesized.push({
+          id: `syn-adv-${a.id}`,
+          referenceId: a.id,
+          module: 'Advance',
+          branchId: a.branchId || (a as any).userId || (a as any).createdBy || 'babaajapalsingh@gmail.com',
+          amount: Number(a.amount || 0),
+          requestedBy: (a as any).userId || (a as any).createdBy || 'Branch',
+          requestedByName: (a as any).partyName || (a as any).requestedByName || 'Branch Custodian',
+          status: 'Pending',
+          approvalStage: 'admin',
+          currentStepIndex: 1,
+          referenceTitle: `Advance Requisition: ${(a as any).partyName || (a as any).description || (a as any).budget || 'Operational Advance'}`,
+          createdAt: (a as any).date || (a as any).createdAt || new Date().toISOString(),
+          updatedAt: (a as any).updatedAt || new Date().toISOString(),
+          history: [],
+          isSynthesized: true,
+          sourceType: 'advance',
+        } as any);
+      }
+    });
+
+    // 3. Synthesize pending branch expenses/bills
+    (expenses || []).forEach(e => {
+      const eStatus = String(e.status || '').toLowerCase();
+      if ((eStatus === 'pending' || eStatus === 'with auditor' || eStatus === 'submitted') && !registeredRefIds.has(e.id)) {
+        synthesized.push({
+          id: `syn-exp-${e.id}`,
+          referenceId: e.id,
+          module: 'Expenditure',
+          branchId: (e as any).branchId || (e as any).userId || (e as any).createdBy || 'babaajapalsingh@gmail.com',
+          amount: Number(e.amount || 0),
+          requestedBy: (e as any).userId || (e as any).createdBy || 'Branch',
+          requestedByName: (e as any).partyName || (e as any).vendor || 'Branch Vendor/Staff',
+          status: 'Pending',
+          approvalStage: 'admin',
+          currentStepIndex: 1,
+          referenceTitle: `Bill/Expense: ${(e as any).description || (e as any).billNo || (e as any).title || 'Voucher Item'}`,
+          createdAt: (e as any).date || (e as any).createdAt || new Date().toISOString(),
+          updatedAt: (e as any).updatedAt || new Date().toISOString(),
+          history: [],
+          isSynthesized: true,
+          sourceType: 'expense',
+        } as any);
+      }
+    });
+
+    return [...formalList, ...synthesized];
+  }, [approvalRequests, salaries, advances, expenses]);
 
   // Canonical Status Categorization
   const myQueueRequests = React.useMemo(() => {
     return allRequests.filter(r => {
       const status = String(r.status || '').toLowerCase();
-      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
-      return status === 'pending_auditor' || stage === 'Pending_Admin' ||
-        (status === 'pending' && !stage.startsWith('Pending_Principal') && !stage.startsWith('Pending_Secretary'));
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '').toLowerCase();
+      // Admin/Auditor queue receives:
+      // - status pending_auditor or stage admin/pending_admin
+      // - pending status where stage is not awaiting Secretary
+      // - branch-submitted records directly ready for audit sanction
+      return (
+        status === 'pending_auditor' ||
+        stage === 'admin' ||
+        stage === 'pending_admin' ||
+        stage === 'auditor' ||
+        (status === 'pending' && !stage.startsWith('pending_secretary') && stage !== 'secretary_education') ||
+        (status === 'submitted')
+      );
     });
   }, [allRequests]);
 
@@ -139,7 +238,7 @@ export function AdminMultiBranchApprovalsHub() {
     return allRequests.filter(r => {
       const status = String(r.status || '').toLowerCase();
       const stage = String((r as any).currentStage || (r as any).approvalStage || '');
-      return status === 'pending_branch_review' || status === 'pending_principal' || stage === 'Pending_Principal' || status === 'submitted';
+      return status === 'pending_branch_review' || status === 'pending_principal' || stage === 'Pending_Principal';
     });
   }, [allRequests]);
 
@@ -256,12 +355,32 @@ export function AdminMultiBranchApprovalsHub() {
 
   const handleExecuteAction = async () => {
     if (!actionModal.request) return;
+    const req = actionModal.request;
     setIsProcessing(true);
     try {
-      await processApprovalAction(actionModal.request.id, actionModal.action, actionModal.comments);
+      const isSyn = (req as any).isSynthesized;
+      const refId = req.referenceId;
+      const bId = req.branchId;
+
+      if (isSyn) {
+        // Direct operational record handling
+        if (req.module === 'Salary' && refId) {
+          const nextStatus = actionModal.action === 'Approved' ? 'approved' : actionModal.action === 'Rejected' ? 'draft' : 'review';
+          await updateSalaryStatus(refId, nextStatus);
+        } else if (req.module === 'Advance' && refId && bId) {
+          const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
+          await updateAdvance(refId, bId, { status: nextStatus, remarks: actionModal.comments });
+        } else if (req.module === 'Expenditure' && refId && bId) {
+          const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
+          await updateExpenseStatus(refId, bId, nextStatus, actionModal.comments);
+        }
+      } else {
+        await processApprovalAction(req.id, actionModal.action, actionModal.comments);
+      }
+
       toast({
         title: `Sanction Updated: ${actionModal.action}`,
-        description: `Request "${actionModal.request.referenceTitle}" has been processed.`,
+        description: `Request "${req.referenceTitle}" has been processed.`,
       });
       setActionModal(prev => ({ ...prev, open: false, request: null }));
     } catch (err: any) {
