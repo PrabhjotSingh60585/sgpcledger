@@ -51,13 +51,29 @@ export default function DashboardPage() {
     });
     const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
     (sourceUsers || [])
-      .filter((account: any) => ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(
-        String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
-      ))
+      .filter((account: any) => {
+        const normEmail = String(account.email || '').toLowerCase().trim();
+        const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) ||
+          normEmail === 'babaajapalsingh@gmail.com' || normEmail === 'babaajapalsingh@gamil.com';
+      })
       .forEach((account: any) => {
         const id = String(account.uid || account.id || account.branchId || account.email || '');
         if (id) merged.set(id, { ...(merged.get(id) || {}), ...account, uid: id });
       });
+
+    // Ensure Baba Ajapal Singh Khalsa Public School is explicitly indexed in Admin
+    if (!Array.from(merged.values()).some((b: any) => String(b.email || '').toLowerCase().includes('babaajapalsingh'))) {
+      merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', {
+        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        email: 'babaajapalsingh@gmail.com',
+        role: 'branch',
+      });
+    }
     return Array.from(merged.values()).sort((a, b) =>
       String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
     );

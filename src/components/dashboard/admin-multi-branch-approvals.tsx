@@ -87,7 +87,11 @@ export function AdminMultiBranchApprovalsHub() {
   });
 
   const [isProcessing, setIsProcessing] = React.useState(false);
-  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
+  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => {
+    const role = String(account.role || '').toLowerCase();
+    const email = String(account.email || '').toLowerCase();
+    return ['branch', 'branch_manager'].includes(role) || email.includes('babaajapalsingh');
+  }), [safeNonAdminUsers]);
 
   // Helper map for branch names
   const branchNameMap = React.useMemo(() => {
@@ -102,7 +106,14 @@ export function AdminMultiBranchApprovalsHub() {
       map.set(u.uid, name);
       if (u.branchId) map.set(u.branchId, name);
       if (u.branchCode) map.set(u.branchCode, name);
+      if (u.email) map.set(u.email, name);
     });
+    const babaLabel = 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    map.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', babaLabel);
+    map.set('babaajapalsingh@gmail.com', babaLabel);
+    map.set('babaajapalsingh@gamil.com', babaLabel);
+    map.set('babaajapalsingh-branch-uid', babaLabel);
+    map.set('baba-ajapal-singh-01', babaLabel);
     return map;
   }, [branches, branchAccounts]);
 

@@ -66,16 +66,12 @@ const groups: { id: string; title: string; description: string; items: ModuleLin
   },
   {
     id: 'people',
-    title: 'People & Academics',
-    description: 'Institutional oversight of staff, students and academic delivery.',
+    title: 'Workforce & Staff Administration',
+    description: 'Institutional oversight of staff rosters, leave applications and employee service records.',
     items: [
-      { title: 'Staff Management', description: 'Staff dossiers, service records and employee administration.', href: '/dashboard/staff-documents', icon: Users },
-      { title: 'Leave Management', description: 'Review leave applications and branch-level status.', href: '/dashboard/leaves', icon: CalendarDays },
-      { title: 'Student Information', description: 'Open student and academic administration.', href: '/dashboard/student-management', icon: GraduationCap },
-      { title: 'Academic Calendar', description: 'Review academic planning and institutional schedules.', href: '/dashboard/academic-planner', icon: BookOpen },
-      { title: 'Timetable', description: 'Review institutional timetables, workloads and substitutions.', href: '/dashboard/timetable', icon: CalendarDays },
-      { title: 'Examinations & Results', description: 'Review examination planning, marks, report cards and analytics.', href: '/dashboard/examinations', icon: GraduationCap },
-      { title: 'UDISE+ Preparation', description: 'Review student and institutional data preparation for statutory returns.', href: '/dashboard/udise-preparation', icon: FileBarChart },
+      { title: 'Staff Directory', description: 'Review staff dossiers, service records and workforce deployment.', href: '/dashboard/staff-documents', icon: Users },
+      { title: 'Leave Management', description: 'Review leave applications and institutional attendance status.', href: '/dashboard/leaves', icon: CalendarDays },
+      { title: 'Service Book & Dossiers', description: 'Inspect employee qualifications and verification dossiers.', href: '/dashboard/staff-documents?tab=service-book', icon: BookOpen },
     ],
   },
   {
@@ -162,7 +158,7 @@ export function AdminInstitutionalControlCentre() {
             <TabsTrigger value="records" className="rounded-xl px-4 py-2.5 flex items-center gap-1.5"><Activity className="h-4 w-4 text-sky-500" /> Branch Records</TabsTrigger>
             <TabsTrigger value="finance" className="rounded-xl px-4 py-2.5">Finance</TabsTrigger>
             <TabsTrigger value="institution" className="rounded-xl px-4 py-2.5">Institution & Branches</TabsTrigger>
-            <TabsTrigger value="people" className="rounded-xl px-4 py-2.5">People & Academics</TabsTrigger>
+            <TabsTrigger value="people" className="rounded-xl px-4 py-2.5">Workforce & Staff</TabsTrigger>
             <TabsTrigger value="operations" className="rounded-xl px-4 py-2.5">Operations</TabsTrigger>
             <TabsTrigger value="governance" className="rounded-xl px-4 py-2.5">Audit & Governance</TabsTrigger>
           </TabsList>

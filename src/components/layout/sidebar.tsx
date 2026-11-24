@@ -577,6 +577,74 @@ export function AppSidebar() {
         ],
       },
       {
+        label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਮਾਡਿਊਲ ਤੇ ਸਲਾਈਡਾਂ' : 'INSTITUTIONAL MODULES & SLIDES',
+        items: [
+          {
+            tab: 'accounts',
+            href: '/dashboard/accounts',
+            label: isPunjabi ? 'ਖਾਤੇ ਅਤੇ ਲੇਖਾ ਜੋਖਾ' : 'Accounts & General Ledger',
+            icon: Landmark,
+            color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-800',
+          },
+          {
+            tab: 'salary',
+            href: '/dashboard/salary',
+            label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management Desk',
+            icon: Wallet,
+            color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-violet-800',
+          },
+          {
+            tab: 'advances_desk',
+            href: '/dashboard/advances',
+            label: isPunjabi ? 'ਪੇਸ਼ਗੀ ਸਲਾਈਡ' : 'Advances Management',
+            icon: HandCoins,
+            color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700',
+          },
+          {
+            tab: 'budgets_desk',
+            href: '/dashboard/budgets',
+            label: isPunjabi ? 'ਸਾਲਾਨਾ ਬਜਟ' : 'Approved Budget Heads',
+            icon: PieChart,
+            color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
+          },
+          {
+            tab: 'bills',
+            href: '/dashboard/bill-management',
+            label: isPunjabi ? 'ਬਿੱਲ ਤੇ ਖ਼ਰੀਦ' : 'Bills & Procurement',
+            icon: ClipboardCheck,
+            color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
+          },
+          {
+            tab: 'fee_management',
+            href: '/dashboard/fee-management',
+            label: isPunjabi ? 'ਫੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management',
+            icon: Banknote,
+            color: 'bg-gradient-to-br from-amber-400 via-amber-600 to-amber-800',
+          },
+          {
+            tab: 'staff_directory',
+            href: '/dashboard/staff-documents',
+            label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਇਰੈਕਟਰ' : 'Staff Directory & Dossiers',
+            icon: Users,
+            color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
+          },
+          {
+            tab: 'leaves',
+            href: '/dashboard/leaves',
+            label: isPunjabi ? 'ਛੁੱਟੀਆਂ' : 'Leaves & Attendance',
+            icon: CalendarDays,
+            color: 'bg-gradient-to-br from-teal-500 via-teal-700 to-slate-900',
+          },
+          {
+            tab: 'reports',
+            href: '/dashboard/reports',
+            label: isPunjabi ? 'ਰਿਪੋਰਟ ਕੇਂਦਰ' : 'Central Report Hub',
+            icon: BarChart3,
+            color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
+          },
+        ],
+      },
+      {
         label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
         items: [
           {
@@ -967,7 +1035,7 @@ export function AppSidebar() {
         '/dashboard/user-management', '/dashboard/leaves', '/dashboard/communication', '/dashboard/surveys', '/dashboard/feedback',
       ]),
     },
-    {
+    ...(isAdmin ? [] : [{
       label: isPunjabi ? 'ਕੈਂਪਸ ਅਤੇ ਅਕਾਦਮਿਕ ਸੇਵਾਵਾਂ' : 'CAMPUS & ACADEMIC SERVICES',
       items: itemsFor([
         '/dashboard/academics',
@@ -984,7 +1052,7 @@ export function AppSidebar() {
         '/dashboard/timetable',
         '/dashboard/academic-planner',
       ]),
-    },
+    }]),
     {
       label: isPunjabi ? 'ਕਲਾਉਡ ਸਟੋਰੇਜ ਅਤੇ ਪੁਰਾਲੇਖ' : 'CLOUD STORAGE & ARCHIVE',
       items: itemsFor(['/dashboard/google-integrations', '/dashboard/google-drive']),
@@ -1034,9 +1102,8 @@ export function AppSidebar() {
       '/dashboard/leaves',
     ].some(allowed => href.startsWith(allowed));
 
-    if (isAuditorAdmin && !isApprovalOrAuditSlide && featureId && !['user_permissions', 'workflows', 'procurement', 'advance', 'salary', 'leave', 'report'].includes(featureId)) {
-      return null;
-    }
+    // Auditor / Admin retains access to all institutional management, finance, HR, workflow, and report slides
+    // without restrictive narrowing.
     if (!isBranch && cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;

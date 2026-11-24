@@ -55,7 +55,8 @@ export function AdminInstitutionalReadDesk({ scope = 'institution' }: { scope?: 
 
   const branchUsers = React.useMemo(() => (safeNonAdminUsers || []).filter((user: any) => {
     const role = normalize(user.role);
-    return role === 'branch' || role === 'branch_manager';
+    const email = normalize(user.email);
+    return role === 'branch' || role === 'branch_manager' || email.includes('babaajapalsingh');
   }), [safeNonAdminUsers]);
 
   const branchNames = React.useMemo(() => {
@@ -66,8 +67,15 @@ export function AdminInstitutionalReadDesk({ scope = 'institution' }: { scope?: 
     });
     branchUsers.forEach((branch: any) => {
       const label = branch.displayName || branch.branchName || branch.name || branch.email || branch.uid;
-      [branch.uid, branch.branchId, branch.branchCode].filter(Boolean).forEach((key: string) => map.set(key, label));
+      [branch.uid, branch.branchId, branch.branchCode, branch.email].filter(Boolean).forEach((key: string) => map.set(key, label));
     });
+    // Ensure Baba Ajapal Singh aliases map to clean institutional label
+    const babaLabel = 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    map.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', babaLabel);
+    map.set('babaajapalsingh@gmail.com', babaLabel);
+    map.set('babaajapalsingh@gamil.com', babaLabel);
+    map.set('babaajapalsingh-branch-uid', babaLabel);
+    map.set('baba-ajapal-singh-01', babaLabel);
     return map;
   }, [branches, branchUsers]);
 
@@ -109,7 +117,22 @@ export function AdminInstitutionalReadDesk({ scope = 'institution' }: { scope?: 
     return rows.filter((row) => {
       const selectedRegistryBranch = (branches || []).find((branch: any) => branch.id === branchFilter);
       const selectedBranchUser = branchUsers.find((branch: any) => branch.uid === branchFilter);
-      const selectedAliases = [selectedRegistryBranch?.id, selectedRegistryBranch?.branchId, selectedRegistryBranch?.branchCode, selectedBranchUser?.uid, selectedBranchUser?.branchId, selectedBranchUser?.branchCode].filter(Boolean);
+      const selectedAliases = [
+        selectedRegistryBranch?.id,
+        selectedRegistryBranch?.branchId,
+        selectedRegistryBranch?.branchCode,
+        selectedRegistryBranch?.contactEmail,
+        selectedBranchUser?.uid,
+        selectedBranchUser?.branchId,
+        selectedBranchUser?.branchCode,
+        selectedBranchUser?.email,
+      ].filter(Boolean);
+
+      // If branchFilter is Baba Ajapal Singh, include all known aliases
+      if (branchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchFilter).includes('babaajapalsingh')) {
+        selectedAliases.push('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', 'babaajapalsingh@gmail.com', 'babaajapalsingh@gamil.com', 'babaajapalsingh-branch-uid', 'baba-ajapal-singh-01');
+      }
+
       const matchesBranch = branchFilter === 'all' || selectedAliases.includes(row.branchId || '');
       const matchesQuery = !q || [row.title, row.detail, row.status, row.id, row.branchId, branchNames.get(row.branchId || '')]
         .some((value) => normalize(value).includes(q));
