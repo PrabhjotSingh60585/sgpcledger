@@ -1606,10 +1606,229 @@ export function FinancialManagementCentre() {
     </div>
   );
 
+  // 8. Income Management & Realized Cash/Bank Receipts Bridge (Slide 03)
+  const renderIncomeManagementBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-slate-50 to-teal-50/40 p-5 space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="space-y-1">
+          <h4 className="text-xs font-black uppercase text-emerald-950 flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-emerald-600" />
+            Verified Income Realization &amp; Accrual Recognition (Slide 03)
+          </h4>
+          <p className="text-[11px] text-slate-600">
+            Realized cash/bank receipts only in liquid funds. Separate accrued receivables, donations pledged, and grants.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-emerald-600 text-white font-mono text-[10px]">
+            Income Realization Shield
+          </Badge>
+          <Link href="/dashboard/income">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg border-emerald-300 text-emerald-900 hover:bg-emerald-100">
+              Income Desk <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setNewTxModule('income');
+              setIsRecordModalOpen(true);
+            }}
+            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 flex items-center gap-1"
+          >
+            <Plus className="h-3 w-3" /> Record Income Receipt
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-amber-600 block">1. Pledged / Accrued Grants</span>
+          <strong className="text-base font-mono text-slate-900 block">Dr Grants Receivable</strong>
+          <p className="text-[10px] text-muted-foreground">Pledged institutional funds tracked as asset without premature cash debit.</p>
+        </div>
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-emerald-600 block">2. Realized Bank Receipt</span>
+          <strong className="text-base font-mono text-emerald-700 block">Dr Bank • Cr Income Head</strong>
+          <p className="text-[10px] text-muted-foreground">Supported by bank transfer, UTR or realization evidence.</p>
+        </div>
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-blue-600 block">3. Donation / Golak Custody</span>
+          <strong className="text-base font-mono text-blue-700 block">Dr Cash • Cr Donation</strong>
+          <p className="text-[10px] text-muted-foreground">Physical custody counted and deposited into Management Bank A/c.</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 9. Expense Management & 6-Stage Posting Lifecycle Bridge (Slide 04)
+  const renderExpenseManagementBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 via-slate-50 to-indigo-50/40 p-5 space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="space-y-1">
+          <h4 className="text-xs font-black uppercase text-blue-950 flex items-center gap-2">
+            <Receipt className="h-4 w-4 text-blue-600" />
+            Direct Expense 6-Stage Lifecycle &amp; Posting Shield (Slide 04)
+          </h4>
+          <p className="text-[11px] text-slate-600">
+            Strict stage progression: Draft → Submitted → Approved → Posted → Unpaid → Paid. No unapproved expense reaches GL.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-blue-600 text-white font-mono text-[10px]">
+            6-Stage Lifecycle Active
+          </Badge>
+          <Link href="/dashboard/expenses">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg border-blue-300 text-blue-900 hover:bg-blue-100">
+              Expenses Desk <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setWorkbenchSubTab('settlement_control')}
+            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 flex items-center gap-1"
+          >
+            <ShieldCheck className="h-3 w-3" /> Settlement Control
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[9px] font-black uppercase text-slate-500 block">Stage 1: Draft/Submitted</span>
+          <span className="text-xs font-bold text-slate-700 block">Staged Only</span>
+          <p className="text-[9px] text-muted-foreground">Zero GL posting, zero bank movement.</p>
+        </div>
+        <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[9px] font-black uppercase text-amber-600 block">Stage 2: Approved</span>
+          <span className="text-xs font-bold text-amber-800 block">Obligation Sanctioned</span>
+          <p className="text-[9px] text-muted-foreground">Ready for dual-authorization.</p>
+        </div>
+        <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[9px] font-black uppercase text-indigo-600 block">Stage 3: Accrual Posted</span>
+          <span className="text-xs font-bold text-indigo-800 block">Dr Expense • Cr Payable</span>
+          <p className="text-[9px] text-muted-foreground">Recognized in accounts, unpaid.</p>
+        </div>
+        <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[9px] font-black uppercase text-emerald-600 block">Stage 4: Verified Paid</span>
+          <span className="text-xs font-bold text-emerald-800 block">Dr Payable • Cr Bank</span>
+          <p className="text-[9px] text-muted-foreground">Settled with UTR or cheque evidence.</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 10. General Journal & Immutable Audit Reversals Bridge (Slide 12)
+  const renderJournalLedgerBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-slate-50 to-blue-50/40 p-5 space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="space-y-1">
+          <h4 className="text-xs font-black uppercase text-indigo-950 flex items-center gap-2">
+            <FileCheck2 className="h-4 w-4 text-indigo-600" />
+            General Journal Double-Entry Equilibrium &amp; Audit Reversals (Slide 12)
+          </h4>
+          <p className="text-[11px] text-slate-600">
+            Balanced journal vouchers, linked source transaction traceability, and non-destructive reversal controls.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-indigo-600 text-white font-mono text-[10px]">
+            Equilibrium Guard Active
+          </Badge>
+          <Link href="/dashboard/accounts/journal">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg border-indigo-300 text-indigo-900 hover:bg-indigo-100">
+              Journal Desk <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setNewTxModule('manual_journal');
+              setIsRecordModalOpen(true);
+            }}
+            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 flex items-center gap-1"
+          >
+            <Plus className="h-3 w-3" /> Record Journal Voucher
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-emerald-600 block">1. Double-Entry Balance</span>
+          <strong className="text-base font-mono text-slate-900 block">Total Dr = Total Cr</strong>
+          <p className="text-[10px] text-muted-foreground">Every voucher enforces zero variance before saving.</p>
+        </div>
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-blue-600 block">2. Source Traceability</span>
+          <strong className="text-base font-mono text-blue-700 block">Source ID &amp; Module Linked</strong>
+          <p className="text-[10px] text-muted-foreground">Originating salary, bill, purchase, or advance record preserved.</p>
+        </div>
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[10px] font-black uppercase text-rose-600 block">3. Audit Reversal Control</span>
+          <strong className="text-base font-mono text-rose-700 block">Explicit Offset Journal</strong>
+          <p className="text-[10px] text-muted-foreground">Never deleted silently; corrections posted as auditable offsets.</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 11. Financial Reports & Basis Alignment Bridge (Slide 14)
+  const renderFinancialReportsBridge = (isFullWidth = false) => (
+    <div className="rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/70 via-slate-50 to-indigo-50/40 p-5 space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="space-y-1">
+          <h4 className="text-xs font-black uppercase text-purple-950 flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-purple-600" />
+            Financial Reports Basis &amp; Settlement Filtering (Slide 14)
+          </h4>
+          <p className="text-[11px] text-slate-600">
+            Official Tally-aligned reporting with dynamic toggle between Accrual Basis and Cash / Realized Basis.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge className="bg-purple-600 text-white font-mono text-[10px]">
+            Basis Filtering Enabled
+          </Badge>
+          <Link href="/dashboard/accounts/reports">
+            <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold rounded-lg border-purple-300 text-purple-900 hover:bg-purple-100">
+              Open Master Reports <ExternalLink className="h-3 w-3 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+          <span className="text-[10px] font-black uppercase text-indigo-600 block">
+            Accrual Basis (Recognized Position)
+          </span>
+          <p className="text-[11px] text-slate-700 font-medium">
+            Trial Balance, Profit &amp; Loss, and Balance Sheet reflect approved liabilities, earned income, and commitments.
+          </p>
+        </div>
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+          <span className="text-[10px] font-black uppercase text-emerald-600 block">
+            Cash / Realized Basis (Actual Fund Movements)
+          </span>
+          <p className="text-[11px] text-slate-700 font-medium">
+            Shields unverified commitments and non-cash journals; calculates financial position from confirmed bank/cash disbursements.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+
   // Slide-Specific Operations Resolver
   const renderSlideSpecificOperations = () => {
     if (activeSlide.id === '02' || activeSlide.id === '06' || activeSlide.id === '08') {
       return renderBudgetCeilingBridge(false);
+    }
+    if (activeSlide.id === '03') {
+      return renderIncomeManagementBridge(false);
+    }
+    if (activeSlide.id === '04') {
+      return renderExpenseManagementBridge(false);
     }
     if (activeSlide.id === '05') {
       return renderFeeSettlementBridge(false);
@@ -1623,8 +1842,14 @@ export function FinancialManagementCentre() {
     if (activeSlide.id === '10' || activeSlide.id === '11') {
       return renderChequeBRSBridge(false);
     }
+    if (activeSlide.id === '12') {
+      return renderJournalLedgerBridge(false);
+    }
     if (activeSlide.id === '13') {
       return renderDualApprovalBridge(false);
+    }
+    if (activeSlide.id === '14') {
+      return renderFinancialReportsBridge(false);
     }
     if (activeSlide.id === '15') {
       return renderAccountingControlsBridge(false);
