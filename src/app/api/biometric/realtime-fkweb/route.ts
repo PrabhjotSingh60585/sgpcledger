@@ -10,6 +10,7 @@ import { ingestBiometricPunches } from '@/lib/attendance-ingest';
 const ingestAttendance = ingestBiometricPunches;
 const PUSH_SOURCE_ID = 'REALTIME_FKWEB_PUSH';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { authenticateBiometricRequest } from '@/lib/biometric-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,44 +29,18 @@ export const dynamic = 'force-dynamic';
  *    (No local HTTP loopback, zero dependency on localhost port 34567)
  */
 async function resolveBranchForDevice(devId: string): Promise<string> {
-  try {
-    const db = getAdminDb();
-    if (db) {
-      // 1. Check if device is mapped to a specific branch in biometric_devices
-      const devDoc = await db.collection('biometric_devices').doc(devId).get();
-      const devData = devDoc.data();
-      if (devDoc.exists && devData?.branchId) {
-        return devData.branchId;
-      }
-
-      // Query by deviceId or serialNumber
-      const devQuery = await db.collection('biometric_devices')
-        .where('deviceId', '==', devId)
-        .limit(1)
-        .get();
-      if (!devQuery.empty) {
-        const dData = devQuery.docs[0].data();
-        if (dData?.branchId) return dData.branchId;
-      }
-
-      // 2. Check system_settings for branchId
-      const sysDoc = await db.collection('system_settings').doc('biometric_config').get();
-      const sysData = sysDoc.data();
-      if (sysDoc.exists && sysData?.branchId) {
-        return sysData.branchId;
-      }
-
-      // 3. Fallback to first branch
-      const firstBranch = await db.collection('branches').limit(1).get();
-      if (!firstBranch.empty) {
-        return firstBranch.docs[0].id;
-      }
-    }
-  } catch (err: any) {
-    console.warn('[Realtime FK Server] Branch lookup notice:', err.message);
-  }
-
-  return process.env.BIOMETRIC_BRANCH_ID || 'central';
+  if (!devId || devId.includes('/')) return '';
+  const db = getAdminDb();
+  if (!db) return '';
+  const direct = await db.collection('biometric_devices').doc(devId).get();
+  const matches = await Promise.all(['deviceId','serialNumber'].map(field =>
+    db.collection('biometric_devices').where(field, '==', devId).limit(2).get()));
+  const candidates = new Map<string, any>();
+  if (direct.exists) candidates.set(direct.id, direct.data());
+  for (const match of matches) for (const d of match.docs) candidates.set(d.id, d.data());
+  if (candidates.size !== 1) return '';
+  const device = Array.from(candidates.values())[0];
+  return device?.branchId && device.status !== 'disabled' && device.status !== 'inactive' ? device.branchId : '';
 }
 
 export async function POST(req: Request) {
@@ -83,7 +58,7 @@ export async function POST(req: Request) {
   };
 
   const requestCode = getHeader('request_code');
-  const devId = getHeader('dev_id') || getHeader('device_id') || getHeader('DeviceId') || '1';
+  const devId = getHeader('dev_id') || getHeader('device_id') || getHeader('DeviceId') || '';
   const transId = getHeader('trans_id') || getHeader('transId') || '0';
   const headerUserId = getHeader('user_id') || getHeader('UserId') || getHeader('EmployeeCode') || getHeader('PIN');
   const headerIoTime = getHeader('io_time') || getHeader('IoTime') || getHeader('LogDateTime');
@@ -91,6 +66,16 @@ export async function POST(req: Request) {
   const headerIoMode = getHeader('io_mode') || '0';
 
   console.log(`[Realtime FK Server] POST request received: code=${requestCode || 'none'}, dev=${devId}, trans=${transId}`);
+
+  const fail = (status: number, reason: string) => new Response(null, {
+    status, headers: { response_code: 'ERROR', trans_id: transId, cmd_code: 'ERROR', 'x-error-code': reason, 'Cache-Control': 'no-store' }
+  });
+  let branchId: string;
+  try {
+    const auth = await authenticateBiometricRequest(req);
+    branchId = await resolveBranchForDevice(devId);
+    if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) return fail(403, 'device_not_authorized');
+  } catch { return fail(503, 'registry_unavailable'); }
 
   // 2. Handle Machine Heartbeat / Command Polling: receive_cmd
   if (requestCode === 'receive_cmd') {
@@ -147,26 +132,26 @@ export async function POST(req: Request) {
     const finalIoTime = String(
       (parsedData && (parsedData.io_time || parsedData.IoTime || parsedData.LogDateTime || parsedData.log_time)) ||
       headerIoTime ||
-      new Date().toISOString()
+      ''
     ).trim();
 
     const finalVerifyMode = parsedData && parsedData.verify_mode !== undefined ? parsedData.verify_mode : headerVerifyMode;
     const finalIoMode = parsedData && parsedData.io_mode !== undefined ? parsedData.io_mode : headerIoMode;
 
-    if (finalUserId) {
+    if (finalUserId && finalIoTime && /^(?:\d{14}|\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2})$/.test(finalIoTime)) {
       const punchRecord = await processRealtimeFkPunch({
         userId: finalUserId,
         devId,
         ioTime: finalIoTime,
         verifyMode: finalVerifyMode,
         ioMode: finalIoMode,
-        rawPayload: parsedData || { headerUserId, headerIoTime },
+        rawPayload: { verifyMode: finalVerifyMode, ioMode: finalIoMode },
+        skipLocalPersistence: true,
       });
 
       // Directly ingest into shared attendance pipeline (Zero external HTTP dependencies)
       try {
-        const branchId = await resolveBranchForDevice(devId);
-        await ingestBiometricPunches({
+        const result = await ingestBiometricPunches({
           branchId,
           punches: [
             {
@@ -180,8 +165,10 @@ export async function POST(req: Request) {
           ],
           sourceConnectionType: 'cloud_fk',
         });
+        if (!result.success || result.invalid || result.saved + result.duplicates !== 1) return fail(503, 'not_persisted');
       } catch (err: any) {
         console.warn('[Realtime FK Server] Direct ingestion notice:', err.message);
+        return fail(503, 'not_persisted');
       }
 
       // Return hardware-native FK response
@@ -202,13 +189,13 @@ export async function POST(req: Request) {
           .find(Array.isArray);
 
     if (Array.isArray(records) && records.length > 0) {
-      const branchId = await resolveBranchForDevice(devId);
       const result = await ingestBiometricPunches({
         branchId,
         punches: records,
         sourceConnectionType: 'cloud_fk',
       });
 
+      if (!result.success || result.invalid || result.saved + result.duplicates !== records.length) return fail(503, 'not_persisted');
       return NextResponse.json({
         success: true,
         message: `Processed ${records.length} punches via Realtime FK Gateway`,
@@ -218,12 +205,7 @@ export async function POST(req: Request) {
     }
   }
 
-  // Default fallback response so machine never hangs
-  return buildFkResponse({
-    responseCode: 'OK',
-    transId,
-    cmdCode: 'OK',
-  });
+  return fail(400, 'invalid_payload');
 }
 
 /**

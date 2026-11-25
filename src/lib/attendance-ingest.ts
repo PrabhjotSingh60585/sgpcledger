@@ -227,6 +227,9 @@ export async function ingestBiometricPunches(params: {
     }
   }
 
+  if (!db && sourceConnectionType === 'cloud_fk') {
+    return { success: false, saved: 0, duplicates: 0, invalid: invalidCount, total: rawPunches.length, branchId, affectedPeriods: [], message: 'Cloud database unavailable' };
+  }
   let saved = 0;
   let duplicates = 0;
   const affectedPeriods = new Set<string>();
@@ -291,7 +294,7 @@ export async function ingestBiometricPunches(params: {
         const logRecord: AttendanceLog = {
           id: hashId,
           branchId,
-          employeeId: matchedEmployeeId,
+          ...(matchedEmployeeId ? { employeeId: matchedEmployeeId } : {}),
           biometricId: p.biometricId,
           deviceId: p.deviceNo,
           punchTime: `${p.logDate}T${p.logTime}`,
@@ -302,7 +305,7 @@ export async function ingestBiometricPunches(params: {
           monthKey,
           metadata: {
             ...(p.rawRecord || {}),
-            staffName: p.staffName,
+            ...(p.staffName ? { staffName: p.staffName } : {}),
             sourceConnectionType,
           },
         };
@@ -332,6 +335,7 @@ export async function ingestBiometricPunches(params: {
 
   // 4. Save to local JSON DB if available (desktop standalone mode)
   try {
+    if (sourceConnectionType === 'cloud_fk') throw new Error('Cloud storage only');
     const { saveLocalPunches } = require('@/lib/local-biometric-db');
     saveLocalPunches(
       validPunches.map((p) => ({

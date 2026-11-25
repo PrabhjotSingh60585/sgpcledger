@@ -153,6 +153,7 @@ export async function processRealtimeFkPunch(punch: {
   ioMode?: number | string;
   staffName?: string;
   rawPayload?: any;
+  skipLocalPersistence?: boolean;
 }): Promise<FkPunchRecord> {
   const { logDate, logTime } = parseFkDateTime(punch.ioTime);
   const devId = String(punch.devId || '1').trim();
@@ -173,6 +174,8 @@ export async function processRealtimeFkPunch(punch: {
     direction,
     rawRecord: punch.rawPayload || punch,
   };
+
+  if (punch.skipLocalPersistence) return record;
 
   // 1. Persist to local JSON DB (local_biometric_db.json)
   try {

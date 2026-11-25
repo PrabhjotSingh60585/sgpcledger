@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useFirestore } from '@/firebase';
+import { collection, query, where, orderBy, limit, onSnapshot, getDocs } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +53,8 @@ export function WebOnlineBiometricHub({
 }: WebOnlineBiometricHubProps) {
   const { toast } = useToast();
   const { currentUser } = useData();
+  const db = useFirestore();
+  const [feedError, setFeedError] = useState('');
   const getToken = async () => (currentUser ? await currentUser.getIdToken() : '');
   const [activeSubTab, setActiveSubTab] = useState<'cloud-api' | 'cloud-fk'>('cloud-api');
 
@@ -126,23 +130,33 @@ export function WebOnlineBiometricHub({
     }
   };
 
-  // 3. Load Recent Cloud Ingestion Feed
-  const loadRecentPunches = async () => {
-    if (!currentBranchId) return;
-    try {
-      const res = await fetch(`/api/biometric/sync?branchId=${encodeURIComponent(currentBranchId)}&limit=15`);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.records)) {
-        setCloudPunches(data.records);
-      }
-    } catch (_) {}
+  // Branch-scoped realtime feed; no recurring Vercel API requests.
+  const feedQuery = () => query(collection(db!, 'attendance_logs'),
+    where('branchId', '==', currentBranchId), orderBy('punchTime', 'desc'), limit(15));
+  const mapPunch = (d: any) => {
+    const log = d.data();
+    return { ...log, id: d.id, employeeCode: log.biometricId,
+      logDate: log.punchTime?.substring(0, 10), logTime: log.punchTime?.substring(11, 19),
+      direction: log.punchType };
   };
-
+  const loadRecentPunches = async () => {
+    if (!db || !currentBranchId || !currentUser) return;
+    try { const snap = await getDocs(feedQuery()); setCloudPunches(snap.docs.map(mapPunch)); setFeedError(''); }
+    catch { setFeedError('Unable to read attendance feed. Check permissions and indexes.'); }
+  };
   useEffect(() => {
     loadApiKey();
     loadDevices();
-    loadRecentPunches();
   }, [currentBranchId]);
+  useEffect(() => {
+    setCloudPunches([]);
+    setFeedError('');
+    if (!db || !currentBranchId || !currentUser) return;
+    return onSnapshot(feedQuery(), snap => {
+      setCloudPunches(snap.docs.map(mapPunch));
+      setFeedError('');
+    }, () => setFeedError('Live feed unavailable. Check permissions and indexes.'));
+  }, [db, currentBranchId, currentUser]);
 
   // Copy Helpers
   const copyToClipboard = (text: string, type: 'key' | 'webhook' | 'fk') => {
@@ -587,6 +601,7 @@ export function WebOnlineBiometricHub({
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          {feedError && <p role="alert" className="p-3 text-xs text-red-600">{feedError}</p>}
           {cloudPunches.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
               No cloud punches received yet for this branch. Punches sent from RealTime API or FK Server will appear here live.

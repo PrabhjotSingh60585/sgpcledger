@@ -3382,33 +3382,17 @@ function LiveLogsTab() {
 
   React.useEffect(() => {
     if (!currentBranchId || !db) return;
-    let isMounted = true;
-
-    const fetchLogs = async () => {
-      try {
-        const q = query(
-          collection(db, 'attendance_logs'),
-          where('branchId', '==', currentBranchId),
-          orderBy('punchTime', 'desc'),
-          limit(100)
-        );
-        const snapshot = await getDocs(q);
-        if (!isMounted) return;
-        
-        const fetchedLogs: AttendanceLog[] = [];
-        snapshot.forEach((doc) => {
-          fetchedLogs.push({ id: doc.id, ...doc.data() } as AttendanceLog);
-        });
-        setLogs(fetchedLogs);
-      } catch (err) {
-        console.error("Failed to fetch live logs", err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    fetchLogs();
-    return () => { isMounted = false; };
+    setLogs([]);
+    setLoading(true);
+    const q = query(collection(db, 'attendance_logs'), where('branchId', '==', currentBranchId),
+      orderBy('punchTime', 'desc'), limit(100));
+    return onSnapshot(q, snapshot => {
+      setLogs(snapshot.docs.map(d => ({ ...d.data(), id: d.id } as AttendanceLog)));
+      setLoading(false);
+    }, err => {
+      console.error('Live attendance subscription failed', err);
+      setLoading(false);
+    });
   }, [currentBranchId, db]);
 
   const handleMapBiometricId = async (logId: string, biometricId: string, employeeId: string) => {
