@@ -3606,6 +3606,11 @@ export default function AttendanceManagementTab() {
   const pendingLeavesCount = React.useMemo(() => (leaveRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length, [leaveRequests]);
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
   const [activeTab, setActiveTab] = React.useState<string>("biometric-upload");
+  const [isDesktopRuntime, setIsDesktopRuntime] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    setIsDesktopRuntime(typeof window !== 'undefined' && Boolean((window as any).electronAPI));
+  }, []);
   const today = new Date();
   const [month, setMonth] = React.useState(today.getMonth() + 1);
   const [year, setYear] = React.useState(today.getFullYear());
@@ -3664,17 +3669,21 @@ export default function AttendanceManagementTab() {
     {
       id: 'biometric-feeds',
       stageNumber: 'STAGE 01',
-      title: 'Biometric & Raw Data',
-      subtitle: 'Terminals, USB, ADMS & Logs',
+      title: isDesktopRuntime ? 'Biometric & Raw Data' : 'Offline Attendance Import',
+      subtitle: isDesktopRuntime ? 'Online Pull Center, USB & Logs' : 'Offline USB & File Import Only',
       icon: Cpu,
       activeColor: 'border-teal-500 bg-teal-50/60 text-teal-900',
       badge: unmappedBadgeCount > 0 ? unmappedBadgeCount : null,
       badgeColor: 'bg-amber-500 text-white',
-      subtabs: [
-        { id: 'biometric-upload', label: 'Biometric Devices & Setup', icon: Cpu },
-        { id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount },
-        { id: 'live-logs', label: 'Live Punch Stream', icon: Activity },
-      ],
+      subtabs: isDesktopRuntime
+        ? [
+            { id: 'biometric-upload', label: 'Biometric Pull Center & Offline', icon: Cpu },
+            { id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount },
+          ]
+        : [
+            { id: 'biometric-upload', label: 'Offline USB & File Import', icon: Cpu },
+            { id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount },
+          ],
     },
     {
       id: 'policies-shifts',
@@ -3718,7 +3727,7 @@ export default function AttendanceManagementTab() {
         { id: 'leave-desk', label: 'Leave Desk Workspace', icon: CalendarDays },
       ],
     },
-  ], [unmappedBadgeCount, pendingLeavesCount]);
+  ], [unmappedBadgeCount, pendingLeavesCount, isDesktopRuntime]);
 
   const currentStage = React.useMemo(() => {
     for (const stage of STAGES) {

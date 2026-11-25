@@ -111,6 +111,22 @@ function getResolvedConfig() {
       table: mysqlTable,
     },
     branchId: diskConfig.branchId || '',
+    pullCenter: diskConfig.pullCenter || {
+      protocolMode: 'hybrid',
+      devId: '',
+      serverPort: '34567',
+      pushPath: '/index.php',
+      alternateIoMode: true,
+      timezone: 'Asia/Kolkata',
+      autoRefreshEnabled: true,
+      autoRefreshIntervalSec: 5,
+      autoPullTcpOnRefresh: false,
+      logFromDate: '',
+      logToDate: '',
+      fkBinDataLib: 'M50',
+      mongoUri: 'mongodb://127.0.0.1:27017',
+      mongoDb: 'biometric_db',
+    },
     timeLimits: diskConfig.timeLimits || {
       enforceTimeLimits: false,
       maxInTime: '09:30',
@@ -186,6 +202,12 @@ export async function GET(req: Request) {
           }
           if (Array.isArray(cloudData.allowedIPs)) baseConfig.allowedIPs = cloudData.allowedIPs;
           if (typeof cloudData.enforceIpWhitelist === 'boolean') baseConfig.enforceIpWhitelist = cloudData.enforceIpWhitelist;
+          if (cloudData.pullCenter) {
+            baseConfig.pullCenter = {
+              ...baseConfig.pullCenter,
+              ...cloudData.pullCenter,
+            };
+          }
           if (cloudData.timeLimits) {
             baseConfig.timeLimits = {
               ...baseConfig.timeLimits,
@@ -212,11 +234,11 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, enforceIpWhitelist, timeLimits } = body;
+    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, enforceIpWhitelist, timeLimits, pullCenter } = body;
     const authorization = await authorizeBiometricSetupRequest(req, branchId);
     if (!authorization.authorized) return authorization.response;
 
-    const hasConnectorFields = ['ip', 'port', 'mysqlHost', 'mysqlUser', 'mysqlPassword', 'mysqlDatabase', 'mysqlPort', 'mysqlTable', 'apiKey', 'timeLimits']
+    const hasConnectorFields = ['ip', 'port', 'mysqlHost', 'mysqlUser', 'mysqlPassword', 'mysqlDatabase', 'mysqlPort', 'mysqlTable', 'apiKey', 'timeLimits', 'pullCenter']
       .some((field) => Object.prototype.hasOwnProperty.call(body, field));
     if (!hasConnectorFields && (Array.isArray(allowedIPs) || typeof enforceIpWhitelist === 'boolean')) {
       const db = getAdminDb();
@@ -255,6 +277,7 @@ export async function POST(req: Request) {
       allowedIPs: allowedIPs || baseConfig.allowedIPs,
       enforceIpWhitelist: typeof enforceIpWhitelist === 'boolean' ? enforceIpWhitelist : baseConfig.enforceIpWhitelist,
       timeLimits: timeLimits !== undefined ? timeLimits : baseConfig.timeLimits,
+      pullCenter: pullCenter !== undefined ? { ...baseConfig.pullCenter, ...pullCenter } : baseConfig.pullCenter,
       machine: {
         ip: ip !== undefined ? ip : baseConfig.machine.ip,
         port: port ? Number(port) : baseConfig.machine.port,
@@ -275,6 +298,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Biometric settings storage is unavailable.' }, { status: 503 });
     }
     await db.collection('system_settings').doc(`biometric_config_${authorization.branchId}`).set(updatedConfig, { merge: true });
+
+    // Persist non-secret runtime settings locally for Electron / self-hosted LAN engine
+    if (!isHostedBiometricServer()) {
+      try {
+        const configPath = getBiometricConfigPath();
+        const existingLocal = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf-8')) : {};
+        const localSafe = {
+          ...existingLocal,
+          branchId: updatedConfig.branchId,
+          allowedIPs: updatedConfig.allowedIPs,
+          enforceIpWhitelist: updatedConfig.enforceIpWhitelist,
+          timeLimits: updatedConfig.timeLimits,
+          pullCenter: updatedConfig.pullCenter,
+          machine: updatedConfig.machine,
+          updatedAt: updatedConfig.updatedAt,
+        };
+        fs.writeFileSync(configPath, JSON.stringify(localSafe, null, 2), 'utf-8');
+      } catch (_) {}
+    }
 
     return NextResponse.json({
       success: true,

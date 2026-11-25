@@ -207,13 +207,13 @@ test('7. Command Acknowledgment parsing for non-zero Return (failure)', () => {
 test('8. RealTime FK Server & Log Client are enabled and verified for local app and API', () => {
   const root = path.resolve(__dirname, '..');
   const route = fs.readFileSync(path.join(root, 'src/app/api/biometric/sql-webhook/route.ts'), 'utf8');
-  const setup = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+  const setup = fs.readFileSync(path.join(root, 'src/components/salary/desktop-direct-biometric-hub.tsx'), 'utf8');
   const guide = fs.readFileSync(path.join(root, 'docs/BIOMETRIC_SETUP_BEGINNER_GUIDE.md'), 'utf8');
 
   assert.match(route, /action === 'save_fk_server_config'/);
   assert.match(route, /action === 'test_fk_server_connection'/);
   assert.match(route, /live_pull_fkserver/);
-  assert.match(setup, /Method 6: RealTime Biometrics & FK Server Integration/);
+  assert.match(setup, /Online Biometric Pull Center/);
   for (const method of [
     'ADMS Cloud Push',
     'Direct LAN Socket',

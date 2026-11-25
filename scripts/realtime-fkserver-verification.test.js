@@ -58,13 +58,14 @@ test('4. Desktop Main Process auto-provisions Realsoftwebuser and Realtime Devic
   assert.match(mainJs, /RealTime & FK Server Integration Hub/);
 });
 
-test('5. Unified Biometric Setup Hub renders Method 6 with interactive test & pull controls', () => {
+test('5. Unified Biometric Hub delegates Desktop Online Biometric Pull Center with FKWeb & TCP controls', () => {
   const root = path.resolve(__dirname, '..');
   const hubContent = fs.readFileSync(path.join(root, 'src/components/salary/unified-biometric-setup-hub.tsx'), 'utf8');
+  const desktopContent = fs.readFileSync(path.join(root, 'src/components/salary/desktop-direct-biometric-hub.tsx'), 'utf8');
 
-  assert.match(hubContent, /6\. RealTime FK Server/);
-  assert.match(hubContent, /Method 6: RealTime Biometrics & FK Server Integration/);
-  assert.match(hubContent, /handleTestFkServerConfig/);
-  assert.match(hubContent, /handlePullFkServerLogs/);
-  assert.match(hubContent, /Api_Realtime\.com/);
+  assert.match(hubContent, /<DesktopDirectBiometricHub/);
+  assert.match(hubContent, /<OfflineBiometricImporter/);
+  assert.match(desktopContent, /Online Biometric Pull Center/);
+  assert.match(desktopContent, /handlePullTcpPunches/);
+  assert.match(desktopContent, /handleQueueSdkCommand/);
 });

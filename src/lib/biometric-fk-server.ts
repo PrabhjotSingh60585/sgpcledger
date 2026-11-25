@@ -277,6 +277,104 @@ export async function processRealtimeFkPunch(punch: {
 }
 
 /**
+ * Encodes a UTF-8 command parameter string into BSCommBuffer format:
+ * [4-byte LE uint32 (bytes.length + 1)][UTF-8 bytes][0x00 terminator]
+ * Matches `createBSCommBufferFromString` in SDK_Php_Mongo/index.php.
+ */
+export function encodeFkCommString(commandParameterText: string): Buffer {
+  if (!commandParameterText) {
+    return Buffer.alloc(4, 0);
+  }
+  const textBytes = Buffer.from(commandParameterText, 'utf8');
+  const out = Buffer.alloc(4 + textBytes.length + 1);
+  out.writeUInt32LE(textBytes.length + 1, 0);
+  textBytes.copy(out, 4);
+  out[4 + textBytes.length] = 0;
+  return out;
+}
+
+/**
+ * Extracts multiple back-to-back JSON records from a binary GET_LOG_DATA stream
+ * (supporting optional gzip compression and BSComm string/binary wrapping).
+ * Matches `saveDownloadedLogData` in SDK_Php_Mongo/index.php.
+ */
+export function extractAllLeadingJsons(rawInput: Buffer): any[] {
+  if (!rawInput || rawInput.length === 0) return [];
+  let buf = rawInput;
+  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+    try {
+      buf = zlib.gunzipSync(buf);
+    } catch (_) {}
+  }
+
+  // If BSComm wrapped ([lenText][string][lenBin][bin]), inspect both string + binary blocks
+  const textStr = buf.toString('utf8');
+  const results: any[] = [];
+  let idx = 0;
+  const len = textStr.length;
+
+  while (idx < len) {
+    const start = textStr.indexOf('{', idx);
+    if (start === -1) break;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let endPos = -1;
+
+    for (let i = start; i < len; i++) {
+      const ch = textStr[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          endPos = i;
+          break;
+        }
+      }
+    }
+
+    if (endPos === -1) break;
+    const slice = textStr.slice(start, endPos + 1);
+    try {
+      const parsed = JSON.parse(slice);
+      if (parsed && typeof parsed === 'object') {
+        results.push(parsed);
+      }
+    } catch (_) {}
+    idx = endPos + 1;
+  }
+
+  return results;
+}
+
+/**
+ * Extracts unique digit user IDs from fixed-width space-padded GET_USER_ID_LIST payload.
+ * Matches `saveUserIdList` in SDK_Php_Mongo/index.php.
+ */
+export function parseFkUserIdList(rawInput: Buffer | string): string[] {
+  const text = Buffer.isBuffer(rawInput) ? rawInput.toString('utf8') : String(rawInput || '');
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('{')) {
+    try {
+      const obj = JSON.parse(trimmed);
+      if (obj && typeof obj === 'object' && ('user_id_count' in obj || 'one_user_id_size' in obj)) {
+        return [];
+      }
+    } catch (_) {}
+  }
+  const matches = trimmed.match(/[0-9]+/g) || [];
+  return Array.from(new Set(matches.filter(Boolean)));
+}
+
+/**
  * Builds standard FK Server HTTP response headers and body
  */
 export function buildFkResponse(options: {
@@ -284,6 +382,7 @@ export function buildFkResponse(options: {
   transId?: string;
   cmdCode?: string;
   bodyText?: string;
+  bodyBuffer?: Buffer;
 }): Response {
   const responseCode = options.responseCode || 'OK';
   const transId = options.transId || '0';
@@ -294,13 +393,17 @@ export function buildFkResponse(options: {
   headers.set('trans_id', transId);
   headers.set('cmd_code', cmdCode);
   headers.set('Content-Type', 'application/octet-stream');
-  headers.set('Server', 'SGPC-Realtime-BioServer/1.0.6');
+  headers.set('Server', 'SGPC-Realtime-BioServer/2.2.0');
   headers.set('Cache-Control', 'no-cache, no-store');
 
-  const body = options.bodyText ? Buffer.from(options.bodyText, 'utf8') : Buffer.alloc(0);
+  const body = options.bodyBuffer
+    ? options.bodyBuffer
+    : options.bodyText
+    ? Buffer.from(options.bodyText, 'utf8')
+    : Buffer.alloc(0);
   headers.set('Content-Length', String(body.length));
 
-  return new Response(body, {
+  return new Response(new Uint8Array(body), {
     status: 200,
     headers,
   });

@@ -27,50 +27,61 @@ test('1. SHA-256 Punch Hash is deterministic and idempotent across sources', () 
   assert.equal(hash1.length, 64, 'SHA-256 hex digest must be 64 characters long');
 });
 
-test('2. Web Online Biometric Hub strictly excludes TCP/LAN/localhost controls', () => {
-  const webHubPath = path.join(rootDir, 'src/components/salary/web-online-biometric-hub.tsx');
-  assert.ok(fs.existsSync(webHubPath), 'web-online-biometric-hub.tsx must exist');
-  
-  const content = fs.readFileSync(webHubPath, 'utf8');
+test('2. Unified Biometric Setup Hub strictly restricts Web App to Offline Method only', () => {
+  const hubPath = path.join(rootDir, 'src/components/salary/unified-biometric-setup-hub.tsx');
+  const offlineImporterPath = path.join(rootDir, 'src/components/salary/offline-biometric-importer.tsx');
+  assert.ok(fs.existsSync(hubPath), 'unified-biometric-setup-hub.tsx must exist');
+  assert.ok(fs.existsSync(offlineImporterPath), 'offline-biometric-importer.tsx must exist');
 
-  // Verify Web Hub focuses on Online APIs
-  assert.match(content, /Online Biometric Connection/i, 'Must contain Online Biometric Connection header');
-  assert.match(content, /Official RealTime Cloud API/i, 'Must present Cloud API method');
-  assert.match(content, /Online FK Server \/ Cloud Push/i, 'Must present Cloud Push method');
-
-  // Verify strict Web restrictions (no TCP sockets, no localhost:34567, no MySQL, no XAMPP)
-  assert.equal(/net\.Socket/.test(content), false, 'Web component must never import or reference raw net.Socket');
-  assert.equal(/localhost:34567/.test(content), false, 'Web component must never reference localhost:34567');
-  assert.equal(/XAMPP/i.test(content), false, 'Web component must not mention XAMPP');
-  assert.equal(/electronAPI\.testBiometricTcp/.test(content), false, 'Web component must not call desktop TCP IPC');
+  const content = fs.readFileSync(hubPath, 'utf8');
+  assert.match(content, /electronAPI/, 'Must detect desktop runtime via window.electronAPI');
+  assert.match(content, /<DesktopDirectBiometricHub/, 'Must render Desktop Hub only on Desktop');
+  assert.match(content, /<OfflineBiometricImporter/, 'Must render Offline Method ONLY in Web App');
+  assert.equal(/<WebOnlineBiometricHub/.test(content), false, 'Must not render duplicate WebOnlineBiometricHub');
+  assert.equal(/Legacy Cloud Webhook API/.test(content), false, 'Must not show duplicate Legacy Cloud Webhook switcher');
 });
 
-test('3. Desktop Direct Biometric Hub exposes TCP, Embedded FK, and Offline Queue', () => {
+test('3. Desktop Direct Biometric Hub provides ONLY ONE Online Biometric Pull Center with all SDK_Php_Mongo parameters, Live Auto-Refresh, and preserved Offline Method', () => {
   const desktopHubPath = path.join(rootDir, 'src/components/salary/desktop-direct-biometric-hub.tsx');
   assert.ok(fs.existsSync(desktopHubPath), 'desktop-direct-biometric-hub.tsx must exist');
 
   const content = fs.readFileSync(desktopHubPath, 'utf8');
 
-  // Verify Desktop Hub focuses on Direct Connection
-  assert.match(content, /Direct Biometric Machine Connection/i, 'Must contain Direct Biometric Machine Connection header');
-  assert.match(content, /Direct LAN TCP\/IP Socket/i, 'Must present direct TCP method');
-  assert.match(content, /Embedded Local FK Server/i, 'Must present embedded FK server method');
-  assert.match(content, /Offline Queue & Cloud Sync/i, 'Must present offline queue method');
+  // Single consolidated Online Pull Center + Preserved Offline Method
+  assert.match(content, /Online Biometric Pull Center/, 'Must expose the single Online Biometric Pull Center');
+  assert.match(content, /<OfflineBiometricImporter/, 'Must preserve Offline USB & File Import method');
+  assert.match(content, /Offline Attendance Queue &amp; Cloud Synchronization/, 'Must preserve Offline Queue');
 
-  // Verify Desktop IPC integration
+  // All SDK_Php_Mongo & LAN setting parameters + Live Auto-Refresh
+  assert.match(content, /autoRefreshEnabled/, 'Must support live auto-refresh toggle');
+  assert.match(content, /autoRefreshSec/, 'Must support configurable live refresh interval');
+  assert.match(content, /alternateIoMode/, 'Must support SDK_Php_Mongo server alternating IN/OUT setting');
+  assert.match(content, /logFromDate/, 'Must support GET_LOG_DATA begin_time date parameter');
+  assert.match(content, /logToDate/, 'Must support GET_LOG_DATA end_time date parameter');
+  assert.match(content, /fkBinDataLib/, 'Must support fk_bin_data_lib parameter');
+  assert.match(content, /mongoUri/, 'Must support Mongo bridge URI parameter');
+  assert.match(content, /\/api\/biometric\/commands/, 'Must dispatch SDK commands via /api/biometric/commands');
+
+  // Desktop IPC integration
   assert.match(content, /electronAPI\.testBiometricTcp/, 'Must connect to Electron TCP testing IPC');
   assert.match(content, /electronAPI\.getBiometricQueueStatus/, 'Must connect to Electron Queue Status IPC');
   assert.match(content, /electronAPI\.flushBiometricQueue/, 'Must connect to Electron Flush Queue IPC');
 });
 
-test('4. Unified Biometric Setup Hub uses strict platform detection', () => {
-  const hubPath = path.join(rootDir, 'src/components/salary/unified-biometric-setup-hub.tsx');
-  const content = fs.readFileSync(hubPath, 'utf8');
+test('4. Backend FKWeb route supports SDK_Php_Mongo receive_cmd, send_cmd_result, and GET_LOG_DATA parsing', () => {
+  const fkHelper = fs.readFileSync(path.join(rootDir, 'src/lib/biometric-fk-server.ts'), 'utf8');
+  const fkRoute = fs.readFileSync(path.join(rootDir, 'src/app/api/biometric/realtime-fkweb/route.ts'), 'utf8');
+  const cmdRoute = fs.readFileSync(path.join(rootDir, 'src/app/api/biometric/commands/route.ts'), 'utf8');
 
-  // Checks for electronAPI availability to toggle Web vs Desktop
-  assert.match(content, /electronAPI/, 'Must detect desktop via window.electronAPI');
-  assert.match(content, /<DesktopDirectBiometricHub/, 'Must render Desktop Hub when running on Desktop');
-  assert.match(content, /<WebOnlineBiometricHub/, 'Must render Web Hub when running on Web');
+  assert.match(fkHelper, /encodeFkCommString/, 'Must export BSComm command encoder');
+  assert.match(fkHelper, /extractAllLeadingJsons/, 'Must export multi-record log extractor');
+  assert.match(fkHelper, /parseFkUserIdList/, 'Must export user ID list parser');
+  assert.match(fkRoute, /encodeFkCommString/, 'FKWeb receive_cmd must encode pending commands');
+  assert.match(fkRoute, /GET_LOG_DATA/, 'FKWeb send_cmd_result must handle GET_LOG_DATA');
+  assert.match(fkRoute, /GET_USER_ID_LIST/, 'FKWeb send_cmd_result must handle GET_USER_ID_LIST');
+  assert.match(fkRoute, /alternateIoMode/, 'FKWeb realtime_glog must honor alternateIoMode setting');
+  assert.match(cmdRoute, /GET_LOG_DATA/, 'Commands API must support queueing GET_LOG_DATA');
+  assert.match(cmdRoute, /SET_TIME/, 'Commands API must support queueing SET_TIME');
 });
 
 test('5. Desktop Direct Manager handles offline queue with persistence and deduplication', () => {

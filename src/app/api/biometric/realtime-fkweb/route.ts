@@ -4,6 +4,9 @@ import {
   parseFkDateTime,
   processRealtimeFkPunch,
   buildFkResponse,
+  encodeFkCommString,
+  extractAllLeadingJsons,
+  parseFkUserIdList,
 } from '@/lib/biometric-fk-server';
 import { ingestBiometricPunches } from '@/lib/attendance-ingest';
 // Backward-compatible alias for attendance ingestion test verification
@@ -107,9 +110,44 @@ export async function POST(req: Request) {
     if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) return fail(403, 'device_not_authorized');
   } catch { return fail(503, 'registry_unavailable'); }
 
-  // 2. Handle Machine Heartbeat / Command Polling: receive_cmd
+  // 2. Handle Machine Heartbeat / Command Polling: receive_cmd (SDK_Php_Mongo FIFO command queue)
   if (requestCode === 'receive_cmd') {
     await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
+    try {
+      const db = getAdminDb();
+      if (db && branchId && devId) {
+        const pendingSnap = await db
+          .collection('biometric_commands')
+          .where('branchId', '==', branchId)
+          .where('status', '==', 'pending')
+          .limit(20)
+          .get();
+
+        const pendingCmd = pendingSnap.docs
+          .map((d: any) => ({ docRef: d.ref, ...d.data() }))
+          .filter((c: any) => c.protocol === 'fkweb' && (c.devId === devId || c.deviceId === devId))
+          .sort((a: any, b: any) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))[0];
+
+        if (pendingCmd) {
+          const now = new Date().toISOString();
+          await pendingCmd.docRef.update({
+            status: 'running',
+            dispatchedAt: now,
+            updatedAt: now,
+          });
+          const bodyBuffer = encodeFkCommString(String(pendingCmd.cmdParam || ''));
+          return buildFkResponse({
+            responseCode: 'OK',
+            transId: String(pendingCmd.transId || transId || '1'),
+            cmdCode: String(pendingCmd.cmdCode),
+            bodyBuffer,
+          });
+        }
+      }
+    } catch (cmdErr: any) {
+      console.warn('[Realtime FK Server] Pending command lookup notice:', cmdErr?.message);
+    }
+
     return buildFkResponse({
       responseCode: 'OK',
       transId,
@@ -117,9 +155,122 @@ export async function POST(req: Request) {
     });
   }
 
-  // 3. Handle Machine Command Result Reporting: send_cmd_result
+  // 3. Handle Machine Command Result Reporting: send_cmd_result (GET_LOG_DATA, GET_USER_ID_LIST, GET_USER_INFO)
   if (requestCode === 'send_cmd_result') {
-    await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
+    const cmdReturnCode = getHeader('cmd_return_code').toLowerCase() || 'ok';
+    let cmdBodyBuffer: Buffer = Buffer.alloc(0);
+    try {
+      cmdBodyBuffer = Buffer.from(await req.arrayBuffer());
+    } catch (_) {}
+
+    let savedLogsCount = 0;
+    try {
+      const db = getAdminDb();
+      if (db && branchId && devId && transId) {
+        const cmdSnap = await db
+          .collection('biometric_commands')
+          .where('branchId', '==', branchId)
+          .where('transId', '==', transId)
+          .limit(5)
+          .get();
+
+        const cmdDoc = cmdSnap.docs.find((d: any) => {
+          const data = d.data();
+          return data.devId === devId || data.deviceId === devId;
+        });
+
+        const cmdData = cmdDoc?.data();
+        let resultSummary = cmdReturnCode === 'ok' ? 'Command completed cleanly.' : `Device error: ${cmdReturnCode}`;
+
+        if (cmdReturnCode === 'ok' && cmdData) {
+          if (cmdData.cmdCode === 'GET_LOG_DATA' && cmdBodyBuffer.length > 0) {
+            const parsedRange = (() => {
+              try {
+                return JSON.parse(String(cmdData.cmdParam || '{}'));
+              } catch {
+                return {};
+              }
+            })();
+            const allRecords = extractAllLeadingJsons(cmdBodyBuffer);
+            const beginTimeStr = String(parsedRange.begin_time || '');
+            const endTimeStr = String(parsedRange.end_time || '');
+
+            const filteredPunches = allRecords
+              .filter((r) => r && r.user_id && r.io_time)
+              .map((r) => {
+                const parsedDt = parseFkDateTime(String(r.io_time));
+                const compactDt = `${parsedDt.logDate.replace(/-/g, '')}${parsedDt.logTime.replace(/:/g, '')}`;
+                return { record: r, parsedDt, compactDt };
+              })
+              .filter(({ compactDt }) => {
+                if (beginTimeStr && compactDt < beginTimeStr) return false;
+                if (endTimeStr && compactDt > endTimeStr) return false;
+                return true;
+              })
+              .map(({ record, parsedDt }) => ({
+                biometricId: String(record.user_id).trim(),
+                logDate: parsedDt.logDate,
+                logTime: parsedDt.logTime,
+                direction: Number(record.io_mode) === 1 ? 'Out' : 'In',
+                deviceNo: devId,
+                verifyMode: record.verify_mode ?? 1,
+                rawRecord: record,
+              }));
+
+            if (filteredPunches.length > 0) {
+              const ingestRes = await ingestBiometricPunches({
+                branchId,
+                punches: filteredPunches,
+                sourceConnectionType: 'cloud_fk',
+              });
+              savedLogsCount = ingestRes.saved;
+              resultSummary = `Pulled ${filteredPunches.length} log(s): ${ingestRes.saved} new, ${ingestRes.duplicates} existing.`;
+            } else {
+              resultSummary = 'Device replied OK; 0 attendance logs in requested range.';
+            }
+          } else if (cmdData.cmdCode === 'GET_USER_ID_LIST' && cmdBodyBuffer.length > 0) {
+            const ids = parseFkUserIdList(cmdBodyBuffer);
+            if (ids.length > 0 && deviceDocId) {
+              const devSnap = await db.collection('biometric_devices').doc(deviceDocId).get();
+              const existingIds: string[] = Array.isArray(devSnap.data()?.enrolledUserIds) ? devSnap.data()?.enrolledUserIds : [];
+              const merged = Array.from(new Set([...existingIds, ...ids]));
+              await db.collection('biometric_devices').doc(deviceDocId).update({
+                enrolledUserIds: merged,
+                updatedAt: new Date().toISOString(),
+              });
+              resultSummary = `Received ${ids.length} enrolled user ID(s) (${merged.length} total cached).`;
+            } else {
+              resultSummary = 'Received GET_USER_ID_LIST metadata header.';
+            }
+          } else if (cmdData.cmdCode === 'GET_USER_INFO' && cmdBodyBuffer.length > 0) {
+            const parsedUser = parseFkCommBuffer(cmdBodyBuffer);
+            if (parsedUser?.jsonPayload) {
+              resultSummary = `User ${parsedUser.jsonPayload.user_id || ''}: ${parsedUser.jsonPayload.user_name || 'N/A'} (${parsedUser.jsonPayload.user_privilege || 'User'})`;
+              if (deviceDocId) {
+                await db.collection('biometric_devices').doc(deviceDocId).update({
+                  lastUserInfo: parsedUser.jsonPayload,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
+          }
+        }
+
+        if (cmdDoc) {
+          await cmdDoc.ref.update({
+            status: cmdReturnCode === 'ok' ? 'done' : 'error',
+            result: cmdReturnCode,
+            resultSummary,
+            completedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+    } catch (resErr: any) {
+      console.warn('[Realtime FK Server] send_cmd_result handling notice:', resErr?.message);
+    }
+
+    await touchDeviceHeartbeat(deviceDocId, clientIp, savedLogsCount);
     return buildFkResponse({
       responseCode: 'OK',
       transId,
@@ -182,6 +333,36 @@ export async function POST(req: Request) {
         skipLocalPersistence: true,
       });
 
+      // SDK_Php_Mongo lastIoMode(): if branch pullCenter.alternateIoMode is enabled,
+      // alternate IN/OUT from this user's most recent punch on the same date.
+      let resolvedDirection: 'In' | 'Out' = punchRecord.direction;
+      try {
+        const db = getAdminDb();
+        if (db && branchId) {
+          const cfgSnap = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+          const alternateEnabled = cfgSnap.data()?.pullCenter?.alternateIoMode === true;
+          if (alternateEnabled) {
+            const existingDaySnap = await db
+              .collection('attendance_logs')
+              .where('branchId', '==', branchId)
+              .where('biometricId', '==', punchRecord.userId)
+              .limit(40)
+              .get();
+            const sameDayPrevious = existingDaySnap.docs
+              .map((d: any) => d.data())
+              .filter((d: any) => String(d.logDate || String(d.punchTime || '').slice(0, 10)) === punchRecord.logDate)
+              .filter((d: any) => String(d.logTime || String(d.punchTime || '').slice(11, 19)) !== punchRecord.logTime)
+              .sort((a: any, b: any) => String(b.punchTime || '').localeCompare(String(a.punchTime || '')));
+            if (sameDayPrevious.length > 0) {
+              const lastType = String(sameDayPrevious[0].punchType || '').toLowerCase();
+              resolvedDirection = lastType === 'in' ? 'Out' : 'In';
+            } else {
+              resolvedDirection = 'In';
+            }
+          }
+        }
+      } catch (_) {}
+
       // Directly ingest into shared attendance pipeline (Zero external HTTP dependencies)
       try {
         const result = await ingestBiometricPunches({
@@ -191,9 +372,9 @@ export async function POST(req: Request) {
               biometricId: punchRecord.userId,
               logDate: punchRecord.logDate,
               logTime: punchRecord.logTime,
-              direction: punchRecord.direction,
+              direction: resolvedDirection,
               deviceNo: punchRecord.devId,
-              rawRecord: punchRecord.rawRecord,
+              rawRecord: { ...(punchRecord.rawRecord || {}), deviceIoMode: finalIoMode },
             },
           ],
           sourceConnectionType: 'cloud_fk',
