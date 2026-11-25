@@ -18,17 +18,17 @@ export const SUPER_ADMIN_EMAILS = [
 export type AdminRequestContext = {
   uid: string;
   profile: UserProfile;
-  canonicalRole: PortalId;
+  canonicalRole?: PortalId;
   isSuperAdmin: boolean;
   isAdmin: boolean;
   isExecutive: boolean;
   isBranch: boolean;
-  isPrincipal: boolean;
-  isAuditor: boolean;
-  isSecretaryEducation: boolean;
-  isAssistantDirector: boolean;
-  isHeadOffice: boolean;
-  isDeveloper: boolean;
+  isPrincipal?: boolean;
+  isAuditor?: boolean;
+  isSecretaryEducation?: boolean;
+  isAssistantDirector?: boolean;
+  isHeadOffice?: boolean;
+  isDeveloper?: boolean;
   /** Email from the verified ID token — profile.email can be missing or stale. */
   authEmail: string | null;
 };

@@ -349,7 +349,7 @@ export default function PendingSalaryTab({
             netPayable: net,
             amountPaid: paid,
             remainingUnpaid: unpaid,
-            approvalStatus: sal.status,
+            approvalStatus: sal.status as any,
             paymentStatus,
             voucherRef,
             lastUpdatedDate: sal.approvedAt || sal.description || format(new Date(), 'dd-MM-yyyy'),

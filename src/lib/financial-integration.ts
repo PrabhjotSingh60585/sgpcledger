@@ -479,6 +479,7 @@ export interface BuildFinancialLedgerInput {
 export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput): {
   incomeTransactions: FinancialTransaction[];
   expenditureTransactions: FinancialTransaction[];
+  budgetUtilizationTransactions: FinancialTransaction[];
   allTransactions: FinancialTransaction[];
 } {
   const {
@@ -803,7 +804,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
 
   salaries.forEach(sal => {
     if (!sal) return;
-    if ((sal as any).isDeleted || (sal as any).deleted || sal.status === 'deleted') return;
+    if ((sal as any).isDeleted || (sal as any).deleted || (sal.status as any) === 'deleted') return;
     const salStatus = String(sal.status || '').toLowerCase().trim();
 
     // Submitted, review, pending, or draft records have zero financial/accounts authority
@@ -875,7 +876,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   advances.forEach(adv => {
     if (!adv) return;
     // Exclude soft-deleted or purged records
-    if ((adv as any).isDeleted || (adv as any).deleted || adv.status === 'Deleted') return;
+    if ((adv as any).isDeleted || (adv as any).deleted || (adv.status as any) === 'Deleted') return;
     // Exclude manual credit and opening balance records (these are opening balance sheet entries, never operational cash expenditures)
     if (adv.type === 'manual_credit' || (adv as any).isManualCredit) return;
     if (adv.budget === 'Opening Balance' || adv.description === 'Bank Opening Balance' || (adv.purpose && /opening balance/i.test(adv.purpose))) return;

@@ -83,7 +83,7 @@ export class PermissionResolver {
 
     if (isDeveloper) {
       // Developer has technical clearance, but ZERO operational approval or financial posting authority
-      if (action === 'approve' || action === 'post') {
+      if (action === 'approve' || (action as string) === 'post') {
         return {
           allowed: false,
           reason: 'Developer / Super Admin has zero operational approval or financial posting authority (Architectural Governance Rule)',
@@ -123,7 +123,7 @@ export class PermissionResolver {
 
     if (isAssistantDirector) {
       // Operational financial approvals blocked by default; academic supervision allowed
-      if (action === 'approve' || action === 'post') {
+      if (action === 'approve' || (action as string) === 'post') {
         return {
           allowed: false,
           reason: 'Assistant Director has academic oversight only; operational and financial sanction requires Auditor / Secretary approval',

@@ -366,7 +366,7 @@ export function AdminMultiBranchApprovalsHub() {
         // Direct operational record handling
         if (req.module === 'Salary' && refId) {
           const nextStatus = actionModal.action === 'Approved' ? 'approved' : actionModal.action === 'Rejected' ? 'rejected' : 'review';
-          await updateSalaryStatus(refId, nextStatus);
+          await updateSalaryStatus(refId, nextStatus as any);
         } else if (req.module === 'Advance' && refId && bId) {
           const nextStatus = actionModal.action === 'Approved' ? 'Approved' : actionModal.action === 'Rejected' ? 'Rejected' : 'Draft';
           await updateAdvance(refId, bId, { status: nextStatus, remarks: actionModal.comments });

@@ -78,6 +78,16 @@ export function DesktopDirectBiometricHub({
   // 2 Primary Supported Methods + Diagnostics (Default to Native SDK Push)
   const [activeSubTab, setActiveSubTab] = useState<'lan-tcp' | 'embedded-fk' | 'offline-mode' | 'offline-queue'>('embedded-fk');
 
+  // Dynamic Browser Origin / Host Detection
+  const [currentHost, setCurrentHost] = useState<string>('127.0.0.1');
+  const [currentOrigin, setCurrentOrigin] = useState<string>('');
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setCurrentHost(window.location.hostname || '127.0.0.1');
+      setCurrentOrigin(window.location.origin || '');
+    }
+  }, []);
+
   // Direct LAN Socket State
   const [machineIp, setMachineIp] = useState<string>('192.168.018.198');
   const [machinePort, setMachinePort] = useState<string>('5005');
@@ -418,17 +428,14 @@ export function DesktopDirectBiometricHub({
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl md:text-2xl font-black tracking-tight text-white">
-                    Direct Biometric Machine Connection
+                    Direct Biometric Machine Connection &amp; Sync Hub
                   </h2>
                   <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/40 text-[10px] uppercase font-bold tracking-wider">
-                    Desktop LAN Method Only
+                    Native SDK &amp; Offline Importer
                   </Badge>
                 </div>
                 <p className="text-xs md:text-sm text-slate-300 max-w-2xl leading-relaxed mt-1">
-                  SGPC Ledger Desktop connects directly to the biometric terminal over your local network.
-                  <span className="text-emerald-300 font-semibold ml-1">
-                    Direct TCP/IP socket pulling, embedded local receiver, and offline file import with zero third-party dependencies.
-                  </span>
+                  Universal SGPC Biometric Terminal Hub: Direct RealTime machine push over Wi-Fi/LAN to <code className="text-emerald-300 font-mono">/index.php</code> and offline file import with automated staff ID matching.
                 </p>
               </div>
             </div>
@@ -661,21 +668,23 @@ export function DesktopDirectBiometricHub({
           <CardContent className="p-6 space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="text-[11px] font-bold text-slate-500 uppercase">Server Local IP</div>
-                <div className="font-mono text-sm font-black text-slate-900">127.0.0.1 (or Local LAN IP)</div>
-                <div className="text-[10px] text-slate-500">Enter this PC&apos;s IP in the terminal menu</div>
+                <div className="text-[11px] font-bold text-slate-500 uppercase">Server Host / IP</div>
+                <div className="font-mono text-sm font-black text-slate-900">{currentHost || '127.0.0.1'}</div>
+                <div className="text-[10px] text-slate-500">Enter this PC or Server IPv4 in terminal comm menu</div>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="text-[11px] font-bold text-slate-500 uppercase">Local Listener Port</div>
-                <div className="font-mono text-sm font-black text-slate-900">34567</div>
-                <div className="text-[10px] text-slate-500">Windows Defender Firewall rule pre-configured</div>
+                <div className="text-[11px] font-bold text-slate-500 uppercase">Server Port</div>
+                <div className="font-mono text-sm font-black text-slate-900">34567 / 8000 (or Port 80/443)</div>
+                <div className="text-[10px] text-slate-500">Listener port for RealTime device HTTP push</div>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="text-[11px] font-bold text-slate-500 uppercase">Web Path</div>
-                <div className="font-mono text-sm font-black text-emerald-700">/index.php or /Default.aspx</div>
-                <div className="text-[10px] text-slate-500">RealTime SDK standard endpoint</div>
+                <div className="text-[11px] font-bold text-slate-500 uppercase">Push Web Path</div>
+                <div className="font-mono text-sm font-black text-emerald-700 truncate">
+                  {currentOrigin ? `${currentOrigin}/index.php` : '/index.php'}
+                </div>
+                <div className="text-[10px] text-slate-500">Native PHP SDK endpoint for real-time punch push</div>
               </div>
             </div>
 
@@ -1001,3 +1010,5 @@ export function DesktopDirectBiometricHub({
     </div>
   );
 }
+
+export { DesktopDirectBiometricHub as DirectBiometricHub };

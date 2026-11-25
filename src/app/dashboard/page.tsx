@@ -82,14 +82,14 @@ export default function DashboardPage() {
   // ── Canonical role resolution (single source of truth) ───────────────────
   const portalId = resolvePortalId(currentUserRole, currentUserProfile?.role);
   const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-  const isActualSuperAdmin = portalId === 'developer' || (isSuperAdmin && portalId !== 'auditor');
+  const isActualSuperAdmin = (portalId as any) === 'developer' || (isSuperAdmin && portalId !== 'auditor');
 
   // Derived booleans kept for backward-compat with child components
   const isAdmin      = portalId === 'auditor';
   const isExecutive  = portalId === 'secretary_education' || portalId === 'assistant_director';
   const isPrincipal  = portalId === 'principal';
   const isBranch     = portalId === 'branch';
-  const isCentralOversight = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || portalId === 'developer' || (portalId as string) === 'developer' || portalId === 'head_office';
+  const isCentralOversight = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || (portalId as any) === 'developer' || portalId === 'head_office';
   const canAccessApprovals = isCentralOversight || isPrincipal || isBranch;
   const canScopeBranch = isCentralOversight;
   const roleType = (isActualSuperAdmin ? 'superadmin' : isPrincipal ? 'principal' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
