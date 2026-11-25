@@ -212,6 +212,8 @@ function BiometricUploadCard({
   const firestore = useFirestore();
   const db = firestore;
   const currentBranchId = branchRootId;
+  const [desktopRuntime, setDesktopRuntime] = React.useState(false);
+  React.useEffect(() => { setDesktopRuntime(Boolean((window as any).electronAPI)); }, []);
   const { toast } = useToast();
 
   const [holidaySearch, setHolidaySearch] = React.useState('');
@@ -715,6 +717,7 @@ function BiometricUploadCard({
     // 2. Fetch from /api/biometric/config and Firestore
     const loadPolicy = async () => {
       try {
+        if (!desktopRuntime) throw new Error('Use stored attendance policy');
         const res = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`, {
           headers: await getBiometricAuthHeaders(currentUser),
           cache: 'no-store',
@@ -756,7 +759,7 @@ function BiometricUploadCard({
 
     loadPolicy();
     return () => { isMounted = false; };
-  }, [currentBranchId, db]);
+  }, [currentBranchId, db, desktopRuntime]);
 
   const handleSaveTimeLimits = async () => {
     if (!currentBranchId) return;
@@ -790,6 +793,7 @@ function BiometricUploadCard({
 
       // 3. Persist to API route
       try {
+        if (!desktopRuntime) throw new Error('Use stored attendance policy');
         const response = await fetch('/api/biometric/config', {
           method: 'POST',
           headers: await getBiometricAuthHeaders(currentUser, true),
@@ -821,7 +825,7 @@ function BiometricUploadCard({
 
   // Load API Key for Biometric Webhook
   React.useEffect(() => {
-    if (!currentBranchId || !db || !biometricApiOpen) return;
+    if (!desktopRuntime || !currentBranchId || !db || !biometricApiOpen) return;
     
     let isMounted = true;
     
@@ -1777,7 +1781,7 @@ function BiometricUploadCard({
               <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">
                 <Sparkles className="h-3.5 w-3.5" /> Universal Attendance Hub
               </div>
-              <CardTitle className="text-xl font-black tracking-tight text-white md:text-2xl">Machine Data Link</CardTitle>
+              <CardTitle className="text-xl font-black tracking-tight text-white md:text-2xl">{desktopRuntime ? 'Machine Data Link' : 'Offline Attendance Upload'}</CardTitle>
             </div>
           </div>
           <CardDescription className="max-w-xl text-xs font-medium text-slate-300 md:text-sm">
@@ -1795,7 +1799,7 @@ function BiometricUploadCard({
                 value="devices"
                 className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"
               >
-                <Cpu className="h-4 w-4" /> Biometric Devices
+                <Cpu className="h-4 w-4" /> {desktopRuntime ? 'Biometric Devices' : 'Offline Attendance Upload'}
               </TabsTrigger>
               <TabsTrigger
                 value="holidays"
@@ -1811,7 +1815,7 @@ function BiometricUploadCard({
               </TabsTrigger>
             </TabsList>
             <TabsContent value="devices" className="mt-0">
-              <UnifiedBiometricSetupHub
+              {desktopRuntime ? <UnifiedBiometricSetupHub
                 currentBranchId={currentBranchId || ''}
                 attendanceMonth={month}
                 attendanceYear={year}
@@ -1821,7 +1825,16 @@ function BiometricUploadCard({
                     window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
                   }
                 }}
-              />
+              /> : <div className="space-y-4 rounded-2xl border p-5">
+                <p className="text-sm font-medium">Export attendance from your machine or local software, then upload the file for review.</p>
+                <div className="flex flex-wrap gap-3 items-center">
+                  <label className="text-sm">Month <select className="ml-2 border rounded p-2" value={month} onChange={e => onPeriodChange(Number(e.target.value), year)}>{Array.from({length:12}, (_,i) => <option key={i+1} value={i+1}>{format(new Date(2000,i,1),'MMMM')}</option>)}</select></label>
+                  <label className="text-sm">Year <input className="ml-2 border rounded p-2 w-24" type="number" min={2000} max={2100} value={year} onChange={e => { const y=Number(e.target.value); if(y>=2000 && y<=2100) onPeriodChange(month,y); }} /></label>
+                </div>
+                <Input type="file" ref={fileInputRef} accept=".dat,.txt,.log,.csv,.xls,.xlsx,.pdf" onChange={handleFileChange} />
+                <div className="flex flex-wrap gap-2"><Button onClick={handleProcessFile} disabled={!file || isProcessing || !currentBranchId || ['ALL','central'].includes(currentBranchId)}>{isProcessing ? 'Processing…' : 'Preview Attendance'}</Button><Button variant="outline" onClick={handleDownloadAttendanceTemplate}>Download Template</Button></div>
+                {(!currentBranchId || ['ALL','central'].includes(currentBranchId)) && <p className="text-sm text-amber-700">Select a specific institution before uploading.</p>}
+              </div>}
             </TabsContent>
             <TabsContent value="rules" className="mt-0 pt-2">
               <AttendanceSettingsPanel />
@@ -2068,7 +2081,7 @@ function BiometricUploadCard({
       </CardContent>
 
       {/* Biometric Webhook & Hardware Configuration Dialog */}
-      <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
+      {desktopRuntime && <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
         <DialogContent className="max-w-4xl max-h-[92vh] rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white flex flex-col">
           <DialogHeader className="p-6 md:p-8 bg-slate-900 text-white pb-6 shrink-0">
             <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
@@ -2260,7 +2273,7 @@ function BiometricUploadCard({
             </div>
           </Tabs>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
       {/* Pre-Commit Audit Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -3604,6 +3617,8 @@ function LiveLogsTab() {
 export default function AttendanceManagementTab() {
   const { currentBranchId, currentUser, leaveRequests = [] } = useData();
   const pendingLeavesCount = React.useMemo(() => (leaveRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length, [leaveRequests]);
+  const [desktopRuntime, setDesktopRuntime] = React.useState(false);
+  React.useEffect(() => { setDesktopRuntime(Boolean((window as any).electronAPI)); }, []);
   const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
   const [activeTab, setActiveTab] = React.useState<string>("biometric-upload");
   const today = new Date();
@@ -3640,7 +3655,7 @@ export default function AttendanceManagementTab() {
   }, [month, year, periodInitialized]);
 
   React.useEffect(() => {
-    if (!currentBranchId) return;
+    if (!desktopRuntime || !currentBranchId) return;
     let active = true;
     const loadUnmappedCount = async () => {
       try {
@@ -3657,23 +3672,22 @@ export default function AttendanceManagementTab() {
     };
     void loadUnmappedCount();
     return () => { active = false; };
-  }, [currentBranchId, currentUser]);
+  }, [currentBranchId, currentUser, desktopRuntime]);
 
   // Define 4 logical workflow stages for clear institutional hierarchy
   const STAGES = React.useMemo(() => [
     {
       id: 'biometric-feeds',
       stageNumber: 'STAGE 01',
-      title: 'Biometric & Raw Data',
-      subtitle: 'Terminals, USB, ADMS & Logs',
+      title: desktopRuntime ? 'Biometric & Raw Data' : 'Offline Attendance Upload',
+      subtitle: desktopRuntime ? 'Terminals, USB, ADMS & Logs' : 'Exported files & staff mapping',
       icon: Cpu,
       activeColor: 'border-teal-500 bg-teal-50/60 text-teal-900',
       badge: unmappedBadgeCount > 0 ? unmappedBadgeCount : null,
       badgeColor: 'bg-amber-500 text-white',
       subtabs: [
-        { id: 'biometric-upload', label: 'Biometric Devices & Setup', icon: Cpu },
-        { id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount },
-        { id: 'live-logs', label: 'Live Punch Stream', icon: Activity },
+        { id: 'biometric-upload', label: desktopRuntime ? 'Biometric Devices & Setup' : 'Offline Attendance Upload', icon: Cpu },
+        ...(desktopRuntime ? [{ id: 'unmapped-mapping', label: 'Unmapped Punches', icon: Fingerprint, badge: unmappedBadgeCount }, { id: 'live-logs', label: 'Live Punch Stream', icon: Activity }] : []),
       ],
     },
     {
@@ -3718,7 +3732,7 @@ export default function AttendanceManagementTab() {
         { id: 'leave-desk', label: 'Leave Desk Workspace', icon: CalendarDays },
       ],
     },
-  ], [unmappedBadgeCount, pendingLeavesCount]);
+  ], [unmappedBadgeCount, pendingLeavesCount, desktopRuntime]);
 
   const currentStage = React.useMemo(() => {
     for (const stage of STAGES) {
@@ -3748,9 +3762,9 @@ export default function AttendanceManagementTab() {
               <Fingerprint className="h-3.5 w-3.5" /> Attendance Management
             </span>
             <div className="space-y-2">
-              <h1 className="text-3xl font-black tracking-tight md:text-4xl">Workforce Attendance Control</h1>
+              <h1 className="text-3xl font-black tracking-tight md:text-4xl">Staff Attendance Desk</h1>
               <p className="max-w-2xl text-xs font-medium leading-relaxed text-slate-300 md:text-sm">
-                Sync biometric machines, resolve unmapped punches, apply institutional rules, and publish a payroll-ready muster — all from one command surface.
+                Import attendance records, match staff IDs, apply institutional rules, and prepare a payroll-ready muster.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -3764,10 +3778,10 @@ export default function AttendanceManagementTab() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setActiveTab('live-logs')}
+                onClick={() => setActiveTab(desktopRuntime ? 'live-logs' : 'biometric-upload')}
                 className="h-10 gap-2 rounded-xl border-white/20 bg-white/5 text-xs font-bold text-white hover:bg-white/10"
               >
-                <Activity className="h-4 w-4" /> Live Punch Stream
+                <Activity className="h-4 w-4" /> {desktopRuntime ? 'Live Punch Stream' : 'Offline Attendance Upload'}
               </Button>
               <Button
                 type="button"
@@ -3939,8 +3953,8 @@ export default function AttendanceManagementTab() {
             </Tabs>
           </div>
         </TabsContent>
-        <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
-        <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
+        {desktopRuntime && <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>}
+        {desktopRuntime && <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>}
         <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
         <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0">
           <AttendanceSpreadsheetDialog
