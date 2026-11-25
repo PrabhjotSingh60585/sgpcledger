@@ -23,7 +23,7 @@ type ModuleCard = {
 const modules: ModuleCard[] = [
   { title: 'Staff Directory & Dossiers', description: 'Employee records, service documents, verification and profile corrections.', href: '/dashboard/staff-documents', icon: Users, status: 'live' },
   { title: 'Salary & Payroll', description: 'Salary setup, calculations, drafts, review and payroll audit.', href: '/dashboard/salary', icon: Wallet, status: 'live' },
-  { title: 'Attendance & Shifts', description: 'Biometric devices, attendance rules, shifts, logs and monthly matrix.', href: '/dashboard/attendance', icon: Fingerprint, status: 'live' },
+  { title: 'Staff Attendance Desk', description: 'Offline attendance imports, attendance rules, shifts and monthly matrix.', href: '/dashboard/attendance', icon: Fingerprint, status: 'live' },
   { title: 'Leave Management', description: 'HR review, branch approval, staff balances, audit history and absence calendar.', href: '/dashboard/leaves', icon: CalendarDays, status: 'live' },
   { title: 'Users & Access', description: 'Staff login accounts, onboarding, roles, permissions and two-factor security.', href: '/dashboard/user-management', icon: ShieldCheck, status: 'live' },
   { title: 'HR Reports', description: 'Open consolidated salary and staff reporting.', href: '/dashboard/reports?category=Salary%20%26%20Staff', icon: ChartNoAxesCombined, status: 'live' },

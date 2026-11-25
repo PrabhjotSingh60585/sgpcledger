@@ -1148,6 +1148,7 @@ export function AttendanceSpreadsheetDialog({
       let punches: any[] = [];
       if (!currentUser) throw new Error('Sign in before syncing biometric logs.');
       const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
+      if (typeof window !== 'undefined' && Boolean((window as any).electronAPI)) {
       const res = await fetch(`/api/biometric/logs?branchId=${encodeURIComponent(branchId)}`, {
         headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` },
         cache: 'no-store',
@@ -1159,6 +1160,7 @@ export function AttendanceSpreadsheetDialog({
         }
       }
 
+      }
       if (punches.length === 0 && biometricRecords.length > 0) {
         punches = biometricRecords;
       }
