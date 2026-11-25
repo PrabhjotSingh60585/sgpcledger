@@ -809,7 +809,7 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
+        { href: '/dashboard/attendance', label: isPunjabi ? 'ਸਟਾਫ਼ ਹਾਜ਼ਰੀ ਡੈਸਕ' : 'Staff Attendance Desk', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         {
           href: '/dashboard/staff-documents',
