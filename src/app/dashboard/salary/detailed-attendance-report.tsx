@@ -748,6 +748,7 @@ export default function DetailedAttendanceReport({
 
     // Sync live/webhook punches from SQL machine database
     const syncLivePunches = React.useCallback(async () => {
+        if (typeof window === 'undefined' || !(window as any).electronAPI) return;
         setIsSyncing(true);
         try {
             const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
