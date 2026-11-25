@@ -13,9 +13,30 @@ export function parseSafeDate(val: unknown): Date | null {
     const d = new Date(val);
     return isNaN(d.getTime()) ? null : d;
   }
+  if (typeof val === 'object' && val !== null) {
+    if (typeof (val as any).toDate === 'function') {
+      try {
+        const d = (val as any).toDate();
+        return isNaN(d.getTime()) ? null : d;
+      } catch {
+        return null;
+      }
+    }
+    if (typeof (val as any).seconds === 'number') {
+      const d = new Date((val as any).seconds * 1000);
+      return isNaN(d.getTime()) ? null : d;
+    }
+  }
   if (typeof val === 'string') {
     const cleaned = val.trim();
     if (!cleaned) return null;
+
+    // Support YYYY-MM-DD or YYYY/MM/DD without timezone shift
+    const ymd = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (ymd) {
+      const d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      return isNaN(d.getTime()) ? null : d;
+    }
 
     // Support DD-MM-YYYY or DD/MM/YYYY
     const dmy = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);

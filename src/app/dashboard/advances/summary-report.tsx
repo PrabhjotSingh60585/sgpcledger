@@ -48,6 +48,7 @@ import * as XLSX from 'xlsx';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams } from 'next/navigation';
 import { format, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, parseISO, isValid, subMonths, addMonths } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { useToast } from '@/hooks/use-toast';
 import { sendAdvanceSummarySanctionNotificationAction } from '@/app/actions';
@@ -970,7 +971,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 id: exp.id,
                 expenseDetails: exp.description || 'App Expense',
                 advanceAmount: '',
-                bankPaymentDate: exp.paymentMode === 'Bank' ? format(new Date(exp.date), 'dd-MM-yy') : '',
+                bankPaymentDate: exp.paymentMode === 'Bank' ? safeFormat(exp.date, 'dd-MM-yy', '') : '',
                 bankPaymentAmount: exp.paymentMode === 'Bank' ? currencyFormatter.format(exp.amount) : '',
             }));
 
@@ -980,7 +981,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                     id: t.id,
                     expenseDetails: t.expenseDetails ? `${bankLabel}[Tally: ${t.tallyLedgerName}] ${t.expenseDetails}` : `${bankLabel}[Tally: ${t.tallyLedgerName}]`,
                     advanceAmount: '',
-                    bankPaymentDate: t.date ? format(new Date(t.date), 'dd-MM-yy') : '',
+                    bankPaymentDate: t.date ? safeFormat(t.date, 'dd-MM-yy', '') : '',
                     bankPaymentAmount: currencyFormatter.format(t.amount),
                 };
             });
@@ -2211,7 +2212,7 @@ function UploadPreviousAdvancesDialog({
                                         {preview.map((row, i) => (
                                             <TableRow key={i} className={row.isValid ? 'bg-green-50/30' : 'bg-red-50/30'}>
                                                 <TableCell>{row.isValid ? <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}</TableCell>
-                                                <TableCell className="font-bold">{row.date ? format(new Date(row.date), 'dd MMM yy') : '—'}</TableCell>
+                                                <TableCell className="font-bold">{safeFormat(row.date, 'dd MMM yy', '—')}</TableCell>
                                                 <TableCell className="font-black text-xs">{row.matchedPartyName || row.budgetHead}</TableCell>
                                                 <TableCell className="text-right font-black">{currencyFormatter.format(row.amount)}</TableCell>
                                                 <TableCell className="text-muted-foreground text-[10px] max-w-[200px] truncate">{row.description}</TableCell>
@@ -2389,7 +2390,7 @@ function UploadPreviousExpensesDialog({
                                         {preview.map((row, i) => (
                                             <TableRow key={i} className={row.isValid ? 'bg-green-50/30' : 'bg-red-50/30'}>
                                                 <TableCell>{row.isValid ? <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}</TableCell>
-                                                <TableCell className="font-bold">{row.date ? format(new Date(row.date), 'dd MMM yy') : '—'}</TableCell>
+                                                <TableCell className="font-bold">{safeFormat(row.date, 'dd MMM yy', '—')}</TableCell>
                                                 <TableCell className="font-black text-xs">{row.matchedPartyName || row.budgetHead}</TableCell>
                                                 <TableCell className="text-right font-black text-red-600">{currencyFormatter.format(row.amount)}</TableCell>
                                                 <TableCell className="text-muted-foreground text-[10px] max-w-[200px] truncate">{row.description}</TableCell>
@@ -2689,7 +2690,7 @@ function SelectPriorAdvancesDialog({ advances, onSelect, currentSelection }: { a
                                 {filtered.length > 0 ? filtered.map(a => (
                                     <TableRow key={a.id} className={cn("border-muted/30 transition-colors cursor-pointer", localSelection.has(a.id) ? "bg-primary/5" : "hover:bg-muted/10")} onClick={() => toggle(a.id)}>
                                         <TableCell className="pl-6"><Checkbox checked={localSelection.has(a.id)} onCheckedChange={() => toggle(a.id)} /></TableCell>
-                                        <TableCell className="font-bold text-xs">{format(new Date(a.date), 'dd MMM yy')}</TableCell>
+                                        <TableCell className="font-bold text-xs">{safeFormat(a.date, 'dd MMM yy', '—')}</TableCell>
                                         <TableCell><p className="font-black text-xs uppercase tracking-tight">{a.budget}</p><p className="text-[9px] text-muted-foreground italic truncate max-w-[300px]">{a.description}</p></TableCell>
                                         <TableCell className="text-right pr-10 font-black text-sm text-primary">{currencyFormatter.format(a.approvedAmount || a.amount)}</TableCell>
                                     </TableRow>

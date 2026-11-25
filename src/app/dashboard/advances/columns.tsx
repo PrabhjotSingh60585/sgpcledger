@@ -8,6 +8,7 @@ import { Edit, Trash2, Check, X, Lock, Unlock, Undo, Send, FileText, ShieldAlert
 import { printCustomOfficialLetter, numberToWordsINR } from '@/lib/print-letter-service';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TransactionControlPanel } from '@/components/accounting/transaction-control-panel';
@@ -97,7 +98,7 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                         title: 'Institutional Grant & Advance Release Sanction',
                         subtitle: `Sanction Order for ${advance.budget || 'Institutional Advance'} (Ref: ${advance.id.slice(0, 8).toUpperCase()})`,
                         refNo: `SGPC/ADV/${advance.id.slice(0, 8).toUpperCase()}`,
-                        date: format(new Date(advance.date), 'dd MMMM yyyy'),
+                        date: safeFormat(advance.date, 'dd MMMM yyyy', format(new Date(), 'dd MMMM yyyy')),
                         recipient: `${(advance as any).recipientName || (advance as any).employeeName || 'Beneficiary Officer / Department'}\nDesignation: Institutional Advance Holder\nUnit: SGPC Central Directorate`,
                         budgetHead: advance.budget || 'Approved Advance Head',
                         paymentMode: (advance as any).paymentMode || 'Direct Bank Disbursement',
@@ -371,7 +372,7 @@ const baseLedgerColumns: ColumnDef<Advance>[] = [
     {
         accessorKey: 'date',
         header: 'Date',
-        cell: ({ row }) => format(new Date(row.original.date), 'dd/MM/yyyy'),
+        cell: ({ row }) => safeFormat(row.original.date, 'dd/MM/yyyy', '—'),
     },
     {
         accessorKey: 'budget',
@@ -454,7 +455,7 @@ export const adminAdvanceRequestColumns: ColumnDef<Advance>[] = [
     {
         accessorKey: 'date',
         header: 'Date',
-        cell: ({ row }) => format(new Date(row.original.date), 'dd/MM/yyyy'),
+        cell: ({ row }) => safeFormat(row.original.date, 'dd/MM/yyyy', '—'),
     },
     {
         accessorKey: 'budget',

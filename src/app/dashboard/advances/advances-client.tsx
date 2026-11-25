@@ -36,6 +36,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { format, subMonths, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
+import { safeFormat, parseSafeDate } from '@/lib/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -131,9 +132,10 @@ export function AdvancesClient() {
             !(a as any).deleted
         ).forEach(a => {
             const rawDate = a.approvedAt || a.date;
-            const parsed = new Date(rawDate);
-            if (Number.isNaN(parsed.getTime())) return;
-            const period = format(parsed, 'yyyy-MM');
+            const parsed = parseSafeDate(rawDate);
+            if (!parsed) return;
+            const period = safeFormat(parsed, 'yyyy-MM', '');
+            if (!period) return;
             const key = `${a.userId}__${period}`;
             const existing = groups.get(key) || { key, userId: a.userId, period, items: [] };
             existing.items.push(a);
@@ -141,7 +143,11 @@ export function AdvancesClient() {
         });
         return Array.from(groups.values()).map(group => ({
             ...group,
-            items: group.items.sort((a, b) => new Date(a.approvedAt || a.date).getTime() - new Date(b.approvedAt || b.date).getTime()),
+            items: group.items.sort((a, b) => {
+                const da = parseSafeDate(a.approvedAt || a.date)?.getTime() || 0;
+                const db = parseSafeDate(b.approvedAt || b.date)?.getTime() || 0;
+                return da - db;
+            }),
             total: group.items.reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0),
         })).sort((a, b) => b.period.localeCompare(a.period) || getEntityName(a.userId).localeCompare(getEntityName(b.userId)));
     }, [advances, getEntityName]);
@@ -149,7 +155,7 @@ export function AdvancesClient() {
     const downloadApprovedAdvanceSummaryPdf = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const title = `APPROVED ADVANCE SUMMARY — ${getEntityName(group.userId)}`;
-        const monthLabel = format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy');
+        const monthLabel = safeFormat(`${group.period}-01T12:00:00`, 'MMMM yyyy', group.period);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(16);
         doc.text(title, doc.internal.pageSize.getWidth() / 2, 36, { align: 'center' });
@@ -174,7 +180,7 @@ export function AdvancesClient() {
                     approved.toLocaleString('en-IN'),
                     adjusted.toLocaleString('en-IN'),
                     (approved - adjusted).toLocaleString('en-IN'),
-                    a.approvedAt ? format(new Date(a.approvedAt), 'dd MMM yyyy') : '',
+                    a.approvedAt ? safeFormat(a.approvedAt, 'dd MMM yyyy', '') : '',
                     a.approvedBy || '',
                     a.remarks || '',
                 ];
@@ -191,7 +197,7 @@ export function AdvancesClient() {
     };
 
     const downloadApprovedAdvanceSummaryExcel = (group: { userId: string; period: string; items: Advance[]; total: number }) => {
-        const monthLabel = format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy');
+        const monthLabel = safeFormat(`${group.period}-01T12:00:00`, 'MMMM yyyy', group.period);
         const entity = getEntityName(group.userId);
         const headers = [
             'S.No', 'Request / Reference ID', 'Request Date', 'Budget Head',
@@ -211,7 +217,7 @@ export function AdvancesClient() {
                 approved,
                 adjusted,
                 approved - adjusted,
-                a.approvedAt ? format(new Date(a.approvedAt), 'yyyy-MM-dd') : '',
+                a.approvedAt ? safeFormat(a.approvedAt, 'yyyy-MM-dd', '') : '',
                 a.approvedBy || '',
                 a.isLocked ? 'Locked' : 'Unlocked',
                 a.remarks || '',
@@ -440,7 +446,7 @@ export function AdvancesClient() {
                                                     <div className="flex items-center gap-2 flex-wrap">
                                                         <h4 className="text-base font-black text-slate-900">{getEntityName(group.userId)}</h4>
                                                         <Badge variant="outline" className="font-black text-xs bg-white text-slate-800">
-                                                            {format(new Date(`${group.period}-01T12:00:00`), 'MMMM yyyy')}
+                                                            {safeFormat(`${group.period}-01T12:00:00`, 'MMMM yyyy', group.period)}
                                                         </Badge>
                                                         {allLocked ? (
                                                             <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-bold text-[10px] gap-1">
@@ -750,7 +756,8 @@ export function AdvancesClient() {
             toast({ variant: 'destructive', title: 'No drafts', description: 'There are no drafts to view in a summary.' });
             return;
         }
-        setSummaryTargetDate(new Date(userDraftAdvances[0].date));
+        const targetDate = parseSafeDate(userDraftAdvances[0]?.date) || new Date();
+        setSummaryTargetDate(targetDate);
         setUserLedgerTab('summary');
     };
 
@@ -761,8 +768,11 @@ export function AdvancesClient() {
         const relevantUserAdvances = advances.filter(a => a.status === 'IN_SUMMARY');
 
         for (const advance of relevantUserAdvances) {
-            const period = format(new Date(advance.date), 'yyyy-MM');
-            const advanceDate = new Date(advance.date);
+            const parsed = parseSafeDate(advance.date);
+            if (!parsed) continue;
+            const period = safeFormat(parsed, 'yyyy-MM', '');
+            if (!period) continue;
+            const advanceDate = parsed;
             const existingEntry = userPeriodMap.get(advance.userId);
 
             if (!existingEntry) {

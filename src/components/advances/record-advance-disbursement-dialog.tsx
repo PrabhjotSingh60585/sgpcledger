@@ -49,6 +49,7 @@ import {
 import { getMasterExpenseLedgers } from '@/lib/financial-master-service';
 import { AccountHead } from '@/lib/types';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { validateGrantAdvanceCeiling } from '@/lib/grant-financial-engine';
 
 interface RecordAdvanceDisbursementDialogProps {
@@ -296,7 +297,7 @@ export function RecordAdvanceDisbursementDialog({
               {activeBank?.lastSyncedAt && (
                 <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  Synced: {format(new Date(activeBank.lastSyncedAt), 'dd MMM yyyy HH:mm')}
+                  Synced: {safeFormat(activeBank.lastSyncedAt, 'dd MMM yyyy HH:mm', '—')}
                 </span>
               )}
             </div>
