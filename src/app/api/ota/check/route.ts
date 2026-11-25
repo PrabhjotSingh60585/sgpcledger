@@ -41,16 +41,15 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '2.2.0',
+        version: '2.3.0',
         releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
         releaseDate: new Date().toISOString(),
         features: [
+          'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue, full parameters, and live auto-refresh',
+          'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
           'Internal Auditor Control Centre with 15-Rule Engine, Objections Desk, and Central Governance',
-          'Per-report tailored Fee Reports filters and layout',
-          'Biometric LAN/Punch Explorer, Staff Beneficiaries, and Counter Closing collection sync',
-          'Inventory Transaction Guard & Salary Review visibility across branches',
-          'Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking',
-          'Upgraded SGPC Ledger Update.exe rapid updater with child process lock cleanup and full runtime sync',
+          'Per-report tailored Fee Reports filters and unified reporting controls',
+          'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
         ],
         type: 'delta_patch',
         filesManifestUrl: '/api/ota/files-manifest',
