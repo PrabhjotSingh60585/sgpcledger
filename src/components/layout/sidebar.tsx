@@ -201,16 +201,23 @@ export function AppSidebar() {
 
   const pendingSalariesCount = React.useMemo(() => {
     if (!salaries) return 0;
-    if (isAdmin || isBranch) return salaries.filter(s => s.status === 'submitted').length;
-    return salaries.filter(s => s.createdBy === currentUser?.uid && s.status === 'submitted').length;
-  }, [isAdmin, isBranch, salaries, currentUser]);
+    const isCentral = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || isHeadOffice;
+    if (isCentral || isBranch) {
+      return salaries.filter(s => {
+        const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+        return st === 'submitted' || st === 'review' || st === 'under_review';
+      }).length;
+    }
+    return salaries.filter(s => s.createdBy === currentUser?.uid && (s.status === 'submitted' || s.status === 'review')).length;
+  }, [isSuperAdmin, isActualSuperAdmin, isAdmin, isExecutive, isHeadOffice, isBranch, salaries, currentUser]);
 
   const pendingAdvancesCount = React.useMemo(() => {
     if (!advances) return 0;
-    const pendingStatuses = ['IN_SUMMARY', 'Pending'];
-    if (isAdmin || isBranch) return advances.filter(a => pendingStatuses.includes(a.status)).length;
-    return advances.filter(a => a.userId === currentUser?.uid && pendingStatuses.includes(a.status)).length;
-  }, [isAdmin, isBranch, advances, currentUser]);
+    const isCentral = isSuperAdmin || isActualSuperAdmin || isAdmin || isExecutive || isHeadOffice;
+    const pendingStatuses = ['in_summary', 'pending', 'submitted'];
+    if (isCentral || isBranch) return advances.filter(a => pendingStatuses.includes(String(a.status || '').toLowerCase())).length;
+    return advances.filter(a => a.userId === currentUser?.uid && pendingStatuses.includes(String(a.status || '').toLowerCase())).length;
+  }, [isSuperAdmin, isActualSuperAdmin, isAdmin, isExecutive, isHeadOffice, isBranch, advances, currentUser]);
 
   const pendingLeavesCount = React.useMemo(() => {
     if (!leaveRequests) return 0;

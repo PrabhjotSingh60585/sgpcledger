@@ -85,9 +85,12 @@ export default function SalaryManagementPage() {
   } = useData();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const isAdmin = currentUserRole === 'admin';
-  const isExecutive = currentUserRole === 'executive';
-  const canScopeBranch = isAdmin || isExecutive;
+  const isSuperAdmin = currentUserRole === 'superadmin';
+  const isAuditor = currentUserRole === 'admin' || (currentUserProfile?.role as any) === 'auditor';
+  const isExecutive = currentUserRole === 'executive' || currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
+  const isCentralOversight = isSuperAdmin || isAuditor || isExecutive || currentUserProfile?.role === 'head_office' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+  const isAdmin = isCentralOversight;
+  const canScopeBranch = isCentralOversight;
   const isBranch = currentUserRole === 'branch';
 
   const initialTabFromUrl = searchParams?.get('tab');

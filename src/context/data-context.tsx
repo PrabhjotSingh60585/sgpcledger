@@ -921,27 +921,27 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'parties');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'parties');
     return branchRootId ? collection(db, 'users', branchRootId, 'parties') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
   const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'advances');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'advances');
     return branchRootId ? collection(db, 'users', branchRootId, 'advances') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
   const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'expenses');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'expenses');
     return branchRootId ? collection(db, 'users', branchRootId, 'expenses') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
   const { data: bills } = useCollection<Bill>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bills');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'bills');
     return branchRootId ? collection(db, 'users', branchRootId, 'bills') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
   const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bank_details');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'bank_details');
     return branchRootId ? collection(db, 'users', branchRootId, 'bank_details') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: employeesData, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
@@ -1005,7 +1005,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const { data: salariesData, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
     if (!db || !user) return null;
-    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'salaries');
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collection(db, 'salaries');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
       // Signup-code onboarding stores both the dossier document ID and the official staff ID.
       // Historical salary rows may use either identifier, so query both without requiring

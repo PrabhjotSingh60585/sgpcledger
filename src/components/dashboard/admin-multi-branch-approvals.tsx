@@ -59,6 +59,7 @@ export function AdminMultiBranchApprovalsHub() {
     currentUser,
     currentUserProfile,
     salaries,
+    employees,
     advances,
     expenses,
     purchaseOrders,
@@ -140,19 +141,23 @@ export function AdminMultiBranchApprovalsHub() {
 
     // 1. Synthesize submitted salaries
     (salaries || []).forEach(s => {
-      if ((s.status === 'submitted' || s.status === 'review') && !registeredRefIds.has(s.id)) {
+      const salStatus = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+      if ((salStatus === 'submitted' || salStatus === 'review' || salStatus === 'under_review') && !registeredRefIds.has(s.id)) {
+        const emp = (employees || []).find((e: any) => e.id === s.employeeId);
+        const empName = emp?.name || (s as any).employeeName || (s as any).staffName || 'Staff Member';
+        const empBranch = s.branchId || emp?.branchId || (s as any).createdBy || 'babaajapalsingh@gmail.com';
         synthesized.push({
           id: `syn-sal-${s.id}`,
           referenceId: s.id,
           module: 'Salary',
-          branchId: s.branchId || (s as any).createdBy || 'babaajapalsingh@gmail.com',
+          branchId: empBranch,
           amount: Number(s.netSalary || s.netPayable || 0),
-          requestedBy: (s as any).createdBy || s.branchId || 'Branch',
-          requestedByName: (s as any).employeeName || (s as any).createdByName || 'Branch Staff',
+          requestedBy: (s as any).createdBy || empBranch || 'Branch',
+          requestedByName: (s as any).createdByName || empName,
           status: 'Pending',
           approvalStage: 'admin',
           currentStepIndex: 1,
-          referenceTitle: `Salary Batch: ${(s as any).employeeName || (s as any).staffName || 'Staff'} (${(s as any).month || (s as any).monthName || ''} ${(s as any).year || ''})`,
+          referenceTitle: `Salary Batch: ${empName} (${(s as any).month || (s as any).monthName || ''} ${(s as any).year || ''})`,
           createdAt: (s as any).createdAt || (s as any).updatedAt || new Date().toISOString(),
           updatedAt: (s as any).updatedAt || new Date().toISOString(),
           history: [],
@@ -290,8 +295,28 @@ export function AdminMultiBranchApprovalsHub() {
     return items.filter(req => {
       const matchMod = selectedModule === 'All' || req.module === selectedModule;
       const selectedBranch = branchAccounts.find((branch: any) => branch.uid === branchFilter);
-      const selectedBranchKeys = [branchFilter, selectedBranch?.branchId, selectedBranch?.branchCode].filter(Boolean);
-      const matchBranch = branchFilter === 'all' || selectedBranchKeys.includes(req.branchId);
+      const selectedRegistryBranch = (branches || []).find((b: any) => b.id === branchFilter || b.branchId === branchFilter);
+      const selectedBranchKeys = new Set([
+        branchFilter,
+        selectedBranch?.branchId,
+        selectedBranch?.branchCode,
+        selectedBranch?.email,
+        selectedBranch?.uid,
+        selectedRegistryBranch?.id,
+        selectedRegistryBranch?.branchId,
+        selectedRegistryBranch?.branchCode,
+        selectedRegistryBranch?.contactEmail,
+      ].filter(Boolean));
+
+      if (branchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchFilter).includes('babaajapal') || selectedBranch?.email?.includes('babaajapal')) {
+        selectedBranchKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+        selectedBranchKeys.add('babaajapalsingh@gmail.com');
+        selectedBranchKeys.add('babaajapalsingh@gamil.com');
+        selectedBranchKeys.add('babaajapalsingh-branch-uid');
+        selectedBranchKeys.add('baba-ajapal-singh-01');
+      }
+
+      const matchBranch = branchFilter === 'all' || selectedBranchKeys.has(req.branchId);
       const q = searchQuery.toLowerCase();
       const matchSearch =
         !q ||
@@ -302,7 +327,7 @@ export function AdminMultiBranchApprovalsHub() {
 
       return matchMod && matchBranch && matchSearch;
     });
-  }, [selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts]);
+  }, [selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts, branches]);
 
   const filteredMyQueue = React.useMemo(() => filterRequestList(myQueueRequests), [filterRequestList, myQueueRequests]);
   const filteredPendingInstitutions = React.useMemo(() => filterRequestList(pendingInstitutionRequests), [filterRequestList, pendingInstitutionRequests]);
@@ -578,7 +603,30 @@ export function AdminMultiBranchApprovalsHub() {
                     {[
                       ...salaries.map((r: any) => ({ ...r, sourceType: 'Salary' })),
                       ...advances.map((r: any) => ({ ...r, sourceType: 'Advance' })),
-                    ].filter((r: any) => branchFilter === 'all' || [branchFilter, branchAccounts.find((b: any) => b.uid === branchFilter)?.branchId].includes(r.branchId))
+                    ].filter((r: any) => {
+                      if (branchFilter === 'all') return true;
+                      const selectedBranch = branchAccounts.find((b: any) => b.uid === branchFilter);
+                      const selectedRegistryBranch = (branches || []).find((b: any) => b.id === branchFilter || b.branchId === branchFilter);
+                      const selectedKeys = new Set([
+                        branchFilter,
+                        selectedBranch?.branchId,
+                        selectedBranch?.branchCode,
+                        selectedBranch?.email,
+                        selectedBranch?.uid,
+                        selectedRegistryBranch?.id,
+                        selectedRegistryBranch?.branchId,
+                        selectedRegistryBranch?.branchCode,
+                        selectedRegistryBranch?.contactEmail,
+                      ].filter(Boolean));
+                      if (branchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchFilter).includes('babaajapal') || selectedBranch?.email?.includes('babaajapal')) {
+                        selectedKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+                        selectedKeys.add('babaajapalsingh@gmail.com');
+                        selectedKeys.add('babaajapalsingh@gamil.com');
+                        selectedKeys.add('babaajapalsingh-branch-uid');
+                        selectedKeys.add('baba-ajapal-singh-01');
+                      }
+                      return selectedKeys.has(r.branchId);
+                    })
                       .slice(0, 200).map((r: any, index: number) => {
                         const linked = allRequests.filter((request: any) =>
                           request.branchId === r.branchId &&

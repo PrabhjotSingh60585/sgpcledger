@@ -862,7 +862,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
   const { toast } = useToast();
   const db = useFirestore();
-  const isAdmin = currentUserRole === 'admin';
+  const isCentralAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'executive' || (currentUserProfile?.role as any) === 'auditor' || currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'secretary_education' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+  const isAdmin = isCentralAdmin;
   const isBranch = currentUserRole === 'branch';
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -888,6 +889,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const statusToAccordionKey: Record<string, string> = {
     draft: 'drafts',
     submitted: 'pending-approval',
+    review: 'pending-approval',
+    under_review: 'pending-approval',
     pending: 'on-hold',
     approved: 'approved',
   };
@@ -921,10 +924,31 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     let records = salaries || [];
     const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
-    if (isAdmin && selectedUser) {
-      records = records.filter(s => s.branchId === selectedUser.uid || s.createdBy === selectedUser.uid);
-    } else if (isAdmin && !selectedUser) {
-      records = records.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
+    if (isCentralAdmin) {
+      if (selectedUser) {
+        const selectedUserKeys = new Set([
+          selectedUser.uid,
+          selectedUser.email?.toLowerCase().trim(),
+          selectedUser.branchId,
+          selectedUser.branchCode,
+        ].filter(Boolean) as string[]);
+
+        if (selectedUser.email?.toLowerCase().includes('babaajapal') || selectedUser.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+          selectedUserKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+          selectedUserKeys.add('babaajapalsingh@gmail.com');
+          selectedUserKeys.add('babaajapalsingh@gamil.com');
+          selectedUserKeys.add('babaajapalsingh-branch-uid');
+          selectedUserKeys.add('baba-ajapal-singh-01');
+        }
+
+        records = records.filter(s => 
+          selectedUserKeys.has(s.branchId) || 
+          selectedUserKeys.has(s.createdBy) ||
+          (s.branchId && selectedUserKeys.has(String(s.branchId).toLowerCase()))
+        );
+      } else {
+        records = records.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
+      }
     } else {
       // Branch / department users
       records = records.filter(s => 
@@ -938,13 +962,24 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     
     if (!allMonths) {
       records = records.filter(s => {
+          // Submitted or under-review records in the review queue MUST ALWAYS BE VISIBLE to Admin so approvals are never missed!
+          const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+          if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
+            return true;
+          }
           const salaryDate = new Date(s.year, s.month - 1);
           const rangeStart = new Date(year, startMonth - 1);
           const rangeEnd = new Date(year, endMonth - 1);
           return salaryDate >= rangeStart && salaryDate <= rangeEnd;
       });
     } else {
-      records = records.filter(s => s.year === year);
+      records = records.filter(s => {
+          const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+          if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
+            return true;
+          }
+          return s.year === year;
+      });
     }
 
     if (groupFilter !== 'all') {
@@ -961,7 +996,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         records = records.filter(salary => { const employee = getEmployee(salary.employeeId); return (employee?.name && employee.name.toLowerCase().includes(q)) || (employee?.srNo && String(employee.srNo).includes(q)); });
     }
     return records.sort((a,b) => (getEmployee(a.employeeId)?.srNo || 9999) - (getEmployee(b.employeeId)?.srNo || 9999));
-  }, [salaries, isAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, startMonth, endMonth, year, allMonths, selectedEmployeeIds, currentUser, currentUserProfile]);
+  }, [salaries, isCentralAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, startMonth, endMonth, year, allMonths, selectedEmployeeIds, currentUser, currentUserProfile]);
   
   const auditStats = React.useMemo(() => {
     let matched = 0, unmatched = 0, matchedVal = 0, unmatchedVal = 0;
@@ -980,7 +1015,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   }, [filteredSalaries, salaries]);
 
   const draftSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'draft'), [filteredSalaries]);
-  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted' || s.status === 'review'), [filteredSalaries]);
+  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => {
+    const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+    return st === 'submitted' || st === 'review' || st === 'under_review';
+  }), [filteredSalaries]);
   const pendingSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'pending'), [filteredSalaries]);
   const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
 
@@ -994,7 +1032,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
       else if (action === 'retract') await updateSalaryStatus(salaryId, 'draft');
       else if (action === 'hold' && reason) { const salary = salaries.find(s => s.id === salaryId); if (salary) await updateSalaryStatus(salaryId, 'pending', { pendingReason: reason, lwp: salary.totalDays }); }
       else if (action === 'approve') {
-          if (!isAdmin) throw new Error("Administrative clearance required to authorize salary.");
+          if (!isCentralAdmin) throw new Error("Administrative clearance required to authorize salary.");
           await updateSalaryStatus(salaryId, 'approved');
       }
       else if (action === 'reject') await updateSalaryStatus(salaryId, 'draft');
@@ -1068,7 +1106,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   };
 
   const handleApproveAll = async () => { 
-    if (!isAdmin) {
+    if (!isCentralAdmin) {
         toast({ variant: 'destructive', title: 'Unauthorized', description: 'Only administrators can batch authorize payroll.' });
         return;
     }
@@ -1876,7 +1914,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     )}
 
                     {/* Pending Approval / Submitted Queue */}
-                    {(statusFilter === 'all' || statusFilter === 'submitted') && (
+                    {(statusFilter === 'all' || statusFilter === 'submitted' || statusFilter === 'review' || statusFilter === 'under_review') && (
                         <AccordionItem value="pending-approval" className="border-none text-slate-900">
                             <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
                                 <div className='flex items-center gap-3 text-slate-900'>

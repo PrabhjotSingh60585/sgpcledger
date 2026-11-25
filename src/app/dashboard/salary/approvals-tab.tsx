@@ -42,7 +42,9 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   const [year, setYear] = React.useState<number>(today.getFullYear());
   const [groupFilter, setGroupFilter] = React.useState('all');
 
-  const isAdmin = currentUserRole === 'admin';
+  const isSuperAdmin = currentUserRole === 'superadmin';
+  const isCentralAdmin = isSuperAdmin || currentUserRole === 'admin' || currentUserRole === 'executive' || (currentUserProfile?.role as any) === 'auditor' || currentUserProfile?.role === 'secretary_education' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+  const isAdmin = isCentralAdmin;
   const isBranch = currentUserRole === 'branch';
 
   const getEmployee = (employeeId: string) => (employees || []).find(e => e.id === employeeId);
@@ -75,9 +77,23 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
     let results = branchSalariesBase;
     const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
-    if (isAdmin && selectedUserIdForAdmin) {
-      results = results.filter(s => s.branchId === selectedUserIdForAdmin || s.createdBy === selectedUserIdForAdmin);
-    } else if (currentUserRole !== 'admin' || isBabaAjapal) {
+    if (isCentralAdmin && selectedUserIdForAdmin) {
+      const selectedUser = (allUsers || []).find((u: any) => u.uid === selectedUserIdForAdmin);
+      const selectedKeys = new Set([
+        selectedUserIdForAdmin,
+        selectedUser?.branchId,
+        selectedUser?.branchCode,
+        selectedUser?.email,
+      ].filter(Boolean));
+      if (selectedUserIdForAdmin === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || selectedUser?.email?.includes('babaajapal')) {
+        selectedKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+        selectedKeys.add('babaajapalsingh@gmail.com');
+        selectedKeys.add('babaajapalsingh@gamil.com');
+        selectedKeys.add('babaajapalsingh-branch-uid');
+        selectedKeys.add('baba-ajapal-singh-01');
+      }
+      results = results.filter(s => selectedKeys.has(s.branchId) || selectedKeys.has(s.createdBy));
+    } else if (!isCentralAdmin || isBabaAjapal) {
       results = results.filter(s => 
         (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) || 
         s.createdBy === currentUser?.uid ||
@@ -86,6 +102,10 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
     }
     
     results = results.filter(s => {
+      const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+      if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
+        return true;
+      }
       const salaryDate = new Date(s.year, s.month - 1);
       const rangeStart = new Date(year, startMonth - 1);
       const rangeEnd = new Date(year, endMonth - 1);
@@ -116,9 +136,12 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
     }
 
     return results;
-  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole, currentUserProfile, isAdmin, selectedUserIdForAdmin, matchFilter, checkMismatch]);
+  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole, currentUserProfile, isCentralAdmin, selectedUserIdForAdmin, matchFilter, checkMismatch, allUsers]);
   
-  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted'), [filteredSalaries]);
+  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => {
+    const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+    return st === 'submitted' || st === 'review' || st === 'under_review';
+  }), [filteredSalaries]);
   const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
 
   const handleExportApproved = (formatType: 'excel' | 'pdf') => {
