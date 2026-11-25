@@ -31,6 +31,7 @@ import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-di
 import * as XLSX from 'xlsx';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -42,12 +43,15 @@ export default function SalaryAuditTab() {
   const {
     salaries,
     employees,
+    branches,
+    currentUser,
     currentUserRole,
     allUsers,
     currentUserProfile,
     employeeGroups,
     salaryStructures,
     selectedUserIdForAdmin,
+    currentBranchId,
     getUserName,
   } = useData();
 
@@ -62,7 +66,7 @@ export default function SalaryAuditTab() {
   const [activeView, setActiveView] = React.useState<'summary' | 'detailed'>('summary');
   const [statutoryOpen, setStatutoryOpen] = React.useState(false);
 
-  const isAdmin = currentUserRole === 'admin';
+  const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
   const getEmployee = React.useCallback(
     (employeeId: string) => (employees || []).find((e) => e.id === employeeId),
@@ -71,12 +75,14 @@ export default function SalaryAuditTab() {
 
   // Filter salaries by period, branch, and approval status
   const baseSalaries = React.useMemo(() => {
-    let list = (salaries || []).filter((s) => s.month === month && s.year === year);
+    let list = (salaries || []).filter((s) => Number(s.month) === month && Number(s.year) === year);
 
     if (isAdmin && selectedUserIdForAdmin) {
-      list = list.filter((s) => s.branchId === selectedUserIdForAdmin);
-    } else if (!isAdmin && currentUserProfile?.branchId) {
-      list = list.filter((s) => s.branchId === currentUserProfile.branchId);
+      const selectedKeys = resolveBranchKeys(selectedUserIdForAdmin, { allUsers, branches, currentUserProfile, currentUser });
+      list = list.filter((s) => matchesBranchKeys(s, selectedKeys, getEmployee(s.employeeId)?.branchId));
+    } else if (!isAdmin) {
+      const ownKeys = resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, { allUsers, branches, currentUserProfile, currentUser });
+      list = list.filter((s) => matchesBranchKeys(s, ownKeys, getEmployee(s.employeeId)?.branchId));
     }
 
     if (groupFilter !== 'all') {

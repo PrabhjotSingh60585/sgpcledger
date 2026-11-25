@@ -4,7 +4,8 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { useToast } from '@/hooks/use-toast';
-import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
+import { formatLocalDateKey, summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
+import { isCentralOversightUser, resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,13 +43,7 @@ type OcrResult = {
 };
 
 const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-const indiaDate = () => {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata',
-  }).formatToParts(new Date());
-  const item = (key: string) => parts.find(p => p.type === key)?.value || '';
-  return item('year') + '-' + item('month') + '-' + item('day');
-};
+const indiaDate = () => formatLocalDateKey();
 
 type FeeCounterClosureSnapshot = {
   closedAt?: string;
@@ -66,10 +61,15 @@ export function CashInHandDesk({
   onOpenFeeCounter?: () => void;
   onOpenSettlement?: () => void;
 } = {}) {
-  const { employees, currentBranchId, currentUserProfile, studentReceipts } = useData();
+  const { employees, currentBranchId, currentUserProfile, currentUserRole, currentUser, studentReceipts, branches, allUsers } = useData();
   const { toast } = useToast();
   const authorizedFetch = useAccountingRequest();
   const branchId = currentBranchId || currentUserProfile?.branchId || '';
+  const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
+  const resolvedBranchKeys = React.useMemo(() => {
+    if (isCentralView) return 'all' as const;
+    return resolveBranchKeys(branchId, { allUsers, branches, currentUserProfile, currentUser });
+  }, [isCentralView, branchId, allUsers, branches, currentUserProfile, currentUser]);
   const [records, setRecords] = React.useState<CashHandover[]>([]);
   const [deposits, setDeposits] = React.useState<BankDeposit[]>([]);
   const [holidays, setHolidays] = React.useState<string[]>([]);
@@ -106,7 +106,7 @@ export function CashInHandDesk({
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
       }
-    } catch {}
+    } catch { }
     return [];
   }, [branchId]);
 
@@ -114,7 +114,7 @@ export function CashInHandDesk({
     if (!branchId || typeof window === 'undefined') return;
     try {
       localStorage.setItem(`sgpc_cash_handovers_${branchId}`, JSON.stringify(items));
-    } catch {}
+    } catch { }
   }, [branchId]);
 
   React.useEffect(() => {
@@ -163,7 +163,7 @@ export function CashInHandDesk({
             });
           }
         }
-      } catch {}
+      } catch { }
     }
     try {
       const depositsRes = await authorizedFetch(
@@ -245,8 +245,8 @@ export function CashInHandDesk({
   // This is the very same student-receipt feed that powers the Fee Counter;
   // handover allocation never writes a second receipt or journal.
   const feeCounterSummary = React.useMemo(() =>
-    summarizeFeeCounterReceipts(studentReceipts || [], branchId, cashDate),
-  [studentReceipts, branchId, cashDate]);
+    summarizeFeeCounterReceipts(studentReceipts || [], resolvedBranchKeys, cashDate),
+    [studentReceipts, resolvedBranchKeys, cashDate]);
   const cashReceipts = feeCounterSummary.cashReceipts;
   const cashForDate = feeCounterSummary.cashAmount;
   const counterCashVariance = counterClosure
@@ -304,8 +304,10 @@ export function CashInHandDesk({
       toast({ variant: 'destructive', title: 'Select different cashier and handover staff, with a valid amount' }); return;
     }
     if (Number(amount) > availableCash + 0.001) {
-      toast({ variant: 'destructive', title: 'Exceeds unassigned collection cash',
-        description: 'Only the available cash from selected-day fee receipts can be assigned. Verify the day counter.' }); return;
+      toast({
+        variant: 'destructive', title: 'Exceeds unassigned collection cash',
+        description: 'Only the available cash from selected-day fee receipts can be assigned. Verify the day counter.'
+      }); return;
     }
     setSaving(true);
     const amt = Number(amount);
@@ -501,7 +503,7 @@ export function CashInHandDesk({
             all = [...all, ...parsed.filter((d: any) => !known.has(d.id))];
           }
         }
-      } catch {}
+      } catch { }
     }
     return all.filter(d => d.status === 'TRANSFER_POSTED' && (!!d.bankStatementTxId || !!(d as any).bankRefNo));
   }, [deposits, branchId]);
@@ -773,8 +775,8 @@ export function CashInHandDesk({
               const isLate = daysLate > 0 && !chosen.waiver?.approvedAt;
 
               return (
-                <Button 
-                  onClick={() => void linkDeposit()} 
+                <Button
+                  onClick={() => void linkDeposit()}
                   disabled={!canSubmit || !depositId || Number(depositAmount) <= 0 || chosen.pending <= 0}
                   className={`w-full font-bold rounded-xl ${isLate ? 'bg-rose-700 hover:bg-rose-800 text-white shadow-md' : ''}`}
                 >

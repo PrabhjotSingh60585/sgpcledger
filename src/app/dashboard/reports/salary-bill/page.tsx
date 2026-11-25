@@ -28,6 +28,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 
@@ -875,7 +876,7 @@ const LivePreviewTable = React.memo(({
 LivePreviewTable.displayName = 'LivePreviewTable';
 
 function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boolean }) {
-    const { employees, salaries, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
+    const { employees, salaries, branches, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, currentBranchId, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
     const db = useFirestore();
     const { toast } = useToast();
 
@@ -973,21 +974,26 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
 
-    const isAdmin = currentUserRole === 'admin';
-    const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+    const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
     const getEmployeeInfo = (id: string): Employee => {
         return employees.find(e => e.id === id) || { name: 'Unknown', designation: 'N/A', contractType: 'N/A', srNo: 9999, id } as any;
     };
 
+    const activeBranchKeys = React.useMemo(() => {
+        if (isAdmin && !selectedUserIdForAdmin) return null;
+        return resolveBranchKeys(isAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId), {
+            allUsers,
+            branches,
+            currentUserProfile,
+            currentUser,
+        });
+    }, [isAdmin, selectedUserIdForAdmin, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
+
     const employeesForFilter = React.useMemo(() => {
         const userEmployees = employees.filter(e => {
-            if (isAdmin && !selectedUserIdForAdmin) return true;
-            if (isAdmin && selectedUserIdForAdmin) return e.branchId === selectedUserIdForAdmin || e.createdBy === selectedUserIdForAdmin;
-            if (isBabaAjapalUser) {
-                return e.branchId === 'babaajapalsingh@gmail.com' || e.branchId === currentUserProfile?.branchId || e.createdBy === currentUser?.uid || !e.branchId;
-            }
-            return e.branchId === currentUserProfile?.branchId || e.branchId === currentUser?.uid || e.createdBy === currentUser?.uid;
+            if (!activeBranchKeys || activeBranchKeys.size === 0) return true;
+            return matchesBranchKeys(e as any, activeBranchKeys);
         });
         let filtered = userEmployees;
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
@@ -998,31 +1004,32 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             if (srDiff !== 0) return srDiff;
             return (a.name || '').localeCompare(b.name || '');
         });
-    }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, currentUser, isBabaAjapalUser, searchEmp, selectedEmployeeIds]);
+    }, [employees, groupFilter, activeBranchKeys, searchEmp, selectedEmployeeIds]);
 
     const filteredSalaries = React.useMemo(() => {
         let statusList: string[] = [];
         if (statusFilter === 'all') {
-            statusList = ['draft', 'submitted', 'review', 'pending', 'approved', 'disbursed'];
+            statusList = ['draft', 'submitted', 'review', 'under_review', 'pending', 'approved', 'disbursed'];
         } else if (statusFilter === 'draft') {
             statusList = ['draft'];
         } else if (statusFilter === 'submitted') {
-            statusList = ['submitted', 'review', 'pending'];
+            statusList = ['submitted', 'review', 'under_review', 'pending'];
         } else if (statusFilter === 'approved') {
             statusList = ['approved', 'disbursed'];
         } else {
-            statusList = ['draft', 'submitted', 'review', 'pending', 'approved', 'disbursed'];
+            statusList = ['draft', 'submitted', 'review', 'under_review', 'pending', 'approved', 'disbursed'];
         }
 
-        let list = salaries.filter(s => statusList.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
-        if (isAdmin && selectedUserIdForAdmin) {
-            list = list.filter(s => s.branchId === selectedUserIdForAdmin || s.createdBy === selectedUserIdForAdmin);
-        } else if (!isAdmin) {
-            if (isBabaAjapalUser) {
-                list = list.filter(s => s.branchId === 'babaajapalsingh@gmail.com' || s.branchId === currentUserProfile?.branchId || s.createdBy === currentUser?.uid || !s.branchId);
-            } else {
-                list = list.filter(s => s.branchId === currentUserProfile?.branchId || s.branchId === currentUser?.uid || s.createdBy === currentUser?.uid);
-            }
+        const effStart = Math.min(startMonth, endMonth);
+        const effEnd = Math.max(startMonth, endMonth);
+        let list = salaries.filter(s =>
+            statusList.includes(String(s.status || '').toLowerCase().trim()) &&
+            Number(s.month) >= effStart &&
+            Number(s.month) <= effEnd &&
+            Number(s.year) === year
+        );
+        if (activeBranchKeys && activeBranchKeys.size > 0) {
+            list = list.filter(s => matchesBranchKeys(s, activeBranchKeys, getEmployeeInfo(s.employeeId)?.branchId));
         }
         const employeeIdsInScope = new Set(employeesForFilter.map(e => e.id));
         list = list.filter(s => employeeIdsInScope.has(s.employeeId));
@@ -1033,7 +1040,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             if (srDiff !== 0) return srDiff;
             return (empA?.name || '').localeCompare(empB?.name || '');
         });
-    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, statusFilter, isBabaAjapalUser, currentUserProfile, currentUser]);
+    }, [salaries, startMonth, endMonth, year, employeesForFilter, activeBranchKeys, statusFilter]);
 
     const exportState = React.useMemo<'Draft' | 'Submitted' | 'Approved'>(() => {
         if (statusFilter === 'draft') return 'Draft';

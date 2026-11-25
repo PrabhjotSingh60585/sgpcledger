@@ -629,10 +629,17 @@ export function FixedAssetsTab() {
         const store = storeItems.find(s => s.id === selectedStoreItemId);
         const stock = stockItems.find(s => s.id === selectedStoreItemId);
         const movementNote = `[Outward Repair Challan ${challan.outwardChallanNumber}] ${challan.assetName} (${challan.assetTag}) sent for repair. Gate Pass: ${challan.gatePassNumber || 'N/A'}`;
+        const challanLink = {
+          sourceType: 'maintenance_challan' as const,
+          sourceId: challan.id,
+          sourceRef: challan.outwardChallanNumber || challan.gatePassNumber || challan.id,
+          transactionDate: challan.outwardDate,
+          amount: Number(challan.estimatedCost) || 0,
+        };
         if (store && addStoreLedgerEntry) {
-          await addStoreLedgerEntry(store, 'out', storeQuantity, movementNote);
+          await addStoreLedgerEntry(store, 'out', storeQuantity, movementNote, undefined, challanLink);
         } else if (stock && addStockLedgerEntry) {
-          await addStockLedgerEntry(stock, 'out', storeQuantity, movementNote);
+          await addStockLedgerEntry(stock, 'out', storeQuantity, movementNote, undefined, challanLink);
         }
       } catch (stockErr) {
         console.warn('[Repair Challan] Store outward movement failed:', stockErr);
@@ -792,17 +799,32 @@ export function FixedAssetsTab() {
 
       // 1. If linked to store/stock, auto-log outward or inward movement in ledger
       if (selectedStoreItemId && storeQuantity > 0) {
+        const maintTxLink = selectedBill
+          ? {
+              sourceType: 'bill' as const,
+              sourceId: selectedBill.id,
+              sourceRef: selectedBill.billNumber || selectedBill.id,
+              transactionDate: repairInwardDate || repairOutwardDate,
+              amount: Number(selectedBill.totalAmount || maintCost || 0),
+            }
+          : {
+              sourceType: 'maintenance_challan' as const,
+              sourceId: activeMaintenanceDialog.id,
+              sourceRef: gatePassNo || receiptNumber || maintInvoiceNo || `MAINT-${activeMaintenanceDialog.assetTag}`,
+              transactionDate: repairInwardDate || repairOutwardDate,
+              amount: Number(maintCost || 0),
+            };
         if (repairStatus === 'Outward for Repair') {
           if (linkedStore && addStoreLedgerEntry) {
-            await addStoreLedgerEntry(linkedStore, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`);
+            await addStoreLedgerEntry(linkedStore, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`, undefined, maintTxLink);
           } else if (linkedStock && addStockLedgerEntry) {
-            await addStockLedgerEntry(linkedStock, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`);
+            await addStockLedgerEntry(linkedStock, 'out', storeQuantity, `[Outward Repair] Sent ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}) for repair. Gate Pass: ${gatePassNo || 'N/A'}`, undefined, maintTxLink);
           }
         } else if (repairStatus === 'Inward Completed') {
           if (linkedStore && addStoreLedgerEntry) {
-            await addStoreLedgerEntry(linkedStore, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`);
+            await addStoreLedgerEntry(linkedStore, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`, undefined, maintTxLink);
           } else if (linkedStock && addStockLedgerEntry) {
-            await addStockLedgerEntry(linkedStock, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`);
+            await addStockLedgerEntry(linkedStock, 'in', storeQuantity, `[Inward Return] Received back from repair: ${activeMaintenanceDialog.name} (${activeMaintenanceDialog.assetTag}). Receipt: ${receiptNumber || maintInvoiceNo || 'N/A'}`, undefined, maintTxLink);
           }
         }
       }

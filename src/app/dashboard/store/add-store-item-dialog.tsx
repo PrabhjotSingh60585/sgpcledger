@@ -80,7 +80,7 @@ export function AddStoreItemDialog({ preselectedStoreId, trigger }: { preselecte
                 <FormMessage />
               </FormItem>
             )} />
-            <FormField control={form.control} name="quantity" render={({ field }) => <FormItem><FormLabel>Opening Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name="quantity" render={({ field }) => <FormItem><FormLabel>Opening Quantity (Transaction-Backed)</FormLabel><FormControl><Input type="number" {...field} value={0} readOnly disabled /></FormControl><p className="text-[11px] text-muted-foreground">New catalog items start at 0. Quantities update exclusively via linked transactions.</p><FormMessage /></FormItem>} />
             <FormField control={form.control} name="unit" render={({ field }) => <FormItem><FormLabel>Unit</FormLabel><FormControl><Input {...field} placeholder="e.g., pcs, kg, ltr" /></FormControl><FormMessage /></FormItem>} />
             <FormField control={form.control} name="reorderLevel" render={({ field }) => <FormItem><FormLabel>Re-order Level</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>} />
             <DialogFooter><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit">Add Item</Button></DialogFooter>

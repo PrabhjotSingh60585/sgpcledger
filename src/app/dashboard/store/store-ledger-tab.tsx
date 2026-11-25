@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
+import { safeFormat } from '@/lib/date-utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
@@ -136,9 +137,16 @@ export default function StoreLedgerTab() {
              : filteredLedger.map(entry => (
               <TableRow key={entry.id}>
                 <TableCell>{entry.srNo}</TableCell>
-                <TableCell>{format(new Date(entry.date), 'dd-MM-yyyy')}</TableCell>
+                <TableCell>{safeFormat(entry.date, 'dd-MM-yyyy')}</TableCell>
                 <TableCell>{getItemName(entry.itemId)}</TableCell>
-                <TableCell>{entry.remarks}</TableCell>
+                <TableCell>
+                  <div>{entry.remarks}</div>
+                  {entry.sourceRef && (
+                    <Badge variant="outline" className="mt-1 text-[10px] font-mono">
+                      Tx: {entry.sourceType || 'linked'} · {entry.sourceRef}
+                    </Badge>
+                  )}
+                </TableCell>
                 <TableCell className="text-right text-green-600">{entry.type === 'in' ? entry.quantity : '-'}</TableCell>
                 <TableCell className="text-right text-red-600">{entry.type === 'out' ? entry.quantity : '-'}</TableCell>
                 <TableCell className="text-right font-semibold">{entry.balance}</TableCell>

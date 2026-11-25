@@ -26,6 +26,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DailyClosingWizard } from '@/components/dashboard/daily-closing-wizard';
 import Link from 'next/link';
+import {
+  formatLocalDateKey,
+  normalizeReceiptDateKey,
+  isCashPaymentMode,
+  summarizeFeeCounterReceipts,
+} from '@/lib/fee-counter-receipt-summary';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 const INR = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -37,14 +44,31 @@ const INR = (amount: number) =>
 export function BranchDailyOperationsMonitor() {
   const {
     currentBranchId,
+    currentUser,
+    currentUserProfile,
     studentReceipts,
     expenses,
     advances,
     dailyClosings,
     currentUserRole,
+    donations,
+    golakCounts,
+    cashBookEntries,
+    branches,
+    allUsers,
   } = useData();
 
-  const todayStr = React.useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const todayStr = React.useMemo(() => formatLocalDateKey(), []);
+  const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
+  const branchKeys = React.useMemo(() => {
+    if (isCentralView) return 'all' as const;
+    return resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, {
+      allUsers,
+      branches,
+      currentUserProfile,
+      currentUser,
+    });
+  }, [isCentralView, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
   const [closingWizardOpen, setClosingWizardOpen] = React.useState(false);
 
   // Check today's closing status
@@ -57,31 +81,37 @@ export function BranchDailyOperationsMonitor() {
   const isDayClosed = todayClosing?.status === 'locked';
 
   // Today's Receipts
-  const todayReceipts = React.useMemo(() => {
-    return (studentReceipts || []).filter((r) => {
-      const d = String(r.transactionDate || r.receivedOn || '').slice(0, 10);
-      return d === todayStr && r.status !== 'Cancelled';
-    });
-  }, [studentReceipts, todayStr]);
+  const feeSummary = React.useMemo(() => {
+    return summarizeFeeCounterReceipts(studentReceipts || [], branchKeys, todayStr);
+  }, [studentReceipts, branchKeys, todayStr]);
+
+  const todayReceipts = feeSummary.receipts;
+
+  const todayOtherCashInflow = React.useMemo(() => {
+    const don = (donations || [])
+      .filter((d: any) => d.status !== 'Cancelled' && d.status !== 'rejected' && (branchKeys === 'all' || matchesBranchKeys(d, branchKeys)) && isCashPaymentMode(d.paymentMode || d.mode) && normalizeReceiptDateKey(d.date || d.donationDate || d.createdAt) === todayStr)
+      .reduce((sum: number, d: any) => sum + (Number(d.amount) || 0), 0);
+    const golak = (golakCounts || [])
+      .filter((g: any) => (branchKeys === 'all' || matchesBranchKeys(g, branchKeys)) && normalizeReceiptDateKey(g.date || g.countDate || g.createdAt) === todayStr)
+      .reduce((sum: number, g: any) => sum + (Number(g.totalAmount ?? g.amount) || 0), 0);
+    const cb = (cashBookEntries || [])
+      .filter((c: any) => c.status !== 'Cancelled' && c.status !== 'rejected' && (branchKeys === 'all' || matchesBranchKeys(c, branchKeys)) && ['receipt', 'credit'].includes(String(c.type || '').toLowerCase()) && normalizeReceiptDateKey(c.date || c.createdAt) === todayStr)
+      .reduce((sum: number, c: any) => sum + (Number(c.amount) || 0), 0);
+    return don + golak + cb;
+  }, [donations, golakCounts, cashBookEntries, branchKeys, todayStr]);
 
   // Today's Inflows breakdown
   const todayCashInflow = React.useMemo(() => {
-    return todayReceipts
-      .filter((r) => String(r.mode || '').toLowerCase() === 'cash')
-      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  }, [todayReceipts]);
+    return feeSummary.cashAmount + todayOtherCashInflow;
+  }, [feeSummary.cashAmount, todayOtherCashInflow]);
 
   const todayDigitalInflow = React.useMemo(() => {
-    return todayReceipts
-      .filter((r) => ['upi', 'razorpay', 'coupi', 'online'].includes(String(r.mode || '').toLowerCase()))
-      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  }, [todayReceipts]);
+    return feeSummary.onlineAmount;
+  }, [feeSummary.onlineAmount]);
 
   const todayBankInflow = React.useMemo(() => {
-    return todayReceipts
-      .filter((r) => ['neft', 'rtgs', 'cheque', 'bank'].includes(String(r.mode || '').toLowerCase()))
-      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  }, [todayReceipts]);
+    return feeSummary.chequeAmount;
+  }, [feeSummary.chequeAmount]);
 
   const totalInflowToday = todayCashInflow + todayDigitalInflow + todayBankInflow;
 

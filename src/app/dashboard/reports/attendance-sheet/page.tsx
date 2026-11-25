@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,14 +99,27 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         } catch (e) { toast({ variant: 'destructive', title: 'Error' }); }
     };
 
-    const isAdmin = currentUserRole === 'admin';
+    const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
     const getEmployeeInfo = (id: string): Employee => {
         return employees.find(e => e.id === id) || { name: 'Unknown', designation: 'N/A', srNo: 9999, id, contractType: 'Regular' } as any;
     };
 
+    const activeBranchKeys = React.useMemo(() => {
+        if (isAdmin && !selectedUserIdForAdmin) return null;
+        return resolveBranchKeys(isAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId), {
+            allUsers,
+            branches,
+            currentUserProfile,
+            currentUser,
+        });
+    }, [isAdmin, selectedUserIdForAdmin, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
+
     const employeesForFilter = React.useMemo(() => {
-        const userEmployees = employees.filter(e => isAdmin ? (selectedUserIdForAdmin === null || e.branchId === selectedUserIdForAdmin) : e.branchId === currentUserProfile?.branchId);
+        const userEmployees = employees.filter(e => {
+            if (!activeBranchKeys || activeBranchKeys.size === 0) return true;
+            return matchesBranchKeys(e as any, activeBranchKeys);
+        });
         let filtered = userEmployees;
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
@@ -115,17 +129,26 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             if (srDiff !== 0) return srDiff;
             return (a.name || '').localeCompare(b.name || '');
         });
-    }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
+    }, [employees, groupFilter, activeBranchKeys, searchEmp, selectedEmployeeIds]);
 
     const filteredSalaries = React.useMemo(() => {
         const statusOptions = attendanceStatus === 'all'
-            ? ['draft', 'review', 'submitted', 'pending', 'approved']
+            ? ['draft', 'review', 'under_review', 'submitted', 'pending', 'approved', 'disbursed']
             : attendanceStatus === 'draft'
-                ? ['draft', 'review', 'submitted', 'pending']
-                : ['approved'];
+                ? ['draft', 'review', 'under_review', 'submitted', 'pending']
+                : ['approved', 'disbursed'];
 
-        let list = salaries.filter(s => statusOptions.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
-        if (isAdmin && selectedUserIdForAdmin) list = list.filter(s => s.branchId === selectedUserIdForAdmin);
+        const effStart = Math.min(startMonth, endMonth);
+        const effEnd = Math.max(startMonth, endMonth);
+        let list = salaries.filter(s =>
+            statusOptions.includes(String(s.status || '').toLowerCase().trim()) &&
+            Number(s.month) >= effStart &&
+            Number(s.month) <= effEnd &&
+            Number(s.year) === year
+        );
+        if (activeBranchKeys && activeBranchKeys.size > 0) {
+            list = list.filter(s => matchesBranchKeys(s, activeBranchKeys, getEmployeeInfo(s.employeeId)?.branchId));
+        }
         const employeeIdsInScope = new Set(employeesForFilter.map(e => e.id));
         list = list.filter(s => employeeIdsInScope.has(s.employeeId));
         return list.sort((a,b) => {
@@ -135,7 +158,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             if (srDiff !== 0) return srDiff;
             return (empA?.name || '').localeCompare(empB?.name || '');
         });
-    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, attendanceStatus]);
+    }, [salaries, startMonth, endMonth, year, employeesForFilter, activeBranchKeys, attendanceStatus]);
 
     const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;

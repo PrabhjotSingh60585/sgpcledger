@@ -28,6 +28,7 @@ import { format, getDaysInMonth } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Suspense } from 'react';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { cn } from '@/lib/utils';
 import { getAuditStatus, SalaryMismatchPopover } from '../../salary/full-review-tab';
 import jsPDF from 'jspdf';
@@ -85,8 +86,9 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean) => {
 
 function SalaryAuditContent() {
     const router = useRouter();
-    const { salaries, employees, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, employeeGroups,
+    const { salaries, employees, branches, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, employeeGroups,
   currentUser,
+  currentBranchId,
   salaryStructures,
 } = useData();
     const { toast } = useToast();
@@ -100,23 +102,28 @@ function SalaryAuditContent() {
     const [searchQuery, setSearchQuery] = React.useState('');
     const [activeView, setActiveView] = React.useState<'summary' | 'detailed'>('summary');
 
-    const isAdmin = currentUserRole === 'admin';
+    const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
     const getEmployee = (employeeId: string) => {
         return employees.find(e => e.id === employeeId);
     };
 
     const targetSalaries = React.useMemo(() => {
-        let list = salaries.filter(s => s.month === month && s.year === year && s.status === 'approved');
+        let list = salaries.filter(s => {
+            const st = String(s.status || '').toLowerCase().trim();
+            return Number(s.month) === month && Number(s.year) === year && (st === 'approved' || st === 'disbursed');
+        });
         
         if (isAdmin) {
             if (selectedUserIdForAdmin) {
-                list = list.filter(s => s.branchId === selectedUserIdForAdmin);
+                const selectedKeys = resolveBranchKeys(selectedUserIdForAdmin, { allUsers, branches, currentUserProfile, currentUser });
+                list = list.filter(s => matchesBranchKeys(s, selectedKeys, getEmployee(s.employeeId)?.branchId));
             } else {
                 list = list.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
             }
-        } else if (currentUserProfile?.branchId) {
-            list = list.filter(s => s.branchId === currentUserProfile.branchId);
+        } else {
+            const ownKeys = resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, { allUsers, branches, currentUserProfile, currentUser });
+            list = list.filter(s => matchesBranchKeys(s, ownKeys, getEmployee(s.employeeId)?.branchId));
         }
 
         if (groupFilter !== 'all') {
@@ -137,7 +144,7 @@ function SalaryAuditContent() {
             const empB = getEmployee(b.employeeId);
             return (empA?.srNo || 9999) - (empB?.srNo || 9999);
         });
-    }, [salaries, month, year, employees, isAdmin, selectedUserIdForAdmin, groupFilter, searchQuery, currentUserProfile]);
+    }, [salaries, month, year, employees, branches, allUsers, isAdmin, selectedUserIdForAdmin, currentBranchId, groupFilter, searchQuery, currentUserProfile, currentUser]);
 
     const auditDataList = React.useMemo(() => {
         return targetSalaries.map(salary => {

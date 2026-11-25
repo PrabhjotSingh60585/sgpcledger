@@ -131,7 +131,8 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           (
             currentProfile().data.branchId == branchId ||
-            currentProfile().data.get('branchCode', '') == branchId
+            currentProfile().data.get('branchCode', '') == branchId ||
+            sameBranchIdentifier(currentProfile().data.get('email', ''), branchId)
           )
         )
       );
@@ -745,7 +746,8 @@ service cloud.firestore {
     }
 
     match /salaries/{id} {
-      allow read, list: if canReadBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId) ||
+        (isSignedIn() && resource.data.get('createdBy', '') == request.auth.uid);
       // Approved payroll requires server-side branch authorization, journal
       // checks and an immutable deletion audit before removal.
       allow delete: if belongsToBranch(resource.data.branchId) &&

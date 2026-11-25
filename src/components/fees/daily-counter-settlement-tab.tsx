@@ -41,7 +41,8 @@ import {
 } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
+import { formatLocalDateKey, summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
+import { isCentralOversightUser, resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { Switch } from '@/components/ui/switch';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { registerFinancialEvidence } from '@/lib/evidence/central-evidence-service';
@@ -56,13 +57,18 @@ const inr = (val: number) =>
   }).format(val);
 
 export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHand?: () => void } = {}) {
-  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, employees, bankDetails, accounts } = useData();
+  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, currentUserRole, currentUser, employees, bankDetails, accounts, branches, allUsers } = useData();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
 
-  const settlementDate = format(new Date(), 'yyyy-MM-dd');
+  const [settlementDate, setSettlementDate] = React.useState<string>(() => formatLocalDateKey());
   const staffBranchId = currentBranchId || currentUserProfile?.branchId;
   const settlementBranchId = staffBranchId || 'central';
+  const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
+  const settlementBranchKeys = React.useMemo(() => {
+    if (isCentralView) return 'all' as const;
+    return resolveBranchKeys(settlementBranchId, { allUsers, branches, currentUserProfile, currentUser });
+  }, [isCentralView, settlementBranchId, allUsers, branches, currentUserProfile, currentUser]);
   const settlementStaff = React.useMemo(() => (employees || []).filter(employee =>
     employee.status === 'Active' && Boolean(staffBranchId) && employee.branchId === staffBranchId
   ), [employees, staffBranchId]);
@@ -226,8 +232,8 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
 
   // Filter receipts for the selected date
   const receiptSummary = React.useMemo(() =>
-    summarizeFeeCounterReceipts(studentReceipts || [], settlementBranchId, settlementDate),
-    [studentReceipts, settlementDate, settlementBranchId]);
+    summarizeFeeCounterReceipts(studentReceipts || [], settlementBranchKeys, settlementDate),
+    [studentReceipts, settlementDate, settlementBranchKeys]);
   const dayReceipts = receiptSummary.receipts;
 
   // System Collection Aggregates
@@ -943,7 +949,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">System Counter Cash</span>
               <h3 className="text-2xl font-black text-emerald-950 font-mono">{inr(systemCash)}</h3>
-              <p className="text-[10px] text-emerald-700 font-semibold">{dayReceipts.filter(r => (r.paymentMode || '').toLowerCase() === 'cash').length} Cash Receipts</p>
+              <p className="text-[10px] text-emerald-700 font-semibold">{receiptSummary.cashReceipts.length} Cash Receipts</p>
             </div>
             <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
               <Wallet className="h-5 w-5" />
@@ -972,7 +978,7 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
             <div className="space-y-1">
               <span className="text-[10px] font-black uppercase text-sky-800 tracking-wider">Cheque / Bank Drafts</span>
               <h3 className="text-2xl font-black text-sky-950 font-mono">{inr(systemCheque)}</h3>
-              <p className="text-[10px] text-sky-700 font-semibold">{dayReceipts.filter(r => ['cheque', 'dd', 'bank'].includes((r.paymentMode || '').toLowerCase())).length} Cheque Receipts</p>
+              <p className="text-[10px] text-sky-700 font-semibold">{receiptSummary.chequeReceipts.length} Cheque Receipts</p>
             </div>
             <div className="h-10 w-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-black">
               <Landmark className="h-5 w-5" />
@@ -1126,9 +1132,8 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
                 <Input
                   type="date"
                   value={settlementDate}
-                  readOnly
-                  disabled
-                  className="h-10 rounded-xl font-bold text-xs disabled:opacity-100"
+                  onChange={(e) => setSettlementDate(e.target.value || formatLocalDateKey())}
+                  className="h-10 rounded-xl font-bold text-xs"
                 />
               </div>
 

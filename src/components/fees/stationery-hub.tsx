@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { formatLocalDateKey } from '@/lib/fee-counter-receipt-summary';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -170,7 +171,7 @@ export function StationeryCollectionHub({ onBack }: { onBack: () => void }) {
     const [buyerName, setBuyerName] = React.useState('');
     const [manualClassId, setManualClassId] = React.useState('');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
-    const [selectedDate, setSelectedDate] = React.useState(new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = React.useState(() => formatLocalDateKey());
     const [manualReceiptNo, setManualReceiptNo] = React.useState(`STN${Date.now().toString().slice(-6)}`);
     const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'UPI' | 'Card'>('Cash');
     const [isProcessing, setIsProcessing] = React.useState(false);
@@ -246,14 +247,17 @@ export function StationeryCollectionHub({ onBack }: { onBack: () => void }) {
             const classInfo = selectedClass ? ` (Class: ${selectedClass.name}-${selectedClass.section})` : '';
 
             // 1. Create Receipt Record
-            await addStudentReceipt({
+            const receiptDateKey = selectedDate || formatLocalDateKey();
+            const createdReceiptId = await addStudentReceipt({
                 studentId: selectedStudentId || 'WALK_IN',
                 receiptNo: manualReceiptNo,
                 amount: totalAmount,
                 balanceAmount: 0,
                 mode: paymentMode as any,
+                paymentMode: paymentMode as any,
                 receivedOn: new Date().toISOString(),
-                transactionDate: new Date(selectedDate).toISOString(),
+                receiptDate: receiptDateKey,
+                transactionDate: new Date(`${receiptDateKey}T12:00:00`).toISOString(),
                 period: 'Stationery Purchase',
                 items: selectedItems.map(si => ({
                     headId: si.stockItemId,
@@ -264,17 +268,25 @@ export function StationeryCollectionHub({ onBack }: { onBack: () => void }) {
                 narration: `Stationery Sale to ${buyerDisplayName}${classInfo}`
             });
 
-            // 2. Reduce Stock/Store for each item
+            const txLink = {
+                sourceType: 'student_receipt' as const,
+                sourceId: createdReceiptId || manualReceiptNo,
+                sourceRef: manualReceiptNo,
+                transactionDate: receiptDateKey,
+                amount: totalAmount,
+            };
+
+            // 2. Reduce Stock/Store for each item (strictly linked to the created receipt transaction)
             for (const item of selectedItems) {
                 if (item.source === 'stock') {
                     const stockItem = stockItems.find(i => i.id === item.stockItemId);
                     if (stockItem) {
-                        await addStockLedgerEntry(stockItem, 'out', item.quantity, `Sale to ${buyerDisplayName}${classInfo} (Rec: ${manualReceiptNo})`);
+                        await addStockLedgerEntry(stockItem, 'out', item.quantity, `Sale to ${buyerDisplayName}${classInfo} (Rec: ${manualReceiptNo})`, undefined, txLink);
                     }
                 } else {
                     const storeItem = storeItems.find(i => i.id === item.stockItemId);
                     if (storeItem) {
-                        await addStoreLedgerEntry(storeItem, 'out', item.quantity, `Sale to ${buyerDisplayName}${classInfo} (Rec: ${manualReceiptNo})`);
+                        await addStoreLedgerEntry(storeItem, 'out', item.quantity, `Sale to ${buyerDisplayName}${classInfo} (Rec: ${manualReceiptNo})`, undefined, txLink);
                     }
                 }
             }

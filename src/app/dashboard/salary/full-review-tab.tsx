@@ -857,12 +857,13 @@ export const SalaryTable = ({
 
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 export default function FullReviewTab({ selectedUser, onEdit, onRowClick, selectedRowId }: { selectedUser: UserProfile | null; onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-    const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
+    const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, lockSalary, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
     const { toast } = useToast();
     const db = useFirestore();
-    const isCentralAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'executive' || (currentUserProfile?.role as any) === 'auditor' || currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'secretary_education' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+    const isCentralAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
     const isAdmin = isCentralAdmin;
     const isBranch = currentUserRole === 'branch';
     const [groupFilter, setGroupFilter] = React.useState('all');
@@ -876,7 +877,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         'on-hold'
     ]);
     const [implementationFilter, setImplementationFilter] = React.useState<'All' | 'Pending' | 'In Progress' | 'Completed' | 'Blocked' | 'Needs Review'>('All');
-    const [allMonths, setAllMonths] = React.useState(false);
+    const [allMonths, setAllMonths] = React.useState(true);
     const [isExportingQr, setIsExportingQr] = React.useState(false);
     const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
     const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
@@ -922,42 +923,33 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
     const filteredSalaries = React.useMemo(() => {
         let records = salaries || [];
-        const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
         if (isCentralAdmin) {
             if (selectedUser) {
-                const selectedUserKeys = new Set([
-                    selectedUser.uid,
-                    selectedUser.email?.toLowerCase().trim(),
-                    selectedUser.branchId,
-                    selectedUser.branchCode,
-                ].filter(Boolean) as string[]);
-
-                if (selectedUser.email?.toLowerCase().includes('babaajapal') || selectedUser.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
-                    selectedUserKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-                    selectedUserKeys.add('babaajapalsingh@gmail.com');
-                    selectedUserKeys.add('babaajapalsingh@gamil.com');
-                    selectedUserKeys.add('babaajapalsingh-branch-uid');
-                    selectedUserKeys.add('baba-ajapal-singh-01');
-                }
-
-                records = records.filter(s =>
-                    selectedUserKeys.has(s.branchId) ||
-                    selectedUserKeys.has(s.createdBy) ||
-                    (s.branchId && selectedUserKeys.has(String(s.branchId).toLowerCase()))
-                );
+                const selectedKeys = resolveBranchKeys(selectedUser.uid, {
+                    allUsers,
+                    branches,
+                    currentUserProfile,
+                    currentUser,
+                });
+                records = records.filter(s => {
+                    const emp = getEmployee(s.employeeId);
+                    return matchesBranchKeys(s, selectedKeys, emp?.branchId);
+                });
             } else {
                 records = records.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
             }
         } else {
-            // Branch / department users
-            records = records.filter(s =>
-                s.createdBy === currentUser?.uid ||
-                (currentBranchId && s.branchId === currentBranchId) ||
-                (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) ||
-                s.branchId === currentUser?.uid ||
-                (isBabaAjapalUser && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
-            );
+            const ownKeys = resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, {
+                allUsers,
+                branches,
+                currentUserProfile,
+                currentUser,
+            });
+            records = records.filter(s => {
+                const emp = getEmployee(s.employeeId);
+                return matchesBranchKeys(s, ownKeys, emp?.branchId);
+            });
         }
 
         if (!allMonths) {
@@ -967,9 +959,13 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
                     return true;
                 }
-                const salaryDate = new Date(s.year, s.month - 1);
-                const rangeStart = new Date(year, startMonth - 1);
-                const rangeEnd = new Date(year, endMonth - 1);
+                const sMonth = Number(s.month) || 0;
+                const sYear = Number(s.year) || 0;
+                const salaryDate = new Date(sYear, sMonth - 1);
+                const effStartMonth = Math.min(startMonth, endMonth);
+                const effEndMonth = Math.max(startMonth, endMonth);
+                const rangeStart = new Date(year, effStartMonth - 1);
+                const rangeEnd = new Date(year, effEndMonth - 1);
                 return salaryDate >= rangeStart && salaryDate <= rangeEnd;
             });
         } else {
@@ -978,7 +974,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 if (isCentralAdmin && (st === 'submitted' || st === 'review' || st === 'under_review' || st === 'pending')) {
                     return true;
                 }
-                return s.year === year;
+                return Number(s.year) === year;
             });
         }
 
@@ -996,7 +992,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             records = records.filter(salary => { const employee = getEmployee(salary.employeeId); return (employee?.name && employee.name.toLowerCase().includes(q)) || (employee?.srNo && String(employee.srNo).includes(q)); });
         }
         return records.sort((a, b) => (getEmployee(a.employeeId)?.srNo || 9999) - (getEmployee(b.employeeId)?.srNo || 9999));
-    }, [salaries, isCentralAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, startMonth, endMonth, year, allMonths, selectedEmployeeIds, currentUser, currentUserProfile]);
+    }, [salaries, isCentralAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, branches, startMonth, endMonth, year, allMonths, selectedEmployeeIds, currentUser, currentUserProfile, allUsers]);
 
     const auditStats = React.useMemo(() => {
         let matched = 0, unmatched = 0, matchedVal = 0, unmatchedVal = 0;
@@ -1014,13 +1010,22 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         return { matched, unmatched, matchedVal, unmatchedVal };
     }, [filteredSalaries, salaries]);
 
-    const draftSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'draft'), [filteredSalaries]);
+    const draftSalaries = React.useMemo(() => filteredSalaries.filter(s => {
+        const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+        return st === 'draft';
+    }), [filteredSalaries]);
     const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => {
         const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
         return st === 'submitted' || st === 'review' || st === 'under_review';
     }), [filteredSalaries]);
-    const pendingSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'pending'), [filteredSalaries]);
-    const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
+    const pendingSalaries = React.useMemo(() => filteredSalaries.filter(s => {
+        const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+        return st === 'pending' || st === 'on_hold';
+    }), [filteredSalaries]);
+    const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => {
+        const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+        return st === 'approved' || st === 'disbursed';
+    }), [filteredSalaries]);
 
     const handleAction = async (salaryId: string, action: string, reason?: string) => {
         try {

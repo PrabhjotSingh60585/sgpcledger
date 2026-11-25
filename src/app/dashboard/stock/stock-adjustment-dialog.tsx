@@ -14,12 +14,14 @@ import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import type { StockItem } from '@/lib/types';
-import { Plus, Minus, Upload, Trash2, Camera, X } from 'lucide-react';
+import { Plus, Minus, Upload, Trash2, Camera, X, ShieldAlert } from 'lucide-react';
 import Image from 'next/image';
 import type { AdvanceProof } from '@/lib/types';
 import { Label } from '@/components/ui/label';
+import { buildAvailableInventoryTransactions } from '@/lib/inventory-transaction-guard';
 
 const adjustmentFormSchema = z.object({
+  transactionKey: z.string().min(1, 'A linked transaction is required to adjust stock.'),
   type: z.enum(['in', 'out']),
   quantity: z.coerce.number().min(0.01, 'Quantity must be positive.'),
   remarks: z.string().optional(),
@@ -33,16 +35,21 @@ const adjustmentFormSchema = z.object({
 type AdjustmentFormValues = z.infer<typeof adjustmentFormSchema>;
 
 export function StockAdjustmentDialog({ item }: { item: StockItem }) {
-  const { addStockLedgerEntry } = useData();
+  const { addStockLedgerEntry, purchaseOrders, bills, expenses, studentReceipts } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
 
+  const transactionOptions = React.useMemo(
+    () => buildAvailableInventoryTransactions({ purchaseOrders, bills, expenses, studentReceipts }),
+    [purchaseOrders, bills, expenses, studentReceipts]
+  );
+
   const form = useForm<AdjustmentFormValues>({
     resolver: zodResolver(adjustmentFormSchema),
-    defaultValues: { type: 'in', quantity: 0, remarks: '', proofs: [] },
+    defaultValues: { transactionKey: '', type: 'in', quantity: 0, remarks: '', proofs: [] },
   });
 
   const proofs = form.watch('proofs');
@@ -109,9 +116,27 @@ export function StockAdjustmentDialog({ item }: { item: StockItem }) {
   };
 
   async function onSubmit(data: AdjustmentFormValues) {
+    const tx = transactionOptions.find(opt => opt.key === data.transactionKey);
+    if (!tx) {
+      toast({ variant: 'destructive', title: 'Transaction Required', description: 'Without verified transaction data, stock cannot be updated.' });
+      return;
+    }
     try {
-      await addStockLedgerEntry(item, data.type, data.quantity, data.remarks || '', data.proofs);
-      toast({ title: 'Success', description: 'Stock adjusted successfully.' });
+      await addStockLedgerEntry(
+        item,
+        data.type,
+        data.quantity,
+        data.remarks || `${tx.sourceRef}`,
+        data.proofs,
+        {
+          sourceType: tx.sourceType,
+          sourceId: tx.sourceId,
+          sourceRef: tx.sourceRef,
+          transactionDate: tx.transactionDate,
+          amount: tx.amount,
+        }
+      );
+      toast({ title: 'Success', description: `Stock adjusted against ${tx.sourceRef}.` });
       setOpen(false);
       form.reset();
     } catch (e: any) {
@@ -132,8 +157,13 @@ export function StockAdjustmentDialog({ item }: { item: StockItem }) {
           <DialogTitle>Adjust Stock for {item.name}</DialogTitle>
           <DialogDescription>Current Quantity: {item.quantity} {item.unit}</DialogDescription>
         </DialogHeader>
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <span>Without transaction data (PO, Bill, Expense, or Receipt), inventory cannot be updated.</span>
+        </div>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField control={form.control} name="transactionKey" render={({ field }) => <FormItem><FormLabel>Linked Transaction *</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={transactionOptions.length ? 'Select transaction...' : 'No transactions available'} /></SelectTrigger></FormControl><SelectContent>{transactionOptions.map(tx => <SelectItem key={tx.key} value={tx.key}>{tx.label}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>} />
             <FormField control={form.control} name="type" render={({ field }) => <FormItem><FormLabel>Transaction Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="in">Stock In (Add)</SelectItem><SelectItem value="out">Stock Out (Remove)</SelectItem></SelectContent></Select><FormMessage /></FormItem>} />
             <FormField control={form.control} name="quantity" render={({ field }) => <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>} />
             <FormField control={form.control} name="remarks" render={({ field }) => <FormItem><FormLabel>Remarks</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>} />

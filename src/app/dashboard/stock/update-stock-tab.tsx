@@ -14,14 +14,16 @@ import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import type { StockItem } from '@/lib/types';
-import { Plus, Minus, Upload, Camera, Trash2, Loader2, X } from 'lucide-react';
+import { Plus, Minus, Upload, Camera, Trash2, Loader2, X, ShieldAlert } from 'lucide-react';
 import Image from 'next/image';
 import type { AdvanceProof } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { AddStockItemDialog } from './add-stock-item-dialog';
+import { buildAvailableInventoryTransactions } from '@/lib/inventory-transaction-guard';
 
 const updateStockFormSchema = z.object({
   itemId: z.string().min(1, 'Please select a stock item.'),
+  transactionKey: z.string().min(1, 'A linked Purchase Order, Bill, Expense, or Receipt transaction is required.'),
   type: z.enum(['in', 'out']),
   quantity: z.coerce.number().min(0.01, 'Quantity must be positive.'),
   remarks: z.string().optional(),
@@ -35,17 +37,23 @@ const updateStockFormSchema = z.object({
 type UpdateStockFormValues = z.infer<typeof updateStockFormSchema>;
 
 export default function UpdateStockTab() {
-  const { stockItems, addStockLedgerEntry, isLoading } = useData();
+  const { stockItems, addStockLedgerEntry, purchaseOrders, bills, expenses, studentReceipts, isLoading } = useData();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
 
+  const transactionOptions = React.useMemo(
+    () => buildAvailableInventoryTransactions({ purchaseOrders, bills, expenses, studentReceipts }),
+    [purchaseOrders, bills, expenses, studentReceipts]
+  );
+
   const form = useForm<UpdateStockFormValues>({
     resolver: zodResolver(updateStockFormSchema),
     defaultValues: {
       itemId: '',
+      transactionKey: '',
       type: 'in',
       quantity: 0,
       remarks: '',
@@ -123,10 +131,28 @@ export default function UpdateStockTab() {
         toast({ variant: 'destructive', title: 'Error', description: 'Selected stock item not found.' });
         return;
     }
+    const tx = transactionOptions.find(opt => opt.key === data.transactionKey);
+    if (!tx) {
+      toast({ variant: 'destructive', title: 'Transaction Required', description: 'Without verified transaction data, inventory cannot be updated.' });
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await addStockLedgerEntry(selectedItem, data.type, data.quantity, data.remarks || '', data.proofs);
-      toast({ title: 'Success', description: 'Stock updated successfully.' });
+      await addStockLedgerEntry(
+        selectedItem,
+        data.type,
+        data.quantity,
+        data.remarks || `${tx.sourceRef}`,
+        data.proofs,
+        {
+          sourceType: tx.sourceType,
+          sourceId: tx.sourceId,
+          sourceRef: tx.sourceRef,
+          transactionDate: tx.transactionDate,
+          amount: tx.amount,
+        }
+      );
+      toast({ title: 'Success', description: `Stock updated against transaction ${tx.sourceRef}.` });
       form.reset();
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -138,12 +164,38 @@ export default function UpdateStockTab() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Update Stock Manually</CardTitle>
-        <CardDescription>Select an item to add or remove stock and upload a receipt as proof.</CardDescription>
+        <CardTitle>Update Stock (Transaction-Backed)</CardTitle>
+        <CardDescription>Select a stock item and link a verified transaction (Purchase Order, Bill, Expense, or Receipt). Without transaction data, inventory will not update.</CardDescription>
       </CardHeader>
       <CardContent>
+        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          <span><strong>Inventory Policy:</strong> Manual unlinked stock adjustments are blocked. Select a verified financial transaction below to post stock movement.</span>
+        </div>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 max-w-lg">
+            <FormField
+              control={form.control}
+              name="transactionKey"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Linked Transaction *</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={transactionOptions.length ? 'Select PO, Bill, Expense, or Receipt...' : 'No transactions available yet'} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {transactionOptions.map(tx => (
+                        <SelectItem key={tx.key} value={tx.key}>{tx.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
              <FormField
               control={form.control}
               name="itemId"

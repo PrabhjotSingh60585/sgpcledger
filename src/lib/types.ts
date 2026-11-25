@@ -1208,6 +1208,9 @@ export type StockLedgerEntry = {
   userId: string;
   branchId: string;
   proofs?: AdvanceProof[];
+  sourceType?: 'purchase_order' | 'bill' | 'expense' | 'student_receipt' | 'maintenance_challan';
+  sourceId?: string;
+  sourceRef?: string;
 };
 
 export type Store = {
@@ -1246,6 +1249,9 @@ export type StoreLedgerEntry = {
   userId: string;
   branchId: string;
   proofs?: AdvanceProof[];
+  sourceType?: 'purchase_order' | 'bill' | 'expense' | 'student_receipt' | 'maintenance_challan';
+  sourceId?: string;
+  sourceRef?: string;
 };
 
 export type AssetCategory =

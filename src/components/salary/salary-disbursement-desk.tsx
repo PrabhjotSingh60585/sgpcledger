@@ -34,6 +34,7 @@ import {
   StaffDisbursementMatchResult,
 } from '@/lib/evidence/central-evidence-service';
 import { getStoredAccounts } from '@/lib/accounts-store';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 const inr = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -43,7 +44,7 @@ const inr = (amount: number) =>
   }).format(amount);
 
 export function SalaryDisbursementDesk() {
-  const { salaries, employees, currentUserProfile, currentBranchId, bankDetails, updateSalaryStatus } = useData();
+  const { salaries, employees, branches, allUsers, currentUser, currentUserRole, currentUserProfile, currentBranchId, selectedUserIdForAdmin, bankDetails, updateSalaryStatus } = useData();
   const { toast } = useToast();
 
   const [activeEvidenceType, setActiveEvidenceType] = useState<'letter' | 'statement' | 'gmail'>('letter');
@@ -53,14 +54,24 @@ export function SalaryDisbursementDesk() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Matched' | 'Mismatch' | 'Pending'>('ALL');
 
-  // Filter approved salaries for current month/branch
+  const isCentralAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
+
+  // Filter approved salaries for current month/branch (resolving branch aliases)
   const approvedSalaries = useMemo(() => {
+    const scopeTarget = isCentralAdmin ? selectedUserIdForAdmin : (currentBranchId || currentUserProfile?.branchId);
+    const branchKeys = scopeTarget
+      ? resolveBranchKeys(scopeTarget, { allUsers, branches, currentUserProfile, currentUser })
+      : null;
+
     return (salaries || []).filter((s) => {
-      const isApproved = s.status === 'approved' || (s as any).approvalStatus === 'Approved';
-      const matchesBranch = !currentBranchId || s.branchId === currentBranchId;
-      return isApproved && matchesBranch;
+      const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+      const isApproved = st === 'approved';
+      if (!isApproved) return false;
+      if (!branchKeys || branchKeys.size === 0) return true;
+      const emp = (employees || []).find((e) => e.id === s.employeeId);
+      return matchesBranchKeys(s, branchKeys, emp?.branchId);
     });
-  }, [salaries, currentBranchId]);
+  }, [salaries, employees, branches, allUsers, currentUser, currentUserProfile, currentBranchId, selectedUserIdForAdmin, isCentralAdmin]);
 
   // Prepared staff data for matching
   const staffToMatch = useMemo(() => {
@@ -330,27 +341,24 @@ export function SalaryDisbursementDesk() {
               <button
                 type="button"
                 onClick={() => setActiveEvidenceType('letter')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  activeEvidenceType === 'letter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${activeEvidenceType === 'letter' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Bank-Stamped Letter
               </button>
               <button
                 type="button"
                 onClick={() => setActiveEvidenceType('statement')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  activeEvidenceType === 'statement' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${activeEvidenceType === 'statement' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Bank Statement
               </button>
               <button
                 type="button"
                 onClick={() => setActiveEvidenceType('gmail')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  activeEvidenceType === 'gmail' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${activeEvidenceType === 'gmail' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Gmail Bank Feed
               </button>
@@ -364,8 +372,8 @@ export function SalaryDisbursementDesk() {
                 {activeEvidenceType === 'letter'
                   ? 'Bank-Stamped Salary Disbursement Order (PDF, Scanned Image)'
                   : activeEvidenceType === 'statement'
-                  ? 'Official Bank Statement (PDF, CSV, Excel)'
-                  : 'Official Gmail Bank Notification Feed'}
+                    ? 'Official Bank Statement (PDF, CSV, Excel)'
+                    : 'Official Gmail Bank Notification Feed'}
               </span>
               <p className="text-[11px] text-muted-foreground">
                 Document must confirm successful execution of beneficiary credits with debited bank account.
@@ -439,9 +447,8 @@ export function SalaryDisbursementDesk() {
                     key={s}
                     type="button"
                     onClick={() => setStatusFilter(s)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                      statusFilter === s ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${statusFilter === s ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                      }`}
                   >
                     {s}
                   </button>

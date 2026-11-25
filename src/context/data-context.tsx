@@ -28,6 +28,8 @@ import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-sig
 import { generateStudentAccessCode } from '@/lib/student-access-code';
 import { safeLocalStorageSet, pruneBloatedLocalStorageKeys } from '@/lib/storage-safety';
 import { postStudentFeeReceiptToAccounts } from '@/lib/academic-accounts-bridge';
+import { formatLocalDateKey, normalizeReceiptDateKey } from '@/lib/fee-counter-receipt-summary';
+import { validateInventoryTransactionLink, type InventoryTransactionLink } from '@/lib/inventory-transaction-guard';
 import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
 import { removeLinkedAccountingEntries } from '@/lib/accounts-store';
 import { purgeLinkedAccountingAndBrsEntries } from '@/lib/accounting-purge-service';
@@ -282,14 +284,14 @@ interface DataContextType {
   addStockItem: (itemData: Omit<StockItem, 'id' | 'userId' | 'branchId'>) => Promise<void>;
   updateStockItem: (itemId: string, updates: Partial<Omit<StockItem, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
   deleteStockItem: (itemId: string) => Promise<void>;
-  addStockLedgerEntry: (item: StockItem | StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
+  addStockLedgerEntry: (item: StockItem | StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[], transactionLink?: InventoryTransactionLink) => Promise<void>;
   addStore: (storeData: Omit<Store, 'id' | 'userId' | 'branchId'>) => Promise<void>;
   updateStore: (storeId: string, updates: Partial<Omit<Store, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
   deleteStore: (storeId: string) => Promise<void>;
   addStoreItem: (itemData: Omit<StoreItem, 'id' | 'userId' | 'quantity' | 'branchId'> & { quantity: number }) => Promise<void>;
   updateStoreItem: (itemId: string, updates: Partial<Omit<StoreItem, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
   deleteStoreItem: (itemId: string) => Promise<void>;
-  addStoreLedgerEntry: (item: StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
+  addStoreLedgerEntry: (item: StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[], transactionLink?: InventoryTransactionLink) => Promise<void>;
   addPurchaseStoreLedgerEntries: (purchaseOrderId: string, entries: Array<{ itemId: string; quantity: number; remarks: string }>) => Promise<void>;
   addStationerySet: (setData: Omit<StationerySet, 'id' | 'userId' | 'branchId'>) => Promise<void>;
   deleteStationerySet: (id: string) => Promise<void>;
@@ -332,7 +334,7 @@ interface DataContextType {
   addFeeDiscount: (data: any) => Promise<void>;
   updateFeeDiscount: (id: string, u: any) => Promise<void>;
   deleteFeeDiscount: (id: string) => Promise<void>;
-  addStudentReceipt: (data: any) => Promise<void>;
+  addStudentReceipt: (data: any) => Promise<string | undefined>;
   addStudentReceiptsBatch: (receipts: any[]) => Promise<void>;
   updateStudentReceipt: (id: string, u: any) => Promise<void>;
   deleteStudentReceipt: (id: string) => Promise<void>;
@@ -632,6 +634,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
 
     return currentUserProfile?.role === 'admin' ||
+      (currentUserProfile?.role as any) === 'auditor' ||
       displayName.includes('INTERNAL AUDITOR') ||
       designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);
@@ -759,7 +762,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (currentUserRole === 'user' && !isExecutive && !isHeadOffice) return null; // Standard employees don't need users lists
     // Institution-wide oversight desks (Admin, Secretary Education, Head Office) read the
     // full user directory so the global hub filter can list and scope every branch.
-    if ((isAdmin || isExecutive || isHeadOffice) && user) {
+    if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && user) {
       return collection(db, 'users');
     }
     if (branchRootId) {
@@ -956,10 +959,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         new Set(
           [
             branchRootId,
+            ...scopedBranchIds,
             currentUserProfile?.branchId,
             currentUserProfile?.branchCode,
             branch?.id,
             branch?.branchId,
+            (branch as any)?.contactEmail,
             // Corrupted legacy profiles may store the branch email as branchId.
             (currentUserProfile?.branchId || '').includes('@')
               ? currentUserProfile?.branchId
@@ -3175,16 +3180,75 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addStockCategory = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stock_categories', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
   const updateStockCategory = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stock_categories', id), u); }, [db, branchRootId]);
   const deleteStockCategory = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stock_categories', id)); }, [db, branchRootId]);
-  const addStockItem = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stock_items', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
-  const updateStockItem = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stock_items', id), u); }, [db, branchRootId]);
+  const addStockItem = React.useCallback(async (d: any) => {
+    if (user && db && branchRootId) {
+      const id = uuidv4();
+      // Inventory quantities cannot be initialized arbitrarily without transaction data.
+      await setDoc(doc(db, 'users', branchRootId, 'stock_items', id), { ...d, quantity: 0, id, userId: user.uid, branchId: branchRootId });
+    }
+  }, [user, db, branchRootId]);
+  const updateStockItem = React.useCallback(async (id: string, u: any) => {
+    if (db && branchRootId) {
+      const { quantity: _ignoredQuantity, ...safeUpdates } = u || {};
+      if (Object.keys(safeUpdates).length > 0) {
+        await updateDoc(doc(db, 'users', branchRootId, 'stock_items', id), safeUpdates);
+      }
+    }
+  }, [db, branchRootId]);
   const deleteStockItem = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stock_items', id)); }, [db, branchRootId]);
-  const addStockLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const bal = ty === 'in' ? item.quantity + q : item.quantity - q; const batch = writeBatch(db); const col = 'storeId' in item ? 'store_ledger' : 'stock_ledger'; const itemCol = 'storeId' in item ? 'store_items' : 'stock_items'; batch.set(doc(db, 'users', branchRootId, col, id), { id, srNo: 1, itemId: item.id, date: new Date().toISOString(), type: ty, quantity: q, balance: bal, remarks: rem, userId: user.uid, branchId: branchRootId, proofs: ps || [] }); batch.update(doc(db, 'users', branchRootId, itemCol, item.id), { quantity: bal }); await batch.commit(); }, [user, db, branchRootId]);
+  const addStockLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any, transactionLink?: InventoryTransactionLink) => {
+    if (!user || !db) return;
+    const targetBranchId = item?.branchId || branchRootId;
+    if (!targetBranchId) return;
+    const verifiedLink = validateInventoryTransactionLink(transactionLink, {
+      purchaseOrders,
+      bills,
+      expenses,
+      studentReceipts,
+    });
+    const id = uuidv4();
+    const bal = ty === 'in' ? Number(item.quantity || 0) + q : Number(item.quantity || 0) - q;
+    const batch = writeBatch(db);
+    const col = 'storeId' in item ? 'store_ledger' : 'stock_ledger';
+    const itemCol = 'storeId' in item ? 'store_items' : 'stock_items';
+    batch.set(doc(db, 'users', targetBranchId, col, id), {
+      id,
+      srNo: 1,
+      itemId: item.id,
+      date: new Date().toISOString(),
+      type: ty,
+      quantity: q,
+      balance: bal,
+      remarks: rem,
+      userId: user.uid,
+      branchId: targetBranchId,
+      proofs: ps || [],
+      sourceType: verifiedLink.sourceType,
+      sourceId: verifiedLink.sourceId,
+      sourceRef: verifiedLink.sourceRef,
+    });
+    batch.update(doc(db, 'users', targetBranchId, itemCol, item.id), { quantity: bal });
+    await batch.commit();
+  }, [user, db, branchRootId, purchaseOrders, bills, expenses, studentReceipts]);
 
   const addStore = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stores', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
   const updateStore = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stores', id), u); }, [db, branchRootId]);
   const deleteStore = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stores', id)); }, [db, branchRootId]);
-  const addStoreItem = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'store_items', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
-  const updateStoreItem = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'store_items', id), u); }, [db, branchRootId]);
+  const addStoreItem = React.useCallback(async (d: any) => {
+    if (user && db && branchRootId) {
+      const id = uuidv4();
+      // Store inventory quantities cannot be initialized arbitrarily without transaction data.
+      await setDoc(doc(db, 'users', branchRootId, 'store_items', id), { ...d, quantity: 0, id, userId: user.uid, branchId: branchRootId });
+    }
+  }, [user, db, branchRootId]);
+  const updateStoreItem = React.useCallback(async (id: string, u: any) => {
+    if (db && branchRootId) {
+      const { quantity: _ignoredQuantity, ...safeUpdates } = u || {};
+      if (Object.keys(safeUpdates).length > 0) {
+        await updateDoc(doc(db, 'users', branchRootId, 'store_items', id), safeUpdates);
+      }
+    }
+  }, [db, branchRootId]);
   const deleteStoreItem = React.useCallback(async (id: string) => { 
     if (db && branchRootId) {
       const item = storeItems?.find(i => i.id === id);
@@ -3194,7 +3258,38 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await deleteDoc(doc(db, 'users', branchRootId, 'store_items', id)); 
     }
   }, [db, branchRootId, storeItems]);
-  const addStoreLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const bal = ty === 'in' ? item.quantity + q : item.quantity - q; const batch = writeBatch(db); batch.set(doc(db, 'users', branchRootId, 'store_ledger', id), { id, srNo: 1, itemId: item.id, date: new Date().toISOString(), type: ty, quantity: q, balance: bal, remarks: rem, userId: user.uid, branchId: branchRootId, proofs: ps || [] }); batch.update(doc(db, 'users', branchRootId, 'store_items', item.id), { quantity: bal }); await batch.commit(); }, [user, db, branchRootId]);
+  const addStoreLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any, transactionLink?: InventoryTransactionLink) => {
+    if (!user || !db) return;
+    const targetBranchId = item?.branchId || branchRootId;
+    if (!targetBranchId) return;
+    const verifiedLink = validateInventoryTransactionLink(transactionLink, {
+      purchaseOrders,
+      bills,
+      expenses,
+      studentReceipts,
+    });
+    const id = uuidv4();
+    const bal = ty === 'in' ? Number(item.quantity || 0) + q : Number(item.quantity || 0) - q;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', targetBranchId, 'store_ledger', id), {
+      id,
+      srNo: 1,
+      itemId: item.id,
+      date: new Date().toISOString(),
+      type: ty,
+      quantity: q,
+      balance: bal,
+      remarks: rem,
+      userId: user.uid,
+      branchId: targetBranchId,
+      proofs: ps || [],
+      sourceType: verifiedLink.sourceType,
+      sourceId: verifiedLink.sourceId,
+      sourceRef: verifiedLink.sourceRef,
+    });
+    batch.update(doc(db, 'users', targetBranchId, 'store_items', item.id), { quantity: bal });
+    await batch.commit();
+  }, [user, db, branchRootId, purchaseOrders, bills, expenses, studentReceipts]);
   const addPurchaseStoreLedgerEntries = React.useCallback(async (
     purchaseOrderId: string,
     entries: Array<{ itemId: string; quantity: number; remarks: string }>
@@ -3588,33 +3683,60 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);
 
   const addStudentReceipt = React.useCallback(async (d: any) => {
-    if (db && branchRootId) {
+    const resolvedBranch = String(d?.branchId || branchRootId || currentUserProfile?.branchId || user?.uid || '').trim();
+    if (db && resolvedBranch) {
       const id = uuidv4();
       const sanitized = sanitizeUpdate(d || {});
-      await setDoc(doc(db, 'student_receipts', id), { ...sanitized, id, branchId: sanitized.branchId || branchRootId });
-      postStudentFeeReceiptToAccounts({ ...sanitized, id });
+      const receiptDate = normalizeReceiptDateKey(sanitized.receiptDate || sanitized.transactionDate || sanitized.receivedOn) || formatLocalDateKey();
+      const modeVal = sanitized.mode || sanitized.paymentMode || 'Cash';
+      const payload = {
+        ...sanitized,
+        id,
+        branchId: resolvedBranch,
+        receiptDate,
+        mode: modeVal,
+        paymentMode: sanitized.paymentMode || modeVal,
+        receivedOn: sanitized.receivedOn || new Date().toISOString(),
+        transactionDate: sanitized.transactionDate || new Date(`${receiptDate}T12:00:00`).toISOString(),
+      };
+      await setDoc(doc(db, 'student_receipts', id), payload);
+      postStudentFeeReceiptToAccounts(payload);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sgpc:counter-settlement-updated', {
+          detail: { date: receiptDate, branchId: resolvedBranch }
+        }));
+      }
+      return id;
     }
-  }, [db, branchRootId, sanitizeUpdate]);
+    return undefined;
+  }, [db, branchRootId, currentUserProfile?.branchId, user?.uid, sanitizeUpdate]);
   const addStudentReceiptsBatch = React.useCallback(async (receipts: any[]) => {
-    if (!db || !branchRootId) return;
+    const fallbackBranch = branchRootId || currentUserProfile?.branchId || user?.uid || '';
+    if (!db || !fallbackBranch) return;
     for (let i = 0; i < receipts.length; i += 400) {
       const chunk = receipts.slice(i, i + 400);
       const batch = writeBatch(db);
       chunk.forEach(r => {
         const id = r.id || uuidv4();
         const sanitized = sanitizeUpdate(r || {});
-        batch.set(doc(db, 'student_receipts', id), {
+        const receiptDate = normalizeReceiptDateKey(sanitized.receiptDate || sanitized.transactionDate || sanitized.receivedOn) || formatLocalDateKey();
+        const modeVal = sanitized.mode || sanitized.paymentMode || 'Cash';
+        const payload = {
           ...sanitized,
           id,
-          branchId: sanitized.branchId || branchRootId,
+          branchId: sanitized.branchId || fallbackBranch,
+          receiptDate,
+          mode: modeVal,
+          paymentMode: sanitized.paymentMode || modeVal,
           receivedOn: sanitized.receivedOn || new Date().toISOString(),
-          transactionDate: sanitized.transactionDate || new Date().toISOString(),
-        });
-        postStudentFeeReceiptToAccounts({ ...sanitized, id });
+          transactionDate: sanitized.transactionDate || new Date(`${receiptDate}T12:00:00`).toISOString(),
+        };
+        batch.set(doc(db, 'student_receipts', id), payload);
+        postStudentFeeReceiptToAccounts(payload);
       });
       await batch.commit();
     }
-  }, [db, branchRootId, sanitizeUpdate]);
+  }, [db, branchRootId, currentUserProfile?.branchId, user?.uid, sanitizeUpdate]);
   const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteStudentReceipt = React.useCallback(async (id: string) => { 
     if (db) {
@@ -4405,7 +4527,7 @@ const defaultFallbackContext: DataContextType = {
   addFeeDiscount: async () => { },
   updateFeeDiscount: async () => { },
   deleteFeeDiscount: async () => { },
-  addStudentReceipt: async () => { },
+  addStudentReceipt: async () => undefined,
   addStudentReceiptsBatch: async () => { },
   updateStudentReceipt: async () => { },
   deleteStudentReceipt: async () => { },

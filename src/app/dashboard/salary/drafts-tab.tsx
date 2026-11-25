@@ -49,9 +49,10 @@ import {
 } from '@/lib/salary-pdf-settings';
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers } = useData();
+  const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers, selectedUserIdForAdmin, currentBranchId } = useData();
   const { toast } = useToast();
   const db = useFirestore();
   const [groupFilter, setGroupFilter] = React.useState('all');
@@ -67,12 +68,12 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
   const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(getSalaryPdfLayoutSettings);
   const [isExportingExcel, setIsExportingExcel] = React.useState(false);
-  const isAdmin = currentUserRole === 'admin';
+  const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
   const today = new Date();
   const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const [startMonth, setStartMonth] = React.useState<number>(prevMonthDate.getMonth() + 1);
-  const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
+  const [startMonth, setStartMonth] = React.useState<number>(1);
+  const [endMonth, setEndMonth] = React.useState<number>(12); 
   const [year, setYear] = React.useState<number>(today.getFullYear());
 
   const getEmployee = (employeeId: string) => {
@@ -81,21 +82,25 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   
   const userSalaries = React.useMemo(() => {
     let records = (salaries || []).filter(s => {
-        const salaryDate = new Date(s.year, s.month - 1);
-        const rangeStart = new Date(year, startMonth - 1);
-        const rangeEnd = new Date(year, endMonth - 1);
+        const salaryDate = new Date(Number(s.year) || 0, (Number(s.month) || 1) - 1);
+        const effStart = Math.min(startMonth, endMonth);
+        const effEnd = Math.max(startMonth, endMonth);
+        const rangeStart = new Date(year, effStart - 1);
+        const rangeEnd = new Date(year, effEnd - 1);
         const isCorrectPeriod = salaryDate >= rangeStart && salaryDate <= rangeEnd;
-        const isDraft = s.status === 'draft' || s.status === 'review';
+        const st = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
+        const isDraft = st === 'draft' || st === 'review';
         return isCorrectPeriod && isDraft;
     });
 
-    const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
-    if (currentUserRole !== 'admin' || isBabaAjapal) {
-      records = records.filter(s => 
-        (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) ||
-        s.createdBy === currentUser?.uid ||
-        (isBabaAjapal && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
-      );
+    if (isAdmin) {
+      if (selectedUserIdForAdmin) {
+        const selectedKeys = resolveBranchKeys(selectedUserIdForAdmin, { allUsers, branches, currentUserProfile, currentUser });
+        records = records.filter(s => matchesBranchKeys(s, selectedKeys, getEmployee(s.employeeId)?.branchId));
+      }
+    } else {
+      const ownKeys = resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, { allUsers, branches, currentUserProfile, currentUser });
+      records = records.filter(s => matchesBranchKeys(s, ownKeys, getEmployee(s.employeeId)?.branchId));
     }
     
     if (groupFilter !== 'all') {

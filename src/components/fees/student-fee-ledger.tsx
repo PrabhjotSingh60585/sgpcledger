@@ -63,6 +63,7 @@ import {
   getAdmissionMonthFeePercent,
   getStudentFeeStructureStartMonthIndex,
 } from '@/lib/fee-calculation';
+import { formatLocalDateKey } from '@/lib/fee-counter-receipt-summary';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -117,7 +118,7 @@ export function StudentFeeLedger({
   const [selectedMonth, setSelectedMonth] = React.useState('March');
   const [admissionMonthFeePercent, setAdmissionMonthFeePercent] = React.useState('100');
   const [isSavingAdmissionFeeAdjustment, setIsSavingAdmissionFeeAdjustment] = React.useState(false);
-  const [collectionDate, setSelectedDate] = React.useState(new Date().toISOString().split('T')[0]);
+  const [collectionDate, setSelectedDate] = React.useState(() => formatLocalDateKey());
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [printReceipt, setPrintReceipt] = React.useState<StudentReceipt | null>(null);
@@ -147,7 +148,7 @@ export function StudentFeeLedger({
     const checkClosed = () => {
       try {
         const branchKey = (currentStudent as any)?.branchId || 'central';
-        const dateKey = collectionDate || new Date().toISOString().split('T')[0];
+        const dateKey = collectionDate || formatLocalDateKey();
         const key = 'sgpc_fee_counter_closed_' + branchKey + '_' + dateKey;
         const key2 = 'sgpc_fee_counter_closed_central_' + dateKey;
         setIsCounterClosedForDate(!!(localStorage.getItem(key) || localStorage.getItem(key2)));
@@ -927,7 +928,8 @@ export function StudentFeeLedger({
         mode: paymentMode, 
         paymentMode: paymentMode,
         receivedOn: new Date().toISOString(), 
-        transactionDate: new Date(collectionDate).toISOString(), 
+        receiptDate: collectionDate || formatLocalDateKey(),
+        transactionDate: new Date(`${collectionDate || formatLocalDateKey()}T12:00:00`).toISOString(), 
         period: `April to ${selectedMonth}`, 
         items: items, 
         proofs: receiptProofs,

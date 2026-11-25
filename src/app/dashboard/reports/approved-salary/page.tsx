@@ -26,6 +26,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Suspense } from 'react';
 import type { PdfSettings, Salary, Employee } from '@/lib/types';
+import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ const defaultPdfSettings: PdfSettings = {
 };
 
 function ApprovedSalaryReportContent() {
-    const { salaries, employees, currentUser, currentUserRole, allUsers, employeeGroups, getUserName, currentUserProfile, updateUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
+    const { salaries, employees, branches, currentUser, currentUserRole, allUsers, employeeGroups, getUserName, currentUserProfile, updateUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, currentBranchId } = useData();
     const db = useFirestore();
     const { toast } = useToast();
     const searchParams = useSearchParams();
@@ -84,7 +85,7 @@ function ApprovedSalaryReportContent() {
 
     const [groupFilter, setGroupFilter] = React.useState('all');
     
-    const isAdmin = currentUserRole === 'admin';
+    const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
     const isBranch = currentUserRole === 'branch';
     const [deletingSalaryId, setDeletingSalaryId] = React.useState<string | null>(null);
 
@@ -147,16 +148,22 @@ function ApprovedSalaryReportContent() {
     };
 
     const filteredSalaries = React.useMemo(() => {
-        let relevantSalaries = salaries.filter(s => s.status === 'approved' && s.month === month && s.year === year);
+        let relevantSalaries = salaries.filter(s => {
+            const st = String(s.status || '').toLowerCase().trim();
+            return (st === 'approved' || st === 'disbursed') && Number(s.month) === month && Number(s.year) === year;
+        });
         
         if (isAdmin) {
-            if (selectedUserIdForAdmin) {
-                relevantSalaries = relevantSalaries.filter(s => s.branchId === selectedUserIdForAdmin);
-            } else if (userId) {
-                relevantSalaries = relevantSalaries.filter(s => s.branchId === userId);
+            const scopeTarget = selectedUserIdForAdmin || userId;
+            if (scopeTarget) {
+                const selectedKeys = resolveBranchKeys(scopeTarget, { allUsers, branches, currentUserProfile, currentUser });
+                relevantSalaries = relevantSalaries.filter(s => matchesBranchKeys(s, selectedKeys, getEmployee(s.employeeId)?.branchId));
             } else {
                 relevantSalaries = relevantSalaries.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
             }
+        } else {
+            const ownKeys = resolveBranchKeys(currentBranchId || currentUserProfile?.branchId, { allUsers, branches, currentUserProfile, currentUser });
+            relevantSalaries = relevantSalaries.filter(s => matchesBranchKeys(s, ownKeys, getEmployee(s.employeeId)?.branchId));
         }
 
         if (groupFilter !== 'all') {
@@ -170,7 +177,7 @@ function ApprovedSalaryReportContent() {
             if (!empA || !empB) return 0;
             return (empA.srNo || 9999) - (empB.srNo || 9999);
         });
-    }, [salaries, month, year, employees, isAdmin, userId, selectedUserIdForAdmin, groupFilter]);
+    }, [salaries, month, year, employees, branches, allUsers, isAdmin, userId, selectedUserIdForAdmin, currentBranchId, currentUserProfile, currentUser, groupFilter]);
 
     const grandTotal = React.useMemo(() => {
         return filteredSalaries.reduce((sum, s) => sum + Math.round(Number(s.netSalary || 0)), 0);
