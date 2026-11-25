@@ -56,6 +56,7 @@ import {
 import Image from 'next/image';
 import { computeFeeColumnTotals, deriveFeeReportStats, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import {
   FEE_REPORT_FILTER_SPECS,
   INITIAL_FEE_REPORT_FILTER_STATE,
@@ -681,6 +682,14 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
 
           {/* Primary Export Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            <RaiseAuditObjectionButton
+              preset={{
+                module: 'Fee Management',
+                amount: effectiveStats.totalOutstanding,
+                transactionRef: baseReportData.title,
+                observation: `Fee audit discrepancy observed in ${baseReportData.title} (Session ${selectedSession}).`,
+              }}
+            />
             <Button
               onClick={handleDownloadExcel}
               className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md gap-2"

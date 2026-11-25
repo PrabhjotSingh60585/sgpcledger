@@ -35,6 +35,7 @@ import {
 } from '@/lib/evidence/central-evidence-service';
 import { getStoredAccounts } from '@/lib/accounts-store';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 
 const inr = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -293,6 +294,14 @@ export function SalaryDisbursementDesk() {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <RaiseAuditObjectionButton
+              preset={{
+                module: 'Salary Management',
+                amount: Math.max(0, matchData.summary.totalApprovedAmount - matchData.summary.totalVerifiedAmount),
+                transactionRef: `PAYROLL-${format(new Date(), 'yyyy-MM')}`,
+                observation: `Salary disbursement verification discrepancy: Approved ₹${matchData.summary.totalApprovedAmount.toLocaleString('en-IN')} vs Bank-confirmed ₹${matchData.summary.totalVerifiedAmount.toLocaleString('en-IN')}.`,
+              }}
+            />
             <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-mono text-xs px-3 py-1">
               Accrual ≠ Disbursement Shield Active
             </Badge>

@@ -6,6 +6,7 @@ import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { useToast } from '@/hooks/use-toast';
 import { formatLocalDateKey, summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys } from '@/lib/branch-alias-resolver';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -607,7 +608,17 @@ export function CashInHandDesk({
       </div>
       <Card className="rounded-2xl border-slate-200">
         <CardHeader>
-          <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base font-black flex items-center gap-2"><PlusCircle className="h-5 w-5 text-orange-600" /> New Cash Handover</CardTitle>
+            <RaiseAuditObjectionButton
+              preset={{
+                module: 'Banking & Cash Control',
+                amount: overdueCash,
+                transactionRef: cashDate,
+                observation: `Overdue or unreconciled Fee Cash Custody observed on ${cashDate} (Overdue: ₹${overdueCash.toLocaleString('en-IN')}).`,
+              }}
+            />
+          </div>
           <CardDescription>Record cashier-to-staff cash handover strictly from Fee Counter collections before depositing in bank. Manual creation without counter receipts is blocked.</CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">

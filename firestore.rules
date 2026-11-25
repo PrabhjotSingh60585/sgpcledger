@@ -1189,5 +1189,72 @@ service cloud.firestore {
         allow write: if isSignedIn() && hasCompletedTwoFactor() && canAccessBranch(branchId);
       }
     }
+
+    // --- Internal Audit Engine: Objections, Inspections, Calendar, Compliance & Rules ---
+    match /audit_objections/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow create: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        request.resource.data.branchId is string &&
+        request.resource.data.status in ['Open', 'Escalated to Secretary'];
+      allow update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() && (
+        (isAdmin() || isSecretaryEducation()) ||
+        (
+          canAccessBranch(resource.data.branchId) &&
+          request.resource.data.branchId == resource.data.branchId &&
+          request.resource.data.referenceNo == resource.data.referenceNo &&
+          request.resource.data.amount == resource.data.amount &&
+          request.resource.data.severity == resource.data.severity &&
+          request.resource.data.status == 'Branch Responded'
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /audit_inspections/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation());
+      allow delete: if false;
+    }
+
+    match /audit_calendar/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow create, update, delete: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation());
+    }
+
+    match /audit_compliance_notices/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      );
+      allow create: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation());
+      allow update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() && (
+        (isAdmin() || isSecretaryEducation()) ||
+        (
+          canAccessBranch(resource.data.branchId) &&
+          request.resource.data.branchId == resource.data.branchId &&
+          request.resource.data.noticeNo == resource.data.noticeNo &&
+          request.resource.data.status == 'Submitted'
+        )
+      );
+      allow delete: if false;
+    }
+
+    match /audit_rule_configs/{id} {
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || isSuperAdmin()
+      );
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation());
+      allow delete: if false;
+    }
   }
 }

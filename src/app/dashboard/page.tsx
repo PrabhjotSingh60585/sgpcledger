@@ -24,6 +24,7 @@ import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-d
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { AdminInstitutionalControlCentre } from '@/components/dashboard/admin-institutional-control-centre';
+import { AuditObjectionsDesk } from '@/components/audit/audit-objections-desk';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap, Database } from 'lucide-react';
@@ -442,6 +443,7 @@ export default function DashboardPage() {
           </div>
         </div>
         {isBranch && <BranchApprovalDispatch />}
+        {isBranch && <AuditObjectionsDesk mode="branch" />}
         <Accordion type="single" collapsible className="w-full border-none" defaultValue="recent-activity">
           <AccordionItem value="recent-activity" className="border-none">
             <AccordionTrigger className="bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm px-4 md:px-8 py-4 md:py-6 rounded-3xl md:rounded-[2.5rem] border shadow-xl hover:no-underline group">

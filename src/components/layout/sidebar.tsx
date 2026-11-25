@@ -1016,8 +1016,15 @@ export function AppSidebar() {
     allOperationalItems.filter(item => paths.includes(item.href));
   const organizedNavGroups = [
     ...(canAccessApprovals ? [{
-      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS',
-      items: itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard?tab=data-access']),
+      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'CENTRAL OVERSIGHT & AUDIT',
+      items: [
+        { href: '/dashboard/auditor', label: isPunjabi ? 'ਆਡਿਟ ਡੈਸ਼ਬੋਰਡ' : 'Audit Dashboard', icon: LayoutDashboard, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800' },
+        { href: '/dashboard/auditor?tab=institutions', label: isPunjabi ? 'ਸੰਸਥਾ ਡਾਇਰੈਕਟਰੀ' : 'Institution Directory', icon: Building2, color: 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800' },
+        ...itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard?tab=data-access']),
+        { href: '/dashboard/auditor?tab=objections', label: isPunjabi ? 'ਆਡਿਟ ਇਤਰਾਜ਼' : 'Audit Objections', icon: ShieldAlert, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-rose-800' },
+        { href: '/dashboard/auditor?tab=inspections', label: isPunjabi ? 'ਨਿਰੀਖਣ ਤੇ ਕੈਲੰਡਰ' : 'Inspection & Compliance', icon: CalendarDays, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
+        { href: '/dashboard/auditor?tab=rules', label: isPunjabi ? 'ਆਡਿਟ ਨਿਯਮ ਇੰਜਣ' : 'Audit Rules Engine', icon: SlidersHorizontal, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
+      ],
     }] : []),
     {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',

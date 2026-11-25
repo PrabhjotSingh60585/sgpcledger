@@ -4802,3 +4802,131 @@ export interface SmsProviderConfig {
   isEnabled: boolean;
   updatedAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// INTERNAL AUDIT ENGINE, OBJECTIONS, INSPECTIONS & HEALTH SCORING
+// ---------------------------------------------------------------------------
+export type AuditObjectionSeverity = 'Minor' | 'Major' | 'Critical';
+
+export type AuditObjectionStatus =
+  | 'Open'
+  | 'Branch Responded'
+  | 'Reopened'
+  | 'Escalated to Secretary'
+  | 'Resolved';
+
+export type AuditModuleCategory =
+  | 'Fee Management'
+  | 'Salary Management'
+  | 'Financial Accounting'
+  | 'Budget & Grants'
+  | 'Purchase & Bills'
+  | 'Banking & Cash Control'
+  | 'Advances & Recovery'
+  | 'Inventory & Assets';
+
+export interface AuditObjectionResponse {
+  id: string;
+  respondedBy: string;
+  responderName: string;
+  responderRole: string;
+  message: string;
+  evidenceRef?: string;
+  evidenceUrl?: string;
+  respondedAt: string;
+}
+
+export interface AuditResolutionCertificate {
+  certificateNo: string;
+  resolvedBy: string;
+  resolvedByName: string;
+  resolvedAt: string;
+  closingRemarks: string;
+}
+
+export interface AuditObjection {
+  id: string;
+  referenceNo: string;
+  branchId: string;
+  branchName: string;
+  module: AuditModuleCategory | string;
+  transactionId?: string;
+  transactionRef?: string;
+  transactionType?: string;
+  amount: number;
+  severity: AuditObjectionSeverity;
+  observation: string;
+  requiredAction: string;
+  deadline: string;
+  supportingRefs?: string;
+  status: AuditObjectionStatus;
+  issuedBy: string;
+  issuedByName: string;
+  issuedAt: string;
+  financialYear?: string;
+  responses: AuditObjectionResponse[];
+  resolutionCertificate?: AuditResolutionCertificate | null;
+  updatedAt: string;
+}
+
+export interface AuditInspectionRecord {
+  id: string;
+  inspectionNo: string;
+  branchId: string;
+  branchName: string;
+  inspectionType: 'Physical' | 'Digital' | 'Special Audit' | 'Annual Verification';
+  scheduledDate: string;
+  completedDate?: string;
+  inspectorUid: string;
+  inspectorName: string;
+  scopeModules: string[];
+  findingsSummary: string;
+  recommendations: string;
+  status: 'Scheduled' | 'In Progress' | 'Report Issued' | 'Closed';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditCalendarEntry {
+  id: string;
+  branchId: string;
+  branchName: string;
+  cadence: 'Monthly' | 'Quarterly' | 'Annual' | 'Special';
+  title: string;
+  periodLabel: string;
+  dueDate: string;
+  assignedAuditorName: string;
+  status: 'Scheduled' | 'In Progress' | 'Completed' | 'Overdue';
+  createdAt: string;
+}
+
+export interface AuditComplianceNotice {
+  id: string;
+  noticeNo: string;
+  branchId: string;
+  branchName: string;
+  subject: string;
+  statutoryRequirement: string;
+  dueDate: string;
+  issuedBy: string;
+  issuedByName: string;
+  status: 'Pending Submission' | 'Submitted' | 'Verified';
+  branchRemarks?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditRuleConfig {
+  id: string;
+  ruleKey: string;
+  name: string;
+  module: AuditModuleCategory;
+  severity: AuditObjectionSeverity;
+  thresholdAmount?: number;
+  daysThreshold?: number;
+  enabled: boolean;
+  effectiveDate: string;
+  exceptionPolicy: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}

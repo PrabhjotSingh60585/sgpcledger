@@ -68,6 +68,7 @@ import { Label } from '@/components/ui/label';
 import { addDoc } from 'firebase/firestore';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components/fees/coupi-bank-accounts-manager';
 import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
@@ -777,6 +778,13 @@ export default function AccountsHubPage() {
                 </SelectContent>
               </Select>
             </div>
+            <RaiseAuditObjectionButton
+              preset={{
+                module: 'Financial Accounting',
+                observation: 'Accounting ledger, journal, or bank reconciliation discrepancy raised from Accounts Bureau.',
+              }}
+              className="shrink-0"
+            />
 
             {dailyNavTabs.map((tab) => {
               const isActive = activeTab === tab.id;

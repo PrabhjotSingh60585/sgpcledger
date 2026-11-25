@@ -39,6 +39,7 @@ import { format, subMonths, isWithinInterval, startOfMonth, endOfMonth, startOfD
 import { safeFormat, parseSafeDate } from '@/lib/date-utils';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -812,6 +813,12 @@ export function AdvancesClient() {
                     </p>
                 </div>
                  <div className="shrink-0 flex flex-wrap items-center gap-3">
+                    <RaiseAuditObjectionButton
+                        preset={{
+                            module: 'Advances & Recovery',
+                            observation: 'Overdue advance settlement or unadjusted treasury balance observed in Advance Center.',
+                        }}
+                    />
                     {isAdmin && (
                         <div className="flex bg-muted/60 p-1 rounded-2xl border shadow-inner">
                             <Button 

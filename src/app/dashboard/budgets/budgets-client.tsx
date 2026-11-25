@@ -55,6 +55,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import {
   BudgetDocument,
   BudgetHeadRow,
@@ -797,6 +798,12 @@ export function BudgetsClient() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <RaiseAuditObjectionButton
+            preset={{
+              module: 'Budget & Grants',
+              observation: 'Budget allocation variance or overrun observed in institutional budget schedule.',
+            }}
+          />
           <Button
             size="sm"
             onClick={() => {

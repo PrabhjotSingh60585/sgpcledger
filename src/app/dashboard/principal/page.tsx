@@ -9,8 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
+import { AuditObjectionsDesk } from '@/components/audit/audit-objections-desk';
 import { useToast } from '@/hooks/use-toast';
-import { GraduationCap, RefreshCw, ShieldCheck, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft, Wallet, Users, ShoppingCart, ReceiptText, ArrowUpRight, ClipboardList } from 'lucide-react';
+import { GraduationCap, RefreshCw, ShieldCheck, ShieldAlert, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft, Wallet, Users, ShoppingCart, ReceiptText, ArrowUpRight, ClipboardList } from 'lucide-react';
 import type { ApprovalRequest } from '@/lib/types';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -86,9 +87,10 @@ export default function PrincipalPortalPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        <TabsList className="grid h-auto w-full grid-cols-3 sm:max-w-2xl">
+        <TabsList className="grid h-auto w-full grid-cols-4 sm:max-w-3xl">
           <TabsTrigger value="overview"><ClipboardList className="mr-2 h-4 w-4" />Overview</TabsTrigger>
           <TabsTrigger value="approvals"><ShieldCheck className="mr-2 h-4 w-4" />Approval Inbox <span className="ml-1 rounded-full bg-primary/10 px-1.5 text-xs">{pending.length}</span></TabsTrigger>
+          <TabsTrigger value="objections"><ShieldAlert className="mr-2 h-4 w-4 text-rose-600" />Audit Objections</TabsTrigger>
           <TabsTrigger value="records"><FileText className="mr-2 h-4 w-4" />Branch Records</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-4">
@@ -165,6 +167,9 @@ export default function PrincipalPortalPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+        <TabsContent value="objections">
+          <AuditObjectionsDesk mode="branch" />
         </TabsContent>
         <TabsContent value="records">
           <AdminInstitutionalReadDesk scope="branch" />

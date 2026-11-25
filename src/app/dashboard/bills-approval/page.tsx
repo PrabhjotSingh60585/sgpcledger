@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { getBillApprovalColumns } from './columns';
 import { Landmark, ArrowLeft, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 
 export default function BillsApprovalPage() {
   const { expenses = [], currentUserRole, currentUserProfile, isSuperAdmin, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers = [] } = useData();
@@ -64,7 +65,13 @@ export default function BillsApprovalPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RaiseAuditObjectionButton
+            preset={{
+              module: 'Purchase & Bills',
+              observation: 'Bill invoice / quotation / ₹5,000 threshold discrepancy observed in Bills Approval queue.',
+            }}
+          />
           {currentUserRole === 'admin' && (
             <Select value={selectedUserIdForAdmin || 'all-branches'} onValueChange={(value) => setSelectedUserIdForAdmin(value === 'all-branches' ? null : value)}>
               <SelectTrigger className="w-[260px] text-xs font-bold"><SelectValue placeholder="All Branches" /></SelectTrigger>
