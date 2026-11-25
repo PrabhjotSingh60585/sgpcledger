@@ -1180,9 +1180,11 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
       continue;
     }
 
-    // Resolve download URL
+    // Resolve download URL (prefer reachable local/LAN OTA server when connected)
     let fileUrl = '';
-    if (entry.url && /^https?:\/\//i.test(String(entry.url))) {
+    if (lastReachableOtaBase && /^http:\/\/(127\.0\.0\.1|localhost|192\.168\.|10\.)/i.test(lastReachableOtaBase)) {
+      fileUrl = `${lastReachableOtaBase}/${relPath}`;
+    } else if (entry.url && /^https?:\/\//i.test(String(entry.url))) {
       fileUrl = String(entry.url);
     } else if (lastReachableOtaBase) {
       fileUrl = `${lastReachableOtaBase}/${relPath}`;
@@ -1213,6 +1215,10 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
       failed++;
       failures.push(`${relPath}: ${err.message}`);
       console.warn(`[SGPC OTA] ✗ Failed: ${relPath}:`, err.message);
+      if (failed >= 5 && applied === 0) {
+        console.warn('[SGPC OTA] Direct per-file channel unavailable — aborting early to use complete ZIP fallback.');
+        return false;
+      }
     }
   }
 

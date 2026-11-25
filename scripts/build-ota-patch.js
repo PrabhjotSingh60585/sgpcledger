@@ -18,6 +18,9 @@ function copyFolderSync(from, to) {
     fs.mkdirSync(to, { recursive: true });
   }
   fs.readdirSync(from).forEach((element) => {
+    const lower = element.toLowerCase();
+    // Never recursively bundle heavy installer EXEs or previous OTA ZIP archives inside the OTA patch
+    if (lower.endsWith('.exe') || lower === 'sgpc-ledger-ota-update.zip') return;
     const src = path.join(from, element);
     const dest = path.join(to, element);
     if (fs.lstatSync(src).isDirectory()) {
@@ -65,9 +68,9 @@ const versionMeta = {
     'Universal report printing with clean pagination & hidden tools'
   ],
   type: 'delta_patch',
-  filesManifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
-  patchUrl: 'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
-  manifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json'
+  filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
+  patchUrl: 'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+  manifestUrl: 'https://www.sgpcledger.org/version.json'
 };
 fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(versionMeta, null, 2), 'utf8');
 fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(otaStagingDir, 'version.json'));
@@ -147,7 +150,6 @@ function buildFilesManifest(dir, baseDir) {
       filesManifest.push({
         path: relPath,
         sha256,
-        url: GITHUB_RAW_BASE + relPath,
         sizeBytes: stat.size,
       });
     }
@@ -209,16 +211,19 @@ if (fs.existsSync(icoPath)) {
 const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
 execSync(cscCmd, { stdio: 'inherit' });
 
-// Copy compiled updater to public/assets
-if (fs.existsSync(updaterOut)) {
-  fs.copyFileSync(updaterOut, path.join(publicAssetsDir, 'SGPC Ledger Update.exe'));
+// Keep heavy .exe binaries in assets/ only (avoid bloating public/ for Vercel static deployments)
+const stalePublicExes = ['SGPC Ledger Update.exe', 'SGPC Ledger Setup.exe'];
+for (const exeName of stalePublicExes) {
+  const p = path.join(publicAssetsDir, exeName);
+  if (fs.existsSync(p)) {
+    try { fs.unlinkSync(p); } catch (_) {}
+  }
 }
 
-// Copy setup installer to public/assets if present
+// Copy setup installer to assets/ if present
 const setupExe = path.join(rootDir, 'dist', 'installer', 'SGPC Ledger Setup.exe');
 if (fs.existsSync(setupExe)) {
   fs.copyFileSync(setupExe, path.join(assetsDir, 'SGPC Ledger Setup.exe'));
-  fs.copyFileSync(setupExe, path.join(publicAssetsDir, 'SGPC Ledger Setup.exe'));
 }
 
 const exeStats = fs.statSync(updaterOut);

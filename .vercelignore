@@ -36,9 +36,13 @@ _inspect*
 patch-fee.js
 sim-genkit.mjs
 
-# Keep public website PDFs/Excel documents under public/
+# Keep public website PDFs/Excel documents and OTA package under public/
 !public/*.pdf
 !public/*.xlsx
+!public/assets/
+!public/assets/sgpc-ledger-ota-update.zip
+!public/files-manifest.json
+!public/version.json
 
 # Local source/reference material, generated page images and personal records
 Budget files 2026-27_.zip
