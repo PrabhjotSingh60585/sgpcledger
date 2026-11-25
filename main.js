@@ -1346,16 +1346,20 @@ function promptCloudOtaUpdate(info) {
 async function downloadAndApplyCloudOtaPatch(info) {
   // ── 0. Check local disk for pre-downloaded or local repo patch ───────────
   const localCandidates = [
+    path.join(__dirname, 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
     path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip'),
     path.join(process.resourcesPath || '', 'assets', 'sgpc-ledger-ota-update.zip'),
     path.join(process.resourcesPath || '', '..', 'assets', 'sgpc-ledger-ota-update.zip'),
+    path.join(process.cwd(), 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
     path.join(process.cwd(), 'assets', 'sgpc-ledger-ota-update.zip'),
     path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip'),
+    'C:\\sgpcledger-main\\public\\assets\\sgpc-ledger-ota-update.zip',
+    'C:\\sgpcledger-main\\assets\\sgpc-ledger-ota-update.zip',
   ];
   for (const localZip of localCandidates) {
-    if (fs.existsSync(localZip)) {
+    if (fs.existsSync(localZip) && fs.statSync(localZip).size > 1024 * 1024) {
       try {
-        console.log(`[SGPC OTA] Found local patch on disk: ${localZip}`);
+        console.log(`[SGPC OTA] Found local patch on disk: ${localZip}. Applying directly...`);
         await applyOtaPatchFromZip(localZip, info.sha512);
         return;
       } catch (e) {
@@ -1377,30 +1381,20 @@ async function downloadAndApplyCloudOtaPatch(info) {
     console.warn('[SGPC OTA] Direct file manifest had missing or unserved files — falling back to complete ZIP patch.');
   }
 
-  // ── Step 0: Check local disk copy first (immediate local repository match) ──
-  const localCandidates = [
-    path.join(__dirname, 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip'),
-    'C:\\sgpcledger-main\\public\\assets\\sgpc-ledger-ota-update.zip',
-    'C:\\sgpcledger-main\\assets\\sgpc-ledger-ota-update.zip',
-  ];
-  for (const localZip of localCandidates) {
-    if (fs.existsSync(localZip) && fs.statSync(localZip).size > 1024 * 1024) {
-      console.log(`[SGPC OTA] Found local repository update ZIP: ${localZip}. Applying directly...`);
-      await applyOtaPatchFromZip(localZip);
-      return;
-    }
-  }
-
   // ── Step 1: Download full verified OTA ZIP package from Git Repo or Cloud ──
   console.log('[SGPC OTA] Downloading latest OTA ZIP package from repository channel...');
   const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
   const candidateUrls = [
+    'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
+    'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
+    'http://127.0.0.1:34567/api/ota/download',
+    'http://localhost:3000/api/ota/download',
+    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+    'https://www.sgpcledger.org/api/ota/download',
+    'https://sgpcledger.org/api/ota/download',
     'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/sgpc-ledger-ota-update.zip',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/public/assets/sgpc-ledger-ota-update.zip',
     'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/master/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
     info.patchUrl,
     ...OTA_CLOUD.fallbackPatchUrls,
   ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
