@@ -203,6 +203,7 @@ export interface FeeReportData {
   session: string;
   generatedDate: string;
   sourceType: 'archive' | 'live' | 'uploaded';
+  filterSummary?: string;
   headers: string[];
   rows: (string | number)[][];
   stats: {
@@ -261,12 +262,22 @@ export function generateLiveDatabaseReport(
       999
     )
     : null;
+  const parseSafeDate = (raw?: unknown): Date | null => {
+    const str = String(raw || '').trim();
+    if (!str) return null;
+    const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str) || /^(\d{4})-(\d{2})-(\d{2})T00:00:00/.exec(str);
+    if (ymd) {
+      return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0);
+    }
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
   const isReceiptInSession = (receipt: StudentReceipt) => {
     if (!sessionStart || !sessionEnd) return true;
-    const raw = receipt.transactionDate || receipt.receivedOn;
+    const raw = (receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn;
     if (!raw) return true;
-    const date = new Date(raw);
-    if (Number.isNaN(date.getTime())) return true;
+    const date = parseSafeDate(raw);
+    if (!date) return true;
     return date >= sessionStart && date <= sessionEnd;
   };
 
@@ -510,17 +521,16 @@ export function generateLiveDatabaseReport(
       );
       rows = sortedReceipts.map(receipt => {
         const student = studentList.find(item => item.id === receipt.studentId);
-        const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
+        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
         totalCollected += amount;
         const headSummary = (receipt.items || [])
           .map(item => String(item.headName || '').trim() ? `${item.headName}: ₹${Number(item.paidAmount) || 0}` : '')
           .filter(Boolean)
           .join(', ');
+        const dateObj = parseSafeDate((receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn);
         return [
           receipt.receiptNo || receipt.receiptNumber || '—',
-          (receipt.transactionDate || receipt.receivedOn)
-            ? new Date(receipt.transactionDate || receipt.receivedOn).toLocaleDateString('en-IN')
-            : '—',
+          dateObj ? dateObj.toLocaleDateString('en-IN') : '—',
           student?.name || receipt.studentName || 'Record unavailable',
           student?.admissionNo || receipt.admissionNo || '—',
           student ? getClassLabel(student) : '—',
@@ -540,15 +550,16 @@ export function generateLiveDatabaseReport(
       const buckets = new Map<string, { receipts: number; cash: number; total: number }>();
       fiscalOrder.forEach(month => buckets.set(month, { receipts: 0, cash: 0, total: 0 }));
       receiptList.forEach(receipt => {
-        const raw = receipt.receivedOn || receipt.transactionDate;
-        const date = raw ? new Date(raw) : null;
-        if (!date || Number.isNaN(date.getTime())) return;
+        const raw = (receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn;
+        const date = parseSafeDate(raw);
+        if (!date) return;
         const month = date.toLocaleString('en-IN', { month: 'long' });
         const bucket = buckets.get(month) || { receipts: 0, cash: 0, total: 0 };
-        const amount = Number(receipt.amount) || 0;
+        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const modeVal = String(receipt.mode || receipt.paymentMode || '');
         bucket.receipts += 1;
         bucket.total += amount;
-        if (/cash/i.test(String(receipt.mode || ''))) bucket.cash += amount;
+        if (/cash/i.test(modeVal)) bucket.cash += amount;
         buckets.set(month, bucket);
       });
       const activeMonths = fiscalOrder.filter(month => (buckets.get(month)?.receipts || 0) > 0);
@@ -562,12 +573,24 @@ export function generateLiveDatabaseReport(
       break;
     }
     case 'cheque-list': {
-      headers = ['S.No', 'Date', 'Receipt No.', 'Student ID', 'Payment Mode', 'Amount'];
-      const chequeReceipts = receiptList.filter(receipt => /cheque/i.test(String(receipt.mode || '')));
+      headers = ['S.No', 'Date', 'Receipt No.', 'Student Name', 'Admission No.', 'Class & Section', 'Payment Mode', 'Cheque / Ref No.', 'Amount (₹)'];
+      const chequeReceipts = receiptList.filter(receipt => /cheque|dd|draft/i.test(String(receipt.mode || receipt.paymentMode || '')));
       rows = chequeReceipts.map((receipt, index) => {
-        const amount = Number(receipt.amount) || 0;
+        const student = studentList.find(s => s.id === receipt.studentId);
+        const amount = Number(receipt.amountPaid ?? receipt.amount) || 0;
+        const dateObj = parseSafeDate((receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn);
         totalCollected += amount;
-        return [index + 1, receipt.transactionDate ? new Date(receipt.transactionDate).toLocaleDateString('en-IN') : '—', receipt.receiptNo || '—', receipt.studentId, receipt.mode || '—', amount];
+        return [
+          index + 1,
+          dateObj ? dateObj.toLocaleDateString('en-IN') : '—',
+          receipt.receiptNo || receipt.receiptNumber || '—',
+          student?.name || receipt.studentName || '—',
+          student?.admissionNo || receipt.admissionNo || '—',
+          student ? getClassLabel(student) : '—',
+          receipt.mode || receipt.paymentMode || 'Cheque',
+          (receipt as any).chequeNo || (receipt as any).referenceNo || receipt.transactionId || '—',
+          amount
+        ];
       });
       totalDemand = totalCollected;
       break;
@@ -669,8 +692,9 @@ export function generateLiveDatabaseReport(
       rows = dueStudents.map((student, index) => {
         const demand = getStudentDemand(student);
         const paid = getStudentPaid(student);
+        const summary = getSummary(student);
         const balance = Math.max(0, demand - paid);
-        const lateFine = 0;
+        const lateFine = summary.effectiveFine || 0;
         const percentage = demand > 0 ? Math.round((paid / demand) * 100) : 0;
         totalDemand += demand;
         totalCollected += paid;
@@ -716,7 +740,8 @@ export function generateLiveDatabaseReport(
         const amount = Number(receipt.amount) || Number(receipt.amountPaid) || 0;
         totalCollected += amount;
         totalDemand += amount;
-        const revDate = (receipt as any).cancelledAt || (receipt as any).reversedAt || receipt.transactionDate || receipt.receivedOn;
+        const revDate = (receipt as any).cancelledAt || (receipt as any).reversedAt || (receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn;
+        const revDateObj = parseSafeDate(revDate);
         return [
           index + 1,
           student?.admissionNo || receipt.admissionNo || '—',
@@ -725,7 +750,7 @@ export function generateLiveDatabaseReport(
           student?.fatherName || '—',
           student ? getClassLabel(student) : '—',
           amount,
-          revDate ? new Date(revDate).toLocaleDateString('en-IN') : '—',
+          revDateObj ? revDateObj.toLocaleDateString('en-IN') : '—',
           (receipt as any).cancelledBy || (receipt as any).reversedBy || branchName || 'Institution Authority'
         ];
       });
@@ -813,10 +838,10 @@ export function generateLiveDatabaseReport(
       }>();
 
       receiptList.forEach(r => {
-        const rawDate = r.transactionDate || r.receivedOn;
+        const rawDate = (r as any).receiptDate || r.transactionDate || r.receivedOn;
         if (!rawDate) return;
-        const d = new Date(rawDate);
-        if (Number.isNaN(d.getTime())) return;
+        const d = parseSafeDate(rawDate);
+        if (!d) return;
         const dateKey = d.toLocaleDateString('en-IN');
         const entry = dateMap.get(dateKey) || {
           date: dateKey,
@@ -926,11 +951,10 @@ export function generateLiveDatabaseReport(
           tuition = amount;
         }
 
+        const dateObj = parseSafeDate((receipt as any).receiptDate || receipt.transactionDate || receipt.receivedOn);
         return [
           index + 1,
-          (receipt.transactionDate || receipt.receivedOn)
-            ? new Date(receipt.transactionDate || receipt.receivedOn).toLocaleDateString('en-IN')
-            : '—',
+          dateObj ? dateObj.toLocaleDateString('en-IN') : '—',
           (receipt as any).feeType || 'FEE',
           receipt.receiptNo || receipt.receiptNumber || '—',
           student?.name || receipt.studentName || '—',
@@ -1078,7 +1102,9 @@ export function buildFeeReportPayload(
   return {
     metadata: {
       title: reportData.title,
-      subtitle: `Official Academic & Financial Audit Report | Source: ${reportData.sourceType.toUpperCase()} DATA`,
+      subtitle: reportData.filterSummary
+        ? `Official Academic & Financial Audit Report | ${reportData.filterSummary}`
+        : `Official Academic & Financial Audit Report | Source: ${reportData.sourceType.toUpperCase()} DATA`,
       category: 'Fee Collection & Audit',
       branchName: branchName,
       branchAddress: reportData.branchAddress,

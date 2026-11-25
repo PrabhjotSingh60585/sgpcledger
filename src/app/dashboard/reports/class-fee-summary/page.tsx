@@ -974,7 +974,7 @@ export default function ClassFeeSummaryReportPage() {
             )}
           >
             <BarChart3 className="h-4 w-4 text-amber-400" />
-            Fee Reports Suite (13-in-1 Unified Catalog)
+            Fee Reports Suite (15-in-1 Unified Catalog)
           </Button>
 
           <Button
