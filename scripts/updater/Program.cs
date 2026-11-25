@@ -310,6 +310,28 @@ namespace SgpcLedger.Updater
                 }
                 catch {}
             }
+            Thread.Sleep(600);
+        }
+
+        private string ExtractDirFromRegistryPath(object val)
+        {
+            if (val == null) return null;
+            string raw = val.ToString().Trim().Trim('"');
+            int commaIdx = raw.IndexOf(',');
+            if (commaIdx > 0) raw = raw.Substring(0, commaIdx).Trim().Trim('"');
+            if (raw.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                string parent = Path.GetDirectoryName(raw);
+                if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent) && File.Exists(Path.Combine(parent, "SGPC Ledger.exe")))
+                {
+                    return parent;
+                }
+            }
+            if (Directory.Exists(raw) && File.Exists(Path.Combine(raw, "SGPC Ledger.exe")))
+            {
+                return raw;
+            }
+            return null;
         }
 
         private string LocateInstallation()
@@ -321,63 +343,51 @@ namespace SgpcLedger.Updater
                 return baseDir;
             }
 
-            // 2. Check LocalAppData Programs (Standard NSIS user directory)
-            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string userProg = Path.Combine(localApp, "Programs", "SGPC Ledger");
-            if (Directory.Exists(userProg) && File.Exists(Path.Combine(userProg, "SGPC Ledger.exe")))
+            // 2. Check Windows Registry Uninstall keys (org.sgpcledger.app & legacy com.sgpcledger.app)
+            string[] appIds = new string[] { "org.sgpcledger.app", "com.sgpcledger.app" };
+            foreach (string appId in appIds)
             {
-                return userProg;
-            }
-
-            // 3. Check ProgramFiles
-            string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            string pfDir = Path.Combine(progFiles, "SGPC Ledger");
-            if (Directory.Exists(pfDir) && File.Exists(Path.Combine(pfDir, "SGPC Ledger.exe")))
-            {
-                return pfDir;
-            }
-
-            // 4. Check ProgramFiles (x86)
-            string progFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-            string pfxDir = Path.Combine(progFilesX86, "SGPC Ledger");
-            if (Directory.Exists(pfxDir) && File.Exists(Path.Combine(pfxDir, "SGPC Ledger.exe")))
-            {
-                return pfxDir;
-            }
-
-            // 5. Check Registry Uninstall keys
-            try
-            {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\com.sgpcledger.app"))
+                try
                 {
-                    if (key != null)
+                    using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + appId))
                     {
-                        object loc = key.GetValue("InstallLocation");
-                        if (loc != null && Directory.Exists(loc.ToString()))
+                        if (key != null)
                         {
-                            return loc.ToString();
+                            string found = ExtractDirFromRegistryPath(key.GetValue("InstallLocation"))
+                                ?? ExtractDirFromRegistryPath(key.GetValue("DisplayIcon"))
+                                ?? ExtractDirFromRegistryPath(key.GetValue("UninstallString"));
+                            if (!string.IsNullOrEmpty(found)) return found;
+                        }
+                    }
+                    using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + appId))
+                    {
+                        if (key != null)
+                        {
+                            string found = ExtractDirFromRegistryPath(key.GetValue("InstallLocation"))
+                                ?? ExtractDirFromRegistryPath(key.GetValue("DisplayIcon"))
+                                ?? ExtractDirFromRegistryPath(key.GetValue("UninstallString"));
+                            if (!string.IsNullOrEmpty(found)) return found;
                         }
                     }
                 }
-                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\com.sgpcledger.app"))
-                {
-                    if (key != null)
-                    {
-                        object loc = key.GetValue("InstallLocation");
-                        if (loc != null && Directory.Exists(loc.ToString()))
-                        {
-                            return loc.ToString();
-                        }
-                    }
-                }
+                catch {}
             }
-            catch {}
 
-            // 6. Check development / workspace unpacked directory
-            string devUnpacked = @"c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked";
-            if (Directory.Exists(devUnpacked) && File.Exists(Path.Combine(devUnpacked, "SGPC Ledger.exe")))
+            // 3. Check custom drive & standard directories
+            string[] candidateDirs = new string[]
             {
-                return devUnpacked;
+                @"D:\sgpc ledger",
+                @"C:\Program Files\SGPC Ledger",
+                @"C:\Program Files (x86)\SGPC Ledger",
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "SGPC Ledger"),
+                @"c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked"
+            };
+            foreach (string dir in candidateDirs)
+            {
+                if (Directory.Exists(dir) && File.Exists(Path.Combine(dir, "SGPC Ledger.exe")))
+                {
+                    return dir;
+                }
             }
 
             return null;

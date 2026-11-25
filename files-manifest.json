@@ -1,5 +1,115 @@
 [
   {
+    "path": ".next/app-build-manifest.json",
+    "sha256": "441e6114c298aca1fb86c2994ea15116fa13dd47d6c52c9bb9eed762712f55f0",
+    "sizeBytes": 220072
+  },
+  {
+    "path": ".next/app-path-routes-manifest.json",
+    "sha256": "1f636b2bede584c52e54c940446932116168c6a69efc93c16bb4f4ca9e3a34c0",
+    "sizeBytes": 19096
+  },
+  {
+    "path": ".next/build-manifest.json",
+    "sha256": "b9ee8269da0aafe010b8289da7cf5658727ee4af32dee35496b4a08980d667f4",
+    "sizeBytes": 996
+  },
+  {
+    "path": ".next/BUILD_ID",
+    "sha256": "6c1a33c1475f3e06c4674f49c30a0165134773ea05561c873ad2faddc79f9069",
+    "sizeBytes": 21
+  },
+  {
+    "path": ".next/export-marker.json",
+    "sha256": "82356527db218adb95bd1eca0ede6f3391165b38b22d667d064e62e6b539d974",
+    "sizeBytes": 111
+  },
+  {
+    "path": ".next/images-manifest.json",
+    "sha256": "21a09c732ab8e90e9693a89a6cffbeac1a5a65406a0d8db3065dad3912283558",
+    "sizeBytes": 1512
+  },
+  {
+    "path": ".next/next-minimal-server.js.nft.json",
+    "sha256": "2b5f10c6146d6bbec598249f2f00cb845f8c0a3d7499d3cf5860a41c70fa96ef",
+    "sizeBytes": 9558
+  },
+  {
+    "path": ".next/next-server.js.nft.json",
+    "sha256": "ce5313190f284cb2b0f2b7c18b9c3f9696384bf6a7792bd75dc7df505b7f1ca2",
+    "sizeBytes": 123258
+  },
+  {
+    "path": ".next/package.json",
+    "sha256": "091a04fa67c7907b98e106fcff8b964e13129754fce72d24f3025b97c4887fa3",
+    "sizeBytes": 20
+  },
+  {
+    "path": ".next/prerender-manifest.json",
+    "sha256": "1c4c3ef6171ce8a0e0e683700388e9270b58dbcf65e098f901a58ec8aa5df910",
+    "sizeBytes": 86520
+  },
+  {
+    "path": ".next/react-loadable-manifest.json",
+    "sha256": "2c3eba6beb581c63392ccfb0c263d11a27ac18d8303b34bef029eadff9ea60bd",
+    "sizeBytes": 3550
+  },
+  {
+    "path": ".next/required-server-files.json",
+    "sha256": "0a0ad6938b7c55c7c363ab6eb8c34364282bc423060850e08a5b40e80db4cb8f",
+    "sizeBytes": 12564
+  },
+  {
+    "path": ".next/routes-manifest.json",
+    "sha256": "30599a3075e8345cb9c57a12b4524f796572ccb63fae0f249809b7696529ca5e",
+    "sizeBytes": 30244
+  },
+  {
+    "path": ".next/standalone/.next/app-build-manifest.json",
+    "sha256": "441e6114c298aca1fb86c2994ea15116fa13dd47d6c52c9bb9eed762712f55f0",
+    "sizeBytes": 220072
+  },
+  {
+    "path": ".next/standalone/.next/app-path-routes-manifest.json",
+    "sha256": "1f636b2bede584c52e54c940446932116168c6a69efc93c16bb4f4ca9e3a34c0",
+    "sizeBytes": 19096
+  },
+  {
+    "path": ".next/standalone/.next/build-manifest.json",
+    "sha256": "b9ee8269da0aafe010b8289da7cf5658727ee4af32dee35496b4a08980d667f4",
+    "sizeBytes": 996
+  },
+  {
+    "path": ".next/standalone/.next/BUILD_ID",
+    "sha256": "6c1a33c1475f3e06c4674f49c30a0165134773ea05561c873ad2faddc79f9069",
+    "sizeBytes": 21
+  },
+  {
+    "path": ".next/standalone/.next/package.json",
+    "sha256": "091a04fa67c7907b98e106fcff8b964e13129754fce72d24f3025b97c4887fa3",
+    "sizeBytes": 20
+  },
+  {
+    "path": ".next/standalone/.next/prerender-manifest.json",
+    "sha256": "1c4c3ef6171ce8a0e0e683700388e9270b58dbcf65e098f901a58ec8aa5df910",
+    "sizeBytes": 86520
+  },
+  {
+    "path": ".next/standalone/.next/react-loadable-manifest.json",
+    "sha256": "2c3eba6beb581c63392ccfb0c263d11a27ac18d8303b34bef029eadff9ea60bd",
+    "sizeBytes": 3550
+  },
+  {
+    "path": ".next/standalone/.next/required-server-files.json",
+    "sha256": "0a0ad6938b7c55c7c363ab6eb8c34364282bc423060850e08a5b40e80db4cb8f",
+    "sizeBytes": 12564
+  },
+  {
+    "path": ".next/standalone/.next/routes-manifest.json",
+    "sha256": "30599a3075e8345cb9c57a12b4524f796572ccb63fae0f249809b7696529ca5e",
+    "sizeBytes": 30244
+  },
+  {
     "path": ".next/standalone/.next/server/app/api/academics/exam-papers/route.js",
     "sha256": "3c6df1a301e326ed5905483b517375be157c7dda63a0ff3ff9b145d73cbbf44a",
     "sizeBytes": 9981
@@ -9900,6 +10010,11 @@
     "sizeBytes": 1238682
   },
   {
+    "path": ".next/standalone/package.json",
+    "sha256": "9119d708590f8307237fb5399bdfb92623f36e542bbe03ac4a08f74171194c77",
+    "sizeBytes": 6724
+  },
+  {
     "path": ".next/standalone/public/apple-touch-icon.png",
     "sha256": "bd6d403e0d320bcfdce2258d3f9ebe2b1ab250877566dc22b5b511f904422681",
     "sizeBytes": 397187
@@ -9921,8 +10036,8 @@
   },
   {
     "path": ".next/standalone/public/files-manifest.json",
-    "sha256": "049f9e4bf60d80496b5aad4e5e698a6aebf614c0632dd000f3f9b483370f9f39",
-    "sizeBytes": 510573
+    "sha256": "7b7176e56fa94c039e10526e254f3e0125df97dc36a86ad93848d376e3a64f4c",
+    "sizeBytes": 514637
   },
   {
     "path": ".next/standalone/public/fonts/NotoSansGurmukhi-Bold.ttf",
@@ -10136,7 +10251,7 @@
   },
   {
     "path": ".next/standalone/public/version.json",
-    "sha256": "153da8f6af661452335c1e67d3998aab4a5602a7da71f158eaf4514764b55606",
+    "sha256": "7285f4976c543d38d42392f52758d9c204388a34768a35fe29cd80d52911a6b2",
     "sizeBytes": 1408
   },
   {
@@ -12656,13 +12771,18 @@
   },
   {
     "path": "main.js",
-    "sha256": "4d4de2ae59856c15f05772816124751add49eb0c3d93741882a5218cbeb4c5e3",
-    "sizeBytes": 97217
+    "sha256": "748352fad9e6a0141ef4454c65b1b1d7211679f8181ddf3ab4cc46b9156acc50",
+    "sizeBytes": 98948
   },
   {
     "path": "package.json",
     "sha256": "3ffd479cf218b46c5f2da63f192183e06a5a02b5684b9def3776da46be7413cd",
     "sizeBytes": 102
+  },
+  {
+    "path": "preload.js",
+    "sha256": "4e75788d4fe39b7a9864bd4ead6a3276d3cbf81c987df4b5810b69cc6cad4bff",
+    "sizeBytes": 1469
   },
   {
     "path": "public/apple-touch-icon.png",
@@ -12686,8 +12806,8 @@
   },
   {
     "path": "public/files-manifest.json",
-    "sha256": "049f9e4bf60d80496b5aad4e5e698a6aebf614c0632dd000f3f9b483370f9f39",
-    "sizeBytes": 510573
+    "sha256": "7b7176e56fa94c039e10526e254f3e0125df97dc36a86ad93848d376e3a64f4c",
+    "sizeBytes": 514637
   },
   {
     "path": "public/fonts/NotoSansGurmukhi-Bold.ttf",
@@ -12901,12 +13021,17 @@
   },
   {
     "path": "public/version.json",
-    "sha256": "153da8f6af661452335c1e67d3998aab4a5602a7da71f158eaf4514764b55606",
+    "sha256": "7285f4976c543d38d42392f52758d9c204388a34768a35fe29cd80d52911a6b2",
     "sizeBytes": 1408
   },
   {
+    "path": "scripts/desktop/biometric-direct-manager.js",
+    "sha256": "385e5e8abc94fadfd4f4a7c9b8681fc5d3a971c4deb7ff902dd09014a106c282",
+    "sizeBytes": 13118
+  },
+  {
     "path": "version.json",
-    "sha256": "153da8f6af661452335c1e67d3998aab4a5602a7da71f158eaf4514764b55606",
+    "sha256": "7285f4976c543d38d42392f52758d9c204388a34768a35fe29cd80d52911a6b2",
     "sizeBytes": 1408
   }
 ]

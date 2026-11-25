@@ -745,6 +745,16 @@ async function applyOtaPatchFromZip(zipPath, expectedSha512) {
   }
 
   const targetDir = getAppTargetDirectory();
+  // Terminate running Next.js standalone child server before overwriting .next/standalone files
+  try {
+    if (serverProcess && !serverProcess.killed) {
+      serverProcess.kill();
+      serverProcess = null;
+      isLocalServerRunning = false;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } catch (_) {}
+
   try {
     dialog.showMessageBoxSync(mainWindow, {
       type: 'info',
@@ -804,11 +814,25 @@ try {
     );
     fs.writeFileSync(psFile, psScript, 'utf8');
     try {
-      execFileSync(
-        'powershell',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile],
-        { stdio: 'pipe', windowsHide: true }
-      );
+      try {
+        execFileSync(
+          'powershell',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile],
+          { stdio: 'pipe', windowsHide: true }
+        );
+      } catch (psErr) {
+        // Retry with UAC Administrator elevation if installation folder (e.g. C:\Program Files) denied write access
+        const psFileArg = psFile.replace(/'/g, "''");
+        execFileSync(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            `Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${psFileArg}"' -Verb RunAs -Wait -WindowStyle Hidden`,
+          ],
+          { stdio: 'pipe', windowsHide: true }
+        );
+      }
     } finally {
       try { fs.unlinkSync(psFile); } catch (_) { }
     }
@@ -1144,6 +1168,15 @@ async function fetchFilesManifest() {
  */
 async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
   const targetDir = getAppTargetDirectory();
+  // Terminate running Next.js standalone child server before overwriting .next/standalone files
+  try {
+    if (serverProcess && !serverProcess.killed) {
+      serverProcess.kill();
+      serverProcess = null;
+      isLocalServerRunning = false;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  } catch (_) {}
   const PROTECTED = new Set([
     'local_biometric_db.json',
     '.env.local',
@@ -1912,12 +1945,26 @@ function ensureStandaloneAssets() {
     if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
     const items = fs.readdirSync(source);
     for (const item of items) {
+      const lower = item.toLowerCase();
+      if (lower.endsWith('.exe') || lower === 'sgpc-ledger-ota-update.zip') continue;
       const srcPath = path.join(source, item);
       const destPath = path.join(target, item);
       if (fs.lstatSync(srcPath).isDirectory()) {
         copyFolderRecursiveSync(srcPath, destPath);
-      } else if (!fs.existsSync(destPath)) {
-        try { fs.copyFileSync(srcPath, destPath); } catch (_) { }
+      } else {
+        let shouldCopy = !fs.existsSync(destPath);
+        if (!shouldCopy) {
+          try {
+            const sStat = fs.statSync(srcPath);
+            const dStat = fs.statSync(destPath);
+            if (sStat.mtimeMs > dStat.mtimeMs || sStat.size !== dStat.size) {
+              shouldCopy = true;
+            }
+          } catch (_) {}
+        }
+        if (shouldCopy) {
+          try { fs.copyFileSync(srcPath, destPath); } catch (_) { }
+        }
       }
     }
   };

@@ -84,8 +84,17 @@ fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'versio
 
 console.log('[1/5] Gathering required delta update files (excluding heavy electron & node_modules binaries)...');
 
-// Copy main.js
+// Copy main.js and preload.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(otaStagingDir, 'main.js'));
+if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
+  fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(otaStagingDir, 'preload.js'));
+}
+
+// Copy desktop scripts helpers (excluding heavy tests/logs)
+const desktopScriptsDir = path.join(rootDir, 'scripts', 'desktop');
+if (fs.existsSync(desktopScriptsDir)) {
+  copyFolderSync(desktopScriptsDir, path.join(otaStagingDir, 'scripts', 'desktop'));
+}
 
 // Copy build folder
 copyFolderSync(buildDir, path.join(otaStagingDir, 'build'));
@@ -93,24 +102,40 @@ copyFolderSync(buildDir, path.join(otaStagingDir, 'build'));
 // Copy public folder
 copyFolderSync(path.join(rootDir, 'public'), path.join(otaStagingDir, 'public'));
 
-// Copy compiled static files
+// Copy root .next manifests & compiled static files (BUILD_ID, *.json, static/)
+const rootNextDir = path.join(rootDir, '.next');
+const otaRootNextDir = path.join(otaStagingDir, '.next');
+if (fs.existsSync(rootNextDir)) {
+  fs.mkdirSync(otaRootNextDir, { recursive: true });
+  for (const item of fs.readdirSync(rootNextDir)) {
+    const srcItem = path.join(rootNextDir, item);
+    if (fs.lstatSync(srcItem).isFile() && (item === 'BUILD_ID' || item.endsWith('.json'))) {
+      fs.copyFileSync(srcItem, path.join(otaRootNextDir, item));
+    }
+  }
+}
+
 const staticDir = path.join(rootDir, '.next', 'static');
 if (fs.existsSync(staticDir)) {
   copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'static'));
   copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'standalone', '.next', 'static'));
 }
 
-// Copy compiled server components and API routes from standalone
-const standaloneServer = path.join(rootDir, '.next', 'standalone', '.next', 'server');
-if (fs.existsSync(standaloneServer)) {
-  copyFolderSync(standaloneServer, path.join(otaStagingDir, '.next', 'standalone', '.next', 'server'));
+// Copy complete standalone .next directory (BUILD_ID, routes-manifest.json, app-path-routes-manifest.json, prerender-manifest.json, server/, etc.)
+const standaloneNextDir = path.join(rootDir, '.next', 'standalone', '.next');
+if (fs.existsSync(standaloneNextDir)) {
+  copyFolderSync(standaloneNextDir, path.join(otaStagingDir, '.next', 'standalone', '.next'));
 }
 
-// Copy server.js
+// Copy server.js and standalone package.json
 const standaloneServerJs = path.join(rootDir, '.next', 'standalone', 'server.js');
 if (fs.existsSync(standaloneServerJs)) {
   fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone'), { recursive: true });
   fs.copyFileSync(standaloneServerJs, path.join(otaStagingDir, '.next', 'standalone', 'server.js'));
+}
+const standalonePkgJson = path.join(rootDir, '.next', 'standalone', 'package.json');
+if (fs.existsSync(standalonePkgJson)) {
+  fs.copyFileSync(standalonePkgJson, path.join(otaStagingDir, '.next', 'standalone', 'package.json'));
 }
 
 // Copy public to standalone
