@@ -693,8 +693,14 @@ namespace SgpcLedger.Updater
         private bool IsValidInstallRoot(string dir)
         {
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
-            return File.Exists(Path.Combine(dir, "SGPC Ledger.exe")) ||
-                   (File.Exists(Path.Combine(dir, "main.js")) && File.Exists(Path.Combine(dir, "package.json")));
+            bool hasElectronRuntime = File.Exists(Path.Combine(dir, "SGPC Ledger.exe")) &&
+                (File.Exists(Path.Combine(dir, "icudtl.dat")) ||
+                 File.Exists(Path.Combine(dir, "resources.pak")) ||
+                 Directory.Exists(Path.Combine(dir, "resources", "app")));
+            bool hasDevRoot = File.Exists(Path.Combine(dir, "main.js")) &&
+                              File.Exists(Path.Combine(dir, "package.json")) &&
+                              Directory.Exists(Path.Combine(dir, ".next"));
+            return hasElectronRuntime || hasDevRoot;
         }
 
         private string LocateInstallation()
@@ -705,14 +711,16 @@ namespace SgpcLedger.Updater
                 return Path.GetFullPath(options.ExplicitTargetDir);
             }
 
-            // 1. Check same directory as updater executable or its immediate parent (e.g. if inside resources/ or assets/)
+            // 1. Check same directory as updater executable or its immediate parent ONLY if it is a complete Electron/app runtime root
+            //    (prevents repo build folders like assets/ that only contain a standalone copy of SGPC Ledger.exe from being treated as installed root)
             string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            if (File.Exists(Path.Combine(baseDir, "SGPC Ledger.exe")))
+            if (IsValidInstallRoot(baseDir))
             {
                 return baseDir;
             }
             DirectoryInfo parentDir = Directory.GetParent(baseDir);
-            if (parentDir != null && File.Exists(Path.Combine(parentDir.FullName, "SGPC Ledger.exe")))
+            if (parentDir != null && IsValidInstallRoot(parentDir.FullName) &&
+                !Directory.Exists(Path.Combine(parentDir.FullName, "src", "app")))
             {
                 return parentDir.FullName;
             }

@@ -157,6 +157,20 @@ if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
 
 // Write clean staging package.json
 const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+let installedElectronVer = '45.2.3';
+try {
+  const electronPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules', 'electron', 'package.json'), 'utf8'));
+  if (electronPkg && electronPkg.version) installedElectronVer = String(electronPkg.version);
+} catch (_) {}
+
+// Copy version.json & files-manifest.json if present so fresh desktop installs carry exact release version
+for (const metaFile of ['version.json', 'files-manifest.json']) {
+  const metaSrc = path.join(rootDir, metaFile);
+  if (fs.existsSync(metaSrc)) {
+    fs.copyFileSync(metaSrc, path.join(stagingDir, metaFile));
+  }
+}
+
 const stagingPkg = {
   name: 'sgpc-ledger',
   productName: 'SGPC Institutional Ledger ERP',
@@ -168,7 +182,7 @@ const stagingPkg = {
   publisher: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
   main: 'main.js',
   devDependencies: {
-    electron: '43.1.0',
+    electron: installedElectronVer,
   },
 };
 fs.writeFileSync(
@@ -189,7 +203,7 @@ const builderConfigFile = path.join(rootDir, 'dist', 'builder-config.json');
 const builderConfig = {
   appId: 'org.sgpcledger.app',
   productName: 'SGPC Ledger',
-  electronVersion: '43.1.0',
+  electronVersion: installedElectronVer,
   directories: {
     output: outputDir,
   },

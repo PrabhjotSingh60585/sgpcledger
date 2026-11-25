@@ -10081,7 +10081,7 @@
   },
   {
     "path": ".next/standalone/public/files-manifest.json",
-    "sha256": "3425cc5d8b44ef31b494e2c117d6202636ea87aef292b1fe419bacc2ec843d13",
+    "sha256": "a80fe1a7a4db5f3fe63992da80431cd868050da439cec2a1589f1be804c5d60e",
     "sizeBytes": 518326
   },
   {
@@ -10296,7 +10296,7 @@
   },
   {
     "path": ".next/standalone/public/version.json",
-    "sha256": "bbd0de910e1c3cb999c261e10520026cc3513eafd135a0d3ff09d38d6c328e02",
+    "sha256": "ab7adbc4144f24397f3eda64c0d5b27d22a643d2a4608d612280c51840e7ab0b",
     "sizeBytes": 1127
   },
   {
@@ -12831,7 +12831,7 @@
   },
   {
     "path": "build/SGPC_Ledger_Publisher.cer",
-    "sha256": "0ae0c89adb748805b110e863dc571f456d2366d061b146d8f8f5c7fa10591d05",
+    "sha256": "20b9258b8284ae382d1d5fd2062f5b123cbcb14356db1cd35c36993e4d3405a3",
     "sizeBytes": 1006
   },
   {
@@ -12876,7 +12876,7 @@
   },
   {
     "path": "public/files-manifest.json",
-    "sha256": "3425cc5d8b44ef31b494e2c117d6202636ea87aef292b1fe419bacc2ec843d13",
+    "sha256": "a80fe1a7a4db5f3fe63992da80431cd868050da439cec2a1589f1be804c5d60e",
     "sizeBytes": 518326
   },
   {
@@ -13091,7 +13091,7 @@
   },
   {
     "path": "public/version.json",
-    "sha256": "bbd0de910e1c3cb999c261e10520026cc3513eafd135a0d3ff09d38d6c328e02",
+    "sha256": "ab7adbc4144f24397f3eda64c0d5b27d22a643d2a4608d612280c51840e7ab0b",
     "sizeBytes": 1127
   },
   {
@@ -13136,7 +13136,7 @@
   },
   {
     "path": "version.json",
-    "sha256": "bbd0de910e1c3cb999c261e10520026cc3513eafd135a0d3ff09d38d6c328e02",
+    "sha256": "ab7adbc4144f24397f3eda64c0d5b27d22a643d2a4608d612280c51840e7ab0b",
     "sizeBytes": 1127
   }
 ]
