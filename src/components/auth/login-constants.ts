@@ -202,8 +202,8 @@ export const EXTENDED_FEATURES = [
   },
   {
     icon: Clock,
-    title: 'Biometric Attendance & Leave Hub',
-    desc: 'Biometric machine attendance sync, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
+    title: 'Staff Attendance Desk',
+    desc: 'Offline attendance file upload, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
     isAdvanced: true,
   },
   {
