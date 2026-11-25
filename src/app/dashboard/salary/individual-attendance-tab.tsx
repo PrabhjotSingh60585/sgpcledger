@@ -394,8 +394,8 @@ export default function IndividualAttendanceTab() {
         }
       }
 
-      // 2. Fetch live from SQL Webhook / Machine API
-      try {
+      // 2. Fetch live from SQL Webhook / Machine API (desktop only)
+      if (typeof window !== 'undefined' && (window as any).electronAPI) try {
         if (!user) throw new Error('Sign in before syncing biometric punches.');
         const branchId = currentUserProfile?.branchId || user.uid;
         const res = await fetch('/api/biometric/sql-webhook', {
