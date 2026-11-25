@@ -64,6 +64,14 @@ process.on('unhandledRejection', (reason) => {
   console.warn('[SGPC Desktop] Unhandled rejection prevented desktop termination:', reason);
 });
 
+function getPackageJsonVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    if (pkg && pkg.version) return String(pkg.version);
+  } catch (_) {}
+  return '2.2.0';
+}
+
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
@@ -73,7 +81,7 @@ const DEVELOPER_INFO = {
   email: 'babaajapalsingh@gmail.com',
   altEmail: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.7',
+  version: getPackageJsonVersion(),
 };
 
 // Persistent configuration path in user application data
@@ -773,6 +781,7 @@ $root = [System.IO.Path]::GetFullPath('${normalizedTarget}');
 $prefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar;
 $zip = [System.IO.Compression.ZipFile]::OpenRead('${normalizedZip}');
 try {
+  $hasFullRuntime = $false;
   foreach ($entry in $zip.Entries) {
     $raw = $entry.FullName;
     if ($raw.StartsWith('/') -or $raw.StartsWith([char]92) -or $raw -match '^[A-Za-z]:') {
@@ -782,6 +791,22 @@ try {
     if (-not $dest.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
       throw ('OTA patch rejected: path traversal in entry ' + $raw);
     }
+    $normRaw = $raw.Replace([char]92, '/');
+    if ($normRaw -eq '.next/standalone/server.js') {
+      $hasFullRuntime = $true;
+    }
+  }
+  if ($hasFullRuntime) {
+    foreach ($staleRel in @('.next\\static', '.next\\server', '.next\\standalone\\.next')) {
+      $staleDir = [System.IO.Path]::Combine($root, $staleRel);
+      if ([System.IO.Directory]::Exists($staleDir)) {
+        try { [System.IO.Directory]::Delete($staleDir, $true); } catch {}
+      }
+    }
+  }
+  foreach ($entry in $zip.Entries) {
+    $raw = $entry.FullName;
+    $dest = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root, $raw));
     if ([string]::IsNullOrEmpty($entry.Name)) {
         [System.IO.Directory]::CreateDirectory($dest) | Out-Null;
         continue;
@@ -792,7 +817,7 @@ try {
     }
     $name = $entry.Name.ToLowerInvariant();
     if (Test-Path $dest) {
-        if ($name -eq 'local_biometric_db.json' -or $name -eq '.env.local' -or $name -eq 'desktop-config.json') {
+        if ($name -eq 'local_biometric_db.json' -or $name -eq 'biometric.config.json' -or $name -eq '.env' -or $name -eq '.env.local' -or $name -eq '.env.production' -or $name -eq 'desktop-config.json' -or $name -eq 'smtp-config.json') {
             continue;
         }
     }
@@ -904,11 +929,27 @@ function launchRapidUpdater() {
   ];
   const exePath = possiblePaths.find((p) => p && fs.existsSync(p));
   if (exePath) {
-    // shell.openPath hands the file to the OS default handler, which is safer
-    // than spawning an executable path directly from the main process.
-    shell.openPath(exePath).catch((err) => {
-      dialog.showErrorBox('Rapid Updater', `Could not launch the updater:\n${err}`);
-    });
+    const installRoot =
+      process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, '..', 'SGPC Ledger.exe'))
+        ? path.resolve(process.resourcesPath, '..')
+        : __dirname;
+    try {
+      const child = spawn(exePath, ['--target', installRoot], {
+        cwd: path.dirname(exePath),
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.on('error', () => {
+        shell.openPath(exePath).catch((err) => {
+          dialog.showErrorBox('Rapid Updater', `Could not launch the updater:\n${err}`);
+        });
+      });
+      child.unref();
+    } catch (spawnErr) {
+      shell.openPath(exePath).catch((err) => {
+        dialog.showErrorBox('Rapid Updater', `Could not launch the updater:\n${err}`);
+      });
+    }
   } else {
     dialog.showMessageBox(mainWindow, {
       type: 'info',
@@ -1179,8 +1220,12 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
   } catch (_) {}
   const PROTECTED = new Set([
     'local_biometric_db.json',
+    'biometric.config.json',
+    '.env',
     '.env.local',
+    '.env.production',
     'desktop-config.json',
+    'smtp-config.json',
   ]);
 
   const total = filesManifest.length;
@@ -1398,7 +1443,14 @@ async function downloadAndApplyCloudOtaPatch(info) {
   for (const localZip of localCandidates) {
     if (fs.existsSync(localZip) && fs.statSync(localZip).size > 1024 * 1024) {
       try {
-        console.log(`[SGPC OTA] Found local patch on disk: ${localZip}. Applying directly...`);
+        if (info && info.sha512) {
+          const localDigest = fileSha512Base64(localZip);
+          if (localDigest !== String(info.sha512).trim()) {
+            console.log(`[SGPC OTA] Skipping stale local ZIP (${localZip}) because sha512 does not match v${info.cloudVersion}.`);
+            continue;
+          }
+        }
+        console.log(`[SGPC OTA] Found verified local patch on disk: ${localZip}. Applying directly...`);
         await applyOtaPatchFromZip(localZip, info.sha512);
         return;
       } catch (e) {

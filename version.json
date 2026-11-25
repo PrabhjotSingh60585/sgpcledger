@@ -1,26 +1,22 @@
 {
-  "version": "2.1.0",
-  "releaseName": "SGPC Ledger ERP - Cloud & LAN OTA Release",
-  "releaseDate": "2026-11-25T10:39:30.715Z",
+  "version": "2.2.0",
+  "releaseName": "SGPC Ledger ERP - Full Feature & Desktop OTA Release",
+  "releaseDate": "2026-11-25T14:52:23.849Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "Internal Auditor Control Centre with 15-Rule Engine, Audit Objections Desk, and Central Governance",
+    "Per-report tailored Fee Reports filters and unified reporting controls",
+    "Biometric LAN/Punch Explorer, Staff Beneficiaries, and Counter Closing collection sync",
+    "Inventory Transaction Guard & Salary Review reception across branches",
     "Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking",
-    "Deferred Bank Sync: Bank deposits & Contra JVs post upon explicit confirmation",
-    "Authentic Tally Transaction Sync for Fixed Assets (real purchase dates & acquisition costs)",
-    "Approved budget custom column header formatting matrix directly inside PDF Settings Panel",
-    "Portable ZIP distribution and NSIS full-package Windows installer",
-    "Dedicated Next.js OTA Server endpoints (/api/ota/version, /api/ota/files-manifest, /api/ota/check)",
-    "Standalone lightweight OTA server utility (scripts/ota-server.js) for LAN distribution",
-    "Cloud OTA update channel (GitHub Releases + sgpcledger.org + local LAN)",
-    "Lightweight in-place file override update engine",
-    "Windows 11 Smart App Control institutional Authenticode verification",
-    "Universal report printing with clean pagination & hidden tools"
+    "Deferred Bank Sync and Authentic Tally Transaction Sync for Fixed Assets",
+    "Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning"
   ],
   "type": "delta_patch",
   "filesManifestUrl": "https://www.sgpcledger.org/api/ota/files-manifest",
   "patchUrl": "https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "IFnu5LfYvz1PoNbkLy87kYRmi0U3F7eecYBZeaeqXwNoCGf1aKVdWOVDfAevVYNUgRpFlS+2eKBs9rlNQjD7Og==",
-  "sizeBytes": 83815132
+  "sha512": "U+OcGJM7G0MbScSCnvw9eEctjNKTjB28HiOgTPD7AyzlvYRVIChEo/1xeFax7Fqvrg80B9Qsm+KhkIa95m6arg==",
+  "sizeBytes": 83861579
 }

@@ -28,19 +28,19 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '2.1.0',
+        version: '2.2.0',
         releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
         features: [
+          'Internal Auditor Control Centre with 15-Rule Engine, Objections Desk, and Central Governance',
+          'Per-report tailored Fee Reports filters and layout',
+          'Biometric LAN/Punch Explorer, Staff Beneficiaries, and Counter Closing collection sync',
+          'Inventory Transaction Guard & Salary Review visibility across branches',
           'Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking',
-          'Deferred Bank Sync: Bank deposits and Contra JVs post upon explicit confirmation',
-          'Authentic Tally Transaction Sync for Fixed Assets (real purchase dates & acquisition costs)',
-          'Enhanced Token-Aware Fuzzy Matching across Day Book, Chart of Accounts, and Journal Vouchers',
-          'Dedicated OTA Server endpoints (/api/ota/version, /api/ota/files-manifest, /api/ota/check)',
-          'Standalone lightweight OTA server utility for offline LAN distribution',
-          'Dynamic budget PDF formatting and custom table style overrides',
+          'Deferred Bank Sync and Authentic Tally Transaction Sync for Fixed Assets',
+          'Upgraded SGPC Ledger Update.exe rapid updater with child process lock cleanup and full runtime sync',
         ],
         type: 'delta_patch',
         filesManifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',

@@ -1,42 +1,114 @@
+#!/usr/bin/env node
+
+/**
+ * SGPC LEDGER - OVER-THE-AIR (OTA) DELTA UPDATE & RAPID UPDATER BUILDER
+ *
+ * Generates ONLY:
+ *   1. assets/sgpc-ledger-ota-update.zip & public/assets/sgpc-ledger-ota-update.zip
+ *   2. assets/SGPC Ledger Update.exe (standalone rapid updater with embedded ZIP payload)
+ *   3. version.json & public/version.json (with sha512 & byte size)
+ *   4. files-manifest.json & public/files-manifest.json
+ *
+ * Does NOT build or copy the full NSIS installer (SGPC Ledger Setup.exe).
+ * Run with --skip-next-build to reuse an existing standalone Next.js build.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 
 const rootDir = path.join(__dirname, '..');
-const otaStagingDir = path.join(rootDir, 'dist', 'ota-staging');
 const assetsDir = path.join(rootDir, 'assets');
+const otaStagingDir = path.join(rootDir, 'dist', 'ota-staging');
 const buildDir = path.join(rootDir, 'build');
+const publicDir = path.join(rootDir, 'public');
+const publicAssetsDir = path.join(publicDir, 'assets');
 
-console.log('================================================================');
-console.log('   SGPC LEDGER - RAPID OTA DELTA UPDATE & EXE PATCH BUILDER   ');
-console.log('================================================================');
+const skipNextBuild = process.argv.includes('--skip-next-build');
+const forceNextBuild = process.argv.includes('--build');
 
-function copyFolderSync(from, to) {
+console.log('=== SGPC LEDGER OTA DELTA PATCH & UPDATER BUILDER (NO INSTALLER) ===');
+
+const PROTECTED_PATTERNS = new Set([
+  'local_biometric_db.json',
+  '.env',
+  '.env.local',
+  '.env.production',
+  'desktop-config.json',
+]);
+
+function copyFolderSync(from, to, options = {}) {
+  const { skipDirs = [], skipAssetsFolder = false } = options;
   if (!fs.existsSync(from)) return;
   if (!fs.existsSync(to)) {
     fs.mkdirSync(to, { recursive: true });
   }
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
-    // Never recursively bundle heavy installer EXEs or previous OTA ZIP archives inside the OTA patch
-    if (lower.endsWith('.exe') || lower === 'sgpc-ledger-ota-update.zip') return;
+    // Never bundle installers, executables, OTA zips, local env secrets, or user biometric DBs
+    if (lower.endsWith('.exe') || lower.endsWith('.zip') || PROTECTED_PATTERNS.has(lower)) {
+      return;
+    }
     const src = path.join(from, element);
     const dest = path.join(to, element);
-    if (fs.lstatSync(src).isDirectory()) {
-      copyFolderSync(src, dest);
+    const stat = fs.lstatSync(src);
+    if (stat.isDirectory()) {
+      if (skipAssetsFolder && lower === 'assets') return;
+      if (skipDirs.includes(lower)) return;
+      copyFolderSync(src, dest, options);
     } else {
       fs.copyFileSync(src, dest);
     }
   });
 }
 
-// 1. Ensure assets directory exists
+function getStandaloneSourceDir() {
+  const directServer = path.join(rootDir, '.next', 'standalone', 'server.js');
+  const nestedDir = path.join(rootDir, '.next', 'standalone', 'sgpcledger');
+  const nestedServer = path.join(nestedDir, 'server.js');
+  if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
+    return nestedDir;
+  }
+  if (fs.existsSync(directServer)) {
+    return path.join(rootDir, '.next', 'standalone');
+  }
+  return null;
+}
+
+// 0. Ensure a standalone Next.js build exists (never built with VERCEL=1)
+let standaloneSrcDir = getStandaloneSourceDir();
+if (forceNextBuild || (!standaloneSrcDir && !skipNextBuild)) {
+  console.log('[0/5] Running clean standalone Next.js production build (VERCEL unset)...');
+  const cleanEnv = { ...process.env, NODE_OPTIONS: '--max-old-space-size=6144' };
+  delete cleanEnv.VERCEL;
+  delete cleanEnv.VERCEL_ENV;
+  execSync('node scripts/patch-firestore-assert.js', { cwd: rootDir, stdio: 'inherit', env: cleanEnv });
+  execSync('node node_modules/next/dist/bin/next build', { cwd: rootDir, stdio: 'inherit', env: cleanEnv });
+  execSync('node scripts/copy-assets.js', { cwd: rootDir, stdio: 'inherit', env: cleanEnv });
+  standaloneSrcDir = getStandaloneSourceDir();
+}
+
+if (!standaloneSrcDir || !fs.existsSync(path.join(standaloneSrcDir, 'server.js'))) {
+  console.error('ERROR: Standalone Next.js build (.next/standalone/server.js) was not found.');
+  console.error('Run a non-Vercel Next.js build first (e.g. `node node_modules/next/dist/bin/next build`) without --skip-next-build.');
+  process.exit(1);
+}
+
+const staticDir = path.join(rootDir, '.next', 'static');
+if (!fs.existsSync(staticDir)) {
+  console.error('ERROR: .next/static directory was not found. Cannot produce complete OTA update.');
+  process.exit(1);
+}
+
+// 1. Ensure assets and clean staging directory
 if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
+if (!fs.existsSync(publicAssetsDir)) {
+  fs.mkdirSync(publicAssetsDir, { recursive: true });
+}
 
-// 2. Prepare clean staging directory
 if (fs.existsSync(otaStagingDir)) {
   try {
     fs.rmSync(otaStagingDir, { recursive: true, force: true });
@@ -44,123 +116,151 @@ if (fs.existsSync(otaStagingDir)) {
 }
 fs.mkdirSync(otaStagingDir, { recursive: true });
 
-// 3. Generate version.json metadata (this file is also the CLOUD OTA MANIFEST:
-//    it is committed to the repository and fetched by installed clients from
-//    raw.githubusercontent.com to discover new releases)
+// 2. Generate version.json metadata (Cloud OTA & desktop release manifest)
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP - Cloud & LAN OTA Release',
+  releaseName: 'SGPC Ledger ERP - Full Feature & Desktop OTA Release',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Internal Auditor Control Centre with 15-Rule Engine, Audit Objections Desk, and Central Governance',
+    'Per-report tailored Fee Reports filters and unified reporting controls',
+    'Biometric LAN/Punch Explorer, Staff Beneficiaries, and Counter Closing collection sync',
+    'Inventory Transaction Guard & Salary Review reception across branches',
     'Offline-first Cash In Hand Desk & Daily Counter Settlement without server blocking',
-    'Deferred Bank Sync: Bank deposits & Contra JVs post upon explicit confirmation',
-    'Authentic Tally Transaction Sync for Fixed Assets (real purchase dates & acquisition costs)',
-    'Approved budget custom column header formatting matrix directly inside PDF Settings Panel',
-    'Portable ZIP distribution and NSIS full-package Windows installer',
-    'Dedicated Next.js OTA Server endpoints (/api/ota/version, /api/ota/files-manifest, /api/ota/check)',
-    'Standalone lightweight OTA server utility (scripts/ota-server.js) for LAN distribution',
-    'Cloud OTA update channel (GitHub Releases + sgpcledger.org + local LAN)',
-    'Lightweight in-place file override update engine',
-    'Windows 11 Smart App Control institutional Authenticode verification',
-    'Universal report printing with clean pagination & hidden tools'
+    'Deferred Bank Sync and Authentic Tally Transaction Sync for Fixed Assets',
+    'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
   ],
   type: 'delta_patch',
   filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
   patchUrl: 'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-  manifestUrl: 'https://www.sgpcledger.org/version.json'
+  manifestUrl: 'https://www.sgpcledger.org/version.json',
 };
+
 fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(versionMeta, null, 2), 'utf8');
 fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(otaStagingDir, 'version.json'));
-
-const publicDir = path.join(rootDir, 'public');
-const publicAssetsDir = path.join(publicDir, 'assets');
-if (!fs.existsSync(publicAssetsDir)) {
-  fs.mkdirSync(publicAssetsDir, { recursive: true });
-}
 fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
 
-console.log('[1/5] Gathering required delta update files (excluding heavy electron & node_modules binaries)...');
+console.log('[1/5] Gathering desktop runtime, Next.js standalone build, and feature assets...');
 
-// Copy main.js and preload.js
+// Root runtime entrypoints & package.json (keeps Electron app.getVersion() synchronized)
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(otaStagingDir, 'main.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(otaStagingDir, 'preload.js'));
 }
+const cleanDesktopPkg = {
+  name: 'sgpc-ledger',
+  productName: 'SGPC Institutional Ledger ERP',
+  version: pkg.version,
+  description: pkg.description || 'SGPC Institutional Ledger ERP',
+  author: pkg.author || 'Prabhjot Singh',
+  main: 'main.js',
+};
+fs.writeFileSync(path.join(otaStagingDir, 'package.json'), JSON.stringify(cleanDesktopPkg, null, 2), 'utf8');
 
-// Copy desktop scripts helpers (excluding heavy tests/logs)
-const desktopScriptsDir = path.join(rootDir, 'scripts', 'desktop');
-if (fs.existsSync(desktopScriptsDir)) {
-  copyFolderSync(desktopScriptsDir, path.join(otaStagingDir, 'scripts', 'desktop'));
+// Desktop & hardware integration scripts (biometric manager, WIA scanner, local bridges)
+const scriptDirs = ['desktop', 'scanner'];
+for (const sub of scriptDirs) {
+  const srcSub = path.join(rootDir, 'scripts', sub);
+  if (fs.existsSync(srcSub)) {
+    copyFolderSync(srcSub, path.join(otaStagingDir, 'scripts', sub));
+  }
+}
+const scriptFiles = [
+  'start-prod.js',
+  'patch-firestore-assert.js',
+  'realtime-api-local-bridge.cjs',
+  'setup-realtime-api-bridge.ps1',
+  'create-desktop-shortcut.ps1',
+];
+fs.mkdirSync(path.join(otaStagingDir, 'scripts'), { recursive: true });
+for (const fileName of scriptFiles) {
+  const srcFile = path.join(rootDir, 'scripts', fileName);
+  if (fs.existsSync(srcFile)) {
+    fs.copyFileSync(srcFile, path.join(otaStagingDir, 'scripts', fileName));
+  }
 }
 
-// Copy build folder
-copyFolderSync(buildDir, path.join(otaStagingDir, 'build'));
+// Build assets (icons, splash, license, publisher cert)
+if (fs.existsSync(buildDir)) {
+  copyFolderSync(buildDir, path.join(otaStagingDir, 'build'));
+}
 
-// Copy public folder
-copyFolderSync(path.join(rootDir, 'public'), path.join(otaStagingDir, 'public'));
+// Non-sensitive runtime config templates (never overwrite user-modified destination configs during apply)
+const bioConfigSrc = path.join(rootDir, 'biometric.config.json');
+if (fs.existsSync(bioConfigSrc)) {
+  fs.copyFileSync(bioConfigSrc, path.join(otaStagingDir, 'biometric.config.json'));
+}
+const smtpConfigSrc = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
+if (fs.existsSync(smtpConfigSrc)) {
+  fs.mkdirSync(path.join(otaStagingDir, 'src', 'lib'), { recursive: true });
+  fs.copyFileSync(smtpConfigSrc, path.join(otaStagingDir, 'src', 'lib', 'smtp-config.json'));
+  fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone', 'src', 'lib'), { recursive: true });
+  fs.copyFileSync(smtpConfigSrc, path.join(otaStagingDir, '.next', 'standalone', 'src', 'lib', 'smtp-config.json'));
+}
 
-// Copy root .next manifests & compiled static files (BUILD_ID, *.json, static/)
-const rootNextDir = path.join(rootDir, '.next');
-const otaRootNextDir = path.join(otaStagingDir, '.next');
-if (fs.existsSync(rootNextDir)) {
-  fs.mkdirSync(otaRootNextDir, { recursive: true });
-  for (const item of fs.readdirSync(rootNextDir)) {
-    const srcItem = path.join(rootNextDir, item);
-    if (fs.lstatSync(srcItem).isFile() && (item === 'BUILD_ID' || item.endsWith('.json'))) {
-      fs.copyFileSync(srcItem, path.join(otaRootNextDir, item));
+// Public directory (skipping public/assets to avoid nesting installers/zips inside the patch)
+copyFolderSync(publicDir, path.join(otaStagingDir, 'public'), { skipAssetsFolder: true });
+copyFolderSync(publicDir, path.join(otaStagingDir, '.next', 'standalone', 'public'), { skipAssetsFolder: true });
+
+// Root .next manifests & static chunks
+const nextManifests = [
+  'BUILD_ID',
+  'routes-manifest.json',
+  'app-path-routes-manifest.json',
+  'prerender-manifest.json',
+  'build-manifest.json',
+  'app-build-manifest.json',
+  'required-server-files.json',
+  'images-manifest.json',
+  'react-loadable-manifest.json',
+  'export-marker.json',
+  'fallback-build-manifest.json',
+];
+fs.mkdirSync(path.join(otaStagingDir, '.next'), { recursive: true });
+nextManifests.forEach((f) => {
+  const src = path.join(rootDir, '.next', f);
+  if (fs.existsSync(src)) {
+    fs.copyFileSync(src, path.join(otaStagingDir, '.next', f));
+  }
+});
+
+// Copy .next/static into both root .next/static and .next/standalone/.next/static
+copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'static'));
+
+// Copy complete standalone .next directory, server.js, and package.json
+const standaloneNextDir = path.join(standaloneSrcDir, '.next');
+if (fs.existsSync(standaloneNextDir)) {
+  copyFolderSync(standaloneNextDir, path.join(otaStagingDir, '.next', 'standalone', '.next'));
+}
+copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'standalone', '.next', 'static'));
+
+fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone'), { recursive: true });
+fs.copyFileSync(
+  path.join(standaloneSrcDir, 'server.js'),
+  path.join(otaStagingDir, '.next', 'standalone', 'server.js')
+);
+const standalonePkg = path.join(standaloneSrcDir, 'package.json');
+if (fs.existsSync(standalonePkg)) {
+  fs.copyFileSync(standalonePkg, path.join(otaStagingDir, '.next', 'standalone', 'package.json'));
+}
+
+// Include traced runtime dependencies not always bundled (e.g. node-zklib) if standalone node_modules exists
+const standaloneNodeModules = path.join(standaloneSrcDir, 'node_modules');
+const extraRuntimePackages = ['node-zklib'];
+if (fs.existsSync(standaloneNodeModules)) {
+  for (const pkgName of extraRuntimePackages) {
+    const srcPkgDir = path.join(standaloneNodeModules, pkgName);
+    if (fs.existsSync(srcPkgDir)) {
+      copyFolderSync(srcPkgDir, path.join(otaStagingDir, '.next', 'standalone', 'node_modules', pkgName));
     }
   }
 }
 
-const staticDir = path.join(rootDir, '.next', 'static');
-if (fs.existsSync(staticDir)) {
-  copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'static'));
-  copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'standalone', '.next', 'static'));
-}
-
-// Copy complete standalone .next directory (BUILD_ID, routes-manifest.json, app-path-routes-manifest.json, prerender-manifest.json, server/, etc.)
-const standaloneNextDir = path.join(rootDir, '.next', 'standalone', '.next');
-if (fs.existsSync(standaloneNextDir)) {
-  copyFolderSync(standaloneNextDir, path.join(otaStagingDir, '.next', 'standalone', '.next'));
-}
-
-// Copy server.js and standalone package.json
-const standaloneServerJs = path.join(rootDir, '.next', 'standalone', 'server.js');
-if (fs.existsSync(standaloneServerJs)) {
-  fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone'), { recursive: true });
-  fs.copyFileSync(standaloneServerJs, path.join(otaStagingDir, '.next', 'standalone', 'server.js'));
-}
-const standalonePkgJson = path.join(rootDir, '.next', 'standalone', 'package.json');
-if (fs.existsSync(standalonePkgJson)) {
-  fs.copyFileSync(standalonePkgJson, path.join(otaStagingDir, '.next', 'standalone', 'package.json'));
-}
-
-// Copy public to standalone
-const publicSrc = path.join(rootDir, 'public');
-if (fs.existsSync(publicSrc)) {
-  copyFolderSync(publicSrc, path.join(otaStagingDir, '.next', 'standalone', 'public'));
-}
-
-// Staging package.json
-const stagingPkg = {
-  name: 'sgpc-ledger',
-  productName: 'SGPC Ledger',
-  version: versionMeta.version,
-  main: 'main.js',
-};
-fs.writeFileSync(path.join(otaStagingDir, 'package.json'), JSON.stringify(stagingPkg, null, 2), 'utf8');
-
-// 4a. Generate files-manifest.json — lists every file in the OTA staging dir
-//     with its relative path, sha256 digest, GitHub raw URL, and byte size.
-//     Installed clients use this to download files individually (no ZIP needed).
-const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/';
-
-console.log('[1b] Building files-manifest.json for direct cloud file delivery...');
+// 3a. Generate files-manifest.json for direct cloud/LAN file delivery
 const filesManifest = [];
-
 function buildFilesManifest(dir, baseDir) {
   const items = fs.readdirSync(dir);
   for (const item of items) {
@@ -181,34 +281,37 @@ function buildFilesManifest(dir, baseDir) {
   }
 }
 
+console.log('[1b] Building files-manifest.json...');
 buildFilesManifest(otaStagingDir, otaStagingDir);
 
 const filesManifestPath = path.join(rootDir, 'files-manifest.json');
 fs.writeFileSync(filesManifestPath, JSON.stringify(filesManifest, null, 2), 'utf8');
 fs.copyFileSync(filesManifestPath, path.join(otaStagingDir, 'files-manifest.json'));
 fs.copyFileSync(filesManifestPath, path.join(publicDir, 'files-manifest.json'));
-console.log(`Generated files-manifest.json with ${filesManifest.length} entries → ${filesManifestPath}`);
+console.log(`Generated files-manifest.json with ${filesManifest.length} entries.`);
 
-// 4b. Create delta zip package using PowerShell ZipFile
+// 3b. Create OTA delta zip package
 const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
 if (fs.existsSync(zipPath)) {
   try { fs.unlinkSync(zipPath); } catch (_) {}
 }
 
-console.log('[2/5] Compressing delta files into sgpc-ledger-ota-update.zip...');
+console.log('[2/5] Compressing OTA delta files into sgpc-ledger-ota-update.zip...');
 const psZipCmd = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${otaStagingDir}', '${zipPath}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
 execSync(psZipCmd, { stdio: 'inherit' });
 
 const zipStats = fs.statSync(zipPath);
 const zipSizeMb = (zipStats.size / (1024 * 1024)).toFixed(2);
-console.log(`Successfully created OTA delta package: sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+console.log(`Created sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
 
-// Copy zip to public/assets for web serving
+if (zipStats.size > 98 * 1024 * 1024) {
+  console.warn(`WARNING: sgpc-ledger-ota-update.zip is ${zipSizeMb} MB (close to or exceeding GitHub's 100 MB git push limit).`);
+}
+
+// Mirror zip to public/assets for web & raw.githubusercontent.com delivery
 fs.copyFileSync(zipPath, path.join(publicAssetsDir, 'sgpc-ledger-ota-update.zip'));
 
-// 4b. Publish the sha512 checksum + size into the CLOUD manifest (version.json at
-//     repository root) so installed clients can verify the downloaded patch.
-//     Only the root copy is updated — the zip already contains the manifest copy.
+// Update sha512 & byte size inside version.json (root & public)
 try {
   const zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
   const cloudManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
@@ -216,62 +319,50 @@ try {
   cloudManifest.sizeBytes = zipStats.size;
   fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
   fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
-  console.log(`Cloud manifest updated with sha512 checksum (${zipStats.size} bytes).`);
+  console.log(`Updated version.json with sha512 and sizeBytes (${zipStats.size} bytes).`);
 } catch (e) {
-  console.warn('Failed to embed sha512 into cloud manifest:', e.message);
+  console.warn('Failed to embed sha512 into version.json:', e.message);
 }
 
-// 5. Compile lightweight C# updater executable with embedded delta payload
-console.log('[3/5] Compiling lightweight "SGPC Ledger Update.exe" with embedded update payload...');
+// 4. Compile lightweight C# updater executable with embedded OTA zip payload
+console.log('[3/5] Compiling "assets/SGPC Ledger Update.exe" with embedded OTA ZIP payload...');
 const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe';
 const updaterSrc = path.join(rootDir, 'scripts', 'updater', 'Program.cs');
 const updaterOut = path.join(assetsDir, 'SGPC Ledger Update.exe');
 const icoPath = path.join(buildDir, 'sgpc-ledger.ico');
 
-let iconArg = '';
-if (fs.existsSync(icoPath)) {
-  iconArg = `/win32icon:"${icoPath}"`;
-}
-
-const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
+const iconArg = fs.existsSync(icoPath) ? `/win32icon:"${icoPath}"` : '';
+const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
 execSync(cscCmd, { stdio: 'inherit' });
 
-// Keep heavy .exe binaries in assets/ only (avoid bloating public/ for Vercel static deployments)
-const stalePublicExes = ['SGPC Ledger Update.exe', 'SGPC Ledger Setup.exe'];
-for (const exeName of stalePublicExes) {
+// Clean heavy EXEs out of public/assets (kept out of web static deploy)
+for (const exeName of ['SGPC Ledger Update.exe', 'SGPC Ledger Setup.exe']) {
   const p = path.join(publicAssetsDir, exeName);
   if (fs.existsSync(p)) {
     try { fs.unlinkSync(p); } catch (_) {}
   }
 }
 
-// Copy setup installer to assets/ if present
-const setupExe = path.join(rootDir, 'dist', 'installer', 'SGPC Ledger Setup.exe');
-if (fs.existsSync(setupExe)) {
-  fs.copyFileSync(setupExe, path.join(assetsDir, 'SGPC Ledger Setup.exe'));
+// 5. Sign ONLY SGPC Ledger Update.exe (explicitly skip installer artifacts)
+console.log('[4/5] Applying institutional Authenticode signature to SGPC Ledger Update.exe...');
+try {
+  const signScript = path.join(rootDir, 'scripts', 'sign-executables.ps1');
+  if (fs.existsSync(signScript)) {
+    execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${signScript}" -TargetFile "${updaterOut}"`, { stdio: 'inherit' });
+  }
+} catch (err) {
+  console.warn('Authenticode signing notice:', err.message);
 }
+
+// Clean up intermediate staging cache
+try {
+  if (fs.existsSync(otaStagingDir)) {
+    fs.rmSync(otaStagingDir, { recursive: true, force: true });
+  }
+} catch (_) {}
 
 const exeStats = fs.statSync(updaterOut);
-const exeSizeMb = (exeStats.size / (1024 * 1024)).toFixed(2);
-console.log(`Successfully compiled updater: SGPC Ledger Update.exe (${exeSizeMb} MB)`);
-
-// 6. Digitally sign the executables and DLLs to resolve Smart App Control
-console.log('[4/5] Applying Authenticode Digital Signatures & Smart App Control resolution...');
-try {
-  execSync(`powershell -ExecutionPolicy Bypass -File "${path.join(rootDir, 'scripts', 'sign-executables.ps1')}"`, {
-    stdio: 'inherit'
-  });
-} catch (e) {
-  console.warn('Signing step notice:', e.message);
-}
-
-// 7. Verify and Print Summary
-console.log('[5/5] Final Build Summary:');
-console.log('----------------------------------------------------------------');
-console.log(`📦 OTA Delta Update Zip:  assets\\sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
-console.log(`⚡ Lightweight Updater:    assets\\SGPC Ledger Update.exe (${exeSizeMb} MB)`);
-console.log(`🛡️ Publisher Certificate:  assets\\SGPC_Ledger_Publisher.cer`);
-console.log(`🔑 1-Click SAC Fix Script: assets\\Trust-Publisher-SmartAppControl.bat`);
-console.log('================================================================');
-console.log('OTA DELTA UPDATE & LIGHTWEIGHT EXE BUILD COMPLETED SUCCESSFULLY!');
-console.log('================================================================');
+console.log('[5/5] === UPDATER & OTA ZIP BUILD COMPLETE (NO INSTALLER) ===');
+console.log(`  - Updater EXE : assets/SGPC Ledger Update.exe (${(exeStats.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`  - OTA Zip     : assets/sgpc-ledger-ota-update.zip & public/assets/sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+console.log(`  - Manifests   : version.json (v${pkg.version}) & files-manifest.json (${filesManifest.length} files)`);
