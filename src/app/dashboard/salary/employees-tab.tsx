@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import GroupsTab from './groups-tab';
 import ApplyGroupsTab from './apply-groups-tab';
 import RoleManagementTab from '../user-management/role-management-tab';
+import { StaffBeneficiariesTab } from '@/components/staff/staff-beneficiaries-tab';
 
 import * as React from 'react';
 import Link from 'next/link';
@@ -1706,11 +1707,15 @@ export default function EmployeesTab() {
         <TabsTrigger value="designations" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
           <Briefcase className="mr-2 h-4 w-4" /> Designations
         </TabsTrigger>
+        <TabsTrigger value="beneficiaries" className="rounded-xl px-4 py-2 text-xs font-black data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
+          <User className="mr-2 h-4 w-4" /> Staff Beneficiaries
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="directory" className="mt-0"><StaffDirectoryTab /></TabsContent>
       <TabsContent value="groups" className="mt-0"><GroupsTab /></TabsContent>
       <TabsContent value="assign-groups" className="mt-0"><ApplyGroupsTab /></TabsContent>
       <TabsContent value="designations" className="mt-0"><RoleManagementTab /></TabsContent>
+      <TabsContent value="beneficiaries" className="mt-0"><StaffBeneficiariesTab /></TabsContent>
     </Tabs>
   );
 }

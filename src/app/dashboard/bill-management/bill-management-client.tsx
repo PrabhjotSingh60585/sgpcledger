@@ -93,7 +93,7 @@ export function BillManagementClient() {
   }, [expenses, dateInterval]);
 
   const vendorParties = React.useMemo(() => {
-    return (parties || []).filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
+    return (parties || []).filter(p => p.type !== 'Budget Head' && p.type !== 'Grant' && p.type !== 'Staff');
   }, [parties]);
 
   const stats = React.useMemo(() => {
@@ -360,6 +360,7 @@ export function BillManagementClient() {
           {canOnboardVendors && (
             <AddPartyDialog
               preselectedType="Vendor"
+              allowedTypes={['Vendor', 'Department', 'School', 'College']}
               trigger={
                 <Button
                   variant="outline"

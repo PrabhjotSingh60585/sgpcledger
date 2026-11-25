@@ -57,12 +57,11 @@ export function VendorDirectoryTab() {
   const canManageVendors = hasPermission('canManageParties', currentUserRole, currentUserProfile?.assignedDuties);
   const canOnboardVendors = canManageVendors || hasPermission('canCreatePurchaseOrders', currentUserRole, currentUserProfile?.assignedDuties);
 
-  // Filter parties that are Vendors, Suppliers, Contractors, or Departments dealing with procurement
+  // Filter parties that are commercial Vendors, Suppliers, Contractors, or Departments (Staff beneficiaries live under Staff tabs)
   const vendorList = React.useMemo(() => {
     if (!parties) return [];
     return parties.filter(p => {
-      // Exclude pure budget allocation heads or institutional grants
-      if (p.type === 'Budget Head' || p.type === 'Grant') return false;
+      if (p.type === 'Budget Head' || p.type === 'Grant' || p.type === 'Staff') return false;
       return true;
     });
   }, [parties]);
@@ -226,7 +225,7 @@ export function VendorDirectoryTab() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              All Parties ({vendorList.length})
+              All Vendors &amp; Depts ({vendorList.length})
             </button>
             <button
               onClick={() => setVendorTypeFilter('vendors_only')}
@@ -253,6 +252,7 @@ export function VendorDirectoryTab() {
           {canOnboardVendors && (
             <AddPartyDialog
               preselectedType="Vendor"
+              allowedTypes={['Vendor', 'Department', 'School', 'College']}
               trigger={
                 <Button
                   size="sm"
@@ -280,6 +280,7 @@ export function VendorDirectoryTab() {
           {canOnboardVendors && (
             <AddPartyDialog
               preselectedType="Vendor"
+              allowedTypes={['Vendor', 'Department', 'School', 'College']}
               trigger={
                 <Button variant="outline" size="sm" className="rounded-xl font-bold text-xs gap-1.5 mt-2">
                   <PlusCircle className="h-3.5 w-3.5" />

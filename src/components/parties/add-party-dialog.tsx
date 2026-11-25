@@ -59,11 +59,23 @@ interface AddPartyDialogProps {
   trigger?: React.ReactNode;
   onSuccess?: () => void;
   preselectedType?: PartyFormValues['type'];
+  allowedTypes?: PartyFormValues['type'][];
   onGrantAdvanceRequested?: (grantId: string, amount: number) => void;
 }
 
-export function AddPartyDialog({ trigger, onSuccess, preselectedType, onGrantAdvanceRequested }: AddPartyDialogProps) {
+const DEFAULT_PARTY_TYPES: PartyFormValues['type'][] = [
+  'Staff',
+  'Vendor',
+  'Department',
+  'School',
+  'College',
+  'Budget Head',
+  'Grant',
+];
+
+export function AddPartyDialog({ trigger, onSuccess, preselectedType, allowedTypes, onGrantAdvanceRequested }: AddPartyDialogProps) {
   const { addParty, currentUser } = useData();
+  const typeOptions = allowedTypes && allowedTypes.length > 0 ? allowedTypes : DEFAULT_PARTY_TYPES;
   const [open, setOpen] = React.useState(false);
   const [recordGrantAdvance, setRecordGrantAdvance] = React.useState(false);
   const [grantAdvanceAmount, setGrantAdvanceAmount] = React.useState('');
@@ -193,13 +205,11 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType, onGrantAdv
                         </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                        <SelectItem value="Staff">Staff</SelectItem>
-                        <SelectItem value="Vendor">Vendor</SelectItem>
-                        <SelectItem value="Department">Department</SelectItem>
-                        <SelectItem value="School">School</SelectItem>
-                        <SelectItem value="College">College</SelectItem>
-                        <SelectItem value="Budget Head">Budget Head</SelectItem>
-                        <SelectItem value="Grant">Grant</SelectItem>
+                        {typeOptions.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
                         </SelectContent>
                     </Select>
                     <FormMessage />

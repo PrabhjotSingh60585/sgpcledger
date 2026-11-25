@@ -75,6 +75,7 @@ import { Progress } from '@/components/ui/progress';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
+import { StaffBeneficiariesTab } from '@/components/staff/staff-beneficiaries-tab';
 import type {
   Employee,
   NonTeachingDuty,
@@ -720,6 +721,14 @@ export function StaffManagementHub() {
             </TabsTrigger>
 
 
+
+            <TabsTrigger
+              value="beneficiaries"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+            >
+              <UserCheck className="h-3.5 w-3.5 text-indigo-500" />
+              <span>Staff Beneficiaries</span>
+            </TabsTrigger>
 
             <TabsTrigger
               value="reports"
@@ -1757,6 +1766,11 @@ export function StaffManagementHub() {
         {/* 7. VERIFICATION DESK TAB */}
         <TabsContent value="verification" className="space-y-6 m-0">
           <StaffVerificationDashboard />
+        </TabsContent>
+
+        {/* 7B. STAFF BENEFICIARIES TAB */}
+        <TabsContent value="beneficiaries" className="space-y-6 m-0">
+          <StaffBeneficiariesTab branchId={selectedBranchId} />
         </TabsContent>
 
         {/* 8. PERFORMANCE & TRAINING TAB */}

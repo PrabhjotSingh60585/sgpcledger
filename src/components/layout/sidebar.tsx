@@ -826,6 +826,7 @@ export function AppSidebar() {
             { href: '/dashboard/staff-documents?tab=tasks', label: isPunjabi ? 'ਕੰਮ ਅਤੇ ਜ਼ਿੰਮੇਵਾਰੀਆਂ' : 'Duty & Task Allocation', icon: Target },
             { href: '/dashboard/staff-documents?tab=service-book', label: isPunjabi ? 'ਸਰਵਿਸ ਬੁੱਕ' : 'Employee Service Book', icon: BookOpen },
             { href: '/dashboard/staff-documents?tab=verification', label: isPunjabi ? 'ਦਸਤਾਵੇਜ਼ ਤਸਦੀਕ' : 'Verification Desk', icon: ShieldCheck },
+            { href: '/dashboard/staff-documents?tab=beneficiaries', label: isPunjabi ? 'ਸਟਾਫ਼ ਲਾਭਪਾਤਰੀ' : 'Staff Beneficiaries', icon: UserCheck },
             { href: '/dashboard/staff-documents?tab=reports', label: isPunjabi ? 'ਵਰਕਫੋਰਸ ਰਿਪੋਰਟਾਂ' : 'Workforce Reports', icon: FileText },
           ],
         },
