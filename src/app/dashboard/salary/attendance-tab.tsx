@@ -3385,7 +3385,7 @@ function LiveLogsTab() {
     setLogs([]);
     setLoading(true);
     const q = query(collection(db, 'attendance_logs'), where('branchId', '==', currentBranchId),
-      orderBy('punchTime', 'desc'), limit(100));
+      orderBy('punchTime', 'desc'), limit(500));
     return onSnapshot(q, snapshot => {
       setLogs(snapshot.docs.map(d => ({ ...d.data(), id: d.id } as AttendanceLog)));
       setLoading(false);
@@ -3412,27 +3412,129 @@ function LiveLogsTab() {
   };
 
   const [reverseOrder, setReverseOrder] = React.useState(false);
-  const displayedLogs = React.useMemo(() => reverseOrder ? [...logs].reverse() : logs, [logs, reverseOrder]);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [filterDate, setFilterDate] = React.useState('');
+  const [filterDevice, setFilterDevice] = React.useState('ALL');
+  const [filterDirection, setFilterDirection] = React.useState<'ALL' | 'IN' | 'OUT'>('ALL');
+  const [filterMapping, setFilterMapping] = React.useState<'ALL' | 'matched' | 'unmapped'>('ALL');
+
+  const uniqueDevices = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const log of logs) {
+      const id = log.deviceId || log.deviceName || '';
+      if (id && !map.has(id)) {
+        map.set(id, log.deviceName || log.deviceId || id);
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [logs]);
+
+  const displayedLogs = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = logs.filter(log => {
+      const empInfo = employees?.find(
+        e => (log.employeeId && e.id === log.employeeId) || (e.biometricId && e.biometricId === log.biometricId)
+      );
+      const punchDateStr = log.logDate || String(log.punchTime || '').substring(0, 10);
+      if (filterDate && punchDateStr !== filterDate) return false;
+      const devId = log.deviceId || log.deviceName || '';
+      if (filterDevice !== 'ALL' && devId !== filterDevice && log.deviceName !== filterDevice) return false;
+      const isOut = String(log.punchType || '').toUpperCase().includes('OUT');
+      if (filterDirection === 'IN' && isOut) return false;
+      if (filterDirection === 'OUT' && !isOut) return false;
+      if (filterMapping === 'matched' && !empInfo) return false;
+      if (filterMapping === 'unmapped' && empInfo) return false;
+      if (q) {
+        const hay = `${empInfo?.name || log.employeeName || ''} ${log.biometricId || ''} ${log.deviceName || ''} ${log.deviceId || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    return reverseOrder ? [...filtered].reverse() : filtered;
+  }, [logs, employees, reverseOrder, searchQuery, filterDate, filterDevice, filterDirection, filterMapping]);
 
   return (
     <Card className="border shadow-sm mt-6">
-      <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
-        <div>
-          <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs Feed</CardTitle>
-          <CardDescription>Recent raw punches received from hardware devices.</CardDescription>
+      <CardHeader className="pb-4 border-b space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs Feed</CardTitle>
+              <Badge variant="secondary" className="text-xs font-bold">{displayedLogs.length} / {logs.length}</Badge>
+            </div>
+            <CardDescription>Real raw punches received from LAN, ADMS &amp; API hardware devices.</CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant={reverseOrder ? "default" : "outline"}
+              size="sm"
+              className={cn("h-8 text-xs font-bold gap-1", reverseOrder && "bg-purple-700 hover:bg-purple-800 text-white")}
+              onClick={() => setReverseOrder(!reverseOrder)}
+              title="Toggle reverse log order (oldest first / newest first)"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5" />
+              {reverseOrder ? "Oldest First" : "Newest First"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant={reverseOrder ? "default" : "outline"}
-            size="sm"
-            className={cn("h-8 text-xs font-bold gap-1", reverseOrder && "bg-purple-700 hover:bg-purple-800 text-white")}
-            onClick={() => setReverseOrder(!reverseOrder)}
-            title="Toggle reverse log order (oldest first / newest first)"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" />
-            {reverseOrder ? "Reverse: Oldest First" : "Default: Newest First"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+          <div className="relative sm:col-span-2">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Staff Name, Biometric ID, or Device..."
+              className="h-8 pl-8 pr-7 text-xs bg-white"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <Input
+            type="date"
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+            className="h-8 text-xs bg-white"
+          />
+          <Select value={filterDevice} onValueChange={setFilterDevice}>
+            <SelectTrigger className="h-8 text-xs bg-white">
+              <SelectValue placeholder="All Devices" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Devices ({uniqueDevices.length})</SelectItem>
+              {uniqueDevices.map(d => (
+                <SelectItem key={d.id} value={d.id} className="text-xs">{d.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterDirection} onValueChange={(v: any) => setFilterDirection(v)}>
+            <SelectTrigger className="h-8 text-xs bg-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">In &amp; Out</SelectItem>
+              <SelectItem value="IN">IN Only</SelectItem>
+              <SelectItem value="OUT">OUT Only</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterMapping} onValueChange={(v: any) => setFilterMapping(v)}>
+            <SelectTrigger className="h-8 text-xs bg-white">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Staff</SelectItem>
+              <SelectItem value="matched">Matched Staff</SelectItem>
+              <SelectItem value="unmapped">Unmapped IDs</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -3453,8 +3555,9 @@ function LiveLogsTab() {
               ) : displayedLogs.length === 0 ? (
                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-sm font-medium">No recent logs found.</TableCell></TableRow>
               ) : displayedLogs.map(log => {
-                const isUnmapped = !log.employeeId;
-                const empInfo = isUnmapped ? null : employees?.find(e => e.id === log.employeeId || e.biometricId === log.biometricId);
+                const empInfo = employees?.find(
+                  e => (log.employeeId && e.id === log.employeeId) || (e.biometricId && e.biometricId === log.biometricId)
+                );
                 
                 return (
                   <TableRow key={log.id}>

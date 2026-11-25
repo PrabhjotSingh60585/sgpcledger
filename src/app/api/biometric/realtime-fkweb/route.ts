@@ -10,7 +10,7 @@ import { ingestBiometricPunches } from '@/lib/attendance-ingest';
 const ingestAttendance = ingestBiometricPunches;
 const PUSH_SOURCE_ID = 'REALTIME_FKWEB_PUSH';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { authenticateBiometricRequest } from '@/lib/biometric-auth';
+import { authenticateBiometricRequest, getClientIp } from '@/lib/biometric-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,19 +28,44 @@ export const dynamic = 'force-dynamic';
  * 3. Direct internal delegation to centralized Attendance Ingestion Engine
  *    (No local HTTP loopback, zero dependency on localhost port 34567)
  */
-async function resolveBranchForDevice(devId: string): Promise<string> {
-  if (!devId || devId.includes('/')) return '';
+async function resolveAuthorizedDevice(devId: string): Promise<{ branchId: string; docId: string }> {
+  if (!devId || devId.includes('/')) return { branchId: '', docId: '' };
   const db = getAdminDb();
-  if (!db) return '';
+  if (!db) return { branchId: '', docId: '' };
   const direct = await db.collection('biometric_devices').doc(devId).get();
-  const matches = await Promise.all(['deviceId','serialNumber'].map(field =>
+  const matches = await Promise.all(['deviceId', 'serialNumber'].map(field =>
     db.collection('biometric_devices').where(field, '==', devId).limit(2).get()));
   const candidates = new Map<string, any>();
   if (direct.exists) candidates.set(direct.id, direct.data());
   for (const match of matches) for (const d of match.docs) candidates.set(d.id, d.data());
-  if (candidates.size !== 1) return '';
-  const device = Array.from(candidates.values())[0];
-  return device?.branchId && device.status !== 'disabled' && device.status !== 'inactive' ? device.branchId : '';
+  if (candidates.size !== 1) return { branchId: '', docId: '' };
+  const [[docId, device]] = Array.from(candidates.entries());
+  const isActive = Boolean(device?.branchId && device.status !== 'disabled' && device.status !== 'inactive');
+  return { branchId: isActive ? device.branchId : '', docId: isActive ? docId : '' };
+}
+
+async function touchDeviceHeartbeat(docId: string, clientIp: string, punchIncrement = 0) {
+  if (!docId) return;
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const now = new Date().toISOString();
+    const updateData: Record<string, any> = {
+      status: 'online',
+      lastSeenAt: now,
+      updatedAt: now,
+    };
+    if (clientIp && clientIp !== 'unknown') {
+      updateData.ipAddress = clientIp;
+    }
+    if (punchIncrement > 0) {
+      updateData.lastPunchAt = now;
+      const snap = await db.collection('biometric_devices').doc(docId).get();
+      const prevTotal = Number(snap.data()?.totalPunchesReceived || 0);
+      updateData.totalPunchesReceived = prevTotal + punchIncrement;
+    }
+    await db.collection('biometric_devices').doc(docId).update(updateData);
+  } catch (_) {}
 }
 
 export async function POST(req: Request) {
@@ -71,14 +96,20 @@ export async function POST(req: Request) {
     status, headers: { response_code: 'ERROR', trans_id: transId, cmd_code: 'ERROR', 'x-error-code': reason, 'Cache-Control': 'no-store' }
   });
   let branchId: string;
+  let deviceDocId: string;
+  let clientIp = getClientIp(req);
   try {
     const auth = await authenticateBiometricRequest(req);
-    branchId = await resolveBranchForDevice(devId);
+    const resolved = await resolveAuthorizedDevice(devId);
+    branchId = resolved.branchId;
+    deviceDocId = resolved.docId;
+    clientIp = auth.clientIp || clientIp;
     if (!auth.authenticated || !auth.branchId || auth.branchId !== branchId) return fail(403, 'device_not_authorized');
   } catch { return fail(503, 'registry_unavailable'); }
 
   // 2. Handle Machine Heartbeat / Command Polling: receive_cmd
   if (requestCode === 'receive_cmd') {
+    await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
     return buildFkResponse({
       responseCode: 'OK',
       transId,
@@ -88,6 +119,7 @@ export async function POST(req: Request) {
 
   // 3. Handle Machine Command Result Reporting: send_cmd_result
   if (requestCode === 'send_cmd_result') {
+    await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
     return buildFkResponse({
       responseCode: 'OK',
       transId,
@@ -97,6 +129,7 @@ export async function POST(req: Request) {
 
   // 4. Handle Enrollment Data: realtime_enroll_data
   if (requestCode === 'realtime_enroll_data') {
+    await touchDeviceHeartbeat(deviceDocId, clientIp, 0);
     return buildFkResponse({
       responseCode: 'OK',
       transId,
@@ -166,6 +199,7 @@ export async function POST(req: Request) {
           sourceConnectionType: 'cloud_fk',
         });
         if (!result.success || result.invalid || result.saved + result.duplicates !== 1) return fail(503, 'not_persisted');
+        await touchDeviceHeartbeat(deviceDocId, clientIp, result.saved);
       } catch (err: any) {
         console.warn('[Realtime FK Server] Direct ingestion notice:', err.message);
         return fail(503, 'not_persisted');
@@ -196,6 +230,7 @@ export async function POST(req: Request) {
       });
 
       if (!result.success || result.invalid || result.saved + result.duplicates !== records.length) return fail(503, 'not_persisted');
+      await touchDeviceHeartbeat(deviceDocId, clientIp, result.saved);
       return NextResponse.json({
         success: true,
         message: `Processed ${records.length} punches via Realtime FK Gateway`,

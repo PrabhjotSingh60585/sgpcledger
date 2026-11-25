@@ -50,22 +50,30 @@ export async function GET(req: Request) {
         snapshot.forEach((doc: any) => {
           const d = doc.data();
           const normalized = String(d.punchTime || '').replace('T', ' ');
-          const logDate = normalizePunchDate(normalized.substring(0, 10));
-          const logTime = normalizePunchTime(normalized.substring(11, 19));
+          const logDate = normalizePunchDate(d.logDate || normalized.substring(0, 10));
+          const logTime = normalizePunchTime(d.logTime || normalized.substring(11, 19));
 
           // Skip malformed rows (e.g. legacy "2026-08-" punches) instead of
           // creating bogus aggregation days.
           if (!logDate) return;
 
-          const punch: RawBiometricPunch = {
+          const punch: RawBiometricPunch & {
+            deviceId?: string;
+            deviceName?: string;
+            source?: string;
+          } = {
             id: doc.id,
             biometricId: String(d.biometricId || d.employeeId || ''),
+            employeeId: d.employeeId ? String(d.employeeId) : undefined,
+            staffName: d.employeeName || d.staffName || undefined,
             direction: isOutPunch(d.punchType) ? 'Out' : 'In',
             logDate,
             logTime: logTime || '09:00:00',
             deviceNo: d.deviceId || 'CLOUD_API',
-            receivedAt: d.createdAt || new Date().toISOString(),
-            source: 'API_PUSH',
+            deviceId: d.deviceId || 'CLOUD_API',
+            deviceName: d.deviceName || d.deviceId || 'Biometric Terminal',
+            receivedAt: d.createdAt || d.punchTime || new Date().toISOString(),
+            source: (d.source || 'API_PUSH') as any,
           };
 
           if (punch.biometricId && punch.logDate) {
@@ -83,7 +91,8 @@ export async function GET(req: Request) {
       const { getLocalPunches } = require('@/lib/local-biometric-db');
       const localPunches: RawBiometricPunch[] = await getLocalPunches();
       for (const lp of localPunches) {
-        if ((lp as RawBiometricPunch & { branchId?: string }).branchId === branchId && !punchIdSet.has(lp.id)) {
+        const lpBranch = (lp as RawBiometricPunch & { branchId?: string }).branchId;
+        if ((!lpBranch || lpBranch === branchId) && !punchIdSet.has(lp.id)) {
           combinedPunches.push(lp);
           punchIdSet.add(lp.id);
         }
@@ -91,6 +100,13 @@ export async function GET(req: Request) {
     } catch (_) {
       // In cloud / read-only filesystem, local fetch is skipped safely
     }
+
+    // Sort newest punches first so real feeds always surface latest swipes at top
+    combinedPunches.sort((a, b) => {
+      const ta = `${a.logDate || ''} ${a.logTime || ''}`;
+      const tb = `${b.logDate || ''} ${b.logTime || ''}`;
+      return tb.localeCompare(ta);
+    });
 
     if (raw) {
       return NextResponse.json({
