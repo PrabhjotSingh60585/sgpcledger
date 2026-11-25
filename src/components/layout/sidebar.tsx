@@ -839,7 +839,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰਬੰਧਨ' : 'Academic Management',
           icon: GraduationCap,
           color: 'bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-700',
-          roles: ['admin', 'branch'],
+          roles: ['branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
@@ -864,7 +864,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ' : 'Examination Centre',
           icon: ClipboardCheck,
           color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['admin', 'branch', 'staff'],
+          roles: ['branch', 'staff'],
           featureId: 'examinations',
           subItems: [
             { href: '/dashboard/examinations?tab=overview', label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Examination Dashboard', icon: LayoutDashboard },
@@ -883,7 +883,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub',
           icon: Target,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-800',
-          roles: ['admin', 'branch'],
+          roles: ['branch'],
           featureId: 'academic_planner',
           subItems: [
             { href: '/dashboard/academic-planner?tab=syllabus', label: isPunjabi ? 'ਸਿਲੇਬਸ ਵੰਡ' : 'Syllabus Distribution', icon: BookOpen },
@@ -902,7 +902,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਅਵਾਰਡ' : 'Student Ranking & Awards',
           icon: Award,
           color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700',
-          roles: ['admin', 'branch'],
+          roles: ['branch'],
           featureId: 'student_ranking',
           subItems: [
             { href: '/dashboard/student-ranking?tab=rankings', label: isPunjabi ? 'ਜਮਾਤ-ਵਾਰ ਰੈਂਕਿੰਗ' : 'Class Rankings', icon: Award },
@@ -1091,6 +1091,15 @@ export function AppSidebar() {
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
     if (isBranchScoped && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
+    // Academic exclusion for Admin / Auditor ("no need of academic in admin")
+    const isAcademicFeature = ['timetable', 'examinations', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
+      href.startsWith('/dashboard/academics') ||
+      href.startsWith('/dashboard/examinations') ||
+      href.startsWith('/dashboard/academic-planner') ||
+      href.startsWith('/dashboard/student-ranking');
+    if (isAcademicFeature && (isAdmin || roleType === 'admin' || (portalId as any) === 'auditor' || isCentralAdminRole)) {
+      return null;
+    }
     // Regular Admin & Auditor must ALWAYS retain access to audit, approval, and governance slides:
     const isApprovalOrAuditSlide = [
       '/dashboard/bills-approval',

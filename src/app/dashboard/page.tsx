@@ -319,12 +319,12 @@ export default function DashboardPage() {
                 {isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)'}
               </TabsTrigger>
             )}
-            {isBranch && canSeeSlide('budget') && (
+            {(isBranch || isCentralOversight) && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <Wallet className="h-4 w-4" /> Budget Allocation
                 </TabsTrigger>
             )}
-            {isBranch && canSeeSlide('fee') && (
+            {(isBranch || isCentralOversight) && canSeeSlide('fee') && (
                 <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <GraduationCap className="h-4 w-4" /> Fee Management
                 </TabsTrigger>
@@ -485,13 +485,13 @@ export default function DashboardPage() {
         </TabsContent>
       )}
 
-      {isBranch && canSeeSlide('budget') && (
+      {(isBranch || isCentralOversight) && canSeeSlide('budget') && (
           <TabsContent value="budgets" className="mt-0">
               <BudgetsHub />
           </TabsContent>
       )}
 
-      {isBranch && canSeeSlide('fee') && (
+      {(isBranch || isCentralOversight) && canSeeSlide('fee') && (
           <TabsContent value="fees" className="mt-0">
               <FeesHub />
           </TabsContent>

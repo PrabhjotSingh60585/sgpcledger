@@ -134,7 +134,16 @@ export function AdminMultiBranchApprovalsHub() {
 
     // Helper set of already linked reference IDs to prevent duplicate listing
     const registeredRefIds = new Set<string>();
+    const seenRequestKeys = new Set<string>();
+    const uniqueFormalList: ApprovalRequest[] = [];
+
     formalList.forEach(r => {
+      const dedupKey = `${r.module || ''}::${r.referenceId || r.id}::${Number(r.amount) || ''}::${r.branchId || ''}`;
+      if (!seenRequestKeys.has(dedupKey) && !seenRequestKeys.has(r.id)) {
+        seenRequestKeys.add(dedupKey);
+        seenRequestKeys.add(r.id);
+        uniqueFormalList.push(r);
+      }
       if (r.referenceId) registeredRefIds.add(r.referenceId);
       if ((r as any).sourceId) registeredRefIds.add((r as any).sourceId);
     });
@@ -143,6 +152,7 @@ export function AdminMultiBranchApprovalsHub() {
     (salaries || []).forEach(s => {
       const salStatus = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
       if ((salStatus === 'submitted' || salStatus === 'review' || salStatus === 'under_review') && !registeredRefIds.has(s.id)) {
+        registeredRefIds.add(s.id);
         const emp = (employees || []).find((e: any) => e.id === s.employeeId);
         const empName = emp?.name || (s as any).employeeName || (s as any).staffName || 'Staff Member';
         const empBranch = s.branchId || emp?.branchId || (s as any).createdBy || 'babaajapalsingh@gmail.com';
@@ -169,14 +179,17 @@ export function AdminMultiBranchApprovalsHub() {
 
     // 2. Synthesize submitted advances
     (advances || []).forEach(a => {
-      if (a.status === 'IN_SUMMARY' && !registeredRefIds.has(a.id)) {
+      const aStatus = String(a.status || '').toLowerCase().trim();
+      if ((aStatus === 'in_summary' || aStatus === 'pending' || aStatus === 'submitted') && !registeredRefIds.has(a.id)) {
+        registeredRefIds.add(a.id);
+        const advBranch = a.branchId || (a as any).userId || (a as any).createdBy || 'babaajapalsingh@gmail.com';
         synthesized.push({
           id: `syn-adv-${a.id}`,
           referenceId: a.id,
           module: 'Advance',
-          branchId: a.branchId || (a as any).userId || (a as any).createdBy || 'babaajapalsingh@gmail.com',
+          branchId: advBranch,
           amount: Number(a.amount || 0),
-          requestedBy: (a as any).userId || (a as any).createdBy || 'Branch',
+          requestedBy: (a as any).userId || (a as any).createdBy || advBranch || 'Branch',
           requestedByName: (a as any).partyName || (a as any).requestedByName || 'Branch Custodian',
           status: 'Pending',
           approvalStage: 'admin',
@@ -193,15 +206,22 @@ export function AdminMultiBranchApprovalsHub() {
 
     // 3. Synthesize pending branch expenses/bills
     (expenses || []).forEach(e => {
-      const eStatus = String(e.status || '').toLowerCase();
-      if ((eStatus === 'pending' || eStatus === 'with auditor' || eStatus === 'submitted') && !registeredRefIds.has(e.id)) {
+      const eStatus = String(e.status || '').toLowerCase().trim();
+      const isAlreadyCovered = registeredRefIds.has(e.id) ||
+        (Array.isArray((e as any).billIds) && (e as any).billIds.some((bId: string) => registeredRefIds.has(bId)));
+      if (!isAlreadyCovered && (eStatus === 'pending' || eStatus === 'with auditor' || eStatus === 'submitted')) {
+        registeredRefIds.add(e.id);
+        if (Array.isArray((e as any).billIds)) {
+          (e as any).billIds.forEach((bId: string) => registeredRefIds.add(bId));
+        }
+        const expBranch = (e as any).branchId || (e as any).userId || (e as any).createdBy || 'babaajapalsingh@gmail.com';
         synthesized.push({
           id: `syn-exp-${e.id}`,
           referenceId: e.id,
           module: 'Expenditure',
-          branchId: (e as any).branchId || (e as any).userId || (e as any).createdBy || 'babaajapalsingh@gmail.com',
+          branchId: expBranch,
           amount: Number(e.amount || 0),
-          requestedBy: (e as any).userId || (e as any).createdBy || 'Branch',
+          requestedBy: (e as any).userId || (e as any).createdBy || expBranch || 'Branch',
           requestedByName: (e as any).partyName || (e as any).vendor || 'Branch Vendor/Staff',
           status: 'Pending',
           approvalStage: 'admin',
@@ -216,7 +236,7 @@ export function AdminMultiBranchApprovalsHub() {
       }
     });
 
-    return [...formalList, ...synthesized];
+    return [...uniqueFormalList, ...synthesized];
   }, [approvalRequests, salaries, advances, expenses]);
 
   // Canonical Status Categorization

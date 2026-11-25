@@ -27,8 +27,8 @@ const adminApprovalsPath = path.join(__dirname, '..', 'src', 'components', 'dash
 const adminApprovalsContent = fs.readFileSync(adminApprovalsPath, 'utf8');
 
 assert.ok(adminApprovalsContent.includes('isSynthesized'), 'admin-multi-branch-approvals.tsx must tag synthesized items');
-assert.ok(adminApprovalsContent.includes('s.status === \'submitted\''), 'admin-multi-branch-approvals.tsx must include submitted salaries');
-assert.ok(adminApprovalsContent.includes('a.status === \'IN_SUMMARY\''), 'admin-multi-branch-approvals.tsx must include IN_SUMMARY advances');
+assert.ok(adminApprovalsContent.includes("salStatus === 'submitted'") || adminApprovalsContent.includes("s.status === 'submitted'"), 'admin-multi-branch-approvals.tsx must include submitted salaries');
+assert.ok(adminApprovalsContent.includes("aStatus === 'in_summary'") || adminApprovalsContent.includes("a.status === 'IN_SUMMARY'"), 'admin-multi-branch-approvals.tsx must include IN_SUMMARY advances');
 assert.ok(adminApprovalsContent.includes('updateSalaryStatus'), 'admin-multi-branch-approvals.tsx must handle direct salary updates');
 assert.ok(adminApprovalsContent.includes('updateAdvance'), 'admin-multi-branch-approvals.tsx must handle direct advance updates');
 assert.ok(adminApprovalsContent.includes('updateExpenseStatus'), 'admin-multi-branch-approvals.tsx must handle direct expense updates');

@@ -196,25 +196,61 @@ export function BudgetWorkflowStepper({
 
             {/* Step 5: Multi-tier Approval Chain actions */}
             {isSubmitted && (
-              <Button
-                size="sm"
-                onClick={onPrincipalEndorse}
-                className="h-8 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Principal Endorsement</span>
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={onPrincipalEndorse}
+                  className="h-8 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Principal Endorsement</span>
+                </Button>
+                {onAuditorVerify && (
+                  <Button
+                    size="sm"
+                    onClick={onAuditorVerify}
+                    className="h-8 text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white gap-1.5 shadow-sm"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Auditor Verification</span>
+                  </Button>
+                )}
+                {onSecretarySanction && (
+                  <Button
+                    size="sm"
+                    onClick={onSecretarySanction}
+                    className="h-8 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-sm"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Secretary Sanction &amp; Register</span>
+                  </Button>
+                )}
+              </>
             )}
 
             {isUnderReview && (
-              <Button
-                size="sm"
-                onClick={onSecretarySanction}
-                className="h-8 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-sm"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Secretary Sanction &amp; Register</span>
-              </Button>
+              <>
+                {onAuditorVerify && (
+                  <Button
+                    size="sm"
+                    onClick={onAuditorVerify}
+                    className="h-8 text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white gap-1.5 shadow-sm"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Auditor Verification</span>
+                  </Button>
+                )}
+                {onSecretarySanction && (
+                  <Button
+                    size="sm"
+                    onClick={onSecretarySanction}
+                    className="h-8 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-sm"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Secretary Sanction &amp; Register</span>
+                  </Button>
+                )}
+              </>
             )}
 
             {/* Step 6: Create Revision for approved budget */}

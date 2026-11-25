@@ -499,6 +499,20 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     branchId,
   } = input;
 
+  const isBranchMatch = (recordBranchId?: string, recordCreatedBy?: string, recordUserId?: string): boolean => {
+    if (!branchId || branchId === 'ALL' || branchId === 'central') return true;
+    const isAjapalTarget = branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchId).includes('babaajapal');
+    const isAjapalRecord = [recordBranchId, recordCreatedBy, recordUserId].some(
+      id => id && (id === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(id).includes('babaajapal'))
+    );
+    if (isAjapalTarget && isAjapalRecord) return true;
+    if (recordBranchId && recordBranchId === branchId) return true;
+    if (recordCreatedBy && recordCreatedBy === branchId) return true;
+    if (recordUserId && recordUserId === branchId) return true;
+    if (!recordBranchId && !recordCreatedBy && !recordUserId) return true;
+    return false;
+  };
+
   // Build employee lookup map
   const employeeMap = new Map<string, Employee>();
   employees.forEach(emp => {
@@ -511,7 +525,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // Track reconciled POs and Advances to avoid double-counting
   const poIdsInExpenses = new Set<string>();
   expenses.forEach(e => {
-    if (branchId && e.branchId && e.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(e.branchId, (e as any).createdBy, (e as any).userId)) return;
     if (e.poId && !['Draft', 'Rejected'].includes(e.status) && Number(e.amount) > 0) {
       poIdsInExpenses.add(e.poId);
     }
@@ -536,7 +550,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // =========================================================================
   studentReceipts.forEach(receipt => {
     if (receipt.status === 'Cancelled') return;
-    if (branchId && receipt.branchId && receipt.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(receipt.branchId, (receipt as any).createdBy, (receipt as any).userId)) return;
 
     const receiptDate = receipt.transactionDate || receipt.receivedOn || new Date().toISOString().slice(0, 10);
     const amount = Number(receipt.amount) || 0;
@@ -585,7 +599,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // =========================================================================
   donations.forEach(donation => {
     if (donation.status === 'Bounced') return;
-    if (branchId && donation.branchId && donation.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(donation.branchId, (donation as any).createdBy, (donation as any).userId)) return;
 
     const dDate = donation.date || donation.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     const amount = Number(donation.amount) || 0;
@@ -630,7 +644,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
   // =========================================================================
   golakCounts.forEach(golak => {
     if (golak.status === 'Draft') return;
-    if (branchId && golak.branchId && golak.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(golak.branchId, (golak as any).createdBy, (golak as any).userId)) return;
 
     const gDate = golak.date || golak.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     const amount = Number(golak.totalAmount) || 0;
@@ -678,7 +692,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // An order alone is a commitment. Count an unvouchered purchase only
     // when the purchase workflow records payment.
     if (po.status !== 'Paid' && !(po.status === 'Closed' && po.paymentDetails?.paidAt)) return;
-    if (branchId && po.branchId && po.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(po.branchId, (po as any).createdBy, (po as any).userId)) return;
 
     // Check if this purchase is already converted into an Expense voucher.
     // If so, we avoid double counting: the expense voucher will account for it.
@@ -749,7 +763,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     const isApprovedOrPassed = ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(s => s.toLowerCase() === expStatus.toLowerCase()) ||
                                ['Passed Bill', 'Approved', 'Paid'].some(s => s.toLowerCase() === billStatus.toLowerCase());
     if (!isApprovedOrPassed) return;
-    if (branchId && exp.branchId && exp.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(exp.branchId, (exp as any).createdBy, (exp as any).userId)) return;
 
     const expDate = exp.date || new Date().toISOString().slice(0, 10);
     const amount = Number(exp.amount) || 0;
@@ -809,7 +823,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
 
     // Submitted, review, pending, or draft records have zero financial/accounts authority
     if (!['approved', 'disbursed'].includes(salStatus)) return;
-    if (branchId && sal.branchId && sal.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(sal.branchId, (sal as any).createdBy, (sal as any).userId)) return;
 
     const year = sal.year || 2026;
     const month = sal.month || 4;
@@ -886,7 +900,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     if (['Draft', 'Pending', 'Submitted', 'IN_SUMMARY', 'Rejected', 'Cancelled', 'Deleted'].some(s => s.toLowerCase() === advStatus.toLowerCase())) return;
     // Only approved, disbursed, or settled advances represent actual disbursements
     if (!['Approved', 'Disbursed', 'Settled'].some(s => s.toLowerCase() === advStatus.toLowerCase())) return;
-    if (branchId && adv.branchId && adv.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(adv.branchId, (adv as any).createdBy, (adv as any).userId)) return;
 
     const advDate = adv.date || new Date().toISOString().slice(0, 10);
     const totalAdvAmount = Number(adv.amount) || 0;
@@ -1011,7 +1025,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     // Keep bank-statement evidence and unposted/manual drafts out of official
     // income and expenditure totals. The helper is unit-tested independently.
     if (!isDayBookEntryIncludedInFinancialReports(entry)) return;
-    if (branchId && entry.branchId && entry.branchId !== branchId) return;
+    if (branchId && !isBranchMatch(entry.branchId, (entry as any).createdBy, (entry as any).userId)) return;
     const isTallyImport = entry.accountingSource === 'TALLY' || String(entry.id || '').startsWith('tdb-') || String((entry as any).sourceType || '').toLowerCase() === 'tally';
     const date = entry.date;
     const amount = Number(entry.amount) || 0;

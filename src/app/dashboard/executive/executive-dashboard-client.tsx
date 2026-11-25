@@ -245,6 +245,15 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
       }
     });
 
+    const hasAjapal = list.some(b => b.id === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(b.id).includes('babaajapal'));
+    if (!hasAjapal) {
+      list.push({
+        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        name: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        city: 'Patiala / Nabha',
+      });
+    }
+
     return list;
   }, [branches, safeNonAdminUsers]);
 
@@ -498,8 +507,11 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
         (req.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''));
       if (!executiveEligible || (req.status === 'Pending' && !hasAdminApproval)) return false;
       // Branch filter
-      if (selectedBranchId !== 'ALL' && req.branchId && req.branchId !== selectedBranchId) {
-        return false;
+      if (selectedBranchId !== 'ALL' && req.branchId) {
+        const isAjapalSelected = selectedBranchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(selectedBranchId).includes('babaajapal');
+        const isAjapalReq = req.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(req.branchId).includes('babaajapal');
+        if (isAjapalSelected && !isAjapalReq) return false;
+        if (!isAjapalSelected && req.branchId !== selectedBranchId) return false;
       }
       // Status filter
       if (approvalStatusFilter !== 'all' && req.status !== approvalStatusFilter) {
@@ -627,8 +639,11 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   // Helper for Institution Name
   const getBranchName = (branchId?: string) => {
     if (!branchId) return 'Main Office';
-    const found = branches.find(b => b.id === branchId);
-    return found ? found.name : branchId;
+    if (branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchId).includes('babaajapal')) {
+      return 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    }
+    const found = branches.find(b => b.id === branchId || b.branchId === branchId || b.branchCode === branchId || (b as any).email === branchId || (b as any).contactEmail === branchId);
+    return found ? (found.name || (found as any).branchName || branchId) : branchId;
   };
 
   return (

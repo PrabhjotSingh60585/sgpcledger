@@ -84,12 +84,62 @@ export function AuditorControlCentrePage() {
 
   // Institutional Data Health & Workflow Reconciliation Engine
   const branchHealthMetrics = React.useMemo(() => {
-    return (branches || []).map((b: any) => {
+    const rawBranches = [...(branches || [])];
+    const hasAjapal = rawBranches.some((b: any) =>
+      b.id === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+      String(b.email || b.contactEmail || '').toLowerCase().includes('babaajapal') ||
+      String(b.name || b.branchName || '').toLowerCase().includes('ajapal')
+    );
+    if (!hasAjapal) {
+      rawBranches.push({
+        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        branchCode: 'baba-ajapal-singh-01',
+        name: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        schoolName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        email: 'babaajapalsingh@gmail.com',
+      } as any);
+    }
+
+    return rawBranches.map((b: any) => {
       const bId = b.id || b.branchId || b.branchCode;
       const bName = b.branchName || b.name || b.schoolName || bId;
-      const bSalaries = salaries.filter((s: any) => s.branchId === bId || s.branchCode === bId);
-      const bAdvances = advances.filter((a: any) => a.branchId === bId || a.branchCode === bId);
-      const bRequests = approvalRequests.filter((r: any) => r.branchId === bId);
+      const branchAliases = new Set([
+        bId,
+        b.id,
+        b.branchId,
+        b.branchCode,
+        b.contactEmail,
+        b.email,
+        b.uid,
+      ].filter(Boolean));
+      if (
+        String(b.email || '').includes('babaajapal') ||
+        String(b.contactEmail || '').includes('babaajapal') ||
+        String(bName).toLowerCase().includes('ajapal') ||
+        bId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2'
+      ) {
+        branchAliases.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+        branchAliases.add('babaajapalsingh@gmail.com');
+        branchAliases.add('babaajapalsingh@gamil.com');
+        branchAliases.add('babaajapalsingh-branch-uid');
+        branchAliases.add('baba-ajapal-singh-01');
+      }
+
+      const matchesBranch = (rec: any) => {
+        if (!rec) return false;
+        return (
+          branchAliases.has(rec.branchId) ||
+          branchAliases.has(rec.branchCode) ||
+          branchAliases.has(rec.userId) ||
+          branchAliases.has(rec.createdBy)
+        );
+      };
+
+      const bSalaries = salaries.filter(matchesBranch);
+      const bAdvances = advances.filter(matchesBranch);
+      const bRequests = approvalRequests.filter(matchesBranch);
 
       const totalSourceRecords = bSalaries.length + bAdvances.length;
       let missingWorkflows = 0;
@@ -197,7 +247,9 @@ export function AuditorControlCentrePage() {
     }> = [];
 
     const getBranchName = (bId: string) => {
-      const found: any = branches.find((b: any) => b.id === bId || b.branchId === bId);
+      const isAjapal = bId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(bId).includes('babaajapal');
+      if (isAjapal) return 'Baba Ajapal Singh Khalsa Public School, Nabha';
+      const found: any = branches.find((b: any) => b.id === bId || b.branchId === bId || b.branchCode === bId || b.contactEmail === bId || b.email === bId);
       return found?.name || found?.schoolName || found?.branchName || bId || 'Central Institution';
     };
 
@@ -241,11 +293,12 @@ export function AuditorControlCentrePage() {
     // C. Overdue or Negative/Irregular Advances
     (advances || []).forEach((adv: any) => {
       const amt = Number(adv.amount || adv.advanceAmount) || 0;
+      const advBranch = adv.branchId || adv.userId || adv.createdBy || 'central';
       if (amt <= 0) {
         list.push({
           id: `ADV-ZERO-${adv.id}`,
-          branchId: adv.branchId || 'central',
-          branchName: getBranchName(adv.branchId),
+          branchId: advBranch,
+          branchName: getBranchName(advBranch),
           category: 'Unreconciled Advance',
           severity: 'Medium',
           title: `Zero/Negative Advance Amount Recorded`,
@@ -260,11 +313,12 @@ export function AuditorControlCentrePage() {
     // D. Unapproved High-Value Expenses / Approval Ceiling Breaches (> Rs. 5,000 without Stage-3 Clearance)
     (expenses || []).forEach((exp: any) => {
       const amt = Number(exp.amount) || 0;
+      const expBranch = exp.branchId || exp.userId || exp.createdBy || 'central';
       if (amt >= 5000 && (!exp.status || exp.status === 'Draft' || exp.status === 'Pending')) {
         list.push({
           id: `EXP-CEIL-${exp.id}`,
-          branchId: exp.branchId || 'central',
-          branchName: getBranchName(exp.branchId),
+          branchId: expBranch,
+          branchName: getBranchName(expBranch),
           category: 'Approval Ceiling Breach',
           severity: 'High',
           title: `Expense >= Rs. 5,000 Pending Multi-Tier Sanction`,
@@ -282,7 +336,9 @@ export function AuditorControlCentrePage() {
   // Filtered inaccuracies
   const filteredInaccuracies = React.useMemo(() => {
     return detectedInaccuracies.filter((item) => {
-      const matchesBranch = selectedBranchFilter === 'ALL' || item.branchId === selectedBranchFilter;
+      const isAjapalFilter = selectedBranchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(selectedBranchFilter).includes('babaajapal');
+      const isAjapalItem = item.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(item.branchId).includes('babaajapal');
+      const matchesBranch = selectedBranchFilter === 'ALL' || (isAjapalFilter && isAjapalItem) || item.branchId === selectedBranchFilter;
       const q = inaccuracySearch.toLowerCase();
       const matchesQuery =
         !q ||
