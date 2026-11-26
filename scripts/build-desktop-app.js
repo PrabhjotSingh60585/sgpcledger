@@ -21,7 +21,7 @@ function copyFolderSync(from, to) {
     if (lower === 'sgpc-ledger-ota-update.zip' || (lower.endsWith('.exe') && (from.includes('public') || from.includes('assets')))) {
       return;
     }
-    if (from.includes('standalone') && (lower === 'dist' || lower === 'assets' || lower === 'docs')) {
+    if (path.resolve(from) === path.resolve(standaloneDir) && (lower === 'dist' || lower === 'assets' || lower === 'docs')) {
       return;
     }
     const src = path.join(from, element);

@@ -1,7 +1,7 @@
 {
   "version": "2.3.1",
   "releaseName": "SGPC Ledger ERP - Direct Updater EXE Release",
-  "releaseDate": "2026-11-26T14:50:56.959Z",
+  "releaseDate": "2026-11-26T15:21:51.643Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
@@ -18,9 +18,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "dGaoiwWBtC8zHNQLh0J9To1gkaAA/FFjgeShA6OlxVTNonR1F+oFM0hhcMSkhzIi0oc5qFmI2GQ1Oq7IcBYGUA==",
-  "updaterSha512": "dGaoiwWBtC8zHNQLh0J9To1gkaAA/FFjgeShA6OlxVTNonR1F+oFM0hhcMSkhzIi0oc5qFmI2GQ1Oq7IcBYGUA==",
-  "zipSha512": "SloiQ4Uo/EJUGefZV78coROSKnSO53wKyj2FJH0HP9SLf9BjpJ6Em2o2isX6tboeVgQoojJrfXE1dmSDUx0W5g==",
+  "sha512": "x0W2p53o0RfMH5tTTDCVqaR98Rb4NXy2+8S2DVxVO9FRWOpbmwLnhxKPQiilbNHIlG4s0agRu+1DRthOGMQCmQ==",
+  "updaterSha512": "x0W2p53o0RfMH5tTTDCVqaR98Rb4NXy2+8S2DVxVO9FRWOpbmwLnhxKPQiilbNHIlG4s0agRu+1DRthOGMQCmQ==",
+  "zipSha512": "SzfZTFrl0NqBIKsxKGY8u+euV6a7+teupYI6chf0vJ4W3gzweuVmfJ4seMN56wanU605jrcc98K/oxbOOC4Ukg==",
   "sizeBytes": 84073696,
   "updaterSizeBytes": 84073696
 }

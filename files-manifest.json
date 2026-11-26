@@ -10091,7 +10091,7 @@
   },
   {
     "path": ".next/standalone/public/files-manifest.json",
-    "sha256": "23b779d93c3cecdab809a38efa97989830e18a2d0734d209db5c35168a01185b",
+    "sha256": "6dd9089ebe3a5ab095fe238ff83e4b166c72539e7e762979136743de0b65c3d1",
     "sizeBytes": 519378
   },
   {
@@ -10306,7 +10306,7 @@
   },
   {
     "path": ".next/standalone/public/version.json",
-    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
+    "sha256": "8fcf8d97c1b352b06db6261199c25ade1ff9c9af22e1c5fe8f423ce93b7c950c",
     "sizeBytes": 1282
   },
   {
@@ -12891,7 +12891,7 @@
   },
   {
     "path": "public/files-manifest.json",
-    "sha256": "23b779d93c3cecdab809a38efa97989830e18a2d0734d209db5c35168a01185b",
+    "sha256": "6dd9089ebe3a5ab095fe238ff83e4b166c72539e7e762979136743de0b65c3d1",
     "sizeBytes": 519378
   },
   {
@@ -13106,7 +13106,7 @@
   },
   {
     "path": "public/version.json",
-    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
+    "sha256": "8fcf8d97c1b352b06db6261199c25ade1ff9c9af22e1c5fe8f423ce93b7c950c",
     "sizeBytes": 1282
   },
   {
@@ -13151,7 +13151,7 @@
   },
   {
     "path": "version.json",
-    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
+    "sha256": "8fcf8d97c1b352b06db6261199c25ade1ff9c9af22e1c5fe8f423ce93b7c950c",
     "sizeBytes": 1282
   }
 ]
