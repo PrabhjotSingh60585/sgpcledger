@@ -607,26 +607,47 @@ function setupAutoPermissions() {
     session.defaultSession.setPermissionCheckHandler(() => true);
 
     session.defaultSession.on('will-download', (event, item) => {
+      const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const sendProgress = (state) => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        const totalBytes = item.getTotalBytes ? item.getTotalBytes() : 0;
+        const receivedBytes = item.getReceivedBytes ? item.getReceivedBytes() : 0;
+        const percent = totalBytes > 0 ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100)) : 0;
+        mainWindow.webContents.send('download-progress', {
+          id: downloadId,
+          filename: item.getFilename(),
+          url: item.getURL ? item.getURL() : '',
+          savePath: item.getSavePath ? item.getSavePath() : '',
+          mimeType: item.getMimeType ? item.getMimeType() : '',
+          receivedBytes,
+          totalBytes,
+          percent,
+          state,
+        });
+      };
+
+      item.on('updated', (e, state) => {
+        sendProgress(state === 'interrupted' ? 'interrupted' : 'progressing');
+      });
+
       item.once('done', (event, state) => {
+        sendProgress(state);
         if (state === 'completed' && mainWindow && !mainWindow.isDestroyed()) {
           const savePath = item.getSavePath ? item.getSavePath() : '';
           const fileInfo = {
+            id: downloadId,
             filename: item.getFilename(),
+            url: item.getURL ? item.getURL() : '',
             savePath: savePath,
             mimeType: item.getMimeType(),
             size: item.getTotalBytes(),
           };
           mainWindow.webContents.send('download-completed', fileInfo);
-          // Directly open downloaded file in the app Letter Popup with Print options
+          // Open in the In-App Downloader & Previewer for downloaded files
           mainWindow.webContents.executeJavaScript(`
             if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('sgpc:open-letter-popup', {
-                detail: {
-                  title: ${JSON.stringify(item.getFilename())},
-                  url: ${JSON.stringify(savePath ? 'file:///' + savePath.replace(/\\/g, '/') : '')},
-                  filename: ${JSON.stringify(item.getFilename())},
-                  mimeType: ${JSON.stringify(item.getMimeType())}
-                }
+              window.dispatchEvent(new CustomEvent('sgpc:open-downloader-preview', {
+                detail: ${JSON.stringify(fileInfo)}
               }));
             }
           `).catch(() => { });
@@ -985,21 +1006,19 @@ const OTA_CLOUD = {
   ],
   // Base raw URL for individual file downloads from the GitHub repository
   githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
-  // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
+  // Direct SGPC Ledger Update.exe installer channel (~80 MB self-contained updater)
   fallbackPatchUrls: [
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/sgpc-ledger-ota-update.zip',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/master/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
-    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-    'https://www.sgpcledger.org/api/ota/download',
-    'https://sgpcledger.org/api/ota/download',
-    'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
-    'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
-    'http://127.0.0.1:34567/api/ota/download',
-    'http://localhost:3000/api/ota/download',
+    'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
+    'https://sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
+    'https://www.sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'https://sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/SGPC%20Ledger%20Update.exe',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/public/assets/SGPC%20Ledger%20Update.exe',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/SGPC%20Ledger%20Update.exe',
+    'http://127.0.0.1:34568/assets/SGPC%20Ledger%20Update.exe',
+    'http://localhost:34568/assets/SGPC%20Ledger%20Update.exe',
+    'http://127.0.0.1:34567/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'http://localhost:3000/api/ota/download?file=SGPC%20Ledger%20Update.exe',
   ],
 };
 
@@ -1167,9 +1186,9 @@ async function fetchCloudManifest() {
  */
 function resolveCloudPatchUrl(manifest) {
   const explicit =
-    (manifest && (manifest.patchUrl || manifest.downloadUrl || manifest.patch)) || null;
+    (manifest && (manifest.updaterUrl || manifest.patchUrl || manifest.downloadUrl || manifest.patch)) || null;
   if (explicit && /^https?:\/\//i.test(String(explicit))) return String(explicit);
-  if (lastReachableOtaBase) return `${lastReachableOtaBase}/assets/sgpc-ledger-ota-update.zip`;
+  if (lastReachableOtaBase) return `${lastReachableOtaBase}/assets/SGPC%20Ledger%20Update.exe`;
   return OTA_CLOUD.fallbackPatchUrls[0];
 }
 
@@ -1346,7 +1365,7 @@ async function runCloudOtaCheck(interactive = true) {
         detail:
           `Installed version: v${localVersion}\n\nPlease check your internet connection and try again.` +
           (fs.existsSync(localPatch)
-            ? '\n\nA local delta patch (sgpc-ledger-ota-update.zip) is available in your assets folder and can be applied from the OTA menu.'
+            ? '\n\nA local updater package is available in your assets folder.'
             : ''),
         buttons: ['OK'],
       });
@@ -1356,6 +1375,7 @@ async function runCloudOtaCheck(interactive = true) {
 
   const cloudVersion = String(cloud.manifest.version);
   const updateAvailable = isNewerVersion(cloudVersion, localVersion);
+  const resolvedPatchUrl = resolveCloudPatchUrl(cloud.manifest);
   const info = {
     checked: true,
     online: true,
@@ -1365,8 +1385,10 @@ async function runCloudOtaCheck(interactive = true) {
     releaseName: cloud.manifest.releaseName || '',
     releaseDate: cloud.manifest.releaseDate || '',
     features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
-    patchUrl: resolveCloudPatchUrl(cloud.manifest),
-    sha512: cloud.manifest.sha512 || null,
+    patchUrl: resolvedPatchUrl,
+    updaterUrl: (cloud.manifest && cloud.manifest.updaterUrl) || resolvedPatchUrl,
+    sha512: (cloud.manifest && (cloud.manifest.updaterSha512 || cloud.manifest.sha512)) || null,
+    updaterSha512: (cloud.manifest && (cloud.manifest.updaterSha512 || cloud.manifest.sha512)) || null,
     manifestSource: cloud.source,
   };
 
@@ -1404,7 +1426,7 @@ function promptCloudOtaUpdate(info) {
       `Cloud version: v${info.cloudVersion}\n` +
       (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
       featureList +
-      '\n\nDownload the delta patch from the SGPC cloud and install it in-place now? (No reinstall required.)',
+      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud and install the update in-place now? (No full installer required.)',
     buttons: ['Download && Install Update', 'Remind Me Later'],
     defaultId: 0,
     cancelId: 1,
@@ -1420,97 +1442,162 @@ function promptCloudOtaUpdate(info) {
 }
 
 /**
+ * Launches SGPC Ledger Update.exe against the current installation root and
+ * quits Electron so the updater can replace files cleanly without file locks.
+ */
+function launchUpdaterAndQuit(exePath) {
+  const installRoot = getAppTargetDirectory();
+  console.log(`[SGPC OTA] Launching updater "${exePath}" for target "${installRoot}"...`);
+  try {
+    const child = spawn(exePath, ['--target', installRoot], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.on('error', (spawnErr) => {
+      console.warn('[SGPC OTA] spawn fallback to shell.openPath:', spawnErr && spawnErr.message);
+      shell.openPath(exePath);
+    });
+    child.unref();
+  } catch (err) {
+    console.warn('[SGPC OTA] Direct spawn failed, using shell.openPath:', err && err.message);
+    shell.openPath(exePath);
+  }
+  setTimeout(() => {
+    try { app.quit(); } catch (_) {}
+  }, 250);
+}
+
+/**
  * Primary cloud OTA entry point.
  *
- * Strategy (preferred → fallback):
- *  1. Fetch files-manifest.json and download each file individually (NO ZIP).
- *  2. If the files manifest is unavailable, fall back to the legacy ZIP download
- *     path (requires sha512 in the cloud manifest).
+ * Downloads the self-contained ~80 MB SGPC Ledger Update.exe (instead of a
+ * large ZIP archive), verifies its PE header and SHA-512 digest, and launches
+ * it in-place against the current installation directory.
  */
 async function downloadAndApplyCloudOtaPatch(info) {
-  // ── 0. Check local disk for pre-downloaded or local repo patch ───────────
+  const expectedSha512 = (info && (info.updaterSha512 || info.sha512))
+    ? String(info.updaterSha512 || info.sha512).trim()
+    : null;
+
+  // ── 0. Check local disk for a verified matching SGPC Ledger Update.exe ────
   const localCandidates = [
-    path.join(__dirname, 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(process.resourcesPath || '', 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(process.resourcesPath || '', '..', 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(process.cwd(), 'public', 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(process.cwd(), 'assets', 'sgpc-ledger-ota-update.zip'),
-    path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip'),
-    'C:\\sgpcledger-main\\public\\assets\\sgpc-ledger-ota-update.zip',
-    'C:\\sgpcledger-main\\assets\\sgpc-ledger-ota-update.zip',
+    path.join(__dirname, 'public', 'assets', 'SGPC Ledger Update.exe'),
+    path.join(__dirname, 'assets', 'SGPC Ledger Update.exe'),
+    path.join(process.resourcesPath || '', 'assets', 'SGPC Ledger Update.exe'),
+    path.join(process.resourcesPath || '', '..', 'assets', 'SGPC Ledger Update.exe'),
+    path.join(process.cwd(), 'public', 'assets', 'SGPC Ledger Update.exe'),
+    path.join(process.cwd(), 'assets', 'SGPC Ledger Update.exe'),
+    path.join(app.getPath('userData'), 'SGPC Ledger Update.exe'),
+    'C:\\sgpcledger-main\\public\\assets\\SGPC Ledger Update.exe',
+    'C:\\sgpcledger-main\\assets\\SGPC Ledger Update.exe',
   ];
-  for (const localZip of localCandidates) {
-    if (fs.existsSync(localZip) && fs.statSync(localZip).size > 1024 * 1024) {
+  for (const localExe of localCandidates) {
+    if (fs.existsSync(localExe) && fs.statSync(localExe).size > 10 * 1024 * 1024) {
       try {
-        if (info && info.sha512) {
-          const localDigest = fileSha512Base64(localZip);
-          if (localDigest !== String(info.sha512).trim()) {
-            console.log(`[SGPC OTA] Skipping stale local ZIP (${localZip}) because sha512 does not match v${info.cloudVersion}.`);
+        const hdr = Buffer.alloc(2);
+        const fd = fs.openSync(localExe, 'r');
+        fs.readSync(fd, hdr, 0, 2, 0);
+        fs.closeSync(fd);
+        if (hdr[0] !== 0x4d || hdr[1] !== 0x5a) continue;
+
+        if (expectedSha512) {
+          const localDigest = fileSha512Base64(localExe);
+          if (localDigest !== expectedSha512) {
+            console.log(`[SGPC OTA] Skipping stale local Update.exe (${localExe}) because sha512 does not match v${info && info.cloudVersion}.`);
             continue;
           }
+          console.log(`[SGPC OTA] Found verified local Update.exe on disk: ${localExe}. Launching...`);
+          launchUpdaterAndQuit(localExe);
+          return;
         }
-        console.log(`[SGPC OTA] Found verified local patch on disk: ${localZip}. Applying directly...`);
-        await applyOtaPatchFromZip(localZip, info.sha512);
-        return;
       } catch (e) {
-        console.warn(`[SGPC OTA] Local patch application failed from ${localZip}:`, e.message);
+        console.warn(`[SGPC OTA] Local Update.exe check failed for ${localExe}:`, e.message);
       }
     }
   }
 
-  // ── Preferred path: direct per-file download, no zip ──────────────────────
-  let filesManifest = null;
-  try {
-    filesManifest = await fetchFilesManifest();
-  } catch (_) { }
-
-  if (filesManifest && Array.isArray(filesManifest) && filesManifest.length > 0) {
-    console.log('[SGPC OTA] Using direct file-download engine (no ZIP).');
-    const ok = await downloadAndApplyFilesManifest(filesManifest, info.cloudVersion || info.version || 'latest');
-    if (ok) return;
-    console.warn('[SGPC OTA] Direct file manifest had missing or unserved files — falling back to complete ZIP patch.');
-  }
-
-  // ── Step 1: Download full verified OTA ZIP package from Git Repo or Cloud ──
-  console.log('[SGPC OTA] Downloading latest OTA ZIP package from repository channel...');
-  const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
+  // ── 1. Download ~80 MB SGPC Ledger Update.exe from Git Repo or Cloud ─────
+  console.log('[SGPC OTA] Downloading SGPC Ledger Update.exe (~80 MB) from repository/cloud channel...');
+  const destPath = path.join(app.getPath('userData'), 'SGPC Ledger Update.exe');
   const candidateUrls = [
-    'http://127.0.0.1:34568/assets/sgpc-ledger-ota-update.zip',
-    'http://localhost:34568/assets/sgpc-ledger-ota-update.zip',
-    'http://127.0.0.1:34567/api/ota/download',
-    'http://localhost:3000/api/ota/download',
-    'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
-    'https://www.sgpcledger.org/api/ota/download',
-    'https://sgpcledger.org/api/ota/download',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/sgpc-ledger-ota-update.zip',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/sgpc-ledger-ota-update.zip',
-    info.patchUrl,
+    info && info.updaterUrl,
+    info && info.patchUrl,
+    'http://127.0.0.1:34568/assets/SGPC%20Ledger%20Update.exe',
+    'http://localhost:34568/assets/SGPC%20Ledger%20Update.exe',
+    'http://127.0.0.1:34567/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'http://localhost:3000/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
+    'https://sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
+    'https://www.sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'https://sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/SGPC%20Ledger%20Update.exe',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/SGPC%20Ledger%20Update.exe',
     ...OTA_CLOUD.fallbackPatchUrls,
   ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+
+  const emitProgress = (payload) => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('download-progress', payload);
+      }
+    } catch (_) {}
+  };
 
   let lastError = null;
   for (const url of candidateUrls) {
     try {
-      console.log(`[SGPC OTA] Downloading update ZIP from ${url} ...`);
+      console.log(`[SGPC OTA] Downloading Update.exe from ${url} ...`);
+      emitProgress({
+        id: 'ota-updater-exe',
+        filename: 'SGPC Ledger Update.exe',
+        url,
+        savePath: destPath,
+        receivedBytes: 0,
+        totalBytes: 84 * 1024 * 1024,
+        state: 'progressing',
+      });
       const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
-      if (!buf || buf.length < 1024) throw new Error('Downloaded patch is empty or truncated');
+      if (!buf || buf.length < 1024 * 1024) throw new Error('Downloaded Update.exe is empty or truncated');
 
-      // Verify ZIP magic signature (PK\x03\x04)
-      if (buf[0] !== 0x50 || buf[1] !== 0x4b) {
-        throw new Error('Downloaded content is not a valid ZIP archive');
+      // Verify Windows PE magic signature ('MZ')
+      if (buf[0] !== 0x4d || buf[1] !== 0x5a) {
+        throw new Error('Downloaded content is not a valid Windows executable (missing MZ header)');
+      }
+
+      if (expectedSha512) {
+        const actualDigest = crypto.createHash('sha512').update(buf).digest('base64');
+        if (actualDigest !== expectedSha512) {
+          throw new Error(`SHA-512 mismatch for downloaded Update.exe from ${url}`);
+        }
       }
 
       fs.writeFileSync(destPath, buf);
-      await applyOtaPatchFromZip(destPath, info.sha512);
+      emitProgress({
+        id: 'ota-updater-exe',
+        filename: 'SGPC Ledger Update.exe',
+        url,
+        savePath: destPath,
+        receivedBytes: buf.length,
+        totalBytes: buf.length,
+        state: 'completed',
+      });
+      launchUpdaterAndQuit(destPath);
       return;
     } catch (err) {
       lastError = err;
       console.warn(`[SGPC OTA] Download failed from ${url}:`, err.message);
     }
   }
-  throw lastError || new Error('All cloud patch sources failed');
+  emitProgress({
+    id: 'ota-updater-exe',
+    filename: 'SGPC Ledger Update.exe',
+    url: candidateUrls[0] || '',
+    savePath: destPath,
+    receivedBytes: 0,
+    totalBytes: 0,
+    state: 'interrupted',
+  });
+  throw lastError || new Error('All cloud Update.exe sources failed');
 }
 
 /**
@@ -2461,6 +2548,54 @@ ipcMain.handle('file:open-external', async (event, filePath) => {
     return { success: true };
   }
   return { success: false, error: 'File not found' };
+});
+
+ipcMain.handle('file:show-in-folder', async (event, filePath) => {
+  if (filePath && fs.existsSync(filePath)) {
+    shell.showItemInFolder(filePath);
+    return { success: true };
+  }
+  return { success: false, error: 'File not found' };
+});
+
+ipcMain.handle('file:download-url', async (event, url) => {
+  if (url && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.downloadURL(String(url));
+    return { success: true };
+  }
+  return { success: false, error: 'Download window unavailable' };
+});
+
+ipcMain.handle('file:preview-read', async (event, filePath) => {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { success: false, error: 'File not found on disk.' };
+    }
+    const stat = fs.statSync(filePath);
+    const maxBytes = 20 * 1024 * 1024;
+    if (stat.size > maxBytes) {
+      return {
+        success: false,
+        tooLarge: true,
+        size: stat.size,
+        filename: path.basename(filePath),
+        error: `File is ${(stat.size / (1024 * 1024)).toFixed(1)} MB; open externally to view.`,
+      };
+    }
+    const buf = fs.readFileSync(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const isText = ['.txt', '.log', '.csv', '.tsv', '.json', '.md', '.xml', '.html', '.htm', '.sql', '.dat'].includes(ext);
+    return {
+      success: true,
+      filename: path.basename(filePath),
+      ext,
+      size: stat.size,
+      base64: buf.toString('base64'),
+      textContent: isText ? buf.toString('utf8') : undefined,
+    };
+  } catch (err) {
+    return { success: false, error: err && err.message ? err.message : 'Preview read failed' };
+  }
 });
 
 // Native Windows WIA 2.0 / TWAIN Scanner Services

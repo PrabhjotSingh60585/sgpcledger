@@ -41,24 +41,24 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '2.3.0',
-        releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
+        version: '2.3.1',
+        releaseName: 'SGPC Ledger ERP - Direct Updater EXE Release',
         releaseDate: new Date().toISOString(),
         features: [
-          'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue, full parameters, and live auto-refresh',
+          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
+          'In-App Downloader & Multi-File Previewer (PDF, Images, Excel/CSV, Text/JSON/Logs)',
+          'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue and live auto-refresh',
           'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
-          'Internal Auditor Control Centre with 15-Rule Engine, Objections Desk, and Central Governance',
-          'Per-report tailored Fee Reports filters and unified reporting controls',
-          'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
         ],
-        type: 'delta_patch',
+        type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
-        patchUrl: '/api/ota/download',
+        updaterUrl: '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+        patchUrl: '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
         manifestUrl: '/api/ota/version',
       };
     }
 
-    const latestVersion = String(manifest.version || '1.0.7');
+    const latestVersion = String(manifest.version || '2.3.1');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(
@@ -69,7 +69,8 @@ export async function GET(req: NextRequest) {
         releaseName: manifest.releaseName || 'SGPC Ledger ERP Release',
         releaseDate: manifest.releaseDate || new Date().toISOString(),
         features: manifest.features || [],
-        patchUrl: manifest.patchUrl || '/api/ota/download',
+        updaterUrl: manifest.updaterUrl || manifest.patchUrl || '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+        patchUrl: manifest.patchUrl || '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
         filesManifestUrl: manifest.filesManifestUrl || '/api/ota/files-manifest',
         sha512: manifest.sha512 || null,
         sizeBytes: manifest.sizeBytes || null,

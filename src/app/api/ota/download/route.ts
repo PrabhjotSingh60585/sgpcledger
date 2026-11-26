@@ -6,16 +6,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    const fileName = req.nextUrl.searchParams.get('file') || 'sgpc-ledger-ota-update.zip';
+    const fileName = req.nextUrl.searchParams.get('file') || 'SGPC Ledger Update.exe';
 
     // Whitelist allowed download assets
     const allowedFiles: Record<string, string> = {
-      'sgpc-ledger-ota-update.zip': 'sgpc-ledger-ota-update.zip',
       'SGPC Ledger Update.exe': 'SGPC Ledger Update.exe',
+      'sgpc-ledger-ota-update.zip': 'sgpc-ledger-ota-update.zip',
       'SGPC Ledger Setup.exe': 'SGPC Ledger Setup.exe',
     };
 
-    const targetFileName = allowedFiles[fileName] || 'sgpc-ledger-ota-update.zip';
+    const targetFileName = allowedFiles[fileName] || 'SGPC Ledger Update.exe';
 
     const candidates = [
       path.join(process.cwd(), 'assets', targetFileName),

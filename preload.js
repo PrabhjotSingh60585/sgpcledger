@@ -4,10 +4,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPrinters: () => ipcRenderer.invoke('printer:list'),
   printDocument: (options) => ipcRenderer.invoke('printer:print', options),
   openExternal: (filePath) => ipcRenderer.invoke('file:open-external', filePath),
+  showInFolder: (filePath) => ipcRenderer.invoke('file:show-in-folder', filePath),
+  readFileForPreview: (filePath) => ipcRenderer.invoke('file:preview-read', filePath),
+  downloadUrl: (url) => ipcRenderer.invoke('file:download-url', url),
   getScanners: () => ipcRenderer.invoke('scanner:list'),
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
   kickCashDrawer: (printerName) => ipcRenderer.invoke('cash-drawer:kick', printerName),
   checkOta: () => ipcRenderer.invoke('ota:check'),
+  onDownloadProgress: (callback) => {
+    const handler = (event, progressInfo) => callback(progressInfo);
+    ipcRenderer.on('download-progress', handler);
+    return () => ipcRenderer.removeListener('download-progress', handler);
+  },
   onDownloadCompleted: (callback) => {
     const handler = (event, fileInfo) => callback(fileInfo);
     ipcRenderer.on('download-completed', handler);

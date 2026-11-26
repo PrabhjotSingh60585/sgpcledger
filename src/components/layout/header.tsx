@@ -357,6 +357,18 @@ export function Header() {
                     </Button>
                 )}
 
+                {/* 6e. IN-APP DOWNLOADER & FILE PREVIEWER */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => window.dispatchEvent(new CustomEvent('sgpc:open-downloader-preview', {}))}
+                    className="hidden sm:inline-flex h-10 w-10 rounded-2xl border border-emerald-500/25 bg-card hover:bg-emerald-500/10 hover:border-emerald-500/40 transition-all text-slate-700 dark:text-slate-200"
+                    title="In-App Downloader & File Previewer"
+                    aria-label="In-App Downloader & File Previewer"
+                >
+                    <FileDown className="h-4 w-4 text-emerald-600" />
+                </Button>
+
                 {/* 7. NOTIFICATION CENTER */}
                 <NotificationCenter />
 

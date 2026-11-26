@@ -7,6 +7,7 @@ import { NetworkStatusProvider } from '@/context/network-status-context';
 import { NetworkWarningBanner } from '@/components/network/network-warning-banner';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { UniversalLetterPopupDialog } from '@/components/ui/universal-letter-popup-dialog';
+import { InAppDownloaderPreviewDialog } from '@/components/system/in-app-downloader-preview';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         </FirebaseClientProvider>
         <Toaster />
         <UniversalLetterPopupDialog />
+        <InAppDownloaderPreviewDialog />
       </NetworkStatusProvider>
     </ThemeProvider>
   );

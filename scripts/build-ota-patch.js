@@ -120,22 +120,23 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP - Full Feature & Desktop OTA Release',
+  releaseName: 'SGPC Ledger ERP - Direct Updater EXE Release',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
+    'In-App Downloader & Multi-File Previewer (PDF, Images, Excel/CSV, Text/JSON/Logs)',
     'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue, full parameters, and live auto-refresh',
     'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
     'Internal Auditor Control Centre with 15-Rule Engine, Audit Objections Desk, and Central Governance',
     'Per-report tailored Fee Reports filters and unified reporting controls',
-    'Biometric LAN/Punch Explorer, Staff Beneficiaries, and Counter Closing collection sync',
-    'Inventory Transaction Guard & Salary Review reception across branches',
     'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
   ],
-  type: 'delta_patch',
+  type: 'updater_exe',
   filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
-  patchUrl: 'https://www.sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+  updaterUrl: 'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
+  patchUrl: 'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
   manifestUrl: 'https://www.sgpcledger.org/version.json',
 };
 
@@ -308,24 +309,14 @@ if (zipStats.size > 98 * 1024 * 1024) {
   console.warn(`WARNING: sgpc-ledger-ota-update.zip is ${zipSizeMb} MB (close to or exceeding GitHub's 100 MB git push limit).`);
 }
 
-// Mirror zip to public/assets for web & raw.githubusercontent.com delivery
-fs.copyFileSync(zipPath, path.join(publicAssetsDir, 'sgpc-ledger-ota-update.zip'));
-
-// Update sha512 & byte size inside version.json (root & public)
+// Keep ZIP locally in assets/ for embedding & offline LAN, and publish ~80MB SGPC Ledger Update.exe in public/assets/ (under GitHub 100MB limit)
+let zipSha512 = '';
 try {
-  const zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
-  const cloudManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
-  cloudManifest.sha512 = zipSha512;
-  cloudManifest.sizeBytes = zipStats.size;
-  fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
-  fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
-  console.log(`Updated version.json with sha512 and sizeBytes (${zipStats.size} bytes).`);
-} catch (e) {
-  console.warn('Failed to embed sha512 into version.json:', e.message);
-}
+  zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
+} catch (_) {}
 
 // 4. Compile lightweight C# updater executable with embedded OTA zip payload
-console.log('[3/5] Compiling "assets/SGPC Ledger Update.exe" with embedded OTA ZIP payload...');
+console.log('[3/5] Compiling "assets/SGPC Ledger Update.exe" with embedded OTA payload...');
 const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe';
 const updaterSrc = path.join(rootDir, 'scripts', 'updater', 'Program.cs');
 const updaterOut = path.join(assetsDir, 'SGPC Ledger Update.exe');
@@ -335,15 +326,7 @@ const iconArg = fs.existsSync(icoPath) ? `/win32icon:"${icoPath}"` : '';
 const cscCmd = `"${cscPath}" /target:winexe /optimize+ /platform:x64 ${iconArg} /r:System.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll /r:System.IO.Compression.dll /resource:"${zipPath}",ota-update.zip /out:"${updaterOut}" "${updaterSrc}"`;
 execSync(cscCmd, { stdio: 'inherit' });
 
-// Clean heavy EXEs out of public/assets (kept out of web static deploy)
-for (const exeName of ['SGPC Ledger Update.exe', 'SGPC Ledger Setup.exe']) {
-  const p = path.join(publicAssetsDir, exeName);
-  if (fs.existsSync(p)) {
-    try { fs.unlinkSync(p); } catch (_) {}
-  }
-}
-
-// 5. Sign ONLY SGPC Ledger Update.exe (explicitly skip installer artifacts)
+// 5. Sign ONLY SGPC Ledger Update.exe BEFORE mirroring & hashing it for cloud delivery
 console.log('[4/5] Applying institutional Authenticode signature to SGPC Ledger Update.exe...');
 try {
   const signScript = path.join(rootDir, 'scripts', 'sign-executables.ps1');
@@ -354,6 +337,37 @@ try {
   console.warn('Authenticode signing notice:', err.message);
 }
 
+// Mirror signed ~80MB SGPC Ledger Update.exe to public/assets/ for cloud & GitHub delivery; clean redundant installer/zip from public/assets/
+fs.copyFileSync(updaterOut, path.join(publicAssetsDir, 'SGPC Ledger Update.exe'));
+for (const stalePublic of ['SGPC Ledger Setup.exe', 'sgpc-ledger-ota-update.zip']) {
+  const p = path.join(publicAssetsDir, stalePublic);
+  if (fs.existsSync(p)) {
+    try { fs.unlinkSync(p); } catch (_) {}
+  }
+}
+
+const exeStats = fs.statSync(updaterOut);
+const exeSizeMb = (exeStats.size / (1024 * 1024)).toFixed(2);
+if (exeStats.size > 98 * 1024 * 1024) {
+  console.warn(`WARNING: SGPC Ledger Update.exe is ${exeSizeMb} MB (close to or exceeding GitHub's 100 MB git push limit).`);
+}
+
+// Update sha512 & byte size inside version.json (root & public) for SGPC Ledger Update.exe
+try {
+  const updaterSha512 = crypto.createHash('sha512').update(fs.readFileSync(updaterOut)).digest('base64');
+  const cloudManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
+  cloudManifest.sha512 = updaterSha512;
+  cloudManifest.updaterSha512 = updaterSha512;
+  cloudManifest.zipSha512 = zipSha512;
+  cloudManifest.sizeBytes = exeStats.size;
+  cloudManifest.updaterSizeBytes = exeStats.size;
+  fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
+  fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(publicDir, 'version.json'));
+  console.log(`Updated version.json with SGPC Ledger Update.exe sha512 and sizeBytes (${exeStats.size} bytes).`);
+} catch (e) {
+  console.warn('Failed to embed updater sha512 into version.json:', e.message);
+}
+
 // Clean up intermediate staging cache
 try {
   if (fs.existsSync(otaStagingDir)) {
@@ -361,8 +375,7 @@ try {
   }
 } catch (_) {}
 
-const exeStats = fs.statSync(updaterOut);
-console.log('[5/5] === UPDATER & OTA ZIP BUILD COMPLETE (NO INSTALLER) ===');
-console.log(`  - Updater EXE : assets/SGPC Ledger Update.exe (${(exeStats.size / (1024 * 1024)).toFixed(2)} MB)`);
-console.log(`  - OTA Zip     : assets/sgpc-ledger-ota-update.zip & public/assets/sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+console.log('[5/5] === UPDATER EXE & OTA BUILD COMPLETE (NO INSTALLER) ===');
+console.log(`  - Updater EXE : assets/SGPC Ledger Update.exe & public/assets/SGPC Ledger Update.exe (${exeSizeMb} MB)`);
+console.log(`  - Local ZIP   : assets/sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
 console.log(`  - Manifests   : version.json (v${pkg.version}) & files-manifest.json (${filesManifest.length} files)`);
