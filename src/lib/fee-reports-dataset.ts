@@ -8,7 +8,7 @@ import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/repo
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
-import { buildFeeTotalsById, isFeeMoneyColumn } from '@/lib/fee-report-totals';
+import { buildFeeTotalsById, isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
 
 const FEE_REPORT_TEMPLATE_IDS: Partial<Record<FeeReportCategory, string>> = {
   'sgpc-session-2024-25': 'fee_collection',
@@ -297,6 +297,11 @@ export function generateLiveDatabaseReport(
   };
 
   const studentList = (students || []).filter(isStudentInSession);
+  const isActiveStudent = (student: Student) => {
+    const st = String(student.status || 'Active').trim().toLowerCase();
+    return st !== 'inactive' && st !== 'left' && st !== 'tc' && st !== 'withdrawn' && st !== 'archived' && st !== 'deleted';
+  };
+  const activeStudentList = studentList.filter(isActiveStudent);
   const receiptList = (receipts || []).filter(isCountableReceipt).filter(isReceiptInSession);
   const classList = classFees || [];
   const structureList = feeStructures || [];
@@ -306,6 +311,7 @@ export function generateLiveDatabaseReport(
   let totalDemand = 0;
   let totalCollected = 0;
   let totalOutstanding = 0;
+  let totalClassStrength = 0;
 
   // One canonical summary per student keeps every report on the same accounting
   // formula: demand = gross dues − approved concessions + effective fine,
@@ -362,35 +368,51 @@ export function generateLiveDatabaseReport(
   switch (reportId) {
     case 'classwise-summary': {
       headers = ['Class', 'Section', 'Enrolled Strength', 'Expected Amount', 'Collected Amount', 'Balance Amount', 'Recovery Rate'];
+      const normalizeSection = (val?: string) => String(val || '').trim().toLowerCase();
+      const hasLiveStudents = activeStudentList.length > 0;
       if (classList.length > 0) {
         rows = classList.map(cf => {
-          const classStudents = studentList.filter(student => student.classId === cf.id && (!cf.section || student.section === cf.section));
-          const count = classStudents.length || cf.numberOfStudents || 0;
+          const cfSection = normalizeSection(cf.section);
+          const classStudents = studentList.filter(
+            student => student.classId === cf.id && (!cfSection || normalizeSection(student.section) === cfSection)
+          );
+          const activeClassStudents = classStudents.filter(isActiveStudent);
+          const count = activeClassStudents.length > 0
+            ? activeClassStudents.length
+            : (!hasLiveStudents ? (Number(cf.numberOfStudents) || 0) : 0);
           const perStudentFee = (cf.fees || []).reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
           const structuredDemand = classStudents.reduce((sum, student) => sum + getStudentDemand(student), 0);
           const expected = classStudents.length ? structuredDemand : perStudentFee * count;
           const collected = classStudents.reduce((sum, student) => sum + getStudentPaid(student), 0);
           const balance = Math.max(0, expected - collected);
+          totalClassStrength += count;
           totalDemand += expected; totalCollected += collected; totalOutstanding += balance;
           return [cf.name, cf.section || '—', count, expected, collected, balance, expected > 0 ? `${Math.round(collected / expected * 100)}%` : '—'];
         });
-        // Include students whose class/section is not represented in Class Management.
+        // Include active/fee-bearing students whose class/section is not represented in Class Management.
         const unmatchedStudents = studentList.filter(student =>
-          !classList.some(cf => cf.id === student.classId && (!cf.section || cf.section === student.section))
+          !classList.some(cf => {
+            const cfSection = normalizeSection(cf.section);
+            return cf.id === student.classId && (!cfSection || normalizeSection(student.section) === cfSection);
+          })
         );
         unmatchedStudents.forEach(student => {
           const demand = getStudentDemand(student);
           const paid = getStudentPaid(student);
           const balance = Math.max(0, demand - paid);
+          const isActive = isActiveStudent(student) ? 1 : 0;
+          if (!isActive && demand === 0 && paid === 0) return;
+          totalClassStrength += isActive;
           totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
-          rows.push([getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—']);
+          rows.push([getStudentClass(student), student.section || '—', isActive, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—']);
         });
       } else {
         // A live student must still appear even if class setup is incomplete.
-        rows = studentList.map(student => {
+        rows = activeStudentList.map(student => {
           const demand = getStudentDemand(student);
           const paid = getStudentPaid(student);
           const balance = Math.max(0, demand - paid);
+          totalClassStrength += 1;
           totalDemand += demand; totalCollected += paid; totalOutstanding += balance;
           return [getStudentClass(student), student.section || '—', 1, demand, paid, balance, demand > 0 ? `${Math.round(paid / demand * 100)}%` : '—'];
         });
@@ -984,7 +1006,13 @@ export function generateLiveDatabaseReport(
     reportId, title: meta.title, branchName, branchAddress, session,
     generatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
     sourceType: 'live', headers, rows,
-    stats: { totalStudents: studentList.length, totalDemand, totalCollected, totalOutstanding, recoveryRate }
+    stats: {
+      totalStudents: reportId === 'classwise-summary' ? totalClassStrength : activeStudentList.length,
+      totalDemand,
+      totalCollected,
+      totalOutstanding,
+      recoveryRate,
+    }
   };
 }
 
@@ -1067,6 +1095,8 @@ export function buildFeeReportPayload(
     // Same rule as the TOTAL row: money columns are currency, labels and
     // counts are not (so "Fee Head" is never formatted as rupees).
     const isCurrency = isFeeMoneyColumn(header);
+    const isCount = isFeeCountColumn(header);
+    const isRate = /recovery|percent|rate\b|%/.test(lower);
 
     const isCenter =
       lower.includes('sr') ||
@@ -1080,13 +1110,18 @@ export function buildFeeReportPayload(
     return {
       id: `col_${idx}`,
       header: header,
-      align: isCurrency ? 'right' : isCenter ? 'center' : 'left',
-      type: isCurrency ? 'currency' : 'text',
+      align: (isCurrency || isCount || isRate) ? 'right' : isCenter ? 'center' : 'left',
+      type: isCurrency ? 'currency' : isCount ? 'number' : 'text',
     };
   });
 
+  const strengthColIdx = reportData.headers.findIndex((h) => isFeeCountColumn(h));
+  const computedEnrolled = strengthColIdx >= 0
+    ? reportData.rows.reduce((sum, row) => sum + toFeeNumber(row[strengthColIdx]), 0)
+    : reportData.stats.totalStudents;
+
   const kpis: ReportKpi[] = [
-    { label: 'Total Enrolled', value: reportData.stats.totalStudents, color: 'blue' },
+    { label: 'Total Enrolled', value: computedEnrolled, color: 'blue' },
     { label: 'Total Demand', value: reportData.stats.totalDemand, color: 'blue', rawNumber: reportData.stats.totalDemand },
     { label: 'Realized Fees', value: reportData.stats.totalCollected, color: 'emerald', rawNumber: reportData.stats.totalCollected },
     { label: 'Outstanding Dues', value: reportData.stats.totalOutstanding, color: 'rose', rawNumber: reportData.stats.totalOutstanding },

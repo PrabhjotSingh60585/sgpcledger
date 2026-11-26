@@ -104,6 +104,7 @@ export function LeaveHubClient() {
     const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
     const [isGuideOpen, setIsGuideOpen] = React.useState(false);
+    const [activeLeaveReport, setActiveLeaveReport] = React.useState<'register' | 'quotas' | 'payroll-lwp' | 'department'>('register');
 
     // Keep activeTab aligned when clearances load or update
     React.useEffect(() => {
@@ -794,6 +795,198 @@ export function LeaveHubClient() {
         setFilterByMonthYear(false);
     };
 
+    const leaveReportDataset = React.useMemo(() => {
+        const calcDays = (r: LeaveRequest) => {
+            if (r.leaveCount !== undefined && Number(r.leaveCount) > 0) return Number(r.leaveCount);
+            if (r.daysCount !== undefined && Number(r.daysCount) > 0) return Number(r.daysCount);
+            const start = safeParseDate(r.startDate);
+            const end = safeParseDate(r.endDate);
+            return (start && end) ? Math.max(1, differenceInCalendarDays(end, start) + 1) : 1;
+        };
+
+        if (activeLeaveReport === 'quotas') {
+            return {
+                title: 'Staff Leave Quota & Balance Ledger',
+                subtitle: 'Annual Casual Leave (CL), Medical Leave (ML), LWP, and On-Duty (OD) entitlement vs utilization.',
+                headers: ['Sr.No', 'Staff Member', 'Staff ID', 'Designation', 'Department', 'CL Quota', 'CL C/F', 'CL Taken', 'CL Balance', 'ML Quota', 'ML Taken', 'ML Balance', 'LWP Days', 'OD Days', 'Total Absences'],
+                rows: staffLeaveLedger.map((item, idx) => {
+                    const groupName = item.employee.groupId
+                        ? (employeeGroups.find(g => g.id === item.employee.groupId)?.name || 'Default')
+                        : 'General';
+                    return [
+                        idx + 1,
+                        item.employee.name,
+                        item.employee.biometricId || item.employee.srNo || item.employee.id,
+                        item.employee.designation || '—',
+                        groupName,
+                        item.allowedCl,
+                        item.carriedForward,
+                        item.clDays,
+                        item.remainingCl,
+                        item.allowedMl,
+                        item.mlDays,
+                        item.remainingMl,
+                        item.lwpDays,
+                        item.odDays,
+                        item.totalLeaves,
+                    ];
+                }),
+            };
+        }
+
+        if (activeLeaveReport === 'payroll-lwp') {
+            const monthName = format(new Date(selectedYear, selectedMonth - 1, 1), 'MMMM yyyy');
+            const byEmp = new Map<string, { cl: number; ml: number; lwp: number; od: number; count: number }>();
+            (leaveRequests || []).forEach((r) => {
+                if (r.status !== 'Approved') return;
+                const d = safeParseDate(r.startDate);
+                if (!d || d.getMonth() + 1 !== selectedMonth || d.getFullYear() !== selectedYear) return;
+                const cur = byEmp.get(r.employeeId) || { cl: 0, ml: 0, lwp: 0, od: 0, count: 0 };
+                const days = calcDays(r);
+                cur.count += 1;
+                if (r.type === 'CL') cur.cl += days;
+                else if (r.type === 'ML') cur.ml += days;
+                else if (r.type === 'LWP') cur.lwp += days;
+                else if (r.type === 'OD') cur.od += days;
+                byEmp.set(r.employeeId, cur);
+            });
+            const relevantEmps = (employees || []).filter((e) => !isStaffSelfService || e.id === myEmployee?.id);
+            const rows = relevantEmps
+                .map((emp) => {
+                    const s = byEmp.get(emp.id) || { cl: 0, ml: 0, lwp: 0, od: 0, count: 0 };
+                    const total = s.cl + s.ml + s.lwp + s.od;
+                    if (total === 0) return null;
+                    return [
+                        emp.name,
+                        emp.biometricId || emp.srNo || emp.id,
+                        emp.designation || '—',
+                        s.count,
+                        s.cl,
+                        s.ml,
+                        s.lwp,
+                        s.od,
+                        total,
+                        s.lwp > 0 ? `${s.lwp} LWP Deduction` : 'Full Pay',
+                    ];
+                })
+                .filter((r): r is (string | number)[] => Boolean(r))
+                .map((r, idx) => [idx + 1, ...r]);
+            return {
+                title: `Monthly Payroll LWP & Leave Deduction Summary (${monthName})`,
+                subtitle: `Approved leaves synced for salary deduction and payroll reconciliation in ${monthName}.`,
+                headers: ['Sr.No', 'Staff Member', 'Staff ID', 'Designation', 'Approved Req.', 'CL Days', 'ML Days', 'LWP (Unpaid)', 'OD Days', 'Total Days', 'Payroll Impact'],
+                rows,
+            };
+        }
+
+        if (activeLeaveReport === 'department') {
+            const deptMap = new Map<string, { staffIds: Set<string>; apps: number; approved: number; pending: number; cl: number; ml: number; lwp: number; od: number }>();
+            (employees || []).forEach((e) => {
+                const gName = e.groupId ? (employeeGroups.find(g => g.id === e.groupId)?.name || 'General') : 'General';
+                if (!deptMap.has(gName)) deptMap.set(gName, { staffIds: new Set(), apps: 0, approved: 0, pending: 0, cl: 0, ml: 0, lwp: 0, od: 0 });
+                deptMap.get(gName)!.staffIds.add(e.id);
+            });
+            filteredRequests.forEach((r) => {
+                const emp = getEmployee(r.employeeId);
+                const gName = emp?.groupId ? (employeeGroups.find(g => g.id === emp.groupId)?.name || 'General') : 'General';
+                if (!deptMap.has(gName)) deptMap.set(gName, { staffIds: new Set(), apps: 0, approved: 0, pending: 0, cl: 0, ml: 0, lwp: 0, od: 0 });
+                const bucket = deptMap.get(gName)!;
+                bucket.apps += 1;
+                if (r.status === 'Approved') {
+                    bucket.approved += 1;
+                    const d = calcDays(r);
+                    if (r.type === 'CL') bucket.cl += d;
+                    else if (r.type === 'ML') bucket.ml += d;
+                    else if (r.type === 'LWP') bucket.lwp += d;
+                    else if (r.type === 'OD') bucket.od += d;
+                } else if (r.status === 'Pending') {
+                    bucket.pending += 1;
+                }
+            });
+            const rows = Array.from(deptMap.entries()).map(([dept, d], idx) => [
+                idx + 1,
+                dept,
+                d.staffIds.size,
+                d.apps,
+                d.approved,
+                d.pending,
+                d.cl,
+                d.ml,
+                d.lwp,
+                d.od,
+                d.cl + d.ml + d.lwp + d.od,
+            ]);
+            return {
+                title: 'Department / Group Absence & Utilization Summary',
+                subtitle: 'Department-wise staff coverage, leave volume, and approved absence days.',
+                headers: ['Sr.No', 'Department / Group', 'Staff Strength', 'Applications', 'Approved', 'Pending', 'CL Days', 'ML Days', 'LWP Days', 'OD Days', 'Total Approved Days'],
+                rows,
+            };
+        }
+
+        // Default: register
+        return {
+            title: 'Leave Register & Audit Report',
+            subtitle: 'Complete audit trail of leave applications matching current search, status, type, and month filters.',
+            headers: ['Sr.No', 'Staff Member', 'Staff ID', 'Designation', 'Period', 'Days', 'Type', 'Stage', 'Status', 'HR Remarks', 'Reason'],
+            rows: filteredRequests.map((r, idx) => {
+                const emp = getEmployee(r.employeeId);
+                const period = `${safeFormatDate(r.startDate, 'dd MMM yy')} – ${safeFormatDate(r.endDate, 'dd MMM yy')}`;
+                return [
+                    idx + 1,
+                    emp?.name || 'Unknown',
+                    emp?.biometricId || emp?.id || '—',
+                    emp?.designation || '—',
+                    period,
+                    calcDays(r),
+                    r.type,
+                    r.stage || 'N/A',
+                    r.status,
+                    r.hrRemarks || '—',
+                    r.reason || '—',
+                ];
+            }),
+        };
+    }, [activeLeaveReport, filteredRequests, staffLeaveLedger, employeeGroups, employees, leaveRequests, selectedMonth, selectedYear, isStaffSelfService, myEmployee, getEmployee]);
+
+    const handleExportActiveLeaveReportExcel = () => {
+        const sheetRows = leaveReportDataset.rows.map((row) => {
+            const obj: Record<string, string | number> = {};
+            leaveReportDataset.headers.forEach((h, i) => {
+                obj[h] = row[i] ?? '';
+            });
+            return obj;
+        });
+        const ws = XLSX.utils.json_to_sheet(sheetRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Leave Report');
+        XLSX.writeFile(wb, `${leaveReportDataset.title.replace(/[^a-z0-9]+/gi, '_')}_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    };
+
+    const handleExportActiveLeaveReportPdf = () => {
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, doc.internal.pageSize.getWidth(), 68, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.text(`SGPC LEDGER · ${leaveReportDataset.title.toUpperCase()}`, 36, 30);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`${leaveReportDataset.subtitle} | Generated: ${format(new Date(), 'dd MMM yyyy HH:mm')} | Records: ${leaveReportDataset.rows.length}`, 36, 50);
+
+        (doc as any).autoTable({
+            head: [leaveReportDataset.headers],
+            body: leaveReportDataset.rows,
+            startY: 84,
+            theme: 'grid',
+            styles: { fontSize: 7.5, cellPadding: 4, textColor: [30, 41, 59] },
+            headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+        });
+        doc.save(`${leaveReportDataset.title.replace(/[^a-z0-9]+/gi, '_')}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    };
+
     const leaveGuide = React.useMemo(() => {
         const guideBySlide: Record<string, { title: string; steps: string[] }> = {
             'stage1-hr': { title: 'HR verification', steps: ['Open Stage 1: HR Review and search for the employee or request.', 'Open the request to review dates, leave type, balance, and attachments.', 'Record a clear verification remark and verify the application.', 'The verified request moves to the branch approver for the final decision.'] },
@@ -802,6 +995,7 @@ export function LeaveHubClient() {
             history: { title: 'Leave history', steps: ['Use search and filters to locate an application.', 'Review the final status, approver remarks, dates, and employee record.', 'Export the filtered leave history to Excel or PDF for reporting.', 'Keep supporting documents with the original request for audit reference.'] },
             'staff-balances': { title: 'Staff leave balances', steps: ['Search for an employee and review their leave quota and used days.', 'Compare the balance with approved leave history before making adjustments.', 'Use Set Leave Balance or Import Balances when you have the required permission.', 'Add historical leave records when reconciling a prior period, then verify the updated ledger.'] },
             calendar: { title: 'Leave calendar', steps: ['Choose the month and year to inspect team absences.', 'Review approved leave alongside pending requests and staff coverage.', 'Select a calendar entry to open its application details.', 'Use the date range and department filters to plan staffing.'] },
+            reports: { title: 'Leave Reports & Analytics', steps: ['Select one of the 4 institutional reports: Register, Quotas, Monthly Payroll LWP, or Department Summary.', 'Inspect the live on-screen preview table and leave-type utilization breakdown.', 'Use Download PDF or Export Excel (.xlsx) for audit submission or payroll review.'] },
         };
         return guideBySlide[activeTab] || guideBySlide['my-requests'];
     }, [activeTab]);
@@ -833,85 +1027,99 @@ export function LeaveHubClient() {
     };
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-500 w-full max-w-none text-slate-900 pb-20">
-            {/* Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
-                        <CalendarDays className="h-3.5 w-3.5" />
-                        {isStaffSelfService ? 'PERSONAL STAFF SELF-SERVICE' : isBranch ? 'BRANCH FINAL APPROVAL DESK' : isHR ? 'HR & PAYROLL VERIFICATION' : 'INSTITUTIONAL LEAVE OVERSIGHT'}
+        <div className="space-y-8 animate-in fade-in duration-500 w-full max-w-none text-slate-900 pb-20">
+            {/* Executive Header */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-6 md:p-8 text-white shadow-xl border border-slate-800/80">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-emerald-300 font-black uppercase tracking-[0.2em] text-[10px]">
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            {isStaffSelfService ? 'PERSONAL STAFF SELF-SERVICE' : isBranch ? 'BRANCH FINAL APPROVAL DESK' : isHR ? 'HR & PAYROLL VERIFICATION' : 'INSTITUTIONAL LEAVE MANAGEMENT DESK'}
+                        </div>
+                        <h1 className="text-2xl font-black tracking-tight md:text-4xl text-white flex flex-wrap items-center gap-3">
+                            <span>{isStaffSelfService ? 'My Leave Desk' : isBranch ? 'Branch Leave Desk' : isHR ? 'HR Leave Verification' : 'Leave Management Desk'}</span>
+                            <Badge className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-lg">
+                                Multi-Stage Workflow & Reports
+                            </Badge>
+                        </h1>
+                        <p className="text-slate-300 font-medium text-xs md:text-sm max-w-2xl">
+                            {isStaffSelfService 
+                                ? 'Apply for leave, check your personal balance and track each approval decision.'
+                                : isBranch
+                                    ? 'Review HR-verified requests for your assigned branch, make the final decision and monitor branch absences.'
+                                    : isHR
+                                        ? 'Verify requests, review evidence and forward eligible applications to the branch approver.'
+                                        : 'Manage staff leave approvals, quota ledgers, payroll LWP sync, and institutional audit reports.'}
+                        </p>
                     </div>
-                    <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
-                        {isStaffSelfService ? 'My Leave Desk' : isBranch ? 'Branch Leave Desk' : isHR ? 'HR Leave Verification' : 'Leave Management'}
-                    </h1>
-                    <p className="text-muted-foreground font-medium text-xs md:text-sm">
-                        {isStaffSelfService 
-                            ? 'Apply for leave, check your personal balance and track each approval decision.'
-                            : isBranch
-                                ? 'Review HR-verified requests for your assigned branch, make the final decision and monitor branch absences.'
-                                : isHR
-                                    ? 'Verify requests, review evidence and forward eligible applications to the branch approver.'
-                                    : 'Monitor leave requests and records according to your assigned permissions.'}
-                    </p>
-                </div>
-                
-                <div className="flex flex-wrap items-center gap-2.5">
-                    {(isAdmin || isHR) && (
-                        <>
-                            <SetLeaveBalanceDialog />
-                            <SetLeaveBalanceDialog
-                                initialTab="import"
-                                triggerButton={
-                                    <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        className="rounded-xl font-bold h-9 px-3.5 border-emerald-300 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 shadow-sm gap-1.5 text-xs"
-                                    >
-                                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                                        Import Balances (Excel)
-                                    </Button>
-                                }
-                            />
-                            <AddHistoricalLeaveDialog />
-                            <Button 
-                                variant="outline" 
-                                size="sm"
-                                className="rounded-xl font-bold h-9 px-3.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 shadow-sm gap-2 text-xs"
-                                onClick={handleSyncLeavesToAttendance}
-                                disabled={isSyncingWithPayroll}
-                            >
-                                {isSyncingWithPayroll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 text-blue-600" />}
-                                Sync Leaves to Payroll
-                            </Button>
-                        </>
-                    )}
-                    <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="rounded-xl font-bold h-9 px-3.5 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-1.5 text-xs"
-                        onClick={handleExportExcel}
-                    >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                        Export XLSX
-                    </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="rounded-xl font-bold h-9 px-3.5 border-slate-200 shadow-sm gap-1.5 text-xs"
-                        onClick={handleExportPdf}
-                    >
-                        <Download className="h-3.5 w-3.5" />
-                        PDF Report
-                    </Button>
-                    <Dialog open={isGuideOpen} onOpenChange={setIsGuideOpen}>
-                        <DialogTrigger asChild><Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl border-violet-200 bg-violet-50 px-3.5 text-xs font-bold text-violet-800 hover:bg-violet-100"><BookOpen className="h-3.5 w-3.5" /> Step-by-step Guide</Button></DialogTrigger>
-                        <DialogContent className="max-w-xl rounded-3xl">
-                            <DialogHeader><DialogTitle>{leaveGuide.title}</DialogTitle><DialogDescription>Guide for the currently selected leave management slide. This button remains available across the leave workspace.</DialogDescription></DialogHeader>
-                            <ol className="space-y-3 py-2">{leaveGuide.steps.map((step, index) => <li key={step} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-black text-violet-800">{index + 1}</span><span>{step}</span></li>)}</ol>
-                            <DialogFooter><Button variant="outline" onClick={() => exportLeaveGuidePdf()} className="gap-2"><Download className="h-4 w-4" />Download this guide as PDF</Button></DialogFooter>
-                        </DialogContent>
-                    </Dialog>
-                    {!isBranch && <RequestLeaveDialog />}
+                    
+                    <div className="flex flex-wrap items-center gap-2">
+                        {(isAdmin || isHR) && (
+                            <>
+                                <SetLeaveBalanceDialog />
+                                <SetLeaveBalanceDialog
+                                    initialTab="import"
+                                    triggerButton={
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm"
+                                            className="rounded-xl font-bold h-9 px-3.5 border-emerald-400/40 text-emerald-100 bg-emerald-500/15 hover:bg-emerald-500/25 shadow-sm gap-1.5 text-xs"
+                                        >
+                                            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" />
+                                            Import Balances
+                                        </Button>
+                                    }
+                                />
+                                <AddHistoricalLeaveDialog />
+                                <Button 
+                                    variant="outline" 
+                                    size="sm"
+                                    className="rounded-xl font-bold h-9 px-3.5 border-blue-400/40 text-blue-100 bg-blue-500/15 hover:bg-blue-500/25 shadow-sm gap-2 text-xs"
+                                    onClick={handleSyncLeavesToAttendance}
+                                    disabled={isSyncingWithPayroll}
+                                >
+                                    {isSyncingWithPayroll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 text-blue-300" />}
+                                    Sync to Payroll
+                                </Button>
+                            </>
+                        )}
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-xl font-bold h-9 px-3.5 border-amber-400/40 text-amber-100 bg-amber-500/15 hover:bg-amber-500/25 shadow-sm gap-1.5 text-xs"
+                            onClick={() => setActiveTab('reports')}
+                        >
+                            <BarChart3 className="h-3.5 w-3.5 text-amber-300" />
+                            Leave Reports
+                        </Button>
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-xl font-bold h-9 px-3.5 border-white/20 text-white bg-white/10 hover:bg-white/20 shadow-sm gap-1.5 text-xs"
+                            onClick={handleExportExcel}
+                        >
+                            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" />
+                            Export XLSX
+                        </Button>
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-xl font-bold h-9 px-3.5 border-white/20 text-white bg-white/10 hover:bg-white/20 shadow-sm gap-1.5 text-xs"
+                            onClick={handleExportPdf}
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            PDF Report
+                        </Button>
+                        <Dialog open={isGuideOpen} onOpenChange={setIsGuideOpen}>
+                            <DialogTrigger asChild><Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl border-violet-400/40 bg-violet-500/15 px-3.5 text-xs font-bold text-violet-100 hover:bg-violet-500/25"><BookOpen className="h-3.5 w-3.5" /> Guide</Button></DialogTrigger>
+                            <DialogContent className="max-w-xl rounded-3xl">
+                                <DialogHeader><DialogTitle>{leaveGuide.title}</DialogTitle><DialogDescription>Guide for the currently selected leave management slide. This button remains available across the leave workspace.</DialogDescription></DialogHeader>
+                                <ol className="space-y-3 py-2">{leaveGuide.steps.map((step, index) => <li key={step} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-black text-violet-800">{index + 1}</span><span>{step}</span></li>)}</ol>
+                                <DialogFooter><Button variant="outline" onClick={() => exportLeaveGuidePdf()} className="gap-2"><Download className="h-4 w-4" />Download this guide as PDF</Button></DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                        {!isBranch && <RequestLeaveDialog />}
+                    </div>
                 </div>
             </div>
 
@@ -1259,6 +1467,13 @@ export function LeaveHubClient() {
                         >
                             <CalendarDays className="h-3.5 w-3.5" />
                             <span>Absence Calendar</span>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="reports" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm"
+                        >
+                            <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Leave Reports</span>
                         </TabsTrigger>
                     </TabsList>
                 </div>
@@ -1717,6 +1932,137 @@ export function LeaveHubClient() {
                                     );
                                 })}
                             </div>
+                        </Card>
+                    </TabsContent>
+
+                    {/* Leave Reports & Analytics Center */}
+                    <TabsContent value="reports" className="m-0 focus-visible:ring-0 space-y-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {[
+                                { id: 'register' as const, title: 'Leave Register & Audit', desc: 'Complete filtered leave application log with HR & branch remarks.', icon: FileText, accent: 'border-l-slate-900' },
+                                { id: 'quotas' as const, title: 'Staff Quota & Balances', desc: 'CL, ML, LWP, and OD entitlements vs used & remaining balance.', icon: Users, accent: 'border-l-emerald-600' },
+                                { id: 'payroll-lwp' as const, title: 'Monthly Payroll LWP', desc: `Approved leave & unpaid LWP deduction summary for ${format(new Date(selectedYear, selectedMonth - 1, 1), 'MMM yyyy')}.`, icon: BarChart3, accent: 'border-l-rose-600' },
+                                { id: 'department' as const, title: 'Department Utilization', desc: 'Department-wise staff strength, requests, and absence days.', icon: Layers, accent: 'border-l-indigo-600' },
+                            ].map((item) => {
+                                const Icon = item.icon;
+                                const isActive = activeLeaveReport === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => setActiveLeaveReport(item.id)}
+                                        className={cn(
+                                            'text-left rounded-2xl border border-l-4 p-4 transition-all bg-white dark:bg-slate-900 shadow-xs hover:shadow-md',
+                                            item.accent,
+                                            isActive ? 'ring-2 ring-emerald-500 border-emerald-500' : 'border-slate-200 dark:border-slate-800'
+                                        )}
+                                    >
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <span className="text-xs font-black text-slate-900 dark:text-white">{item.title}</span>
+                                            <Icon className="h-4 w-4 text-slate-500" />
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 leading-relaxed">{item.desc}</p>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <Card className="rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
+                            <CardHeader className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <Badge className="bg-slate-900 text-emerald-300 text-[9px] font-black uppercase tracking-widest border-none">
+                                            Institutional Leave Report
+                                        </Badge>
+                                        <Badge variant="outline" className="text-[10px] font-bold">
+                                            {leaveReportDataset.rows.length} Record{leaveReportDataset.rows.length === 1 ? '' : 's'}
+                                        </Badge>
+                                    </div>
+                                    <CardTitle className="text-lg font-black text-slate-900 dark:text-white">
+                                        {leaveReportDataset.title}
+                                    </CardTitle>
+                                    <CardDescription className="text-xs mt-0.5">
+                                        {leaveReportDataset.subtitle}
+                                    </CardDescription>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => window.print()}
+                                        className="h-9 px-3 rounded-xl font-bold text-xs gap-1.5"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" /> Print
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleExportActiveLeaveReportExcel}
+                                        className="h-9 px-3 rounded-xl font-bold text-xs border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 gap-1.5"
+                                    >
+                                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Export Excel
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={handleExportActiveLeaveReportPdf}
+                                        className="h-9 px-3.5 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
+                                    >
+                                        <Download className="h-3.5 w-3.5" /> Download PDF
+                                    </Button>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="p-0 overflow-x-auto max-h-[560px] overflow-y-auto">
+                                <Table>
+                                    <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b">
+                                        <TableRow className="border-none">
+                                            {leaveReportDataset.headers.map((h, i) => (
+                                                <TableHead key={i} className="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 py-3 whitespace-nowrap">
+                                                    {h}
+                                                </TableHead>
+                                            ))}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {leaveReportDataset.rows.length > 0 ? (
+                                            leaveReportDataset.rows.map((row, rIdx) => (
+                                                <TableRow key={rIdx} className={cn('hover:bg-emerald-50/40 border-b border-slate-100 dark:border-slate-800', rIdx % 2 === 1 && 'bg-slate-50/40 dark:bg-slate-900/40')}>
+                                                    {row.map((cell, cIdx) => {
+                                                        const str = String(cell ?? '');
+                                                        const isStatusBadge = ['Approved', 'Pending', 'Rejected', 'Full Pay'].includes(str);
+                                                        return (
+                                                            <TableCell key={cIdx} className="text-xs py-2.5 whitespace-nowrap font-medium">
+                                                                {isStatusBadge ? (
+                                                                    <Badge className={cn(
+                                                                        'text-[9px] font-black uppercase border-none',
+                                                                        str === 'Approved' || str === 'Full Pay' ? 'bg-emerald-100 text-emerald-800' :
+                                                                        str === 'Pending' ? 'bg-amber-100 text-amber-800' :
+                                                                        'bg-rose-100 text-rose-800'
+                                                                    )}>
+                                                                        {str}
+                                                                    </Badge>
+                                                                ) : typeof cell === 'number' ? (
+                                                                    <span className="font-mono tabular-nums font-bold">{cell}</span>
+                                                                ) : (
+                                                                    <span>{str || '—'}</span>
+                                                                )}
+                                                            </TableCell>
+                                                        );
+                                                    })}
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={leaveReportDataset.headers.length} className="h-40 text-center text-xs text-slate-500">
+                                                    No records found for this report and filter selection.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
                         </Card>
                     </TabsContent>
                 </div>

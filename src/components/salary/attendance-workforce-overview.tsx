@@ -133,7 +133,7 @@ export function AttendanceWorkforceOverview({
             SGPC Institutional Workforce & Biometrics Bureau
           </div>
           <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white flex items-center gap-3">
-            Attendance & Leave Hub
+            Attendance Desk
             <Badge className="bg-teal-500/20 text-teal-300 border border-teal-500/30 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-lg">
               Live Biometrics
             </Badge>
@@ -176,7 +176,7 @@ export function AttendanceWorkforceOverview({
               <div>
                 <div className="flex items-center gap-2">
                   <CardTitle className="text-sm font-black text-slate-900">
-                    Attendance & Leave Operational Readiness Checklist
+                    Attendance Desk Operational Readiness Checklist
                   </CardTitle>
                   <Badge variant="outline" className="text-[10px] font-black border-teal-300 bg-teal-50 text-teal-800">
                     {completedStages} of {checklistItems.length} Stages Ready

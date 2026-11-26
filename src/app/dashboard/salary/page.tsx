@@ -14,6 +14,8 @@ import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
 import DraftsTab from './drafts-tab';
+import IndividualAttendanceTab from './individual-attendance-tab';
+import { InteractiveSalaryGlanceSheet } from '@/components/salary/interactive-salary-glance-sheet';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
@@ -183,6 +185,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -195,6 +198,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -207,6 +211,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canCalculateSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'interactive_sheet', label: 'Interactive Sheet', icon: FileSpreadsheet },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
@@ -384,7 +389,7 @@ export default function SalaryManagementPage() {
                     <LayoutDashboard className="h-4 w-4" /> Attendance Matrix Grid
                   </TabsTrigger>
                   <TabsTrigger value="sheet" className="gap-2 rounded-lg px-3 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-950">
-                    <FileSpreadsheet className="h-4 w-4" /> Interactive Sheet
+                    <Users className="h-4 w-4" /> Individual Attendance
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -392,7 +397,7 @@ export default function SalaryManagementPage() {
                 <DetailedAttendanceReport />
               </TabsContent>
               <TabsContent value="sheet" className="m-0 focus-visible:ring-0">
-                <AttendanceSpreadsheetDialog isEmbedded />
+                <IndividualAttendanceTab />
               </TabsContent>
             </Tabs>
           </TabsContent>
@@ -401,6 +406,9 @@ export default function SalaryManagementPage() {
           </TabsContent>
           <TabsContent value="drafts" className="m-0 focus-visible:ring-0">
             <DraftsTab onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />
+          </TabsContent>
+          <TabsContent value="interactive_sheet" className="m-0 focus-visible:ring-0">
+            <InteractiveSalaryGlanceSheet />
           </TabsContent>
           <TabsContent value="review" className="m-0 focus-visible:ring-0">
             <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId} />

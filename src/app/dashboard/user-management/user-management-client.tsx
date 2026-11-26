@@ -141,7 +141,7 @@ export function UserManagementClient() {
   const getAllowedTab = (tab: string | null) => {
     if (!tab) return 'overview';
     if (tab === 'members') return 'directory';
-    if (['overview', 'directory', 'permissions', 'security', 'history'].includes(tab)) {
+    if (['overview', 'directory', 'students', 'permissions', 'security', 'history'].includes(tab)) {
       return tab;
     }
     return 'overview';
@@ -673,62 +673,106 @@ const directoryAuthVerificationCache = new Map<string, { verifiedIds: Set<string
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
 
-  const directoryUserRecords: DirectoryUserRecord[] = React.useMemo(() => {
-    return usersToDisplay.map((u: any) => {
-      const matchedEmployee = (employees || []).find((emp: any) => {
-        if (u.employeeId && emp.id === u.employeeId) return true;
-        if (emp.userId && emp.userId === u.id) return true;
-        const empEmail = String(emp.email || emp.officialEmail || emp.personalEmail || '').trim().toLowerCase();
-        const userEmail = String(u.email || '').trim().toLowerCase();
-        if (empEmail && userEmail && empEmail === userEmail) return true;
-        return false;
+  const isStudentAccount = React.useCallback((u: any) => {
+    const email = String(u?.email || '').trim().toLowerCase();
+    const sysRole = String(u?.systemRole || '').trim().toLowerCase();
+    const role = String(u?.role || '').trim().toLowerCase();
+    return (
+      sysRole === 'student' ||
+      role === 'student' ||
+      email.endsWith('@student.sgpcledger.local') ||
+      email.startsWith('student-') ||
+      Boolean(u?.studentId)
+    );
+  }, []);
+
+  const allMappedRecords: DirectoryUserRecord[] = React.useMemo(() => {
+    return usersToDisplay
+      .filter((u: any) => {
+        const hasName = Boolean(String(u.name || '').trim());
+        const hasEmail = Boolean(String(u.email || '').trim());
+        const hasEmployee = Boolean(u.employeeId);
+        const hasStudent = Boolean(u.studentId);
+        // Drop empty/orphan ghost records with no name, email, or linked profile
+        return hasName || hasEmail || hasEmployee || hasStudent;
+      })
+      .map((u: any) => {
+        const matchedEmployee = (employees || []).find((emp: any) => {
+          if (u.employeeId && emp.id === u.employeeId) return true;
+          if (emp.userId && emp.userId === u.id) return true;
+          const empEmail = String(emp.email || emp.officialEmail || emp.personalEmail || '').trim().toLowerCase();
+          const userEmail = String(u.email || '').trim().toLowerCase();
+          if (empEmail && userEmail && empEmail === userEmail) return true;
+          return false;
+        });
+
+        const isStudent = isStudentAccount(u);
+        const isTeaching = !isStudent && isTeachingStaffDesignation(matchedEmployee?.designation || u.role);
+        const category = isStudent
+          ? 'Student Account'
+          : (matchedEmployee?.staffCategory || matchedEmployee?.category || (isTeaching ? 'Teaching Staff' : 'Non-Teaching Staff'));
+        const department = isStudent
+          ? 'Student Portal'
+          : (matchedEmployee?.department || (isTeaching ? 'Academics' : 'Administration'));
+        const designation = isStudent
+          ? 'Student'
+          : (matchedEmployee?.designation || u.role || 'Staff Member');
+        const employmentStatus = (matchedEmployee?.status as any) || 'Active';
+
+        let accountStatus: AccountStatus = 'active';
+        if (u.status === 'suspended') {
+          accountStatus = 'suspended';
+        } else if (u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending') {
+          accountStatus = 'pending_first_login';
+        }
+
+        const accountLinkingStatus: AccountLinkingStatus = matchedEmployee ? 'linked' : 'unlinked';
+        const resolvedName =
+          String(u.name || '').trim() ||
+          String(matchedEmployee?.name || '').trim() ||
+          (String(u.email || '').trim() ? String(u.email).split('@')[0] : 'Staff Member');
+
+        return {
+          id: u.id,
+          uid: u.uid || u.id,
+          name: resolvedName,
+          email: u.email || matchedEmployee?.email || '',
+          role: u.role || (isStudent ? 'student' : 'user'),
+          systemRole: u.systemRole || (isStudent ? 'student' : 'user'),
+          designation,
+          department,
+          staffCategory: category,
+          employmentStatus,
+          accountStatus,
+          accountLinkingStatus,
+          branchId: u.branchId,
+          branchCode: u.branchCode || currentUserProfile?.branchCode,
+          employeeId: matchedEmployee?.id || u.employeeId,
+          employeeSrNo: matchedEmployee?.srNo,
+          phone: u.phone || matchedEmployee?.phoneNumber || matchedEmployee?.mobileNumber || matchedEmployee?.phone,
+          twoFactorEnabled: Boolean(u.twoFactorEnabled),
+          temporaryPassword: u.temporaryPassword,
+          isTemporaryPassword: Boolean(u.isTemporaryPassword),
+          mustChangePassword: Boolean(u.mustChangePassword),
+          inviteStatus: u.inviteStatus || (u.mustChangePassword ? 'pending' : 'accepted'),
+          createdAt: u.createdAt,
+          lastLoginAt: u.lastLoginAt,
+          assignedPresetId: u.assignedPresetId,
+          verifiedInAuth: verifiedDirectoryUserIds ? verifiedDirectoryUserIds.has(u.id) : true,
+          isStudentAccount: isStudent,
+        } as DirectoryUserRecord & { isStudentAccount?: boolean };
       });
+  }, [usersToDisplay, employees, verifiedDirectoryUserIds, currentUserProfile?.branchCode, isStudentAccount]);
 
-      const isTeaching = isTeachingStaffDesignation(matchedEmployee?.designation || u.role);
-      const category = matchedEmployee?.staffCategory || matchedEmployee?.category || (isTeaching ? 'Teaching Staff' : 'Non-Teaching Staff');
-      const department = matchedEmployee?.department || (isTeaching ? 'Academics' : 'Administration');
-      const designation = matchedEmployee?.designation || u.role || 'Staff Member';
-      const employmentStatus = (matchedEmployee?.status as any) || 'Active';
+  const directoryUserRecords: DirectoryUserRecord[] = React.useMemo(
+    () => allMappedRecords.filter((r: any) => !r.isStudentAccount),
+    [allMappedRecords]
+  );
 
-      let accountStatus: AccountStatus = 'active';
-      if (u.status === 'suspended') {
-        accountStatus = 'suspended';
-      } else if (u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending') {
-        accountStatus = 'pending_first_login';
-      }
-
-      const accountLinkingStatus: AccountLinkingStatus = matchedEmployee ? 'linked' : 'unlinked';
-
-      return {
-        id: u.id,
-        uid: u.uid || u.id,
-        name: u.name || matchedEmployee?.name || 'Unnamed User',
-        email: u.email || matchedEmployee?.email || '',
-        role: u.role || 'user',
-        systemRole: u.systemRole || 'user',
-        designation,
-        department,
-        staffCategory: category,
-        employmentStatus,
-        accountStatus,
-        accountLinkingStatus,
-        branchId: u.branchId,
-        branchCode: u.branchCode || currentUserProfile?.branchCode,
-        employeeId: matchedEmployee?.id || u.employeeId,
-        employeeSrNo: matchedEmployee?.srNo,
-        phone: u.phone || matchedEmployee?.phoneNumber || matchedEmployee?.mobileNumber || matchedEmployee?.phone,
-        twoFactorEnabled: Boolean(u.twoFactorEnabled),
-        temporaryPassword: u.temporaryPassword,
-        isTemporaryPassword: Boolean(u.isTemporaryPassword),
-        mustChangePassword: Boolean(u.mustChangePassword),
-        inviteStatus: u.inviteStatus || (u.mustChangePassword ? 'pending' : 'accepted'),
-        createdAt: u.createdAt,
-        lastLoginAt: u.lastLoginAt,
-        assignedPresetId: u.assignedPresetId,
-        verifiedInAuth: verifiedDirectoryUserIds ? verifiedDirectoryUserIds.has(u.id) : true,
-      };
-    });
-  }, [usersToDisplay, employees, verifiedDirectoryUserIds, currentUserProfile?.branchCode]);
+  const studentUserRecords: DirectoryUserRecord[] = React.useMemo(
+    () => allMappedRecords.filter((r: any) => r.isStudentAccount),
+    [allMappedRecords]
+  );
 
   const linkedStaffCount = React.useMemo(() => {
     return directoryUserRecords.filter(r => r.accountLinkingStatus === 'linked').length;
@@ -980,7 +1024,14 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>User Directory</span>
+              <span>Staff Users ({directoryUserRecords.length})</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="students"
+              className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm"
+            >
+              <Users className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Student Accounts ({studentUserRecords.length})</span>
             </TabsTrigger>
 
 
@@ -1030,6 +1081,21 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           <UserDirectoryTab
             records={directoryUserRecords}
             employees={employees || []}
+            branches={branches || []}
+            onSelectUserForProfile={(u: DirectoryUserRecord) => {
+              setSelectedUserForDrawer(u);
+              setIsDrawerOpen(true);
+            }}
+            onToggle2FA={handleToggleSingle2FA}
+            onToggleStatus={handleToggleAccountStatus}
+            currentUserRole={currentUserRole}
+          />
+        </TabsContent>
+
+        <TabsContent value="students" className="m-0 focus-visible:ring-0">
+          <UserDirectoryTab
+            records={studentUserRecords}
+            employees={[]}
             branches={branches || []}
             onSelectUserForProfile={(u: DirectoryUserRecord) => {
               setSelectedUserForDrawer(u);

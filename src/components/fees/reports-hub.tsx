@@ -54,7 +54,7 @@ import {
   exportReportToPdf,
 } from '@/lib/fee-reports-dataset';
 import Image from 'next/image';
-import { computeFeeColumnTotals, deriveFeeReportStats, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
+import { computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
 import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import {
@@ -263,28 +263,54 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
     [activeChips]
   );
 
+  const [isCompactRows, setIsCompactRows] = React.useState(false);
+
   // Totals derived strictly from filtered rows
   const filteredTotals = React.useMemo(
     () => computeFeeColumnTotals(baseReportData.headers, sortedRows),
     [baseReportData.headers, sortedRows]
   );
 
+  const strengthColIdx = React.useMemo(
+    () => baseReportData.headers.findIndex((h) => isFeeCountColumn(h)),
+    [baseReportData.headers]
+  );
+
   const effectiveStats = React.useMemo(() => {
-    if (activeFiltersCount === 0) return baseReportData.stats;
+    const rowStrengthSum = strengthColIdx >= 0
+      ? sortedRows.reduce((sum, r) => sum + toFeeNumber(r[strengthColIdx]), 0)
+      : null;
+
+    if (activeFiltersCount === 0) {
+      return rowStrengthSum !== null
+        ? { ...baseReportData.stats, totalStudents: rowStrengthSum }
+        : baseReportData.stats;
+    }
+
     const derived = deriveFeeReportStats(baseReportData.headers, filteredTotals);
     const largestMoneyColumn = filteredTotals.columnTotals.reduce((max, value) => Math.max(max, value), 0);
     const totalDemand = derived.totalDemand ?? largestMoneyColumn;
     const totalCollected = derived.totalCollected ?? largestMoneyColumn;
     const totalOutstanding = derived.totalOutstanding ?? 0;
     const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
+
+    let totalStudents = rowStrengthSum !== null ? rowStrengthSum : sortedRows.length;
+    if (rowStrengthSum === null) {
+      const admIdx = baseReportData.headers.findIndex((h) => /admission\s*no/i.test(h));
+      if (admIdx >= 0) {
+        const unique = new Set(sortedRows.map((r) => String(r[admIdx] || '').trim()).filter((v) => v && v !== '—'));
+        if (unique.size > 0) totalStudents = unique.size;
+      }
+    }
+
     return {
-      totalStudents: sortedRows.length,
+      totalStudents,
       totalDemand,
       totalCollected,
       totalOutstanding,
       recoveryRate,
     };
-  }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, filteredTotals, sortedRows.length]);
+  }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, filteredTotals, sortedRows, strengthColIdx]);
 
   // Live QR Code reflecting current filtered state
   React.useEffect(() => {
@@ -907,14 +933,14 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
         <Card className="rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-600 bg-white dark:bg-slate-900 p-4 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider">Visible Rows</span>
+            <span className="text-[10px] font-black uppercase tracking-wider">Enrolled Strength</span>
             <Users className="h-4 w-4 text-blue-600" />
           </div>
           <div className="text-2xl font-black tracking-tight text-slate-900 dark:text-white font-mono tabular-nums">
-            {sortedRows.length.toLocaleString('en-IN')}
+            {effectiveStats.totalStudents.toLocaleString('en-IN')}
           </div>
           <p className="text-[10px] font-semibold text-slate-500 mt-1">
-            {activeFiltersCount > 0 ? `Filtered from ${baseReportData.rows.length} rows` : `${effectiveStats.totalStudents.toLocaleString('en-IN')} Session Roster`}
+            {sortedRows.length.toLocaleString('en-IN')} {strengthColIdx >= 0 ? 'classes' : 'rows'}{activeFiltersCount > 0 ? ` (of ${baseReportData.rows.length})` : ''}
           </p>
         </Card>
 
@@ -1005,6 +1031,34 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                   {filterSummaryText}
                 </p>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="hidden xl:flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 px-3.5 py-2 text-[11px]">
+                <div>
+                  <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Strength</span>
+                  <span className="font-mono font-black text-slate-900 dark:text-white">{effectiveStats.totalStudents.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                <div>
+                  <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Realized</span>
+                  <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">{currencyFormatter.format(effectiveStats.totalCollected)}</span>
+                </div>
+                <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                <div>
+                  <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Pending</span>
+                  <span className="font-mono font-black text-rose-600 dark:text-rose-400">{currencyFormatter.format(effectiveStats.totalOutstanding)}</span>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCompactRows((v) => !v)}
+                className="print:hidden h-8 px-2.5 rounded-lg text-[11px] font-bold border-slate-300 dark:border-slate-700"
+                title="Toggle compact or comfortable table row spacing"
+              >
+                {isCompactRows ? 'Comfortable View' : 'Compact View'}
+              </Button>
             </div>
           </div>
 
@@ -1592,7 +1646,8 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                         <TableCell
                           key={cIdx}
                           className={cn(
-                            'text-xs font-medium py-3 whitespace-nowrap',
+                            'text-xs font-medium whitespace-nowrap',
+                            isCompactRows ? 'py-1.5' : 'py-3',
                             isNumericColumn && 'text-right font-mono tabular-nums'
                           )}
                         >
@@ -1603,7 +1658,7 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                               title="Open student fee dashboard"
                               onClick={() => onOpenStudent(targetStudentId)}
                             >
-                              {typeof cell === 'number' ? Number(cell).toLocaleString('en-IN') : cellStr || '—'}
+                              {typeof cell === 'number' ? currencyFormatter.format(Number(cell)) : cellStr || '—'}
                             </button>
                           ) : isStatus ? (
                             <Badge
@@ -1622,7 +1677,7 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                             </Badge>
                           ) : typeof cell === 'number' ? (
                             <span className={cn('font-mono tabular-nums', isMoneyColumn ? 'font-bold text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-300')}>
-                              {Number(cell).toLocaleString('en-IN')}
+                              {isMoneyColumn ? currencyFormatter.format(Number(cell)) : Number(cell).toLocaleString('en-IN')}
                             </span>
                           ) : (
                             <span>{cellStr || '—'}</span>
@@ -1660,21 +1715,32 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
             {sortedRows.length > 0 && (
               <TableFooter className="bg-slate-900 text-white font-black text-xs">
                 <TableRow className="border-none hover:bg-slate-900">
-                  {baseReportData.headers.map((header, index) => (
-                    <TableCell
-                      key={index}
-                      className={cn(
-                        'py-4 whitespace-nowrap',
-                        index === 0 ? 'uppercase tracking-wider text-amber-400 text-left' : 'text-right font-mono tabular-nums'
-                      )}
-                    >
-                      {index === 0
-                        ? `TOTAL · ${sortedRows.length} row${sortedRows.length === 1 ? '' : 's'}`
-                        : filteredTotals.additive[index] && filteredTotals.columnTotals[index] !== 0
-                        ? currencyFormatter.format(filteredTotals.columnTotals[index])
-                        : ''}
-                    </TableCell>
-                  ))}
+                  {baseReportData.headers.map((header, index) => {
+                    const isCountCol = isFeeCountColumn(header);
+                    const isRecoveryCol = /recovery\s*rate|recovery\s*%/i.test(header);
+                    const countSum = isCountCol
+                      ? sortedRows.reduce((sum, r) => sum + toFeeNumber(r[index]), 0)
+                      : 0;
+                    return (
+                      <TableCell
+                        key={index}
+                        className={cn(
+                          'py-4 whitespace-nowrap',
+                          index === 0 ? 'uppercase tracking-wider text-amber-400 text-left' : 'text-right font-mono tabular-nums'
+                        )}
+                      >
+                        {index === 0
+                          ? `TOTAL · ${sortedRows.length} row${sortedRows.length === 1 ? '' : 's'}`
+                          : isCountCol
+                          ? countSum.toLocaleString('en-IN')
+                          : isRecoveryCol
+                          ? `${effectiveStats.recoveryRate}%`
+                          : filteredTotals.additive[index] && filteredTotals.columnTotals[index] !== 0
+                          ? currencyFormatter.format(filteredTotals.columnTotals[index])
+                          : ''}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               </TableFooter>
             )}

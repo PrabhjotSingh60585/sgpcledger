@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Building2,
   Users,
@@ -43,8 +44,11 @@ const numberFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0
 });
 
+const BUDGET_FINANCIAL_YEARS = ['2025-26', '2026-27', '2027-28', '2028-29'] as const;
+
 export function SgpcOfficialBudgetSchedule2026() {
   const { toast } = useToast();
+  const [selectedBudgetYear, setSelectedBudgetYear] = React.useState<string>('2026-27');
   const [activeSubTab, setActiveSubTab] = React.useState<string>('income_expense');
   const [langMode, setLangMode] = React.useState<'bilingual' | 'pa' | 'en'>('bilingual');
   const [editOnScreen, setEditOnScreen] = React.useState(false);
@@ -52,14 +56,29 @@ export function SgpcOfficialBudgetSchedule2026() {
   const [scheduleData, setScheduleData] = React.useState<any>(SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
   const d = scheduleData;
 
+  const yearLabels = React.useMemo(() => {
+    const startYear = Number(selectedBudgetYear.split('-')[0]) || 2026;
+    const fmtFy = (y: number) => `${y}-${String(y + 1).slice(-2)}`;
+    return {
+      prior2: fmtFy(startYear - 3),
+      prior1: fmtFy(startYear - 2),
+      currentBase: fmtFy(startYear - 1),
+      proposed: fmtFy(startYear),
+    };
+  }, [selectedBudgetYear]);
+
+  const storageKeyForYear = (yr: string) => `sgpc_official_budget_proforma_${yr.replace(/[^0-9]/g, '_')}`;
+
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem('sgpc_official_budget_proforma_2026_27');
-      if (saved) setScheduleData(JSON.parse(saved));
+      const saved = window.localStorage.getItem(storageKeyForYear(selectedBudgetYear));
+      setScheduleData(saved ? JSON.parse(saved) : SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
+      setHasUnsavedEdits(false);
     } catch (error) {
       console.warn('Could not load saved official budget proforma', error);
+      setScheduleData(SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
     }
-  }, []);
+  }, [selectedBudgetYear]);
 
   const updateField = (path: (string | number)[], value: string | number) => {
     setScheduleData((current: any) => {
@@ -81,18 +100,33 @@ export function SgpcOfficialBudgetSchedule2026() {
 
   const handleSaveOnScreen = () => {
     try {
-      window.localStorage.setItem('sgpc_official_budget_proforma_2026_27', JSON.stringify(scheduleData));
+      window.localStorage.setItem(storageKeyForYear(selectedBudgetYear), JSON.stringify(scheduleData));
       setHasUnsavedEdits(false);
       setEditOnScreen(false);
-      toast({ title: 'Budget Proforma Saved', description: 'Your on-screen edits have been saved in this browser.' });
+      toast({ title: `Budget Proforma (${selectedBudgetYear}) Saved`, description: `Your on-screen edits for FY ${selectedBudgetYear} have been saved.` });
     } catch {
       toast({ title: 'Save failed', description: 'Could not save the proforma. Please try again.', variant: 'destructive' });
     }
   };
 
+  const handleClonePreviousYear = () => {
+    const startYear = Number(selectedBudgetYear.split('-')[0]) || 2026;
+    const prevKey = storageKeyForYear(`${startYear - 1}-${String(startYear).slice(-2)}`);
+    try {
+      const prevSaved = window.localStorage.getItem(prevKey);
+      const source = prevSaved ? JSON.parse(prevSaved) : SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES;
+      setScheduleData(JSON.parse(JSON.stringify(source)));
+      setHasUnsavedEdits(true);
+      setEditOnScreen(true);
+      toast({ title: `Cloned into FY ${selectedBudgetYear}`, description: 'Previous year figures loaded into edit mode. Review and click Save Changes.' });
+    } catch {
+      toast({ title: 'Clone Failed', variant: 'destructive' });
+    }
+  };
+
   const handleCancelOnScreen = () => {
     try {
-      const saved = window.localStorage.getItem('sgpc_official_budget_proforma_2026_27');
+      const saved = window.localStorage.getItem(storageKeyForYear(selectedBudgetYear));
       setScheduleData(saved ? JSON.parse(saved) : SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
     } catch {
       setScheduleData(SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES);
@@ -233,11 +267,27 @@ export function SgpcOfficialBudgetSchedule2026() {
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
+          <Select value={selectedBudgetYear} onValueChange={setSelectedBudgetYear}>
+            <SelectTrigger className="h-9 w-[145px] bg-white/10 border-white/30 text-white text-xs font-bold">
+              <Calendar className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
+              <SelectValue placeholder="Budget Year" />
+            </SelectTrigger>
+            <SelectContent>
+              {BUDGET_FINANCIAL_YEARS.map((fy) => (
+                <SelectItem key={fy} value={fy} className="text-xs font-bold">
+                  FY {fy}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleClonePreviousYear} variant="outline" className="border-amber-400/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 text-xs h-9 gap-1.5">
+            Clone Prev Year
+          </Button>
             <span className="text-xs font-black tracking-widest uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
-              SGPC ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ 2026-27
+              SGPC ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ {selectedBudgetYear}
             </span>
             <Badge variant="outline" className="text-white border-white/20 text-[11px]">
-              ਫਾਈਲ ਰੈਫਰੈਂਸ: Budget files 2026-27_
+              Multi-Year Budget FY {selectedBudgetYear}
             </Badge>
           </div>
           <h2 className="text-2xl font-black tracking-tight text-white">
@@ -249,6 +299,22 @@ export function SgpcOfficialBudgetSchedule2026() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Select value={selectedBudgetYear} onValueChange={setSelectedBudgetYear}>
+            <SelectTrigger className="h-9 w-[145px] bg-white/10 border-white/30 text-white text-xs font-bold">
+              <Calendar className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
+              <SelectValue placeholder="Budget Year" />
+            </SelectTrigger>
+            <SelectContent>
+              {BUDGET_FINANCIAL_YEARS.map((fy) => (
+                <SelectItem key={fy} value={fy} className="text-xs font-bold">
+                  FY {fy}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleClonePreviousYear} variant="outline" className="border-amber-400/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 text-xs h-9 gap-1.5">
+            Clone Prev Year
+          </Button>
           {!editOnScreen ? (
             <Button onClick={() => setEditOnScreen(true)} variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20 text-xs h-9 gap-1.5">
               <Edit3 className="w-4 h-4" /> Edit On Screen
@@ -304,23 +370,23 @@ export function SgpcOfficialBudgetSchedule2026() {
             <CardHeader className="bg-slate-50 dark:bg-slate-900 border-b py-3 px-4">
               <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center justify-between">
                 <span>ਭਾਗ- ਅ: ਸੰਸਥਾ ਦੇ ਆਮਦਨ ਅਤੇ ਖ਼ਰਚਿਆਂ ਸਬੰਧੀ ਜਾਣਕਾਰੀ (ਪਿਛਲੇ ਤਿੰਨ ਸਾਲਾਂ ਦੀ ਤੁਲਨਾ ਸਮੇਤ)</span>
-                <Badge variant="outline" className="text-xs font-mono">2023-24 to 2026-27</Badge>
+                <Badge variant="outline" className="text-xs font-mono">{yearLabels.prior2} to {yearLabels.proposed}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse min-w-max border-separate border-spacing-0">
+                <table className="w-full text-xs text-left border-collapse min-w-max border border-slate-300 dark:border-slate-700">
                   <thead>
                     <tr className="bg-slate-800 text-white text-[11px]">
-                      <th className="p-2.5 border-r border-slate-700 min-w-[260px] font-bold">
+                      <th className="p-2.5 border-r-2 border-slate-500 min-w-[260px] font-bold">
                         <span>ਖਾਤਾ / ਮੱਦ (Head)</span>
                       </th>
-                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2023-24 (Actual)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2024-25 (Actual)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap bg-slate-900">2025-26 (9 Months)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[120px] whitespace-nowrap">2025-26 (3 Months Est.)</th>
-                      <th className="p-2.5 text-right border-r border-slate-700 min-w-[130px] whitespace-nowrap font-bold bg-slate-900 text-amber-300">2025-26 (Full Year)</th>
-                      <th className="p-2.5 text-right min-w-[130px] whitespace-nowrap font-black bg-emerald-950 text-emerald-300">2026-27 (Proposed)</th>
+                      <th className="p-2.5 text-right border-r border-slate-600 min-w-[120px] whitespace-nowrap">{yearLabels.prior2} (Actual)</th>
+                      <th className="p-2.5 text-right border-r-2 border-slate-500 min-w-[120px] whitespace-nowrap">{yearLabels.prior1} (Actual)</th>
+                      <th className="p-2.5 text-right border-r border-slate-600 min-w-[120px] whitespace-nowrap bg-slate-900">{yearLabels.currentBase} (9 Months)</th>
+                      <th className="p-2.5 text-right border-r border-slate-600 min-w-[120px] whitespace-nowrap">{yearLabels.currentBase} (3 Months Est.)</th>
+                      <th className="p-2.5 text-right border-r-2 border-slate-500 min-w-[130px] whitespace-nowrap font-bold bg-slate-900 text-amber-300">{yearLabels.currentBase} (Full Year)</th>
+                      <th className="p-2.5 text-right min-w-[130px] whitespace-nowrap font-black bg-emerald-950 text-emerald-300">{yearLabels.proposed} (Proposed)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -331,12 +397,12 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.incomeRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-amber-50/60 dark:bg-amber-950/30 font-black' : ''}`}>
-                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-amber-700 dark:text-amber-400">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2 border-r-2 border-slate-300 dark:border-slate-600 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','incomeRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2 text-right border-r-2 border-slate-300 dark:border-slate-600 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2 text-right border-r-2 border-slate-300 dark:border-slate-600 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-amber-700 dark:text-amber-400">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
                         <td className="p-2 text-right font-mono tabular-nums min-w-[130px] whitespace-nowrap font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">{editOnScreen ? renderEditable(['incomeStatement','incomeRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}
@@ -348,12 +414,12 @@ export function SgpcOfficialBudgetSchedule2026() {
                     </tr>
                     {d.incomeStatement.expenseRows.map((r: any, i: number) => (
                       <tr key={i} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 ${i === 4 ? 'bg-slate-200/60 dark:bg-slate-800 font-black' : i === 5 ? 'bg-emerald-50/70 dark:bg-emerald-950/40 font-black text-emerald-800 dark:text-emerald-300' : ''}`}>
-                        <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
-                        <td className="p-2 text-right border-r border-slate-200 dark:border-slate-800 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-rose-700 dark:text-rose-400">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
+                        <td className="p-2 border-r-2 border-slate-300 dark:border-slate-600 font-medium min-w-[260px]" title={r.namePa}>{renderEditable(['incomeStatement','expenseRows',i,'namePa'], r.namePa, false)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y23'], r.y23) : numberFormatter.format(r.y23)}</td>
+                        <td className="p-2 text-right border-r-2 border-slate-300 dark:border-slate-600 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'y24'], r.y24) : numberFormatter.format(r.y24)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap bg-slate-50/50 dark:bg-slate-900/30">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m9'], r.m9) : numberFormatter.format(r.m9)}</td>
+                        <td className="p-2 text-right border-r border-slate-300 dark:border-slate-700 font-mono tabular-nums min-w-[120px] whitespace-nowrap">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'m3'], r.m3) : numberFormatter.format(r.m3)}</td>
+                        <td className="p-2 text-right border-r-2 border-slate-300 dark:border-slate-600 font-mono tabular-nums min-w-[130px] whitespace-nowrap font-bold text-rose-700 dark:text-rose-400">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'fy25'], r.fy25) : numberFormatter.format(r.fy25)}</td>
                         <td className="p-2 text-right font-mono tabular-nums min-w-[130px] whitespace-nowrap font-black text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">{editOnScreen ? renderEditable(['incomeStatement','expenseRows',i,'demand26'], r.demand26) : numberFormatter.format(r.demand26)}</td>
                       </tr>
                     ))}

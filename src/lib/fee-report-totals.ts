@@ -45,6 +45,16 @@ export function isFeeMoneyColumn(header: string): boolean {
   return /amount|fee|demand|expected|collect|paid|balance|due|outstanding|concession|discount|fine|charges|total|inr|₹|rupee|annual|monthly charge|estimate|arrears/.test(h);
 }
 
+/**
+ * True when a column holds an additive integer tally (e.g. Enrolled Strength)
+ * that should be summed in the TOTAL row without currency formatting.
+ */
+export function isFeeCountColumn(header: string): boolean {
+  const h = String(header || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!h || isFeeMoneyColumn(h)) return false;
+  return /^(enrolled strength|strength|students|student count|enrolled|receipt count|total students)$/.test(h);
+}
+
 export interface FeeColumnTotals {
   /** Per-column totals aligned with the headers; 0 for non-money columns. */
   columnTotals: number[];
@@ -94,14 +104,31 @@ export function buildFeeTotalsById(
   rows: Array<Array<string | number>>,
   label = 'TOTAL',
 ): Record<string, number | string> | undefined {
-  const totals = computeFeeColumnTotals(columns.map((column) => column.header), rows);
-  if (!totals.moneyColumnIndexes.length) return undefined;
+  const headers = columns.map((column) => column.header);
+  const totals = computeFeeColumnTotals(headers, rows);
+  const countFlags = headers.map((header) => isFeeCountColumn(header));
+  const hasCounts = countFlags.some(Boolean);
+  if (!totals.moneyColumnIndexes.length && !hasCounts) return undefined;
 
   const result: Record<string, number | string> = {};
   columns.forEach((column, index) => {
     if (index === 0) result[column.id] = label;
-    if (totals.additive[index]) result[column.id] = totals.columnTotals[index];
+    if (totals.additive[index]) {
+      result[column.id] = totals.columnTotals[index];
+    } else if (countFlags[index]) {
+      result[column.id] = (rows || []).reduce((sum, row) => sum + toFeeNumber(Array.isArray(row) ? row[index] : 0), 0);
+    }
   });
+
+  // Populate weighted Recovery Rate % in the TOTAL row when both demand & collected exist
+  const recoveryIdx = headers.findIndex((h) => /recovery\s*rate|recovery\s*%/i.test(h));
+  if (recoveryIdx >= 0) {
+    const derived = deriveFeeReportStats(headers, totals);
+    if (derived.totalDemand && derived.totalDemand > 0 && derived.totalCollected !== undefined) {
+      const pct = Math.round(Math.min(100, (derived.totalCollected / derived.totalDemand) * 100));
+      result[columns[recoveryIdx].id] = `${pct}%`;
+    }
+  }
   return result;
 }
 

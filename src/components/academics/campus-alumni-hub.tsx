@@ -17,8 +17,10 @@ import {
   GraduationCap, Users, Search, Plus, Edit, Trash2, Mail, Phone,
   MapPin, Calendar, Briefcase, Award, Heart, Star, Globe, Building,
   BookOpen, ChevronRight, Filter, Linkedin, Twitter, MessageCircle,
-  Trophy, Sparkles, TrendingUp, Quote, ExternalLink,
+  Trophy, Sparkles, TrendingUp, Quote, ExternalLink, FileSpreadsheet,
+  CheckCircle2, LayoutGrid, List,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -452,6 +454,34 @@ export function CampusAlumniHub() {
 
   const mentors = React.useMemo(() => alumni.filter(a => a.willingToMentor && a.status === 'Verified'), [alumni]);
   const verifiedCount = alumni.filter(a => a.status === 'Verified').length;
+  const [directoryLayout, setDirectoryLayout] = React.useState<'cards' | 'table'>('cards');
+
+  const handleExportAlumniExcel = () => {
+    const rows = filtered.map((a, idx) => ({
+      'Sr.No': idx + 1,
+      'Full Name': a.fullName,
+      'Batch': a.batch,
+      'Graduation Year': a.graduationYear,
+      'Class': a.className,
+      'Current Role': a.currentRole || '',
+      'Organization': a.currentOrganization || '',
+      'Location': a.location || '',
+      'Email': a.email || '',
+      'Phone': a.phone || '',
+      'Willing to Mentor': a.willingToMentor ? 'Yes' : 'No',
+      'Contribution': a.contributionType || 'None',
+      'Status': a.status,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Alumni Directory');
+    XLSX.writeFile(wb, `SGPC_Alumni_Directory_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast({ title: 'Alumni Directory Exported', description: `Exported ${rows.length} alumni profiles to Excel.` });
+  };
+
+  const handleQuickVerify = async (a: AlumniProfile) => {
+    await handleSave({ ...a, status: 'Verified' });
+  };
 
   return (
     <div className="space-y-6">
@@ -510,11 +540,36 @@ export function CampusAlumniHub() {
             </button>
           ))}
         </div>
-        {isAdmin && (
-          <Button onClick={() => { setEditAlumni(null); setFormOpen(true); }} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-4">
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> Register Alumni
+        <div className="flex flex-wrap items-center gap-2">
+          {activeView === 'directory' && (
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5">
+              <button
+                type="button"
+                onClick={() => setDirectoryLayout('cards')}
+                className={`p-1.5 rounded-lg text-xs ${directoryLayout === 'cards' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                title="Card View"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDirectoryLayout('table')}
+                className={`p-1.5 rounded-lg text-xs ${directoryLayout === 'table' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                title="Table View"
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <Button onClick={handleExportAlumniExcel} variant="outline" className="rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold text-xs h-9 px-3.5 gap-1.5">
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Export Excel
           </Button>
-        )}
+          {isAdmin && (
+            <Button onClick={() => { setEditAlumni(null); setFormOpen(true); }} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9 px-4">
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Register Alumni
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Directory View */}
@@ -564,6 +619,65 @@ export function CampusAlumniHub() {
               <p className="text-slate-500 font-semibold">No alumni found</p>
               {isAdmin && <Button onClick={() => { setEditAlumni(null); setFormOpen(true); }} size="sm" className="rounded-xl"><Plus className="mr-1 h-3 w-3" />Register First Alumni</Button>}
             </div>
+          ) : directoryLayout === 'table' ? (
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                    <tr className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <th className="p-3 border-r border-slate-200 dark:border-slate-700">Alumni Name</th>
+                      <th className="p-3 border-r border-slate-200 dark:border-slate-700">Batch & Class</th>
+                      <th className="p-3 border-r border-slate-200 dark:border-slate-700">Role & Organization</th>
+                      <th className="p-3 border-r border-slate-200 dark:border-slate-700">Contact / Location</th>
+                      <th className="p-3 border-r border-slate-200 dark:border-slate-700">Status</th>
+                      {isAdmin && <th className="p-3 text-right">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filtered.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                        <td className="p-3 border-r border-slate-200 dark:border-slate-800 font-bold text-slate-900 dark:text-white">
+                          <div>{a.fullName}</div>
+                          {a.willingToMentor && <span className="text-[10px] font-bold text-violet-600">Mentor</span>}
+                        </td>
+                        <td className="p-3 border-r border-slate-200 dark:border-slate-800">
+                          <div className="font-semibold">Batch {a.batch}</div>
+                          <div className="text-[10px] text-slate-500">{a.className}</div>
+                        </td>
+                        <td className="p-3 border-r border-slate-200 dark:border-slate-800">
+                          <div className="font-semibold">{a.currentRole || '—'}</div>
+                          <div className="text-[10px] text-slate-500">{a.currentOrganization || ''}</div>
+                        </td>
+                        <td className="p-3 border-r border-slate-200 dark:border-slate-800 text-[11px]">
+                          <div>{a.email || a.phone || '—'}</div>
+                          <div className="text-[10px] text-slate-500">{a.location || ''}</div>
+                        </td>
+                        <td className="p-3 border-r border-slate-200 dark:border-slate-800">
+                          <Badge className={`text-[9px] font-black border ${STATUS_CFG[a.status].className}`}>{a.status}</Badge>
+                        </td>
+                        {isAdmin && (
+                          <td className="p-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {a.status !== 'Verified' && (
+                                <Button size="sm" variant="outline" onClick={() => handleQuickVerify(a)} className="h-7 px-2 text-[10px] font-bold border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" /> Verify
+                                </Button>
+                              )}
+                              <Button size="sm" variant="outline" onClick={() => { setEditAlumni(a); setFormOpen(true); }} className="h-7 px-2 text-[10px] font-bold">
+                                <Edit className="h-3 w-3" />
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => handleDelete(a)} className="h-7 px-2 text-[10px] font-bold text-rose-600 hover:bg-rose-50">
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
               {filtered.map(a => (

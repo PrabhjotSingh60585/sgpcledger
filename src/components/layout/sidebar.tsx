@@ -809,7 +809,7 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/hr-command-centre', label: isPunjabi ? 'ਐਚ.ਆਰ. ਕਮਾਂਡ ਸੈਂਟਰ' : 'HR Command Centre', icon: LayoutDashboard, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800', duty: 'canManageEmployees', featureId: 'salary' },
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ' : 'Salary Management', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਅਤੇ ਛੁੱਟੀ' : 'Attendance & Leave', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
+        { href: '/dashboard/attendance', label: isPunjabi ? 'ਹਾਜ਼ਰੀ ਡੈਸਕ' : 'Attendance Desk', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-emerald-800', notificationCount: pendingLeavesCount, duty: 'canManageAttendance', featureId: 'salary' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         {
           href: '/dashboard/staff-documents',
@@ -912,6 +912,26 @@ export function AppSidebar() {
             { href: '/dashboard/student-ranking?tab=adaptive', label: isPunjabi ? 'ਅਨੁਕੂਲ ਸਿੱਖਿਆ' : 'Adaptive Learning Paths', icon: Target },
           ]
         },
+        {
+          href: '/dashboard/school-programs/academic-enrichment',
+          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰੋਗਰਾਮ ਅਤੇ ਸੇਵਾਵਾਂ' : 'Academic Enrichment & Services',
+          icon: GraduationCap,
+          color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
+          roles: ['admin', 'branch', 'staff'],
+          subItems: [
+            { href: '/dashboard/school-programs/academic-enrichment?module=laboratory', label: 'Laboratory', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=sports', label: 'Sports & PE', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=career', label: 'Career Guidance', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=clubs', label: 'School Clubs', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=scholarships', label: 'Scholarships', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=discipline', label: 'Student Discipline', icon: Layers },
+            { href: '/dashboard/school-programs/academic-enrichment?module=lost_found', label: 'Lost & Found', icon: Layers },
+            { href: '/dashboard/school-programs/campus-events?module=events', label: 'School Events', icon: CalendarDays },
+            { href: '/dashboard/school-programs/campus-events?module=canteen', label: 'Canteen', icon: Layers },
+            { href: '/dashboard/school-programs/campus-events?module=volunteering', label: 'Community Service', icon: Layers },
+            { href: '/dashboard/school-programs/campus-events?module=alumni', label: 'Alumni Network', icon: Contact },
+          ],
+        },
       ]
     },
     {
@@ -935,35 +955,6 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
           duty: 'canManageLibraryCatalogue',
           featureId: 'library',
-        },
-        {
-          href: '/dashboard/school-programs/academic-enrichment',
-          label: 'Academic Enrichment & Student Services',
-          icon: GraduationCap,
-          color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['admin', 'branch', 'staff'],
-          subItems: [
-            { href: '/dashboard/school-programs/academic-enrichment?module=laboratory', label: 'Laboratory', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=sports', label: 'Sports & PE', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=career', label: 'Career Guidance', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=clubs', label: 'School Clubs', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=scholarships', label: 'Scholarships', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=discipline', label: 'Student Discipline', icon: Layers },
-            { href: '/dashboard/school-programs/academic-enrichment?module=lost_found', label: 'Lost & Found', icon: Layers },
-          ],
-        },
-        {
-          href: '/dashboard/school-programs/campus-events',
-          label: 'Campus, Events & Alumni',
-          icon: CalendarDays,
-          color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['admin', 'branch', 'staff'],
-          subItems: [
-            { href: '/dashboard/school-programs/campus-events?module=events', label: 'School Events', icon: Layers },
-            { href: '/dashboard/school-programs/campus-events?module=canteen', label: 'Canteen', icon: Layers },
-            { href: '/dashboard/school-programs/campus-events?module=volunteering', label: 'Community Service', icon: Layers },
-            { href: '/dashboard/school-programs/campus-events?module=alumni', label: 'Alumni', icon: Contact },
-          ],
         },
         {
           href: '/dashboard/institutional-operations',

@@ -3711,6 +3711,7 @@ export default function AttendanceManagementTab() {
       badgeColor: 'bg-emerald-600 text-white',
       subtabs: [
         { id: 'detailed-report', label: 'Attendance Matrix Grid', icon: LayoutGrid },
+        { id: 'individual-attendance', label: 'Individual Attendance', icon: UserCheck },
         { id: 'spreadsheet', label: 'Spreadsheet Mode', icon: FileSpreadsheet },
       ],
     },
@@ -3951,6 +3952,7 @@ export default function AttendanceManagementTab() {
         <TabsContent value="unmapped-mapping" className="m-0 focus-visible:ring-0"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs" className="m-0 focus-visible:ring-0"><LiveLogsTab /></TabsContent>
         <TabsContent value="detailed-report" className="m-0 focus-visible:ring-0"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} /></TabsContent>
+        <TabsContent value="individual-attendance" className="m-0 focus-visible:ring-0"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="spreadsheet" className="m-0 focus-visible:ring-0">
           <AttendanceSpreadsheetDialog
             isEmbedded={true}
