@@ -10091,8 +10091,8 @@
   },
   {
     "path": ".next/standalone/public/files-manifest.json",
-    "sha256": "c3922990c1ed8e851c8354ac55a9c41933969306b8f54dbe272c1fb91331cfd5",
-    "sizeBytes": 519714
+    "sha256": "23b779d93c3cecdab809a38efa97989830e18a2d0734d209db5c35168a01185b",
+    "sizeBytes": 519378
   },
   {
     "path": ".next/standalone/public/fonts/NotoSansGurmukhi-Bold.ttf",
@@ -10306,7 +10306,7 @@
   },
   {
     "path": ".next/standalone/public/version.json",
-    "sha256": "1b0f6d241545cd7bc3b09ee4e24fd8057492c5aada4cdb94ceb0640dd72484f2",
+    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
     "sizeBytes": 1282
   },
   {
@@ -12891,8 +12891,8 @@
   },
   {
     "path": "public/files-manifest.json",
-    "sha256": "c3922990c1ed8e851c8354ac55a9c41933969306b8f54dbe272c1fb91331cfd5",
-    "sizeBytes": 519714
+    "sha256": "23b779d93c3cecdab809a38efa97989830e18a2d0734d209db5c35168a01185b",
+    "sizeBytes": 519378
   },
   {
     "path": "public/fonts/NotoSansGurmukhi-Bold.ttf",
@@ -13106,7 +13106,7 @@
   },
   {
     "path": "public/version.json",
-    "sha256": "1b0f6d241545cd7bc3b09ee4e24fd8057492c5aada4cdb94ceb0640dd72484f2",
+    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
     "sizeBytes": 1282
   },
   {
@@ -13151,7 +13151,7 @@
   },
   {
     "path": "version.json",
-    "sha256": "1b0f6d241545cd7bc3b09ee4e24fd8057492c5aada4cdb94ceb0640dd72484f2",
+    "sha256": "560717ab5ee664289b793905a542b139eac840bcd7fa801feebe32ecdaa85851",
     "sizeBytes": 1282
   }
 ]

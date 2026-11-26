@@ -17,8 +17,11 @@ function copyFolderSync(from, to) {
   }
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
-    // Skip embedded OTA zip archives / installers when assembling desktop runtime directories
+    // Skip embedded OTA zip archives / installers / build outputs when assembling desktop runtime directories
     if (lower === 'sgpc-ledger-ota-update.zip' || (lower.endsWith('.exe') && (from.includes('public') || from.includes('assets')))) {
+      return;
+    }
+    if (from.includes('standalone') && (lower === 'dist' || lower === 'assets' || lower === 'docs')) {
       return;
     }
     const src = path.join(from, element);
@@ -324,7 +327,8 @@ if (fs.existsSync(unpackedDir)) {
 // 7. Automatically generate OTA delta package and lightweight SGPC Ledger Update.exe
 console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
 try {
-  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}"`, { stdio: 'inherit' });
+  const otaArgs = skipBuild ? ' --skip-next-build' : '';
+  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}"${otaArgs}`, { stdio: 'inherit' });
 } catch (err) {
   console.warn('Notice: build-ota-patch step completed with notice:', err.message);
 }
