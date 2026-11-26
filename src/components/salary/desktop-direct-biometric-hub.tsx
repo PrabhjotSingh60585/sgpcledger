@@ -146,15 +146,15 @@ function getDeviceConnectionState(
   if (probe) {
     return probe.connected
       ? {
-          connected: true,
-          label: probe.latencyMs !== undefined ? `Connected • ${probe.latencyMs}ms` : 'Connected',
-          detail: probe.message || 'Live LAN TCP handshake verified',
-        }
+        connected: true,
+        label: probe.latencyMs !== undefined ? `Connected • ${probe.latencyMs}ms` : 'Connected',
+        detail: probe.message || 'Live LAN TCP handshake verified',
+      }
       : {
-          connected: false,
-          label: 'Disconnected',
-          detail: probe.message || 'Terminal did not respond to TCP probe',
-        };
+        connected: false,
+        label: 'Disconnected',
+        detail: probe.message || 'Terminal did not respond to TCP probe',
+      };
   }
   if (dev.lastSeenAt) {
     const ageMs = Date.now() - new Date(dev.lastSeenAt).getTime();
@@ -340,7 +340,7 @@ export function DesktopDirectBiometricHub({
           }
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }, [currentBranchId, getToken]);
 
   const probeDeviceIp = useCallback(
@@ -439,7 +439,7 @@ export function DesktopDirectBiometricHub({
       if (data.success && Array.isArray(data.commands)) {
         setCommands(data.commands);
       }
-    } catch (_) {}
+    } catch (_) { }
   }, [currentBranchId, getToken]);
 
   const fetchQueueStatus = useCallback(async () => {
@@ -452,7 +452,7 @@ export function DesktopDirectBiometricHub({
           return res;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
     return null;
   }, []);
 
@@ -1128,11 +1128,10 @@ export function DesktopDirectBiometricHub({
             <Button
               type="button"
               onClick={() => setHubView('online-center')}
-              className={`h-10 px-4 rounded-xl text-xs font-black gap-2 ${
-                hubView === 'online-center'
-                  ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
+              className={`h-10 px-4 rounded-xl text-xs font-black gap-2 ${hubView === 'online-center'
+                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
             >
               <Radio className="h-4 w-4" />
               Online Biometric Pull Center
@@ -1140,11 +1139,10 @@ export function DesktopDirectBiometricHub({
             <Button
               type="button"
               onClick={() => setHubView('offline-method')}
-              className={`h-10 px-4 rounded-xl text-xs font-black gap-2 ${
-                hubView === 'offline-method'
-                  ? 'bg-purple-500 text-white hover:bg-purple-400'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
+              className={`h-10 px-4 rounded-xl text-xs font-black gap-2 ${hubView === 'offline-method'
+                ? 'bg-purple-500 text-white hover:bg-purple-400'
+                : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
             >
               <HardDrive className="h-4 w-4" />
               Offline Method (USB &amp; Queue)
@@ -1341,9 +1339,8 @@ export function DesktopDirectBiometricHub({
                           key={`${iface.name}_${iface.address}`}
                           type="button"
                           onClick={() => setSelectedLanIp(iface.address)}
-                          className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center gap-2 ${
-                            active ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-800 border-slate-300'
-                          }`}
+                          className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center gap-2 ${active ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-800 border-slate-300'
+                            }`}
                         >
                           <Wifi className="h-3.5 w-3.5" />
                           <span>{iface.address}</span>
@@ -1536,10 +1533,10 @@ export function DesktopDirectBiometricHub({
                                   c.status === 'done'
                                     ? 'bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px]'
                                     : c.status === 'running'
-                                    ? 'bg-sky-100 text-sky-800 border-sky-300 text-[10px]'
-                                    : c.status === 'error'
-                                    ? 'bg-rose-100 text-rose-800 border-rose-300 text-[10px]'
-                                    : 'bg-amber-100 text-amber-800 border-amber-300 text-[10px]'
+                                      ? 'bg-sky-100 text-sky-800 border-sky-300 text-[10px]'
+                                      : c.status === 'error'
+                                        ? 'bg-rose-100 text-rose-800 border-rose-300 text-[10px]'
+                                        : 'bg-amber-100 text-amber-800 border-amber-300 text-[10px]'
                                 }
                               >
                                 {c.status}

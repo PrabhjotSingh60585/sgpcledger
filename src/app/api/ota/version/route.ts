@@ -28,17 +28,18 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '2.3.1',
-        releaseName: 'SGPC Ledger ERP - Direct Updater EXE Release',
+        version: '2.6.0',
+        releaseName: 'SGPC Ledger ERP v2.6 - Unified ERP, Interactive Salary Sheet & Direct Updater',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
+          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery',
           'In-App Downloader & Multi-File Previewer (PDF, Images, Excel/CSV, Text/JSON/Logs)',
-          'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue and live auto-refresh',
-          'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
-          'Internal Auditor Control Centre with 15-Rule Engine, Objections Desk, and Central Governance',
+          'One-Page Interactive Attendance & Salary Glance Sheet with full earnings, deductions & group filter',
+          'Direct-to-Branch Leave Management Desk with 4 institutional PDF/Excel reports',
+          'Vendors, Contractors, Staff & Staff Advance tabs with Staff ID linking',
+          'Merged Academic Enrichment & Services and Alumni Desk inside Academic Management',
         ],
         type: 'updater_exe',
         filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',

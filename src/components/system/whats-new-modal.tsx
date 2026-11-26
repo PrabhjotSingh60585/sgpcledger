@@ -54,6 +54,25 @@ interface WhatsNewSlide {
 
 const SLIDES: WhatsNewSlide[] = [
   {
+    id: 'version-2-6-major-release',
+    badge: 'v2.6 Major Release',
+    title: 'Interactive Salary Sheet, Direct-to-Branch Leaves & ~80 MB Updater EXE',
+    punjabiTitle: 'ਇੰਟਰਐਕਟਿਵ ਤਨਖਾਹ ਸ਼ੀਟ, ਡਾਇਰੈਕਟ ਛੁੱਟੀ ਡੈਸਕ ਅਤੇ ਨਵਾਂ 2.6 ਅਪਡੇਟ',
+    summary: 'SGPC Ledger v2.6 delivers a one-page Interactive Attendance & Salary Glance Sheet, Direct-to-Branch Leave approvals & reports, In-App Downloader & File Previewer, Staff Advance ID linking, and direct ~80 MB SGPC Ledger Update.exe OTA delivery.',
+    icon: Zap,
+    accentBg: 'from-amber-500/25 via-emerald-600/15 to-slate-950 border-amber-400/40 text-amber-400',
+    badgeColor: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-slate-950 font-black',
+    isSpecialOta: true,
+    features: [
+      { title: 'One-Page Interactive Salary Sheet', desc: 'View Month Days, Present Days, Basic, Prorated Payable Basic, every Earning & Deduction (EPF/ESI), Total Deductions, and Net Pay in one printable glance with Group filter.' },
+      { title: 'Direct-to-Branch Leave Desk & Reports', desc: 'All staff leave applications route directly to Branch Approvals (no HR bottleneck) with 4 printable PDF & Excel leave reports.' },
+      { title: 'Vendors, Contractors, Staff & Staff Advance', desc: 'Dedicated tabs in Procurement & Parties with inline and 1-click Auto-Link Staff ID matching for Staff Advance accounts.' },
+      { title: 'Direct ~80 MB Update.exe + In-App Previewer', desc: 'Cloud OTA downloads SGPC Ledger Update.exe directly, plus an In-App Downloader & Multi-File Previewer (PDF, Images, Excel, Logs).' }
+    ],
+    actionLabel: 'Open Salary Desk',
+    actionHref: '/dashboard/salary'
+  },
+  {
     id: 'version-2-1-major-release',
     badge: 'v2.1 Major Release',
     title: 'Cloud OTA Delta Sync & Institutional Auditor Governance',
@@ -222,15 +241,15 @@ export function WhatsNewModal({ open, onOpenChange }: WhatsNewModalProps) {
       const data = await res.json();
       setOtaStatus({
         checked: true,
-        isLatest: data?.version === '2.1.0' || data?.version === '2.1',
-        version: data?.version || '2.1.0',
+        isLatest: data?.version === '2.6.0' || data?.version === '2.6',
+        version: data?.version || '2.6.0',
         releaseDate: data?.releaseDate || new Date().toISOString()
       });
     } catch (_) {
       setOtaStatus({
         checked: true,
         isLatest: true,
-        version: '2.1.0',
+        version: '2.6.0',
         releaseDate: new Date().toISOString()
       });
     } finally {

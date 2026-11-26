@@ -24,7 +24,7 @@ const inr = new Intl.NumberFormat('en-IN', {
 });
 
 export function InteractiveSalaryGlanceSheet() {
-  const { employees, salaries, salaryStructures, employeeGroups, currentUserProfile } = useData();
+  const { employees, salaries, salaryStructures, employeeGroups, biometricData, leaveRequests, currentUserProfile } = useData();
   const now = new Date();
   const [month, setMonth] = React.useState<number>(now.getMonth() + 1);
   const [year, setYear] = React.useState<number>(now.getFullYear());
@@ -32,6 +32,55 @@ export function InteractiveSalaryGlanceSheet() {
   const [search, setSearch] = React.useState('');
 
   const totalMonthDays = React.useMemo(() => getDaysInMonth(new Date(year, month - 1)), [month, year]);
+
+  // Index real biometric punch dates per employee for the selected month & year
+  const realPunchDaysByEmp = React.useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const records: any[] = (biometricData as any)?.data || [];
+    const empLookup = new Map<string, string>();
+    (employees || []).forEach((e) => {
+      empLookup.set(String(e.id), e.id);
+      if (e.biometricId) empLookup.set(String(e.biometricId).trim().toLowerCase(), e.id);
+      if (e.srNo !== undefined && e.srNo !== null) empLookup.set(String(e.srNo).trim().toLowerCase(), e.id);
+      if (e.name) empLookup.set(e.name.trim().toLowerCase(), e.id);
+    });
+
+    records.forEach((rec) => {
+      const rawDate = String(rec.date || rec.attendanceDate || rec.punchDate || '').trim();
+      if (!rawDate) return;
+      const dt = new Date(rawDate);
+      if (Number.isNaN(dt.getTime())) return;
+      if (dt.getMonth() + 1 !== month || dt.getFullYear() !== year) return;
+
+      const status = String(rec.status || '').trim().toUpperCase();
+      const hasPunch = Boolean(rec.inTime || rec.outTime || rec.firstIn || rec.lastOut || (rec.punches && rec.punches.length > 0));
+      if (!hasPunch && status !== 'P' && status !== 'PRESENT' && status !== 'HD' && status !== 'OD') return;
+
+      const candidateKeys = [
+        rec.employeeId,
+        rec.biometricId,
+        rec.userId,
+        rec.empCode,
+        rec.staffId,
+        rec.name,
+      ]
+        .map((v) => String(v || '').trim().toLowerCase())
+        .filter(Boolean);
+
+      let matchedEmpId: string | undefined;
+      for (const k of candidateKeys) {
+        matchedEmpId = empLookup.get(k);
+        if (matchedEmpId) break;
+      }
+      if (!matchedEmpId) return;
+
+      const dayKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      if (!map.has(matchedEmpId)) map.set(matchedEmpId, new Set());
+      map.get(matchedEmpId)!.add(dayKey);
+    });
+
+    return map;
+  }, [biometricData, employees, month, year]);
 
   const { rows: appliedRows, earningCols, deductionCols } = React.useMemo(() => {
     const structMap = new Map<string, SalaryStructure>();
@@ -41,11 +90,12 @@ export function InteractiveSalaryGlanceSheet() {
     const earningNamesSet = new Set<string>();
     const deductionNamesSet = new Set<string>();
 
+    // Strictly show ONLY active staff with an applied salary structure
     const eligibleEmployees = (employees || []).filter((emp: Employee) => {
       if (String(emp.status || 'Active').toLowerCase() === 'inactive') return false;
       if (groupFilter !== 'all' && emp.groupId !== groupFilter) return false;
       const hasStruct = Boolean(emp.salaryStructureId && structMap.has(emp.salaryStructureId));
-      const hasFleetStruct = emp.calculationSource === 'Monthly Rent' && (emp.fleet || []).some((v) => Boolean(v.salaryStructureId));
+      const hasFleetStruct = emp.calculationSource === 'Monthly Rent' && (emp.fleet || []).some((v) => Boolean(v.salaryStructureId && structMap.has(v.salaryStructureId)));
       return hasStruct || hasFleetStruct;
     });
 
@@ -57,25 +107,46 @@ export function InteractiveSalaryGlanceSheet() {
         (s) => s.employeeId === emp.id && Number(s.month) === month && Number(s.year) === year
       );
 
-      const cl = Number(existingSalary?.cl ?? 0);
-      const ml = Number(existingSalary?.ml ?? 0);
-      const lwp = Number(existingSalary?.lwp ?? 0);
-      const hd = Number(existingSalary?.hd ?? 0);
-      const od = Number(existingSalary?.od ?? 0);
-      const breakDays = Number(existingSalary?.breakDays ?? 0);
+      // Approved leaves for this employee in selected month/year
+      let approvedCl = 0;
+      let approvedMl = 0;
+      let approvedLwp = 0;
+      let approvedOd = 0;
+      (leaveRequests || []).forEach((lr) => {
+        if (lr.employeeId !== emp.id || lr.status !== 'Approved') return;
+        const sd = new Date(lr.startDate);
+        if (Number.isNaN(sd.getTime())) return;
+        if (sd.getMonth() + 1 !== month || sd.getFullYear() !== year) return;
+        const days = Number(lr.leaveCount || lr.daysCount || 1);
+        if (lr.type === 'CL') approvedCl += days;
+        else if (lr.type === 'ML') approvedMl += days;
+        else if (lr.type === 'LWP') approvedLwp += days;
+        else if (lr.type === 'OD') approvedOd += days;
+      });
 
-      const payableDays = existingSalary?.payableDays !== undefined
-        ? Number(existingSalary.payableDays)
-        : Math.max(0, totalMonthDays - lwp - breakDays - hd * 0.5);
+      const realPunchCount = realPunchDaysByEmp.get(emp.id)?.size || 0;
 
-      // Present days = month days minus all absences (LWP + CL + ML + Break + 0.5*HD)
-      const presentDays = Math.max(0, totalMonthDays - lwp - cl - ml - breakDays - hd * 0.5);
+      const cl = existingSalary ? Number(existingSalary.cl ?? 0) : approvedCl;
+      const ml = existingSalary ? Number(existingSalary.ml ?? 0) : approvedMl;
+      const lwp = existingSalary ? Number(existingSalary.lwp ?? 0) : approvedLwp;
+      const hd = existingSalary ? Number(existingSalary.hd ?? 0) : 0;
+      const od = existingSalary ? Number(existingSalary.od ?? 0) : approvedOd;
+      const breakDays = existingSalary ? Number(existingSalary.breakDays ?? 0) : 0;
+
+      // Real attendance: if no saved salary AND 0 biometric punches AND 0 paid leaves, payableDays is strictly 0
+      const payableDays = existingSalary
+        ? Math.max(0, Number(existingSalary.payableDays ?? 0))
+        : Math.max(0, Math.min(totalMonthDays, realPunchCount + cl + ml + od - hd * 0.5 - lwp - breakDays));
+
+      const presentDays = existingSalary
+        ? Math.max(0, Number(existingSalary.payableDays ?? 0) - cl - ml - od)
+        : realPunchCount;
 
       const baseBasic = Number(emp.amount || (emp as any).basicSalary || 0);
-      const ratio = totalMonthDays > 0 ? payableDays / totalMonthDays : 1;
-      const payableProratedBasic = existingSalary?.basicSalary !== undefined
-        ? Number(existingSalary.basicSalary)
-        : Math.round(baseBasic * ratio);
+      const ratio = totalMonthDays > 0 ? payableDays / totalMonthDays : 0;
+      const payableProratedBasic = existingSalary
+        ? Math.round(Number(existingSalary.basicSalary ?? baseBasic * ratio))
+        : (payableDays > 0 ? Math.round(baseBasic * ratio) : 0);
 
       const earningsByName: Record<string, number> = {};
       const deductionsByName: Record<string, number> = {};
@@ -108,25 +179,25 @@ export function InteractiveSalaryGlanceSheet() {
           const name = String(e.name || '').trim();
           if (!name || name.toLowerCase() === 'basic salary') return;
           const rawVal = e.calculationType === 'Percentage' ? baseBasic * ((Number(e.value) || 0) / 100) : (Number(e.value) || 0);
-          const val = Math.round(e.isAttendanceBased ? rawVal * ratio : rawVal);
+          const val = payableDays <= 0 ? 0 : Math.round(e.isAttendanceBased ? rawVal * ratio : rawVal);
           earningsByName[name] = (earningsByName[name] || 0) + val;
           earningNamesSet.add(name);
           if (!['employer epf', 'employer esi'].includes(name.toLowerCase())) {
             earningsSum += val;
           }
         });
-        gross = payableProratedBasic + earningsSum;
+        gross = payableDays <= 0 ? 0 : (payableProratedBasic + earningsSum);
 
         (struct.deductions || []).forEach((d) => {
           const name = String(d.name || '').trim();
           if (!name) return;
           const rawVal = d.calculationType === 'Percentage' ? payableProratedBasic * ((Number(d.value) || 0) / 100) : (Number(d.value) || 0);
-          const val = Math.round(d.isAttendanceBased ? rawVal * ratio : rawVal);
+          const val = payableDays <= 0 ? 0 : Math.round(d.isAttendanceBased ? rawVal * ratio : rawVal);
           deductionsByName[name] = (deductionsByName[name] || 0) + val;
           deductionNamesSet.add(name);
           totalDeductions += val;
         });
-        netPayable = Math.max(0, gross - totalDeductions);
+        netPayable = payableDays <= 0 ? 0 : Math.max(0, gross - totalDeductions);
       }
 
       return {
@@ -150,7 +221,7 @@ export function InteractiveSalaryGlanceSheet() {
         deductionsByName,
         totalDeductions,
         netPayable,
-        status: existingSalary?.status || 'Calculated',
+        status: existingSalary?.status || (payableDays > 0 ? 'Calculated' : 'Zero Attendance'),
       };
     }).filter((r) => {
       if (!q) return true;
@@ -164,7 +235,7 @@ export function InteractiveSalaryGlanceSheet() {
     const earningCols = Array.from(earningNamesSet);
     const deductionCols = Array.from(deductionNamesSet);
     return { rows: rawRows, earningCols, deductionCols };
-  }, [employees, salaries, salaryStructures, month, year, totalMonthDays, groupFilter, search]);
+  }, [employees, salaries, salaryStructures, leaveRequests, realPunchDaysByEmp, month, year, totalMonthDays, groupFilter, search]);
 
   const totals = React.useMemo(() => {
     const earnTotals: Record<string, number> = {};

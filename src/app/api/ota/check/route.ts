@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '2.3.1');
+    const latestVersion = String(manifest.version || '2.6.0');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(
