@@ -614,14 +614,15 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                 {FEE_REPORT_DEFINITIONS.length} Audited Registers
               </Badge>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 w-full">
               <Input
                 value={branchName}
+                size={Math.max(32, (branchName || '').length + 2)}
                 onChange={(e) => {
                   branchEditedRef.current = true;
                   setBranchName(e.target.value);
                 }}
-                className="h-8 w-auto min-w-[220px] max-w-[360px] rounded-none border-none bg-transparent p-0 text-base font-black tracking-tight text-white shadow-none focus-visible:ring-0 focus-visible:border-b focus-visible:border-amber-400"
+                className="h-8 w-full min-w-[280px] max-w-3xl rounded-none border-none bg-transparent p-0 text-base font-black tracking-tight text-white shadow-none focus-visible:ring-0 focus-visible:border-b focus-visible:border-amber-400"
                 title="Branch name printed on official PDF/Excel exports — click to edit"
                 placeholder="Branch / School Name"
               />

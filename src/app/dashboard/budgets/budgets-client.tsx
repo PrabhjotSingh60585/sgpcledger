@@ -1021,12 +1021,6 @@ export function BudgetsClient() {
               <Layers className="w-4 h-4 text-brand-600" />
               <span>{isPunjabi ? '੦੪. ਬਜਟ ਬਿਲਡਰ' : '04. Budget Builder'}</span>
             </TabsTrigger>
-
-            {/* Slide 05: Official Budget Proforma */}
-            <TabsTrigger value="05_official_proforma" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <FileSpreadsheet className="w-4 h-4 text-teal-600" />
-              <span>{isPunjabi ? '੦੫. ਅਧਿਕਾਰਤ ਪ੍ਰੋਫਾਰਮਾ' : '05. Official Budget Proforma'}</span>
-            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -1341,17 +1335,6 @@ export function BudgetsClient() {
             isSaving={isSaving}
             canManageLocks={canManageBudgetLocks}
             lockAdminId={currentUser?.uid}
-          />
-        </TabsContent>
-
-        {/* SLIDE 06: OFFICIAL BUDGET PROFORMA */}
-        <TabsContent value="05_official_proforma" className="space-y-4">
-          <OfficialBudgetProformaPreparation
-            budget={activeBudget}
-            snapshot={financeSnapshot}
-            onUpdateBudget={handleUpdateActiveBudget}
-            onSave={handleSaveBudget}
-            isSaving={isSaving}
           />
         </TabsContent>
 

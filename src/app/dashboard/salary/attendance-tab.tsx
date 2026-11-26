@@ -3964,59 +3964,23 @@ export default function AttendanceManagementTab() {
         
         {/* DEDICATED PROFESSIONAL SLIDE PRESENTATION FOR LEAVE MANAGEMENT */}
         <TabsContent value="leave-desk" className="m-0 focus-visible:ring-0 animate-in fade-in-50 slide-in-from-right-4 duration-300">
-          <div className="space-y-4">
-            <div className="rounded-3xl border border-sky-200 bg-gradient-to-r from-sky-900 via-slate-900 to-indigo-950 p-6 text-white shadow-xl">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/30 text-sky-200 border border-sky-400/30">
-                      Attendance Hub › Slide 04
-                    </span>
-                    <span className="text-xs font-black text-slate-300 uppercase tracking-widest flex items-center gap-1">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                      Official Workforce Leave Slide
-                    </span>
-                  </div>
-                  <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-3">
-                    <CalendarDays className="h-6 w-6 text-sky-300" />
-                    Staff Leave Operations & Institutional Quota Desk
-                  </h2>
-                  <p className="text-xs font-medium text-slate-300 max-w-2xl">
-                    Review and authorize faculty leave requests, maintain statutory paid leave (CL/ML) balances, record unpaid LWP deductions, and safeguard payroll alignment before monthly salary sanctioning.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 text-center min-w-[100px]">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-sky-200">Pending Review</div>
-                    <div className="text-xl font-black text-white flex items-center justify-center gap-1.5 mt-0.5">
-                      {pendingLeavesCount}
-                      {pendingLeavesCount > 0 && <span className="h-2 w-2 rounded-full bg-rose-400 animate-ping" />}
-                    </div>
-                  </div>
-                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 text-center min-w-[100px]">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-emerald-200">Total Requests</div>
-                    <div className="text-xl font-black text-white mt-0.5">
-                      {leaveRequests?.length || 0}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setActiveTab('detailed-report')}
-                    className="h-11 rounded-2xl font-black text-xs gap-1.5 border-white/30 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md shadow-xs"
-                  >
-                    <LayoutGrid className="h-4 w-4" />
-                    Return to Attendance Matrix
-                  </Button>
-                </div>
-              </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                Attendance Desk › Leave Management Desk
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveTab('detailed-report')}
+                className="h-8 rounded-xl font-bold text-xs gap-1.5"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Return to Attendance Matrix
+              </Button>
             </div>
-
-            {/* Embedded Leave Desk */}
-            <div className="rounded-3xl border border-slate-200/90 bg-white p-2 shadow-xs">
-              <LeaveHubClient />
-            </div>
+            <LeaveHubClient />
           </div>
         </TabsContent>
       </Tabs>

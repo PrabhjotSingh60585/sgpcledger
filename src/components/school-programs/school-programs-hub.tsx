@@ -202,7 +202,7 @@ export function SchoolProgramsHub() {
       icon: CalendarDays,
       gradient: 'from-slate-950 via-indigo-950 to-blue-950 border-indigo-800/40',
       badge: 'Campus Operations',
-      tabs: ['events', 'canteen', 'volunteering']
+      tabs: ['events', 'canteen', 'volunteering', 'alumni']
     },
     'student-services': {
       title: 'Student Services & Pastoral Care',

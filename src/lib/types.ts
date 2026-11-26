@@ -297,8 +297,10 @@ export type PdfSettings = {
 export type Party = {
   id: string;
   name: string;
-  type: 'Staff' | 'Vendor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
+  type: 'Staff' | 'Vendor' | 'Contractor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
   category?: string;
+  linkedEmployeeId?: string;
+  linkedStaffId?: string;
   userId: string;
   branchId: string;
   email?: string;

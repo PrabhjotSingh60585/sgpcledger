@@ -34,10 +34,22 @@ import {
   ExternalLink,
   ShieldCheck,
   Package,
-  Layers
+  Layers,
+  UserCheck,
+  Link2,
+  HardHat,
+  HandCoins,
+  CheckCircle2,
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import type { Party } from '@/lib/types';
+import type { Party, Employee } from '@/lib/types';
 import Link from 'next/link';
 import { hasPermission } from '@/lib/permission-presets';
 
@@ -48,23 +60,146 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+type PartyBucket = 'vendors' | 'contractors' | 'staff' | 'staff_advance';
+
+function classifyPartyBucket(p: Party): PartyBucket {
+  const name = String(p.name || '').trim();
+  const cat = String(p.category || '').trim().toLowerCase();
+  if (
+    cat === 'staff advance' ||
+    /^advance\b/i.test(name) ||
+    /\badvance\b.*\ba\/?c\b/i.test(name)
+  ) {
+    return 'staff_advance';
+  }
+  if (p.type === 'Staff') {
+    return 'staff';
+  }
+  if (
+    p.type === 'Contractor' ||
+    cat.includes('contractor') ||
+    /\bcontractor(s)?\b/i.test(name)
+  ) {
+    return 'contractors';
+  }
+  return 'vendors';
+}
+
+function normalizeAdvancePersonName(raw: string): string {
+  return String(raw || '')
+    .replace(/\badvance\b/gi, '')
+    .replace(/\ba\/?c\b/gi, '')
+    .replace(/[()[\]{}._-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function VendorDirectoryTab() {
-  const { parties, expenses, purchaseOrders, deleteParty, currentUserRole, currentUserProfile } = useData();
+  const { parties, employees, expenses, purchaseOrders, deleteParty, updateParty, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [vendorTypeFilter, setVendorTypeFilter] = React.useState<'all' | 'vendors_only' | 'with_purchases'>('all');
+  const [vendorTypeFilter, setVendorTypeFilter] = React.useState<'all' | 'vendors' | 'contractors' | 'staff' | 'staff_advance' | 'with_purchases'>('all');
+  const [linkingPartyId, setLinkingPartyId] = React.useState<string | null>(null);
+  const [isAutoLinking, setIsAutoLinking] = React.useState(false);
 
   const canManageVendors = hasPermission('canManageParties', currentUserRole, currentUserProfile?.assignedDuties);
   const canOnboardVendors = canManageVendors || hasPermission('canCreatePurchaseOrders', currentUserRole, currentUserProfile?.assignedDuties);
 
-  // Filter parties that are commercial Vendors, Suppliers, Contractors, or Departments (Staff beneficiaries live under Staff tabs)
+  // Include Vendors, Contractors, Staff, and Staff Advance parties (exclude Budget Heads & Grants)
   const vendorList = React.useMemo(() => {
     if (!parties) return [];
-    return parties.filter(p => {
-      if (p.type === 'Budget Head' || p.type === 'Grant' || p.type === 'Staff') return false;
-      return true;
-    });
+    return parties.filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
   }, [parties]);
+
+  const bucketCounts = React.useMemo(() => {
+    const counts = { vendors: 0, contractors: 0, staff: 0, staff_advance: 0 };
+    vendorList.forEach(p => {
+      counts[classifyPartyBucket(p)] += 1;
+    });
+    return counts;
+  }, [vendorList]);
+
+  const employeeById = React.useMemo(() => {
+    const map = new Map<string, Employee>();
+    (employees || []).forEach(e => map.set(e.id, e));
+    return map;
+  }, [employees]);
+
+  const findMatchingEmployeeForParty = React.useCallback((p: Party): Employee | undefined => {
+    if (p.linkedEmployeeId && employeeById.has(p.linkedEmployeeId)) {
+      return employeeById.get(p.linkedEmployeeId);
+    }
+    if (p.linkedStaffId) {
+      const byStaffId = (employees || []).find(
+        e => String(e.biometricId || '') === String(p.linkedStaffId) || String(e.srNo || '') === String(p.linkedStaffId)
+      );
+      if (byStaffId) return byStaffId;
+    }
+    const clean = normalizeAdvancePersonName(p.name);
+    if (!clean) return undefined;
+    return (employees || []).find(e => {
+      const empName = String(e.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      return empName && (empName === clean || empName.includes(clean) || clean.includes(empName));
+    });
+  }, [employeeById, employees]);
+
+  const handleLinkPartyToStaff = async (party: Party, employeeId: string) => {
+    const emp = employeeById.get(employeeId);
+    if (!emp) return;
+    setLinkingPartyId(party.id);
+    try {
+      const staffCode = emp.biometricId || (emp.srNo !== undefined ? String(emp.srNo) : emp.id);
+      await updateParty(party.id, party.userId, {
+        linkedEmployeeId: emp.id,
+        linkedStaffId: staffCode,
+        category: classifyPartyBucket(party) === 'staff_advance' ? 'Staff Advance' : party.category,
+      });
+      toast({
+        title: 'Linked to Staff ID',
+        description: `${party.name} linked to ${emp.name} (Staff ID: ${staffCode}).`,
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Link Failed',
+        description: e?.message || 'Could not link staff ID.',
+      });
+    } finally {
+      setLinkingPartyId(null);
+    }
+  };
+
+  const handleAutoLinkStaffAdvances = async () => {
+    setIsAutoLinking(true);
+    let linkedCount = 0;
+    try {
+      for (const p of vendorList) {
+        if (classifyPartyBucket(p) !== 'staff_advance') continue;
+        if (p.linkedEmployeeId) continue;
+        const match = findMatchingEmployeeForParty(p);
+        if (match) {
+          const staffCode = match.biometricId || (match.srNo !== undefined ? String(match.srNo) : match.id);
+          await updateParty(p.id, p.userId, {
+            linkedEmployeeId: match.id,
+            linkedStaffId: staffCode,
+            category: 'Staff Advance',
+          });
+          linkedCount++;
+        }
+      }
+      toast({
+        title: linkedCount > 0 ? `Auto-Linked ${linkedCount} Staff Advance Accounts` : 'No New Staff Matches Found',
+        description: linkedCount > 0
+          ? 'Matching Staff Advance accounts are now linked to their Staff IDs.'
+          : 'You can manually select a Staff ID on any Staff Advance card below.',
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Auto-Link Failed', description: e?.message || 'Error linking records.' });
+    } finally {
+      setIsAutoLinking(false);
+    }
+  };
 
   // Compute spend and PO metrics for each vendor
   const vendorStats = React.useMemo(() => {
@@ -104,8 +239,17 @@ export function VendorDirectoryTab() {
 
       if (!matchesSearch) return false;
 
-      if (vendorTypeFilter === 'vendors_only') {
-        return v.type === 'Vendor';
+      if (vendorTypeFilter === 'vendors') {
+        return classifyPartyBucket(v) === 'vendors';
+      }
+      if (vendorTypeFilter === 'contractors') {
+        return classifyPartyBucket(v) === 'contractors';
+      }
+      if (vendorTypeFilter === 'staff') {
+        return classifyPartyBucket(v) === 'staff';
+      }
+      if (vendorTypeFilter === 'staff_advance') {
+        return classifyPartyBucket(v) === 'staff_advance';
       }
       if (vendorTypeFilter === 'with_purchases') {
         const s = vendorStats[v.id];
@@ -216,7 +360,7 @@ export function VendorDirectoryTab() {
 
         {/* Filter Chips & Action */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-xl">
             <button
               onClick={() => setVendorTypeFilter('all')}
               className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all ${
@@ -225,17 +369,47 @@ export function VendorDirectoryTab() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              All Vendors &amp; Depts ({vendorList.length})
+              All ({vendorList.length})
             </button>
             <button
-              onClick={() => setVendorTypeFilter('vendors_only')}
+              onClick={() => setVendorTypeFilter('vendors')}
               className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all ${
-                vendorTypeFilter === 'vendors_only'
+                vendorTypeFilter === 'vendors'
                   ? 'bg-white dark:bg-slate-900 text-primary shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Vendors ({vendorList.filter(v => v.type === 'Vendor').length})
+              Vendors ({bucketCounts.vendors})
+            </button>
+            <button
+              onClick={() => setVendorTypeFilter('contractors')}
+              className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                vendorTypeFilter === 'contractors'
+                  ? 'bg-white dark:bg-slate-900 text-amber-700 shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Contractors ({bucketCounts.contractors})
+            </button>
+            <button
+              onClick={() => setVendorTypeFilter('staff')}
+              className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                vendorTypeFilter === 'staff'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-700 shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Staff ({bucketCounts.staff})
+            </button>
+            <button
+              onClick={() => setVendorTypeFilter('staff_advance')}
+              className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all ${
+                vendorTypeFilter === 'staff_advance'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-700 shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Staff Advance ({bucketCounts.staff_advance})
             </button>
             <button
               onClick={() => setVendorTypeFilter('with_purchases')}
@@ -249,10 +423,24 @@ export function VendorDirectoryTab() {
             </button>
           </div>
 
+          {vendorTypeFilter === 'staff_advance' && bucketCounts.staff_advance > 0 && canManageVendors && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isAutoLinking}
+              onClick={handleAutoLinkStaffAdvances}
+              className="h-9 rounded-xl font-bold text-xs border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 gap-1.5"
+            >
+              <Link2 className="h-3.5 w-3.5 text-emerald-600" />
+              {isAutoLinking ? 'Linking...' : 'Auto-Link Staff IDs'}
+            </Button>
+          )}
+
           {canOnboardVendors && (
             <AddPartyDialog
               preselectedType="Vendor"
-              allowedTypes={['Vendor', 'Department', 'School', 'College']}
+              allowedTypes={['Vendor', 'Staff', 'Department', 'School', 'College']}
               trigger={
                 <Button
                   size="sm"
@@ -294,6 +482,11 @@ export function VendorDirectoryTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredVendors.map((vendor) => {
             const stats = vendorStats[vendor.id] || { totalSpend: 0, expenseCount: 0, poCount: 0 };
+            const bucket = classifyPartyBucket(vendor);
+            const linkedEmployee = vendor.linkedEmployeeId ? employeeById.get(vendor.linkedEmployeeId) : undefined;
+            const suggestedEmployee = !linkedEmployee && (bucket === 'staff_advance' || bucket === 'staff')
+              ? findMatchingEmployeeForParty(vendor)
+              : undefined;
             return (
               <Card
                 key={vendor.id}
@@ -313,7 +506,7 @@ export function VendorDirectoryTab() {
                           variant="secondary"
                           className="text-[9px] font-black uppercase px-2 py-0.2 mt-0.5 bg-muted/70"
                         >
-                          {vendor.type}
+                          {bucket === 'staff_advance' ? 'STAFF ADVANCE' : bucket === 'contractors' ? 'CONTRACTOR' : bucket === 'staff' ? 'STAFF' : vendor.type}
                         </Badge>
                       </div>
                     </div>
@@ -400,6 +593,66 @@ export function VendorDirectoryTab() {
                       </div>
                     )}
                   </div>
+
+                  {/* Staff Advance / Staff ID Linkage */}
+                  {(bucket === 'staff_advance' || bucket === 'staff') && (
+                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-800/50 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-bold">
+                        <span className="flex items-center gap-1 text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                          <Link2 className="h-3 w-3" />
+                          Staff ID Link
+                        </span>
+                        {linkedEmployee ? (
+                          <Badge className="bg-emerald-600 text-white text-[9px] font-black border-none gap-1">
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            ID: {vendor.linkedStaffId || linkedEmployee.biometricId || linkedEmployee.srNo || linkedEmployee.id}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[9px] font-bold border-amber-300 text-amber-800 bg-amber-50">
+                            Unlinked
+                          </Badge>
+                        )}
+                      </div>
+                      {linkedEmployee ? (
+                        <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                          {linkedEmployee.name} · {linkedEmployee.designation || 'Staff'}
+                        </p>
+                      ) : suggestedEmployee ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
+                            Suggested: <strong>{suggestedEmployee.name}</strong>
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={linkingPartyId === vendor.id}
+                            onClick={() => handleLinkPartyToStaff(vendor, suggestedEmployee.id)}
+                            className="h-6 px-2 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shrink-0"
+                          >
+                            Link Match
+                          </Button>
+                        </div>
+                      ) : null}
+                      {canManageVendors && (
+                        <Select
+                          value={vendor.linkedEmployeeId || ''}
+                          onValueChange={(empId) => handleLinkPartyToStaff(vendor, empId)}
+                          disabled={linkingPartyId === vendor.id}
+                        >
+                          <SelectTrigger className="h-7 text-[11px] font-semibold bg-white dark:bg-slate-900 rounded-lg border-emerald-200">
+                            <SelectValue placeholder="Link with Staff ID..." />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-60">
+                            {(employees || []).map((emp) => (
+                              <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                                {emp.name} (ID: {emp.biometricId || emp.srNo || emp.id.slice(0, 6)})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  )}
 
                   {/* Actions */}
                   <div className="flex items-center gap-2 pt-1">

@@ -100,16 +100,16 @@ export function LeaveHubClient() {
                  currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
     const canApprove = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true;
 
-    // Default tab based on role and clearances
-    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
+    // Default tab based on role and clearances (direct-to-branch workflow, no HR gate)
+    const defaultInitialTab = (isAdmin || isBranch || isHR) ? 'stage2-branch' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
     const [isGuideOpen, setIsGuideOpen] = React.useState(false);
     const [activeLeaveReport, setActiveLeaveReport] = React.useState<'register' | 'quotas' | 'payroll-lwp' | 'department'>('register');
 
     // Keep activeTab aligned when clearances load or update
     React.useEffect(() => {
-        if (!isAdmin && !isBranch && isHR) {
-            setActiveTab(prev => (prev === 'stage2-branch' || prev === 'my-requests') ? 'stage1-hr' : prev);
+        if ((isAdmin || isBranch || isHR)) {
+            setActiveTab(prev => (prev === 'stage1-hr' || prev === 'my-requests') ? 'stage2-branch' : prev);
         }
     }, [isAdmin, isBranch, isHR]);
 
@@ -239,18 +239,18 @@ export function LeaveHubClient() {
         });
     }, [leaveRequests, employees, currentBranchId, isBranch, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
 
-    // Stage 1: Pending HR Verification
-    const stage1Pending = React.useMemo(() => 
-        filteredRequests.filter(r => r.status === 'Pending' || r.stage === 'HR_Review'), 
+    // Direct-to-Branch Approval Queue (no HR verification step required)
+    const stage1Pending = React.useMemo(() => [] as LeaveRequest[], []);
+
+    const stage2Pending = React.useMemo(() =>
+        filteredRequests.filter(r =>
+            r.status === 'Pending' ||
+            r.status === 'HR_Verified' ||
+            r.stage === 'HR_Review' ||
+            r.stage === 'Branch_Review'
+        ),
     [filteredRequests]);
 
-    // Stage 2: Pending Branch Final Approval
-    const stage2Pending = React.useMemo(() => 
-        filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review'), 
-    [filteredRequests]);
-
-    // Branch approval is the final stage: only HR-verified requests enter this queue.
-    // This keeps the normal workflow intact and prevents accidental bypass of HR verification.
     const branchDeskPending = stage2Pending;
 
     // My Requests (submitted by me or for my employee profile)
@@ -1131,16 +1131,12 @@ export function LeaveHubClient() {
                     </div>
                     <div className="min-w-0">
                         <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {isStaffSelfService ? 'Your leave workspace' : isHR && !isBranch && !isAdmin ? 'HR verification desk' : isBranch ? 'Branch final-approval desk' : 'Leave administration'}
+                            {isStaffSelfService ? 'Your leave workspace' : 'Branch direct leave approval desk'}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                             {isStaffSelfService
                                 ? 'Apply for leave, attach supporting documents, and track your own balance and application status. Your calendar is limited to your own leave records.'
-                                : isBranch
-                                    ? 'Review only HR-verified requests before final approval or rejection. Requests awaiting HR verification remain in the HR queue.'
-                                    : isHR && !isAdmin
-                                        ? 'Verify applications and supporting evidence, record remarks, and forward requests for branch authorization. Final branch approval remains a separate step.'
-                                        : 'Use the approval queues for pending work. Maintain balances and historical records only when your assigned permissions allow it.'}
+                                : 'All staff leave applications arrive directly in the Branch Approval queue (no separate HR verification step needed). Review dates, balances, and approve or decline directly.'}
                         </p>
                     </div>
                 </div>
@@ -1216,26 +1212,14 @@ export function LeaveHubClient() {
                     </Card>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                    {(!isBranch || isAdmin) && (
-                        <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
-                                <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
-                            </CardContent>
-                        </Card>
-                    )}
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Pending Branch Approval</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
-                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Direct Branch Signoff</p>
                         </CardContent>
                     </Card>
 
@@ -1412,27 +1396,13 @@ export function LeaveHubClient() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar py-1">
                     <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                        {(isHR || isAdmin) && !isBranch && (
-                            <TabsTrigger 
-                                value="stage1-hr" 
-                                className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
-                            >
-                                <UserCheck className="h-3.5 w-3.5 text-amber-500" />
-                                <span>Stage 1: HR Review</span>
-                                {stage1Pending.length > 0 && (
-                                    <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-amber-500 text-white animate-pulse">
-                                        {stage1Pending.length}
-                                    </Badge>
-                                )}
-                            </TabsTrigger>
-                        )}
-                        {(isAdmin || isBranch) && (
+                        {(isAdmin || isBranch || isHR) && (
                             <TabsTrigger 
                                 value="stage2-branch" 
-                                className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+                                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
                             >
                                 <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
-                                <span>Stage 2: Branch Approval</span>
+                                <span>Branch Approvals</span>
                                 {stage2Pending.length > 0 && (
                                     <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-blue-600 text-white animate-pulse">
                                         {stage2Pending.length}

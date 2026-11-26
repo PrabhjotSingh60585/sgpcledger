@@ -858,6 +858,8 @@ export function AppSidebar() {
             { href: '/dashboard/academics?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Academic Reports', icon: FileText, color: 'from-slate-400 to-slate-600' },
             { href: '/dashboard/academics?tab=teacher-availability', label: isPunjabi ? 'ਅਧਿਆਪਕ ਉਪਲਬਧਤਾ' : 'Teacher Availability', icon: Clock, color: 'from-rose-400 to-rose-600' },
             { href: '/dashboard/academics?tab=workload-reports', label: isPunjabi ? 'ਵਰਕਲੋਡ ਰਿਪੋਰਟ' : 'Workload Reports', icon: Target, color: 'from-orange-400 to-orange-600' },
+            { href: '/dashboard/academics?tab=enrichment', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਪ੍ਰੋਗਰਾਮ ਅਤੇ ਸੇਵਾਵਾਂ' : 'Enrichment & Services', icon: Award, color: 'from-rose-400 to-rose-600' },
+            { href: '/dashboard/academics?tab=alumni', label: isPunjabi ? 'ਸਾਬਕਾ ਵਿਦਿਆਰਥੀ ਡੈਸਕ' : 'Alumni Desk', icon: Contact, color: 'from-cyan-400 to-cyan-600' },
           ]
         },
         {
@@ -929,7 +931,7 @@ export function AppSidebar() {
             { href: '/dashboard/school-programs/campus-events?module=events', label: 'School Events', icon: CalendarDays },
             { href: '/dashboard/school-programs/campus-events?module=canteen', label: 'Canteen', icon: Layers },
             { href: '/dashboard/school-programs/campus-events?module=volunteering', label: 'Community Service', icon: Layers },
-            { href: '/dashboard/school-programs/campus-events?module=alumni', label: 'Alumni Network', icon: Contact },
+            { href: '/dashboard/school-programs/alumni-relations?module=alumni', label: 'Alumni Desk', icon: Contact },
           ],
         },
       ]

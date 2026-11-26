@@ -162,7 +162,7 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-2 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
               { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
@@ -170,6 +170,8 @@ export function AcademicCommandCentre() {
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
               { value: 'performance', label: 'Performance & Learning Gaps', icon: BarChart3, color: 'indigo' },
+              { value: 'enrichment', label: 'Enrichment & Services', icon: Trophy, color: 'rose' },
+              { value: 'alumni', label: 'Alumni Desk', icon: Heart, color: 'cyan' },
             ].map(tab => (
               <TabsTrigger
                 key={tab.value}
@@ -370,6 +372,16 @@ export function AcademicCommandCentre() {
         {/* TIMETABLE, MAPPING, WORKLOAD, SUBSTITUTION & REPORTS — ONE STUDIO */}
         <TabsContent value="studio" className="space-y-6 m-0">
           <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
+        </TabsContent>
+
+        {/* ACADEMIC ENRICHMENT & SERVICES */}
+        <TabsContent value="enrichment" className="space-y-6 m-0">
+          <AcademicEnrichmentHub />
+        </TabsContent>
+
+        {/* ALUMNI DESK */}
+        <TabsContent value="alumni" className="space-y-6 m-0">
+          <CampusAlumniHub />
         </TabsContent>
 
       </Tabs>
