@@ -259,6 +259,8 @@ export type BudgetPdfColumnFormat = {
   paddingPt?: number;
   fontSizePt?: number;
   align?: 'left' | 'center' | 'right';
+  visible?: boolean;
+  bold?: boolean;
 };
 
 export type PdfSettings = {
@@ -290,8 +292,19 @@ export type PdfSettings = {
   salaryBoxScale?: number;
   lineWidth?: number;
   showBalanceLeaves?: boolean;
-  pageSize?: 'a4' | 'legal' | 'a3';
+  pageSize?: 'a4' | 'legal' | 'a3' | 'custom';
   orientation?: 'portrait' | 'landscape';
+  customWidthPt?: number;
+  customHeightPt?: number;
+  pageMarginPt?: number;
+  showQr?: boolean;
+  showSignatures?: boolean;
+  showFooter?: boolean;
+  showWatermark?: boolean;
+  repeatTableHeaders?: boolean;
+  linkQuarterColumns?: boolean;
+  footerNote?: string;
+  presetName?: string;
 };
 
 export type Party = {
@@ -335,6 +348,29 @@ export type Party = {
   ucRequired?: boolean;
   ucStatus?: 'Pending' | 'In Progress' | 'Submitted' | 'Verified';
   grantStatus?: 'Active' | 'Inactive' | 'Exhausted' | 'Expired' | 'Suspended';
+  // Grant Management 3.0 Lifecycle, Sanction & Compliance Attributes
+  grantCategoryCode?: 'SALARY_ASSISTANCE' | 'BUILDING_CONSTRUCTION' | 'BUILDING_MAINTENANCE' | 'INFRASTRUCTURE_EQUIPMENT' | 'SPECIAL_ASSISTANCE' | string;
+  sgpcHeadCode?: string;
+  punjabiTitle?: string;
+  instalmentLimit?: number;
+  instalmentsReleasedCount?: number;
+  eligibleBudgetHeadIds?: string[];
+  eligibleBudgetHeadNames?: string[];
+  dispatchDocId?: string;
+  dispatchLetterNo?: string;
+  purposeKeywords?: string[];
+  lifecycleStage?: 'Requested' | 'Sanctioned' | 'Partially Received' | 'Fully Received' | 'Under Utilisation' | 'Under Audit' | 'UC Submitted' | 'UC Accepted' | 'Closed';
+  interestEarned?: number;
+  refundedAmount?: number;
+  carryForwardAmount?: number;
+  closureRemarks?: string;
+  closedAt?: string;
+  closedBy?: string;
+  multiSourceFunding?: {
+    sgpcAssistance: number;
+    ownFunds: number;
+    donationsAndOthers: number;
+  };
 };
 
 export interface GrantAllocation {
@@ -376,6 +412,21 @@ export interface GrantBalanceBreakdown {
   unverifiedAmount: number;
   paymentsAwaitingAuthorization: number;
   isOvercommitted: boolean;
+  // Grant Management 3.0 Reconciled Financial Integrity Metrics
+  receivableAssistance?: number; // sanctionedAmount - verifiedReceived
+  outstandingLiabilities?: number; // actualExpenditure - paymentsMade
+  availableSanctionedAllocation?: number; // sanctionedAmount - committedAmount - actualExpenditure
+  pendingVerificationReceipts?: number; // advance receipts awaiting bank verification
+  refundsTotal?: number;
+  interestEarned?: number;
+  salaryExpenditureTotal?: number;
+  pendingSalaryLiabilities?: number;
+  negativeBalanceAlert?: boolean;
+  hasDiscrepancy?: boolean;
+  discrepancyNotes?: string[];
+  utilisationPercent?: number;
+  lifecycleStage?: string;
+  reconciledVoucherIds?: string[];
 }
 
 export type AdvanceProof = {
@@ -404,9 +455,20 @@ export type Advance = {
   userId: string;
   branchId: string;
   bankAccountId?: string;
+  bankAccountName?: string;
   underPrincipalApproval?: boolean;
   underSgpcPermission?: boolean;
   isGrantAdvance?: boolean;
+  grantId?: string;
+  instalmentNumber?: number;
+  utrNumber?: string;
+  bankEvidenceType?: 'Bank Statement' | 'Stamped Receipt' | 'Official Bank Email' | 'Imported Bank Entry' | 'Bank API' | string;
+  bankEvidenceRef?: string;
+  bankVerificationStatus?: 'Pending Verification' | 'Verified' | 'Disputed' | 'Reversed';
+  bankVerifiedBy?: string;
+  bankVerifiedAt?: string;
+  recognitionType?: 'Advance Liability' | 'Recognised Income';
+  voucherPostedId?: string;
   isLocked?: boolean;
   proofs?: AdvanceProof[];
   summaryId?: string;

@@ -37,7 +37,7 @@ export function GrantUtilizationAuditTab({
   allocations?: GrantAllocation[];
   approvalRequests?: ApprovalRequest[];
 }) {
-  const { branches, currentUserProfile } = useData();
+  const { advances, bills, branches, currentUserProfile } = useData();
   const { toast } = useToast();
 
   const { selectedFinancialYear } = useFinancialYear();
@@ -48,16 +48,22 @@ export function GrantUtilizationAuditTab({
   const periodLabel = selectedFinancialYear === 'ALL' ? 'all financial years' : `FY ${selectedFinancialYear}`;
 
   const summary = React.useMemo(() => {
-    return calculatePortfolioGrantSummary(
+    const res = calculatePortfolioGrantSummary(
       grants,
+      allocations || [],
       purchasePermissions,
-      purchaseOrders,
       expenses,
-      allocations,
-      approvalRequests,
+      purchaseOrders,
+      advances || [],
+      bills || [],
       period
     );
-  }, [grants, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests, period]);
+    return {
+      breakdowns: res.breakdowns,
+      ...res.totals,
+      totalAvailableUncommitted: res.totals.totalAvailable,
+    };
+  }, [grants, allocations, purchasePermissions, expenses, purchaseOrders, advances, bills, period]);
 
   const handleExportExcel = () => {
     const rows = summary.breakdowns.map((b, idx) => ({

@@ -1,117 +1,303 @@
-'use client';
+import type {
+  Advance,
+  Bill,
+  Expense,
+  GrantAllocation,
+  GrantBalanceBreakdown,
+  Party,
+  PurchaseOrder,
+  PurchasePermission,
+} from '@/lib/types';
 
-import { Party, PurchasePermission, PurchaseOrder, Expense, Bill, GrantAllocation, GrantBalanceBreakdown, ApprovalRequest, Advance } from './types';
-
-/** Date window applied to utilization (transaction) figures. Sanctioned/received are never windowed. */
-export type GrantPeriod = { from: string; to: string } | null | undefined;
-
-/** True when the record date falls inside the grant period, or when no period was supplied. */
-export function isDateInGrantPeriod(value: unknown, period: GrantPeriod): boolean {
-  if (!period?.from || !period?.to) return true;
-  const day = String(value || '').slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= period.from && day <= period.to;
+export interface DatePeriodBounds {
+  from?: Date | string;
+  to?: Date | string;
 }
 
 /**
- * SGPC Institutional Exact Monetary Calculator for Grants
- * Computes exact monetary positions using standard integer rounding or exact decimals.
+ * Checks whether an ISO/date string lies inside an optional financial year window.
+ */
+export function isDateInGrantPeriod(
+  dateValue: string | Date | undefined | null,
+  period?: DatePeriodBounds
+): boolean {
+  if (!period || (!period.from && !period.to)) return true;
+  if (!dateValue) return false;
+  const parsed = dateValue instanceof Date ? dateValue : new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return false;
+  if (period.from) {
+    const fromDate = period.from instanceof Date ? period.from : new Date(period.from);
+    if (!Number.isNaN(fromDate.getTime()) && parsed < fromDate) return false;
+  }
+  if (period.to) {
+    const toDate = period.to instanceof Date ? period.to : new Date(period.to);
+    if (!Number.isNaN(toDate.getTime()) && parsed > toDate) return false;
+  }
+  return true;
+}
+
+function isAdvanceVerifiedCash(a: Advance): boolean {
+  if (!a) return false;
+  const st = String(a.status || '');
+  if (st === 'Draft' || st === 'Rejected' || st === 'Pending' || st === 'Returned for Correction') {
+    return false;
+  }
+  const vst = String(a.bankVerificationStatus || '');
+  if (vst === 'Pending Verification' || vst === 'Disputed' || vst === 'Reversed') {
+    return false;
+  }
+  return true;
+}
+
+function isAdvancePendingVerification(a: Advance): boolean {
+  if (!a) return false;
+  const st = String(a.status || '');
+  if (st === 'Draft' || st === 'Rejected' || st === 'Returned for Correction') return false;
+  return st === 'Pending' || a.bankVerificationStatus === 'Pending Verification';
+}
+
+function matchesGrantParty(
+  grant: Party,
+  candidateGrantId?: string | null,
+  candidatePartyId?: string | null,
+  candidateBudgetHeadId?: string | null,
+  candidateBudgetName?: string | null,
+  candidateDescription?: string | null
+): boolean {
+  if (candidateGrantId && candidateGrantId === grant.id) return true;
+  if (candidatePartyId && candidatePartyId === grant.id) return true;
+  if (candidateBudgetHeadId && candidateBudgetHeadId === grant.id) return true;
+  if (candidateBudgetName && candidateBudgetName === grant.name) return true;
+  if (candidateDescription && grant.name && candidateDescription.toLowerCase().includes(grant.name.toLowerCase())) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Grant Financial Engine 3.0
+ *
+ * Reconciles institutional grant positions using unique transaction/voucher IDs
+ * instead of heuristics or max() fallbacks, prevents double counting across linked
+ * expenses/bills/POs, separates pending vs bank-verified cash receipts, and preserves
+ * negative cash / uncommitted deficits with explicit discrepancy flags.
  */
 export function calculateExactGrantBalances(
   grant: Party,
-  purchasePermissions: PurchasePermission[] = [],
-  purchaseOrders: PurchaseOrder[] = [],
-  expenses: Expense[] = [],
-  allocations: GrantAllocation[] = [],
-  approvalRequests: ApprovalRequest[] = [],
-  period?: GrantPeriod
+  allPermissions: PurchasePermission[],
+  allExpenses: Expense[],
+  allPurchaseOrders: PurchaseOrder[],
+  allAdvances: Advance[],
+  allAllocations: GrantAllocation[] = [],
+  allBills: Bill[] = [],
+  period?: DatePeriodBounds
 ): GrantBalanceBreakdown {
-  const grantId = grant.id;
-
-  // 1. Sanctioned & Received
   const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
-  const receivedAmount = Number(grant.receivedAmount ?? grant.preapprovedAmount ?? 0);
 
-  // 2. Branch Allocations
-  const activeAllocations = allocations.filter(a => a.grantId === grantId && a.status === 'Active');
-  const allocatedAmount = activeAllocations.reduce((sum, a) => sum + (Number(a.allocationAmount) || 0), 0);
-  const unallocatedAmount = Math.max(0, receivedAmount - allocatedAmount);
+  // 1. Grant Receipts & Advances (Bank-verified vs Pending Verification)
+  const linkedAdvances = (allAdvances || []).filter(a =>
+    matchesGrantParty(
+      grant,
+      a.grantId,
+      a.partyId,
+      a.budgetHeadId,
+      a.isGrantAdvance ? a.budget : undefined,
+      a.isGrantAdvance ? a.description : undefined
+    )
+  );
 
-  // 3. Purchase Permissions
-  const grantPermissions = purchasePermissions.filter(p => p.grantId === grantId);
-  const approvedPermissions = grantPermissions.filter(p => p.status === 'Approved');
-  const pendingPermissions = grantPermissions.filter(p => p.status === 'Pending');
+  const verifiedAdvances = linkedAdvances.filter(isAdvanceVerifiedCash);
+  const pendingAdvances = linkedAdvances.filter(isAdvancePendingVerification);
 
-  const pendingPermissionsAmount = pendingPermissions.reduce((sum, p) => sum + (Number(p.totalAmount) || 0), 0);
+  const verifiedAdvanceTotal = verifiedAdvances.reduce(
+    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
+    0
+  );
+  const pendingVerificationReceipts = pendingAdvances.reduce(
+    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
+    0
+  );
 
-  // Committed Amount = Approved permissions that haven't been fully utilized into posted expenses
+  // Use bank-verified receipts. Legacy grant.receivedAmount without linked advance rows is honored unless all advances are unverified.
+  const grantMasterReceived = Number(grant.receivedAmount ?? 0);
+  const receivedAmount =
+    linkedAdvances.length > 0
+      ? Math.max(grantMasterReceived, verifiedAdvanceTotal)
+      : grantMasterReceived;
+
+  const refundsTotal = Number(grant.refundedAmount ?? 0);
+  const interestEarned = Number(grant.interestEarned ?? 0);
+
+  // 2. Active Allocations (from Central / Budget distribution)
+  const grantAllocations = (allAllocations || []).filter(
+    al => al.grantId === grant.id && al.status === 'Active'
+  );
+  const allocatedAmount = grantAllocations.reduce(
+    (sum, al) => sum + (Number(al.allocationAmount) || 0),
+    0
+  );
+  const unallocatedAmount = sanctionedAmount - allocatedAmount;
+
+  // 3. Deduplicated Financial Transactions (Expenses -> Unlinked POs -> Unlinked Bills)
+  const grantExpenses = (allExpenses || []).filter(
+    e => e.status !== 'Rejected' && e.status !== 'Draft' && e.status !== 'Returned for Correction' &&
+      (e.grantId === grant.id || e.partyId === grant.id)
+  );
+  // Unique by expense ID
+  const expenseMap = new Map<string, Expense>();
+  for (const e of grantExpenses) {
+    if (e?.id) expenseMap.set(e.id, e);
+  }
+  const uniqueExpenses = Array.from(expenseMap.values());
+
+  const linkedExpenseIds = new Set(uniqueExpenses.map(e => e.id));
+  const linkedBillIdsFromExpenses = new Set<string>();
+  const linkedPoIdsFromExpenses = new Set<string>();
+  for (const e of uniqueExpenses) {
+    for (const bid of e.billIds || []) linkedBillIdsFromExpenses.add(bid);
+    if (e.poId) linkedPoIdsFromExpenses.add(e.poId);
+    if ((e as any).purchaseOrderId) linkedPoIdsFromExpenses.add((e as any).purchaseOrderId);
+  }
+
+  const grantPOs = (allPurchaseOrders || []).filter(po => po.grantId === grant.id);
+  const unexpensedPOs = grantPOs.filter(po => !linkedPoIdsFromExpenses.has(po.id));
+
+  const grantBills = (allBills || []).filter(b => (b as any).grantId === grant.id);
+  const unlinkedBills = grantBills.filter(
+    b => !linkedBillIdsFromExpenses.has(b.id) && !(b.expenseId && linkedExpenseIds.has(b.expenseId))
+  );
+
+  // Recognised Actual Expenditure (Expenses + Paid unexpensed POs + Passed unlinked Bills)
+  const expenseActualTotal = uniqueExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const paidUnexpensedPOs = unexpensedPOs.filter(po => String(po.status) === 'Paid');
+  const poActualTotal = paidUnexpensedPOs.reduce(
+    (s, po) => s + (Number(po.purchaseDetails?.totalBillAmount) || 0),
+    0
+  );
+  const passedUnlinkedBills = unlinkedBills.filter(b => b.status === 'Passed');
+  const unlinkedBillActualTotal = passedUnlinkedBills.reduce(
+    (s, b) => s + (Number(b.totalAmount ?? b.amount) || 0),
+    0
+  );
+  const actualExpenditure = expenseActualTotal + poActualTotal + unlinkedBillActualTotal;
+
+  // Payments Made (Actual cash outflow — deduplicated)
+  const paidExpenses = uniqueExpenses.filter(
+    e => e.billStatus === 'Passed Bill' || e.paymentMode !== 'To be Paid'
+  );
+  const paidExpensesTotal = paidExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const paymentsMade = paidExpensesTotal + poActualTotal + refundsTotal;
+
+  // Salary Expenditure tracked within grant expenses
+  const salaryExpenditureTotal = uniqueExpenses
+    .filter(e => {
+      const cat = `${e.category || ''} ${e.description || ''}`.toLowerCase();
+      return cat.includes('salary') || cat.includes('payroll') || cat.includes('ਤਨਖ਼ਾਹ');
+    })
+    .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+  // Period-filtered Actuals & Payments
+  const periodExpenses = uniqueExpenses.filter(e => isDateInGrantPeriod(e.date, period));
+  const periodPaidExpenses = periodExpenses.filter(
+    e => e.billStatus === 'Passed Bill' || e.paymentMode !== 'To be Paid'
+  );
+  const periodPOs = paidUnexpensedPOs.filter(po => isDateInGrantPeriod(po.createdAt, period));
+  const periodPassedBills = passedUnlinkedBills.filter(b => isDateInGrantPeriod(b.billDate, period));
+
+  const periodActualExpenditure =
+    periodExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) +
+    periodPOs.reduce((s, po) => s + (Number(po.purchaseDetails?.totalBillAmount) || 0), 0) +
+    periodPassedBills.reduce((s, b) => s + (Number(b.totalAmount ?? b.amount) || 0), 0);
+
+  const periodPaymentsMade =
+    periodPaidExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) +
+    periodPOs.reduce((s, po) => s + (Number(po.purchaseDetails?.totalBillAmount) || 0), 0);
+
+  // 4. Open Commitments (Active Purchase Permissions minus already consumed POs/Expenses + Unpaid Approved POs)
+  const grantPermissions = (allPermissions || []).filter(p => p.grantId === grant.id);
+  const approvedPermissions = grantPermissions.filter(
+    p => p.status === 'Approved' || p.status === 'Under Audit'
+  );
   const committedFromPermissions = approvedPermissions.reduce((sum, p) => {
-    const total = Number(p.totalAmount) || 0;
-    const utilized = Number(p.utilizedAmount) || 0;
-    return sum + Math.max(0, total - utilized);
+    const permExpenses = uniqueExpenses
+      .filter(e => e.purchasePermissionId === p.id)
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const permUnexpensedPaidPO = paidUnexpensedPOs
+      .filter(po => po.purchasePermissionId === p.id)
+      .reduce((s, po) => s + (Number(po.purchaseDetails?.totalBillAmount) || 0), 0);
+    const consumed = Math.max(Number(p.utilizedAmount) || 0, permExpenses + permUnexpensedPaidPO);
+    return sum + Math.max(0, (Number(p.totalAmount) || 0) - consumed);
   }, 0);
 
-  // Also check linked Purchase Orders that are approved but not yet paid
-  const grantPOs = purchaseOrders.filter(po => po.grantId === grantId || po.budgetHeadId === grantId);
-  const unpaidApprovedPOs = grantPOs.filter(po => 
-    ['Approved', 'Approved by Branch', 'With Purchase Committee', 'With Store', 'Pending Bill Review', 'Awaiting Final Approval'].includes(po.status)
-  );
-  const committedFromPOs = unpaidApprovedPOs.reduce((sum, po) => {
-    // If PO already linked to a permission, avoid double counting
-    if (po.purchasePermissionId && approvedPermissions.some(p => p.id === po.purchasePermissionId)) {
-      return sum;
-    }
-    const val = Number(po.purchaseDetails?.totalBillAmount) || 
-      (po.items || []).reduce((s, it) => s + (Number(it.estimatedAmount) || 0), 0);
-    return sum + val;
+  const openUnpaidPOs = unexpensedPOs.filter(po => {
+    const st = String(po.status || '');
+    return (
+      (st === 'Approved' || st === 'Approved by Branch' || st === 'With Purchase Committee' || st === 'Bill Uploaded' || st === 'Dispatched') &&
+      !po.purchasePermissionId
+    );
+  });
+  const committedFromPOs = openUnpaidPOs.reduce((sum, po) => {
+    const itemsSum = (po.items || []).reduce(
+      (iSum, item) => iSum + (Number((item as any).estimatedAmount ?? (Number(item.quantity || 0) * Number((item as any).rate || 0))) || 0),
+      0
+    );
+    return sum + (Number(po.purchaseDetails?.totalBillAmount) || itemsSum);
   }, 0);
 
   const committedAmount = committedFromPermissions + committedFromPOs;
+  const pendingPermissionsAmount = grantPermissions
+    .filter(p => p.status === 'Pending')
+    .reduce((sum, p) => sum + (Number(p.totalAmount) || 0), 0);
 
-  // 4. Actual Realized Posted Expenditure (Expenses attached to this grant)
-  // Submitted or pending expenses are strictly excluded from actual expenditure
-  const grantExpenses = expenses.filter(e => e.partyId === grantId || e.grantId === grantId);
-  const validExpenses = grantExpenses.filter(e => {
-    const s = String(e.status || '').trim();
-    const bs = String(e.billStatus || '').trim();
-    if (['Draft', 'Rejected', 'Submitted', 'Pending', 'With Accountant', 'Unpassed Bill', 'under_review'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    return ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase()) ||
-           ['Passed Bill', 'Approved', 'Paid'].some(x => x.toLowerCase() === bs.toLowerCase());
-  });
-  const actualExpenditure = validExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  // 5. Verification & Authorisation Queues
+  const unverifiedBillsFromExpenses = uniqueExpenses.filter(
+    e => e.billStatus === 'Unpassed Bill' || e.status === 'With Auditor'
+  );
+  const pendingUnlinkedBills = unlinkedBills.filter(b => b.status === 'Pending');
+  const billsAwaitingVerification = unverifiedBillsFromExpenses.length + pendingUnlinkedBills.length;
+  const unverifiedAmount =
+    unverifiedBillsFromExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
+    pendingUnlinkedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
 
-  // 5. Payments Made
-  const paidExpenses = validExpenses.filter(e => e.billStatus === 'Passed Bill' || e.paymentMode !== 'To be Paid');
-  const paidExpensesTotal = paidExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  const paidPOs = grantPOs.filter(po => po.status === 'Paid');
-  const paidPOsTotal = paidPOs.reduce((sum, po) => {
-    return sum + (Number(po.purchaseDetails?.totalBillAmount) || 0);
-  }, 0);
-  const paymentsMade = paidExpensesTotal + paidPOsTotal;
+  const paymentsAwaitingAuthorization = uniqueExpenses
+    .filter(e => e.status === 'With Principal' || e.status === 'With Secretary' || e.status === 'Pending')
+    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  // 5b. Period-scoped utilization. Sanctioned, received and net available remain lifetime positions.
-  const periodExpenses = validExpenses.filter(e => isDateInGrantPeriod(e.date, period));
-  const periodActualExpenditure = periodExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  const periodPaymentsMade =
-    periodExpenses
-      .filter(e => e.billStatus === 'Passed Bill' || e.paymentMode !== 'To be Paid')
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
-    paidPOs
-      .filter(po => isDateInGrantPeriod((po as any).date || (po as any).orderDate || (po as any).createdAt, period))
-      .reduce((sum, po) => sum + (Number(po.purchaseDetails?.totalBillAmount) || 0), 0);
+  // 6. Balances — NEVER mask negative balances with Math.max(0, ...)
+  const unspentCashBalance = receivedAmount + interestEarned - paymentsMade;
+  const availableUncommittedBalance = receivedAmount + interestEarned - committedAmount - actualExpenditure;
+  const receivableAssistance = sanctionedAmount - receivedAmount;
+  const outstandingLiabilities = actualExpenditure - paymentsMade;
+  const availableSanctionedAllocation = sanctionedAmount - committedAmount - actualExpenditure;
 
-  // 6. Bills Awaiting Verification & Payment
-  const unpassedExpenses = validExpenses.filter(e => e.billStatus === 'Unpassed Bill' || e.status === 'With Accountant');
-  const billsAwaitingVerification = unpassedExpenses.length;
-  const unverifiedAmount = unpassedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const isOvercommitted = availableUncommittedBalance < 0 || availableSanctionedAllocation < 0;
+  const negativeBalanceAlert = unspentCashBalance < 0 || availableUncommittedBalance < 0;
 
-  const paymentsAwaitingAuthorization = validExpenses.filter(e => e.paymentMode === 'To be Paid').length;
+  const discrepancyNotes: string[] = [];
+  if (unspentCashBalance < 0) {
+    discrepancyNotes.push(`Negative unspent cash balance (deficit of ₹${Math.abs(unspentCashBalance).toLocaleString('en-IN')}).`);
+  }
+  if (availableUncommittedBalance < 0) {
+    discrepancyNotes.push(`Expenditure & commitments exceed verified cash receipts by ₹${Math.abs(availableUncommittedBalance).toLocaleString('en-IN')}.`);
+  }
+  if (receivedAmount > sanctionedAmount && sanctionedAmount > 0) {
+    discrepancyNotes.push(`Verified receipts exceed sanctioned grant ceiling by ₹${(receivedAmount - sanctionedAmount).toLocaleString('en-IN')}.`);
+  }
+  if (pendingVerificationReceipts > 0) {
+    discrepancyNotes.push(`₹${pendingVerificationReceipts.toLocaleString('en-IN')} in grant receipts awaiting bank verification.`);
+  }
 
-  // 7. Balances
-  const unspentCashBalance = Math.max(0, receivedAmount - paymentsMade);
-  const availableUncommittedBalance = receivedAmount - committedAmount - actualExpenditure;
+  const denominator = receivedAmount > 0 ? receivedAmount : sanctionedAmount;
+  const utilisationPercent = denominator > 0 ? Math.round((actualExpenditure / denominator) * 100) : 0;
+
+  const reconciledVoucherIds = [
+    ...uniqueExpenses.map(e => `EXP:${e.id}`),
+    ...paidUnexpensedPOs.map(po => `PO:${po.id}`),
+    ...passedUnlinkedBills.map(b => `BILL:${b.id}`),
+  ];
 
   return {
-    grantId,
+    grantId: grant.id,
     grantName: grant.name,
     classification: grant.grantClassification || 'Restricted',
     sanctionedAmount,
@@ -129,315 +315,303 @@ export function calculateExactGrantBalances(
     billsAwaitingVerification,
     unverifiedAmount,
     paymentsAwaitingAuthorization,
-    isOvercommitted: availableUncommittedBalance < 0,
+    isOvercommitted,
+    receivableAssistance,
+    outstandingLiabilities,
+    availableSanctionedAllocation,
+    pendingVerificationReceipts,
+    refundsTotal,
+    interestEarned,
+    salaryExpenditureTotal,
+    negativeBalanceAlert,
+    hasDiscrepancy: negativeBalanceAlert || (receivedAmount > sanctionedAmount && sanctionedAmount > 0),
+    discrepancyNotes,
+    utilisationPercent,
+    lifecycleStage: grant.lifecycleStage,
+    reconciledVoucherIds,
   };
 }
 
 /**
- * Aggregates all grant portfolio balances across the institution
+ * Portfolio-level institutional rollup across all Grant parties.
  */
 export function calculatePortfolioGrantSummary(
   grants: Party[],
-  purchasePermissions: PurchasePermission[] = [],
-  purchaseOrders: PurchaseOrder[] = [],
-  expenses: Expense[] = [],
-  allocations: GrantAllocation[] = [],
-  approvalRequests: ApprovalRequest[] = [],
-  period?: GrantPeriod
+  allocations: GrantAllocation[],
+  permissions: PurchasePermission[],
+  expenses: Expense[],
+  purchaseOrders: PurchaseOrder[],
+  advances: Advance[],
+  bills: Bill[] = [],
+  period?: DatePeriodBounds
 ) {
-  const breakdowns = grants.map(g =>
-    calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, allocations, approvalRequests, period)
+  const grantParties = (grants || []).filter(g => g.type === 'Grant');
+  const breakdowns = grantParties.map(g =>
+    calculateExactGrantBalances(g, permissions, expenses, purchaseOrders, advances, allocations, bills, period)
   );
 
-  return breakdowns.reduce(
+  const totals = breakdowns.reduce(
     (acc, b) => {
       acc.totalSanctioned += b.sanctionedAmount;
       acc.totalReceived += b.receivedAmount;
+      acc.totalPendingReceipt += b.receivableAssistance ?? (b.sanctionedAmount - b.receivedAmount);
+      acc.totalPendingVerificationReceipts += b.pendingVerificationReceipts || 0;
       acc.totalAllocated += b.allocatedAmount;
-      acc.totalUnallocated += b.unallocatedAmount;
       acc.totalCommitted += b.committedAmount;
-      acc.totalPendingPermissions += b.pendingPermissionsAmount;
       acc.totalActualExpenditure += b.actualExpenditure;
-      acc.totalPeriodActualExpenditure += b.periodActualExpenditure;
       acc.totalPaymentsMade += b.paymentsMade;
+      acc.totalPeriodActualExpenditure += b.periodActualExpenditure;
       acc.totalPeriodPaymentsMade += b.periodPaymentsMade;
       acc.totalUnspentCash += b.unspentCashBalance;
-      acc.totalAvailableUncommitted += b.availableUncommittedBalance;
-      acc.totalBillsAwaitingVerification += b.billsAwaitingVerification;
+      acc.totalAvailable += b.availableUncommittedBalance;
+      acc.totalAvailableSanctioned += b.availableSanctionedAllocation ?? 0;
+      acc.totalPendingPermissions += b.pendingPermissionsAmount;
+      acc.totalUnverifiedBills += b.billsAwaitingVerification;
       acc.totalUnverifiedAmount += b.unverifiedAmount;
-      acc.totalPaymentsAwaitingAuth += b.paymentsAwaitingAuthorization;
+      acc.totalOutstandingLiabilities += b.outstandingLiabilities ?? 0;
+      if (b.isOvercommitted) acc.overcommittedCount += 1;
+      if (b.negativeBalanceAlert) acc.negativeBalanceCount += 1;
       return acc;
     },
     {
       totalSanctioned: 0,
       totalReceived: 0,
+      totalPendingReceipt: 0,
+      totalPendingVerificationReceipts: 0,
       totalAllocated: 0,
-      totalUnallocated: 0,
       totalCommitted: 0,
-      totalPendingPermissions: 0,
       totalActualExpenditure: 0,
-      totalPeriodActualExpenditure: 0,
       totalPaymentsMade: 0,
+      totalPeriodActualExpenditure: 0,
       totalPeriodPaymentsMade: 0,
       totalUnspentCash: 0,
-      totalAvailableUncommitted: 0,
-      totalBillsAwaitingVerification: 0,
+      totalAvailable: 0,
+      totalAvailableSanctioned: 0,
+      totalPendingPermissions: 0,
+      totalUnverifiedBills: 0,
       totalUnverifiedAmount: 0,
-      totalPaymentsAwaitingAuth: 0,
-      breakdowns,
+      totalOutstandingLiabilities: 0,
+      overcommittedCount: 0,
+      negativeBalanceCount: 0,
     }
   );
+
+  return {
+    breakdowns,
+    totals,
+  };
 }
 
 /**
- * Result of validating whether a new advance disbursement respects the sanctioned grant ceiling.
- */
-export interface GrantAdvanceCeilingValidation {
-  valid: boolean;
-  sanctionedAmount: number;
-  existingAdvancesTotal: number;
-  availableHeadroom: number;
-  requestedAmount: number;
-  error?: string;
-}
-
-/**
- * Validates that an advance received or disbursed does not exceed the actual sanctioned grant.
- * Invariant: totalAdvancesReceived <= sanctionedAmount
+ * Validates that recording a grant advance does not breach the grant's Sanctioned Amount.
  */
 export function validateGrantAdvanceCeiling(
   grant: Party,
-  existingAdvances: Advance[] = [],
+  existingAdvances: Advance[],
   newAdvanceAmount: number
-): GrantAdvanceCeilingValidation {
+): {
+  valid: boolean;
+  allowed: boolean;
+  sanctionedAmount: number;
+  sanctionedCeiling: number;
+  existingAdvancesTotal: number;
+  projectedTotal: number;
+  availableHeadroom: number;
+  exceedsSanctionedBy: number;
+  error?: string;
+  message?: string;
+} {
   const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
+  const sanctionedCeiling = sanctionedAmount;
 
-  // Filter valid, non-rejected, approved advances linked to this grant
-  const grantAdvances = existingAdvances.filter(a => {
-    const s = String(a.status || '').trim();
-    if (['Draft', 'Rejected', 'Pending', 'Submitted', 'IN_SUMMARY'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    if (!['Approved', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    return ((a as any).grantId === grant.id ||
-      a.budgetHeadId === grant.id ||
-      a.partyId === grant.id ||
-      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))));
-  });
+  const existingAdvancesTotal = (existingAdvances || [])
+    .filter(a => a.status !== 'Draft' && a.status !== 'Rejected' && a.bankVerificationStatus !== 'Reversed')
+    .filter(a =>
+      matchesGrantParty(
+        grant,
+        a.grantId,
+        a.partyId,
+        a.budgetHeadId,
+        a.isGrantAdvance ? a.budget : undefined,
+        a.isGrantAdvance ? a.description : undefined
+      )
+    )
+    .reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0);
 
-  const existingAdvancesTotal = grantAdvances.reduce(
-    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
-    0
-  );
+  const amt = Math.max(0, Number(newAdvanceAmount) || 0);
+  const projectedTotal = existingAdvancesTotal + amt;
+  const availableHeadroom = Math.max(0, sanctionedCeiling - existingAdvancesTotal);
+  const exceedsSanctionedBy = Math.max(0, projectedTotal - sanctionedCeiling);
+  const valid = sanctionedCeiling > 0 && projectedTotal <= sanctionedCeiling;
 
-  const availableHeadroom = Math.max(0, sanctionedAmount - existingAdvancesTotal);
-
-  if (sanctionedAmount <= 0) {
-    return {
-      valid: false,
-      sanctionedAmount: 0,
-      existingAdvancesTotal,
-      availableHeadroom: 0,
-      requestedAmount: newAdvanceAmount,
-      error: `Grant "${grant.name}" has no approved sanctioned amount. Advances cannot be received without an official sanctioned grant ceiling.`,
-    };
-  }
-
-  if (newAdvanceAmount <= 0) {
-    return {
-      valid: false,
-      sanctionedAmount,
-      existingAdvancesTotal,
-      availableHeadroom,
-      requestedAmount: newAdvanceAmount,
-      error: 'Advance amount must be strictly greater than zero.',
-    };
-  }
-
-  if (existingAdvancesTotal + newAdvanceAmount > sanctionedAmount) {
-    const excess = (existingAdvancesTotal + newAdvanceAmount) - sanctionedAmount;
-    return {
-      valid: false,
-      sanctionedAmount,
-      existingAdvancesTotal,
-      availableHeadroom,
-      requestedAmount: newAdvanceAmount,
-      error: `Advance received cannot exceed the actual sanctioned grant ceiling! Sanctioned Limit: ₹${sanctionedAmount.toLocaleString('en-IN')}, Advances to date: ₹${existingAdvancesTotal.toLocaleString('en-IN')}, Remaining headroom: ₹${availableHeadroom.toLocaleString('en-IN')}. Requested advance of ₹${newAdvanceAmount.toLocaleString('en-IN')} exceeds limit by ₹${excess.toLocaleString('en-IN')}.`,
-    };
+  let error: string | undefined;
+  if (sanctionedCeiling <= 0) {
+    error = `Grant "${grant.name}" has no approved sanctioned amount (₹0). Sanctioned grant ceiling must be recorded before accepting grant advances.`;
+  } else if (!valid) {
+    error = `Advance of ₹${amt.toLocaleString('en-IN')} cannot exceed the actual sanctioned grant ceiling of ₹${sanctionedCeiling.toLocaleString('en-IN')} (exceeds limit by ₹${exceedsSanctionedBy.toLocaleString('en-IN')}). Available headroom: ₹${availableHeadroom.toLocaleString('en-IN')}.`;
   }
 
   return {
-    valid: true,
+    valid,
+    allowed: valid,
     sanctionedAmount,
+    sanctionedCeiling,
     existingAdvancesTotal,
+    projectedTotal,
     availableHeadroom,
-    requestedAmount: newAdvanceAmount,
+    exceedsSanctionedBy,
+    error,
+    message: error,
   };
 }
 
 /**
- * Detailed advance position and bill utilization for a grant.
- * Connects bills, expenses and vouchers entered in the system to calculate exact advance balances.
- */
-export interface GrantAdvancePosition {
-  grantId: string;
-  grantName: string;
-  sanctionedAmount: number;
-  totalAdvancesReceived: number;
-  availableHeadroom: number;
-  percentReceived: number;
-  billsUtilized: number;
-  unutilizedAdvanceBalance: number;
-  isFullyUtilized: boolean;
-  isOverCeiling: boolean;
-  totalBillsEntered: number;
-  passedBillsCount: number;
-  pendingBillsCount: number;
-  linkedAdvances: Advance[];
-  linkedExpenses: Expense[];
-  linkedBills: Bill[];
-}
-
-/**
- * Computes exact advance position and bill reconciliation for a grant.
- * Invariant: Balance of Advance Received = Total Advances Received - Bills Utilized
- * When new advance is received -> totalAdvancesReceived & unutilizedAdvanceBalance increase.
- * When bills are entered and passed in system -> billsUtilized increases & unutilizedAdvanceBalance decreases.
+ * Computes grant advance position using unique-ID transaction deduplication (never max() heuristics)
+ * and keeps negative over-utilized balances visible.
  */
 export function calculateGrantAdvancePosition(
   grant: Party,
-  advances: Advance[] = [],
-  expenses: Expense[] = [],
-  bills: Bill[] = []
-): GrantAdvancePosition {
-  const grantId = grant.id;
-  const sanctionedAmount = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
+  advances: Advance[],
+  expenses: Expense[],
+  bills: Bill[] = [],
+  period?: DatePeriodBounds
+) {
+  const grantAdvancesAll = (advances || [])
+    .filter(isAdvanceVerifiedCash)
+    .filter(a =>
+      matchesGrantParty(
+        grant,
+        a.grantId,
+        a.partyId,
+        a.budgetHeadId,
+        a.isGrantAdvance ? a.budget : undefined,
+        a.isGrantAdvance ? a.description : undefined
+      )
+    );
 
-  // 1. Linked Advances (approved, settled, or active disbursements)
-  const linkedAdvances = advances.filter(a => {
-    const s = String(a.status || '').trim();
-    if (['Draft', 'Rejected', 'Pending', 'Submitted', 'IN_SUMMARY'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    if (!['Approved', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    return ((a as any).grantId === grantId ||
-      a.budgetHeadId === grantId ||
-      a.partyId === grantId ||
-      (a.isGrantAdvance && (a.budget === grant.name || a.description?.toLowerCase().includes(grant.name.toLowerCase()))));
-  });
+  const grantAdvances = period
+    ? grantAdvancesAll.filter(a => isDateInGrantPeriod(a.date, period))
+    : grantAdvancesAll;
 
-  const totalAdvancesReceived = linkedAdvances.reduce(
+  const grantAdvanceIds = new Set(grantAdvancesAll.map(a => a.id));
+
+  const totalAdvancesReceived = grantAdvances.reduce(
     (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
     0
   );
 
-  const availableHeadroom = Math.max(0, sanctionedAmount - totalAdvancesReceived);
-  const percentReceived = sanctionedAmount > 0
-    ? Math.min(100, Math.round((totalAdvancesReceived / sanctionedAmount) * 100))
-    : 0;
-
-  // 2. Linked Expenses & Bills (Direct match to grant OR matched via advance adjustments)
-  const linkedExpenses = expenses.filter(e => {
-    const s = String(e.status || '').trim();
-    const bs = String(e.billStatus || '').trim();
-    if (['Draft', 'Rejected', 'Submitted', 'Pending', 'With Accountant', 'Unpassed Bill', 'under_review'].some(x => x.toLowerCase() === s.toLowerCase())) return false;
-    const isApproved = ['Approved', 'Passed Bill', 'Paid', 'Disbursed', 'Settled'].some(x => x.toLowerCase() === s.toLowerCase()) ||
-                       ['Passed Bill', 'Approved', 'Paid'].some(x => x.toLowerCase() === bs.toLowerCase());
-    if (!isApproved) return false;
-    const matchesGrant = e.partyId === grantId || e.grantId === grantId || (e as any).budgetHeadId === grantId;
-    const hasAdvanceAdjustment = (e.adjustments || []).some(adj => linkedAdvances.some(a => a.id === adj.advanceId));
-    return matchesGrant || hasAdvanceAdjustment;
-  });
-
-  const linkedExpenseIds = new Set(linkedExpenses.map(e => e.id));
+  // Deduplicated Expenses linked to grant or its advances
+  const linkedExpenseMap = new Map<string, Expense>();
+  for (const e of expenses || []) {
+    if (e.status === 'Rejected' || e.status === 'Draft') continue;
+    const isDirect =
+      e.grantId === grant.id ||
+      e.partyId === grant.id ||
+      (e.adjustments || []).some(adj => grantAdvanceIds.has(adj.advanceId));
+    if (isDirect && isDateInGrantPeriod(e.date, period)) {
+      linkedExpenseMap.set(e.id, e);
+    }
+  }
+  const linkedExpenses = Array.from(linkedExpenseMap.values());
+  const linkedExpIds = new Set(linkedExpenses.map(e => e.id));
   const linkedBillIds = new Set(linkedExpenses.flatMap(e => e.billIds || []));
 
-  const linkedBills = bills.filter(b => {
-    if (b.status === 'Rejected') return false;
-    return (b.expenseId && linkedExpenseIds.has(b.expenseId)) ||
-      linkedBillIds.has(b.id) ||
-      (b as any).grantId === grantId ||
-      (b as any).partyId === grantId;
+  // Deduplicated Bills not already represented inside linkedExpenses
+  const unlinkedBills = (bills || []).filter(b => {
+    const isDirect = (b as any).grantId === grant.id || (b.expenseId && linkedExpIds.has(b.expenseId));
+    const alreadyInExpense = linkedBillIds.has(b.id) || (b.expenseId && linkedExpIds.has(b.expenseId));
+    return isDirect && !alreadyInExpense && isDateInGrantPeriod(b.billDate, period);
   });
 
-  // 3. Bill Utilization Calculation (Voucher & Finance Linkage)
-  // - Direct expense adjustments against these advances
-  const directAdjustmentTotal = linkedExpenses.reduce((sum, e) => {
-    const adjSum = (e.adjustments || [])
-      .filter(adj => linkedAdvances.some(a => a.id === adj.advanceId))
-      .reduce((s, adj) => s + (Number(adj.amount) || 0), 0);
-    return sum + adjSum;
-  }, 0);
+  const passedExpenses = linkedExpenses.filter(e => e.billStatus === 'Passed Bill' || e.status === 'Approved');
+  const passedUnlinkedBills = unlinkedBills.filter(b => b.status === 'Passed');
 
-  // - Passed / verified grant bills and expenses entered into the system
-  const passedExpenses = linkedExpenses.filter(e =>
-    e.billStatus === 'Passed Bill' || (e as any).status === 'Passed' || (e as any).status === 'Approved'
+  const totalBillsEntered =
+    linkedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
+    unlinkedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
+
+  // Reconciled utilisation: sum unique passed vouchers (expenses + unlinked bills)
+  // If explicit advance adjustments exist with no passed voucher yet, count incremental unpassed adjustment delta once
+  const passedVouchersTotal =
+    passedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0) +
+    passedUnlinkedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
+
+  const explicitAdjustmentsOnUnpassedExpenses = linkedExpenses
+    .filter(e => e.billStatus !== 'Passed Bill' && e.status !== 'Approved')
+    .reduce((sum, e) => {
+      const adj = (e.adjustments || [])
+        .filter(a => grantAdvanceIds.has(a.advanceId))
+        .reduce((s, a) => s + (Number(a.amount) || 0), 0);
+      return sum + adj;
+    }, 0);
+
+  const reconciledBillsUtilized = passedVouchersTotal + explicitAdjustmentsOnUnpassedExpenses;
+  const billsUtilized = reconciledBillsUtilized;
+  const unutilizedAdvanceBalance = totalAdvancesReceived - billsUtilized;
+
+  const sanctionedCeiling = Number(grant.sanctionedAmount ?? grant.preapprovedAmount ?? 0);
+  const lifetimeAdvancesReceived = grantAdvancesAll.reduce(
+    (sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0),
+    0
   );
-  const passedExpensesTotal = passedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-
-  const passedBills = linkedBills.filter(b => b.status === 'Passed' || b.status === 'Approved');
-  const passedBillsTotal = passedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
-
-  // Total bills entered in the system for this grant
-  const totalBillsEntered = Math.max(
-    linkedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
-    linkedBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0)
-  );
-
-  // Reconciled bill utilization: max of explicit advance adjustments or passed vouchers
-  const billsTotalInSystem = Math.max(passedExpensesTotal, passedBillsTotal, directAdjustmentTotal);
-  const billsUtilized = Math.min(totalAdvancesReceived, billsTotalInSystem);
-  const unutilizedAdvanceBalance = Math.max(0, totalAdvancesReceived - billsUtilized);
+  const availableAdvanceHeadroom = sanctionedCeiling - lifetimeAdvancesReceived;
+  const passedBillsCount = passedExpenses.length + passedUnlinkedBills.length;
+  const isOverUtilized = unutilizedAdvanceBalance < 0;
+  const isFullyUtilized = totalAdvancesReceived > 0 && unutilizedAdvanceBalance === 0;
 
   return {
-    grantId,
+    grantId: grant.id,
     grantName: grant.name,
-    sanctionedAmount,
+    sanctionedAmount: sanctionedCeiling,
+    sanctionedCeiling,
     totalAdvancesReceived,
-    availableHeadroom,
-    percentReceived,
+    lifetimeAdvancesReceived,
+    totalBillsEntered,
     billsUtilized,
     unutilizedAdvanceBalance,
-    isFullyUtilized: totalAdvancesReceived > 0 && unutilizedAdvanceBalance === 0,
-    isOverCeiling: totalAdvancesReceived > sanctionedAmount,
-    totalBillsEntered,
-    passedBillsCount: passedBills.length + passedExpenses.length,
-    pendingBillsCount: Math.max(0, (linkedBills.length - passedBills.length) + (linkedExpenses.length - passedExpenses.length)),
-    linkedAdvances,
-    linkedExpenses,
-    linkedBills,
+    availableHeadroom: availableAdvanceHeadroom,
+    availableAdvanceHeadroom,
+    passedBillsCount,
+    isFullyUtilized,
+    isOverUtilized,
+    isOverdrawnAgainstSanction: sanctionedCeiling > 0 && lifetimeAdvancesReceived > sanctionedCeiling,
+    advanceCount: grantAdvances.length,
+    billCount: linkedExpenses.length + unlinkedBills.length,
   };
 }
 
 /**
- * Aggregates advance positions across all grants
+ * Portfolio rollup for grant advance positions across all grants.
  */
 export function calculatePortfolioGrantAdvanceSummary(
   grants: Party[],
-  advances: Advance[] = [],
-  expenses: Expense[] = [],
-  bills: Bill[] = []
+  advances: Advance[],
+  expenses: Expense[],
+  bills: Bill[] = [],
+  period?: DatePeriodBounds
 ) {
-  const positions = grants.map(g => calculateGrantAdvancePosition(g, advances, expenses, bills));
+  const grantParties = (grants || []).filter(g => g.type === 'Grant');
+  const positions = grantParties.map(g => calculateGrantAdvancePosition(g, advances, expenses, bills, period));
 
-  return positions.reduce(
+  const totals = positions.reduce(
     (acc, p) => {
-      acc.totalSanctioned += p.sanctionedAmount;
+      acc.totalSanctionedCeiling += p.sanctionedCeiling;
       acc.totalAdvancesReceived += p.totalAdvancesReceived;
-      acc.totalAvailableHeadroom += p.availableHeadroom;
+      acc.lifetimeAdvancesReceived += p.lifetimeAdvancesReceived;
       acc.totalBillsUtilized += p.billsUtilized;
       acc.totalUnutilizedAdvance += p.unutilizedAdvanceBalance;
-      acc.totalBillsEntered += p.totalBillsEntered;
-      acc.totalPassedBills += p.passedBillsCount;
-      acc.totalPendingBills += p.pendingBillsCount;
+      acc.totalAvailableHeadroom += p.availableAdvanceHeadroom;
       return acc;
     },
     {
-      totalSanctioned: 0,
+      totalSanctionedCeiling: 0,
       totalAdvancesReceived: 0,
-      totalAvailableHeadroom: 0,
+      lifetimeAdvancesReceived: 0,
       totalBillsUtilized: 0,
       totalUnutilizedAdvance: 0,
-      totalBillsEntered: 0,
-      totalPassedBills: 0,
-      totalPendingBills: 0,
-      positions,
+      totalAvailableHeadroom: 0,
     }
   );
+
+  return { positions, totals };
 }

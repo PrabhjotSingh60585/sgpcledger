@@ -12,13 +12,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GrantExpenseRegister } from '@/app/dashboard/grant/grant-expense-register';
 import PurchasePermissionsTab from '@/app/dashboard/grant/purchase-permissions-tab';
 import { Filter, X, Award, TrendingUp, HandCoins, Wallet, Search, LayoutGrid, FileText, ShieldCheck, CheckCircle2, EyeOff } from 'lucide-react';
-import type { Party } from '@/lib/types';
+import type { GrantBalanceBreakdown, Party } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { EditPartyDialog } from '@/components/parties/edit-party-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { sendGrantSanctionNotificationAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
+import { calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
+import {
+  SGPC_ASSISTANCE_CATEGORIES,
+  canRoleSanctionGrant,
+  detectGrantDiscrepanciesAndIntelligence,
+} from '@/lib/grant-management-service';
+import { FileDown, AlertTriangle } from 'lucide-react';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -33,24 +40,42 @@ const UserNameCell = React.memo(({ userId }: { userId: string }) => {
 UserNameCell.displayName = 'UserNameCell';
 
 
-const AdminGrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect: (grantId: string) => void }) => {
-    const { updateParty, getUserName } = useData();
+const AdminGrantTable = ({
+    items,
+    breakdownMap,
+    onItemSelect,
+}: {
+    items: Party[];
+    breakdownMap: Map<string, GrantBalanceBreakdown>;
+    onItemSelect: (grantId: string) => void;
+}) => {
+    const { updateParty, getUserName, currentUserProfile } = useData();
     const { toast } = useToast();
+    const canAuthorise = canRoleSanctionGrant(currentUserProfile?.role);
 
     const handleUpdateStatus = (grant: Party, status: Party['status'], isLocked: boolean) => {
+        if (!canAuthorise) {
+            toast({
+                variant: 'destructive',
+                title: 'Authority Restricted',
+                description: `Role "${currentUserProfile?.role || 'unknown'}" cannot authorize or modify grant sanctions.`,
+            });
+            return;
+        }
         updateParty(grant.id, grant.userId, { status, isLocked });
         if (status === 'Approved') {
             sendGrantSanctionNotificationAction({
                 grantName: grant.name,
-                sanctionedAmount: Number(grant.preapprovedAmount) || 0,
+                sanctionedAmount: Number(grant.sanctionedAmount ?? grant.preapprovedAmount) || 0,
                 sanctionedBy: 'Central Grants Directorate',
-                purpose: 'Institutional Relief Scheme Allotment',
+                purpose: grant.category || 'Institutional Relief Scheme Allotment',
             }).catch(err => console.warn('[Grant Sanction Notice]:', err));
         }
         toast({ title: 'Success', description: `Grant "${grant.name}" status updated to ${status}.` });
     };
 
     const handleToggleActive = async (party: Party, isActive: boolean) => {
+        if (!canAuthorise) return;
         try {
             await updateParty(party.id, party.userId, { isActive });
             toast({
@@ -64,16 +89,19 @@ const AdminGrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect
 
     const totals = React.useMemo(() => {
         return items.reduce((acc, head) => {
-            const total = head.preapprovedAmount || 0;
-            const utilized = head.utilizedAmount || 0;
-            const balance = head.nature === 'Income' ? utilized - total : total - utilized;
+            const b = breakdownMap.get(head.id);
+            const sanctioned = b ? b.sanctionedAmount : Number(head.sanctionedAmount ?? head.preapprovedAmount ?? 0);
+            const received = b ? b.receivedAmount : Number(head.receivedAmount ?? 0);
+            const utilized = b ? b.actualExpenditure : Number(head.utilizedAmount ?? 0);
+            const balance = b ? b.availableUncommittedBalance : (received - utilized);
 
-            acc.totalAllotment += total;
+            acc.totalAllotment += sanctioned;
+            acc.totalReceived += received;
             acc.utilizedAmount += utilized;
             acc.balance += balance;
             return acc;
-        }, { totalAllotment: 0, utilizedAmount: 0, balance: 0 });
-    }, [items]);
+        }, { totalAllotment: 0, totalReceived: 0, utilizedAmount: 0, balance: 0 });
+    }, [items, breakdownMap]);
 
     return (
         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 backdrop-blur-sm">
@@ -100,9 +128,10 @@ const AdminGrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect
                         </TableHeader>
                         <TableBody>
                             {items.map(head => {
-                                const utilized = head.utilizedAmount || 0;
-                                const total = head.preapprovedAmount || 0;
-                                const balance = head.nature === 'Income' ? utilized - total : total - utilized;
+                                const b = breakdownMap.get(head.id);
+                                const total = b ? b.sanctionedAmount : Number(head.sanctionedAmount ?? head.preapprovedAmount ?? 0);
+                                const utilized = b ? b.actualExpenditure : Number(head.utilizedAmount ?? 0);
+                                const balance = b ? b.availableUncommittedBalance : (Number(head.receivedAmount ?? 0) - utilized);
                                 const isActive = head.isActive !== false;
 
                                 const status = head.status || 'Pending';
@@ -173,8 +202,20 @@ const AdminGrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect
 };
 
 export function AdminGrantManagementClient() {
-    const { parties, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers } = useData();
+    const {
+      parties,
+      purchasePermissions,
+      expenses,
+      purchaseOrders,
+      advances,
+      bills,
+      selectedUserIdForAdmin,
+      setSelectedUserIdForAdmin,
+      safeNonAdminUsers,
+      getUserName,
+    } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
+    const [categoryFilter, setCategoryFilter] = React.useState('all');
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
@@ -184,20 +225,74 @@ export function AdminGrantManagementClient() {
         if (searchQuery) {
             filteredItems = filteredItems.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
         }
+        if (categoryFilter !== 'all') {
+            filteredItems = filteredItems.filter(p => (p.grantCategoryCode || p.category) === categoryFilter);
+        }
         if (hideInactive) {
             filteredItems = filteredItems.filter(p => p.isActive !== false);
         }
         return filteredItems.sort((a,b) => a.name.localeCompare(b.name));
-    }, [parties, searchQuery, hideInactive]);
-    
-    const totals = React.useMemo(() => {
-        return grants.reduce((acc, head) => {
-            acc.totalAllotment += (head.preapprovedAmount || 0);
-            acc.utilizedAmount += (head.utilizedAmount || 0);
-            acc.balance += ((head.preapprovedAmount || 0) - (head.utilizedAmount || 0));
-            return acc;
-        }, { totalAllotment: 0, utilizedAmount: 0, balance: 0 });
-    }, [grants]);
+    }, [parties, searchQuery, categoryFilter, hideInactive]);
+
+    const { breakdowns, totals: engineTotals } = React.useMemo(() => {
+        return calculatePortfolioGrantSummary(
+          grants,
+          [],
+          purchasePermissions || [],
+          expenses || [],
+          purchaseOrders || [],
+          advances || [],
+          bills || []
+        );
+    }, [grants, purchasePermissions, expenses, purchaseOrders, advances, bills]);
+
+    const breakdownMap = React.useMemo(
+      () => new Map(breakdowns.map(b => [b.grantId, b])),
+      [breakdowns]
+    );
+
+    const intelligence = React.useMemo(() => {
+        return detectGrantDiscrepanciesAndIntelligence({
+          grants,
+          breakdowns,
+          expenses: expenses || [],
+          advances: advances || [],
+          bills: bills || [],
+        });
+    }, [grants, breakdowns, expenses, advances, bills]);
+
+    const totals = React.useMemo(() => ({
+      totalAllotment: engineTotals.totalSanctioned,
+      totalReceived: engineTotals.totalReceived,
+      utilizedAmount: engineTotals.totalActualExpenditure,
+      committedAmount: engineTotals.totalCommitted,
+      balance: engineTotals.totalAvailable,
+    }), [engineTotals]);
+
+    const handleExportConsolidatedCsv = () => {
+      const headers = ['Grant Name', 'Branch/Owner', 'Sanction Ref', 'Sanctioned', 'Verified Received', 'Committed', 'Actual Expenditure', 'Available Net', 'UC Status'];
+      const rows = grants.map(g => {
+        const b = breakdownMap.get(g.id);
+        return [
+          `"${(g.name || '').replace(/"/g, '""')}"`,
+          `"${getUserName(g.userId)}"`,
+          `"${g.sanctionRef || ''}"`,
+          b?.sanctionedAmount ?? 0,
+          b?.receivedAmount ?? 0,
+          b?.committedAmount ?? 0,
+          b?.actualExpenditure ?? 0,
+          b?.availableUncommittedBalance ?? 0,
+          `"${g.ucStatus || 'Pending'}"`,
+        ].join(',');
+      });
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sgpc-consolidated-grant-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
 
     const selectedItem = React.useMemo(() => {
         if (!selectedItemId) return grants.length > 0 ? grants[0] : null;
@@ -270,19 +365,47 @@ export function AdminGrantManagementClient() {
                         </div>
                     </div>
                     <div className="grid gap-1.5 px-2 border-l">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Category</Label>
+                        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                            <SelectTrigger className="w-[180px] border-none bg-muted/50 rounded-xl font-bold h-10 text-xs">
+                                <SelectValue placeholder="All Categories" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Categories</SelectItem>
+                                {SGPC_ASSISTANCE_CATEGORIES.map(c => (
+                                    <SelectItem key={c.code} value={c.code}>{c.title}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-1.5 px-2 border-l">
                         <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Universal Search</Label>
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Find grant..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pl-10 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold w-48 shadow-inner"
-                            />
+                        <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Find grant..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="pl-10 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold w-44 shadow-inner"
+                                />
+                            </div>
+                            <Button type="button" variant="outline" size="sm" onClick={handleExportConsolidatedCsv} className="h-10 rounded-xl text-xs font-bold gap-1.5">
+                                <FileDown className="h-3.5 w-3.5" /> Export
+                            </Button>
                         </div>
                     </div>
                 </div>
             </div>
+
+            {(intelligence.negativeCashGrants.length > 0 || intelligence.duplicateFundingConflicts.length > 0 || intelligence.pendingUcCount > 0) && (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  <strong>Central Audit Intelligence:</strong> {intelligence.pendingUcCount} UC(s) pending • {intelligence.negativeCashGrants.length} negative/overdrawn grant(s) • {intelligence.duplicateFundingConflicts.length} duplicate funding conflict(s) • UC Compliance Score: <strong>{intelligence.ucComplianceScorePct}%</strong>
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-primary/5 to-white">
@@ -294,7 +417,7 @@ export function AdminGrantManagementClient() {
                     </CardHeader>
                     <CardContent>
                         <div className="text-3xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(totals.totalAllotment)}</div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Aggregated Branch Endowments</p>
+                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Verified Received: {currencyFormatter.format(totals.totalReceived)}</p>
                     </CardContent>
                 </Card>
                 <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-indigo-50 to-white">
@@ -357,7 +480,7 @@ export function AdminGrantManagementClient() {
 
                 <div className="pt-2">
                     <TabsContent value="grants" className="m-0 focus-visible:ring-0">
-                        <AdminGrantTable items={grants} onItemSelect={handleItemSelect} />
+                        <AdminGrantTable items={grants} breakdownMap={breakdownMap} onItemSelect={handleItemSelect} />
                     </TabsContent>
                     <TabsContent value="register" className="m-0 focus-visible:ring-0">
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 backdrop-blur-sm">

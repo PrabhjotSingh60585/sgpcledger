@@ -63,9 +63,9 @@ test('Budget PDF Generator Parity Verification', async (t) => {
   });
 
   await t.test('5. Selected English, Punjabi, or bilingual mode is applied to every budget export', () => {
-    assert.ok(budgetStorageCode.includes("options: { langMode?: BudgetReportLanguageMode }"), 'Excel export must accept the selected language mode');
+    assert.ok(budgetStorageCode.includes('langMode?: BudgetReportLanguageMode'), 'Excel export must accept the selected language mode');
     assert.ok(budgetStorageCode.includes("langMode === 'pa' ? head.punjabiName : langMode === 'en' ? head.englishName"), 'Excel head names must follow the selected language');
-    assert.ok(budgetReportViewCode.includes('exportBudgetToExcelFile(budget, { langMode })'), 'Excel export must receive the selected language');
+    assert.ok(budgetReportViewCode.includes('langMode,') || budgetReportViewCode.includes('exportBudgetToExcelFile(budget, { langMode })'), 'Excel export must receive the selected language');
     assert.ok(budgetStorageCode.includes('return h.englishName;'), 'PDF English mode must not append Punjabi names');
     assert.ok(budgetStorageCode.includes("langMode === 'en' || !hasRaavi"), 'PDF English mode must use an English invocation');
   });

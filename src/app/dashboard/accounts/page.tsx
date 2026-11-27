@@ -714,26 +714,26 @@ export default function AccountsHubPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
-      {/* 1. TOP HERO EXECUTIVE BANNER (Shown on sub-tabs) */}
-      {activeTab !== 'dashboard' && activeTab !== 'overview' && (
-        <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 p-6 md:p-8 text-white shadow-xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* 1. TOP HERO EXECUTIVE BANNER */}
+      <section className="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-slate-950 via-[#0f2744] to-slate-900 p-6 md:p-7 text-white shadow-2xl">
+        <div className="pointer-events-none absolute -top-16 -right-16 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/4 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl" />
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between z-10">
-          <div className="space-y-2.5">
+        <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between z-10">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 font-serif text-2xl font-black text-slate-950 shadow-md shadow-amber-500/20">
                 ੴ
               </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="secondary" className="border border-orange-400/30 bg-orange-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-orange-300 backdrop-blur-md">
-                  SGPC Institutional Financial Registry
-                </Badge>
-                <Badge variant="outline" className="border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-300">
-                  <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-emerald-400" /> Statutory Audit Ready
-                </Badge>
-              </div>
+              <Badge variant="secondary" className="border border-orange-400/30 bg-orange-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-orange-300 backdrop-blur-md">
+                SGPC Institutional Financial Registry
+              </Badge>
+              <Badge variant="outline" className="border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-300">
+                <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-emerald-400" /> Statutory Audit Ready
+              </Badge>
+              <Badge variant="outline" className="border-white/20 bg-white/10 px-3 py-1 text-[11px] font-black text-slate-100">
+                {accounts.length} Heads · {bankAndCashStats.totalDayBookCount} Day Book
+              </Badge>
             </div>
 
             <div>
@@ -749,23 +749,15 @@ export default function AccountsHubPage() {
             </div>
           </div>
 
-        </div>
-      </section>
-      )}
-
-      {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
-      <div className="space-y-3 sticky top-4 z-40">
-        {/* Clean Unified Tab Navigation Bar (Fee Hub inspired design) */}
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-3xl shadow-sm flex items-center justify-between gap-2 overflow-x-auto min-w-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1">
-            {/* Global Branch Filter Selector for Admin & Multi-Branch */}
-            <div className="flex items-center gap-1.5 shrink-0 bg-slate-900 border border-slate-700 rounded-2xl px-3 py-1.5 shadow-xs mr-1 text-white">
-              <Landmark className="h-3.5 w-3.5 text-amber-400" />
-              <Select 
-                value={selectedUserIdForAdmin || 'all-branches'} 
+          {/* Global Hero Controls */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-2xl px-3 py-1.5 backdrop-blur-sm">
+              <Landmark className="h-4 w-4 text-amber-300 shrink-0" />
+              <Select
+                value={selectedUserIdForAdmin || 'all-branches'}
                 onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-branches' ? null : val)}
               >
-                <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-black uppercase text-amber-200 p-0 focus:ring-0 w-[160px] md:w-[190px]">
+                <SelectTrigger className="border-none shadow-none bg-transparent h-7 text-xs font-black uppercase text-amber-100 p-0 focus:ring-0 w-[170px] md:w-[210px]">
                   <SelectValue placeholder="Branch: All (Consolidated)" />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl shadow-2xl">
@@ -778,6 +770,7 @@ export default function AccountsHubPage() {
                 </SelectContent>
               </Select>
             </div>
+
             <RaiseAuditObjectionButton
               preset={{
                 module: 'Financial Accounting',
@@ -786,6 +779,43 @@ export default function AccountsHubPage() {
               className="shrink-0"
             />
 
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab('bank_email_connector')}
+              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${
+                activeTab === 'bank_email_connector'
+                  ? 'bg-orange-500 text-white border-orange-400 hover:bg-orange-500'
+                  : 'bg-white/10 text-slate-100 hover:bg-white/20 hover:text-white'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Bank Email</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab('event_log')}
+              className={`h-10 px-3 rounded-2xl border-white/20 text-xs font-bold gap-1.5 ${
+                activeTab === 'event_log'
+                  ? 'bg-orange-500 text-white border-orange-400 hover:bg-orange-500'
+                  : 'bg-white/10 text-slate-100 hover:bg-white/20 hover:text-white'
+              }`}
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Event Log</span>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. MODERN OPERATIONAL NAVIGATION TABS */}
+      <div className="sticky top-3 z-40">
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-2xl shadow-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
             {dailyNavTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               const Icon = tab.icon;
@@ -794,21 +824,23 @@ export default function AccountsHubPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shrink-0 ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-extrabold text-xs transition-all min-w-0 ${
                     isActive
-                      ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/25 ring-1 ring-orange-400'
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md shadow-orange-500/20'
                       : tab.isHighlight
-                        ? 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
+                        ? 'bg-amber-50/90 text-amber-900 border border-amber-200/80 hover:bg-amber-100'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  <span>{tab.label}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </span>
                   {tab.count && (
                     <span
-                      className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
                         isActive
-                          ? 'bg-white/20 text-white'
+                          ? 'bg-white/25 text-white'
                           : (tab as any).badgeColor
                             ? (tab as any).badgeColor
                             : tab.isHighlight
@@ -822,34 +854,6 @@ export default function AccountsHubPage() {
                 </button>
               );
             })}
-          </div>
-
-          {/* Quick Shortcuts: Email Connector & Event Log */}
-          <div className="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-200">
-            <button
-              type="button"
-              onClick={() => setActiveTab('bank_email_connector')}
-              title="Bank Email Connector"
-              className={`p-2 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'bank_email_connector'
-                  ? 'bg-orange-500 text-white'
-                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
-              }`}
-            >
-              <Mail className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('event_log')}
-              title="Accounting Event Log"
-              className={`p-2 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'event_log'
-                  ? 'bg-orange-500 text-white'
-                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
-              }`}
-            >
-              <Cpu className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </div>

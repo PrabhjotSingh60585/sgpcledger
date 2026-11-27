@@ -47,9 +47,17 @@ import {
   X,
   EyeOff,
   Send,
-  Database
+  Database,
+  Maximize2,
+  Minimize2,
+  History,
+  Undo2,
+  Redo2
 } from 'lucide-react';
 import { BudgetDocument, BudgetHeadRow, BudgetCategory } from '@/types/budget-builder';
+import { BudgetDemandCalculatorDialog } from '@/components/budgets/budget-demand-calculator-dialog';
+import { recordBudgetCellHistory, getBudgetCellHistory } from '@/lib/budget-analytics';
+import { cn } from '@/lib/utils';
 
 export type BudgetHeadBoxKey = 'punjabiName' | 'englishName' | 'headCode' | 'subCategory' | 'notes';
 
@@ -99,10 +107,51 @@ export function BudgetBuilderGrid({
 
   const [activeCategory, setActiveCategory] = React.useState<'all' | 'income' | 'pl_support' | 'expense'>('all');
   const [searchFilter, setSearchFilter] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState<'all' | 'with_values' | 'locked' | 'empty'>('all');
+  const [isGridFullScreen, setIsGridFullScreen] = React.useState(false);
+  const [headColWidth, setHeadColWidth] = React.useState<number>(275);
+  const [rowDensity, setRowDensity] = React.useState<'compact' | 'normal'>('normal');
+  const [isDemandCalcOpen, setIsDemandCalcOpen] = React.useState(false);
+  const [demandCalcInitialHeadId, setDemandCalcInitialHeadId] = React.useState<string | undefined>(undefined);
+  const [isHistoryOpen, setIsHistoryOpen] = React.useState(false);
+  const [autoSavedAt, setAutoSavedAt] = React.useState<string>('');
+  const [numericUndoStack, setNumericUndoStack] = React.useState<BudgetHeadRow[][]>([]);
+  const [numericRedoStack, setNumericRedoStack] = React.useState<BudgetHeadRow[][]>([]);
   const lockedRows = budget.lockedRows || [];
   const lockedColumns = budget.lockedColumns || [];
   const isHeadLocked = (headId: string) => lockedRows.includes(headId);
   const isColumnLocked = (column: string) => lockedColumns.includes(column);
+
+  // Auto-save draft snapshot locally whenever budget heads change in draft mode
+  React.useEffect(() => {
+    if (isReadOnly || typeof window === 'undefined') return;
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          `sgpc_budget_draft_autosave_${budget.budgetId}`,
+          JSON.stringify({ savedAt: new Date().toISOString(), heads: budget.heads })
+        );
+        setAutoSavedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+      } catch {}
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [budget.budgetId, budget.heads, isReadOnly]);
+
+  const handleNumericUndo = () => {
+    if (numericUndoStack.length === 0 || isReadOnly) return;
+    const [prevHeads, ...rest] = numericUndoStack;
+    setNumericRedoStack(r => [budget.heads, ...r.slice(0, 19)]);
+    setNumericUndoStack(rest);
+    onUpdateBudget({ ...budget, heads: prevHeads });
+  };
+
+  const handleNumericRedo = () => {
+    if (numericRedoStack.length === 0 || isReadOnly) return;
+    const [nextHeads, ...rest] = numericRedoStack;
+    setNumericUndoStack(u => [budget.heads, ...u.slice(0, 19)]);
+    setNumericRedoStack(rest);
+    onUpdateBudget({ ...budget, heads: nextHeads });
+  };
 
   // 5-Box Visibility & Language Selection State with Undo Stack
   const [visibleBoxes, setVisibleBoxes] = React.useState<Record<BudgetHeadBoxKey, boolean>>(() => {
@@ -365,7 +414,22 @@ export function BudgetBuilderGrid({
     return budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
   }, [budget.heads]);
 
-  // Handle cell modification
+  const GRID_NUMERIC_COLUMNS = [
+    'historicalY1',
+    'historicalY2',
+    'historicalY3',
+    'q1',
+    'q2',
+    'q3',
+    'q4',
+    'proposedAmount',
+    'approvedAmount',
+    'demandNextYear',
+  ] as const;
+
+  type GridNumericField = typeof GRID_NUMERIC_COLUMNS[number];
+
+  // Handle cell modification + Undo tracking + Change History Audit Trail
   const handleCellChange = (
     headId: string,
     field: keyof BudgetHeadRow | 'historicalY1' | 'historicalY2' | 'historicalY3',
@@ -375,6 +439,31 @@ export function BudgetBuilderGrid({
       ? field
       : String(field);
     if (isReadOnly || isHeadLocked(headId) || isColumnLocked(columnKey)) return;
+
+    const existingHead = budget.heads.find(h => h.headId === headId);
+    if (existingHead) {
+      const prevVal =
+        field === 'historicalY1' ? (existingHead.historicalYears[historicalHeaders[0]] || 0)
+        : field === 'historicalY2' ? (existingHead.historicalYears[historicalHeaders[1]] || 0)
+        : field === 'historicalY3' ? (existingHead.historicalYears[historicalHeaders[2]] || 0)
+        : (existingHead as any)[field] ?? '';
+      if (String(prevVal) !== String(value)) {
+        setNumericUndoStack(prev => [budget.heads, ...prev.slice(0, 19)]);
+        setNumericRedoStack([]);
+        recordBudgetCellHistory({
+          id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          budgetId: budget.budgetId,
+          headId: existingHead.headId,
+          headCode: existingHead.headCode,
+          headName: existingHead.englishName || existingHead.punjabiName,
+          field: String(field),
+          previousValue: prevVal,
+          modifiedValue: value,
+          modifiedBy: budget.preparedBy || 'Accounts User',
+          modifiedAt: new Date().toISOString(),
+        });
+      }
+    }
 
     const updatedHeads = budget.heads.map(h => {
       if (h.headId !== headId) return h;
@@ -423,6 +512,103 @@ export function BudgetBuilderGrid({
       ...budget,
       heads: updatedHeads
     });
+  };
+
+  const handleSpreadsheetKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    displayedHeads: BudgetHeadRow[],
+    rowIdx: number,
+    colKey: GridNumericField
+  ) => {
+    const colIdx = GRID_NUMERIC_COLUMNS.indexOf(colKey);
+    let nextRow = rowIdx;
+    let nextCol = colIdx;
+
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault();
+      nextRow = Math.min(displayedHeads.length - 1, rowIdx + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      nextRow = Math.max(0, rowIdx - 1);
+    } else if (e.key === 'ArrowRight') {
+      const input = e.currentTarget;
+      if (input.selectionStart === input.value.length || !input.value) {
+        e.preventDefault();
+        nextCol = Math.min(GRID_NUMERIC_COLUMNS.length - 1, colIdx + 1);
+      } else {
+        return;
+      }
+    } else if (e.key === 'ArrowLeft') {
+      const input = e.currentTarget;
+      if (input.selectionStart === 0 || !input.value) {
+        e.preventDefault();
+        nextCol = Math.max(0, colIdx - 1);
+      } else {
+        return;
+      }
+    } else {
+      return;
+    }
+
+    const targetHead = displayedHeads[nextRow];
+    const targetCol = GRID_NUMERIC_COLUMNS[nextCol];
+    if (!targetHead || !targetCol) return;
+    const el = document.querySelector<HTMLInputElement>(`[data-cell-coord="${targetHead.headId}:${targetCol}"]`);
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  };
+
+  const handleSpreadsheetPaste = (
+    e: React.ClipboardEvent<HTMLInputElement>,
+    displayedHeads: BudgetHeadRow[],
+    startRowIdx: number,
+    startColKey: GridNumericField
+  ) => {
+    const text = e.clipboardData?.getData('text');
+    if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
+    e.preventDefault();
+    const startColIdx = GRID_NUMERIC_COLUMNS.indexOf(startColKey);
+    const rows = text.trimEnd().split(/\r?\n/).map(line => line.split('\t'));
+    setNumericUndoStack(prev => [budget.heads, ...prev.slice(0, 19)]);
+
+    const updatesByHead = new Map<string, Partial<Record<GridNumericField, number>>>();
+    rows.forEach((cols, rOffset) => {
+      const targetHead = displayedHeads[startRowIdx + rOffset];
+      if (!targetHead || isHeadLocked(targetHead.headId)) return;
+      cols.forEach((rawCell, cOffset) => {
+        const colKey = GRID_NUMERIC_COLUMNS[startColIdx + cOffset];
+        if (!colKey || isColumnLocked(colKey)) return;
+        const parsed = Number(String(rawCell).replace(/[₹,\s]/g, ''));
+        if (!Number.isFinite(parsed) || parsed < 0) return;
+        const cur = updatesByHead.get(targetHead.headId) || {};
+        cur[colKey] = parsed;
+        updatesByHead.set(targetHead.headId, cur);
+      });
+    });
+
+    const updatedHeads = budget.heads.map(h => {
+      const patch = updatesByHead.get(h.headId);
+      if (!patch) return h;
+      const nextHist = { ...h.historicalYears };
+      if (patch.historicalY1 !== undefined) nextHist[historicalHeaders[0]] = patch.historicalY1;
+      if (patch.historicalY2 !== undefined) nextHist[historicalHeaders[1]] = patch.historicalY2;
+      if (patch.historicalY3 !== undefined) nextHist[historicalHeaders[2]] = patch.historicalY3;
+      return {
+        ...h,
+        historicalYears: nextHist,
+        q1: patch.q1 ?? h.q1,
+        q2: patch.q2 ?? h.q2,
+        q3: patch.q3 ?? h.q3,
+        q4: patch.q4 ?? h.q4,
+        proposedAmount: patch.proposedAmount ?? h.proposedAmount,
+        approvedAmount: patch.approvedAmount ?? h.approvedAmount,
+        demandNextYear: patch.demandNextYear ?? h.demandNextYear,
+      };
+    });
+
+    onUpdateBudget({ ...budget, heads: updatedHeads });
   };
 
   // Quick Distribute FY Target to Q1-Q4 (25% each)
@@ -477,16 +663,24 @@ export function BudgetBuilderGrid({
   const totalAvailableFunds = incomeTotals.fyTotal + plTotals.fyTotal;
   const netSurplusDeficit = totalAvailableFunds - expenseTotals.fyTotal;
 
-  // Filter rows by search
+  // Filter rows by search & status
   const filterRows = (heads: BudgetHeadRow[]) => {
-    if (!searchFilter.trim()) return heads;
-    const query = searchFilter.toLowerCase();
-    return heads.filter(
-      h =>
-        h.punjabiName.toLowerCase().includes(query) ||
-        h.englishName.toLowerCase().includes(query) ||
-        h.headCode.toLowerCase().includes(query)
-    );
+    return heads.filter(h => {
+      if (searchFilter.trim()) {
+        const query = searchFilter.toLowerCase();
+        const match =
+          h.punjabiName.toLowerCase().includes(query) ||
+          h.englishName.toLowerCase().includes(query) ||
+          h.headCode.toLowerCase().includes(query) ||
+          (h.subCategory || '').toLowerCase().includes(query);
+        if (!match) return false;
+      }
+      if (statusFilter === 'locked') return isHeadLocked(h.headId);
+      const totalAmt = (Number(h.q1) || 0) + (Number(h.q2) || 0) + (Number(h.q3) || 0) + (Number(h.q4) || 0) + (Number(h.proposedAmount) || 0) + (Number(h.approvedAmount) || 0) + (Number(h.demandNextYear) || 0);
+      if (statusFilter === 'with_values') return totalAmt > 0;
+      if (statusFilter === 'empty') return totalAmt === 0;
+      return true;
+    });
   };
 
   const renderSectionTable = (
@@ -520,12 +714,12 @@ export function BudgetBuilderGrid({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-x-auto shadow-sm">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-auto max-h-[68vh] shadow-sm">
           <Table className="text-xs min-w-max border-separate border-spacing-0">
-            <TableHeader className="bg-slate-50 dark:bg-slate-900">
+            <TableHeader className="bg-slate-100 dark:bg-slate-900 sticky top-0 z-30 shadow-xs">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
-                <TableHead className="w-12 text-center font-bold">S.No</TableHead>
-                <TableHead className="min-w-[260px] font-bold">
+                <TableHead className="w-12 min-w-[48px] text-center font-bold sticky left-0 z-40 bg-slate-100 dark:bg-slate-900">S.No</TableHead>
+                <TableHead style={{ minWidth: `${headColWidth}px`, width: `${headColWidth}px` }} className="font-bold sticky left-12 z-40 bg-slate-100 dark:bg-slate-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">Head (ਖਾਤਾ)</span>
                     <DropdownMenu>
@@ -657,7 +851,7 @@ export function BudgetBuilderGrid({
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {displayedHeads.map(h => {
+              {displayedHeads.map((h, rowIndex) => {
                 const y1 = h.historicalYears[historicalHeaders[0]] || 0;
                 const y2 = h.historicalYears[historicalHeaders[1]] || 0;
                 const y3 = h.historicalYears[historicalHeaders[2]] || 0;
@@ -671,10 +865,10 @@ export function BudgetBuilderGrid({
 
                 return (
                   <TableRow key={h.headId} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/60 divide-x divide-slate-100 dark:divide-slate-800">
-                    <TableCell className="text-center font-mono font-medium text-muted-foreground">{h.sortOrder}</TableCell>
+                    <TableCell className={cn('text-center font-mono font-medium text-muted-foreground sticky left-0 z-20 bg-white dark:bg-slate-950 w-12 min-w-[48px]', rowDensity === 'compact' ? 'py-1' : 'py-2')}>{h.sortOrder}</TableCell>
                     
-                    {/* Budget Head Cell with 5 Modular Boxes (Hide / Delete / Language View) */}
-                    <TableCell className="min-w-[260px] font-medium p-1.5">
+                    {/* Frozen Budget Head Cell with 5 Modular Boxes (Hide / Delete / Language View) */}
+                    <TableCell style={{ minWidth: `${headColWidth}px`, width: `${headColWidth}px` }} className={cn('font-medium px-2 sticky left-12 z-20 bg-white dark:bg-slate-950 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.06)]', rowDensity === 'compact' ? 'py-1' : 'py-1.5')}>
                       <div className="flex w-full min-w-0 flex-col gap-1">
                         
                         {/* Box 1: Punjabi Name */}
@@ -830,96 +1024,56 @@ export function BudgetBuilderGrid({
                       </div>
                     </TableCell>
 
-                    {/* Historical Years */}
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('historicalY1') ? (
-                        <span>{y1 ? y1.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={y1 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'historicalY1', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5"
-                        />
-                      )}
-                    </TableCell>
+                    {/* Historical Years (Excel Navigation + Paste) */}
+                    {([
+                      ['historicalY1', y1],
+                      ['historicalY2', y2],
+                      ['historicalY3', y3],
+                    ] as const).map(([colKey, cellVal]) => (
+                      <TableCell key={colKey} className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                        {isReadOnly || rowLocked || isColumnLocked(colKey) ? (
+                          <span title="Locked / Read-Only Historical Actual">{cellVal ? cellVal.toLocaleString('en-IN') : '-'}</span>
+                        ) : (
+                          <Input
+                            type="number"
+                            data-cell-coord={`${h.headId}:${colKey}`}
+                            value={cellVal || ''}
+                            placeholder="0"
+                            onChange={e => handleCellChange(h.headId, colKey, e.target.value)}
+                            onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, colKey)}
+                            onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, colKey)}
+                            className="h-7 text-right text-xs font-mono px-1.5"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
 
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('historicalY2') ? (
-                        <span>{y2 ? y2.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={y2 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'historicalY2', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5"
-                        />
-                      )}
-                    </TableCell>
+                    {/* Q1–Q3 */}
+                    {([
+                      ['q1', q1],
+                      ['q2', q2],
+                      ['q3', q3],
+                    ] as const).map(([colKey, cellVal]) => (
+                      <TableCell key={colKey} className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                        {isReadOnly || rowLocked || isColumnLocked(colKey) ? (
+                          <span>{cellVal ? cellVal.toLocaleString('en-IN') : '-'}</span>
+                        ) : (
+                          <Input
+                            type="number"
+                            data-cell-coord={`${h.headId}:${colKey}`}
+                            value={cellVal || ''}
+                            placeholder="0"
+                            onChange={e => handleCellChange(h.headId, colKey, e.target.value)}
+                            onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, colKey)}
+                            onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, colKey)}
+                            className="h-7 text-right text-xs font-mono px-1.5 font-medium"
+                          />
+                        )}
+                      </TableCell>
+                    ))}
 
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('historicalY3') ? (
-                        <span>{y3 ? y3.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={y3 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'historicalY3', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5"
-                        />
-                      )}
-                    </TableCell>
-
-                    {/* Q1 */}
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('q1') ? (
-                        <span>{q1 ? q1.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={q1 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'q1', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5 font-medium"
-                        />
-                      )}
-                    </TableCell>
-
-                    {/* Q2 */}
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('q2') ? (
-                        <span>{q2 ? q2.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={q2 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'q2', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5 font-medium"
-                        />
-                      )}
-                    </TableCell>
-
-                    {/* Q3 */}
-                    <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
-                      {isReadOnly || rowLocked || isColumnLocked('q3') ? (
-                        <span>{q3 ? q3.toLocaleString('en-IN') : '-'}</span>
-                      ) : (
-                        <Input
-                          type="number"
-                          value={q3 || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'q3', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5 font-medium"
-                        />
-                      )}
-                    </TableCell>
-
-                    {/* Q1+Q2+Q3 (Auto Calculated) */}
-                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-bold text-purple-900 dark:text-purple-300 bg-purple-50/40 dark:bg-purple-950/20 px-2">
+                    {/* Q1+Q2+Q3 (Auto Calculated Formula) */}
+                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-bold text-purple-900 dark:text-purple-300 bg-purple-50/40 dark:bg-purple-950/20 px-2" title="Formula: Q1 + Q2 + Q3">
                       ₹{q1q2q3.toLocaleString('en-IN')}
                     </TableCell>
 
@@ -930,16 +1084,19 @@ export function BudgetBuilderGrid({
                       ) : (
                         <Input
                           type="number"
+                          data-cell-coord={`${h.headId}:q4`}
                           value={q4 || ''}
                           placeholder="0"
                           onChange={e => handleCellChange(h.headId, 'q4', e.target.value)}
+                          onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, 'q4')}
+                          onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, 'q4')}
                           className="h-7 text-right text-xs font-mono px-1.5 font-medium"
                         />
                       )}
                     </TableCell>
 
-                    {/* FY Total (Auto Calculated: Q1+Q2+Q3+Q4) */}
-                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-black text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 px-2">
+                    {/* FY Total (Auto Calculated Formula: Q1+Q2+Q3+Q4) */}
+                    <TableCell className="w-[160px] min-w-[160px] whitespace-nowrap text-right font-mono font-black text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 px-2" title="Formula: Q1 + Q2 + Q3 + Q4">
                       ₹{fyTotal.toLocaleString('en-IN')}
                     </TableCell>
 
@@ -950,9 +1107,12 @@ export function BudgetBuilderGrid({
                       ) : (
                         <Input
                           type="number"
+                          data-cell-coord={`${h.headId}:proposedAmount`}
                           value={h.proposedAmount || ''}
                           placeholder={String(fyTotal || 0)}
                           onChange={e => handleCellChange(h.headId, 'proposedAmount', e.target.value)}
+                          onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, 'proposedAmount')}
+                          onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, 'proposedAmount')}
                           className="h-7 text-right text-xs font-mono px-1.5 font-semibold text-amber-900 dark:text-amber-200 border-amber-200"
                         />
                       )}
@@ -965,26 +1125,47 @@ export function BudgetBuilderGrid({
                       ) : (
                         <Input
                           type="number"
+                          data-cell-coord={`${h.headId}:approvedAmount`}
                           value={h.approvedAmount || ''}
                           placeholder={String(h.proposedAmount || fyTotal || 0)}
                           onChange={e => handleCellChange(h.headId, 'approvedAmount', e.target.value)}
+                          onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, 'approvedAmount')}
+                          onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, 'approvedAmount')}
                           className="h-7 text-right text-xs font-mono px-1.5 font-bold text-sky-900 dark:text-sky-200 border-sky-200"
                         />
                       )}
                     </TableCell>
 
-                    {/* Demand Next Year */}
-                    <TableCell className="w-[155px] min-w-[155px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
+                    {/* Demand Next Year (supports Demand Calculator + Excel navigation) */}
+                    <TableCell className="w-[165px] min-w-[165px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">
                       {isReadOnly || rowLocked || isColumnLocked('demandNextYear') ? (
                         <span>{h.demandNextYear ? h.demandNextYear.toLocaleString('en-IN') : '-'}</span>
                       ) : (
-                        <Input
-                          type="number"
-                          value={h.demandNextYear || ''}
-                          placeholder="0"
-                          onChange={e => handleCellChange(h.headId, 'demandNextYear', e.target.value)}
-                          className="h-7 text-right text-xs font-mono px-1.5"
-                        />
+                        <div className="flex items-center gap-1">
+                          <Input
+                            type="number"
+                            data-cell-coord={`${h.headId}:demandNextYear`}
+                            value={h.demandNextYear || ''}
+                            placeholder="0"
+                            onChange={e => handleCellChange(h.headId, 'demandNextYear', e.target.value)}
+                            onKeyDown={e => handleSpreadsheetKeyDown(e, displayedHeads, rowIndex, 'demandNextYear')}
+                            onPaste={e => handleSpreadsheetPaste(e, displayedHeads, rowIndex, 'demandNextYear')}
+                            className="h-7 text-right text-xs font-mono px-1.5"
+                          />
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 shrink-0 text-indigo-600 hover:bg-indigo-50"
+                            title="Calculate Next FY Demand for this head"
+                            onClick={() => {
+                              setDemandCalcInitialHeadId(h.headId);
+                              setIsDemandCalcOpen(true);
+                            }}
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       )}
                     </TableCell>
 
@@ -1031,10 +1212,10 @@ export function BudgetBuilderGrid({
                 );
               })}
 
-              {/* Subtotal Summary Row */}
-              <TableRow className="bg-slate-100/90 dark:bg-slate-900/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
-                <TableCell className="text-center"></TableCell>
-                <TableCell className="w-[150px] min-w-[150px] max-w-[150px] font-bold text-slate-800 dark:text-slate-200 px-2 truncate" title={`TOTAL: ${punjabiTitle} (${title})`}>
+              {/* Frozen Subtotal Summary Row */}
+              <TableRow className="bg-slate-100/95 dark:bg-slate-900/95 font-bold border-t-2 border-slate-300 dark:border-slate-700 divide-x divide-slate-200 dark:divide-slate-800">
+                <TableCell className="text-center sticky left-0 z-20 bg-slate-100 dark:bg-slate-900 w-12 min-w-[48px]"></TableCell>
+                <TableCell style={{ minWidth: `${headColWidth}px`, width: `${headColWidth}px` }} className="font-bold text-slate-800 dark:text-slate-200 px-2 truncate sticky left-12 z-20 bg-slate-100 dark:bg-slate-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]" title={`TOTAL: ${punjabiTitle} (${title})`}>
                   TOTAL: {punjabiTitle} ({title})
                 </TableCell>
                 <TableCell className="w-[145px] min-w-[145px] whitespace-nowrap text-right font-mono tabular-nums px-2 py-1">₹{totals.y1.toLocaleString('en-IN')}</TableCell>
@@ -1067,7 +1248,10 @@ export function BudgetBuilderGrid({
   };
 
   return (
-    <div className="space-y-6">
+    <div className={cn(
+      'space-y-6',
+      isGridFullScreen && 'fixed inset-0 z-50 h-[100dvh] w-screen overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4 sm:p-6'
+    )}>
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="border-indigo-100 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/50 to-white dark:from-indigo-950/20 dark:to-slate-900">
@@ -1129,54 +1313,64 @@ export function BudgetBuilderGrid({
         </Card>
       </div>
 
-      {/* Control Bar & 5-Box Visibility Controls */}
+      {/* Control Bar & Excel-like Spreadsheet Toolbar */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Button
-              size="sm"
-              variant={activeCategory === 'all' ? 'default' : 'outline'}
-              className="text-xs h-8 font-semibold"
-              onClick={() => setActiveCategory('all')}
-            >
-              All Sections (77 Heads)
+            <Button size="sm" variant={activeCategory === 'all' ? 'default' : 'outline'} className="text-xs h-8 font-semibold" onClick={() => setActiveCategory('all')}>
+              All Sections ({budget.heads.length})
             </Button>
-            <Button
-              size="sm"
-              variant={activeCategory === 'income' ? 'default' : 'outline'}
-              className="text-xs h-8"
-              onClick={() => setActiveCategory('income')}
-            >
-              1. Income (12)
+            <Button size="sm" variant={activeCategory === 'income' ? 'default' : 'outline'} className="text-xs h-8" onClick={() => setActiveCategory('income')}>
+              1. Income ({incomeHeads.length})
             </Button>
-            <Button
-              size="sm"
-              variant={activeCategory === 'pl_support' ? 'default' : 'outline'}
-              className="text-xs h-8"
-              onClick={() => setActiveCategory('pl_support')}
-            >
-              2. P/L Support (4)
+            <Button size="sm" variant={activeCategory === 'pl_support' ? 'default' : 'outline'} className="text-xs h-8" onClick={() => setActiveCategory('pl_support')}>
+              2. P/L Support ({plHeads.length})
             </Button>
-            <Button
-              size="sm"
-              variant={activeCategory === 'expense' ? 'default' : 'outline'}
-              className="text-xs h-8"
-              onClick={() => setActiveCategory('expense')}
-            >
-              3. Expenses (61)
+            <Button size="sm" variant={activeCategory === 'expense' ? 'default' : 'outline'} className="text-xs h-8" onClick={() => setActiveCategory('expense')}>
+              3. Expenses ({expenseHeads.length})
             </Button>
+            <select
+              aria-label="Filter rows by status"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value as any)}
+              className="h-8 rounded-lg border border-input bg-slate-50 px-2 text-xs font-bold"
+            >
+              <option value="all">Filter: All Heads</option>
+              <option value="with_values">With Amounts</option>
+              <option value="empty">Zero / Empty</option>
+              <option value="locked">Locked Rows</option>
+            </select>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Input
-              placeholder="Search account head..."
+              placeholder="Search Punjabi / English / Code..."
               value={searchFilter}
               onChange={e => setSearchFilter(e.target.value)}
-              className="h-8 text-xs w-36 sm:w-48"
+              className="h-8 text-xs w-44 sm:w-52"
             />
 
             {!isReadOnly && (
               <>
+                <Button type="button" size="sm" variant="outline" onClick={handleNumericUndo} disabled={numericUndoStack.length === 0} title="Undo cell edit" className="h-8 px-2 text-xs gap-1">
+                  <Undo2 className="w-3.5 h-3.5" />
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={handleNumericRedo} disabled={numericRedoStack.length === 0} title="Redo cell edit" className="h-8 px-2 text-xs gap-1">
+                  <Redo2 className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setDemandCalcInitialHeadId(undefined);
+                    setIsDemandCalcOpen(true);
+                  }}
+                  className="gap-1 bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100 text-xs h-8 font-bold"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  Demand Calculator
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -1185,7 +1379,7 @@ export function BudgetBuilderGrid({
                   className="gap-1 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs h-8 font-semibold shadow-sm hover:bg-slate-100"
                 >
                   <Plus className="w-3.5 h-3.5 text-blue-600" />
-                  Add Head Manually
+                  Add Head
                 </Button>
 
                 {onFetchActuals && (
@@ -1220,11 +1414,41 @@ export function BudgetBuilderGrid({
                     title="Save current allocations and submit to SGPC Directorate / Admin"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Save &amp; Send to Admin
+                    Submit
                   </Button>
                 )}
               </>
             )}
+
+            <Button type="button" size="sm" variant="outline" onClick={() => setIsHistoryOpen(true)} className="h-8 px-2.5 text-xs font-bold gap-1" title="View edit history">
+              <History className="w-3.5 h-3.5 text-slate-600" />
+            </Button>
+
+            <Button type="button" size="sm" variant={isGridFullScreen ? 'default' : 'outline'} onClick={() => setIsGridFullScreen(v => !v)} className="h-8 px-2.5 text-xs font-bold gap-1" title="Toggle Full Screen Spreadsheet">
+              {isGridFullScreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </Button>
+          </div>
+        </div>
+
+        {/* Excel Workspace Tips, Resize & Auto-Save Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 bg-indigo-50/60 dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-slate-800 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300 font-medium">
+            <span><strong className="text-indigo-900 dark:text-indigo-300">Excel Mode:</strong> Frozen Sr. No. &amp; Head · Arrow / Tab / Enter navigation · Direct Excel Paste</span>
+            {autoSavedAt && !isReadOnly && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                Auto-saved draft at {autoSavedAt}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1.5 font-bold text-slate-600">
+              <span>Head Width:</span>
+              <input type="range" min={210} max={420} step={5} value={headColWidth} onChange={e => setHeadColWidth(Number(e.target.value))} className="w-20 accent-indigo-600" />
+              <span className="font-mono text-[10px]">{headColWidth}px</span>
+            </label>
+            <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px] font-bold" onClick={() => setRowDensity(d => d === 'normal' ? 'compact' : 'normal')}>
+              Density: {rowDensity === 'compact' ? 'Compact' : 'Standard'}
+            </Button>
           </div>
         </div>
 
@@ -1524,6 +1748,88 @@ export function BudgetBuilderGrid({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* RULE-BASED DEMAND CALCULATION ENGINE */}
+      <BudgetDemandCalculatorDialog
+        open={isDemandCalcOpen}
+        onOpenChange={setIsDemandCalcOpen}
+        heads={budget.heads}
+        initialHeadId={demandCalcInitialHeadId}
+        onApplyDemandToHead={(headId, demandAmount, justificationNote) => {
+          setNumericUndoStack(prev => [budget.heads, ...prev.slice(0, 19)]);
+          const targetHead = budget.heads.find(h => h.headId === headId);
+          if (targetHead) {
+            recordBudgetCellHistory({
+              id: `calc-${Date.now()}`,
+              budgetId: budget.budgetId,
+              headId,
+              headCode: targetHead.headCode,
+              headName: targetHead.englishName || targetHead.punjabiName,
+              field: 'demandNextYear (Calculator)',
+              previousValue: targetHead.demandNextYear || 0,
+              modifiedValue: demandAmount,
+              modifiedBy: budget.preparedBy || 'Demand Calculator',
+              modifiedAt: new Date().toISOString(),
+            });
+          }
+          onUpdateBudget({
+            ...budget,
+            heads: budget.heads.map(h =>
+              h.headId === headId
+                ? { ...h, demandNextYear: demandAmount, proposedAmount: demandAmount, notes: justificationNote }
+                : h
+            ),
+          });
+        }}
+      />
+
+      {/* CELL CHANGE AUDIT HISTORY DIALOG */}
+      <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <History className="h-4 w-4 text-indigo-600" />
+              Spreadsheet Edit History ({budget.budgetId})
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Tracks previous and modified values recorded during budget preparation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            {getBudgetCellHistory(budget.budgetId).length === 0 ? (
+              <p className="text-xs text-muted-foreground py-6 text-center">No cell modifications recorded yet in this session.</p>
+            ) : (
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Head</TableHead>
+                    <TableHead>Field</TableHead>
+                    <TableHead className="text-right">Previous</TableHead>
+                    <TableHead className="text-right">Modified</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {getBudgetCellHistory(budget.budgetId).slice(0, 40).map(entry => (
+                    <TableRow key={entry.id}>
+                      <TableCell className="text-[10px] font-mono text-slate-500">
+                        {new Date(entry.modifiedAt).toLocaleString('en-IN')}
+                      </TableCell>
+                      <TableCell className="font-semibold">
+                        <span className="font-mono text-[10px] text-slate-500 mr-1">{entry.headCode}</span>
+                        {entry.headName}
+                      </TableCell>
+                      <TableCell className="font-mono text-[11px]">{entry.field}</TableCell>
+                      <TableCell className="text-right font-mono text-rose-700">{String(entry.previousValue)}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-emerald-700">{String(entry.modifiedValue)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,11 +1,16 @@
+import * as React from 'react';
 import { Metadata } from 'next';
 import { BudgetsClient } from './budgets-client';
 
 export const metadata: Metadata = {
-  title: 'Budget vs Actuals | SGPC Ledger',
-  description: 'Manage fiscal budget allocations, track expenditure burn rates, and control financial variance.',
+  title: 'Budget Management 3.0 | SGPC Ledger',
+  description: 'Institutional Budget Planning, Sanctioning, Commitment Control, and Official SGPC Proforma Centre.',
 };
 
 export default function BudgetsPage() {
-  return <BudgetsClient />;
+  return (
+    <React.Suspense fallback={<div className="p-8 text-sm font-bold text-slate-500">Loading Budget Management Control Centre...</div>}>
+      <BudgetsClient />
+    </React.Suspense>
+  );
 }

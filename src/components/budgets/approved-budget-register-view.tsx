@@ -19,10 +19,21 @@ import {
   Layers,
   ArrowRight,
   TrendingUp,
-  Trash2
+  Trash2,
+  QrCode,
+  GitCompare,
+  Lock
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import type { BudgetDocument, BudgetRegistryEntry } from '@/types/budget-builder';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
+import { generateQrDataUrl } from '@/lib/qr-code';
 import { useToast } from '@/hooks/use-toast';
 
 interface ApprovedBudgetRegisterViewProps {
@@ -33,7 +44,9 @@ interface ApprovedBudgetRegisterViewProps {
   onNavigateToReport: () => void;
   onNavigateToActuals: () => void;
   canVoidBudget?: boolean;
+  canCloseYear?: boolean;
   onVoidBudget?: (budget: BudgetDocument, reason: string) => Promise<void>;
+  onCloseFinancialYear?: (budget: BudgetDocument) => Promise<void>;
 }
 
 export function ApprovedBudgetRegisterView({
@@ -44,13 +57,27 @@ export function ApprovedBudgetRegisterView({
   onNavigateToReport,
   onNavigateToActuals,
   canVoidBudget = false,
+  canCloseYear = false,
   onVoidBudget,
+  onCloseFinancialYear,
 }: ApprovedBudgetRegisterViewProps) {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [voidTarget, setVoidTarget] = React.useState<BudgetDocument | null>(null);
   const [voidReason, setVoidReason] = React.useState('');
   const [voiding, setVoiding] = React.useState(false);
+  const [qrBudget, setQrBudget] = React.useState<BudgetDocument | null>(null);
+  const [qrDataUrl, setQrDataUrl] = React.useState<string>('');
+  const [compareBudgets, setCompareBudgets] = React.useState<[BudgetDocument, BudgetDocument] | null>(null);
+
+  React.useEffect(() => {
+    if (!qrBudget) {
+      setQrDataUrl('');
+      return;
+    }
+    const payload = `https://www.sgpcledger.org/verify?type=BUDGET_SANCTION&id=${qrBudget.budgetId}&fy=${qrBudget.financialYear}&v=${qrBudget.version}`;
+    generateQrDataUrl(payload, 200).then(setQrDataUrl).catch(() => setQrDataUrl(''));
+  }, [qrBudget]);
 
   const inr = (val: number) =>
     new Intl.NumberFormat('en-IN', {
@@ -112,10 +139,50 @@ export function ApprovedBudgetRegisterView({
             <p className="text-xs text-slate-500 mt-1">Submit and approve a budget proposal to populate this register.</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {filtered.map(budget => {
+          <div className="space-y-4">
+            {/* Consolidated Sanctioned Summary Table */}
+            <div className="rounded-2xl border border-slate-200 overflow-x-auto">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-100/80">
+                  <TableRow>
+                    <TableHead className="font-black">Financial Year</TableHead>
+                    <TableHead className="font-black">Version</TableHead>
+                    <TableHead className="font-black">Resolution / Directive</TableHead>
+                    <TableHead className="font-black">Approving Authority</TableHead>
+                    <TableHead className="text-right font-black">Sanctioned Amount</TableHead>
+                    <TableHead className="font-black">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((b) => {
+                    const reg = registryEntries.find((r) => r.budgetId === b.budgetId || r.documentId === b.id);
+                    return (
+                      <TableRow
+                        key={`tbl-${b.id}`}
+                        onClick={() => onSelectBudget(b.budgetId)}
+                        className={b.budgetId === selectedBudgetId ? 'bg-emerald-50/50 cursor-pointer' : 'cursor-pointer hover:bg-slate-50'}
+                      >
+                        <TableCell className="font-mono font-bold">{b.financialYear}</TableCell>
+                        <TableCell className="font-mono">V{b.version}</TableCell>
+                        <TableCell className="font-mono text-[11px]">{reg?.instructionId || b.instructionId || '—'}</TableCell>
+                        <TableCell>{b.approvedBy || 'Secretary Education, SGPC'}</TableCell>
+                        <TableCell className="text-right font-mono font-black text-slate-900">{inr(b.approvedTotal || b.proposedTotal)}</TableCell>
+                        <TableCell>
+                          <Badge className={b.status === 'VOIDED' ? 'bg-slate-600 text-white text-[10px]' : b.status === 'CLOSED' ? 'bg-slate-800 text-white text-[10px]' : 'bg-emerald-600 text-white text-[10px]'}>
+                            {b.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            {filtered.map((budget, idx) => {
               const isSelected = budget.budgetId === selectedBudgetId;
               const matchingRegistry = registryEntries.find(r => r.budgetId === budget.budgetId || r.documentId === budget.id);
+              const compareCandidate = filtered.find((other) => other.budgetId !== budget.budgetId) || filtered[idx === 0 ? 1 : 0];
 
               return (
                 <div
@@ -129,15 +196,15 @@ export function ApprovedBudgetRegisterView({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-slate-900">{budget.budgetName}</span>
-                      <Badge className={budget.status === 'VOIDED' ? 'bg-slate-600 text-white text-[10px] font-black' : 'bg-emerald-600 text-white text-[10px] font-black'}>
+                      <Badge className={budget.status === 'VOIDED' ? 'bg-slate-600 text-white text-[10px] font-black' : budget.status === 'CLOSED' ? 'bg-slate-800 text-white text-[10px] font-black' : 'bg-emerald-600 text-white text-[10px] font-black'}>
                         {budget.status} • v{budget.version}
                       </Badge>
                       <Badge variant="outline" className="font-mono text-[10px] text-slate-700">
                         {budget.financialYear}
                       </Badge>
-                      {matchingRegistry?.instructionId && (
+                      {(matchingRegistry?.instructionId || budget.instructionId) && (
                         <Badge variant="secondary" className="font-mono text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200">
-                          Directive #{matchingRegistry.instructionId}
+                          Directive #{matchingRegistry?.instructionId || budget.instructionId}
                         </Badge>
                       )}
                     </div>
@@ -162,6 +229,28 @@ export function ApprovedBudgetRegisterView({
                     <Button
                       size="sm"
                       variant="outline"
+                      onClick={() => setQrBudget(budget)}
+                      className="h-8 text-xs font-bold border-slate-300 gap-1"
+                    >
+                      <QrCode className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>QR Verify</span>
+                    </Button>
+
+                    {compareCandidate && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCompareBudgets([budget, compareCandidate])}
+                        className="h-8 text-xs font-bold border-slate-300 gap-1"
+                      >
+                        <GitCompare className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Compare</span>
+                      </Button>
+                    )}
+
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() => {
                         onSelectBudget(budget.budgetId);
                         onNavigateToActuals();
@@ -169,7 +258,7 @@ export function ApprovedBudgetRegisterView({
                       className="h-8 text-xs font-bold border-blue-200 text-blue-700 hover:bg-blue-50 gap-1"
                     >
                       <TrendingUp className="h-3.5 w-3.5" />
-                      <span>Budget vs Actual</span>
+                      <span>Utilisation</span>
                     </Button>
 
                     <Button
@@ -182,7 +271,7 @@ export function ApprovedBudgetRegisterView({
                       className="h-8 text-xs font-bold border-purple-200 text-purple-700 hover:bg-purple-50 gap-1"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      <span>View Report</span>
+                      <span>Preview PDF</span>
                     </Button>
 
                     <Button
@@ -204,9 +293,21 @@ export function ApprovedBudgetRegisterView({
                       <span>Excel</span>
                     </Button>
 
+                    {canCloseYear && onCloseFinancialYear && budget.status !== 'CLOSED' && budget.status !== 'VOIDED' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-bold text-slate-800 border-slate-300 gap-1"
+                        onClick={() => onCloseFinancialYear(budget)}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Close FY</span>
+                      </Button>
+                    )}
+
                     {canVoidBudget && onVoidBudget && budget.status !== "VOIDED" && (
                       <Button size="sm" variant="outline" className="h-8 text-xs font-bold text-rose-700 border-rose-200" onClick={() => { setVoidTarget(budget); setVoidReason(""); }}>
-                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete & Replace
+                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete &amp; Replace
                       </Button>
                     )}
                     <Button
@@ -227,6 +328,83 @@ export function ApprovedBudgetRegisterView({
           </div>
         )}
       </CardContent>
+
+      {/* QR VERIFICATION MODAL */}
+      <Dialog open={Boolean(qrBudget)} onOpenChange={(o) => !o && setQrBudget(null)}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center justify-center gap-2">
+              <QrCode className="h-4 w-4 text-indigo-600" /> Sanction QR Verification
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Immutable SGPC sanction certificate metadata
+            </DialogDescription>
+          </DialogHeader>
+          {qrBudget && (
+            <div className="space-y-3 py-2">
+              {qrDataUrl && (
+                <img src={qrDataUrl} alt="Budget Sanction QR Code" className="mx-auto h-40 w-40 rounded-xl border p-2 bg-white shadow-xs" />
+              )}
+              <div className="rounded-xl border bg-slate-50 p-3 text-left text-xs space-y-1">
+                <div><strong>Budget ID:</strong> <span className="font-mono">{qrBudget.budgetId}</span></div>
+                <div><strong>FY / Version:</strong> <span className="font-mono">{qrBudget.financialYear} (v{qrBudget.version})</span></div>
+                <div><strong>Sanctioned Total:</strong> <span className="font-mono font-black">{inr(qrBudget.approvedTotal || qrBudget.proposedTotal)}</span></div>
+                <div><strong>Authority:</strong> {qrBudget.approvedBy || 'Directorate of Education, SGPC'}</div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* VERSION COMPARISON MODAL */}
+      <Dialog open={Boolean(compareBudgets)} onOpenChange={(o) => !o && setCompareBudgets(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <GitCompare className="h-4 w-4 text-amber-600" />
+              Budget Version Comparison
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Head-wise comparison between {compareBudgets?.[0]?.budgetName} (v{compareBudgets?.[0]?.version}) and {compareBudgets?.[1]?.budgetName} (v{compareBudgets?.[1]?.version})
+            </DialogDescription>
+          </DialogHeader>
+          {compareBudgets && (
+            <Table className="text-xs">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Head</TableHead>
+                  <TableHead className="text-right">v{compareBudgets[0].version} ({compareBudgets[0].financialYear})</TableHead>
+                  <TableHead className="text-right">v{compareBudgets[1].version} ({compareBudgets[1].financialYear})</TableHead>
+                  <TableHead className="text-right">Difference</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {compareBudgets[0].heads
+                  .filter((h) => Number(h.approvedAmount) > 0)
+                  .slice(0, 35)
+                  .map((h) => {
+                    const match = compareBudgets[1].heads.find((b) => b.headCode === h.headCode || b.headId === h.headId);
+                    const a1 = Number(h.approvedAmount || h.proposedAmount || 0);
+                    const a2 = Number(match?.approvedAmount || match?.proposedAmount || 0);
+                    const diff = a1 - a2;
+                    return (
+                      <TableRow key={h.headId}>
+                        <TableCell className="font-mono">{h.headCode}</TableCell>
+                        <TableCell className="font-semibold">{h.punjabiName}</TableCell>
+                        <TableCell className="text-right font-mono">{inr(a1)}</TableCell>
+                        <TableCell className="text-right font-mono">{inr(a2)}</TableCell>
+                        <TableCell className={`text-right font-mono font-bold ${diff > 0 ? 'text-rose-600' : diff < 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                          {diff === 0 ? '—' : inr(diff)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+      </Dialog>
       {voidTarget && (
         <div className="border-t border-rose-200 bg-rose-50 p-5 space-y-3" role="region" aria-label="Void approved budget">
           <p className="text-sm font-bold text-rose-900">Archive incorrect approved budget: {voidTarget.budgetName}</p>

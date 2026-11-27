@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
-import { Printer, FileSpreadsheet, FileDown, ShieldCheck, Languages, Settings2, Trash2, Save, RotateCcw, HardDrive, Columns, Loader2, Maximize2, Minimize2 } from 'lucide-react';
+import { Printer, FileSpreadsheet, FileDown, ShieldCheck, Languages, Settings2, Save, RotateCcw, HardDrive, Columns, Loader2, Maximize2, Minimize2, ZoomIn, ZoomOut, Eye, EyeOff, FileText, Table as TableIcon, Link2, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   BudgetDocument,
   BudgetHeadRow,
@@ -44,7 +44,19 @@ const defaultBudgetPdfSettings: PdfSettings = {
   srNoColumnWidth: 26,
   amountColumnWidth: 50,
   pageSize: 'a4',
-  orientation: 'landscape'
+  orientation: 'landscape',
+  customWidthPt: 842,
+  customHeightPt: 595,
+  pageMarginPt: 24,
+  lineWidth: 0.35,
+  showQr: true,
+  showSignatures: true,
+  showFooter: true,
+  showWatermark: true,
+  repeatTableHeaders: true,
+  linkQuarterColumns: false,
+  footerNote: '',
+  presetName: 'SGPC Official A4 Landscape',
 };
 
 
@@ -57,23 +69,37 @@ const BUDGET_PDF_SLIDER_FIELDS: ReadonlyArray<{
   max: number;
   step: number;
 }> = [
-  { key: 'widthPt', label: 'Width', min: 12, max: 300, step: 1 },
-  { key: 'heightPt', label: 'Min Height', min: 0, max: 100, step: 1 },
-  { key: 'paddingPt', label: 'Padding', min: 0, max: 20, step: 0.5 },
+  { key: 'widthPt', label: 'Column Width', min: 12, max: 300, step: 1 },
+  { key: 'heightPt', label: 'Row Height', min: 0, max: 100, step: 1 },
+  { key: 'paddingPt', label: 'Cell Padding', min: 0, max: 20, step: 0.5 },
   { key: 'fontSizePt', label: 'Font Size', min: 4, max: 20, step: 0.5 },
 ];
 
-const BUDGET_PDF_COLUMN_GROUPS: ReadonlyArray<{ label: string; keys: ReadonlyArray<BudgetPdfColumnKey> }> = [
-  { label: 'S.No', keys: ['sNo'] },
-  { label: 'Account Heads', keys: ['accountHead'] },
-  { label: 'All Previous Years', keys: ['previousYear1', 'previousYear2', 'previousYear3'] },
-  { label: 'Q1 to Q3', keys: ['q1', 'q2', 'q3'] },
-  { label: 'Q1 + Q2 + Q3 Total', keys: ['q1q2q3'] },
-  { label: 'Q4', keys: ['q4'] },
-  { label: 'Financial Year Total', keys: ['fyTotal'] },
-  { label: 'Approved Budget', keys: ['approved'] },
-  { label: 'Demand Next Year', keys: ['demand'] },
+const BUDGET_PDF_PRESETS: ReadonlyArray<{
+  name: string;
+  patch: Partial<PdfSettings>;
+}> = [
+  {
+    name: 'SGPC Official A4 Landscape',
+    patch: { pageSize: 'a4', orientation: 'landscape', fontSize: 7, cellPadding: 2, minCellHeight: 0, lineWidth: 0.35, pageMarginPt: 24, isHeaderBold: true },
+  },
+  {
+    name: 'Executive A3 Wide',
+    patch: { pageSize: 'a3', orientation: 'landscape', fontSize: 8.5, cellPadding: 3, minCellHeight: 14, lineWidth: 0.45, pageMarginPt: 28, isHeaderBold: true },
+  },
+  {
+    name: 'Legal Audit Register',
+    patch: { pageSize: 'legal', orientation: 'landscape', fontSize: 7.5, cellPadding: 2.5, minCellHeight: 10, lineWidth: 0.4, pageMarginPt: 22, isHeaderBold: true },
+  },
+  {
+    name: 'Compact Portrait Summary',
+    patch: { pageSize: 'a4', orientation: 'portrait', fontSize: 5.5, cellPadding: 1.5, minCellHeight: 0, lineWidth: 0.3, pageMarginPt: 16, isHeaderBold: true },
+  },
 ];
+
+const QUARTER_KEYS: ReadonlyArray<BudgetPdfColumnKey> = ['q1', 'q2', 'q3', 'q4'];
+
+type SettingsSectionId = 'layout' | 'header' | 'columns' | 'rows' | 'fonts' | 'totals' | 'signatures' | 'footer';
 
 export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const { toast } = useToast();
@@ -83,6 +109,23 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   // Language & digit preference
   const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'bilingual');
   const [useGurmukhiDigits, setUseGurmukhiDigits] = React.useState(false);
+
+  // Authoritative Preview controls
+  const [previewMode, setPreviewMode] = React.useState<'pdf' | 'table'>('pdf');
+  const [zoomPct, setZoomPct] = React.useState<number>(100);
+  const [fitMode, setFitMode] = React.useState<'width' | 'page'>('width');
+  const [pdfPageCount, setPdfPageCount] = React.useState<number>(1);
+  const [currentPage, setCurrentPage] = React.useState<number>(1);
+  const [activeSettingsSection, setActiveSettingsSection] = React.useState<SettingsSectionId>('layout');
+  const [selectedColumnKey, setSelectedColumnKey] = React.useState<BudgetPdfColumnKey>('accountHead');
+  const [metadataOverrides, setMetadataOverrides] = React.useState<BudgetMetadataOverrides>(() => {
+    try {
+      const key = `sgpc_approved_budget_metadata_${budget.budgetId}`;
+      const saved = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
 
   // PDF format settings
   const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => {
@@ -103,7 +146,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     return {};
   });
 
-  // Column Header overrides (Previous Years, Quarters Q1-Q4, Final Total, Approved, Demand)
+  // Column Header overrides (kept for saved legacy override compatibility)
   const [columnHeaderOverrides, setColumnHeaderOverrides] = React.useState<BudgetColumnHeaderOverrides>(() => {
     try {
       const key = `sgpc_approved_budget_col_headers_${budget.budgetId}`;
@@ -113,26 +156,18 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     return {};
   });
 
-  const updateColumnHeader = (key: keyof BudgetColumnHeaderOverrides, value: string) => {
-    setColumnHeaderOverrides(previous => {
-      const updated = { ...previous };
-      if (!value || !value.trim()) {
-        delete updated[key];
-      } else {
-        updated[key] = value;
-      }
-      return updated;
-    });
-  };
-
   const updateColumnFormat = (
     columnKey: BudgetPdfColumnKey,
     field: keyof BudgetPdfColumnFormat,
-    value: number | BudgetPdfColumnFormat['align']
+    value: number | BudgetPdfColumnFormat['align'] | boolean
   ) => {
     setPdfSettings(previous => {
       const budgetColumns = { ...(previous.budgetColumns ?? {}) };
-      budgetColumns[columnKey] = { ...(budgetColumns[columnKey] ?? {}), [field]: value };
+      const shouldLinkQuarters = Boolean(previous.linkQuarterColumns) && QUARTER_KEYS.includes(columnKey) && field !== 'visible';
+      const targets = shouldLinkQuarters ? QUARTER_KEYS : [columnKey];
+      targets.forEach(key => {
+        budgetColumns[key] = { ...(budgetColumns[key] ?? {}), [field]: value };
+      });
       return { ...previous, budgetColumns };
     });
   };
@@ -150,36 +185,9 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     });
   };
 
-  // Institutional and Budget metadata overrides
-  const [metadataOverrides] = React.useState<BudgetMetadataOverrides>(() => {
-    try {
-      const key = `sgpc_approved_budget_metadata_${budget.budgetId}`;
-      const saved = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {};
-  });
-
-  // Grouped controls update PDF-only formatting for each underlying column.
-  const updateBudgetPdfGroup = (
-    columns: ReadonlyArray<BudgetPdfColumnKey>,
-    field: keyof BudgetPdfColumnFormat,
-    value: number | BudgetPdfColumnFormat['align']
-  ) => {
-    setPdfSettings(previous => {
-      const budgetColumns = { ...(previous.budgetColumns ?? {}) };
-      columns.forEach(column => {
-        budgetColumns[column] = { ...(budgetColumns[column] ?? {}), [field]: value };
-      });
-      return { ...previous, budgetColumns };
-    });
-  };
-
-  const [activeColumnControl, setActiveColumnControl] = React.useState<BudgetPdfSliderField>('widthPt');
-
   const [isUploadingToDrive, setIsUploadingToDrive] = React.useState(false);
 
-  // Audit control panel open state
+  // Unified PDF Settings drawer open state
   const [showSettingsPanel, setShowSettingsPanel] = React.useState<boolean>(false);
   const [isBudgetFullScreen, setIsBudgetFullScreen] = React.useState(false);
   const [livePdfUrl, setLivePdfUrl] = React.useState<string | null>(null);
@@ -187,11 +195,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const [livePdfError, setLivePdfError] = React.useState<string | null>(null);
   const livePdfUrlRef = React.useRef<string | null>(null);
   const livePdfRequestRef = React.useRef(0);
+  const pdfIframeRef = React.useRef<HTMLIFrameElement | null>(null);
 
-  // Render the *same* PDF used by Print/Save; debounce slider changes and
-  // discard stale async renders so the newest edit always wins.
+  // Always render the authoritative jsPDF document used for Preview, Print, and Download.
   React.useEffect(() => {
-    if (!showSettingsPanel) return;
     const request = ++livePdfRequestRef.current;
     setLivePdfLoading(true);
     setLivePdfError(null);
@@ -205,6 +212,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           columnHeaderOverrides,
           metadataOverrides,
         });
+        const totalPages = Math.max(1, (doc as any).internal?.pages?.length ? (doc as any).internal.pages.length - 1 : 1);
         const url = URL.createObjectURL(doc.output('blob'));
         if (request !== livePdfRequestRef.current) {
           URL.revokeObjectURL(url);
@@ -212,6 +220,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         }
         const previousUrl = livePdfUrlRef.current;
         livePdfUrlRef.current = url;
+        setPdfPageCount(totalPages);
+        setCurrentPage(prev => Math.min(Math.max(1, prev), totalPages));
         setLivePdfUrl(url);
         setLivePdfLoading(false);
         if (previousUrl) window.setTimeout(() => URL.revokeObjectURL(previousUrl), 1000);
@@ -220,13 +230,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         setLivePdfError(error instanceof Error ? error.message : 'PDF preview could not be generated.');
         setLivePdfLoading(false);
       }
-    }, 550);
+    }, 300);
 
     return () => {
       window.clearTimeout(timeout);
       livePdfRequestRef.current += 1;
     };
-  }, [showSettingsPanel, budget, langMode, useGurmukhiDigits, pdfSettings, rowOverrides, columnHeaderOverrides, metadataOverrides]);
+  }, [budget, langMode, useGurmukhiDigits, pdfSettings, rowOverrides, columnHeaderOverrides, metadataOverrides]);
 
   React.useEffect(() => () => {
     if (livePdfUrlRef.current) URL.revokeObjectURL(livePdfUrlRef.current);
@@ -431,12 +441,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('sgpc_approved_budget_pdf_settings', JSON.stringify(pdfSettings));
         window.localStorage.setItem(`sgpc_approved_budget_col_headers_${budget.budgetId}`, JSON.stringify(columnHeaderOverrides));
+        window.localStorage.setItem(`sgpc_approved_budget_metadata_${budget.budgetId}`, JSON.stringify(metadataOverrides));
       }
       toast({
-        title: isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਅਤੇ ਕਾਲਮ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ' : 'PDF Format & Column Settings Saved',
+        title: isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ' : 'PDF Settings Saved',
         description: isPunjabi
-          ? 'ਪੀ.ਡੀ.ਐਫ਼ ਕਾਲਮਾਂ, ਕਾਲਮ ਹੈੱਡਰਾਂ ਅਤੇ ਪ੍ਰਿੰਟ ਫਾਰਮੈਟ ਦੀਆਂ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈਆਂ ਹਨ।'
-          : 'PDF layout, typography, column headers, and geometry settings saved. Budget records remain unchanged.'
+          ? 'ਪੀ.ਡੀ.ਐਫ਼ ਲੇਆਊਟ, ਕਾਲਮ, ਫੌਂਟ ਅਤੇ ਪ੍ਰਿੰਟ ਸੈਟਿੰਗਾਂ ਸੁਰੱਖਿਅਤ ਹੋ ਗਈਆਂ ਹਨ।'
+          : 'Unified PDF layout, typography, column matrix, and header/footer settings saved. Approved figures remain immutable.'
       });
     } catch (err: any) {
       toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
@@ -445,15 +456,16 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   // Reset all overrides & format settings
   const handleResetAllSettings = () => {
-    // Reset formatting without changing manually entered or approved budget data.
     setPdfSettings(defaultBudgetPdfSettings);
     setColumnHeaderOverrides({});
+    setMetadataOverrides({});
     try {
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem('sgpc_approved_budget_pdf_settings');
         window.localStorage.removeItem(`sgpc_approved_budget_col_headers_${budget.budgetId}`);
+        window.localStorage.removeItem(`sgpc_approved_budget_metadata_${budget.budgetId}`);
       }
-      toast({ title: 'PDF Format Reset', description: 'Budget format and custom column headers restored to default.' });
+      toast({ title: 'PDF Format Reset', description: 'All unified PDF formatting settings restored to official defaults.' });
     } catch {}
   };
 
@@ -557,6 +569,13 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   };
 
   const handlePrint = () => {
+    if (previewMode === 'pdf' && livePdfUrl && pdfIframeRef.current?.contentWindow) {
+      try {
+        pdfIframeRef.current.contentWindow.focus();
+        pdfIframeRef.current.contentWindow.print();
+        return;
+      } catch {}
+    }
     window.print();
   };
 
@@ -630,493 +649,651 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     fontSize: `${pdfSettings.fontSize + 2}pt`,
   };
 
+  const settingsSections: ReadonlyArray<{ id: SettingsSectionId; label: string }> = [
+    { id: 'layout', label: 'Page Layout' },
+    { id: 'header', label: 'Header' },
+    { id: 'columns', label: 'Columns (13)' },
+    { id: 'rows', label: 'Row Formatting' },
+    { id: 'fonts', label: 'Punjabi Fonts' },
+    { id: 'totals', label: 'Totals' },
+    { id: 'signatures', label: 'Signatures' },
+    { id: 'footer', label: 'Footer & Presets' },
+  ];
+
+  const selectedColConfig = allBudgetColumnsConfig.find(c => c.key === selectedColumnKey) || allBudgetColumnsConfig[1];
+  const selectedColFormat = pdfSettings.budgetColumns?.[selectedColConfig.key] || {};
+  const visibleColumnsCount = allBudgetColumnsConfig.filter(c => pdfSettings.budgetColumns?.[c.key]?.visible !== false).length;
+  const pdfViewerSrc = livePdfUrl
+    ? `${livePdfUrl}#page=${currentPage}&zoom=${zoomPct !== 100 ? zoomPct : fitMode === 'page' ? 'page-fit' : 'page-width'}&toolbar=0`
+    : undefined;
+
   const budgetWorkspace = (
     <div
       data-budget-fullscreen={isBudgetFullScreen ? 'true' : undefined}
       className={cn(
-        'space-y-6',
+        'space-y-5',
         isBudgetFullScreen &&
-          'fixed inset-0 z-[45] h-[100dvh] w-screen overflow-y-auto overscroll-contain bg-slate-50 p-3 dark:bg-slate-950 sm:p-6 print:static print:h-auto print:w-auto print:overflow-visible print:bg-white print:p-0'
+          'fixed inset-0 z-[45] h-[100dvh] w-screen overflow-y-auto overscroll-contain bg-slate-100 p-3 dark:bg-slate-950 sm:p-5 print:static print:h-auto print:w-auto print:overflow-visible print:bg-white print:p-0'
       )}
     >
       {/* Upper Action Bar (Hidden in Print) */}
       <div className={cn(
-        "flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden",
+        "flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden",
         isBudgetFullScreen && "sticky top-0 z-20 shadow-lg"
       )}>
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 className="text-base font-black text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             {langMode === 'pa'
-              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ'
+              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੀਵਿਊ'
               : langMode === 'bilingual'
-              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ (Official SGPC Budget Report)'
-              : 'Official Dynamic SGPC Budget Report'}
+              ? 'Official Budget Preview (ਅਧਿਕਾਰਤ ਬਜਟ ਪ੍ਰੀਵਿਊ)'
+              : 'Official SGPC Budget Preview'}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {langMode === 'pa'
-              ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਵਿਭਾਗ ਦੇ ਮਿਆਰੀ ਨਿਯਮਾਂ ਅਨੁਸਾਰ ਤਿਆਰ ਕੀਤੀ ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ।'
-              : 'Print-ready report template formatted according to official Directorate of Education SGPC standards.'}
+            {previewMode === 'pdf'
+              ? 'Authoritative print-exact PDF viewer — identical output across Preview, Direct Print, and Downloaded PDF.'
+              : 'Data Sheet inspector matching the authoritative 13-column SGPC comparative matrix.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Authoritative Preview vs Data Table toggle */}
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+            <Button
+              type="button"
+              size="sm"
+              variant={previewMode === 'pdf' ? 'default' : 'ghost'}
+              onClick={() => setPreviewMode('pdf')}
+              className={cn('h-7 px-2.5 text-xs font-black rounded-lg gap-1.5', previewMode === 'pdf' && 'bg-slate-900 text-white')}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF Preview</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={previewMode === 'table' ? 'default' : 'ghost'}
+              onClick={() => setPreviewMode('table')}
+              className="h-7 px-2.5 text-xs font-bold rounded-lg gap-1.5"
+            >
+              <TableIcon className="w-3.5 h-3.5" />
+              <span>Data Sheet</span>
+            </Button>
+          </div>
+
           {/* Language Switcher Pills */}
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner">
-            <Languages className="w-3.5 h-3.5 text-slate-500 mx-2 shrink-0" />
-            <Button
-              type="button"
-              variant={langMode === 'pa' ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
-              onClick={() => setLangMode('pa')}
-            >
-              ਪੰਜਾਬੀ
-            </Button>
-            <Button
-              type="button"
-              variant={langMode === 'bilingual' ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
-              onClick={() => setLangMode('bilingual')}
-            >
-              ਦੋਭਾਸ਼ੀ
-            </Button>
-            <Button
-              type="button"
-              variant={langMode === 'en' ? 'default' : 'ghost'}
-              size="sm"
-              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
-              onClick={() => setLangMode('en')}
-            >
-              English
-            </Button>
-            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1.5" />
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+            <Languages className="w-3.5 h-3.5 text-slate-500 mx-1.5 shrink-0" />
+            <Button type="button" variant={langMode === 'pa' ? 'default' : 'ghost'} size="sm" className="h-7 px-2.5 text-xs font-bold rounded-lg" onClick={() => setLangMode('pa')}>ਪੰਜਾਬੀ</Button>
+            <Button type="button" variant={langMode === 'bilingual' ? 'default' : 'ghost'} size="sm" className="h-7 px-2.5 text-xs font-bold rounded-lg" onClick={() => setLangMode('bilingual')}>ਦੋਭਾਸ਼ੀ</Button>
+            <Button type="button" variant={langMode === 'en' ? 'default' : 'ghost'} size="sm" className="h-7 px-2.5 text-xs font-bold rounded-lg" onClick={() => setLangMode('en')}>English</Button>
+            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1" />
             <Button
               type="button"
               variant={useGurmukhiDigits ? 'default' : 'ghost'}
               size="sm"
-              className="h-7 px-2.5 text-xs font-mono font-bold rounded-lg transition-all"
-              onClick={() => setUseGurmukhiDigits((prev) => !prev)}
-              title={useGurmukhiDigits ? 'Switch to Standard Digits (1,234)' : 'Switch to Gurmukhi Digits (੧,੨੩੪)'}
+              className="h-7 px-2 text-xs font-mono font-bold rounded-lg"
+              onClick={() => setUseGurmukhiDigits(prev => !prev)}
             >
-              {useGurmukhiDigits ? '੧੨੩ (Gurmukhi)' : '123 (Standard)'}
+              {useGurmukhiDigits ? '੧੨੩' : '123'}
             </Button>
           </div>
 
-          {/* Full Screen opens this same report with all layout and override controls accessible. */}
-          <Button
-            type="button"
-            size="sm"
-            variant={isBudgetFullScreen ? 'default' : 'outline'}
-            aria-pressed={isBudgetFullScreen}
-            title={isBudgetFullScreen ? 'Exit Budget Full Screen (Esc)' : 'Open Budget Full Screen with all settings'}
-            onClick={() => {
-              if (!isBudgetFullScreen) setShowSettingsPanel(true);
-              setIsBudgetFullScreen(previous => !previous);
-            }}
-            className={cn(
-              'gap-1.5 text-xs rounded-xl h-9 font-bold',
-              isBudgetFullScreen && 'bg-slate-800 hover:bg-slate-700 text-white'
-            )}
-          >
-            {isBudgetFullScreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            <span>{isBudgetFullScreen ? 'Exit Full Screen' : 'Full Screen'}</span>
-          </Button>
-
-          {/* Upper Header PDF Settings Control Toggle */}
           <Button
             type="button"
             variant={showSettingsPanel ? 'default' : 'outline'}
             size="sm"
             onClick={() => setShowSettingsPanel(v => !v)}
             className={cn(
-              "gap-1.5 text-xs rounded-xl h-9 font-bold transition-all",
+              'gap-1.5 text-xs rounded-xl h-9 font-bold',
               showSettingsPanel
-                ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                : "border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 shadow-sm"
+                ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm'
+                : 'border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100'
             )}
           >
-            <Settings2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>{isPunjabi ? 'ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟ ਸੈਟਿੰਗਾਂ' : 'PDF Format Settings'}</span>
+            <Settings2 className="w-4 h-4" />
+            <span>PDF Settings</span>
           </Button>
-          
 
-          <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs rounded-xl h-9">
+          <Button
+            type="button"
+            size="sm"
+            variant={isBudgetFullScreen ? 'default' : 'outline'}
+            aria-pressed={isBudgetFullScreen}
+            onClick={() => setIsBudgetFullScreen(previous => !previous)}
+            className={cn('gap-1.5 text-xs rounded-xl h-9 font-bold', isBudgetFullScreen && 'bg-slate-800 hover:bg-slate-700 text-white')}
+          >
+            {isBudgetFullScreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            <span>{isBudgetFullScreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs rounded-xl h-9 font-bold">
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span className="hidden sm:inline">
-              {langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ' : 'Download Excel'}
-            </span>
+            <span className="hidden sm:inline">Excel</span>
           </Button>
 
-          <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs rounded-xl h-9">
+          <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs rounded-xl h-9 font-bold">
             <FileDown className="w-4 h-4 text-rose-600" />
-            <span className="hidden sm:inline">
-              {langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਸੰਭਾਲੋ' : 'Print / Save PDF'}
-            </span>
+            <span className="hidden sm:inline">Download PDF</span>
           </Button>
 
-          {/* Google Drive Save Action */}
           <Button
             variant="outline"
             size="sm"
             onClick={handleSaveToDrive}
             disabled={isUploadingToDrive}
-            className="gap-1.5 text-xs rounded-xl h-9 border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:bg-sky-950/30 dark:border-sky-800 dark:text-sky-300 font-bold"
-            title="Save approved budget to institutional Google Drive"
+            className="gap-1.5 text-xs rounded-xl h-9 border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 font-bold"
           >
-            {isUploadingToDrive ? (
-              <Loader2 className="w-4 h-4 text-sky-600 animate-spin" />
-            ) : (
-              <HardDrive className="w-4 h-4 text-sky-600" />
-            )}
-            <span className="hidden sm:inline">
-              {isUploadingToDrive
-                ? (langMode === 'pa' ? 'ਡਰਾਈਵ ਤੇ ਸੇਵ ਹੋ ਰਿਹਾ...' : 'Saving to Drive...')
-                : (langMode === 'pa' ? 'ਗੂਗਲ ਡਰਾਈਵ ਤੇ ਸੇਵ' : 'Save to Drive')}
-            </span>
+            {isUploadingToDrive ? <Loader2 className="w-4 h-4 animate-spin" /> : <HardDrive className="w-4 h-4 text-sky-600" />}
+            <span className="hidden lg:inline">Drive</span>
           </Button>
 
-          <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs rounded-xl h-9 shadow-sm">
+          <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs rounded-xl h-9 font-black shadow-sm">
             <Printer className="w-4 h-4" />
-            <span>{langMode === 'pa' ? 'ਪ੍ਰਿੰਟ ਕਰੋ' : 'Print Official Report'}</span>
+            <span>Print</span>
           </Button>
         </div>
       </div>
 
-      {/* Unified PDF format matrix: upper header control panel as in advance summary */}
+      {/* UNIFIED SINGLE PDF FORMATTING MATRIX */}
       {showSettingsPanel && (
         <Card className="no-print overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="bg-slate-900 text-white py-4 px-6 sm:px-8 flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2.5 text-xs font-black uppercase tracking-wider">
+          <CardHeader className="bg-slate-950 text-white py-3.5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
               <Settings2 className="h-4 w-4 text-amber-400" />
-              {isPunjabi ? 'ਆਡਿਟ ਕੰਟਰੋਲ ਪੈਨਲ ਅਤੇ ਪੀ.ਡੀ.ਐਫ਼ ਫਾਰਮੈਟਿੰਗ ਮੈਟ੍ਰਿਕਸ' : 'AUDIT CONTROL PANEL & PDF FORMATTING MATRIX'}
-            </CardTitle>
-            <div className="flex items-center gap-3">
-              <Button
-                size="sm"
-                onClick={handleSaveAllSettings}
-                className="rounded-xl font-black text-xs h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md gap-2"
-              >
-                <Save className="h-4 w-4" />
-                {isPunjabi ? 'ਸੈਟਿੰਗਾਂ ਸੇਵ ਕਰੋ' : 'Save PDF Format Settings'}
+              <CardTitle className="text-xs font-black uppercase tracking-wider">
+                Unified PDF Formatting Matrix ({visibleColumnsCount}/13 Columns Active)
+              </CardTitle>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={handleResetAllSettings} className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10 gap-1.5">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
+              </Button>
+              <Button type="button" size="sm" onClick={handleSaveAllSettings} className="rounded-xl font-black text-xs h-8 px-4 bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5">
+                <Save className="h-3.5 w-3.5" /> Save Settings
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-6 p-4 text-slate-900 dark:text-slate-100 sm:p-6">
-            {/* Upper 3 Core Hubs: Scaling Matrix, Typography & Alignment, Save & Reset Control Hub */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 rounded-2xl border border-slate-200 p-5 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-              {/* Column 1: Scaling Matrix & Cell Density */}
-              <div className="space-y-5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Scaling Matrix &amp; Cell Density
-                </Label>
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs font-bold">
-                      <span>Grid Font Size</span>
-                      <span className="font-mono text-amber-700 dark:text-amber-400 font-bold">{pdfSettings.fontSize} pt</span>
-                    </div>
-                    <Slider
-                      aria-label="Overall PDF font size"
-                      value={[pdfSettings.fontSize]}
-                      onValueChange={v => setPdfSettings(previous => ({ ...previous, fontSize: v[0] }))}
-                      min={4}
-                      max={14}
-                      step={0.5}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs font-bold">
-                      <span>Row Breathing (Padding)</span>
-                      <span className="font-mono text-amber-700 dark:text-amber-400 font-bold">{pdfSettings.cellPadding} pt</span>
-                    </div>
-                    <Slider
-                      aria-label="Overall PDF row padding"
-                      value={[pdfSettings.cellPadding]}
-                      onValueChange={v => setPdfSettings(previous => ({ ...previous, cellPadding: v[0] }))}
-                      min={0}
-                      max={10}
-                      step={0.1}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs font-bold">
-                      <span>Min Cell Height</span>
-                      <span className="font-mono text-amber-700 dark:text-amber-400 font-bold">{pdfSettings.minCellHeight || 0} pt</span>
-                    </div>
-                    <Slider
-                      aria-label="Overall PDF minimum cell height"
-                      value={[pdfSettings.minCellHeight || 0]}
-                      onValueChange={v => setPdfSettings(previous => ({ ...previous, minCellHeight: v[0] }))}
-                      min={0}
-                      max={50}
-                      step={1}
-                    />
-                  </div>
-                </div>
-              </div>
 
-              {/* Column 2: Typography & Alignment Overrides */}
-              <div className="space-y-5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Typography &amp; Alignment Overrides
-                </Label>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-700 bg-white dark:bg-slate-800">
-                    <Label htmlFor="bold-headers-switch" className="text-xs font-bold cursor-pointer">Emphasize Headers (Bold)</Label>
-                    <Switch
-                      id="bold-headers-switch"
-                      aria-label="Emphasize PDF table headers"
-                      checked={pdfSettings.isHeaderBold}
-                      onCheckedChange={value => setPdfSettings(previous => ({ ...previous, isHeaderBold: value }))}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-700 bg-white dark:bg-slate-800">
-                    <Label htmlFor="bold-all-data-switch" className="text-xs font-bold cursor-pointer">All Data Text Bold</Label>
-                    <Switch
-                      id="bold-all-data-switch"
-                      aria-label="Bold all PDF data text"
-                      checked={pdfSettings.isAllTextBold}
-                      onCheckedChange={value => setPdfSettings(previous => ({ ...previous, isAllTextBold: value }))}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-700 bg-white dark:bg-slate-800">
-                    <Label htmlFor="center-numbers-switch" className="text-xs font-bold cursor-pointer">Center / Align All Numbers</Label>
-                    <Switch
-                      id="center-numbers-switch"
-                      aria-label="Center all PDF numbers"
-                      checked={pdfSettings.isAllTextCentered}
-                      onCheckedChange={value => setPdfSettings(previous => ({ ...previous, isAllTextCentered: value }))}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Column 3: Save & Reset Control Hub */}
-              <div className="space-y-5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Save &amp; Reset Control Hub
-                </Label>
-                <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700 bg-white dark:bg-slate-800 space-y-4">
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    All slider adjustments, typography toggles, and column formatting take immediate effect on screen, and are burned into generated PDF and Excel exports.
-                  </p>
-                  <div className="space-y-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSaveAllSettings}
-                      className="w-full gap-2 rounded-xl bg-emerald-600 text-xs font-black text-white hover:bg-emerald-700 shadow-sm h-9"
-                    >
-                      <Save className="h-4 w-4" /> Save PDF Format Settings
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleResetAllSettings}
-                      className="w-full gap-2 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold h-9"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Reset to Default Format
-                    </Button>
-                  </div>
-                </div>
-              </div>
+          <CardContent className="p-4 sm:p-6 space-y-5">
+            {/* 8 Settings Section Navigation Pills */}
+            <div className="flex flex-wrap gap-1.5 p-1.5 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+              {settingsSections.map(sec => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => setActiveSettingsSection(sec.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
+                    activeSettingsSection === sec.id
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  )}
+                >
+                  {sec.label}
+                </button>
+              ))}
             </div>
 
-            {/* Lower Layout: Left = Column Settings & Header Names (Every Column), Right = Live PDF Preview */}
-            <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-5">
-              <div className="min-w-0 space-y-6 2xl:col-span-3">
-                <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:p-5 space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <Label className="text-sm font-black text-amber-800 dark:text-amber-400 flex items-center gap-2">
-                        <Columns className="h-4 w-4" /> Column Settings &amp; Custom Head Names (Every Column)
-                      </Label>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Customize column header names and PDF formatting for all 13 columns: Previous Years (1-3), Quarters (Q1-Q4), 9-Month Total, Final Annual Total, Approved Budget, Demand Next Year, S.No, and Account Head.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="text-xs font-bold h-8 gap-1.5"
-                      onClick={() => {
-                        setColumnHeaderOverrides({});
-                        setPdfSettings(prev => ({ ...prev, budgetColumns: {} }));
-                      }}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Reset All Columns
-                    </Button>
-                  </div>
-
-                  {/* Active Geometry Property Switcher */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
-                    <span className="text-[10px] font-bold uppercase text-muted-foreground mr-1">Active Geometry:</span>
-                    {BUDGET_PDF_SLIDER_FIELDS.map(control => (
+            {activeSettingsSection === 'layout' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="space-y-2">
+                  <Label className="text-[11px] font-black uppercase text-slate-600">Paper Size</Label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(['a4', 'a3', 'legal', 'custom'] as const).map(size => (
                       <Button
+                        key={size}
                         type="button"
-                        key={control.key}
                         size="sm"
-                        variant={activeColumnControl === control.key ? 'default' : 'outline'}
-                        className={cn('rounded-xl text-xs font-bold h-7 px-3', activeColumnControl === control.key && 'bg-amber-600 hover:bg-amber-700 text-white')}
-                        onClick={() => setActiveColumnControl(control.key)}
+                        variant={(pdfSettings.pageSize || 'a4') === size ? 'default' : 'outline'}
+                        onClick={() => setPdfSettings(p => ({ ...p, pageSize: size }))}
+                        className="h-8 text-xs font-black uppercase rounded-xl"
                       >
-                        {control.label}
+                        {size}
                       </Button>
                     ))}
                   </div>
+                  {(pdfSettings.pageSize || 'a4') === 'custom' && (
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      <div>
+                        <Label className="text-[10px] font-bold">Width (pt)</Label>
+                        <Input
+                          type="number"
+                          min={300}
+                          max={2000}
+                          value={pdfSettings.customWidthPt || 842}
+                          onChange={e => setPdfSettings(p => ({ ...p, customWidthPt: Number(e.target.value) || 842 }))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-bold">Height (pt)</Label>
+                        <Input
+                          type="number"
+                          min={300}
+                          max={2000}
+                          value={pdfSettings.customHeightPt || 595}
+                          onChange={e => setPdfSettings(p => ({ ...p, customHeightPt: Number(e.target.value) || 595 }))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-                  {/* 13 Column Settings Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[620px] overflow-y-auto pr-1 custom-scrollbar">
+                <div className="space-y-2">
+                  <Label className="text-[11px] font-black uppercase text-slate-600">Orientation &amp; Table Flow</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={(pdfSettings.orientation || 'landscape') === 'landscape' ? 'default' : 'outline'}
+                      onClick={() => setPdfSettings(p => ({ ...p, orientation: 'landscape' }))}
+                      className="h-8 text-xs font-bold rounded-xl"
+                    >
+                      Landscape
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={pdfSettings.orientation === 'portrait' ? 'default' : 'outline'}
+                      onClick={() => setPdfSettings(p => ({ ...p, orientation: 'portrait' }))}
+                      className="h-8 text-xs font-bold rounded-xl"
+                    >
+                      Portrait
+                    </Button>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border bg-white p-2.5 mt-2">
+                    <Label htmlFor="repeat-headers-sw" className="text-xs font-bold cursor-pointer">Repeat Headers Every Page</Label>
+                    <Switch
+                      id="repeat-headers-sw"
+                      checked={pdfSettings.repeatTableHeaders !== false}
+                      onCheckedChange={v => setPdfSettings(p => ({ ...p, repeatTableHeaders: v }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>Page Margins</span>
+                    <span className="font-mono text-amber-700">{pdfSettings.pageMarginPt ?? 24} pt</span>
+                  </div>
+                  <Slider
+                    value={[pdfSettings.pageMarginPt ?? 24]}
+                    onValueChange={v => setPdfSettings(p => ({ ...p, pageMarginPt: v[0] }))}
+                    min={12}
+                    max={48}
+                    step={2}
+                  />
+                  <p className="text-[11px] text-emerald-700 font-semibold">
+                    Account-head row-split protection &amp; automatic Gurmukhi wrapping active.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'header' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold">Institution Header Override (Optional)</Label>
+                  <Input
+                    value={metadataOverrides.institutionName || ''}
+                    onChange={e => setMetadataOverrides(p => ({ ...p, institutionName: e.target.value || undefined }))}
+                    placeholder={budget.institutionName || budget.budgetHead}
+                    className="h-9 text-xs bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold">Budget Title Override (Optional)</Label>
+                  <Input
+                    value={metadataOverrides.budgetName || ''}
+                    onChange={e => setMetadataOverrides(p => ({ ...p, budgetName: e.target.value || undefined }))}
+                    placeholder={budget.budgetName}
+                    className="h-9 text-xs bg-white"
+                  />
+                </div>
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="show-qr-sw" className="text-xs font-bold cursor-pointer">Show Audit Verification QR Code</Label>
+                  <Switch id="show-qr-sw" checked={pdfSettings.showQr !== false} onCheckedChange={v => setPdfSettings(p => ({ ...p, showQr: v }))} />
+                </div>
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="show-wm-sw" className="text-xs font-bold cursor-pointer">Show Draft Watermark (when non-approved)</Label>
+                  <Switch id="show-wm-sw" checked={pdfSettings.showWatermark !== false} onCheckedChange={v => setPdfSettings(p => ({ ...p, showWatermark: v }))} />
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'columns' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="lg:col-span-2 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase text-slate-700 flex items-center gap-1.5">
+                      <Columns className="h-4 w-4 text-amber-600" /> Select Column (13 Authoritative Columns)
+                    </span>
+                    <div className="flex items-center gap-2 rounded-xl border bg-white px-3 py-1.5">
+                      <Link2 className="h-3.5 w-3.5 text-indigo-600" />
+                      <Label htmlFor="link-q-sw" className="text-[11px] font-bold cursor-pointer">Link Q1–Q4 Formatting</Label>
+                      <Switch
+                        id="link-q-sw"
+                        checked={Boolean(pdfSettings.linkQuarterColumns)}
+                        onCheckedChange={v => setPdfSettings(p => ({ ...p, linkQuarterColumns: v }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                     {allBudgetColumnsConfig.map(col => {
-                      const control = BUDGET_PDF_SLIDER_FIELDS.find(item => item.key === activeColumnControl)!;
-                      const currentFormat = pdfSettings.budgetColumns?.[col.key];
-                      const currentVal = currentFormat?.[activeColumnControl] ?? (
-                        activeColumnControl === 'widthPt' ? col.defaultWidth
-                          : activeColumnControl === 'heightPt' ? (pdfSettings.minCellHeight || 0)
-                          : activeColumnControl === 'paddingPt' ? pdfSettings.cellPadding
-                          : pdfSettings.fontSize
-                      );
-                      const currentAlign = currentFormat?.align ?? (col.key === 'sNo' ? 'center' : col.key === 'accountHead' ? 'left' : 'right');
-                      const customHeader = columnHeaderOverrides[col.headerKey] ?? '';
-                      const defaultName = langMode === 'pa' ? col.defaultHeaderPa : col.defaultHeaderEn;
-
+                      const colFmt = pdfSettings.budgetColumns?.[col.key];
+                      const isVis = colFmt?.visible !== false;
+                      const isSel = selectedColumnKey === col.key;
                       return (
-                        <div key={col.key} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-black text-slate-900 dark:text-slate-100">{col.label}</span>
-                                {customHeader && (
-                                  <span className="text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-1.5 py-0.5 rounded-full">
-                                    Custom
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[10px] text-muted-foreground block truncate">
-                                Default: {defaultName}
-                              </span>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-slate-400 hover:text-slate-700 shrink-0"
-                              title={`Reset ${col.label}`}
-                              onClick={() => resetSingleColumn(col.key, col.headerKey)}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-
-                          {/* Header Name Override Input */}
-                          <div className="space-y-1">
-                            <Label className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                              Column Head Name
-                            </Label>
-                            <Input
-                              value={customHeader}
-                              onChange={e => updateColumnHeader(col.headerKey, e.target.value)}
-                              placeholder={defaultName}
-                              className="h-8 text-xs font-bold bg-white dark:bg-slate-900 rounded-lg"
-                            />
-                          </div>
-
-                          {/* Active Geometry Slider */}
-                          <div className="space-y-1.5">
-                            <div className="flex justify-between text-[11px] font-bold">
-                              <span>{control.label}</span>
-                              <span className="font-mono text-amber-700 dark:text-amber-400 font-bold">{currentVal} pt</span>
-                            </div>
-                            <Slider
-                              aria-label={`${col.label} ${control.label}`}
-                              min={control.min}
-                              max={control.max}
-                              step={control.step}
-                              value={[currentVal]}
-                              onValueChange={values => updateColumnFormat(col.key, activeColumnControl, values[0])}
-                            />
-                          </div>
-
-                          {/* Alignment Dropdown */}
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <Label className="text-[10px] font-bold text-slate-600 dark:text-slate-300">Alignment</Label>
-                            <select
-                              aria-label={`${col.label} alignment`}
-                              className="h-7 rounded-lg border border-input bg-background px-2 text-xs font-bold"
-                              value={currentAlign}
-                              onChange={event => updateColumnFormat(col.key, 'align', event.target.value as BudgetPdfColumnFormat['align'])}
-                            >
-                              <option value="left">Left</option>
-                              <option value="center">Center</option>
-                              <option value="right">Right</option>
-                            </select>
-                          </div>
+                        <div
+                          key={col.key}
+                          onClick={() => setSelectedColumnKey(col.key)}
+                          className={cn(
+                            'flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border cursor-pointer transition-all text-xs',
+                            isSel ? 'border-amber-500 bg-amber-50 text-amber-950 font-black shadow-xs' : 'border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700',
+                            !isVis && 'opacity-50'
+                          )}
+                        >
+                          <span className="truncate">{col.label}</span>
+                          <button
+                            type="button"
+                            title={isVis ? 'Hide column in PDF' : 'Show column in PDF'}
+                            onClick={e => {
+                              e.stopPropagation();
+                              updateColumnFormat(col.key, 'visible', !isVis);
+                            }}
+                            className="p-1 rounded-lg hover:bg-slate-200/70 shrink-0"
+                          >
+                            {isVis ? <Eye className="h-3.5 w-3.5 text-emerald-600" /> : <EyeOff className="h-3.5 w-3.5 text-slate-400" />}
+                          </button>
                         </div>
                       );
                     })}
                   </div>
                 </div>
-              </div>
 
-              {/* Exact Live PDF Preview, generated from current in-memory settings */}
-              <div className="min-w-0 space-y-3 2xl:sticky 2xl:top-20 2xl:col-span-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-black">
-                      <FileDown className="h-4 w-4 text-amber-600" /> Live PDF Preview
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Updates automatically after each adjustment
-                    </p>
-                  </div>
-                  <span aria-live="polite" className={cn(
-                    'rounded-full px-2.5 py-1 text-[10px] font-bold',
-                    livePdfError ? 'bg-rose-100 text-rose-700'
-                      : livePdfLoading ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-700'
-                  )}>
-                    {livePdfError ? 'Preview error' : livePdfLoading ? 'Updating…' : livePdfUrl ? 'Preview ready' : 'Preparing…'}
-                  </span>
-                </div>
-                {livePdfError && (
-                  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-                    {livePdfError}. You can still download the PDF using the report toolbar.
-                  </p>
-                )}
-                <div className="min-h-[360px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-inner dark:border-slate-700 dark:bg-slate-800 sm:min-h-[500px]">
-                  {livePdfUrl ? (
-                    <iframe title="Live Approved Budget PDF Preview" src={livePdfUrl}
-                      className="h-[420px] w-full bg-white sm:h-[640px] 2xl:h-[740px]" />
-                  ) : (
-                    <div className="flex h-[420px] items-center justify-center gap-2 text-sm text-slate-500">
-                      {livePdfLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileDown className="h-5 w-5" />}
-                      {livePdfLoading ? 'Rendering approved budget PDF…' : 'Open settings to generate a preview'}
+                {/* Interactive Inspector for Selected Column */}
+                <div className="rounded-2xl border border-amber-200 bg-white p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">{selectedColConfig.label}</p>
+                      <p className="text-[10px] text-slate-500">{langMode === 'pa' ? selectedColConfig.defaultHeaderPa : selectedColConfig.defaultHeaderEn}</p>
                     </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" size="sm" disabled={!livePdfUrl}
-                    className="gap-1.5 rounded-xl text-xs font-bold"
-                    onClick={() => { if (livePdfUrl) window.open(livePdfUrl, '_blank', 'noopener,noreferrer'); }}>
-                    <Maximize2 className="h-3.5 w-3.5" /> Open Full PDF Preview
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={handleExportPdf}
-                    className="gap-1.5 rounded-xl text-xs font-bold">
-                    <FileDown className="h-3.5 w-3.5" /> Download PDF
-                  </Button>
+                    <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px] font-bold" onClick={() => resetSingleColumn(selectedColConfig.key, selectedColConfig.headerKey)}>
+                      <RotateCcw className="h-3 w-3 mr-1" /> Reset
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span>Column Width</span>
+                      <span className="font-mono text-amber-700">{selectedColFormat.widthPt ?? selectedColConfig.defaultWidth} pt</span>
+                    </div>
+                    <Slider min={12} max={300} step={1} value={[selectedColFormat.widthPt ?? selectedColConfig.defaultWidth]} onValueChange={v => updateColumnFormat(selectedColConfig.key, 'widthPt', v[0])} />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span>Font Size</span>
+                      <span className="font-mono text-amber-700">{selectedColFormat.fontSizePt ?? pdfSettings.fontSize} pt</span>
+                    </div>
+                    <Slider min={4} max={20} step={0.5} value={[selectedColFormat.fontSizePt ?? pdfSettings.fontSize]} onValueChange={v => updateColumnFormat(selectedColConfig.key, 'fontSizePt', v[0])} />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span>Cell Padding</span>
+                      <span className="font-mono text-amber-700">{selectedColFormat.paddingPt ?? pdfSettings.cellPadding} pt</span>
+                    </div>
+                    <Slider min={0} max={20} step={0.5} value={[selectedColFormat.paddingPt ?? pdfSettings.cellPadding]} onValueChange={v => updateColumnFormat(selectedColConfig.key, 'paddingPt', v[0])} />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span>Row Height</span>
+                      <span className="font-mono text-amber-700">{selectedColFormat.heightPt ?? (pdfSettings.minCellHeight || 0)} pt</span>
+                    </div>
+                    <Slider min={0} max={100} step={1} value={[selectedColFormat.heightPt ?? (pdfSettings.minCellHeight || 0)]} onValueChange={v => updateColumnFormat(selectedColConfig.key, 'heightPt', v[0])} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="grid grid-cols-3 gap-1 flex-1">
+                      {(['left', 'center', 'right'] as const).map(al => {
+                        const cur = selectedColFormat.align ?? (selectedColConfig.key === 'sNo' ? 'center' : selectedColConfig.key === 'accountHead' ? 'left' : 'right');
+                        return (
+                          <Button key={al} type="button" size="sm" variant={cur === al ? 'default' : 'outline'} className="h-7 text-[10px] font-bold capitalize" onClick={() => updateColumnFormat(selectedColConfig.key, 'align', al)}>
+                            {al}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    <Button type="button" size="sm" variant={selectedColFormat.bold ? 'default' : 'outline'} className="h-7 text-[10px] font-black px-2.5" onClick={() => updateColumnFormat(selectedColConfig.key, 'bold', !selectedColFormat.bold)}>
+                      B
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {activeSettingsSection === 'rows' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>Global Padding</span>
+                    <span className="font-mono text-amber-700">{pdfSettings.cellPadding} pt</span>
+                  </div>
+                  <Slider value={[pdfSettings.cellPadding]} onValueChange={v => setPdfSettings(p => ({ ...p, cellPadding: v[0] }))} min={0} max={10} step={0.2} />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>Minimum Row Height</span>
+                    <span className="font-mono text-amber-700">{pdfSettings.minCellHeight || 0} pt</span>
+                  </div>
+                  <Slider value={[pdfSettings.minCellHeight || 0]} onValueChange={v => setPdfSettings(p => ({ ...p, minCellHeight: v[0] }))} min={0} max={50} step={1} />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>Border Line Thickness</span>
+                    <span className="font-mono text-amber-700">{pdfSettings.lineWidth ?? 0.35} pt</span>
+                  </div>
+                  <Slider value={[pdfSettings.lineWidth ?? 0.35]} onValueChange={v => setPdfSettings(p => ({ ...p, lineWidth: v[0] }))} min={0.1} max={1.5} step={0.05} />
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'fonts' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span>Base Body Font Size</span>
+                    <span className="font-mono text-amber-700">{pdfSettings.fontSize} pt</span>
+                  </div>
+                  <Slider value={[pdfSettings.fontSize]} onValueChange={v => setPdfSettings(p => ({ ...p, fontSize: v[0] }))} min={4} max={14} step={0.5} />
+                </div>
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="bold-headers-switch" className="text-xs font-bold cursor-pointer">Bold Table Headers</Label>
+                  <Switch id="bold-headers-switch" checked={pdfSettings.isHeaderBold} onCheckedChange={v => setPdfSettings(p => ({ ...p, isHeaderBold: v }))} />
+                </div>
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="bold-all-data-switch" className="text-xs font-bold cursor-pointer">All Body Text Bold</Label>
+                  <Switch id="bold-all-data-switch" checked={pdfSettings.isAllTextBold} onCheckedChange={v => setPdfSettings(p => ({ ...p, isAllTextBold: v }))} />
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'totals' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="center-numbers-switch" className="text-xs font-bold cursor-pointer">Center Align All Numeric Columns</Label>
+                  <Switch id="center-numbers-switch" checked={pdfSettings.isAllTextCentered} onCheckedChange={v => setPdfSettings(p => ({ ...p, isAllTextCentered: v }))} />
+                </div>
+                <div className="rounded-xl border bg-white p-3 text-xs text-slate-600 flex items-center justify-between">
+                  <span className="font-bold text-slate-800">Section Subtotals &amp; Grand Balanced Double-Underline</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">Locked Official</span>
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'signatures' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                  <Label htmlFor="show-sigs-sw" className="text-xs font-bold cursor-pointer">Include 4 Statutory Signature Blocks on Final Page</Label>
+                  <Switch id="show-sigs-sw" checked={pdfSettings.showSignatures !== false} onCheckedChange={v => setPdfSettings(p => ({ ...p, showSignatures: v }))} />
+                </div>
+                <div className="rounded-xl border bg-white p-3 text-xs text-slate-600">
+                  Signatories: <strong>Accountant</strong> · <strong>Principal</strong> · <strong>Internal Audit Wing</strong> · <strong>SGPC Directorate</strong>
+                </div>
+              </div>
+            )}
+
+            {activeSettingsSection === 'footer' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl border border-slate-200 p-4 bg-slate-50/70">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between rounded-xl border bg-white p-3">
+                    <Label htmlFor="show-footer-sw" className="text-xs font-bold cursor-pointer">Show Page Numbering &amp; Institutional Footer</Label>
+                    <Switch id="show-footer-sw" checked={pdfSettings.showFooter !== false} onCheckedChange={v => setPdfSettings(p => ({ ...p, showFooter: v }))} />
+                  </div>
+                  <Input
+                    value={pdfSettings.footerNote || ''}
+                    onChange={e => setPdfSettings(p => ({ ...p, footerNote: e.target.value }))}
+                    placeholder="Custom institutional footer line (optional)"
+                    className="h-9 text-xs bg-white"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[11px] font-black uppercase text-slate-600 flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" /> Saved Institutional Presets
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {BUDGET_PDF_PRESETS.map(preset => (
+                      <Button
+                        key={preset.name}
+                        type="button"
+                        size="sm"
+                        variant={pdfSettings.presetName === preset.name ? 'default' : 'outline'}
+                        onClick={() => setPdfSettings(p => ({ ...p, ...preset.patch, presetName: preset.name }))}
+                        className="h-8 text-xs font-bold justify-start truncate"
+                      >
+                        {preset.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
 
-      {/* Official Report Document Body */}
-      <Card className="border border-slate-300 dark:border-slate-700 shadow-md bg-white text-slate-900 print:border-none print:shadow-none print:m-0">
+      {/* AUTHORITATIVE GENERATED PDF DOCUMENT PREVIEW */}
+      {previewMode === 'pdf' && (
+        <Card className="overflow-hidden rounded-3xl border border-slate-300 bg-slate-900 text-white shadow-xl print:hidden">
+          {/* PDF Reader Control Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/90 px-4 py-2.5">
+            <div className="flex items-center gap-2 text-xs">
+              <span className={cn(
+                'rounded-full px-2.5 py-0.5 text-[10px] font-black',
+                livePdfError ? 'bg-rose-500/20 text-rose-300'
+                  : livePdfLoading ? 'bg-amber-500/20 text-amber-300'
+                  : 'bg-emerald-500/20 text-emerald-300'
+              )}>
+                {livePdfError ? 'Render Error' : livePdfLoading ? 'Rendering Authoritative PDF…' : `Live PDF Ready · ${(pdfSettings.pageSize || 'a4').toUpperCase()} ${(pdfSettings.orientation || 'landscape')}`}
+              </span>
+              {pdfPageCount > 1 && (
+                <div className="flex items-center gap-1 ml-2 bg-slate-800 rounded-lg p-0.5">
+                  <Button type="button" size="sm" variant="ghost" disabled={currentPage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} className="h-6 w-6 p-0 text-slate-200 hover:bg-slate-700">
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="px-2 text-[11px] font-mono font-bold text-slate-200">
+                    Page {currentPage} / {pdfPageCount}
+                  </span>
+                  <Button type="button" size="sm" variant="ghost" disabled={currentPage >= pdfPageCount} onClick={() => setCurrentPage(p => Math.min(pdfPageCount, p + 1))} className="h-6 w-6 p-0 text-slate-200 hover:bg-slate-700">
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Zoom & Fit Controls */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setZoomPct(z => Math.max(25, z - 25))} className="h-7 w-7 p-0 text-slate-300 hover:text-white hover:bg-slate-800" title="Zoom Out">
+                <ZoomOut className="h-3.5 w-3.5" />
+              </Button>
+              <span className="text-[11px] font-mono font-bold w-12 text-center">{zoomPct}%</span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setZoomPct(z => Math.min(200, z + 25))} className="h-7 w-7 p-0 text-slate-300 hover:text-white hover:bg-slate-800" title="Zoom In">
+                <ZoomIn className="h-3.5 w-3.5" />
+              </Button>
+              <Button type="button" size="sm" variant={fitMode === 'width' && zoomPct === 100 ? 'secondary' : 'ghost'} onClick={() => { setFitMode('width'); setZoomPct(100); }} className="h-7 px-2 text-[11px] font-bold">
+                Fit Width
+              </Button>
+              <Button type="button" size="sm" variant={fitMode === 'page' && zoomPct === 100 ? 'secondary' : 'ghost'} onClick={() => { setFitMode('page'); setZoomPct(100); }} className="h-7 px-2 text-[11px] font-bold">
+                Fit Page
+              </Button>
+              {livePdfUrl && (
+                <Button type="button" size="sm" variant="outline" onClick={() => window.open(livePdfUrl, '_blank', 'noopener,noreferrer')} className="h-7 px-2.5 text-[11px] font-bold border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700">
+                  Open Tab
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col lg:flex-row">
+            {/* Page Thumbnails Sidebar */}
+            {pdfPageCount > 1 && (
+              <div className="lg:w-36 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-950/60 p-2.5 flex lg:flex-col gap-2 overflow-x-auto lg:overflow-y-auto max-h-[780px]">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 hidden lg:block px-1">Pages ({pdfPageCount})</span>
+                {Array.from({ length: pdfPageCount }, (_, idx) => idx + 1).map(pg => (
+                  <button
+                    key={pg}
+                    type="button"
+                    onClick={() => setCurrentPage(pg)}
+                    className={cn(
+                      'shrink-0 px-3 py-2 rounded-xl border text-left transition-all text-xs font-bold',
+                      currentPage === pg
+                        ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow-xs'
+                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white hover:border-slate-700'
+                    )}
+                  >
+                    Page {pg}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Embedded Live Authoritative PDF Frame */}
+            <div className="flex-1 bg-slate-800/70 min-h-[620px]">
+              {livePdfError && (
+                <div className="p-6 text-sm text-rose-300">{livePdfError}</div>
+              )}
+              {pdfViewerSrc ? (
+                <iframe
+                  ref={pdfIframeRef}
+                  key={`${pdfViewerSrc}`}
+                  title="Official SGPC Budget Authoritative PDF Preview"
+                  src={pdfViewerSrc}
+                  className={cn(
+                    'w-full bg-white transition-all',
+                    isBudgetFullScreen ? 'h-[calc(100dvh-195px)]' : 'h-[760px]'
+                  )}
+                />
+              ) : (
+                <div className="flex h-[620px] items-center justify-center gap-2 text-sm text-slate-300">
+                  <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
+                  <span>Generating official SGPC PDF preview…</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Official Report Document Body (Data Sheet Inspector + Fallback Window Print) */}
+      <Card className={cn(
+        'border border-slate-300 dark:border-slate-700 shadow-md bg-white text-slate-900 print:border-none print:shadow-none print:m-0',
+        previewMode === 'pdf' && 'hidden print:block'
+      )}>
         <CardContent className="p-8 sm:p-12 space-y-6">
           {/* Official SGPC Institutional Header */}
           <div className="text-center space-y-2 border-b border-slate-300 pb-6">

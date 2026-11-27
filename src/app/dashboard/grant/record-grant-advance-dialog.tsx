@@ -42,6 +42,7 @@ import {
 } from '@/lib/tally-advance-service';
 import { recordUnifiedTransaction } from '@/lib/financial-master-service';
 import { validateGrantAdvanceCeiling } from '@/lib/grant-financial-engine';
+import { canRoleVerifyBankReceipt } from '@/lib/grant-management-service';
 import { Party, Advance } from '@/lib/types';
 import { format } from 'date-fns';
 
@@ -89,8 +90,15 @@ export function RecordGrantAdvanceDialog({
   const [amount, setAmount] = React.useState<string>('');
   const [disbursementDate, setDisbursementDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [referenceNumber, setReferenceNumber] = React.useState<string>('');
+  const [utrNumber, setUtrNumber] = React.useState<string>('');
+  const [bankEvidenceType, setBankEvidenceType] = React.useState<string>('Bank Statement');
+  const [bankEvidenceRef, setBankEvidenceRef] = React.useState<string>('');
+  const [recognitionType, setRecognitionType] = React.useState<'Advance Liability' | 'Recognised Income'>('Advance Liability');
+  const [verifyBankImmediately, setVerifyBankImmediately] = React.useState<boolean>(false);
   const [purpose, setPurpose] = React.useState<string>('');
   const [remarks, setRemarks] = React.useState<string>('');
+
+  const canVerifyReceipt = canRoleVerifyBankReceipt(currentUserProfile?.role);
 
   // Live Bank Accounts
   const [bankAccounts, setBankAccounts] = React.useState<ManagementBankAccountLive[]>([]);
@@ -217,75 +225,117 @@ export function RecordGrantAdvanceDialog({
       return;
     }
 
+    if (verifyBankImmediately && !canVerifyReceipt) {
+      toast({
+        variant: 'destructive',
+        title: 'Verification Authority Required',
+        description: 'Your role can record a pending grant receipt, but bank verification requires Authorized Accountant / Principal / Auditor / Secretary.',
+      });
+      return;
+    }
+
+    if (verifyBankImmediately && !utrNumber.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Bank Evidence Required',
+        description: 'Enter the UTR / Bank Credit Reference before marking this receipt Bank-Verified.',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const advanceRequestId = referenceNumber.trim() || `GRNT-ADV-${Date.now().toString(36).toUpperCase()}`;
-      const advancePurpose = purpose.trim() || `Official Grant Advance for ${selectedGrant.name}`;
+      const advancePurpose = purpose.trim() || `Official Grant Receipt for ${selectedGrant.name}`;
+      const permanentBankAccountId = activeBank?.account.id || selectedBankId;
       const bankAccountName = activeBank?.account.name || 'Management Bank Account';
+      const existingForGrant = (advances || []).filter(
+        a => a.grantId === selectedGrant.id || a.partyId === selectedGrant.id || a.budgetHeadId === selectedGrant.id
+      );
+      const instalmentNumber = existingForGrant.length + 1;
+      const isVerified = verifyBankImmediately && canVerifyReceipt && Boolean(utrNumber.trim());
 
-      // 1. Record Advance in DataContext / Firestore
+      // 1. Record Grant Receipt in DataContext / Firestore with permanent bankAccountId & separate verification state
       await addAdvance({
         requestId: advanceRequestId,
         partyId: selectedGrant.id,
         date: disbursementDate,
         purpose: advancePurpose,
-        description: `Advance received against sanctioned grant: ${selectedGrant.name}. Sanction ref: ${selectedGrant.sanctionRef || 'N/A'}. Voucher: ${advanceRequestId}`,
+        description: `Instalment #${instalmentNumber} (${isVerified ? 'Verified Bank Receipt' : 'Pending Bank Verification'}) against sanctioned grant: ${selectedGrant.name}. Sanction ref: ${selectedGrant.sanctionRef || 'N/A'}. Voucher: ${advanceRequestId}`,
         amount: numAmount,
         approvedAmount: numAmount,
         budget: selectedGrant.name,
         budgetHeadId: selectedGrant.id,
-        bankAccountId: bankAccountName,
+        bankAccountId: permanentBankAccountId,
+        bankAccountName,
         isGrantAdvance: true,
         grantId: selectedGrant.id,
+        instalmentNumber,
+        utrNumber: utrNumber.trim() || undefined,
+        bankEvidenceType,
+        bankEvidenceRef: bankEvidenceRef.trim() || undefined,
+        bankVerificationStatus: isVerified ? 'Verified' : 'Pending Verification',
+        bankVerifiedBy: isVerified ? (currentUserProfile?.name || currentUser?.displayName || 'Authorized Verifier') : undefined,
+        bankVerifiedAt: isVerified ? new Date().toISOString() : undefined,
+        recognitionType,
         userId: currentUser?.uid || 'system_accountant',
         remarks: remarks.trim() || undefined,
         paymentMode: 'Bank',
-        status: 'Approved',
+        status: isVerified ? 'Approved' : 'Pending',
         adjustedAmount: 0,
       } as any);
 
-      // 2. Update Grant receivedAmount in Master Party record
-      const currentReceived = Number(selectedGrant.receivedAmount ?? 0);
-      const newReceivedTotal = currentReceived + numAmount;
-      await updateParty(selectedGrant.id, selectedGrant.userId, {
-        receivedAmount: newReceivedTotal,
-      });
+      // 2. Only update Grant receivedAmount & post double-entry cash recognition voucher once Bank Verification is confirmed!
+      if (isVerified) {
+        const currentReceived = Number(selectedGrant.receivedAmount ?? 0);
+        const newReceivedTotal = currentReceived + numAmount;
+        await updateParty(selectedGrant.id, selectedGrant.userId, {
+          receivedAmount: newReceivedTotal,
+        });
 
-      // 3. Post Double-Entry Accounting Event (Debit Bank, Credit Grant Advance Liability)
-      if (activeBank) {
-        try {
-          await recordUnifiedTransaction({
-            sourceModule: 'advance_disbursement',
-            debitAccountId: activeBank.account.id,
-            creditAccountId: selectedGrant.id,
-            amount: numAmount,
-            transactionDate: disbursementDate,
-            referenceNumber: advanceRequestId,
-            narration: `Grant advance received for ${selectedGrant.name} into ${bankAccountName}`,
-            branchId: currentBranchId || 'main-campus',
-            user: currentUserProfile?.name || currentUser?.displayName || 'Authorized Accountant',
-            metadata: {
-              grantId: selectedGrant.id,
-              grantName: selectedGrant.name,
-              sanctionRef: selectedGrant.sanctionRef,
-              sanctionedAmount: ceilingData.sanctionedAmount,
-              advanceRequestId,
-            },
-          });
-        } catch (ledgerErr) {
-          console.warn('[Grant Advance Unified Ledger Notice]:', ledgerErr);
+        if (activeBank) {
+          try {
+            await recordUnifiedTransaction({
+              sourceModule: 'advance_disbursement',
+              debitAccountId: activeBank.account.id,
+              creditAccountId: selectedGrant.id,
+              amount: numAmount,
+              transactionDate: disbursementDate,
+              referenceNumber: utrNumber.trim() || advanceRequestId,
+              narration: `Verified grant instalment #${instalmentNumber} for ${selectedGrant.name} into ${bankAccountName} (UTR: ${utrNumber.trim()})`,
+              branchId: currentBranchId || 'main-campus',
+              user: currentUserProfile?.name || currentUser?.displayName || 'Authorized Accountant',
+              metadata: {
+                grantId: selectedGrant.id,
+                grantName: selectedGrant.name,
+                sanctionRef: selectedGrant.sanctionRef,
+                sanctionedAmount: ceilingData.sanctionedAmount,
+                advanceRequestId,
+                instalmentNumber,
+                utrNumber: utrNumber.trim(),
+                recognitionType,
+              },
+            });
+          } catch (ledgerErr) {
+            console.warn('[Grant Advance Unified Ledger Notice]:', ledgerErr);
+          }
         }
       }
 
       toast({
-        title: 'Grant Advance Recorded Successfully 🟢',
-        description: `₹${numAmount.toLocaleString('en-IN')} received for ${selectedGrant.name}. Available advance balance updated.`,
+        title: isVerified ? 'Bank-Verified Grant Receipt Recorded 🟢' : 'Pending Grant Receipt Logged 🟡',
+        description: isVerified
+          ? `Instalment #${instalmentNumber} (₹${numAmount.toLocaleString('en-IN')}) verified in ${bankAccountName} and recognised.`
+          : `Instalment #${instalmentNumber} (₹${numAmount.toLocaleString('en-IN')}) recorded as Pending Bank Verification. Cash balance updates upon bank verification.`,
       });
 
       setOpen(false);
       setAmount('');
       setPurpose('');
       setRemarks('');
+      setUtrNumber('');
+      setBankEvidenceRef('');
+      setVerifyBankImmediately(false);
       onAdvanceRecorded?.();
     } catch (err: any) {
       toast({
@@ -485,7 +535,7 @@ export function RecordGrantAdvanceDialog({
             </Select>
           </div>
 
-          {/* 5. VOUCHER REFERENCE & PURPOSE */}
+          {/* 5. VOUCHER REFERENCE, UTR & EVIDENCE */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
@@ -512,6 +562,65 @@ export function RecordGrantAdvanceDialog({
                 value={purpose}
                 onChange={e => setPurpose(e.target.value)}
                 className="h-11 rounded-2xl text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="space-y-1">
+              <Label className="text-[11px] font-bold text-slate-700">UTR / Bank Ref No.</Label>
+              <Input
+                type="text"
+                placeholder="e.g. HDFC2604019921"
+                value={utrNumber}
+                onChange={e => setUtrNumber(e.target.value)}
+                className="h-9 rounded-xl font-mono text-xs bg-white"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-bold text-slate-700">Bank Evidence Source</Label>
+              <Select value={bankEvidenceType} onValueChange={setBankEvidenceType}>
+                <SelectTrigger className="h-9 rounded-xl text-xs bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Bank Statement">Bank Statement</SelectItem>
+                  <SelectItem value="Stamped Receipt">Stamped Receipt</SelectItem>
+                  <SelectItem value="Official Bank Email">Official Bank Email</SelectItem>
+                  <SelectItem value="Imported Bank Entry">Imported Bank Entry</SelectItem>
+                  <SelectItem value="Bank API">Bank API</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] font-bold text-slate-700">Accounting Treatment</Label>
+              <Select value={recognitionType} onValueChange={v => setRecognitionType(v as 'Advance Liability' | 'Recognised Income')}>
+                <SelectTrigger className="h-9 rounded-xl text-xs bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Advance Liability">Grant Advance Liability (UC Req.)</SelectItem>
+                  <SelectItem value="Recognised Income">Recognised Grant Income</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={verifyBankImmediately}
+                  disabled={!canVerifyReceipt}
+                  onChange={e => setVerifyBankImmediately(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                />
+                <span>Verify against Bank Evidence &amp; Post Cash Voucher now</span>
+              </label>
+              <Input
+                type="text"
+                placeholder="Statement line / receipt ref (optional)"
+                value={bankEvidenceRef}
+                onChange={e => setBankEvidenceRef(e.target.value)}
+                className="h-8 sm:w-56 rounded-lg text-[11px] bg-white"
               />
             </div>
           </div>

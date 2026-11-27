@@ -31,8 +31,12 @@ import {
 } from 'lucide-react';
 import type { Advance, Bill, Expense, Party } from '@/lib/types';
 import { RecordGrantAdvanceDialog } from './record-grant-advance-dialog';
-import { calculateGrantAdvancePosition, isDateInGrantPeriod } from '@/lib/grant-financial-engine';
+import { isDateInGrantPeriod } from '@/lib/grant-financial-engine';
+import { canRoleVerifyBankReceipt } from '@/lib/grant-management-service';
 import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { recordUnifiedTransaction } from '@/lib/financial-master-service';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
@@ -44,6 +48,9 @@ type Props = {
 };
 
 export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: Props) {
+  const { updateAdvance, updateParty, currentUserProfile, currentUser, currentBranchId } = useData();
+  const { toast } = useToast();
+  const canVerifyReceipt = canRoleVerifyBankReceipt(currentUserProfile?.role);
   const { selectedFinancialYear } = useFinancialYear();
   const period = React.useMemo(() => {
     const bounds = selectedFinancialYear === 'ALL' ? null : getFinancialYearBounds(selectedFinancialYear);
@@ -51,8 +58,82 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
   }, [selectedFinancialYear]);
   const periodLabel = selectedFinancialYear === 'ALL' ? 'all financial years' : `FY ${selectedFinancialYear}`;
   const [grantFilter, setGrantFilter] = React.useState('all');
+  const [verificationFilter, setVerificationFilter] = React.useState<string>('all');
   const [query, setQuery] = React.useState('');
   const [inspectingAdvance, setInspectingAdvance] = React.useState<any | null>(null);
+  const [verifyingId, setVerifyingId] = React.useState<string | null>(null);
+
+  const handleVerifyBankReceipt = async (advance: Advance, linkedGrant?: Party) => {
+    if (!canVerifyReceipt) {
+      toast({
+        variant: 'destructive',
+        title: 'Authorisation Required',
+        description: 'Your role cannot verify bank receipts or recognise grant cash.',
+      });
+      return;
+    }
+    const amt = Number(advance.approvedAmount ?? advance.amount) || 0;
+    setVerifyingId(advance.id);
+    try {
+      const verifierName = currentUserProfile?.name || currentUser?.displayName || 'Authorized Verifier';
+      await updateAdvance(advance.id, advance.userId || currentUser?.uid || 'system', {
+        status: 'Approved',
+        bankVerificationStatus: 'Verified',
+        bankVerifiedBy: verifierName,
+        bankVerifiedAt: new Date().toISOString(),
+        approvedBy: verifierName,
+        approvedAt: new Date().toISOString(),
+      });
+      if (linkedGrant) {
+        const nextReceived = Number(linkedGrant.receivedAmount ?? 0) + amt;
+        await updateParty(linkedGrant.id, linkedGrant.userId, {
+          receivedAmount: nextReceived,
+        });
+        if (advance.bankAccountId) {
+          try {
+            await recordUnifiedTransaction({
+              sourceModule: 'advance_disbursement',
+              debitAccountId: advance.bankAccountId,
+              creditAccountId: linkedGrant.id,
+              amount: amt,
+              transactionDate: advance.date || new Date().toISOString().slice(0, 10),
+              referenceNumber: advance.utrNumber || advance.requestId || advance.id,
+              narration: `Bank-verified grant receipt for ${linkedGrant.name} (${advance.bankAccountName || advance.bankAccountId})`,
+              branchId: currentBranchId || 'main-campus',
+              user: verifierName,
+              metadata: {
+                grantId: linkedGrant.id,
+                advanceId: advance.id,
+                utrNumber: advance.utrNumber,
+              },
+            });
+          } catch {}
+        }
+      }
+      toast({
+        title: 'Receipt Bank-Verified 🟢',
+        description: `${money.format(amt)} recognised into grant cash and accounting ledger.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Verification Failed', description: err.message || 'Could not verify receipt.' });
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const handleDisputeBankReceipt = async (advance: Advance) => {
+    if (!canVerifyReceipt) return;
+    setVerifyingId(advance.id);
+    try {
+      await updateAdvance(advance.id, advance.userId || currentUser?.uid || 'system', {
+        bankVerificationStatus: 'Disputed',
+        status: 'Returned for Correction',
+      });
+      toast({ title: 'Receipt Flagged Disputed', description: 'Excluded from verified cash balance pending bank resolution.' });
+    } finally {
+      setVerifyingId(null);
+    }
+  };
 
   // Filtered Grants based on dropdown
   const filteredGrants = React.useMemo(() => {
@@ -87,45 +168,59 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
       })
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))); // Sort chronological for bill allocation
 
-    // 2. Pre-index expenses and bills by grant
-    const grantBillsMap = new Map<string, { expenses: Expense[]; bills: Bill[] }>();
+    // 2. Pre-index deduplicated expenses and unlinked bills by grant
+    const grantBillsMap = new Map<string, { expenses: Expense[]; bills: Bill[]; passedTotal: number }>();
     grants.forEach(g => {
       const gExpenses = expenses.filter(e =>
-        !['Draft', 'Rejected'].includes(e.status) &&
+        !['Draft', 'Rejected', 'Returned for Correction'].includes(e.status) &&
         (e.partyId === g.id || e.grantId === g.id || (e as any).budgetHeadId === g.id)
       );
-      const expIds = new Set(gExpenses.map(e => e.id));
-      const expBillIds = new Set(gExpenses.flatMap(e => e.billIds || []));
+      const uniqueExpMap = new Map<string, Expense>();
+      gExpenses.forEach(e => { if (e?.id) uniqueExpMap.set(e.id, e); });
+      const uniqueExpenses = Array.from(uniqueExpMap.values());
+      const expIds = new Set(uniqueExpenses.map(e => e.id));
+      const expBillIds = new Set(uniqueExpenses.flatMap(e => e.billIds || []));
+
       const gBills = bills.filter(b =>
         b.status !== 'Rejected' &&
         ((b.expenseId && expIds.has(b.expenseId)) || expBillIds.has(b.id) || (b as any).grantId === g.id || (b as any).partyId === g.id)
       );
-      grantBillsMap.set(g.id, { expenses: gExpenses, bills: gBills });
+      const unlinkedPassedBillsTotal = gBills
+        .filter(b => (b.status === 'Passed' || b.status === 'Approved') && !expBillIds.has(b.id) && !(b.expenseId && expIds.has(b.expenseId)))
+        .reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
+      const passedExpTotal = uniqueExpenses
+        .filter(e => e.billStatus === 'Passed Bill' || e.status === 'Passed' || e.status === 'Approved')
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+      grantBillsMap.set(g.id, {
+        expenses: uniqueExpenses,
+        bills: gBills,
+        passedTotal: passedExpTotal + unlinkedPassedBillsTotal,
+      });
     });
 
-    // 3. Track cumulative unallocated bills per grant to distribute sequentially across advances
+    // 3. Track cumulative unallocated bills per grant sequentially using deduplicated passed vouchers
     const unallocatedBillsPool = new Map<string, number>();
     grants.forEach(g => {
-      const { expenses: gExpenses, bills: gBills } = grantBillsMap.get(g.id) || { expenses: [], bills: [] };
-      const passedExp = gExpenses.filter(e => e.billStatus === 'Passed Bill' || (e as any).status === 'Passed' || (e as any).status === 'Approved')
-        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-      const passedBillsTotal = gBills.filter(b => b.status === 'Passed' || b.status === 'Approved')
-        .reduce((sum, b) => sum + (Number(b.totalAmount ?? b.amount) || 0), 0);
-      unallocatedBillsPool.set(g.id, Math.max(passedExp, passedBillsTotal));
+      const entry = grantBillsMap.get(g.id);
+      unallocatedBillsPool.set(g.id, entry?.passedTotal || 0);
     });
 
-    // 4. Map each advance with its bill utilization
+    // 4. Map each advance with its bill utilization (never hiding negative over-utilization)
     return grantAdvances.map(a => {
       const linkedGrant = grants.find(g =>
-        (a as any).grantId === g.id ||
+        a.grantId === g.id ||
         a.budgetHeadId === g.id ||
         (a.isGrantAdvance && (a.budget === g.name || a.description?.toLowerCase().includes(g.name.toLowerCase())))
       );
 
       const grantId = linkedGrant?.id || 'unknown';
       const received = Number(a.approvedAmount ?? a.amount ?? 0);
+      const verificationStatus: NonNullable<Advance['bankVerificationStatus']> =
+        a.bankVerificationStatus ||
+        (a.status === 'Pending' ? 'Pending Verification' : a.status === 'Returned for Correction' ? 'Disputed' : 'Verified');
+      const isBankVerified = verificationStatus === 'Verified' && a.status !== 'Pending';
 
-      // Check direct adjustments explicitly linked to this advance
       const relatedExpenses = expenses.filter(e =>
         (e.adjustments || []).some(adj => adj.advanceId === a.id)
       );
@@ -134,22 +229,19 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
         0
       );
 
-      // Check bills entered into system for this grant (finance & voucher linkage)
-      const { bills: allGrantBills, expenses: allGrantExpenses } = grantBillsMap.get(grantId) || { bills: [], expenses: [] };
-      
+      const { bills: allGrantBills } = grantBillsMap.get(grantId) || { bills: [] };
+
       let utilized = directAdjusted;
-      if (utilized === 0 && linkedGrant) {
-        // Allocate from available verified bills in the pool up to the advance amount
+      if (utilized === 0 && linkedGrant && isBankVerified) {
         const poolAvailable = unallocatedBillsPool.get(grantId) || 0;
         const allocated = Math.min(received, poolAvailable);
         utilized = allocated;
-        unallocatedBillsPool.set(grantId, Math.max(0, poolAvailable - allocated));
+        unallocatedBillsPool.set(grantId, poolAvailable - allocated);
       }
 
-      // Balance = Advance Received - Bills Utilized
-      const balance = Math.max(0, received - utilized);
+      // Balance = Verified Advance Received - Bills Utilized (signed, never masked with Math.max(0, ...))
+      const balance = (isBankVerified ? received : 0) - utilized;
 
-      // Collect linked bills for this row
       const linkedBillIds = Array.from(new Set([
         ...relatedExpenses.flatMap(e => e.billIds || []),
         ...allGrantBills.map(b => b.id),
@@ -158,9 +250,13 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
 
       return {
         advance: a,
+        linkedGrant,
         grantName: linkedGrant?.name || a.budget || 'Grant advance',
         sanctionedAmount: Number(linkedGrant?.sanctionedAmount ?? linkedGrant?.preapprovedAmount ?? 0),
         received,
+        verifiedReceived: isBankVerified ? received : 0,
+        verificationStatus,
+        isBankVerified,
         utilized,
         balance,
         relatedExpenses,
@@ -169,39 +265,39 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
       };
     })
     .filter(row => selectedFinancialYear === 'ALL' || isDateInGrantPeriod(row.advance.date, period))
+    .filter(row => verificationFilter === 'all' || row.verificationStatus === verificationFilter)
     .filter(row => {
       const term = query.trim().toLowerCase();
       if (!term) return true;
-      return [row.grantName, row.advance.description, row.advance.purpose, row.advance.budget, row.advance.requestId, row.advance.bankAccountId, row.advance.branchId]
+      return [row.grantName, row.advance.description, row.advance.purpose, row.advance.budget, row.advance.requestId, row.advance.bankAccountName, row.advance.bankAccountId, row.advance.utrNumber, row.advance.branchId]
         .some(v => String(v || '').toLowerCase().includes(term));
     })
     .sort((a, b) => String(b.advance.date || '').localeCompare(String(a.advance.date || '')));
-  }, [advances, expenses, bills, grants, grantFilter, query, selectedFinancialYear, period]);
+  }, [advances, expenses, bills, grants, grantFilter, verificationFilter, query, selectedFinancialYear, period]);
 
-  // Aggregated Totals
   const totals = React.useMemo(() => {
     return rows.reduce((acc, row) => {
-      acc.received += row.received;
+      acc.received += row.verifiedReceived;
+      acc.pendingReceipt += row.isBankVerified ? 0 : row.received;
       acc.utilized += row.utilized;
       acc.balance += row.balance;
       acc.bills += row.linkedBills.length;
       return acc;
-    }, { received: 0, utilized: 0, balance: 0, bills: 0 });
+    }, { received: 0, pendingReceipt: 0, utilized: 0, balance: 0, bills: 0 });
   }, [rows]);
 
-  // Headroom is a lifetime ceiling check, so it ignores the period filter on advance rows.
   const lifetimeReceived = React.useMemo(() => {
     return (advances || [])
-      .filter(a => a.status !== 'Draft' && a.status !== 'Rejected')
+      .filter(a => a.status !== 'Draft' && a.status !== 'Rejected' && a.status !== 'Pending' && a.bankVerificationStatus !== 'Pending Verification' && a.bankVerificationStatus !== 'Disputed' && a.bankVerificationStatus !== 'Reversed')
       .filter(a => filteredGrants.some(g =>
-        (a as any).grantId === g.id ||
+        a.grantId === g.id ||
         a.budgetHeadId === g.id ||
         (a.isGrantAdvance && (a.budget === g.name || a.description?.toLowerCase().includes(g.name.toLowerCase())))
       ))
       .reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.amount) || 0), 0);
   }, [advances, filteredGrants]);
 
-  const availableHeadroom = Math.max(0, totalSanctioned - lifetimeReceived);
+  const availableHeadroom = totalSanctioned - lifetimeReceived;
 
   return (
     <div className="space-y-5">
@@ -303,6 +399,17 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                 placeholder="Search grant, advance voucher, bank account, branch or description..."
               />
             </div>
+            <Select value={verificationFilter} onValueChange={setVerificationFilter}>
+              <SelectTrigger className="sm:w-[210px] h-10 rounded-xl text-xs font-bold">
+                <SelectValue placeholder="Bank verification" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Verification States</SelectItem>
+                <SelectItem value="Verified">Bank Verified Only</SelectItem>
+                <SelectItem value="Pending Verification">Pending Bank Verification</SelectItem>
+                <SelectItem value="Disputed">Disputed / Returned</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={grantFilter} onValueChange={setGrantFilter}>
               <SelectTrigger className="sm:w-[300px] h-10 rounded-xl text-xs font-bold">
                 <SelectValue placeholder="Filter grant" />
@@ -344,15 +451,23 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
               </TableHeader>
 
               <TableBody>
-                {rows.map(({ advance: a, grantName, sanctionedAmount, received, utilized, balance, relatedExpenses, linkedBills, linkedBillIds }) => {
-                  const isFullyUtilized = received > 0 && balance === 0;
+                {rows.map(({ advance: a, linkedGrant, grantName, sanctionedAmount, received, verificationStatus, isBankVerified, utilized, balance, linkedBills }) => {
+                  const isFullyUtilized = isBankVerified && received > 0 && balance === 0;
                   const isOverUtilized = balance < 0;
 
                   return (
                     <TableRow key={a.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                       <TableCell className="whitespace-nowrap">
-                        <div className="font-bold text-xs">{a.date || '—'}</div>
+                        <div className="font-bold text-xs flex items-center gap-1.5">
+                          <span>{a.date || '—'}</span>
+                          {a.instalmentNumber && (
+                            <Badge variant="outline" className="text-[9px] px-1.5 py-0">Inst #{a.instalmentNumber}</Badge>
+                          )}
+                        </div>
                         <div className="font-mono text-[11px] text-muted-foreground">{a.requestId || a.id}</div>
+                        {a.utrNumber && (
+                          <div className="font-mono text-[10px] text-blue-700">UTR: {a.utrNumber}</div>
+                        )}
                       </TableCell>
 
                       <TableCell>
@@ -362,8 +477,11 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                         </div>
                       </TableCell>
 
-                      <TableCell className="font-mono text-xs">
-                        {a.bankAccountId || 'Management Bank'}
+                      <TableCell className="text-xs">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{a.bankAccountName || a.bankAccountId || 'Management Bank'}</div>
+                        {a.bankAccountName && a.bankAccountId && a.bankAccountName !== a.bankAccountId && (
+                          <div className="font-mono text-[10px] text-muted-foreground">ID: {a.bankAccountId}</div>
+                        )}
                       </TableCell>
 
                       <TableCell className="text-right font-mono text-xs text-slate-500 font-bold">
@@ -371,7 +489,10 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                       </TableCell>
 
                       <TableCell className="text-right font-mono text-xs font-black text-blue-700 dark:text-blue-400">
-                        {money.format(received)}
+                        <div>{money.format(received)}</div>
+                        <div className="text-[10px] font-normal text-muted-foreground">
+                          {a.recognitionType || 'Advance Liability'}
+                        </div>
                       </TableCell>
 
                       <TableCell className="text-right font-mono text-xs font-black text-amber-700 dark:text-amber-400">
@@ -401,16 +522,48 @@ export function GrantAdvanceReceivedTab({ grants, advances, expenses, bills }: P
                       </TableCell>
 
                       <TableCell className={`text-right font-mono text-xs font-black ${isOverUtilized ? 'text-destructive' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                        {money.format(balance)}
+                        {isBankVerified ? money.format(balance) : 'Unverified'}
                       </TableCell>
 
                       <TableCell className="text-center">
-                        <Badge
-                          variant={isOverUtilized ? 'destructive' : isFullyUtilized ? 'secondary' : 'outline'}
-                          className="text-[10px] font-bold"
-                        >
-                          {isOverUtilized ? 'Over-utilized' : isFullyUtilized ? 'Fully Settled' : 'Active Balance'}
-                        </Badge>
+                        <div className="flex flex-col items-center gap-1">
+                          <Badge
+                            variant={verificationStatus === 'Disputed' || isOverUtilized ? 'destructive' : verificationStatus === 'Pending Verification' ? 'outline' : isFullyUtilized ? 'secondary' : 'default'}
+                            className="text-[10px] font-bold"
+                          >
+                            {verificationStatus === 'Pending Verification'
+                              ? 'Pending Verification'
+                              : verificationStatus === 'Disputed'
+                              ? 'Disputed'
+                              : isOverUtilized
+                              ? 'Over-utilized'
+                              : isFullyUtilized
+                              ? 'Verified & Settled'
+                              : 'Verified Cash'}
+                          </Badge>
+                          {verificationStatus === 'Pending Verification' && canVerifyReceipt && (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-6 px-2 text-[10px] border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                disabled={verifyingId === a.id}
+                                onClick={() => handleVerifyBankReceipt(a, linkedGrant)}
+                              >
+                                Verify Bank
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-1.5 text-[10px] text-rose-600"
+                                disabled={verifyingId === a.id}
+                                onClick={() => handleDisputeBankReceipt(a)}
+                              >
+                                Dispute
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );

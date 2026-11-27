@@ -46,7 +46,12 @@ import { GrantFinanceLinkageTab } from './grant-finance-linkage-tab';
 import { GrantUtilizationAuditTab } from './grant-utilization-audit-tab';
 import { GrantAdvanceReceivedTab } from './grant-advance-received-tab';
 import { RecordGrantAdvanceDialog } from './record-grant-advance-dialog';
-import { PackageCheck, Landmark, ShieldAlert, BarChart3, CheckCircle2 } from 'lucide-react';
+import { GrantOverviewDashboard } from '@/components/grants/grant-overview-dashboard';
+import { GrantSanctionsPanel } from '@/components/grants/grant-sanctions-panel';
+import { GrantSalaryAssistancePanel } from '@/components/grants/grant-salary-assistance-panel';
+import { GrantUcCentre } from '@/components/grants/grant-uc-centre';
+import { detectGrantDiscrepanciesAndIntelligence } from '@/lib/grant-management-service';
+import { PackageCheck, Landmark, ShieldAlert, BarChart3, CheckCircle2, FileSignature, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -85,6 +90,8 @@ const GrantTable = ({
   purchasePermissions = [],
   purchaseOrders = [],
   expenses = [],
+  advances = [],
+  bills = [],
   dateRange,
   periodLabel,
 }: {
@@ -95,6 +102,8 @@ const GrantTable = ({
   purchasePermissions?: any[];
   purchaseOrders?: any[];
   expenses?: any[];
+  advances?: any[];
+  bills?: any[];
   dateRange?: { from: string; to: string };
   periodLabel?: string;
 }) => {
@@ -115,14 +124,14 @@ const GrantTable = ({
 
     const grantRows = React.useMemo(() => {
       return items.map(g => {
-        const b = calculateExactGrantBalances(g, purchasePermissions, purchaseOrders, expenses, [], [], dateRange);
+        const b = calculateExactGrantBalances(g, purchasePermissions, expenses, purchaseOrders, advances, [], bills, dateRange);
         return {
           party: g,
           fiscalYear: deriveGrantFiscalYear(g),
           ...b,
         };
       });
-    }, [items, purchasePermissions, purchaseOrders, expenses, dateRange]);
+    }, [items, purchasePermissions, purchaseOrders, expenses, advances, bills, dateRange]);
 
     const totals = React.useMemo(() => {
       return grantRows.reduce((acc, row) => {
@@ -273,7 +282,14 @@ export default function GrantManagementPage() {
     const isAdmin = effectiveRole === 'admin';
     const isBranch = effectiveRole === 'branch';
     const canManageGrants = hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
-    const [activeTab, setActiveTab] = React.useState('grants');
+    const [activeTab, setActiveTab] = React.useState('overview');
+    React.useEffect(() => {
+      if (typeof window === 'undefined') return;
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam && ['overview', 'sanctions', 'receipts', 'expenditure', 'verification', 'utilisation', 'audit'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    }, []);
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [pendingGrantAdvance, setPendingGrantAdvance] = React.useState<{ grantId: string; amount: number } | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
@@ -323,29 +339,32 @@ export default function GrantManagementPage() {
         });
     }, [parties, searchQuery, hideInactive, selectedFinancialYear, expenses, purchaseOrders, advances, bills]);
 
-    // Compute dynamic, reconciled 10 indicators from real database records
-    const portfolioSummary = React.useMemo(() => {
+    // Compute authoritative Grant Financial Engine 3.0 portfolio summary (exact argument positions)
+    const { breakdowns: grantBreakdowns, totals: portfolioTotals } = React.useMemo(() => {
       return calculatePortfolioGrantSummary(
         grants,
-        purchasePermissions || [],
-        purchaseOrders || [],
-        expenses || [],
         [],
-        approvalRequests || [],
+        purchasePermissions || [],
+        expenses || [],
+        purchaseOrders || [],
+        advances || [],
+        bills || [],
         periodFilter
       );
-    }, [grants, purchasePermissions, purchaseOrders, expenses, approvalRequests, periodFilter]);
+    }, [grants, purchasePermissions, expenses, purchaseOrders, advances, bills, periodFilter]);
 
-    // Count receipts from bank-backed advance/credit entries, linked to their grant head.
-    const bankReceivedTotal = React.useMemo(() => {
-      const grantIds = new Set(grants.map(grant => grant.id));
-      return (advances || []).reduce((total, advance) => {
-        const grantId = (advance as any).grantId || advance.budgetHeadId || (advance.isGrantAdvance ? advance.partyId : '');
-        const isBankReceipt = Boolean(advance.bankAccountId) || String(advance.paymentMode || '').toLowerCase() === 'bank';
-        if (!grantIds.has(grantId) || !isBankReceipt || ['Draft', 'Rejected'].includes(advance.status)) return total;
-        return total + Number(advance.amount || advance.approvedAmount || 0);
-      }, 0);
-    }, [grants, advances]);
+    const grantIntelligence = React.useMemo(() => {
+      return detectGrantDiscrepanciesAndIntelligence({
+        grants,
+        breakdowns: grantBreakdowns,
+        expenses: expenses || [],
+        advances: advances || [],
+        bills: bills || [],
+      });
+    }, [grants, grantBreakdowns, expenses, advances, bills]);
+
+    // Legacy compatibility adapter for existing GrantTable footer props if referenced below
+    const portfolioSummary = portfolioTotals;
 
     const selectedItem = React.useMemo(() => {
         if (!selectedItemId) return grants.length > 0 ? grants[0] : null;
@@ -360,7 +379,7 @@ export default function GrantManagementPage() {
 
     const handleItemSelect = (itemId: string) => {
         setSelectedItemId(itemId);
-        setActiveTab('register');
+        setActiveTab('expenditure');
     };
 
     return (
@@ -439,59 +458,70 @@ export default function GrantManagementPage() {
               Grants without a recorded financial year appear only when they have transactions in the period.
             </p>
 
-            {/* Top 10 Calculated Indicators */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">1. Total Corpus</div>
+            {/* Executive Grant Management 3.0 KPI Strip (6 Controls) */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                <Card className="rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Total Sanctioned</div>
                     <div className="text-xl font-black text-slate-900 dark:text-slate-100 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalSanctioned)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Sanctioned limits (lifetime)</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">Approved limits</div>
                 </Card>
 
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-blue-600">2. Total Received</div>
-                    <div className="text-xl font-black text-blue-600 mt-1 font-mono">{currencyFormatter.format(bankReceivedTotal)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Received in bank by grant head (lifetime)</div>
+                <Card className="rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-blue-600">Verified Received</div>
+                    <div className="text-xl font-black text-blue-700 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalReceived)}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      {portfolioSummary.totalPendingVerificationReceipts > 0
+                        ? `+${currencyFormatter.format(portfolioSummary.totalPendingVerificationReceipts)} pending bank check`
+                        : 'Bank-verified inflows'}
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-rose-600">5. Actual Spend</div>
-                    <div className="text-xl font-black text-rose-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalPeriodActualExpenditure)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Posted finance expenses in {periodLabel}</div>
+                <Card className="rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Receipt</div>
+                    <div className="text-xl font-black text-amber-700 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalPendingReceipt)}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">Receivable from SGPC</div>
                 </Card>
 
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-slate-600">6. Unverified Bills</div>
-                    <div className="text-xl font-black text-slate-800 dark:text-slate-200 mt-1 font-mono">{portfolioSummary.totalBillsAwaitingVerification}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Awaiting store/bill audit</div>
+                <Card className="rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-rose-600">Actual Expenditure</div>
+                    <div className="text-xl font-black text-rose-700 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalActualExpenditure)}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      Period ({periodLabel}): {currencyFormatter.format(portfolioSummary.totalPeriodActualExpenditure)}
+                    </div>
                 </Card>
 
-                <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900 p-4">
-                    <div className="text-[9px] font-black uppercase tracking-wider text-emerald-600">8. Unspent Cash</div>
-                    <div className="text-xl font-black text-emerald-600 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalUnspentCash)}</div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">Received minus paid</div>
+                <Card className="rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600">Open Commitments</div>
+                    <div className="text-xl font-black text-indigo-700 mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalCommitted)}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">Approved permissions &amp; POs</div>
                 </Card>
 
                 <Card className={cn(
-                    "rounded-2xl border-none shadow-md p-4",
-                    portfolioSummary.totalAvailableUncommitted >= 0 ? "bg-emerald-600 text-white" : "bg-destructive text-white"
+                    "rounded-2xl border p-4 shadow-sm",
+                    portfolioSummary.totalAvailable >= 0 ? "bg-emerald-600 text-white border-emerald-700" : "bg-destructive text-white border-destructive"
                 )}>
-                    <div className="text-[9px] font-black uppercase tracking-wider opacity-80">10. Available Net</div>
-                    <div className="text-xl font-black mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalAvailableUncommitted)}</div>
-                    <div className="text-[9px] opacity-80 mt-0.5">Safe uncommitted surplus (lifetime)</div>
+                    <div className="text-[10px] font-black uppercase tracking-wider opacity-85">Available Funds</div>
+                    <div className="text-xl font-black mt-1 font-mono">{currencyFormatter.format(portfolioSummary.totalAvailable)}</div>
+                    <div className="text-[10px] opacity-85 mt-0.5">
+                      {portfolioSummary.negativeBalanceCount > 0
+                        ? `${portfolioSummary.negativeBalanceCount} grant(s) overdrawn`
+                        : 'Uncommitted cash balance'}
+                    </div>
                 </Card>
             </div>
 
-            {/* Main Tabs Navigation */}
+            {/* Consolidated 7-Tab Grant Management 3.0 Workspace */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar py-1">
-                    <TabsList className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl h-auto flex gap-1.5 min-w-[900px]">
+                    <TabsList className="bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl h-auto flex gap-1 min-w-[960px]">
                         {[
-                            { value: 'grants', label: 'Grant Portfolio', icon: Award },
-                            { value: 'register', label: 'Detailed Register', icon: FileText },
-                            { value: 'material-verification', label: 'Material & Bills Verification', icon: PackageCheck },
-                            { value: 'finance-linkage', label: 'Finance Linkage & Vouchers', icon: Landmark },
-                            { value: 'advance-received', label: 'Advance Received', icon: HandCoins },
-                            { value: 'utilization-reports', label: 'Utilization & UC Reports', icon: BarChart3 },
+                            { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+                            { value: 'sanctions', label: 'Sanctions', icon: FileSignature },
+                            { value: 'receipts', label: 'Receipts', icon: HandCoins },
+                            { value: 'expenditure', label: 'Expenditure', icon: FileText },
+                            { value: 'verification', label: 'Verification', icon: PackageCheck },
+                            { value: 'utilisation', label: 'Utilisation & UC', icon: Award },
+                            { value: 'audit', label: 'Audit & Linkage', icon: Landmark },
                         ].map(tab => (
                             <TabsTrigger 
                                 key={tab.value} value={tab.value}
@@ -505,8 +535,15 @@ export default function GrantManagementPage() {
                 </div>
 
                 <div className="pt-2">
-                    {/* Tab 1: Grant Portfolio */}
-                    <TabsContent value="grants" className="m-0 focus-visible:ring-0">
+                    {/* Tab 1: Overview */}
+                    <TabsContent value="overview" className="m-0 space-y-6 focus-visible:ring-0">
+                        <GrantOverviewDashboard
+                          grants={grants}
+                          breakdowns={grantBreakdowns}
+                          intelligence={grantIntelligence}
+                          periodLabel={periodLabel}
+                          onJumpToTab={setActiveTab}
+                        />
                         <GrantTable
                           items={grants}
                           onItemSelect={handleItemSelect}
@@ -515,26 +552,44 @@ export default function GrantManagementPage() {
                           purchasePermissions={purchasePermissions || []}
                           purchaseOrders={purchaseOrders || []}
                           expenses={expenses || []}
+                          advances={advances || []}
+                          bills={bills || []}
                           dateRange={periodFilter}
                           periodLabel={periodLabel}
                         />
                     </TabsContent>
 
-                    {/* Tab 2: Detailed Register */}
-                    <TabsContent value="register" className="m-0 focus-visible:ring-0">
-                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md">
-                            <CardHeader className="bg-muted/20 border-b py-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    {/* Tab 2: Sanctions & Allocations */}
+                    <TabsContent value="sanctions" className="m-0 focus-visible:ring-0">
+                        <GrantSanctionsPanel grants={grants} breakdowns={grantBreakdowns} />
+                    </TabsContent>
+
+                    {/* Tab 3: Grants & Advances Received */}
+                    <TabsContent value="receipts" className="m-0 focus-visible:ring-0">
+                        <GrantAdvanceReceivedTab
+                          grants={grants}
+                          advances={advances || []}
+                          expenses={expenses || []}
+                          bills={bills || []}
+                        />
+                    </TabsContent>
+
+                    {/* Tab 4: Expenditure, Commitments & Salary Assistance */}
+                    <TabsContent value="expenditure" className="m-0 space-y-6 focus-visible:ring-0">
+                        <GrantSalaryAssistancePanel grants={grants} />
+                        <Card className="rounded-[2.5rem] border shadow-sm overflow-hidden bg-white dark:bg-slate-900">
+                            <CardHeader className="bg-muted/20 border-b py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                                 <div>
-                                    <CardTitle className="text-xl font-black text-slate-900 dark:text-slate-100">Institutional Grant Register</CardTitle>
-                                    <CardDescription className="text-sm font-medium">Detailed expense transactions and audit trail for the selected portfolio item.</CardDescription>
+                                    <CardTitle className="text-lg font-black text-slate-900 dark:text-slate-100">Grant Expenditure &amp; Commitments Register</CardTitle>
+                                    <CardDescription className="text-xs font-medium">Bills, purchase commitments, and expenditure against approved heads for the selected grant.</CardDescription>
                                 </div>
                                 <div className="grid gap-1.5 w-64">
-                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Selection</Label>
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Selected Grant</Label>
                                     <Select value={selectedItemId || ''} onValueChange={(value) => setSelectedItemId(value)}>
-                                        <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-slate-800 shadow-inner font-bold border-none">
+                                        <SelectTrigger className="h-9 rounded-xl bg-white dark:bg-slate-800 font-bold border">
                                             <SelectValue placeholder="Select Grant" />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-2xl shadow-2xl border-primary/10">
+                                        <SelectContent className="rounded-2xl shadow-2xl">
                                             {parties.filter(p => p.type === 'Grant').map(g => (
                                                 <SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>
                                             ))}
@@ -546,39 +601,29 @@ export default function GrantManagementPage() {
                                 {selectedItem ? (
                                     <GrantExpenseRegister grant={selectedItem} dateRange={dateRange} />
                                 ) : (
-                                    <div className="text-center p-20 text-muted-foreground italic bg-muted/10 border-2 border-dashed rounded-3xl">
-                                        <Award className="h-12 w-12 mx-auto opacity-10 mb-4" />
-                                        <p className="text-xl font-black tracking-tight">Portfolio Selection Required</p>
-                                        <p className="text-sm">Please select a grant from the registry to view its historical movements.</p>
+                                    <div className="text-center p-16 text-muted-foreground italic bg-muted/10 border-2 border-dashed rounded-3xl">
+                                        <Award className="h-10 w-10 mx-auto opacity-15 mb-3" />
+                                        <p className="text-base font-bold">Select a Grant</p>
+                                        <p className="text-xs">Choose a sanctioned grant above to inspect or record expenditure.</p>
                                     </div>
                                 )}
                             </CardContent>
                         </Card>
                     </TabsContent>
 
-
-                    {/* Tab 4: Material & Bills Verification */}
-                    <TabsContent value="material-verification" className="m-0 focus-visible:ring-0">
+                    {/* Tab 5: Material & Bills Verification */}
+                    <TabsContent value="verification" className="m-0 focus-visible:ring-0">
                         <GrantMaterialVerificationTab />
                     </TabsContent>
 
-                    {/* Tab 5: Grant Transactions & Finance Linkage */}
-                    <TabsContent value="finance-linkage" className="m-0 focus-visible:ring-0">
-                        <GrantFinanceLinkageTab grants={grants} dateRange={validDateRange ? dateRange : undefined} />
-                    </TabsContent>
-
-                    {/* Advance received and utilization reconciliation */}
-                    <TabsContent value="advance-received" className="m-0 focus-visible:ring-0">
-                        <GrantAdvanceReceivedTab
+                    {/* Tab 6: Utilisation & UC Reports */}
+                    <TabsContent value="utilisation" className="m-0 space-y-6 focus-visible:ring-0">
+                        <GrantUcCentre
                           grants={grants}
-                          advances={advances || []}
+                          breakdowns={grantBreakdowns}
                           expenses={expenses || []}
-                          bills={bills || []}
+                          purchaseOrders={purchaseOrders || []}
                         />
-                    </TabsContent>
-
-                    {/* Tab 8: Utilization and Audit Reports */}
-                    <TabsContent value="utilization-reports" className="m-0 focus-visible:ring-0">
                         <GrantUtilizationAuditTab
                           grants={grants}
                           purchasePermissions={purchasePermissions || []}
@@ -586,6 +631,11 @@ export default function GrantManagementPage() {
                           expenses={expenses || []}
                           approvalRequests={approvalRequests || []}
                         />
+                    </TabsContent>
+
+                    {/* Tab 7: Audit & Financial Linkage */}
+                    <TabsContent value="audit" className="m-0 focus-visible:ring-0">
+                        <GrantFinanceLinkageTab grants={grants} dateRange={validDateRange ? dateRange : undefined} />
                     </TabsContent>
                 </div>
             </Tabs>

@@ -74,6 +74,13 @@ export function BudgetWorkflowStepper({
     };
   }, [budget]);
 
+  // Enforce SGPC hierarchical authority boundaries (Developer / non-delegated roles blocked)
+  const normRole = String(currentUserRole || '').toLowerCase().trim();
+  const isDeveloperRole = normRole.includes('developer');
+  const canEndorseRole = !isDeveloperRole && ['principal', 'admin', 'superadmin', 'executive', 'secretary_education'].includes(normRole);
+  const canAuditRole = !isDeveloperRole && ['auditor', 'admin', 'superadmin', 'executive', 'secretary_education'].includes(normRole);
+  const canSanctionRole = !isDeveloperRole && !normRole.includes('assistant_director') && ['admin', 'superadmin', 'executive', 'secretary_education', 'director'].includes(normRole);
+
   const steps = [
     {
       num: '1',
@@ -194,18 +201,20 @@ export function BudgetWorkflowStepper({
               </Button>
             )}
 
-            {/* Step 5: Multi-tier Approval Chain actions */}
-            {isSubmitted && (
+            {/* Step 5: Multi-tier Approval Chain actions (Role-enforced) */}
+            {(isSubmitted || isUnderReview) && (
               <>
-                <Button
-                  size="sm"
-                  onClick={onPrincipalEndorse}
-                  className="h-8 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Principal Endorsement</span>
-                </Button>
-                {onAuditorVerify && (
+                {isSubmitted && canEndorseRole && (
+                  <Button
+                    size="sm"
+                    onClick={onPrincipalEndorse}
+                    className="h-8 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Principal Endorsement</span>
+                  </Button>
+                )}
+                {onAuditorVerify && canAuditRole && (
                   <Button
                     size="sm"
                     onClick={onAuditorVerify}
@@ -215,7 +224,7 @@ export function BudgetWorkflowStepper({
                     <span>Auditor Verification</span>
                   </Button>
                 )}
-                {onSecretarySanction && (
+                {onSecretarySanction && canSanctionRole && (
                   <Button
                     size="sm"
                     onClick={onSecretarySanction}
@@ -225,30 +234,10 @@ export function BudgetWorkflowStepper({
                     <span>Secretary Sanction &amp; Register</span>
                   </Button>
                 )}
-              </>
-            )}
-
-            {isUnderReview && (
-              <>
-                {onAuditorVerify && (
-                  <Button
-                    size="sm"
-                    onClick={onAuditorVerify}
-                    className="h-8 text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white gap-1.5 shadow-sm"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Auditor Verification</span>
-                  </Button>
-                )}
-                {onSecretarySanction && (
-                  <Button
-                    size="sm"
-                    onClick={onSecretarySanction}
-                    className="h-8 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-sm"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Secretary Sanction &amp; Register</span>
-                  </Button>
+                {isDeveloperRole && (
+                  <Badge variant="outline" className="text-[10px] font-bold text-rose-700 border-rose-200 bg-rose-50">
+                    Developer: Operational Financial Sanction Blocked
+                  </Badge>
                 )}
               </>
             )}

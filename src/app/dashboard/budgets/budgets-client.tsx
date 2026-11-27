@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { firestore } from '@/firebase/firebase';
 import { collection, doc, setDoc, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
@@ -90,6 +91,17 @@ import { FinanceDataIntegrationBanner } from '@/components/budgets/finance-data-
 import { OfficialBudgetProformaPreparation } from '@/components/budgets/official-budget-proforma-preparation';
 import { ApprovedBudgetRegisterView } from '@/components/budgets/approved-budget-register-view';
 import { BudgetWorkflowStepper } from '@/components/budgets/budget-workflow-stepper';
+import { BudgetOverviewDashboard } from '@/components/budgets/budget-overview-dashboard';
+import { BudgetUtilisationDrawer } from '@/components/budgets/budget-utilisation-drawer';
+import { BudgetRevisionsPanel } from '@/components/budgets/budget-revisions-panel';
+import {
+  computeBudgetControlSummary,
+  getBudgetRevisionRequests,
+  saveBudgetRevisionRequest,
+  approveOrRejectRevisionRequest,
+  applyApprovedRevisionToBudget,
+  canRoleSanctionBudgetRevision,
+} from '@/lib/budget-analytics';
 import { fetchFinanceDataSnapshot, applyFinanceActualsToBudget, type FinanceDataSnapshot } from '@/lib/budget-finance-integration';
 import {
   SgpcBudgetHeadTemplate,
@@ -133,9 +145,18 @@ export function BudgetsClient() {
   const { toast } = useToast();
   const tallyErpMappings = useTallyErpMappings();
 
-  // Navigation
-  const [activeTab, setActiveTab] = React.useState<string>('06_approved_register');
+  const searchParams = useSearchParams();
+  // Consolidated 7-Tab Navigation (defaulting to Overview, supporting URL deep links)
+  const [activeTab, setActiveTab] = React.useState<string>('overview');
+  const [prepSubTab, setPrepSubTab] = React.useState<string>('builder');
   const [twoFactorPassedForBudget, setTwoFactorPassedForBudget] = React.useState(false);
+
+  React.useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
 
   React.useEffect(() => {
@@ -283,6 +304,59 @@ export function BudgetsClient() {
   const activeBudget = React.useMemo(() => {
     return calculateBudgetActualsFromLedger(activeBudgetRaw, budgetUtilizationTransactions || allTransactions || []);
   }, [activeBudgetRaw, budgetUtilizationTransactions, allTransactions]);
+
+  const budgetSummary = React.useMemo(() => {
+    return computeBudgetControlSummary({
+      budget: activeBudget,
+      transactions: budgetUtilizationTransactions || allTransactions || [],
+      bills: bills || [],
+      purchaseOrders: purchaseOrders || [],
+      advances: advances || [],
+    });
+  }, [activeBudget, budgetUtilizationTransactions, allTransactions, bills, purchaseOrders, advances]);
+
+  const [revisionRequests, setRevisionRequests] = React.useState(() => getBudgetRevisionRequests(selectedBudgetId));
+  React.useEffect(() => {
+    setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
+  }, [activeBudget.budgetId]);
+
+  const isCentralRole = ['admin', 'auditor', 'superadmin', 'executive', 'secretary_education'].includes(
+    String(currentUserRole || '').toLowerCase()
+  );
+  const canSanctionBudget = canRoleSanctionBudgetRevision(currentUserRole);
+
+  const handleCreateRevisionRequest = (req: import('@/types/budget-builder').BudgetRevisionRequest) => {
+    saveBudgetRevisionRequest(req);
+    setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
+  };
+
+  const handleReviewRevisionRequest = async (requestId: string, decision: 'APPROVED' | 'REJECTED', remarks: string) => {
+    try {
+      const reviewerName = currentUserProfile?.name || currentUser?.displayName || 'Sanctioning Authority';
+      const { approvedRequest } = approveOrRejectRevisionRequest({
+        requestId,
+        decision,
+        reviewerName,
+        reviewerRole: currentUserRole,
+        remarks,
+      });
+      setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
+      if (approvedRequest) {
+        const nextBudget = applyApprovedRevisionToBudget(activeBudget, approvedRequest);
+        await saveBudgetDocument(nextBudget);
+        handleUpdateActiveBudget(nextBudget);
+        toast({
+          title: 'Revision Sanctioned & Applied',
+          description: `${approvedRequest.requestType} updated allocation for ${approvedRequest.targetHeadCode}.`,
+        });
+      } else {
+        toast({ title: 'Revision Request Rejected', description: 'The original sanctioned ceiling remains unchanged.' });
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Sanction Error', description: e.message || 'Action blocked.' });
+    }
+  };
+
   const canManageBudgetLocks = currentUserRole === 'admin' &&
     currentUserProfile?.twoFactorEnabled === true &&
     twoFactorPassedForBudget &&
@@ -587,8 +661,16 @@ export function BudgetsClient() {
     }
   };
 
-  // Workflow: Execute Approval & Registration
+  // Workflow: Execute Approval & Registration (Enforces SGPC financial authority boundary)
   const handleExecuteApproval = async () => {
+    if (!canSanctionBudget) {
+      toast({
+        variant: 'destructive',
+        title: 'Sanction Authority Blocked',
+        description: `Role "${currentUserRole || 'unknown'}" cannot exercise operational financial sanction. Developer/Branch roles must escalate to Secretary Education / Admin.`,
+      });
+      return;
+    }
     try {
       setIsApproving(true);
       const approverName = currentUserProfile?.name || currentUser?.displayName || 'Secretary, Directorate of Education, SGPC';
@@ -628,7 +710,8 @@ export function BudgetsClient() {
     if (revised) {
       setBudgets(prev => [revised, ...prev]);
       setSelectedBudgetId(revised.budgetId);
-      setActiveTab('04_budget_builder');
+      setActiveTab('preparation');
+      setPrepSubTab('builder');
       setRegistryEntries(getLocalRegistry());
     }
   };
@@ -777,27 +860,46 @@ export function BudgetsClient() {
     }
   };
 
+  const normalizedActiveTab = (() => {
+    if (activeTab === 'overview' || activeTab === 'dashboard') return 'overview';
+    if (['preparation', 'builder', '04_budget_builder', 'master_heads', '03_budget_customisation', 'official_2026', '05_official_proforma'].includes(activeTab)) return 'preparation';
+    if (['preview', 'report', '01_report_export'].includes(activeTab)) return 'preview';
+    if (['approved', 'approved_budget', '01_approved_budget', '06_approved_register'].includes(activeTab)) return 'approved';
+    if (['utilisation', 'utilization', 'actuals', '02_budget_vs_actual'].includes(activeTab)) return 'utilisation';
+    if (['revisions', 'supplementary'].includes(activeTab)) return 'revisions';
+    if (['audit', 'tally_control', '07_tally_control'].includes(activeTab)) return 'audit';
+    return 'overview';
+  })();
+
   return (
-    <div className="w-full space-y-4">
-      {/* Top Main Navigation Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-brand-900 via-brand-800 to-slate-900 text-white p-6 rounded-2xl shadow-lg border border-brand-700/50">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
+    <div className="w-full space-y-5">
+      {/* Budget Management 3.0 Executive Header */}
+      <div className="relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-gradient-to-br from-slate-950 via-brand-900 to-indigo-950 text-white p-6 rounded-3xl shadow-xl border border-indigo-500/25">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-56 w-56 rounded-full bg-emerald-500/15 blur-3xl" />
+        <div className="relative z-10 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-serif font-bold text-amber-300">ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥</span>
-            <span className="text-xs text-brand-300">•</span>
-            <span className="text-xs uppercase tracking-wider text-brand-200">Directorate of Education SGPC</span>
+            <span className="text-xs text-slate-400">•</span>
+            <span className="text-xs uppercase tracking-wider text-indigo-200 font-bold">Institutional Financial Control Centre</span>
+            <Badge className="bg-amber-500/20 text-amber-200 border-amber-400/30 text-[10px] font-black font-mono">
+              FY {activeBudget.financialYear}
+            </Badge>
+            <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-400/30 text-[10px] font-black">
+              {activeBudget.status} · v{activeBudget.version}
+            </Badge>
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-3">
-            {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਅਤੇ ਰਜਿਸਟਰ' : 'Budget Allocation & Registry'}
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">
+            {isPunjabi ? 'ਬਜਟ ਪ੍ਰਬੰਧਨ ੩.੦ — ਵਿੱਤੀ ਨਿਯੰਤਰਣ ਕੇਂਦਰ' : 'Budget Management'}
           </h1>
-          <p className="text-xs text-brand-200 mt-1 max-w-2xl">
+          <p className="text-xs text-slate-300 max-w-2xl">
             {isPunjabi
-              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਦੀਆਂ ੭੭ ਮੱਦਾਂ ਅਨੁਸਾਰ ਬਜਟ ਤਿਆਰੀ, ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਸਿਸਟਮ।'
-              : 'Prepare, approve, register, and monitor institutional budgets using the official 77 SGPC heads. Dynamically updates quarterly actuals from accounting vouchers.'}
+              ? 'ਤਿਆਰੀ, ਇਤਿਹਾਸਕ ਟੈਲੀ ਮਿਲਾਨ, ਅਧਿਕਾਰਤ ਪੀ.ਡੀ.ਐਫ਼ ਪ੍ਰੀਵਿਊ, ਪ੍ਰਵਾਨਗੀ ਰਜਿਸਟਰ, ਅਸਲ ਵਰਤੋਂ, ਅਤੇ ਪੂਰਕ ਬਜਟ ਨਿਯੰਤਰਣ।'
+              : 'Complete institutional budget lifecycle: preparation, authoritative PDF preview, immutable sanction register, commitment control, supplementary revisions, and audit oversight.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative z-10 flex items-center gap-2 flex-wrap">
           <RaiseAuditObjectionButton
             preset={{
               module: 'Budget & Grants',
@@ -814,7 +916,7 @@ export function BudgetsClient() {
             className="text-xs h-9 bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-bold gap-1.5 shadow-sm"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            {isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅੱਪਲੋਡ ਕਰੋ (FY)' : 'Upload Approved Budget'}
+            {isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅੱਪਲੋਡ ਕਰੋ' : 'Upload Approved'}
           </Button>
 
           <Button
@@ -827,133 +929,68 @@ export function BudgetsClient() {
             className="text-xs h-9 bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1.5"
           >
             <Upload className="w-3.5 h-3.5" />
-            {isPunjabi ? 'ਐਕਸਲ ਇੰਪੋਰਟ (ਡਰਾਫਟ)' : 'Import Excel Draft'}
+            {isPunjabi ? 'ਐਕਸਲ ਇੰਪੋਰਟ' : 'Import Excel'}
           </Button>
 
           <Button
             size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="text-xs h-9 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold gap-1.5 shadow-md"
+            className="text-xs h-9 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black gap-1.5 shadow-md"
           >
             <Plus className="w-4 h-4" />
-            {isPunjabi ? 'ਨਵਾਂ ਬਜਟ ਬਣਾਓ' : 'Create New Budget'}
+            {isPunjabi ? 'ਨਵਾਂ ਬਜਟ' : 'New Budget'}
           </Button>
         </div>
       </div>
 
-      {/* Active Budget Selector & Workflow Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      {/* Active Working Budget Selector & Quick Lifecycle Actions */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="space-y-1">
-            <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-              {isPunjabi ? 'ਚਾਲੂ ਵਰਕਿੰਗ ਬਜਟ' : 'Active Working Budget'}
-            </div>
-            <Select value={selectedBudgetId} onValueChange={setSelectedBudgetId}>
-              <SelectTrigger className="w-[320px] sm:w-[380px] h-9 text-xs font-semibold">
-                <SelectValue placeholder={isPunjabi ? 'ਬਜਟ ਚੁਣੋ...' : 'Select working budget...'} />
-              </SelectTrigger>
-              <SelectContent>
-                {budgets.map(b => (
-                  <SelectItem key={b.budgetId} value={b.budgetId} className="text-xs">
-                    <div className="flex items-center justify-between gap-3 w-full">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {b.budgetName} ({b.financialYear})
-                      </span>
-                      <Badge variant="outline" className="font-mono text-[9px]">
-                        {b.status} • v{b.version}
-                      </Badge>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col justify-end pt-5">
-            <div className="flex items-center gap-2">
-              <Badge
-                className={`text-xs px-2.5 py-0.5 ${
-                  activeBudget.status === 'APPROVED' || activeBudget.status === 'ACTIVE'
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                    : activeBudget.status === 'SUBMITTED' || activeBudget.status === 'UNDER REVIEW'
-                    ? 'bg-amber-100 text-amber-800 border-amber-300'
-                    : activeBudget.status === 'SUPERSEDED'
-                    ? 'bg-slate-100 text-slate-700 border-slate-300'
-                    : 'bg-blue-100 text-blue-800 border-blue-300'
-                }`}
-              >
-                {activeBudget.status} (v{activeBudget.version})
-              </Badge>
-              <span className="text-xs font-mono text-muted-foreground">ID: {activeBudget.budgetId}</span>
-            </div>
-          </div>
+          <Select value={selectedBudgetId} onValueChange={setSelectedBudgetId}>
+            <SelectTrigger className="w-[300px] sm:w-[360px] h-9 text-xs font-bold rounded-xl">
+              <SelectValue placeholder={isPunjabi ? 'ਬਜਟ ਚੁਣੋ...' : 'Select working budget...'} />
+            </SelectTrigger>
+            <SelectContent>
+              {budgets.map(b => (
+                <SelectItem key={b.budgetId} value={b.budgetId} className="text-xs">
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {b.budgetName} ({b.financialYear})
+                    </span>
+                    <Badge variant="outline" className="font-mono text-[9px]">
+                      {b.status} • v{b.version}
+                    </Badge>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-xs font-mono text-muted-foreground">ID: {activeBudget.budgetId}</span>
         </div>
 
-        {/* Workflow Actions */}
-        <div className="flex items-center gap-2 flex-wrap pt-2 lg:pt-0">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleOpenEditDetails}
-            className="text-xs h-8 border-slate-300 hover:bg-slate-100 text-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800 gap-1.5 font-bold shadow-sm"
-          >
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button size="sm" variant="outline" onClick={handleOpenEditDetails} className="text-xs h-8 gap-1.5 font-bold rounded-xl">
             <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-            {isPunjabi ? 'ਵੇਰਵੇ ਸੋਧੋ' : 'Edit Proforma Details'}
+            {isPunjabi ? 'ਵੇਰਵੇ ਸੋਧੋ' : 'Proforma Details'}
           </Button>
 
           {activeBudget.status === 'DRAFT' && (
             <>
-              <Button
-                size="sm"
-                onClick={handleSaveBudget}
-                disabled={isSaving}
-                className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white font-bold gap-1 shadow-sm"
-              >
+              <Button size="sm" onClick={handleSaveBudget} disabled={isSaving} className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white font-bold gap-1 rounded-xl">
                 <Save className="w-3.5 h-3.5" />
-                {isSaving ? (isPunjabi ? 'ਸੁਰੱਖਿਅਤ ਹੋ ਰਿਹਾ ਹੈ...' : 'Saving...') : (isPunjabi ? 'ਡਰਾਫਟ ਸੇਵ ਕਰੋ' : 'Save Draft')}
+                {isSaving ? 'Saving...' : 'Save Draft'}
               </Button>
-              <Button
-                size="sm"
-                onClick={handleSaveAndSubmitToAdmin}
-                disabled={isSaving}
-                className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold shadow-sm"
-              >
+              <Button size="sm" onClick={handleSaveAndSubmitToAdmin} disabled={isSaving} className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-bold rounded-xl">
                 <Send className="w-3.5 h-3.5" />
-                {isPunjabi ? 'ਐਡਮਿਨ ਨੂੰ ਜਮ੍ਹਾ ਕਰੋ' : 'Save & Submit to Admin'}
+                Submit
               </Button>
             </>
           )}
 
-          {activeBudget.status === 'SUBMITTED' && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handlePutUnderReview}
-                className="text-xs h-8 text-amber-700 border-amber-300"
-              >
-                {isPunjabi ? 'ਜਾਂਚ ਅਧੀਨ ਰੱਖੋ' : 'Put Under Review'}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setIsApproveOpen(true)}
-                className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                {isPunjabi ? 'ਪ੍ਰਵਾਨ ਕਰੋ ਤੇ ਰਜਿਸਟਰ ਕਰੋ' : 'Approve & Register'}
-              </Button>
-            </>
-          )}
-
-          {/* Direct Approval Action for Admin, Super Admin, Executive or Oversight */}
-          {(currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'executive' || (currentUserProfile as any)?.role === 'admin') && activeBudget.status !== 'APPROVED' && activeBudget.status !== 'ACTIVE' && (
-            <Button
-              size="sm"
-              onClick={() => setIsApproveOpen(true)}
-              className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold shadow-sm"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              {isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨ ਕਰੋ (ਐਡਮਿਨ)' : 'Approve Budget'}
+          {canSanctionBudget && activeBudget.status !== 'APPROVED' && activeBudget.status !== 'ACTIVE' && activeBudget.status !== 'CLOSED' && (
+            <Button size="sm" onClick={() => setIsApproveOpen(true)} className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-bold rounded-xl">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Sanction Budget
             </Button>
           )}
 
@@ -962,379 +999,222 @@ export function BudgetsClient() {
               size="sm"
               variant="outline"
               onClick={() => handleCreateRevision(activeBudget.budgetId, 'Annual operational review & mid-term re-allocation.')}
-              className="text-xs h-8 text-purple-700 border-purple-300 hover:bg-purple-50 gap-1.5"
+              className="text-xs h-8 text-purple-700 border-purple-300 hover:bg-purple-50 gap-1.5 rounded-xl font-bold"
             >
               <GitBranch className="w-3.5 h-3.5" />
-              {isPunjabi ? `ਸੋਧ ਤਿਆਰ ਕਰੋ (v${activeBudget.version + 1})` : `Create Revision (v${activeBudget.version + 1})`}
+              New Revision (v{activeBudget.version + 1})
             </Button>
           )}
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-xs h-8 gap-1"
-            onClick={() => setActiveTab('report')}
-          >
-            <Printer className="w-3.5 h-3.5" />
-            {isPunjabi ? 'ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ' : 'Official Report'}
+          <Button size="sm" variant="outline" className="text-xs h-8 gap-1 rounded-xl font-bold" onClick={() => setActiveTab('preview')}>
+            <Printer className="w-3.5 h-3.5 text-amber-600" />
+            PDF Preview
           </Button>
         </div>
       </div>
 
-      {/* 1. INTERACTIVE 6-STAGE BUDGET WORKFLOW STEPPER */}
-      <BudgetWorkflowStepper
-        budget={activeBudget}
-        currentUserRole={currentUserRole}
-        onRefreshFinanceData={handleRefreshFinanceSnapshot}
-        onSubmitForApproval={handleSubmitForApproval}
-        onPrincipalEndorse={handlePrincipalEndorse}
-        onAuditorVerify={handleAuditorVerify}
-        onSecretarySanction={handleSecretarySanction}
-        onCreateRevision={() => handleCreateRevision(activeBudget.budgetId, 'Annual operational review & mid-term re-allocation.')}
-        isSubmitting={isSaving}
-      />
+      {/* 7 CONSOLIDATED BUDGET MANAGEMENT 3.0 TABS */}
+      <Tabs value={normalizedActiveTab} onValueChange={setActiveTab} className="w-full space-y-5">
+        <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 shadow-sm">
+          <TabsTrigger value="overview" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਮੁੱਖ ਝਲਕ' : 'Overview'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="preparation" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਬਜਟ ਤਿਆਰੀ' : 'Preparation'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="preview" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਅਧਿਕਾਰਤ ਪ੍ਰੀਵਿਊ' : 'Preview'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="approved" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : 'Approved'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="utilisation" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-cyan-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਬਜਟ ਵਰਤੋਂ' : 'Utilisation'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="revisions" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-purple-600 data-[state=active]:to-fuchsia-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <GitBranch className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਸੋਧਾਂ / ਪੂਰਕ' : 'Revisions'}</span>
+          </TabsTrigger>
+          <TabsTrigger value="audit" className="h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-slate-800 data-[state=active]:to-slate-950 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5">
+            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isPunjabi ? 'ਆਡਿਟ ਤੇ ਕੰਟਰੋਲ' : 'Audit & Controls'}</span>
+          </TabsTrigger>
+        </TabsList>
 
-      {/* 2. REORGANIZED MAIN TABS NAVIGATION */}
-      <Tabs value={activeTab === 'builder' ? '04_budget_builder' : activeTab === 'report' || activeTab === 'approved_budget' || activeTab === '06_approved_register' || activeTab === '01_report_export' ? '01_approved_budget' : activeTab === 'actuals' ? '02_budget_vs_actual' : activeTab === 'tally_control' ? '07_tally_control' : activeTab === 'official_2026' ? '05_official_proforma' : activeTab === 'master_heads' ? '03_budget_customisation' : activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
-        <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm min-w-max">
-            {/* Slide 01: Approved Budget (Renamed & Consolidated with Report & Export) */}
-            <TabsTrigger value="01_approved_budget" className="flex-1 min-w-[185px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>{isPunjabi ? '੦੧. ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : '01. Approved Budget'}</span>
-            </TabsTrigger>
-
-            {/* Slide 02: Budget vs Actual and Tally ledger overview */}
-            <TabsTrigger value="02_budget_vs_actual" className="flex-1 min-w-[160px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
-              <span>{isPunjabi ? '੦੨. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '02. Budget vs Actual'}</span>
-            </TabsTrigger>
-
-            {/* Slide 03: Budget Customisation */}
-            <TabsTrigger value="03_budget_customisation" className="flex-1 min-w-[175px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <Sliders className="w-4 h-4 text-amber-600" />
-              <span>{isPunjabi ? '੦੩. ਬਜਟ ਕਸਟਮਾਈਜ਼ੇਸ਼ਨ' : '03. Budget Customisation'}</span>
-            </TabsTrigger>
-
-            {/* Slide 04: Budget Builder */}
-            <TabsTrigger value="04_budget_builder" className="flex-1 min-w-[155px] h-10 md:h-11 px-3 rounded-xl text-xs font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0">
-              <Layers className="w-4 h-4 text-brand-600" />
-              <span>{isPunjabi ? '੦੪. ਬਜਟ ਬਿਲਡਰ' : '04. Budget Builder'}</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* SLIDE 01: APPROVED BUDGET (CONSOLIDATING REGISTER, SANCTIONS & REPORT/EXPORT) */}
-        <TabsContent value="01_approved_budget" className="space-y-4">
-          <Tabs defaultValue="report" className="w-full space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-              <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                  {isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਅਤੇ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਾਂ' : 'Approved Budget & Sanctioned Reports'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isPunjabi
-                    ? 'ਅਧਿਕਾਰਤ ਤੌਰ ਤੇ ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਮੱਦਾਂ, ਪ੍ਰਵਾਨਗੀ ਰਜਿਸਟਰ, ਅਤੇ ਨਿਰਯਾਤ ਰਿਪੋਰਟਾਂ'
-                    : 'Official sanctioned institutional budget allocations, approval register, and printable PDF/Excel reports.'}
-                </p>
-              </div>
-
-              <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto">
-                <TabsTrigger value="report" className="text-xs font-black px-3.5 py-1.5 gap-2">
-                  <Printer className="w-3.5 h-3.5 text-purple-600" />
-                  <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਰਿਪੋਰਟ' : 'Approved Statement & Export'}</span>
-                </TabsTrigger>
-                <TabsTrigger value="register" className="text-xs font-black px-3.5 py-1.5 gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਰਜਿਸਟਰ' : 'Sanction Register'}</span>
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
-            <TabsContent value="report" className="space-y-4 mt-0">
-              <BudgetReportView budget={activeBudget} />
-            </TabsContent>
-
-            <TabsContent value="register" className="space-y-4 mt-0">
-              {['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
-                  <p className="text-sm font-bold text-amber-950">Administrator: Review approved budget replacement</p>
-                  <p className="text-xs text-amber-900">Enter the budget document ID from a pending request and your six-digit Google Authenticator passkey. The requester cannot approve their own request.</p>
-                  <Input placeholder="Budget document ID" value={replacementBudgetId} onChange={event => setReplacementBudgetId(event.target.value)} />
-                  <Input type="password" inputMode="numeric" maxLength={6} placeholder="6-digit administrator passkey" value={replacementPasskey} onChange={event => setReplacementPasskey(event.target.value.replace(/\D/g, ''))} />
-                  <div className="flex gap-2">
-                    <Button disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('approve')}>Approve replacement</Button>
-                    <Button variant="outline" disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('reject')}>Reject request</Button>
-                  </div>
-                </div>
-              )}
-              {issuedReplacementCode && (
-                <div className="rounded-lg border border-amber-400 p-3 space-y-2">
-                  <p className="text-sm font-bold">One-time budget replacement permission (expires in 6 hours)</p>
-                  <p className="text-xs">For budget document: {replacementBudgetId}. Share only with the original requester. Never share your authenticator code.</p>
-                  <code className="break-all select-all font-mono">{issuedReplacementCode}</code>
-                  <Button variant="outline" size="sm" onClick={() => setIssuedReplacementCode('')}>Hide code</Button>
-                </div>
-              )}
-              <div className="rounded-xl border p-4 space-y-2">
-                <p className="text-sm font-bold">Redeem one-time replacement permission</p>
-                <p className="text-xs">Only the original requester can redeem the code for this specific budget. Other slides and records cannot use it.</p>
-                <Input placeholder="Approved budget document ID" value={redeemBudgetId} onChange={event => setRedeemBudgetId(event.target.value)} />
-                <Input placeholder="One-time 32-character permission code" value={redeemCode} onChange={event => setRedeemCode(event.target.value.toUpperCase())} />
-                <Button disabled={replacementBusy || !redeemBudgetId || !/^[A-F0-9]{32}$/.test(redeemCode)} onClick={redeemReplacement}>Redeem permission for this budget only</Button>
-              </div>
-              <ApprovedBudgetRegisterView
-                budgets={budgets}
-                registryEntries={registryEntries}
-                selectedBudgetId={selectedBudgetId}
-                onSelectBudget={setSelectedBudgetId}
-                onNavigateToReport={() => {}}
-                onNavigateToActuals={() => setActiveTab('02_budget_vs_actual')}
-                canVoidBudget={Boolean(currentUser)}
-                onVoidBudget={handleVoidApprovedBudget}
-              />
-            </TabsContent>
-          </Tabs>
-        </TabsContent>
-
-        {/* SLIDE 02: BUDGET VS ACTUAL */}
-        <TabsContent value="02_budget_vs_actual" className="space-y-4">
-          {/* Executive Budget vs Actual Overview & Ledger with Percentage Bar and Slide-to-Open Details */}
-          <Card className="border-slate-200 dark:border-slate-800">
-            <CardHeader className="border-b bg-slate-50/50 dark:bg-slate-900/50 pb-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-indigo-600" />
-                    {isPunjabi ? 'ਬਜਟ ਅਲਾਟਮੈਂਟ ਵੇਰਵਾ ਲੇਜ਼ਰ ਅਤੇ ਪ੍ਰਤੀਸ਼ਤ ਵਰਤੋਂ' : 'Budget Allocation Details & Utilization Overview'}
-                  </CardTitle>
-                  <CardDescription>
-                    {isPunjabi
-                      ? 'ਹਰ ਮੱਦ ਲਈ ਮਨਜ਼ੂਰਸ਼ੁਦਾ ਰਕਮ, ਖਰਚ ਪ੍ਰਤੀਸ਼ਤਤਾ ਬਾਰ ਅਤੇ ਵਿਸਤ੍ਰਿਤ ਲੈਣ-ਦੇਣ ਵੇਖਣ ਲਈ ਸਲਾਈਡ ਕਰੋ।'
-                      : 'Executive overview with percentage utilization bar per budget head. Slide each head to inspect vendor-wise posted expenses.'}
-                  </CardDescription>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAllBudgetDetails(prev => !prev)}
-                    className="gap-2 text-xs font-bold"
-                  >
-                    <LayoutList className="h-3.5 w-3.5" />
-                    {showAllBudgetDetails
-                      ? (isPunjabi ? 'ਸਿਰਫ਼ ਓਵਰਵਿਊ ਵਿਖਾਓ' : 'Show Overview Only')
-                      : (isPunjabi ? 'ਸਾਰੇ ਵੇਰਵੇ ਖੋਲ੍ਹੋ' : 'Expand All Details')}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Total Aggregate Utilization Bar */}
-              {(() => {
-                const totalApproved = activeBudget.heads.reduce((sum, h) => sum + Number(h.approvedAmount || 0), 0);
-                const totalSpent = (allTransactions || [])
-                  .filter(tx => tx.type === 'expenditure')
-                  .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-                const totalBalance = totalApproved - totalSpent;
-                const totalPercent = totalApproved > 0 ? Math.min(Math.round((totalSpent / totalApproved) * 100), 999) : 0;
-                const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
-
-                return (
-                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground uppercase tracking-wider text-[11px] font-black">{isPunjabi ? 'ਕੁੱਲ ਬਜਟ ਵਰਤੋਂ' : 'Overall Budget Utilization'}:</span>
-                        <Badge className={cn("text-xs font-black", totalPercent > 100 ? "bg-rose-500 text-white" : totalPercent > 80 ? "bg-amber-500 text-white" : "bg-emerald-600 text-white")}>
-                          {totalPercent}% {isPunjabi ? 'ਵਰਤਿਆ ਗਿਆ' : 'Utilized'}
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap gap-4 text-xs font-medium">
-                        <span>Total Approved: <b className="text-slate-900 dark:text-slate-100">{money(totalApproved)}</b></span>
-                        <span>Total Spent: <b className="text-indigo-600 dark:text-indigo-400">{money(totalSpent)}</b></span>
-                        <span>Remaining: <b className={totalBalance < 0 ? "text-rose-600 font-bold" : "text-emerald-700 font-bold"}>{money(totalBalance)}</b></span>
-                      </div>
-                    </div>
-                    <Progress
-                      value={Math.min(totalPercent, 100)}
-                      className={cn(
-                        "h-2.5 bg-slate-200/80 dark:bg-slate-800",
-                        totalPercent > 100 ? "[&>div]:bg-rose-500" : totalPercent > 80 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-600"
-                      )}
-                    />
-                  </div>
-                );
-              })()}
-            </CardHeader>
-            <CardContent className="space-y-4 pt-4">
-              {activeBudget.heads.filter(head => (head.approvedAmount || 0) > 0 || (head.actualQ1 || 0) + (head.actualQ2 || 0) + (head.actualQ3 || 0) + (head.actualQ4 || 0) > 0).map(head => {
-                const headTransactions = (allTransactions || [])
-                  .filter(tx => {
-                    if (tx.type !== 'expenditure') return false;
-                    const directId = String(tx.budgetHeadId || '').trim().toLowerCase();
-                    const directName = String(tx.budgetHeadName || '').trim().toLowerCase();
-                    return directId === String(head.headId || '').toLowerCase()
-                      || directId === String(head.headCode || '').toLowerCase()
-                      || directName === String(head.englishName || '').toLowerCase()
-                      || directName === String(head.punjabiName || '').toLowerCase();
-                  })
-                  .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id)));
-                
-                const approved = Number(head.approvedAmount || 0);
-                const spent = headTransactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-                const balance = approved - spent;
-                const percent = approved > 0 ? Math.min(Math.round((spent / approved) * 100), 999) : (spent > 0 ? 100 : 0);
-                const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(value || 0);
-                const isExpanded = showAllBudgetDetails || Boolean(expandedBudgetHeads[head.headId]);
-                let runningTotal = 0;
-
-                return (
-                  <div key={head.headId} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-                    {/* Overview Header Strip with Percentage Bar and Slide Toggle */}
-                    <div className="p-4 bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800 space-y-3">
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                              {head.headCode}
-                            </span>
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                              {head.englishName}
-                            </h4>
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">{head.punjabiName}</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="flex items-center gap-2 text-xs">
-                            <Badge variant="outline" className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 font-semibold">
-                              Approved: <b className="ml-1 text-slate-900 dark:text-slate-100">{money(approved)}</b>
-                            </Badge>
-                            <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 font-semibold">
-                              Spent: <b className="ml-1">{money(spent)}</b>
-                            </Badge>
-                            <Badge variant="outline" className={cn("font-semibold", balance < 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200")}>
-                              Balance: <b className="ml-1">{money(balance)}</b>
-                            </Badge>
-                            <Badge className={cn("text-xs font-black", percent > 100 ? "bg-rose-500 text-white" : percent > 80 ? "bg-amber-500 text-white" : "bg-emerald-600 text-white")}>
-                              {percent}% {isPunjabi ? 'ਵਰਤੋਂ' : 'Utilized'}
-                            </Badge>
-                          </div>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => toggleBudgetHeadDetails(head.headId)}
-                            className="gap-1.5 h-8 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
-                          >
-                            {isExpanded ? (
-                              <>
-                                <ChevronUp className="h-3.5 w-3.5 text-slate-500" />
-                                {isPunjabi ? 'ਵੇਰਵਾ ਬੰਦ ਕਰੋ' : 'Hide Details'}
-                              </>
-                            ) : (
-                              <>
-                                <ChevronDown className="h-3.5 w-3.5 text-indigo-600" />
-                                {isPunjabi ? 'ਵੇਰਵਾ ਖੋਲ੍ਹੋ (Slide)' : 'Slide to Open Details'}
-                                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-100 text-indigo-700 font-black">
-                                  {headTransactions.length}
-                                </span>
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Percentage Bar */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-                          <span>{isPunjabi ? 'ਖਰਚ ਪ੍ਰਤੀਸ਼ਤ' : 'Utilization Progress'}:</span>
-                          <span className={percent > 100 ? "text-rose-600 font-bold" : percent > 80 ? "text-amber-600 font-bold" : "text-emerald-700 font-bold"}>
-                            {percent}% of approved budget
-                          </span>
-                        </div>
-                        <Progress
-                          value={Math.min(percent, 100)}
-                          className={cn(
-                            "h-2 bg-slate-200/70 dark:bg-slate-800",
-                            percent > 100 ? "[&>div]:bg-rose-500" : percent > 80 ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-600"
-                          )}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Collapsible Details Table: Only shown when isExpanded is true */}
-                    {isExpanded && (
-                      <div className="overflow-x-auto animate-in fade-in-50 slide-in-from-top-2 duration-200">
-                        <Table>
-                          <TableHeader><TableRow>
-                            <TableHead className="whitespace-nowrap">Date / Voucher</TableHead>
-                            <TableHead className="min-w-[190px]">Vendor / Payee</TableHead>
-                            <TableHead className="min-w-[220px]">Particulars</TableHead>
-                            <TableHead className="text-right whitespace-nowrap">Expense</TableHead>
-                            <TableHead className="text-right whitespace-nowrap">Running Total</TableHead>
-                            <TableHead className="text-right whitespace-nowrap">Remaining Balance</TableHead>
-                          </TableRow></TableHeader>
-                          <TableBody>
-                            {headTransactions.length === 0 ? (
-                              <TableRow><TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">No mapped posted expenses for this budget head.</TableCell></TableRow>
-                            ) : headTransactions.map(tx => {
-                              runningTotal += Number(tx.amount || 0);
-                              const raw = tx.rawEntity || {};
-                              const vendor = raw.vendorName || raw.supplierName || raw.partyName || raw.vendor || raw.supplier || raw.party?.name || raw.payeeName || raw.beneficiaryName || tx.creditAccount || tx.debitAccount || 'Not recorded';
-                              return <TableRow key={tx.id}>
-                                <TableCell className="whitespace-nowrap text-xs">{tx.date || '—'}<div className="text-[10px] text-muted-foreground">{tx.voucherNumber || tx.referenceNo || tx.id}</div></TableCell>
-                                <TableCell className="text-xs font-semibold">{String(vendor)}</TableCell>
-                                <TableCell className="text-xs"><div>{tx.particulars || tx.narration || '—'}</div>{tx.accountingSource && <div className="text-[10px] text-muted-foreground">{tx.accountingSource} · {tx.voucherType || tx.source}</div>}</TableCell>
-                                <TableCell className="text-right text-xs tabular-nums">{money(Number(tx.amount || 0))}</TableCell>
-                                <TableCell className="text-right text-xs font-semibold tabular-nums">{money(runningTotal)}</TableCell>
-                                <TableCell className={`text-right text-xs font-semibold tabular-nums ${approved - runningTotal < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{money(approved - runningTotal)}</TableCell>
-                              </TableRow>;
-                            })}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* SLIDE 03: BUDGET CUSTOMISATION */}
-        <TabsContent value="03_budget_customisation" className="space-y-4">
-          <BudgetMasterHeadDirectory />
-        </TabsContent>
-
-        {/* SLIDE 05: BUDGET BUILDER (WITH FINANCE DATA INTEGRATION) */}
-        <TabsContent value="04_budget_builder" className="space-y-4">
-          <FinanceDataIntegrationBanner
-            snapshot={financeSnapshot}
-            onRefresh={handleRefreshFinanceSnapshot}
-            onApplyActualsToBudget={handleApplyFinanceActuals}
-            isRefreshing={financeRefreshing}
+        {/* TAB 1: OVERVIEW */}
+        <TabsContent value="overview" className="m-0">
+          <BudgetOverviewDashboard
+            activeBudget={activeBudget}
+            allBudgets={budgets}
+            summary={budgetSummary}
+            revisionRequests={revisionRequests}
+            isCentralRole={isCentralRole}
+            onNavigateTab={setActiveTab}
+            onSelectBudget={setSelectedBudgetId}
           />
-          {!twoFactorPassedForBudget && currentUserProfile?.twoFactorEnabled && currentUserRole === 'admin' && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-3">
-              Budget row and column locking is disabled until this login has completed 2FA. Sign out and complete the configured OTP challenge, then reopen Budget Allocation.
+        </TabsContent>
+
+        {/* TAB 2: BUDGET PREPARATION (Builder + Official Proforma + Historical Tally Sync + Master Heads) */}
+        <TabsContent value="preparation" className="m-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100/80 dark:bg-slate-800/80 p-2 rounded-2xl border border-slate-200">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'builder', label: 'Spreadsheet Budget Builder' },
+                { id: 'proforma', label: 'Official SGPC Proforma (Schedules A–D)' },
+                { id: 'finance_sync', label: 'Historical Data & Tally Snapshot' },
+                { id: 'master_heads', label: 'Master Head Directory (77 Heads)' },
+              ].map(sub => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setPrepSubTab(sub.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all',
+                    prepSubTab === sub.id
+                      ? 'bg-white text-indigo-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {prepSubTab === 'builder' && (
+            <div className="space-y-4">
+              {!twoFactorPassedForBudget && currentUserProfile?.twoFactorEnabled && currentUserRole === 'admin' && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  Budget row and column locking is disabled until this login has completed 2FA.
+                </div>
+              )}
+              <BudgetBuilderGrid
+                budget={activeBudget}
+                onUpdateBudget={handleUpdateActiveBudget}
+                onSave={handleSaveBudget}
+                onSendToAdmin={handleSaveAndSubmitToAdmin}
+                onFetchActuals={handleApplyFinanceActuals}
+                isSaving={isSaving}
+                canManageLocks={canManageBudgetLocks}
+                lockAdminId={currentUser?.uid}
+              />
             </div>
           )}
-          {currentUserRole === 'admin' && !currentUserProfile?.twoFactorEnabled && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 mb-3">
-              Enable 2FA for this account before using budget lock controls.
+
+          {prepSubTab === 'proforma' && (
+            <div className="space-y-6">
+              <OfficialBudgetProformaPreparation
+                budget={activeBudget}
+                snapshot={financeSnapshot}
+                onUpdateBudget={handleUpdateActiveBudget}
+                onSave={handleSaveBudget}
+                isSaving={isSaving}
+              />
+              <SgpcOfficialBudgetSchedule2026 />
             </div>
           )}
-          <BudgetBuilderGrid
+
+          {prepSubTab === 'finance_sync' && (
+            <FinanceDataIntegrationBanner
+              snapshot={financeSnapshot}
+              onRefresh={handleRefreshFinanceSnapshot}
+              onApplyActualsToBudget={handleApplyFinanceActuals}
+              isRefreshing={financeRefreshing}
+            />
+          )}
+
+          {prepSubTab === 'master_heads' && <BudgetMasterHeadDirectory />}
+        </TabsContent>
+
+        {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW */}
+        <TabsContent value="preview" className="m-0">
+          <BudgetReportView budget={activeBudget} />
+        </TabsContent>
+
+        {/* TAB 4: APPROVED BUDGET REGISTER */}
+        <TabsContent value="approved" className="m-0 space-y-4">
+          <ApprovedBudgetRegisterView
+            budgets={budgets}
+            registryEntries={registryEntries}
+            selectedBudgetId={selectedBudgetId}
+            onSelectBudget={setSelectedBudgetId}
+            onNavigateToReport={() => setActiveTab('preview')}
+            onNavigateToActuals={() => setActiveTab('utilisation')}
+            canVoidBudget={Boolean(currentUser)}
+            canCloseYear={canSanctionBudget}
+            onVoidBudget={handleVoidApprovedBudget}
+            onCloseFinancialYear={async (b) => { await handleCloseBudget(b.id); }}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {['admin', 'superadmin'].includes(String(currentUserRole).toLowerCase()) && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                <p className="text-sm font-bold text-amber-950">Administrator: Review Approved Budget Replacement</p>
+                <p className="text-xs text-amber-900">Enter the budget document ID from a pending request and your six-digit Google Authenticator passkey. The requester cannot approve their own request.</p>
+                <Input placeholder="Budget document ID" value={replacementBudgetId} onChange={event => setReplacementBudgetId(event.target.value)} className="bg-white text-xs h-9" />
+                <Input type="password" inputMode="numeric" maxLength={6} placeholder="6-digit administrator passkey" value={replacementPasskey} onChange={event => setReplacementPasskey(event.target.value.replace(/\D/g, ''))} className="bg-white text-xs h-9" />
+                <div className="flex gap-2">
+                  <Button size="sm" disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('approve')}>Approve replacement</Button>
+                  <Button size="sm" variant="outline" disabled={replacementBusy || !replacementBudgetId || replacementPasskey.length !== 6} onClick={() => reviewReplacement('reject')}>Reject request</Button>
+                </div>
+                {issuedReplacementCode && (
+                  <div className="rounded-lg border border-amber-400 bg-white p-3 space-y-1.5 text-xs">
+                    <p className="font-bold">One-time replacement code (expires in 6 hours)</p>
+                    <code className="break-all select-all font-mono">{issuedReplacementCode}</code>
+                    <Button variant="outline" size="sm" onClick={() => setIssuedReplacementCode('')}>Hide code</Button>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="rounded-2xl border bg-white p-4 space-y-2.5">
+              <p className="text-sm font-bold text-slate-900">Redeem One-Time Replacement Permission</p>
+              <p className="text-xs text-slate-500">Only the original requester can redeem the code for this specific approved budget.</p>
+              <Input placeholder="Approved budget document ID" value={redeemBudgetId} onChange={event => setRedeemBudgetId(event.target.value)} className="text-xs h-9" />
+              <Input placeholder="One-time 32-character permission code" value={redeemCode} onChange={event => setRedeemCode(event.target.value.toUpperCase())} className="text-xs h-9 font-mono" />
+              <Button size="sm" disabled={replacementBusy || !redeemBudgetId || !/^[A-F0-9]{32}$/.test(redeemCode)} onClick={redeemReplacement}>Redeem Permission</Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 5: REAL-TIME BUDGET UTILISATION & COMMITMENT CONTROL */}
+        <TabsContent value="utilisation" className="m-0">
+          <BudgetUtilisationDrawer summary={budgetSummary} />
+        </TabsContent>
+
+        {/* TAB 6: SUPPLEMENTARY & REAPPROPRIATION REVISIONS */}
+        <TabsContent value="revisions" className="m-0">
+          <BudgetRevisionsPanel
             budget={activeBudget}
-            onUpdateBudget={handleUpdateActiveBudget}
-            onSave={handleSaveBudget}
-            onSendToAdmin={handleSaveAndSubmitToAdmin}
-            onFetchActuals={handleApplyFinanceActuals}
-            isSaving={isSaving}
-            canManageLocks={canManageBudgetLocks}
-            lockAdminId={currentUser?.uid}
+            summary={budgetSummary}
+            requests={revisionRequests}
+            currentUserName={currentUserProfile?.name || currentUser?.displayName || 'User'}
+            currentUserRole={currentUserRole}
+            onCreateRequest={handleCreateRevisionRequest}
+            onReviewRequest={handleReviewRevisionRequest}
+          />
+        </TabsContent>
+
+        {/* TAB 7: AUDIT, APPROVAL CHAIN & TALLY CONTROLS */}
+        <TabsContent value="audit" className="m-0 space-y-6">
+          <BudgetWorkflowStepper
+            budget={activeBudget}
+            currentUserRole={currentUserRole}
+            onRefreshFinanceData={handleRefreshFinanceSnapshot}
+            onSubmitForApproval={handleSubmitForApproval}
+            onPrincipalEndorse={handlePrincipalEndorse}
+            onAuditorVerify={handleAuditorVerify}
+            onSecretarySanction={handleSecretarySanction}
+            onCreateRevision={() => handleCreateRevision(activeBudget.budgetId, 'Annual operational review & mid-term re-allocation.')}
+            isSubmitting={isSaving}
+          />
+          <InstitutionalBudgetControlCentre
+            budget={activeBudget}
+            branchId={currentBranchId || undefined}
           />
         </TabsContent>
 

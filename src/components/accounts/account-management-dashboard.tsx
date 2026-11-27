@@ -780,23 +780,23 @@ export function AccountManagementDashboard({
 
   return (
     <div className="space-y-6 text-slate-900 pb-16 animate-in fade-in duration-300">
-      {/* ─── 1. TOP HEADER & FILTER BAR ───────────────────────────────────────── */}
-      <div className="bg-white rounded-3xl p-5 md:p-6 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
-            <Building2 className="h-6 w-6" />
+      {/* ─── 1. FINANCIAL SCOPE & CLOUD SYNC BAR ───────────────────────────────── */}
+      <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shadow-blue-500/20 shrink-0">
+            <Building2 className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-slate-900">
-                Accounting Centre
-              </h1>
-              <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50/60 font-bold text-[10px] uppercase px-2 py-0.5">
-                Financial Hub &amp; Integration Engine
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base md:text-lg font-black tracking-tight text-slate-900">
+                Financial Scope &amp; Integration Engine
+              </h2>
+              <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50/70 font-bold text-[10px] uppercase px-2 py-0.5">
+                Server-Authoritative
               </Badge>
             </div>
-            <p className="text-xs md:text-sm font-medium text-slate-500 mt-0.5">
-              Server-authoritative double-entry accounting engine &amp; multi-source financial integration
+            <p className="text-xs font-medium text-slate-500">
+              Filter by institution, financial year, and data source (ERP / Tally / Reconciled)
             </p>
           </div>
         </div>
@@ -955,34 +955,34 @@ export function AccountManagementDashboard({
       {/* ─── 2. TOP 5 KEY FINANCIAL METRIC CARDS ─────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* 1. Total Income / Operational Revenue */}
-        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-emerald-500 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
                 Total Received (Revenue)
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 text-emerald-600 flex items-center justify-center">
                 <TrendingUp className="h-5 w-5" />
               </div>
             </div>
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.totalIncome)}
             </h3>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
               <TrendingUp className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate">Verified Student Fees & External Receipts</span>
+              <span className="truncate">Verified Student Fees &amp; External Receipts</span>
             </div>
           </CardContent>
         </Card>
 
         {/* 2. Total Expenditure */}
-        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-rose-500 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
                 Total Expenditure
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-2xl bg-rose-50 ring-1 ring-rose-100 text-rose-600 flex items-center justify-center">
                 <Wallet className="h-5 w-5" />
               </div>
             </div>
@@ -990,7 +990,7 @@ export function AccountManagementDashboard({
               {currencyFormatter(metrics.totalExpenditure)}
             </h3>
             <details className="text-xs text-slate-600">
-              <summary className="cursor-pointer font-medium">Expenditure by source</summary>
+              <summary className="cursor-pointer font-semibold text-rose-700">Expenditure by source</summary>
               <dl className="mt-2 space-y-1">
                 {Object.entries(metrics.expenditureBySource)
                   .filter(([source, amount]) => amount > 0 || source === (dataSourceFilter === 'TALLY_ONLY' ? 'Tally vouchers' : 'Direct Expense Ledger'))
@@ -1005,20 +1005,20 @@ export function AccountManagementDashboard({
         </Card>
 
         {/* 3. Actual Funds in Hand (Bank + Cash) */}
-        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-blue-500 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
                 Actual Funds in Hand
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-2xl bg-blue-50 ring-1 ring-blue-100 text-blue-600 flex items-center justify-center">
                 <Landmark className="h-5 w-5" />
               </div>
             </div>
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.bankAndCashBalance)}
             </h3>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 truncate">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-blue-700 truncate">
               <Landmark className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span className="truncate">Bank: {currencyFormatter(metrics.bankTotal)} · Cash: {currencyFormatter(metrics.cashTotal)}</span>
             </div>
@@ -1026,20 +1026,20 @@ export function AccountManagementDashboard({
         </Card>
 
         {/* 4. Advance from Management to Expense A/C */}
-        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-amber-500 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
                 Mgmt Advance / Imprest
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-2xl bg-amber-50 ring-1 ring-amber-100 text-amber-600 flex items-center justify-center">
                 <HandCoins className="h-5 w-5" />
               </div>
             </div>
             <h3 className="text-2xl font-black text-slate-900 tracking-tight">
               {currencyFormatter(metrics.managementAdvanceFunds)}
             </h3>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 truncate">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 truncate">
               <HandCoins className="h-3.5 w-3.5 text-amber-600 shrink-0" />
               <span className="truncate">Advances from Mgmt to Expense A/C</span>
             </div>
@@ -1047,13 +1047,13 @@ export function AccountManagementDashboard({
         </Card>
 
         {/* 5. Net Surplus / Deficit */}
-        <Card className="rounded-3xl border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-purple-500 bg-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
                 Net Operating Surplus
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-2xl bg-purple-50 ring-1 ring-purple-100 text-purple-600 flex items-center justify-center">
                 <Scale className="h-5 w-5" />
               </div>
             </div>

@@ -203,3 +203,63 @@ export interface BudgetMetadataOverrides {
   status?: string;
 }
 
+export type BudgetRevisionRequestType =
+  | 'Supplementary Budget'
+  | 'Reappropriation'
+  | 'Budget Surrender'
+  | 'Emergency Expenditure'
+  | 'Revised Estimate'
+  | 'Capital Project Demand';
+
+export type BudgetRevisionStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface BudgetRevisionRequest {
+  id: string;
+  budgetId: string;
+  financialYear: string;
+  branchId?: string;
+  institutionName: string;
+  requestType: BudgetRevisionRequestType;
+  targetHeadId: string;
+  targetHeadCode: string;
+  targetHeadName: string;
+  sourceHeadId?: string;
+  sourceHeadCode?: string;
+  sourceHeadName?: string;
+  existingAllocation: number;
+  actualExpenditure: number;
+  committedAmount: number;
+  remainingFunds: number;
+  requestedAmount: number;
+  justification: string;
+  supportingDocRef?: string;
+  status: BudgetRevisionStatus;
+  requestedBy: string;
+  requestedByRole?: string;
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedByRole?: string;
+  reviewedAt?: string;
+  reviewRemarks?: string;
+  appliedAt?: string;
+}
+
+export interface BudgetCellHistoryEntry {
+  id: string;
+  budgetId: string;
+  headId: string;
+  headCode: string;
+  headName: string;
+  field: string;
+  previousValue: number | string;
+  modifiedValue: number | string;
+  modifiedBy: string;
+  modifiedAt: string;
+}
+
+

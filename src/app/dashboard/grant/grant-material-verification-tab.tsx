@@ -152,6 +152,20 @@ export function GrantMaterialVerificationTab() {
       return;
     }
 
+    const duplicateBill = purchases.some(
+      p => p.billNumber.trim().toUpperCase() === formBillNo.trim().toUpperCase()
+    ) || (bills || []).some(
+      b => String(b.billNumber || '').trim().toUpperCase() === formBillNo.trim().toUpperCase()
+    );
+    if (duplicateBill) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Bill / Invoice Detected',
+        description: `Bill number ${formBillNo.trim().toUpperCase()} already exists in Grant or Ledger records. Verify before double-claiming.`,
+      });
+      return;
+    }
+
     const grant = grantParties.find(g => g.id === formGrantId);
     const totalAmount = Number(formQty) * Number(formRate);
 

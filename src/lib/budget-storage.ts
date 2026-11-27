@@ -1013,9 +1013,19 @@ export async function generateBudgetSummaryPdf(
   options?: GenerateBudgetPdfOptions
 ): Promise<jsPDF> {
   const budget = normalizeBudgetDocument(rawBudget);
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const ps = options?.pdfSettings;
+  const orientation: 'portrait' | 'landscape' = ps?.orientation === 'portrait' ? 'portrait' : 'landscape';
+  const rawPageSize = ps?.pageSize || 'a4';
+  const formatOption: string | number[] =
+    rawPageSize === 'custom' && Number(ps?.customWidthPt) >= 300 && Number(ps?.customHeightPt) >= 300
+      ? [Number(ps!.customWidthPt), Number(ps!.customHeightPt)]
+      : rawPageSize === 'a3' || rawPageSize === 'legal' || rawPageSize === 'a4'
+        ? rawPageSize
+        : 'a4';
+  const doc = new jsPDF({ orientation, unit: 'pt', format: formatOption });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
+  const pageMargin = Math.max(12, Math.min(48, Number(ps?.pageMarginPt ?? 24)));
 
   const langMode = options?.langMode || 'bilingual';
   const useGurmukhiDigits = Boolean(options?.useGurmukhiDigits);
@@ -1060,11 +1070,13 @@ export async function generateBudgetSummaryPdf(
   };
 
   // 1. QR Code
-  try {
-    const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${effectiveBudget.budgetId}&fy=${effectiveBudget.financialYear}&inst=${encodeURIComponent(effectiveBudget.institutionName || effectiveBudget.budgetHead || '')}`;
-    const qrDataUrl = await generateQrDataUrl(qrPayload, 160);
-    doc.addImage(qrDataUrl, 'PNG', pageWidth - 24 - 44, 16, 44, 44);
-  } catch {}
+  if (options?.pdfSettings?.showQr !== false) {
+    try {
+      const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${effectiveBudget.budgetId}&fy=${effectiveBudget.financialYear}&inst=${encodeURIComponent(effectiveBudget.institutionName || effectiveBudget.budgetHead || '')}`;
+      const qrDataUrl = await generateQrDataUrl(qrPayload, 160);
+      doc.addImage(qrDataUrl, 'PNG', pageWidth - pageMargin - 44, 16, 44, 44);
+    } catch {}
+  }
 
   // 2. Official Header
   doc.setFont(fontMain, 'bold');
@@ -1362,21 +1374,40 @@ export async function generateBudgetSummaryPdf(
   const userLineWidth = options?.pdfSettings?.lineWidth ?? 0.35;
   const isHeaderBold = options?.pdfSettings?.isHeaderBold !== false;
   const isAllTextBold = Boolean(options?.pdfSettings?.isAllTextBold);
+  const showQr = options?.pdfSettings?.showQr !== false;
+  const showSignatures = options?.pdfSettings?.showSignatures !== false;
+  const showFooter = options?.pdfSettings?.showFooter !== false;
+  const showWatermark = options?.pdfSettings?.showWatermark !== false;
+  const repeatTableHeaders = options?.pdfSettings?.repeatTableHeaders !== false;
 
   const columnFormats = options?.pdfSettings?.budgetColumns ?? {};
+  const visibleColumnIndices = BUDGET_PDF_COLUMNS
+    .map((c, idx) => (columnFormats[c.key]?.visible === false ? -1 : idx))
+    .filter((idx) => idx >= 0);
+  const effectiveVisibleIndices = visibleColumnIndices.length > 0 ? visibleColumnIndices : BUDGET_PDF_COLUMNS.map((_, i) => i);
+  const visibleColumns = effectiveVisibleIndices.map((idx) => BUDGET_PDF_COLUMNS[idx]);
+
+  const filteredTableHeaders = effectiveVisibleIndices.map((idx) => tableHeaders[idx]);
+  const filteredBodyData = bodyData.map((row) => {
+    if (row.length === 1 && row[0] && typeof row[0] === 'object' && 'colSpan' in row[0]) {
+      return [{ ...row[0], colSpan: visibleColumns.length }];
+    }
+    return effectiveVisibleIndices.map((idx) => row[idx]);
+  });
+
   const safePt = (value: unknown, fallback: number, min: number, max: number) => {
     const n = Number(value);
     return value === null || value === undefined || !Number.isFinite(n)
       ? fallback : Math.max(min, Math.min(max, n));
   };
-  const requestedWidths = BUDGET_PDF_COLUMNS.map(c =>
+  const requestedWidths = visibleColumns.map(c =>
     safePt(columnFormats[c.key]?.widthPt, c.width, 12, 300));
-  const availableWidth = pageWidth - 48;
+  const availableWidth = pageWidth - pageMargin * 2;
   const totalRequestedWidth = requestedWidths.reduce((sum, width) => sum + width, 0);
-  const fitScale = Math.min(1, availableWidth / totalRequestedWidth);
-  const customWidthsExist = BUDGET_PDF_COLUMNS.some(c => columnFormats[c.key]?.widthPt !== undefined);
+  const fitScale = Math.min(1, availableWidth / Math.max(1, totalRequestedWidth));
+  const customWidthsExist = visibleColumns.some(c => columnFormats[c.key]?.widthPt !== undefined);
   const budgetColumnStyles: Record<number, Record<string, any>> = {};
-  BUDGET_PDF_COLUMNS.forEach((column, index) => {
+  visibleColumns.forEach((column, index) => {
     const format = columnFormats[column.key];
     budgetColumnStyles[index] = {
       cellWidth: Math.round(requestedWidths[index] * fitScale * 100) / 100,
@@ -1384,17 +1415,23 @@ export async function generateBudgetSummaryPdf(
       cellPadding: safePt(format?.paddingPt, userCellPadding, 0, 20),
       fontSize: safePt(format?.fontSizePt, userFontSize, 4, 20),
       halign: format?.align ?? (centerAll ? 'center' : column.align),
-      ...(column.bold ? { fontStyle: 'bold' } : {}),
+      ...(column.bold || format?.bold ? { fontStyle: 'bold' } : {}),
     };
   });
 
+  if (!showQr) {
+    // QR was drawn earlier unless suppressed; skip drawing if disabled is handled below
+  }
+
   (doc as any).autoTable({
     startY: 82,
-    head: [tableHeaders],
-    body: bodyData,
+    head: [filteredTableHeaders],
+    body: filteredBodyData,
     theme: 'grid',
-    margin: { top: 24, left: 24, right: 24, bottom: 58 },
-    tableWidth: customWidthsExist ? Math.min(availableWidth, totalRequestedWidth) : 792,
+    showHead: repeatTableHeaders ? 'everyPage' : 'firstPage',
+    rowPageBreak: 'avoid',
+    margin: { top: pageMargin, left: pageMargin, right: pageMargin, bottom: showSignatures ? 58 : showFooter ? 28 : pageMargin },
+    tableWidth: customWidthsExist || visibleColumns.length < 13 ? Math.min(availableWidth, totalRequestedWidth) : availableWidth,
     styles: {
       font: fontMain,
       fontSize: userFontSize,
@@ -1425,11 +1462,15 @@ export async function generateBudgetSummaryPdf(
       data.cell.styles.cellPadding = layout.cellPadding;
       data.cell.styles.fontSize = layout.fontSize;
       data.cell.styles.halign = layout.halign;
+      if (data.section === 'body' && layout.fontStyle === 'bold') {
+        data.cell.styles.fontStyle = 'bold';
+      }
     },
     didDrawCell: (data: any) => {
       // Highlight summary rows with appropriate fills
       if (data.section === 'body') {
-        const rowContent = data.row.raw?.[1]?.content || data.row.raw?.[1];
+        const accountCell = data.row.raw?.[Math.min(1, data.row.raw.length - 1)];
+        const rowContent = accountCell?.content || accountCell;
         if (typeof rowContent === 'string') {
           if (rowContent.includes('ਆਮਦਨ ਜੋੜ')) {
             data.cell.styles.fillColor = [241, 245, 249];
@@ -1443,7 +1484,7 @@ export async function generateBudgetSummaryPdf(
           } else if (rowContent.includes('ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ')) {
             data.cell.styles.fillColor = [254, 226, 226];
             data.cell.styles.fontStyle = 'bold';
-          } else if (rowContent.includes('ਬੱਚਤ (SURPLUS)')) {
+          } else if (rowContent.includes('ਬੱਚਤ')) {
             data.cell.styles.fillColor = [254, 249, 195];
             data.cell.styles.fontStyle = 'bold';
           } else if (rowContent.includes('ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ')) {
@@ -1467,7 +1508,7 @@ export async function generateBudgetSummaryPdf(
     },
     didDrawPage: (data: any) => {
       // Watermark if status is Draft
-      if (budget.status?.toUpperCase() !== 'ACTIVE' && budget.status?.toUpperCase() !== 'APPROVED') {
+      if (showWatermark && budget.status?.toUpperCase() !== 'ACTIVE' && budget.status?.toUpperCase() !== 'APPROVED') {
         doc.saveGraphicsState();
         doc.setFontSize(28);
         doc.setFont('helvetica', 'bold');
@@ -1491,32 +1532,35 @@ export async function generateBudgetSummaryPdf(
       }
 
       // Page footer
-      doc.setFont(fontMain, 'normal');
-      doc.setFontSize(6.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(
-        reportLabel(
+      if (showFooter) {
+        doc.setFont(fontMain, 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(100, 116, 139);
+        const defaultFooterText = reportLabel(
           'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (ਸਿੱਖਿਆ ਡਾਇਰੈਕਟੋਰੇਟ) • ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ',
           'Shiromani Gurdwara Parbandhak Committee (Directorate of Education) • Official Budget Report'
-        ),
-        24,
-        pageHeight - 14
-      );
-      doc.text(
-        reportLabel(
-          `ਪੰਨਾ ${data.pageNumber} ਵਿੱਚੋਂ ${doc.internal.pages.length - 1}`,
-          `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`
-        ),
-        pageWidth - 24,
-        pageHeight - 14,
-        { align: 'right' }
-      );
+        );
+        doc.text(
+          options?.pdfSettings?.footerNote || defaultFooterText,
+          pageMargin,
+          pageHeight - 14
+        );
+        doc.text(
+          reportLabel(
+            `ਪੰਨਾ ${data.pageNumber} ਵਿੱਚੋਂ ${doc.internal.pages.length - 1}`,
+            `Page ${data.pageNumber} of ${doc.internal.pages.length - 1}`
+          ),
+          pageWidth - pageMargin,
+          pageHeight - 14,
+          { align: 'right' }
+        );
+      }
 
       // Signature Certification Block on final page (Anchored securely at the bottom of the page)
       const pageCount = doc.internal.pages.length - 1;
-      if (data.pageNumber === pageCount) {
+      if (showSignatures && data.pageNumber === pageCount) {
         const sigY = pageHeight - 38;
-        const colW = (pageWidth - 48) / 4;
+        const colW = (pageWidth - pageMargin * 2) / 4;
         const sigs = [
           {
             name: budget.preparedBy || (langMode === 'pa' ? 'ਪ੍ਰਿੰਸੀਪਲ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'Principal & Accounts Section'),
@@ -1561,7 +1605,7 @@ export async function generateBudgetSummaryPdf(
         ];
 
         sigs.forEach((sig, idx) => {
-          const x = 24 + idx * colW + colW / 2;
+          const x = pageMargin + idx * colW + colW / 2;
           doc.setFontSize(7);
           doc.setFont(fontMain, 'normal');
           doc.setTextColor(51, 65, 85);
