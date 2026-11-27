@@ -26,7 +26,6 @@ import {
 } from '@/types/budget-builder';
 import type { PdfSettings, BudgetPdfColumnKey } from '@/lib/types';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS, generateDefaultBudgetHeadRows } from '@/app/dashboard/budgets/budget-master-heads';
-import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetOfflineManager } from '@/lib/offline/pilot/budget-offline-manager';
 import { generateQrDataUrl } from '@/lib/qr-code';
 import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
@@ -131,20 +130,57 @@ export function normalizeBudgetDocument(budget: BudgetDocument): BudgetDocument 
   };
 }
 
+const DEMO_BUDGET_IDS = new Set(['doc_bud_2027_0001', 'BUD-2027-0001']);
+const DEMO_REGISTRY_IDS = new Set(['REG-2027-0001']);
+const DEMO_INSTRUCTION_IDS = new Set(['INS-2026-0042']);
+
+export function createBlankBranchBudgetDocument(params?: {
+  branchId?: string;
+  institutionName?: string;
+  financialYear?: string;
+  preparedBy?: string;
+}): BudgetDocument {
+  const fy = params?.financialYear || '2026-2027';
+  const branch = params?.branchId || '';
+  const name = params?.institutionName || (branch ? `Branch (${branch})` : 'Active Branch');
+  return {
+    id: `branch_live_${branch || 'default'}_${fy}`,
+    budgetId: `BUD-LIVE-${fy}`,
+    institutionId: branch || 'live-branch',
+    institutionName: name,
+    branchId: branch,
+    financialYear: fy,
+    budgetName: `${name} Budget (${fy})`,
+    budgetHead: name,
+    budgetType: 'Annual Budget',
+    preparationDate: new Date().toISOString().slice(0, 10),
+    effectiveFinancialYear: fy,
+    description: 'Live branch budget synchronized directly with branch financial accounts.',
+    preparedBy: params?.preparedBy || 'Branch Accounts Section',
+    status: 'DRAFT',
+    version: 1,
+    historicalYearHeaders: [],
+    heads: generateDefaultBudgetHeadRows(),
+    proposedTotal: 0,
+    approvedTotal: 0,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function getLocalBudgets(): BudgetDocument[] {
-  if (typeof window === 'undefined') return [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.BUDGETS);
-    if (!raw) {
-      const seeded = [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
-      localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(seeded));
-      return seeded;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    const rawList = Array.isArray(parsed) && parsed.length > 0 ? parsed : [SEED_SGPC_BUDGET];
-    const normalizedList = rawList.map(b => normalizeBudgetDocument(b));
+    const rawList: BudgetDocument[] = Array.isArray(parsed) ? parsed : [];
+    const nonDemoList = rawList.filter(
+      b => b && !DEMO_BUDGET_IDS.has(b.id) && !DEMO_BUDGET_IDS.has(b.budgetId) && b.institutionId !== 'inst_nabha_01'
+    );
+    const normalizedList = nonDemoList.map(b => normalizeBudgetDocument(b));
 
-    // Auto-heal localStorage if any Gurmukhi errors or old schema were sanitized
+    // Persist cleaned list if demo items were stripped or Gurmukhi sanitized
     try {
       const normalizedJson = JSON.stringify(normalizedList);
       if (normalizedJson !== raw) {
@@ -155,7 +191,7 @@ export function getLocalBudgets(): BudgetDocument[] {
     return normalizedList;
   } catch (e) {
     console.error('Error reading budgets from local storage', e);
-    return [normalizeBudgetDocument(SEED_SGPC_BUDGET)];
+    return [];
   }
 }
 
@@ -169,18 +205,19 @@ export function saveLocalBudgets(budgets: BudgetDocument[]): void {
 }
 
 export function getLocalRegistry(): BudgetRegistryEntry[] {
-  if (typeof window === 'undefined') return [SEED_BUDGET_REGISTRY];
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.REGISTRY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.REGISTRY, JSON.stringify([SEED_BUDGET_REGISTRY]));
-      return [SEED_BUDGET_REGISTRY];
+    if (!raw) return [];
+    const parsed: BudgetRegistryEntry[] = JSON.parse(raw);
+    const cleaned = Array.isArray(parsed) ? parsed.filter(r => r && !DEMO_REGISTRY_IDS.has(r.registryId)) : [];
+    if (cleaned.length !== (Array.isArray(parsed) ? parsed.length : 0)) {
+      localStorage.setItem(STORAGE_KEYS.REGISTRY, JSON.stringify(cleaned));
     }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [SEED_BUDGET_REGISTRY];
+    return cleaned;
   } catch (e) {
     console.error('Error reading budget registry from local storage', e);
-    return [SEED_BUDGET_REGISTRY];
+    return [];
   }
 }
 
@@ -194,18 +231,19 @@ export function saveLocalRegistry(entries: BudgetRegistryEntry[]): void {
 }
 
 export function getLocalInstructions(): InstructionRegistryEntry[] {
-  if (typeof window === 'undefined') return [SEED_INSTRUCTION_REGISTRY];
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.INSTRUCTIONS);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.INSTRUCTIONS, JSON.stringify([SEED_INSTRUCTION_REGISTRY]));
-      return [SEED_INSTRUCTION_REGISTRY];
+    if (!raw) return [];
+    const parsed: InstructionRegistryEntry[] = JSON.parse(raw);
+    const cleaned = Array.isArray(parsed) ? parsed.filter(i => i && !DEMO_INSTRUCTION_IDS.has(i.id) && !DEMO_INSTRUCTION_IDS.has(i.instructionId)) : [];
+    if (cleaned.length !== (Array.isArray(parsed) ? parsed.length : 0)) {
+      localStorage.setItem(STORAGE_KEYS.INSTRUCTIONS, JSON.stringify(cleaned));
     }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [SEED_INSTRUCTION_REGISTRY];
+    return cleaned;
   } catch (e) {
     console.error('Error reading instruction registry from local storage', e);
-    return [SEED_INSTRUCTION_REGISTRY];
+    return [];
   }
 }
 
@@ -223,7 +261,9 @@ export function saveLocalInstructions(entries: InstructionRegistryEntry[]): void
 // -------------------------------------------------------------
 
 export async function fetchAllBudgets(branchId?: string): Promise<BudgetDocument[]> {
-  const localList = getLocalBudgets();
+  const localList = getLocalBudgets().filter(
+    b => !branchId || !b.branchId || b.branchId === branchId || b.institutionId === branchId
+  );
   if (!firestore) return localList;
 
   try {
@@ -231,12 +271,22 @@ export async function fetchAllBudgets(branchId?: string): Promise<BudgetDocument
     if (!snap.empty) {
       const remoteList: BudgetDocument[] = [];
       snap.forEach(docSnap => {
-        remoteList.push(docSnap.data() as BudgetDocument);
+        const data = docSnap.data() as BudgetDocument;
+        if (DEMO_BUDGET_IDS.has(data.id) || DEMO_BUDGET_IDS.has(data.budgetId) || data.institutionId === 'inst_nabha_01') {
+          return;
+        }
+        if (branchId && data.branchId && data.branchId !== branchId && data.institutionId !== branchId) {
+          return;
+        }
+        remoteList.push(data);
       });
       // Safely merge using offline manager: never overwrite local pending drafts!
       const { merged } = await budgetOfflineManager.mergeRemoteBudgets(remoteList, branchId || '');
-      saveLocalBudgets(merged);
-      return merged;
+      const cleanedMerged = merged.filter(
+        b => !DEMO_BUDGET_IDS.has(b.id) && !DEMO_BUDGET_IDS.has(b.budgetId) && b.institutionId !== 'inst_nabha_01'
+      );
+      saveLocalBudgets(cleanedMerged);
+      return cleanedMerged;
     }
   } catch (err) {
     console.warn('Firestore fetch budgets fallback to local cache:', err);

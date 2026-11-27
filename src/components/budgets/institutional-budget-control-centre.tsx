@@ -65,7 +65,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { BudgetDocument } from '@/types/budget-builder';
-import { SEED_SGPC_BUDGET } from '@/app/dashboard/budgets/seed-sgpc-budget';
+import { createBlankBranchBudgetDocument } from '@/lib/budget-storage';
 import {
   calculateBudgetMatrixData,
   calculatePeriodMovementData,
@@ -105,7 +105,10 @@ export function InstitutionalBudgetControlCentre({
   budget: budgetProp,
   branchId,
 }: InstitutionalBudgetControlCentreProps) {
-  const budget = budgetProp || SEED_SGPC_BUDGET;
+  const budget = React.useMemo(
+    () => budgetProp || createBlankBranchBudgetDocument({ branchId, institutionName: 'Active Branch Budget' }),
+    [budgetProp, branchId]
+  );
   const { toast } = useToast();
   const { currentUser } = useData();
   const mappingScope = `${branchId || ''}|${budget.financialYear}|${budget.id}|${budget.version}`;

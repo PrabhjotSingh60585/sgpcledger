@@ -80,7 +80,7 @@ import {
   generateBudgetSummaryPdf
 } from '@/lib/budget-storage';
 import { generateDefaultBudgetHeadRows } from './budget-master-heads';
-import { SEED_SGPC_BUDGET, SEED_BUDGET_REGISTRY, SEED_INSTRUCTION_REGISTRY } from './seed-sgpc-budget';
+import { createBlankBranchBudgetDocument } from '@/lib/budget-storage';
 import { cn } from '@/lib/utils';
 import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetReportView } from './budget-report-view';
@@ -180,10 +180,10 @@ export function BudgetsClient() {
   }, [currentUserProfile?.email, currentUserProfile?.twoFactorEnabled, currentUser?.email]);
 
   // Budget Documents & Registries
-  const [budgets, setBudgets] = React.useState<BudgetDocument[]>([SEED_SGPC_BUDGET]);
-  const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>(SEED_SGPC_BUDGET.budgetId);
-  const [registryEntries, setRegistryEntries] = React.useState<BudgetRegistryEntry[]>([SEED_BUDGET_REGISTRY]);
-  const [instructionEntries, setInstructionEntries] = React.useState<InstructionRegistryEntry[]>([SEED_INSTRUCTION_REGISTRY]);
+  const [budgets, setBudgets] = React.useState<BudgetDocument[]>([]);
+  const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>('');
+  const [registryEntries, setRegistryEntries] = React.useState<BudgetRegistryEntry[]>([]);
+  const [instructionEntries, setInstructionEntries] = React.useState<InstructionRegistryEntry[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
   const [expandedBudgetHeads, setExpandedBudgetHeads] = React.useState<Record<string, boolean>>({});
@@ -195,10 +195,10 @@ export function BudgetsClient() {
 
   // Dialog State: Create New Budget
   const [isCreateOpen, setIsCreateOpen] = React.useState<boolean>(false);
-  const [newInstitutionName, setNewInstitutionName] = React.useState<string>('Baba Ajapal Singh Khalsa Public School, Nabha');
+  const [newInstitutionName, setNewInstitutionName] = React.useState<string>('');
   const [newFinancialYear, setNewFinancialYear] = React.useState<string>('2027-2028');
   const [newBudgetName, setNewBudgetName] = React.useState<string>('School Budget 2027–28');
-  const [newBudgetHead, setNewBudgetHead] = React.useState<string>('Baba Ajapal Singh Khalsa Public School, Nabha');
+  const [newBudgetHead, setNewBudgetHead] = React.useState<string>('');
   const [newBudgetType, setNewBudgetType] = React.useState<BudgetType>('Annual Budget');
   const [newPreparationDate, setNewPreparationDate] = React.useState<string>(new Date().toISOString().split('T')[0]);
   const [newEffectiveFY, setNewEffectiveFY] = React.useState<string>('2027-2028');
@@ -298,8 +298,8 @@ export function BudgetsClient() {
 
   // Currently Active Selected Budget with real-time actuals injected
   const activeBudgetRaw = React.useMemo(() => {
-    return budgets.find(b => b.budgetId === selectedBudgetId || b.id === selectedBudgetId) || budgets[0] || SEED_SGPC_BUDGET;
-  }, [budgets, selectedBudgetId]);
+    return budgets.find(b => b.budgetId === selectedBudgetId || b.id === selectedBudgetId) || budgets[0] || createBlankBranchBudgetDocument({ branchId: currentBranchId || undefined });
+  }, [budgets, selectedBudgetId, currentBranchId]);
 
   const activeBudget = React.useMemo(() => {
     return calculateBudgetActualsFromLedger(activeBudgetRaw, budgetUtilizationTransactions || allTransactions || []);
@@ -317,8 +317,8 @@ export function BudgetsClient() {
 
   const [revisionRequests, setRevisionRequests] = React.useState(() => getBudgetRevisionRequests(selectedBudgetId));
   React.useEffect(() => {
-    setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
-  }, [activeBudget.budgetId]);
+    setRevisionRequests(getBudgetRevisionRequests(activeBudget?.budgetId || ''));
+  }, [activeBudget?.budgetId]);
 
   const isCentralRole = ['admin', 'auditor', 'superadmin', 'executive', 'secretary_education'].includes(
     String(currentUserRole || '').toLowerCase()
@@ -327,7 +327,7 @@ export function BudgetsClient() {
 
   const handleCreateRevisionRequest = (req: import('@/types/budget-builder').BudgetRevisionRequest) => {
     saveBudgetRevisionRequest(req);
-    setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
+    setRevisionRequests(getBudgetRevisionRequests(activeBudget?.budgetId || ''));
   };
 
   const handleReviewRevisionRequest = async (requestId: string, decision: 'APPROVED' | 'REJECTED', remarks: string) => {
@@ -340,8 +340,8 @@ export function BudgetsClient() {
         reviewerRole: currentUserRole,
         remarks,
       });
-      setRevisionRequests(getBudgetRevisionRequests(activeBudget.budgetId));
-      if (approvedRequest) {
+      setRevisionRequests(getBudgetRevisionRequests(activeBudget?.budgetId || ''));
+      if (approvedRequest && activeBudget) {
         const nextBudget = applyApprovedRevisionToBudget(activeBudget, approvedRequest);
         await saveBudgetDocument(nextBudget);
         handleUpdateActiveBudget(nextBudget);
@@ -491,7 +491,7 @@ export function BudgetsClient() {
 
   // Open Edit All Details Dialog
   const handleOpenEditDetails = () => {
-    setEditInstitutionName(activeBudget.institutionName || 'Baba Ajapal Singh Khalsa Public School, Nabha');
+    setEditInstitutionName(activeBudget.institutionName || '');
     setEditFinancialYear(activeBudget.financialYear || '2027-2028');
     setEditBudgetName(activeBudget.budgetName || 'Institutional Budget');
     setEditBudgetHead(activeBudget.budgetHead || activeBudget.institutionName || '');

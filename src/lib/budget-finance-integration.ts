@@ -235,7 +235,7 @@ export function fetchFinanceDataSnapshot(params: {
     sourceFinancialYear: prevFY,
     fetchDate: new Date().toISOString(),
     fetchTimestamp: Date.now(),
-    institutionName: params.institutionName || 'Baba Ajapal Singh Khalsa Public School, Nabha',
+    institutionName: params.institutionName || (params.branchId ? `Branch ${params.branchId}` : 'Institutional Branch'),
     branchId: params.branchId,
 
     actualExpensesTotal,
