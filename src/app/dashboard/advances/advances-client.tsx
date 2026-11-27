@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import type { Advance, UserProfile } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Filter, HandCoins, Search, ArrowRight, Send, Trash2, Edit, ChevronRight, X, LayoutGrid, Calendar, PlusCircle, Wallet, CalendarDays, FileDown, FileSpreadsheet, Lock, Unlock, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Filter, HandCoins, Search, ArrowRight, Send, Trash2, Edit, ChevronRight, X, LayoutGrid, Calendar, PlusCircle, Wallet, CalendarDays, FileDown, FileSpreadsheet, Lock, Unlock, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, ShieldAlert, Clock, FileText, Layers, ShieldCheck } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -798,150 +798,238 @@ export function AdvancesClient() {
     }, [usersWithAdvanceActivity, isAdmin]);
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500 h-full overflow-y-auto custom-scrollbar">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
-                <div className="space-y-1 text-slate-900">
-                    <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
-                        <HandCoins className="h-3 w-3" />
-                        Treasury Management
+        <div className="space-y-6 animate-in fade-in duration-500 h-full overflow-y-auto custom-scrollbar pb-8">
+            {/* Executive Treasury Hero */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-6 md:p-8 text-white shadow-2xl border border-emerald-500/20">
+                <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl" />
+                <div className="pointer-events-none absolute -bottom-20 left-1/3 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
+                <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+                    <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30 text-emerald-300">
+                                <HandCoins className="h-4 w-4" />
+                            </span>
+                            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-emerald-300">
+                                Treasury Management
+                            </span>
+                            <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-400/30 text-[10px] font-black uppercase">
+                                {viewMode === 'admin' ? 'Central Audit Mode' : 'Branch Desk'}
+                            </Badge>
+                        </div>
+                        <h1 className="text-3xl font-black tracking-tight md:text-4xl text-white">
+                            {viewMode === 'admin' ? 'Treasury Review' : 'Advance Center'}
+                        </h1>
+                        <p className="text-slate-300 text-sm md:text-base font-medium max-w-2xl">
+                            {viewMode === 'admin'
+                                ? 'Review branch requests and audit multi-month summaries.'
+                                : 'Manage your cash advance drafts and monthly reports.'}
+                        </p>
                     </div>
-                     <h1 className="text-4xl font-black tracking-tighter md:text-5xl">
-                        {viewMode === 'admin' ? 'Treasury Review' : 'Advance Center'}
-                    </h1>
-                    <p className="text-muted-foreground text-lg font-medium">
-                        {viewMode === 'admin' ? 'Review branch requests and audit multi-month summaries.' : 'Manage your cash advance drafts and monthly reports.'}
-                    </p>
-                </div>
-                 <div className="shrink-0 flex flex-wrap items-center gap-3">
-                    <RaiseAuditObjectionButton
-                        preset={{
-                            module: 'Advances & Recovery',
-                            observation: 'Overdue advance settlement or unadjusted treasury balance observed in Advance Center.',
-                        }}
-                    />
-                    {isAdmin && (
-                        <div className="flex bg-muted/60 p-1 rounded-2xl border shadow-inner">
-                            <Button 
-                                size="sm" 
-                                variant={viewMode === 'branch' ? 'default' : 'ghost'} 
-                                onClick={() => setViewMode('branch')} 
-                                className={cn("rounded-xl font-black text-xs px-4 h-9 shadow-none", viewMode === 'branch' && "shadow-md bg-primary text-white")}
-                            >
-                                Branch Operations Desk
-                            </Button>
-                            <Button 
-                                size="sm" 
-                                variant={viewMode === 'admin' ? 'default' : 'ghost'} 
-                                onClick={() => setViewMode('admin')} 
-                                className={cn("rounded-xl font-black text-xs px-4 h-9 shadow-none", viewMode === 'admin' && "shadow-md bg-primary text-white")}
-                            >
-                                Institutional Audit Desk
-                            </Button>
-                        </div>
-                    )}
-                    {isAdmin && viewMode === 'admin' && (
-                        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border shadow-sm group">
-                            <div className="flex items-center gap-2 px-2">
-                                <Filter className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                                <span className="text-[10px] font-black uppercase text-muted-foreground">Branch:</span>
-                            </div>
-                            <Select
-                                value={selectedUserIdForAdmin || 'all-users'}
-                                onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
-                            >
-                                <SelectTrigger id="user-filter" className="w-[200px] border-none shadow-none h-9 bg-transparent font-bold">
-                                    <SelectValue placeholder="All Branches" />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl shadow-2xl border-primary/10">
-                                    <SelectItem value="all-users" className="font-bold">All Branches</SelectItem>
-                                    {safeNonAdminUsers.map(user => (
-                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email} · {user.uid}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {selectedUserIdForAdmin && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl" onClick={() => setSelectedUserIdForAdmin(null)}>
-                                    <X className="h-4 w-4 text-destructive" />
+
+                    <div className="shrink-0 flex flex-wrap items-center gap-2.5">
+                        <RaiseAuditObjectionButton
+                            preset={{
+                                module: 'Advances & Recovery',
+                                observation: 'Overdue advance settlement or unadjusted treasury balance observed in Advance Center.',
+                            }}
+                        />
+                        {isAdmin && (
+                            <div className="flex bg-white/10 p-1 rounded-2xl border border-white/15 backdrop-blur-sm">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setViewMode('branch')}
+                                    className={cn(
+                                        "rounded-xl font-black text-xs px-4 h-9 text-slate-200 hover:text-white hover:bg-white/10",
+                                        viewMode === 'branch' && "shadow-md bg-emerald-600 text-white hover:bg-emerald-500"
+                                    )}
+                                >
+                                    Branch Operations Desk
                                 </Button>
-                            )}
-                        </div>
-                    )}
-                    {canManageAdvances && (
-                        <div className="flex items-center gap-2">
-                            <GoogleSheetAdvanceSyncDialog />
-                            <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2"><PlusCircle className="h-4 w-4" /> Request Advance</Button>} />
-                        </div>
-                    )}
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setViewMode('admin')}
+                                    className={cn(
+                                        "rounded-xl font-black text-xs px-4 h-9 text-slate-200 hover:text-white hover:bg-white/10",
+                                        viewMode === 'admin' && "shadow-md bg-indigo-600 text-white hover:bg-indigo-500"
+                                    )}
+                                >
+                                    Institutional Audit Desk
+                                </Button>
+                            </div>
+                        )}
+                        {isAdmin && viewMode === 'admin' && (
+                            <div className="flex items-center gap-2 bg-white/10 p-1.5 rounded-2xl border border-white/15 text-white">
+                                <div className="flex items-center gap-1.5 px-2">
+                                    <Filter className="h-3.5 w-3.5 text-emerald-300" />
+                                    <span className="text-[10px] font-black uppercase text-slate-300">Branch:</span>
+                                </div>
+                                <Select
+                                    value={selectedUserIdForAdmin || 'all-users'}
+                                    onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
+                                >
+                                    <SelectTrigger id="user-filter" className="w-[190px] border-none shadow-none h-8 bg-transparent font-bold text-white text-xs">
+                                        <SelectValue placeholder="All Branches" />
+                                    </SelectTrigger>
+                                    <SelectContent className="rounded-xl shadow-2xl border-primary/10">
+                                        <SelectItem value="all-users" className="font-bold">All Branches</SelectItem>
+                                        {safeNonAdminUsers.map(user => (
+                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email} · {user.uid}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {selectedUserIdForAdmin && (
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-xl hover:bg-white/10" onClick={() => setSelectedUserIdForAdmin(null)}>
+                                        <X className="h-3.5 w-3.5 text-rose-300" />
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                        {canManageAdvances && (
+                            <div className="flex items-center gap-2">
+                                <GoogleSheetAdvanceSyncDialog />
+                                <AddAdvanceRequestDialog
+                                    trigger={
+                                        <Button size="default" className="rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-950/50 border border-white/15 font-black text-xs h-10 px-4 gap-2">
+                                            <PlusCircle className="h-4 w-4" /> Request Advance
+                                        </Button>
+                                    }
+                                />
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
-             
-             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-                <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2rem] border shadow-xl text-slate-900">
-                    <div className="grid gap-1.5 px-2">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Database</Label>
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Find requests..."
-                                value={globalFilter}
-                                onChange={(e) => setGlobalFilter(e.target.value)}
-                                className="pl-9 h-10 bg-muted/50 border shadow-inner rounded-xl text-xs font-bold w-48"
-                            />
+
+            {/* Quick KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-emerald-500 shadow-xs hover:shadow-md transition-all">
+                    <CardContent className="p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Vault Balance</p>
+                            <div className="text-2xl font-black tracking-tight text-slate-900 mt-1">{currencyFormatter.format(realCarryForwardBalance)}</div>
+                            <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">Total Inflow - All Debits</p>
                         </div>
-                    </div>
-                    <div className="grid gap-1.5 px-2 border-l">
-                        <div className="flex items-center justify-between gap-4">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit window</Label>
-                            <div className="flex items-center gap-1">
-                                <button type="button" onClick={() => setDatePreset('thisMonth')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">This Month</button>
-                                <button type="button" onClick={() => setDatePreset('prevMonth')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Last Month</button>
-                                <button type="button" onClick={() => setDatePreset('quarter')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Quarter</button>
-                                <button type="button" onClick={() => setDatePreset('fiscal')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">FY 26-27</button>
+                        <div className="h-11 w-11 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 flex items-center justify-center text-emerald-600">
+                            <Wallet className="h-5 w-5" />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-indigo-500 shadow-xs hover:shadow-md transition-all">
+                    <CardContent className="p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                                {viewMode === 'admin' ? 'Monthly Summaries' : 'Draft Entries'}
+                            </p>
+                            <div className="text-2xl font-black tracking-tight text-slate-900 mt-1">
+                                {viewMode === 'admin' ? totalSummaries : userDraftAdvances.length}
                             </div>
+                            <p className="text-[11px] text-indigo-700 font-semibold mt-0.5">
+                                {viewMode === 'admin' ? 'Pending consolidated batches' : currencyFormatter.format(userDraftsTotal.amount)}
+                            </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <CalendarDays className="h-4 w-4 text-primary" />
-                            <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
-                            <span className="text-muted-foreground text-[10px] font-black">TO</span>
-                            <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
+                        <div className="h-11 w-11 rounded-2xl bg-indigo-50 ring-1 ring-indigo-100 flex items-center justify-center text-indigo-600">
+                            <FileText className="h-5 w-5" />
                         </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-amber-500 shadow-xs hover:shadow-md transition-all">
+                    <CardContent className="p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Awaiting Approval</p>
+                            <div className="text-2xl font-black tracking-tight text-slate-900 mt-1">
+                                {viewMode === 'admin' ? pendingAdminAdvances.length : awaitingApprovalAdvances.length}
+                            </div>
+                            <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                                {viewMode === 'admin' ? 'Individual branch requests' : 'Submitted to treasury'}
+                            </p>
+                        </div>
+                        <div className="h-11 w-11 rounded-2xl bg-amber-50 ring-1 ring-amber-100 flex items-center justify-center text-amber-600">
+                            <Clock className="h-5 w-5" />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-slate-200/90 border-t-4 border-t-teal-500 shadow-xs hover:shadow-md transition-all">
+                    <CardContent className="p-4 flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Approved (Window)</p>
+                            <div className="text-2xl font-black tracking-tight text-slate-900 mt-1">
+                                {currencyFormatter.format(approvedTotals.amount)}
+                            </div>
+                            <p className="text-[11px] text-teal-700 font-semibold mt-0.5">
+                                Balance: {currencyFormatter.format(approvedTotals.balance)}
+                            </p>
+                        </div>
+                        <div className="h-11 w-11 rounded-2xl bg-teal-50 ring-1 ring-teal-100 flex items-center justify-center text-teal-600">
+                            <CheckCircle2 className="h-5 w-5" />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Search & Audit Window Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 shadow-sm text-slate-900">
+                <div className="grid gap-1.5 min-w-[220px] flex-1 max-w-sm">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Database</Label>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Find requests, purpose, ID..."
+                            value={globalFilter}
+                            onChange={(e) => setGlobalFilter(e.target.value)}
+                            className="pl-9 h-10 bg-slate-50 border-slate-200 rounded-xl text-xs font-bold"
+                        />
                     </div>
                 </div>
-                 
-                 <div className="flex gap-4">
-                    <Card className="bg-primary/5 border-primary/10 shadow-sm rounded-2xl min-w-[200px]">
-                        <CardHeader className="p-4 pb-1">
-                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70">Vault Balance</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-4 pt-0">
-                            <div className="text-2xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(realCarryForwardBalance)}</div>
-                            <p className="text-[10px] text-muted-foreground mt-1 font-bold">Total Inflow - All Debits</p>
-                        </CardContent>
-                    </Card>
-                 </div>
-             </div>
+                <div className="grid gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit Window</Label>
+                        <div className="flex items-center gap-1">
+                            <button type="button" onClick={() => setDatePreset('thisMonth')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">This Month</button>
+                            <button type="button" onClick={() => setDatePreset('prevMonth')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Last Month</button>
+                            <button type="button" onClick={() => setDatePreset('quarter')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">Quarter</button>
+                            <button type="button" onClick={() => setDatePreset('fiscal')} className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 transition-colors">FY 26-27</button>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-36 border-slate-200 bg-slate-50 rounded-xl h-10 text-xs font-bold" />
+                        <span className="text-muted-foreground text-[10px] font-black">TO</span>
+                        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-36 border-slate-200 bg-slate-50 rounded-xl h-10 text-xs font-bold" />
+                    </div>
+                </div>
+            </div>
             
             {viewMode === 'admin' ? (
-                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="w-full space-y-4">
+                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="w-full space-y-5">
                     <div className="w-full overflow-x-auto no-scrollbar py-1">
-                        <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                            <TabsTrigger value="summary" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                Monthly Summaries
-                                <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{totalSummaries}</Badge>
+                        <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 backdrop-blur-md shadow-sm">
+                            <TabsTrigger value="summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                <Layers className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Monthly Summaries</span>
+                                <Badge variant="secondary" className="ml-1 bg-indigo-100 text-indigo-800 border-none text-[10px] font-black">{totalSummaries}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="approved-summary" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                Previous Approved Summary
-                                <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{approvedSummaryGroups.length}</Badge>
+                            <TabsTrigger value="approved-summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Previous Approved</span>
+                                <Badge variant="secondary" className="ml-1 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{approvedSummaryGroups.length}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="requests" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                Individual Requests
-                                <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{pendingAdminAdvances.length}</Badge>
+                            <TabsTrigger value="requests" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                <Clock className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Individual Requests</span>
+                                <Badge variant="secondary" className="ml-1 bg-amber-100 text-amber-800 border-none text-[10px] font-black">{pendingAdminAdvances.length}</Badge>
                             </TabsTrigger>
-                                                        <TabsTrigger value="dual-signatory" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink text-emerald-700">
-                                Dual-Signatory Advance Funding
+                            <TabsTrigger value="dual-signatory" className="h-10 px-3 rounded-xl text-xs font-extrabold text-emerald-700 hover:text-emerald-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-teal-600 data-[state=active]:to-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Dual-Signatory Funding</span>
                             </TabsTrigger>
-                            <TabsTrigger value="ledger" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                Audit Ledger
+                            <TabsTrigger value="ledger" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-slate-800 data-[state=active]:to-slate-950 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">Audit Ledger</span>
                             </TabsTrigger>
                         </TabsList>
                     </div>
@@ -1021,20 +1109,35 @@ export function AdvancesClient() {
                 </Tabs>
             ) : (
                 <Card className="border-none shadow-none bg-transparent">
-                    <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="w-full space-y-4">
+                    <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="w-full space-y-5">
                         <div className="w-full overflow-x-auto no-scrollbar py-1">
-                            <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                                <TabsTrigger value="request" className="flex-1 min-w-[110px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">New Entry</TabsTrigger>
-                                <TabsTrigger value="drafts" className="flex-1 min-w-[110px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">
-                                    Drafts <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none text-[10px] font-black">{userDraftAdvances.length}</Badge>
+                            <TabsList className="h-auto w-full bg-white/95 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5 backdrop-blur-md shadow-sm">
+                                <TabsTrigger value="request" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <PlusCircle className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">New Entry</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="summary" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">Summary Report</TabsTrigger>
-                                <TabsTrigger value="pending" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">
-                                    Awaiting Approval <Badge variant="destructive" className="ml-2 text-[10px] font-black">{awaitingApprovalAdvances.length}</Badge>
+                                <TabsTrigger value="drafts" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <FileText className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">Drafts</span>
+                                    <Badge variant="secondary" className="ml-1 bg-indigo-100 text-indigo-800 border-none text-[10px] font-black">{userDraftAdvances.length}</Badge>
                                 </TabsTrigger>
-                                <TabsTrigger value="approved" className="flex-1 min-w-[110px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center shrink-0 sm:shrink">Approved</TabsTrigger>
-                                <TabsTrigger value="approved-summary" className="flex-1 min-w-[180px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2 shrink-0 sm:shrink">
-                                    Previous Approved Summary <Badge variant="secondary" className="ml-2 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{branchApprovedSummaryGroups.length}</Badge>
+                                <TabsTrigger value="summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <Layers className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">Summary Report</span>
+                                </TabsTrigger>
+                                <TabsTrigger value="pending" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">Awaiting Approval</span>
+                                    <Badge variant="destructive" className="ml-1 text-[10px] font-black">{awaitingApprovalAdvances.length}</Badge>
+                                </TabsTrigger>
+                                <TabsTrigger value="approved" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-teal-600 data-[state=active]:to-emerald-600 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">Approved</span>
+                                </TabsTrigger>
+                                <TabsTrigger value="approved-summary" className="h-10 px-3 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 data-[state=active]:bg-gradient-to-r data-[state=active]:from-slate-800 data-[state=active]:to-slate-950 data-[state=active]:text-white data-[state=active]:shadow-md flex items-center justify-center gap-1.5 transition-all">
+                                    <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">Previous Approved</span>
+                                    <Badge variant="secondary" className="ml-1 bg-emerald-100 text-emerald-800 border-none text-[10px] font-black">{branchApprovedSummaryGroups.length}</Badge>
                                 </TabsTrigger>
                             </TabsList>
                         </div>

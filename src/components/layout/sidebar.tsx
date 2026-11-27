@@ -1001,12 +1001,29 @@ export function AppSidebar() {
     ...(canAccessApprovals ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'CENTRAL OVERSIGHT & AUDIT',
       items: [
-        { href: '/dashboard/auditor', label: isPunjabi ? 'ਆਡਿਟ ਡੈਸ਼ਬੋਰਡ' : 'Audit Dashboard', icon: LayoutDashboard, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800' },
+        {
+          href: '/dashboard/auditor',
+          label: isPunjabi ? 'ਆਡਿਟ ਡੈਸ਼ਬੋਰਡ' : 'Audit Dashboard',
+          icon: LayoutDashboard,
+          color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800',
+          subItems: [
+            { href: '/dashboard/auditor?tab=overview', label: isPunjabi ? 'ਮੁੱਖ ਝਲਕ' : 'Overview' },
+            { href: '/dashboard/auditor?tab=institutions', label: isPunjabi ? 'ਸੰਸਥਾ ਡਾਇਰੈਕਟਰੀ' : 'Institutions' },
+            { href: '/dashboard/auditor?tab=fee_reconciliation', label: isPunjabi ? 'ਫੀਸ ਮਿਲਾਨ' : 'Fee Reconciliation' },
+            { href: '/dashboard/auditor?tab=objections', label: isPunjabi ? 'ਆਡਿਟ ਇਤਰਾਜ਼' : 'Audit Objections' },
+            { href: '/dashboard/auditor?tab=rules', label: isPunjabi ? 'ਨਿਯਮ ਇੰਜਣ' : 'Rules Engine' },
+            { href: '/dashboard/auditor?tab=inspections', label: isPunjabi ? 'ਨਿਰੀਖਣ' : 'Inspections' },
+            { href: '/dashboard/auditor?tab=keys', label: isPunjabi ? 'ਆਡਿਟ ਕੁੰਜੀਆਂ' : 'Audit Keys' },
+          ],
+        },
         { href: '/dashboard/auditor?tab=institutions', label: isPunjabi ? 'ਸੰਸਥਾ ਡਾਇਰੈਕਟਰੀ' : 'Institution Directory', icon: Building2, color: 'bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800' },
-        ...itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard?tab=data-access']),
+        { href: '/dashboard/auditor?tab=fee_reconciliation', label: isPunjabi ? 'ਫੀਸ ਮਿਲਾਨ ਆਡਿਟ' : 'Fee Reconciliation Audit', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-cyan-800' },
+        ...itemsFor(['/dashboard?tab=approvals', '/dashboard/bills-approval', '/dashboard/workflows', '/dashboard?tab=data-access']),
         { href: '/dashboard/auditor?tab=objections', label: isPunjabi ? 'ਆਡਿਟ ਇਤਰਾਜ਼' : 'Audit Objections', icon: ShieldAlert, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-rose-800' },
         { href: '/dashboard/auditor?tab=inspections', label: isPunjabi ? 'ਨਿਰੀਖਣ ਤੇ ਕੈਲੰਡਰ' : 'Inspection & Compliance', icon: CalendarDays, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
         { href: '/dashboard/auditor?tab=rules', label: isPunjabi ? 'ਆਡਿਟ ਨਿਯਮ ਇੰਜਣ' : 'Audit Rules Engine', icon: SlidersHorizontal, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
+        { href: '/dashboard/auditor?tab=keys', label: isPunjabi ? 'ਆਡਿਟ ਕੁੰਜੀਆਂ ਅਤੇ ਪਹੁੰਚ' : 'Audit Access Keys', icon: KeyRound, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900' },
+        ...itemsFor(['/dashboard/reports/salary-audit']),
       ],
     }] : []),
     {
