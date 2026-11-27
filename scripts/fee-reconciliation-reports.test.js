@@ -365,4 +365,5 @@ test('Catalog & ReportsHub integration markers and read-only API auth checks exi
   assert.ok(apiSrc.includes('Cross-branch fee report access denied'), 'API enforces branch isolation');
   assert.ok(apiSrc.includes('getAdminRequestContext'), 'API authenticates server principal');
   assert.ok(auditorSrc.includes('fee_reconciliation'), 'Auditor Control Centre includes Fee & Deposit Reconciliation tab');
+  assert.ok(hubSrc.includes('Fee Reports') && hubSrc.includes('Fee Reconcile Registers'), 'ReportsHub separates Fee Reports and Fee Reconcile Registers into two tabs');
 });

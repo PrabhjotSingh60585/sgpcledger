@@ -42,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { generateQrDataUrl } from '@/lib/qr-code';
 import {
@@ -113,14 +114,18 @@ export function ReportsHub({
 
   // Active Selection State
   const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
-  const [activeEnhancedReportId, setActiveEnhancedReportId] = React.useState<EnhancedFeeReportId | null>(() =>
+  const [activeEnhancedReportId, setActiveEnhancedReportId] = React.useState<EnhancedFeeReportId>(() =>
     initialReportId && ENHANCED_FEE_REPORT_ID_SET.has(initialReportId)
       ? (initialReportId as EnhancedFeeReportId)
-      : null
+      : 'monthly-fee-receipt-register'
+  );
+  const [reportsSectionTab, setReportsSectionTab] = React.useState<'fee_reports' | 'reconcile_registers'>(() =>
+    initialReportId && ENHANCED_FEE_REPORT_ID_SET.has(initialReportId) ? 'reconcile_registers' : 'fee_reports'
   );
   React.useEffect(() => {
     if (initialReportId && ENHANCED_FEE_REPORT_ID_SET.has(initialReportId)) {
       setActiveEnhancedReportId(initialReportId as EnhancedFeeReportId);
+      setReportsSectionTab('reconcile_registers');
     }
   }, [initialReportId]);
   const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
@@ -227,8 +232,8 @@ export function ReportsHub({
 
   // Reset incompatible filters and sort state cleanly whenever switching reports
   const switchReport = React.useCallback((nextReportId: FeeReportCategory, presetPatch?: Partial<FeeReportFilterState>) => {
-    setActiveEnhancedReportId(null);
     setSelectedReportId(nextReportId);
+    setReportsSectionTab('fee_reports');
     if (dataSource === 'uploaded') setDataSource('live');
     setSortColumnIndex(null);
     setSortDirection('asc');
@@ -242,6 +247,7 @@ export function ReportsHub({
 
   const switchEnhancedReport = React.useCallback((nextId: EnhancedFeeReportId) => {
     setActiveEnhancedReportId(nextId);
+    setReportsSectionTab('reconcile_registers');
     if (dataSource === 'uploaded') setDataSource('live');
   }, [dataSource]);
 
@@ -633,6 +639,44 @@ export function ReportsHub({
 
   return (
     <div className="reports-hub space-y-6 animate-in fade-in duration-500 max-w-[1700px] mx-auto text-slate-900 pb-16 motion-reduce:animate-none print:p-0 print:space-y-4">
+      <Tabs
+        value={reportsSectionTab}
+        onValueChange={(v) => setReportsSectionTab(v as 'fee_reports' | 'reconcile_registers')}
+        className="space-y-6"
+      >
+        {/* Two Dedicated Sub-Tabs: Fee Reports vs Fee Reconcile Registers */}
+        <div className="print:hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 p-2 shadow-xs">
+          <TabsList className="h-auto flex flex-wrap gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+            <TabsTrigger
+              value="fee_reports"
+              className="rounded-lg px-4 py-2 text-xs font-black uppercase tracking-wider gap-2 data-[state=active]:bg-slate-900 data-[state=active]:text-white"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-amber-500" />
+              <span>Fee Reports</span>
+              <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] px-1.5 py-0">
+                {FEE_REPORT_DEFINITIONS.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="reconcile_registers"
+              className="rounded-lg px-4 py-2 text-xs font-black uppercase tracking-wider gap-2 data-[state=active]:bg-indigo-700 data-[state=active]:text-white"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <span>Fee Reconcile Registers</span>
+              <Badge className="bg-emerald-400 text-slate-950 font-black text-[10px] px-1.5 py-0">
+                {ENHANCED_FEE_REPORT_DEFINITIONS.length}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+          <span className="px-3 text-[11px] font-semibold text-slate-500">
+            {reportsSectionTab === 'fee_reports'
+              ? 'Student Ledgers, Defaulters, Concessions & Collection Reports'
+              : 'Monthly Receipt Registers, Cash Deposits, Sequence Audit & Reconciliation'}
+          </span>
+        </div>
+
+        {/* TAB 1: CLASSIC 15 FEE REPORTS */}
+        <TabsContent value="fee_reports" className="m-0 space-y-6">
       {/* Executive Header & Export Controls (Hidden on Print) */}
       <div className="print:hidden flex flex-col gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 p-5 text-white shadow-lg lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3.5 min-w-0">
@@ -865,13 +909,11 @@ export function ReportsHub({
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <Label className="text-[11px] font-black uppercase tracking-wider text-slate-500 whitespace-nowrap">Active Report:</Label>
             <Select
-              value={isUploadedMode ? 'custom' : activeEnhancedReportId || selectedReportId}
+              value={isUploadedMode ? 'custom' : selectedReportId}
               onValueChange={(val) => {
                 if (val === 'custom') {
                   if (uploadedReportData) setDataSource('uploaded');
                   else fileInputRef.current?.click();
-                } else if (ENHANCED_FEE_REPORT_ID_SET.has(val)) {
-                  switchEnhancedReport(val as EnhancedFeeReportId);
                 } else {
                   switchReport(val as FeeReportCategory);
                 }
@@ -881,14 +923,6 @@ export function ReportsHub({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-xl shadow-2xl max-h-96">
-                <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 dark:bg-amber-950/50">
-                  Receipt, Deposit &amp; Reconciliation Registers
-                </div>
-                {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => (
-                  <SelectItem key={def.id} value={def.id} className="text-xs font-semibold">
-                    {def.title}
-                  </SelectItem>
-                ))}
                 {REPORT_DOMAIN_GROUPS.map((group) => {
                   const groupDefs = FEE_REPORT_DEFINITIONS.filter(
                     (def) => FEE_REPORT_FILTER_SPECS[def.id]?.domainGroup === group
@@ -974,17 +1008,6 @@ export function ReportsHub({
         </div>
       </div>
 
-      {/* Active Report Workspace: New Reconciliation / Deposit / Sequence Engine OR Classic 15 Fee Reports */}
-      {activeEnhancedReportId && !isUploadedMode ? (
-        <div id="fee-live-datasheet" className="scroll-mt-24">
-          <FeeReconciliationReportsPanel
-            activeReportId={activeEnhancedReportId}
-            onSelectReport={switchEnhancedReport}
-            onOpenStudent={onOpenStudent}
-          />
-        </div>
-      ) : (
-        <>
           {/* Financial Performance KPI Highlights Ribbon */}
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
         <Card className="rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-600 bg-white dark:bg-slate-900 p-4 shadow-xs">
@@ -1871,114 +1894,6 @@ export function ReportsHub({
           </div>
         </CardFooter>
       </Card>
-        </>
-      )}
-
-      {/* Enhanced Receipt, Deposit & Reconciliation Catalogue Grid (9 Automated Reports, Hidden on Print) */}
-      <section className="print:hidden space-y-4" aria-labelledby="fee-recon-catalog-title">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h3 id="fee-recon-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
-              Automated Receipt, Cash Deposit &amp; Reconciliation Registers
-            </h3>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              Live automation connecting Fee Hub receipts, Cash in Hand custody, Bank deposits, Sequence audit &amp; Exception detection.
-            </p>
-          </div>
-          <Badge variant="outline" className="w-fit border-amber-300 text-amber-800 bg-amber-50 text-xs font-bold">
-            {ENHANCED_FEE_REPORT_DEFINITIONS.length} new reconciliation registers
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => {
-            const isSelected = activeEnhancedReportId === def.id && dataSource !== 'uploaded';
-            return (
-              <Card
-                key={def.id}
-                className={cn(
-                  'group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
-                  isSelected
-                    ? 'border-amber-500 ring-2 ring-amber-500/20'
-                    : 'border-slate-200 hover:border-amber-300 hover:shadow-md dark:border-slate-800'
-                )}
-              >
-                <CardHeader className="pb-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="max-w-[75%] truncate text-[10px] border-amber-300 bg-amber-50 text-amber-900">
-                      {def.badge}
-                    </Badge>
-                    {isSelected && <Badge className="bg-amber-500 text-slate-950 font-black">Active</Badge>}
-                  </div>
-                  <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
-                  <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3 pt-0">
-                  <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    <span className="truncate font-medium">{def.punjabiTitle}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-emerald-700 font-bold">LIVE SYNC</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <Button
-                      type="button"
-                      variant={isSelected ? 'default' : 'outline'}
-                      className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold"
-                      onClick={() => {
-                        switchEnhancedReport(def.id);
-                        setTimeout(() => {
-                          document.getElementById('fee-live-datasheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 40);
-                      }}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{isSelected ? 'Viewing' : 'Open'}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold border-emerald-300 text-emerald-800 hover:bg-emerald-50"
-                      onClick={() => {
-                        const built = generateReconciliationReport(def.id, {
-                          students,
-                          studentReceipts,
-                          classFees,
-                          feeStructures,
-                          branchName,
-                          branchId: currentBranchId || currentUserProfile?.branchId,
-                          filters: { session: selectedSession },
-                        });
-                        exportEnhancedFeeReportToExcel(built);
-                      }}
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      <span className="truncate">Excel</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      className="h-9 min-w-0 px-2 gap-1 bg-amber-500 text-[11px] font-black text-slate-950 hover:bg-amber-400"
-                      onClick={async () => {
-                        const built = generateReconciliationReport(def.id, {
-                          students,
-                          studentReceipts,
-                          classFees,
-                          feeStructures,
-                          branchName,
-                          branchId: currentBranchId || currentUserProfile?.branchId,
-                          filters: { session: selectedSession },
-                        });
-                        await exportEnhancedFeeReportToPdf(built, currentBranchId || currentUserProfile?.branchId);
-                      }}
-                    >
-                      <Download className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">PDF</span>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
 
       {/* Report Catalogue Grid (Exact 15 Existing Reports, Hidden on Print) */}
       <section className="print:hidden space-y-4" aria-labelledby="fee-report-catalog-title">
@@ -2078,6 +1993,124 @@ export function ReportsHub({
           })}
         </div>
       </section>
+        </TabsContent>
+
+        {/* TAB 2: FEE RECONCILE REGISTERS (9 AUTOMATED REGISTERS) */}
+        <TabsContent value="reconcile_registers" className="m-0 space-y-6">
+          <div id="fee-reconcile-live-panel" className="scroll-mt-24">
+            <FeeReconciliationReportsPanel
+              activeReportId={activeEnhancedReportId}
+              onSelectReport={switchEnhancedReport}
+              onOpenStudent={onOpenStudent}
+            />
+          </div>
+
+          <section className="print:hidden space-y-4" aria-labelledby="fee-recon-catalog-title">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h3 id="fee-recon-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
+                  Fee Reconcile Registers Catalogue
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                  Live automation connecting Fee Hub receipts, Cash in Hand custody, Bank deposits, Sequence audit &amp; Exception detection.
+                </p>
+              </div>
+              <Badge variant="outline" className="w-fit border-amber-300 text-amber-800 bg-amber-50 text-xs font-bold">
+                {ENHANCED_FEE_REPORT_DEFINITIONS.length} reconcile registers
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => {
+                const isSelected = activeEnhancedReportId === def.id;
+                return (
+                  <Card
+                    key={def.id}
+                    className={cn(
+                      'group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
+                      isSelected
+                        ? 'border-amber-500 ring-2 ring-amber-500/20'
+                        : 'border-slate-200 hover:border-amber-300 hover:shadow-md dark:border-slate-800'
+                    )}
+                  >
+                    <CardHeader className="pb-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <Badge variant="outline" className="max-w-[75%] truncate text-[10px] border-amber-300 bg-amber-50 text-amber-900">
+                          {def.badge}
+                        </Badge>
+                        {isSelected && <Badge className="bg-amber-500 text-slate-950 font-black">Active</Badge>}
+                      </div>
+                      <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                      <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3 pt-0">
+                      <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="truncate font-medium">{def.punjabiTitle}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-emerald-700 font-bold">LIVE SYNC</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <Button
+                          type="button"
+                          variant={isSelected ? 'default' : 'outline'}
+                          className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold"
+                          onClick={() => {
+                            switchEnhancedReport(def.id);
+                            setTimeout(() => {
+                              document.getElementById('fee-reconcile-live-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 40);
+                          }}
+                        >
+                          <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{isSelected ? 'Viewing' : 'Open'}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                          onClick={() => {
+                            const built = generateReconciliationReport(def.id, {
+                              students,
+                              studentReceipts,
+                              classFees,
+                              feeStructures,
+                              branchName,
+                              branchId: currentBranchId || currentUserProfile?.branchId,
+                              filters: { session: selectedSession },
+                            });
+                            exportEnhancedFeeReportToExcel(built);
+                          }}
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <span className="truncate">Excel</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          className="h-9 min-w-0 px-2 gap-1 bg-amber-500 text-[11px] font-black text-slate-950 hover:bg-amber-400"
+                          onClick={async () => {
+                            const built = generateReconciliationReport(def.id, {
+                              students,
+                              studentReceipts,
+                              classFees,
+                              feeStructures,
+                              branchName,
+                              branchId: currentBranchId || currentUserProfile?.branchId,
+                              filters: { session: selectedSession },
+                            });
+                            await exportEnhancedFeeReportToPdf(built, currentBranchId || currentUserProfile?.branchId);
+                          }}
+                        >
+                          <Download className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">PDF</span>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
