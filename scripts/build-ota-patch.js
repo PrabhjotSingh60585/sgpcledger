@@ -112,7 +112,7 @@ if (!fs.existsSync(publicAssetsDir)) {
 if (fs.existsSync(otaStagingDir)) {
   try {
     fs.rmSync(otaStagingDir, { recursive: true, force: true });
-  } catch (_) {}
+  } catch (_) { }
 }
 fs.mkdirSync(otaStagingDir, { recursive: true });
 
@@ -248,14 +248,21 @@ if (fs.existsSync(standalonePkg)) {
   fs.copyFileSync(standalonePkg, path.join(otaStagingDir, '.next', 'standalone', 'package.json'));
 }
 
-// Include traced runtime dependencies not always bundled (e.g. node-zklib) if standalone node_modules exists
+// Include traced standalone runtime node_modules (next, react, firebase-admin, mysql2, node-zklib, etc.)
+// so SGPC Ledger Update.exe delivers a complete, self-contained standalone server runtime.
 const standaloneNodeModules = path.join(standaloneSrcDir, 'node_modules');
-const extraRuntimePackages = ['node-zklib'];
 if (fs.existsSync(standaloneNodeModules)) {
-  for (const pkgName of extraRuntimePackages) {
-    const srcPkgDir = path.join(standaloneNodeModules, pkgName);
-    if (fs.existsSync(srcPkgDir)) {
-      copyFolderSync(srcPkgDir, path.join(otaStagingDir, '.next', 'standalone', 'node_modules', pkgName));
+  const destNm = path.join(otaStagingDir, '.next', 'standalone', 'node_modules');
+  fs.mkdirSync(destNm, { recursive: true });
+  for (const entry of fs.readdirSync(standaloneNodeModules)) {
+    // Skip dev-only TypeScript compiler (~8.6 MB) to keep Update.exe comfortably under GitHub's 100 MB limit
+    if (entry === 'typescript' || entry === '.cache') continue;
+    const srcPkgDir = path.join(standaloneNodeModules, entry);
+    const destPkgDir = path.join(destNm, entry);
+    if (fs.lstatSync(srcPkgDir).isDirectory()) {
+      copyFolderSync(srcPkgDir, destPkgDir);
+    } else {
+      fs.copyFileSync(srcPkgDir, destPkgDir);
     }
   }
 }
@@ -294,7 +301,7 @@ console.log(`Generated files-manifest.json with ${filesManifest.length} entries.
 // 3b. Create OTA delta zip package
 const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
 if (fs.existsSync(zipPath)) {
-  try { fs.unlinkSync(zipPath); } catch (_) {}
+  try { fs.unlinkSync(zipPath); } catch (_) { }
 }
 
 console.log('[2/5] Compressing OTA delta files into sgpc-ledger-ota-update.zip...');
@@ -313,7 +320,7 @@ if (zipStats.size > 98 * 1024 * 1024) {
 let zipSha512 = '';
 try {
   zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
-} catch (_) {}
+} catch (_) { }
 
 // 4. Compile lightweight C# updater executable with embedded OTA zip payload
 console.log('[3/5] Compiling "assets/SGPC Ledger Update.exe" with embedded OTA payload...');
@@ -342,7 +349,7 @@ fs.copyFileSync(updaterOut, path.join(publicAssetsDir, 'SGPC Ledger Update.exe')
 for (const stalePublic of ['SGPC Ledger Setup.exe', 'sgpc-ledger-ota-update.zip']) {
   const p = path.join(publicAssetsDir, stalePublic);
   if (fs.existsSync(p)) {
-    try { fs.unlinkSync(p); } catch (_) {}
+    try { fs.unlinkSync(p); } catch (_) { }
   }
 }
 
@@ -373,7 +380,7 @@ try {
   if (fs.existsSync(otaStagingDir)) {
     fs.rmSync(otaStagingDir, { recursive: true, force: true });
   }
-} catch (_) {}
+} catch (_) { }
 
 console.log('[5/5] === UPDATER EXE & OTA BUILD COMPLETE (NO INSTALLER) ===');
 console.log(`  - Updater EXE : assets/SGPC Ledger Update.exe & public/assets/SGPC Ledger Update.exe (${exeSizeMb} MB)`);

@@ -1,7 +1,7 @@
 {
   "version": "2.7.0",
   "releaseName": "SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync",
-  "releaseDate": "2026-11-27T13:12:47.521Z",
+  "releaseDate": "2026-11-27T13:35:57.752Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
@@ -18,9 +18,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "/7/XhjXYFuSXxQ9G4jA/uQJb7l2ITaiRzSuSjC9yBwkJ2FDy2ucQupdh2sOhAKcIaH00Wf3559xyOkm3kwRTrw==",
-  "updaterSha512": "/7/XhjXYFuSXxQ9G4jA/uQJb7l2ITaiRzSuSjC9yBwkJ2FDy2ucQupdh2sOhAKcIaH00Wf3559xyOkm3kwRTrw==",
-  "zipSha512": "W8q+LrVQuZRHGHojER2bzooUHDjEMvOEIaQprpBZUCAcZCi0imMY1ktnXkbowhrCfRtu/BwTGgMbs309NgiLyw==",
-  "sizeBytes": 84797152,
-  "updaterSizeBytes": 84797152
+  "sha512": "uf+/nu4YhOSloHCuR6vGZz+M7dkZiVIH1unWjQoyYIxBEpswJi8lnnGjYORHicUK0rXG04IAnpOtUAUegwslUw==",
+  "updaterSha512": "uf+/nu4YhOSloHCuR6vGZz+M7dkZiVIH1unWjQoyYIxBEpswJi8lnnGjYORHicUK0rXG04IAnpOtUAUegwslUw==",
+  "zipSha512": "dYXzee7pL9zc+DA4UuQkybwpsMXQI8ex0ATLcVS2Vzyj1EqUz5ELGbU/DimzoIsT1BVKf4kEurxDimQRljMBog==",
+  "sizeBytes": 104212704,
+  "updaterSizeBytes": 104212704
 }
