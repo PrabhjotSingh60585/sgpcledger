@@ -8,6 +8,7 @@ import { NetworkWarningBanner } from '@/components/network/network-warning-banne
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { UniversalLetterPopupDialog } from '@/components/ui/universal-letter-popup-dialog';
 import { InAppDownloaderPreviewDialog } from '@/components/system/in-app-downloader-preview';
+import { OtaUpdateDialog } from '@/components/system/ota-update-dialog';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -26,6 +27,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <Toaster />
         <UniversalLetterPopupDialog />
         <InAppDownloaderPreviewDialog />
+        <OtaUpdateDialog />
       </NetworkStatusProvider>
     </ThemeProvider>
   );

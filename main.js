@@ -1119,7 +1119,7 @@ function isNewerVersion(remote, local) {
  * redirects (GitHub release assets redirect to a CDN) and returning the
  * response body as a Buffer.
  */
-function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000) {
+function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000, onProgress = null) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const done = (err, buf) => {
@@ -1134,16 +1134,41 @@ function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000) {
           res.resume();
           const next = new URL(res.headers.location, url).toString();
           if (redirectLeft <= 0) return done(new Error(`Too many redirects while fetching ${url}`));
-          httpsGetBuffer(next, redirectLeft - 1, timeoutMs).then((b) => done(null, b), done);
+          httpsGetBuffer(next, redirectLeft - 1, timeoutMs, onProgress).then((b) => done(null, b), done);
           return;
         }
         if (res.statusCode !== 200) {
           res.resume();
           return done(new Error(`HTTP ${res.statusCode} while fetching ${url}`));
         }
+        const totalBytes = Number(res.headers['content-length']) || 0;
+        let receivedBytes = 0;
+        let lastEmitAt = 0;
+        let lastPercent = -1;
         const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('data', (c) => {
+          chunks.push(c);
+          receivedBytes += c.length;
+          if (typeof onProgress === 'function') {
+            const now = Date.now();
+            const percent = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100)) : 0;
+            if (now - lastEmitAt >= 120 || percent !== lastPercent) {
+              lastEmitAt = now;
+              lastPercent = percent;
+              try {
+                onProgress({ receivedBytes, totalBytes, percent });
+              } catch (_) {}
+            }
+          }
+        });
+        res.on('end', () => {
+          if (typeof onProgress === 'function') {
+            try {
+              onProgress({ receivedBytes, totalBytes: totalBytes || receivedBytes, percent: 100 });
+            } catch (_) {}
+          }
+          done(null, Buffer.concat(chunks));
+        });
         res.on('error', done);
       });
       req.setTimeout(timeoutMs, () => {
@@ -1413,7 +1438,23 @@ async function runCloudOtaCheck(interactive = true) {
 /**
  * Offers the user the newly published cloud release.
  */
+let pendingOtaExePath = null;
+let latestOtaInfo = null;
+
+function emitOtaEvent(channel, payload) {
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(channel, payload);
+    }
+  } catch (_) {}
+}
+
 function promptCloudOtaUpdate(info) {
+  latestOtaInfo = info;
+  if (mainWindow && !mainWindow.isDestroyed() && isPrimaryUrlLoaded) {
+    emitOtaEvent('ota:update-available', info);
+    return;
+  }
   const featureList = info.features && info.features.length
     ? `\n\nNew in this release:\n\u2022 ${info.features.join('\n\u2022 ')}`
     : '';
@@ -1426,13 +1467,27 @@ function promptCloudOtaUpdate(info) {
       `Cloud version: v${info.cloudVersion}\n` +
       (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
       featureList +
-      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud and install the update in-place now? (No full installer required.)',
-    buttons: ['Download && Install Update', 'Remind Me Later'],
+      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud now?',
+    buttons: ['Download Update', 'Remind Me Later'],
     defaultId: 0,
     cancelId: 1,
   });
   if (res === 0) {
-    downloadAndApplyCloudOtaPatch(info).catch((err) => {
+    downloadAndApplyCloudOtaPatch(info, { deferInstall: true }).then((readyPath) => {
+      if (!readyPath) return;
+      const installChoice = dialog.showMessageBoxSync(mainWindow, {
+        type: 'info',
+        title: 'Update Ready to Install',
+        message: `SGPC Ledger v${info.cloudVersion} is downloaded (100%) and verified.`,
+        detail: 'Click Install Now to update immediately, or Install Later to apply it later.',
+        buttons: ['Install Now', 'Install Later'],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (installChoice === 0) {
+        launchUpdaterAndQuit(readyPath);
+      }
+    }).catch((err) => {
       dialog.showErrorBox(
         'Cloud OTA Update Failed',
         `Could not download or apply the update:\n${err.message}`
@@ -1474,7 +1529,8 @@ function launchUpdaterAndQuit(exePath) {
  * large ZIP archive), verifies its PE header and SHA-512 digest, and launches
  * it in-place against the current installation directory.
  */
-async function downloadAndApplyCloudOtaPatch(info) {
+async function downloadAndApplyCloudOtaPatch(info, options = {}) {
+  const deferInstall = options.deferInstall !== false;
   const expectedSha512 = (info && (info.updaterSha512 || info.sha512))
     ? String(info.updaterSha512 || info.sha512).trim()
     : null;
@@ -1506,9 +1562,21 @@ async function downloadAndApplyCloudOtaPatch(info) {
             console.log(`[SGPC OTA] Skipping stale local Update.exe (${localExe}) because sha512 does not match v${info && info.cloudVersion}.`);
             continue;
           }
-          console.log(`[SGPC OTA] Found verified local Update.exe on disk: ${localExe}. Launching...`);
-          launchUpdaterAndQuit(localExe);
-          return;
+          const stat = fs.statSync(localExe);
+          pendingOtaExePath = localExe;
+          console.log(`[SGPC OTA] Found verified local Update.exe on disk: ${localExe}.`);
+          emitOtaEvent('ota:download-progress', {
+            status: 'ready',
+            cloudVersion: info && info.cloudVersion,
+            savePath: localExe,
+            receivedBytes: stat.size,
+            totalBytes: stat.size,
+            percent: 100,
+          });
+          if (!deferInstall) {
+            launchUpdaterAndQuit(localExe);
+          }
+          return localExe;
         }
       } catch (e) {
         console.warn(`[SGPC OTA] Local Update.exe check failed for ${localExe}:`, e.message);
@@ -1536,17 +1604,21 @@ async function downloadAndApplyCloudOtaPatch(info) {
   ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
 
   const emitProgress = (payload) => {
-    try {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('download-progress', payload);
-      }
-    } catch (_) {}
+    emitOtaEvent('download-progress', payload);
   };
 
   let lastError = null;
   for (const url of candidateUrls) {
     try {
       console.log(`[SGPC OTA] Downloading Update.exe from ${url} ...`);
+      emitOtaEvent('ota:download-progress', {
+        status: 'downloading',
+        cloudVersion: info && info.cloudVersion,
+        url,
+        receivedBytes: 0,
+        totalBytes: 84 * 1024 * 1024,
+        percent: 0,
+      });
       emitProgress({
         id: 'ota-updater-exe',
         filename: 'SGPC Ledger Update.exe',
@@ -1556,7 +1628,30 @@ async function downloadAndApplyCloudOtaPatch(info) {
         totalBytes: 84 * 1024 * 1024,
         state: 'progressing',
       });
-      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
+      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000, ({ receivedBytes, totalBytes, percent }) => {
+        try {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.setProgressBar(percent / 100);
+          }
+        } catch (_) {}
+        emitOtaEvent('ota:download-progress', {
+          status: 'downloading',
+          cloudVersion: info && info.cloudVersion,
+          url,
+          receivedBytes,
+          totalBytes: totalBytes || 84 * 1024 * 1024,
+          percent,
+        });
+        emitProgress({
+          id: 'ota-updater-exe',
+          filename: 'SGPC Ledger Update.exe',
+          url,
+          savePath: destPath,
+          receivedBytes,
+          totalBytes: totalBytes || 84 * 1024 * 1024,
+          state: 'progressing',
+        });
+      });
       if (!buf || buf.length < 1024 * 1024) throw new Error('Downloaded Update.exe is empty or truncated');
 
       // Verify Windows PE magic signature ('MZ')
@@ -1572,6 +1667,19 @@ async function downloadAndApplyCloudOtaPatch(info) {
       }
 
       fs.writeFileSync(destPath, buf);
+      pendingOtaExePath = destPath;
+      try {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+      } catch (_) {}
+      emitOtaEvent('ota:download-progress', {
+        status: 'ready',
+        cloudVersion: info && info.cloudVersion,
+        url,
+        savePath: destPath,
+        receivedBytes: buf.length,
+        totalBytes: buf.length,
+        percent: 100,
+      });
       emitProgress({
         id: 'ota-updater-exe',
         filename: 'SGPC Ledger Update.exe',
@@ -1581,13 +1689,26 @@ async function downloadAndApplyCloudOtaPatch(info) {
         totalBytes: buf.length,
         state: 'completed',
       });
-      launchUpdaterAndQuit(destPath);
-      return;
+      if (!deferInstall) {
+        launchUpdaterAndQuit(destPath);
+      }
+      return destPath;
     } catch (err) {
       lastError = err;
       console.warn(`[SGPC OTA] Download failed from ${url}:`, err.message);
     }
   }
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+  } catch (_) {}
+  emitOtaEvent('ota:download-progress', {
+    status: 'error',
+    cloudVersion: info && info.cloudVersion,
+    error: (lastError && lastError.message) || 'All cloud Update.exe sources failed',
+    receivedBytes: 0,
+    totalBytes: 0,
+    percent: 0,
+  });
   emitProgress({
     id: 'ota-updater-exe',
     filename: 'SGPC Ledger Update.exe',
@@ -2564,6 +2685,33 @@ ipcMain.handle('file:download-url', async (event, url) => {
     return { success: true };
   }
   return { success: false, error: 'Download window unavailable' };
+});
+
+ipcMain.handle('ota:start-download', async (event, info) => {
+  try {
+    const targetInfo = info || latestOtaInfo || (await runCloudOtaCheck(false));
+    if (!targetInfo) return { success: false, error: 'Update metadata unavailable' };
+    const savedPath = await downloadAndApplyCloudOtaPatch(targetInfo, { deferInstall: true });
+    return { success: true, savePath: savedPath };
+  } catch (err) {
+    return { success: false, error: err && err.message ? err.message : 'Download failed' };
+  }
+});
+
+ipcMain.handle('ota:install-now', async () => {
+  const exePath = pendingOtaExePath || path.join(app.getPath('userData'), 'SGPC Ledger Update.exe');
+  if (!exePath || !fs.existsSync(exePath)) {
+    return { success: false, error: 'Downloaded updater executable not found.' };
+  }
+  launchUpdaterAndQuit(exePath);
+  return { success: true };
+});
+
+ipcMain.handle('ota:install-later', async () => {
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+  } catch (_) {}
+  return { success: true, savePath: pendingOtaExePath };
 });
 
 ipcMain.handle('file:preview-read', async (event, filePath) => {

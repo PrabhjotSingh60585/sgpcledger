@@ -11,6 +11,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
   kickCashDrawer: (printerName) => ipcRenderer.invoke('cash-drawer:kick', printerName),
   checkOta: () => ipcRenderer.invoke('ota:check'),
+  startOtaDownload: (info) => ipcRenderer.invoke('ota:start-download', info),
+  installOtaNow: () => ipcRenderer.invoke('ota:install-now'),
+  installOtaLater: () => ipcRenderer.invoke('ota:install-later'),
+  onOtaAvailable: (callback) => {
+    const handler = (event, info) => callback(info);
+    ipcRenderer.on('ota:update-available', handler);
+    return () => ipcRenderer.removeListener('ota:update-available', handler);
+  },
+  onOtaProgress: (callback) => {
+    const handler = (event, progressInfo) => callback(progressInfo);
+    ipcRenderer.on('ota:download-progress', handler);
+    return () => ipcRenderer.removeListener('ota:download-progress', handler);
+  },
   onDownloadProgress: (callback) => {
     const handler = (event, progressInfo) => callback(progressInfo);
     ipcRenderer.on('download-progress', handler);
