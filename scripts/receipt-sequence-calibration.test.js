@@ -160,4 +160,8 @@ test('Payment History UI preserves cancelled receipts with cancelled photo proof
   assert.ok(ledgerSrc.includes('ReceiptBookCalibrationDialog'), 'StudentFeeLedger renders ReceiptBookCalibrationDialog');
   assert.ok(ledgerSrc.includes('Cancelled Photo'), 'Payment History provides button to view real cancelled receipt photo');
   assert.ok(!ledgerSrc.includes('Delete Receipt'), 'Payment History replaces Delete Receipt with Cancel Receipt preserving history');
+  assert.ok(
+    ledgerSrc.indexOf('Payment History') < ledgerSrc.indexOf('Monthly Fee Balance'),
+    'Payment History / receipt records table renders above Monthly Fee Balance table'
+  );
 });

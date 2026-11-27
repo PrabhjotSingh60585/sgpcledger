@@ -25,11 +25,11 @@ test('Academic Enrichment & Services merged into Academic Management with pendin
   assert.ok(!pendingMatch[1].includes(`'alumni'`), 'Does not duplicate Alumni Desk');
   assert.ok(!pendingMatch[1].includes(`'clubs'`), 'Does not duplicate Enrichment Clubs');
 
-  // 2. Embedded seamlessly inside existing 'enrichment' tab without creating extra top-level tabs
-  assert.ok(commandSrc.includes('embeddedPendingServices'), 'AcademicCommandCentre embeds SchoolProgramsHub inside enrichment tab');
-  assert.ok(!commandSrc.includes("value: 'services'"), 'No duplicate top-level Services tab added to AcademicCommandCentre');
+  // 2. Promoted Campus & Student Services to its own main tab inside AcademicCommandCentre with pending services only
+  assert.ok(commandSrc.includes('embeddedPendingServices'), 'AcademicCommandCentre embeds SchoolProgramsHub inside services main tab');
+  assert.ok(commandSrc.includes("value: 'services'"), 'Campus & Student Services promoted to main tab in AcademicCommandCentre');
 
   // 3. Sidebar removes separate Academic Enrichment & Services item and routes pending services under Academic Management
   assert.ok(!sidebarSrc.includes('/dashboard/school-programs/academic-enrichment'), 'Separate duplicate sidebar route removed');
-  assert.ok(sidebarSrc.includes('/dashboard/academics?tab=enrichment&service=laboratory'), 'Pending service subItems routed under Academic Management');
+  assert.ok(sidebarSrc.includes('/dashboard/academics?tab=services&service=laboratory'), 'Pending service subItems routed under Academic Management Services main tab');
 });

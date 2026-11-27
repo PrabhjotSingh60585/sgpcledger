@@ -53,20 +53,20 @@ export function AcademicCommandCentre() {
   const tabParam = searchParams.get('tab') || 'overview';
   const serviceParam = searchParams.get('service') || '';
   const teacherFilterParam = searchParams.get('teacherId') || '';
-  const [activeTab, setActiveTab] = React.useState<string>(tabParam);
-  const [enrichmentSubView, setEnrichmentSubView] = React.useState<'programs' | 'services'>(() =>
-    serviceParam ? 'services' : 'programs'
+  const [activeTab, setActiveTab] = React.useState<string>(() =>
+    serviceParam && (PENDING_ENRICHMENT_SERVICE_MODULES as string[]).includes(serviceParam)
+      ? 'services'
+      : tabParam
   );
 
   const { employees, classFees, branches, currentUserRole, currentUserProfile, leaveRequests, biometricData, holidays } = useData();
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (tabParam) {
-      setActiveTab(tabParam);
-    }
     if (serviceParam && (PENDING_ENRICHMENT_SERVICE_MODULES as string[]).includes(serviceParam)) {
-      setEnrichmentSubView('services');
+      setActiveTab('services');
+    } else if (tabParam) {
+      setActiveTab(tabParam);
     }
   }, [tabParam, serviceParam]);
 
@@ -74,6 +74,9 @@ export function AcademicCommandCentre() {
     setActiveTab(val);
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', val);
+    if (val !== 'services') {
+      params.delete('service');
+    }
     router.replace(`/dashboard/academics?${params.toString()}`);
   };
 
@@ -170,7 +173,7 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-2 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-slate-100/90 dark:bg-slate-800/90 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, color: 'indigo' },
               { value: 'students', label: 'Students & Admissions', icon: Users, color: 'emerald' },
@@ -178,7 +181,8 @@ export function AcademicCommandCentre() {
               { value: 'promotions_credentials', label: 'Promotions & Credentials', icon: GraduationCap, color: 'violet' },
               { value: 'studio', label: 'Timetable Studio', icon: CalendarDays, color: 'amber' },
               { value: 'performance', label: 'Performance & Learning Gaps', icon: BarChart3, color: 'indigo' },
-              { value: 'enrichment', label: 'Enrichment & Services', icon: Trophy, color: 'rose' },
+              { value: 'enrichment', label: 'Academic Enrichment', icon: Trophy, color: 'rose' },
+              { value: 'services', label: 'Campus & Student Services', icon: Building, color: 'orange' },
               { value: 'alumni', label: 'Alumni Desk', icon: Heart, color: 'cyan' },
             ].map(tab => (
               <TabsTrigger
@@ -382,53 +386,17 @@ export function AcademicCommandCentre() {
           <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
         </TabsContent>
 
-        {/* ACADEMIC ENRICHMENT & PENDING SERVICES MERGED WORKSPACE */}
-        <TabsContent value="enrichment" className="space-y-5 m-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5 shadow-2xs">
-            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
-              <button
-                type="button"
-                onClick={() => setEnrichmentSubView('programs')}
-                className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
-                  enrichmentSubView === 'programs'
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                Enrichment Programs &amp; Achievements
-              </button>
-              <button
-                type="button"
-                onClick={() => setEnrichmentSubView('services')}
-                className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
-                  enrichmentSubView === 'services'
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Campus &amp; Student Services
-                <Badge className="bg-white/20 text-inherit border-none text-[10px] font-black">
-                  {PENDING_ENRICHMENT_SERVICE_MODULES.length}
-                </Badge>
-              </button>
-            </div>
-            <p className="text-[11px] font-medium text-slate-500 px-2">
-              {enrichmentSubView === 'programs'
-                ? 'Clubs, Olympiads, Arts, Coding & Student Achievements'
-                : 'Laboratory, Sports Fixtures, Career Guidance, Scholarships, Discipline, Lost & Found, Events, Canteen & Seva'}
-            </p>
-          </div>
+        {/* ACADEMIC ENRICHMENT PROGRAMS & ACHIEVEMENTS */}
+        <TabsContent value="enrichment" className="space-y-6 m-0">
+          <AcademicEnrichmentHub />
+        </TabsContent>
 
-          {enrichmentSubView === 'programs' ? (
-            <AcademicEnrichmentHub />
-          ) : (
-            <SchoolProgramsHub
-              embeddedPendingServices
-              initialModule={serviceParam || 'laboratory'}
-            />
-          )}
+        {/* CAMPUS & STUDENT SERVICES MAIN TAB (9 PENDING OPERATIONAL REGISTERS) */}
+        <TabsContent value="services" className="space-y-6 m-0">
+          <SchoolProgramsHub
+            embeddedPendingServices
+            initialModule={serviceParam || 'laboratory'}
+          />
         </TabsContent>
 
         {/* ALUMNI DESK */}

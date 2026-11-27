@@ -569,7 +569,7 @@ export function SchoolProgramsHub({
                   setDetails({});
                   if (embeddedPendingServices) {
                     const params = new URLSearchParams(searchParams?.toString() || '');
-                    params.set('tab', 'enrichment');
+                    params.set('tab', 'services');
                     params.set('service', k);
                     router.replace(`/dashboard/academics?${params.toString()}`);
                   } else {

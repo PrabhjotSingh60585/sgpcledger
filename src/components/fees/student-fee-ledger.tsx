@@ -2033,77 +2033,7 @@ export function StudentFeeLedger({
               </div>
             </CardContent>
           </Card>
-          {/* Monthly ledger */}
-          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
-            <CardHeader className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">Monthly Fee Balance</CardTitle>
-                <p className="mt-1 text-xs text-slate-500">
-                  Month-wise demand with payments allocated against the oldest outstanding month.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs font-bold">
-                <Badge variant="outline" className="tabular-nums">Demand ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
-                <Badge className="bg-emerald-100 tabular-nums text-emerald-800 hover:bg-emerald-100">Paid ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
-                <Badge className="bg-rose-100 tabular-nums text-rose-800 hover:bg-rose-100">Balance ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {monthlyFeeBreakdown.length ? (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader className="bg-white">
-                      <TableRow className="border-b border-slate-200">
-                        <TableHead className="pl-6 text-[11px] font-black uppercase tracking-wide text-slate-500">Month</TableHead>
-                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Fee due</TableHead>
-                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Paid</TableHead>
-                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Balance</TableHead>
-                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {monthlyFeeBreakdown.map(row => (
-                        <TableRow key={row.month} className="text-sm hover:bg-slate-50/60">
-                          <TableCell className="pl-6 font-bold text-slate-900">
-                            <span className="flex flex-wrap items-center gap-2">
-                              {row.month}
-                              {row.beforeAdmission && (
-                                <Badge variant="outline" className="text-[9px] font-bold text-slate-500">Before admission</Badge>
-                              )}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-slate-700">₹{currencyFormatter.format(row.due)}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-emerald-700">₹{currencyFormatter.format(row.paid)}</TableCell>
-                          <TableCell className={cn('text-right font-black tabular-nums', row.balance > 0 ? 'text-rose-700' : 'text-emerald-700')}>
-                            ₹{currencyFormatter.format(row.balance)}
-                          </TableCell>
-                          <TableCell className="pr-6 text-right">
-                            <Badge
-                              variant="outline"
-                              className={
-                                row.balance <= 0
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : row.paid > 0
-                                    ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                    : 'border-rose-200 bg-rose-50 text-rose-700'
-                              }
-                            >
-                              {row.balance <= 0 ? 'Paid' : row.paid > 0 ? 'Partial' : 'Unpaid'}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="p-6 text-sm text-slate-500">
-                  No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-          {/* Payment history */}
+          {/* Payment history / Receipt records (shown above Monthly Fee Balance) */}
           <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
             <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
               <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
@@ -2333,6 +2263,76 @@ export function StudentFeeLedger({
               ) : (
                 <p className="p-6 text-sm text-slate-500">
                   {hasActiveHistoryFilter ? 'No receipts match the selected filters.' : 'No receipts have been issued for this student yet.'}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+          {/* Monthly ledger */}
+          <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
+            <CardHeader className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-sm font-black uppercase tracking-wide text-slate-700">Monthly Fee Balance</CardTitle>
+                <p className="mt-1 text-xs text-slate-500">
+                  Month-wise demand with payments allocated against the oldest outstanding month.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs font-bold">
+                <Badge variant="outline" className="tabular-nums">Demand ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.due, 0))}</Badge>
+                <Badge className="bg-emerald-100 tabular-nums text-emerald-800 hover:bg-emerald-100">Paid ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.paid, 0))}</Badge>
+                <Badge className="bg-rose-100 tabular-nums text-rose-800 hover:bg-rose-100">Balance ₹{currencyFormatter.format(monthlyFeeBreakdown.reduce((sum, row) => sum + row.balance, 0))}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {monthlyFeeBreakdown.length ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-white">
+                      <TableRow className="border-b border-slate-200">
+                        <TableHead className="pl-6 text-[11px] font-black uppercase tracking-wide text-slate-500">Month</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Fee due</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Paid</TableHead>
+                        <TableHead className="text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Balance</TableHead>
+                        <TableHead className="pr-6 text-right text-[11px] font-black uppercase tracking-wide text-slate-500">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {monthlyFeeBreakdown.map(row => (
+                        <TableRow key={row.month} className="text-sm hover:bg-slate-50/60">
+                          <TableCell className="pl-6 font-bold text-slate-900">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {row.month}
+                              {row.beforeAdmission && (
+                                <Badge variant="outline" className="text-[9px] font-bold text-slate-500">Before admission</Badge>
+                              )}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-slate-700">₹{currencyFormatter.format(row.due)}</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-emerald-700">₹{currencyFormatter.format(row.paid)}</TableCell>
+                          <TableCell className={cn('text-right font-black tabular-nums', row.balance > 0 ? 'text-rose-700' : 'text-emerald-700')}>
+                            ₹{currencyFormatter.format(row.balance)}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Badge
+                              variant="outline"
+                              className={
+                                row.balance <= 0
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : row.paid > 0
+                                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }
+                            >
+                              {row.balance <= 0 ? 'Paid' : row.paid > 0 ? 'Partial' : 'Unpaid'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <p className="p-6 text-sm text-slate-500">
+                  No fee structure is assigned to this student. Assign a fee structure to calculate monthly dues.
                 </p>
               )}
             </CardContent>
