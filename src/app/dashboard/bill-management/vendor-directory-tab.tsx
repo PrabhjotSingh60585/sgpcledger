@@ -52,6 +52,10 @@ import { useToast } from '@/hooks/use-toast';
 import type { Party, Employee } from '@/lib/types';
 import Link from 'next/link';
 import { hasPermission } from '@/lib/permission-presets';
+import {
+  classifyPartyBucket,
+  findMatchingStaffForParty,
+} from '@/lib/party-staff-classifier';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -60,46 +64,12 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-type PartyBucket = 'vendors' | 'contractors' | 'staff' | 'staff_advance';
-
-function classifyPartyBucket(p: Party): PartyBucket {
-  const name = String(p.name || '').trim();
-  const cat = String(p.category || '').trim().toLowerCase();
-  if (
-    cat === 'staff advance' ||
-    /^advance\b/i.test(name) ||
-    /\badvance\b.*\ba\/?c\b/i.test(name)
-  ) {
-    return 'staff_advance';
-  }
-  if (p.type === 'Staff') {
-    return 'staff';
-  }
-  if (
-    p.type === 'Contractor' ||
-    cat.includes('contractor') ||
-    /\bcontractor(s)?\b/i.test(name)
-  ) {
-    return 'contractors';
-  }
-  return 'vendors';
-}
-
-function normalizeAdvancePersonName(raw: string): string {
-  return String(raw || '')
-    .replace(/\badvance\b/gi, '')
-    .replace(/\ba\/?c\b/gi, '')
-    .replace(/[()[\]{}._-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
-
 export function VendorDirectoryTab() {
   const { parties, employees, expenses, purchaseOrders, deleteParty, updateParty, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [vendorTypeFilter, setVendorTypeFilter] = React.useState<'all' | 'vendors' | 'contractors' | 'staff' | 'staff_advance' | 'with_purchases'>('all');
+  const [selectedStaffFilterId, setSelectedStaffFilterId] = React.useState<string>('all');
   const [linkingPartyId, setLinkingPartyId] = React.useState<string | null>(null);
   const [isAutoLinking, setIsAutoLinking] = React.useState(false);
 
@@ -112,37 +82,30 @@ export function VendorDirectoryTab() {
     return parties.filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
   }, [parties]);
 
-  const bucketCounts = React.useMemo(() => {
-    const counts = { vendors: 0, contractors: 0, staff: 0, staff_advance: 0 };
-    vendorList.forEach(p => {
-      counts[classifyPartyBucket(p)] += 1;
-    });
-    return counts;
-  }, [vendorList]);
-
   const employeeById = React.useMemo(() => {
     const map = new Map<string, Employee>();
     (employees || []).forEach(e => map.set(e.id, e));
     return map;
   }, [employees]);
 
-  const findMatchingEmployeeForParty = React.useCallback((p: Party): Employee | undefined => {
-    if (p.linkedEmployeeId && employeeById.has(p.linkedEmployeeId)) {
-      return employeeById.get(p.linkedEmployeeId);
-    }
-    if (p.linkedStaffId) {
-      const byStaffId = (employees || []).find(
-        e => String(e.biometricId || '') === String(p.linkedStaffId) || String(e.srNo || '') === String(p.linkedStaffId)
-      );
-      if (byStaffId) return byStaffId;
-    }
-    const clean = normalizeAdvancePersonName(p.name);
-    if (!clean) return undefined;
-    return (employees || []).find(e => {
-      const empName = String(e.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      return empName && (empName === clean || empName.includes(clean) || clean.includes(empName));
+  const bucketCounts = React.useMemo(() => {
+    const counts = { vendors: 0, contractors: 0, staff: 0, staff_advance: 0 };
+    vendorList.forEach(p => {
+      counts[classifyPartyBucket(p, employees || [], employeeById)] += 1;
     });
-  }, [employeeById, employees]);
+    return counts;
+  }, [vendorList, employees, employeeById]);
+
+  const findMatchingEmployeeForParty = React.useCallback(
+    (p: Party): Employee | undefined => findMatchingStaffForParty(p, employees || [], employeeById),
+    [employeeById, employees]
+  );
+
+  React.useEffect(() => {
+    if (vendorTypeFilter !== 'staff' && vendorTypeFilter !== 'staff_advance' && selectedStaffFilterId !== 'all') {
+      setSelectedStaffFilterId('all');
+    }
+  }, [vendorTypeFilter, selectedStaffFilterId]);
 
   const handleLinkPartyToStaff = async (party: Party, employeeId: string) => {
     const emp = employeeById.get(employeeId);
@@ -153,7 +116,7 @@ export function VendorDirectoryTab() {
       await updateParty(party.id, party.userId, {
         linkedEmployeeId: emp.id,
         linkedStaffId: staffCode,
-        category: classifyPartyBucket(party) === 'staff_advance' ? 'Staff Advance' : party.category,
+        category: classifyPartyBucket(party, employees || [], employeeById) === 'staff_advance' ? 'Staff Advance' : party.category,
       });
       toast({
         title: 'Linked to Staff ID',
@@ -175,7 +138,8 @@ export function VendorDirectoryTab() {
     let linkedCount = 0;
     try {
       for (const p of vendorList) {
-        if (classifyPartyBucket(p) !== 'staff_advance') continue;
+        const bkt = classifyPartyBucket(p, employees || [], employeeById);
+        if (bkt !== 'staff_advance' && bkt !== 'staff') continue;
         if (p.linkedEmployeeId) continue;
         const match = findMatchingEmployeeForParty(p);
         if (match) {
@@ -183,7 +147,7 @@ export function VendorDirectoryTab() {
           await updateParty(p.id, p.userId, {
             linkedEmployeeId: match.id,
             linkedStaffId: staffCode,
-            category: 'Staff Advance',
+            category: bkt === 'staff_advance' ? 'Staff Advance' : (p.category || 'Staff'),
           });
           linkedCount++;
         }
@@ -228,28 +192,40 @@ export function VendorDirectoryTab() {
 
   const filteredVendors = React.useMemo(() => {
     return vendorList.filter(v => {
+      const bucket = classifyPartyBucket(v, employees || [], employeeById);
+      const matchedEmp = findMatchingEmployeeForParty(v);
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q || (
         v.name.toLowerCase().includes(q) ||
         (v.phoneNumber && v.phoneNumber.toLowerCase().includes(q)) ||
         (v.email && v.email.toLowerCase().includes(q)) ||
         (v.address && v.address.toLowerCase().includes(q)) ||
-        v.type.toLowerCase().includes(q)
+        v.type.toLowerCase().includes(q) ||
+        (matchedEmp && (
+          matchedEmp.name.toLowerCase().includes(q) ||
+          (matchedEmp.designation && matchedEmp.designation.toLowerCase().includes(q)) ||
+          (matchedEmp.biometricId && String(matchedEmp.biometricId).toLowerCase().includes(q)) ||
+          (matchedEmp.srNo !== undefined && String(matchedEmp.srNo).includes(q))
+        ))
       );
 
       if (!matchesSearch) return false;
 
       if (vendorTypeFilter === 'vendors') {
-        return classifyPartyBucket(v) === 'vendors';
+        return bucket === 'vendors';
       }
       if (vendorTypeFilter === 'contractors') {
-        return classifyPartyBucket(v) === 'contractors';
+        return bucket === 'contractors';
       }
       if (vendorTypeFilter === 'staff') {
-        return classifyPartyBucket(v) === 'staff';
+        if (bucket !== 'staff') return false;
+        if (selectedStaffFilterId !== 'all' && matchedEmp?.id !== selectedStaffFilterId) return false;
+        return true;
       }
       if (vendorTypeFilter === 'staff_advance') {
-        return classifyPartyBucket(v) === 'staff_advance';
+        if (bucket !== 'staff_advance') return false;
+        if (selectedStaffFilterId !== 'all' && matchedEmp?.id !== selectedStaffFilterId) return false;
+        return true;
       }
       if (vendorTypeFilter === 'with_purchases') {
         const s = vendorStats[v.id];
@@ -258,7 +234,7 @@ export function VendorDirectoryTab() {
 
       return true;
     });
-  }, [vendorList, searchQuery, vendorTypeFilter, vendorStats]);
+  }, [vendorList, employees, employeeById, findMatchingEmployeeForParty, searchQuery, vendorTypeFilter, selectedStaffFilterId, vendorStats]);
 
   const totalVendorSpend = React.useMemo(() => {
     return Object.values(vendorStats).reduce((sum, item) => sum + item.totalSpend, 0);
@@ -307,7 +283,7 @@ export function VendorDirectoryTab() {
             </div>
           </div>
           <div className="text-2xl font-black tracking-tight mt-2 text-emerald-700 dark:text-emerald-400">
-            {vendorList.filter(v => v.type === 'Vendor').length}
+            {bucketCounts.vendors}
           </div>
           <p className="text-[11px] font-bold text-emerald-600/80 mt-0.5">
             Designated commercial suppliers
@@ -423,7 +399,23 @@ export function VendorDirectoryTab() {
             </button>
           </div>
 
-          {vendorTypeFilter === 'staff_advance' && bucketCounts.staff_advance > 0 && canManageVendors && (
+          {(vendorTypeFilter === 'staff' || vendorTypeFilter === 'staff_advance') && (
+            <Select value={selectedStaffFilterId} onValueChange={setSelectedStaffFilterId}>
+              <SelectTrigger className="h-9 w-48 rounded-xl text-xs font-bold bg-indigo-50/70 border-indigo-200">
+                <SelectValue placeholder="Filter by Staff Name..." />
+              </SelectTrigger>
+              <SelectContent className="max-h-64">
+                <SelectItem value="all" className="text-xs font-bold">All Matched Staff</SelectItem>
+                {(employees || []).map((emp) => (
+                  <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                    {emp.name} {emp.designation ? `(${emp.designation})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {(vendorTypeFilter === 'staff_advance' || vendorTypeFilter === 'staff') && (bucketCounts.staff_advance + bucketCounts.staff) > 0 && canManageVendors && (
             <Button
               type="button"
               variant="outline"
@@ -482,7 +474,7 @@ export function VendorDirectoryTab() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredVendors.map((vendor) => {
             const stats = vendorStats[vendor.id] || { totalSpend: 0, expenseCount: 0, poCount: 0 };
-            const bucket = classifyPartyBucket(vendor);
+            const bucket = classifyPartyBucket(vendor, employees || [], employeeById);
             const linkedEmployee = vendor.linkedEmployeeId ? employeeById.get(vendor.linkedEmployeeId) : undefined;
             const suggestedEmployee = !linkedEmployee && (bucket === 'staff_advance' || bucket === 'staff')
               ? findMatchingEmployeeForParty(vendor)
