@@ -54,6 +54,25 @@ interface WhatsNewSlide {
 
 const SLIDES: WhatsNewSlide[] = [
   {
+    id: 'version-3-0-major-release',
+    badge: 'v3.0 Major Release',
+    title: 'Budget Management 3.0, Grant Management 3.0 & Accounts UI',
+    punjabiTitle: 'ਬਜਟ ਪ੍ਰਬੰਧਨ 3.0, ਗ੍ਰਾਂਟ ਪ੍ਰਬੰਧਨ 3.0 ਅਤੇ ਖਾਤਾ ਪ੍ਰਣਾਲੀ ਅਪਡੇਟ',
+    summary: 'SGPC Ledger v3.0 delivers the 7-tab Institutional Budget Control Centre with authoritative PDF preview, complete Grant Management 3.0 with bank-verified receipts & QR Utilisation Certificates (UC), 33 new Budget & Grant reports, and a streamlined Accounts Management interface.',
+    icon: Zap,
+    accentBg: 'from-amber-500/25 via-emerald-600/15 to-slate-950 border-amber-400/40 text-amber-400',
+    badgeColor: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-slate-950 font-black',
+    isSpecialOta: true,
+    features: [
+      { title: 'Budget Management 3.0 & Authoritative PDF Preview', desc: '7-tab institutional budget control with Demand Calculation Engine, commitment release, supplementary & reappropriation governance, and 15 official Budget reports.' },
+      { title: 'Grant Management 3.0 & Official UC Centre', desc: 'Transaction-ID deduplicated balances showing true deficits, bank-verified inflows, Salary Desk integration, and QR-verified Utilisation Certificate (UC) PDFs with 18 Grant reports.' },
+      { title: 'Accounts Management UI Upgrade', desc: 'Refined Ledger & Chart of Accounts workspace with clearer bank reconciliation, hierarchy summaries, and streamlined controls.' },
+      { title: 'SGPC Ledger Update.exe v3.0 Rapid Delivery', desc: 'Live in-app download progress with Install Now / Install Later and full standalone Next.js 3.0 payload.' }
+    ],
+    actionLabel: 'Open Grant Management 3.0',
+    actionHref: '/dashboard/grant'
+  },
+  {
     id: 'version-2-7-major-release',
     badge: 'v2.7 Major Release',
     title: 'Fee Reconciliation Reports, Campus Services & Admin Branch Sync',
@@ -260,15 +279,15 @@ export function WhatsNewModal({ open, onOpenChange }: WhatsNewModalProps) {
       const data = await res.json();
       setOtaStatus({
         checked: true,
-        isLatest: data?.version === '2.7.0' || data?.version === '2.7',
-        version: data?.version || '2.7.0',
+        isLatest: data?.version === '3.0.0' || data?.version === '3.0',
+        version: data?.version || '3.0.0',
         releaseDate: data?.releaseDate || new Date().toISOString()
       });
     } catch (_) {
       setOtaStatus({
         checked: true,
         isLatest: true,
-        version: '2.7.0',
+        version: '3.0.0',
         releaseDate: new Date().toISOString()
       });
     } finally {

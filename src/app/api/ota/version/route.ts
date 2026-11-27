@@ -28,18 +28,17 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '2.7.0',
-        releaseName: 'SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync',
+        version: '3.0.0',
+        releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery',
-          '9 Fee Reconciliation Reports, Receipt Record above Monthly Fee Balance & Cancelled Photo Proof',
-          'Unified Academic Management with merged Academic Enrichment & Campus Student Services',
-          'Admin Branches & Approval Workflow Sync with Firestore Security & API Hydration',
-          'Vendors, Contractors, Staff & Staff Advance Tab Category Switcher & Staff Matching',
-          'Interactive Salary Sheet filtered by applied salary structure heads & Staff Sr. No.',
+          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
+          'Budget Management 3.0: 7-tab institutional control centre, Demand Engine & authoritative PDF preview',
+          'Grant Management 3.0: Transaction-ID deduplicated engine, bank-verified inflows, Salary linkage & Official UC PDFs',
+          '33 Budget & Grant reports registered in Central Unified Report Catalogue',
+          'Upgraded Accounts Management UI and Central Audit Grant Oversight',
         ],
         type: 'updater_exe',
         filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',

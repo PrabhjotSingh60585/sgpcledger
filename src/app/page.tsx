@@ -248,14 +248,14 @@ export default function HomePage() {
               )}
             </button>
 
-            {/* What's New 2.7 Trigger */}
+            {/* What's New 3.0 Trigger */}
             <button
               onClick={() => setWhatsNewOpen(true)}
               className="h-9 px-3 rounded-xl border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
-              title="What's New in SGPC Ledger 2.7"
+              title="What's New in SGPC Ledger 3.0"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>What's New 2.7</span>
+              <span>What's New 3.0</span>
             </button>
 
             <Link href="/dashboard/help" className="hidden lg:inline-flex">
@@ -383,10 +383,10 @@ export default function HomePage() {
         <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 via-amber-50 to-amber-100 dark:from-amber-950/70 dark:via-amber-900/50 dark:to-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 shadow-md shadow-xl backdrop-blur-md mb-6 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.16em]">
-            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · SGPC LEDGER 2.7
+            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · SGPC LEDGER 3.0
           </span>
           <Badge className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 ml-1">
-            Version 2.7 Live
+            Version 3.0 Live
           </Badge>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
           <button
@@ -453,7 +453,7 @@ export default function HomePage() {
             onClick={() => setWhatsNewOpen(true)}
             className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
           >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 2.7 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 3.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
           </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
@@ -1114,7 +1114,7 @@ export default function HomePage() {
                         <span className="h-3 w-3 rounded-full bg-rose-500" />
                         <span className="h-3 w-3 rounded-full bg-amber-500" />
                         <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-bold font-bold ml-2">SGPC-DAK-CORE-v2.7</span>
+                        <span className="text-[10px] font-mono text-slate-800 dark:text-slate-300 font-bold font-bold ml-2">SGPC-DAK-CORE-v3.0</span>
                       </div>
                       <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] font-mono">
                         LIVE REGISTRY
@@ -1836,7 +1836,7 @@ export default function HomePage() {
               </span>
               <span>•</span>
               <span className="text-amber-800 dark:text-amber-400 font-black">
-                SGPC Ledger ERP v2.7
+                SGPC Ledger ERP v3.0
               </span>
             </div>
           </div>

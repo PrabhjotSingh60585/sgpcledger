@@ -41,15 +41,14 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '2.7.0',
-        releaseName: 'SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync',
+        version: '3.0.0',
+        releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
         releaseDate: new Date().toISOString(),
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
-          '9 Fee Reconciliation Reports with Monthly Fee Balance & Cancelled Receipt Proof',
-          'Campus & Student Services integrated inside Academic Management',
-          'Vendor, Contractor, Staff & Staff Advance Tab Category Switcher with Staff matching',
-          'Admin Branches & Approval Workflow Sync + Applied-Head Interactive Salary Sheet',
+          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
+          'Budget Management 3.0: 7-tab control centre, authoritative PDF preview & 15 reports',
+          'Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, UC Centre & 18 reports',
+          'Upgraded Accounts Management UI and SGPC Institutional Governance',
         ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
@@ -59,7 +58,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '2.7.0');
+    const latestVersion = String(manifest.version || '3.0.0');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(

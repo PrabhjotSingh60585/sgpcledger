@@ -1,16 +1,15 @@
 {
-  "version": "2.7.0",
-  "releaseName": "SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync",
-  "releaseDate": "2026-11-27T13:35:57.752Z",
+  "version": "3.0.0",
+  "releaseName": "SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control",
+  "releaseDate": "2026-11-27T16:23:52.367Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
-    "Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)",
-    "9 Fee Reconciliation Reports, Receipt Record above Monthly Fee Balance & Cancelled Receipt Proof",
-    "Unified Academic Management with Campus & Student Services and Academic Enrichment",
-    "Admin Branches & Approval Workflow Sync with Firestore Security & API Hydration",
-    "Vendors, Contractors, Staff & Staff Advance Tab Category Switcher with Staff Matching",
-    "Applied-Head Interactive Salary Sheet with Staff Sr. No. Alignment",
+    "Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)",
+    "Budget Management 3.0: 7-tab control centre, Demand Engine & authoritative PDF preview",
+    "Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, Salary linkage & Official UC PDFs",
+    "33 new Budget & Grant reports registered in Central Unified Report Catalogue",
+    "Upgraded Accounts Management UI & Central Audit Grant Oversight",
     "Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning"
   ],
   "type": "updater_exe",
@@ -18,9 +17,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "uf+/nu4YhOSloHCuR6vGZz+M7dkZiVIH1unWjQoyYIxBEpswJi8lnnGjYORHicUK0rXG04IAnpOtUAUegwslUw==",
-  "updaterSha512": "uf+/nu4YhOSloHCuR6vGZz+M7dkZiVIH1unWjQoyYIxBEpswJi8lnnGjYORHicUK0rXG04IAnpOtUAUegwslUw==",
-  "zipSha512": "dYXzee7pL9zc+DA4UuQkybwpsMXQI8ex0ATLcVS2Vzyj1EqUz5ELGbU/DimzoIsT1BVKf4kEurxDimQRljMBog==",
-  "sizeBytes": 104212704,
-  "updaterSizeBytes": 104212704
+  "sha512": "yCvVoaFoWmu8+ei0pyBojTBT+VIlnRvuIPpKdjAFHmnX2e6om8pszUJ/y6LxmVU3/AbzZ0gj3BgeVywG7K/6wA==",
+  "updaterSha512": "yCvVoaFoWmu8+ei0pyBojTBT+VIlnRvuIPpKdjAFHmnX2e6om8pszUJ/y6LxmVU3/AbzZ0gj3BgeVywG7K/6wA==",
+  "zipSha512": "ivn+/0uFPlkHg8nmLpBrCu7y0wmETyaKWpchJqJF1AWcrLg1c3hpyOLJXa2yrazx/XvHvP5PeLcBXsDwSJAvbw==",
+  "sizeBytes": 104777440,
+  "updaterSizeBytes": 104777440
 }
