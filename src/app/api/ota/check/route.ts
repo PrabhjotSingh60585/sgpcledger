@@ -41,14 +41,15 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '2.3.1',
-        releaseName: 'SGPC Ledger ERP - Direct Updater EXE Release',
+        version: '2.7.0',
+        releaseName: 'SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync',
         releaseDate: new Date().toISOString(),
         features: [
           'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
-          'In-App Downloader & Multi-File Previewer (PDF, Images, Excel/CSV, Text/JSON/Logs)',
-          'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue and live auto-refresh',
-          'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
+          '9 Fee Reconciliation Reports with Monthly Fee Balance & Cancelled Receipt Proof',
+          'Campus & Student Services integrated inside Academic Management',
+          'Vendor, Contractor, Staff & Staff Advance Tab Category Switcher with Staff matching',
+          'Admin Branches & Approval Workflow Sync + Applied-Head Interactive Salary Sheet',
         ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '2.6.0');
+    const latestVersion = String(manifest.version || '2.7.0');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(

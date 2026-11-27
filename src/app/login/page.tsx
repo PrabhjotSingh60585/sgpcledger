@@ -181,7 +181,7 @@ export default function LoginLandingPage() {
               Technical Support
             </a>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-              SGPC Ledger ERP v2.6
+              SGPC Ledger ERP v2.7
             </div>
           </div>
         </div>

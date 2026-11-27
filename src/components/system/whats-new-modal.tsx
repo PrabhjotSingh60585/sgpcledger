@@ -54,6 +54,25 @@ interface WhatsNewSlide {
 
 const SLIDES: WhatsNewSlide[] = [
   {
+    id: 'version-2-7-major-release',
+    badge: 'v2.7 Major Release',
+    title: 'Fee Reconciliation Reports, Campus Services & Admin Branch Sync',
+    punjabiTitle: 'ਫੀਸ ਰਿਪੋਰਟਾਂ, ਕੈਂਪਸ ਸੇਵਾਵਾਂ ਅਤੇ ਐਡਮਿਨ ਬ੍ਰਾਂਚ ਸਿੰਕ 2.7 ਅਪਡੇਟ',
+    summary: 'SGPC Ledger v2.7 delivers 9 Fee Reconciliation Reports with cancelled photo proof, unified Campus & Student Services inside Academic Management, Vendor/Contractor/Staff tab category switching, and fixed Admin Branches & Approval Workflow syncing via SGPC Ledger Update.exe.',
+    icon: Zap,
+    accentBg: 'from-amber-500/25 via-emerald-600/15 to-slate-950 border-amber-400/40 text-amber-400',
+    badgeColor: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-slate-950 font-black',
+    isSpecialOta: true,
+    features: [
+      { title: '9 Fee Reconciliation & Monthly Balance Reports', desc: 'Dedicated Fee Reconciliation Register and Reports tabs with Receipt Record above Monthly Fee Balance and cancelled receipt photo proof.' },
+      { title: 'Unified Academic Management & Campus Services', desc: 'Merged pending Academic Enrichment & Services and Campus Student Services cleanly into Academic Management as main tabs.' },
+      { title: 'Vendor, Contractor, Staff & Category Switcher', desc: 'Staff-name matching in Vendor & Supplier tabs plus inline and dialog Tab Category switching across Vendors, Contractors, Staff & Staff Advance.' },
+      { title: 'Admin Branches, Workflow Sync & v2.7 Updater', desc: 'Repaired Admin Branches & Approval Workflow data fetching, applied-head Interactive Salary Sheet with Sr. No., and updated SGPC Ledger Update.exe.' }
+    ],
+    actionLabel: 'Open Approvals & Branches',
+    actionHref: '/dashboard/workflows'
+  },
+  {
     id: 'version-2-6-major-release',
     badge: 'v2.6 Major Release',
     title: 'Interactive Salary Sheet, Direct-to-Branch Leaves & ~80 MB Updater EXE',
@@ -241,15 +260,15 @@ export function WhatsNewModal({ open, onOpenChange }: WhatsNewModalProps) {
       const data = await res.json();
       setOtaStatus({
         checked: true,
-        isLatest: data?.version === '2.6.0' || data?.version === '2.6',
-        version: data?.version || '2.6.0',
+        isLatest: data?.version === '2.7.0' || data?.version === '2.7',
+        version: data?.version || '2.7.0',
         releaseDate: data?.releaseDate || new Date().toISOString()
       });
     } catch (_) {
       setOtaStatus({
         checked: true,
         isLatest: true,
-        version: '2.6.0',
+        version: '2.7.0',
         releaseDate: new Date().toISOString()
       });
     } finally {

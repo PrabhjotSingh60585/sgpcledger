@@ -120,17 +120,17 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP - Direct Updater EXE Release',
+  releaseName: 'SGPC Ledger ERP v2.7 - Unified Campus Services, Fee Reports & Admin Sync',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
     'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (replaces ZIP OTA download)',
-    'In-App Downloader & Multi-File Previewer (PDF, Images, Excel/CSV, Text/JSON/Logs)',
-    'Consolidated Single Online Biometric Pull Center (Desktop) with SDK_Php_Mongo command queue, full parameters, and live auto-refresh',
-    'Strict Web App Offline-Only USB & File Importer mode while preserving offline queue sync',
-    'Internal Auditor Control Centre with 15-Rule Engine, Audit Objections Desk, and Central Governance',
-    'Per-report tailored Fee Reports filters and unified reporting controls',
+    '9 Fee Reconciliation Reports, Receipt Record above Monthly Fee Balance & Cancelled Receipt Proof',
+    'Unified Academic Management with Campus & Student Services and Academic Enrichment',
+    'Admin Branches & Approval Workflow Sync with Firestore Security & API Hydration',
+    'Vendors, Contractors, Staff & Staff Advance Tab Category Switcher with Staff Matching',
+    'Applied-Head Interactive Salary Sheet with Staff Sr. No. Alignment',
     'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
   ],
   type: 'updater_exe',

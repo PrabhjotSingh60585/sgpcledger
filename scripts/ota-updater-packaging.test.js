@@ -13,7 +13,7 @@ test('OTA build configuration excludes installer and includes full desktop runti
   const updaterSrc = fs.readFileSync(path.join(rootDir, 'scripts', 'updater', 'Program.cs'), 'utf8');
   const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
 
-  assert.equal(pkg.version, '2.6.0');
+  assert.equal(pkg.version, '2.7.0');
   assert.ok(!buildScript.includes("fs.copyFileSync(setupExe"), 'build-ota-patch.js must not copy SGPC Ledger Setup.exe');
   assert.ok(buildScript.includes('-TargetFile'), 'sign-executables.ps1 should target only SGPC Ledger Update.exe');
   assert.ok(updaterSrc.includes('CloseRunningProcesses(installPath)'), 'Updater must close running Electron and Node child processes');
@@ -32,8 +32,8 @@ test('Generated OTA Update.exe, version.json, and files-manifest.json are valid 
   const publicUpdaterExe = path.join(rootDir, 'public', 'assets', 'SGPC Ledger Update.exe');
   const publicZip = path.join(rootDir, 'public', 'assets', 'sgpc-ledger-ota-update.zip');
 
-  assert.equal(versionJson.version, '2.6.0');
-  assert.equal(publicVersionJson.version, '2.6.0');
+  assert.equal(versionJson.version, '2.7.0');
+  assert.equal(publicVersionJson.version, '2.7.0');
   assert.equal(versionJson.type, 'updater_exe');
   assert.ok(versionJson.sha512 && versionJson.sha512.length > 20, 'version.json must include sha512');
   assert.ok(fs.existsSync(assetsUpdaterExe), 'assets/SGPC Ledger Update.exe must exist');
@@ -80,7 +80,7 @@ test('SGPC Ledger Update.exe applies update in-place to mock install dir while p
     });
 
     const updatedVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'version.json'), 'utf8'));
-    assert.equal(updatedVersion.version, '2.6.0');
+    assert.equal(updatedVersion.version, '2.7.0');
     assert.ok(fs.existsSync(path.join(appDir, '.next', 'standalone', 'server.js')), 'Standalone server.js must be extracted');
     assert.ok(fs.existsSync(path.join(appDir, 'scripts', 'desktop', 'biometric-direct-manager.js')), 'Desktop scripts must be extracted');
     assert.equal(fs.existsSync(path.join(staleChunksDir, 'stale-old-chunk-999.js')), false, 'Stale old chunk must be pruned');
