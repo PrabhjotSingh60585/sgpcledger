@@ -82,6 +82,19 @@ const modules = [
 
 type Module = typeof modules[number][0];
 
+/** Pending Campus & Student Services modules not covered by AcademicEnrichmentHub / CampusAlumniHub. */
+export const PENDING_ENRICHMENT_SERVICE_MODULES: Module[] = [
+  'laboratory',
+  'sports',
+  'career',
+  'scholarships',
+  'discipline',
+  'lost_found',
+  'events',
+  'canteen',
+  'volunteering',
+];
+
 type RecordItem = {
   id: string;
   title: string;
@@ -175,7 +188,13 @@ const fields: Record<Module, { key: string; label: string; placeholder?: string;
   ]
 };
 
-export function SchoolProgramsHub() {
+export function SchoolProgramsHub({
+  embeddedPendingServices = false,
+  initialModule,
+}: {
+  embeddedPendingServices?: boolean;
+  initialModule?: string;
+} = {}) {
   const { currentUser, currentBranchId, currentUserProfile, currentUserRole, getEntityName } = useData();
   const { toast } = useToast();
   const { isPunjabi } = useLanguage();
@@ -224,21 +243,36 @@ export function SchoolProgramsHub() {
     }
   };
 
-  const group = routeGroup ? groups[routeGroup] : undefined;
+  const group = embeddedPendingServices
+    ? {
+        title: 'Campus & Student Services (Operational Registers)',
+        paTitle: 'ਕੈਂਪਸ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ',
+        subtitle: 'Pending operational registers merged into Academic Management — Laboratories, Sports Fixtures, Career Guidance, Scholarships, Discipline, Lost & Found, Events, Canteen & Seva.',
+        icon: GraduationCap,
+        gradient: 'from-violet-950 via-fuchsia-900 to-indigo-950 border-fuchsia-800/40',
+        badge: 'Academic Services',
+        tabs: PENDING_ENRICHMENT_SERVICE_MODULES,
+      }
+    : routeGroup
+      ? groups[routeGroup]
+      : undefined;
   const standalone = Boolean(group);
 
   // Top Tabs: overview, create, register, approvals, reports
   const [activeMainTab, setActiveMainTab] = React.useState<'overview' | 'create' | 'register' | 'approvals' | 'reports'>('overview');
-  const [module, setModule] = React.useState<Module>('laboratory');
+  const [module, setModule] = React.useState<Module>(() =>
+    initialModule && modules.some(m => m[0] === initialModule) ? (initialModule as Module) : 'laboratory'
+  );
 
-  // Sync module from URL query or default to first in group
+  // Sync module from URL query (?module= or ?service=) or default to first in group
   React.useEffect(() => {
-    const requested = searchParams?.get('module');
-    const target = requested && group?.tabs.includes(requested as Module) ? requested : group?.tabs[0];
+    const requested = searchParams?.get('service') || searchParams?.get('module') || initialModule;
+    const allowedTabs = group?.tabs || (modules.map(m => m[0]) as Module[]);
+    const target = requested && allowedTabs.includes(requested as Module) ? requested : allowedTabs[0];
     if (target && modules.some(m => m[0] === target)) {
       setModule(target as Module);
     }
-  }, [searchParams, routeGroup, group]);
+  }, [searchParams, routeGroup, initialModule, embeddedPendingServices]);
 
   const [branchId, setBranchId] = React.useState(String(currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || (currentUserProfile as any)?.branch || ''));
   
@@ -454,8 +488,9 @@ export function SchoolProgramsHub() {
   const HeaderIcon = currentGroup.icon;
 
   return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-6 p-4 pb-16 md:p-8">
-      {/* 1. EXECUTIVE COMMAND HEADER (Matches Academic Command Centre standard) */}
+    <div className={embeddedPendingServices ? 'space-y-5' : 'mx-auto w-full max-w-[1800px] space-y-6 p-4 pb-16 md:p-8'}>
+      {/* 1. EXECUTIVE COMMAND HEADER (Skipped in embedded Academic Management tab to avoid duplicate headers) */}
+      {!embeddedPendingServices && (
       <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-r ${currentGroup.gradient} p-6 md:p-8 text-white shadow-2xl border`}>
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
@@ -517,10 +552,12 @@ export function SchoolProgramsHub() {
           </div>
         )}
       </div>
+      )}
 
       {/* 2. SUB-MODULE CHIPS / SELECTOR */}
       <div className="rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 p-2 border border-slate-200/80 dark:border-slate-700/80 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
           {currentGroup.tabs.map(k => {
             const def = modules.find(m => m[0] === k)!;
             const isSel = module === k;
@@ -530,7 +567,14 @@ export function SchoolProgramsHub() {
                 onClick={() => {
                   setModule(k);
                   setDetails({});
-                  router.push(`${pathname}?module=${k}`);
+                  if (embeddedPendingServices) {
+                    const params = new URLSearchParams(searchParams?.toString() || '');
+                    params.set('tab', 'enrichment');
+                    params.set('service', k);
+                    router.replace(`/dashboard/academics?${params.toString()}`);
+                  } else {
+                    router.push(`${pathname}?module=${k}`);
+                  }
                 }}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all shadow-xs ${
                   isSel
@@ -548,6 +592,28 @@ export function SchoolProgramsHub() {
               </button>
             );
           })}
+          </div>
+          {embeddedPendingServices && (
+            <div className="flex items-center gap-2 pr-1">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setActiveMainTab('create')}
+                className="h-8 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold gap-1"
+              >
+                <Plus className="h-3.5 w-3.5 text-fuchsia-400" /> New {selectedDef[1]}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => load()}
+                className="h-8 rounded-xl text-xs font-bold gap-1 bg-white"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

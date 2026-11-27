@@ -45,13 +45,18 @@ import { buildAbsentStaffIds, getHolidayForDate } from '@/lib/attendance-academi
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, TimetableSubstitutionLog, AcademicSubject } from '@/lib/types';
 import { AcademicEnrichmentHub } from './academic-enrichment-hub';
 import { CampusAlumniHub } from './campus-alumni-hub';
+import { SchoolProgramsHub, PENDING_ENRICHMENT_SERVICE_MODULES } from '@/components/school-programs/school-programs-hub';
 
 export function AcademicCommandCentre() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tabParam = searchParams.get('tab') || 'overview';
+  const serviceParam = searchParams.get('service') || '';
   const teacherFilterParam = searchParams.get('teacherId') || '';
   const [activeTab, setActiveTab] = React.useState<string>(tabParam);
+  const [enrichmentSubView, setEnrichmentSubView] = React.useState<'programs' | 'services'>(() =>
+    serviceParam ? 'services' : 'programs'
+  );
 
   const { employees, classFees, branches, currentUserRole, currentUserProfile, leaveRequests, biometricData, holidays } = useData();
   const { toast } = useToast();
@@ -60,7 +65,10 @@ export function AcademicCommandCentre() {
     if (tabParam) {
       setActiveTab(tabParam);
     }
-  }, [tabParam]);
+    if (serviceParam && (PENDING_ENRICHMENT_SERVICE_MODULES as string[]).includes(serviceParam)) {
+      setEnrichmentSubView('services');
+    }
+  }, [tabParam, serviceParam]);
 
   const handleTabChange = (val: string) => {
     setActiveTab(val);
@@ -374,9 +382,53 @@ export function AcademicCommandCentre() {
           <TimetableHub key={studioInitialTab} initialTab={studioInitialTab} />
         </TabsContent>
 
-        {/* ACADEMIC ENRICHMENT & SERVICES */}
-        <TabsContent value="enrichment" className="space-y-6 m-0">
-          <AcademicEnrichmentHub />
+        {/* ACADEMIC ENRICHMENT & PENDING SERVICES MERGED WORKSPACE */}
+        <TabsContent value="enrichment" className="space-y-5 m-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 p-2.5 shadow-2xs">
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+              <button
+                type="button"
+                onClick={() => setEnrichmentSubView('programs')}
+                className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+                  enrichmentSubView === 'programs'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                Enrichment Programs &amp; Achievements
+              </button>
+              <button
+                type="button"
+                onClick={() => setEnrichmentSubView('services')}
+                className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+                  enrichmentSubView === 'services'
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                Campus &amp; Student Services
+                <Badge className="bg-white/20 text-inherit border-none text-[10px] font-black">
+                  {PENDING_ENRICHMENT_SERVICE_MODULES.length}
+                </Badge>
+              </button>
+            </div>
+            <p className="text-[11px] font-medium text-slate-500 px-2">
+              {enrichmentSubView === 'programs'
+                ? 'Clubs, Olympiads, Arts, Coding & Student Achievements'
+                : 'Laboratory, Sports Fixtures, Career Guidance, Scholarships, Discipline, Lost & Found, Events, Canteen & Seva'}
+            </p>
+          </div>
+
+          {enrichmentSubView === 'programs' ? (
+            <AcademicEnrichmentHub />
+          ) : (
+            <SchoolProgramsHub
+              embeddedPendingServices
+              initialModule={serviceParam || 'laboratory'}
+            />
+          )}
         </TabsContent>
 
         {/* ALUMNI DESK */}
