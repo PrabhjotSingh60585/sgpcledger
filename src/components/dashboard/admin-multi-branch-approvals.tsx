@@ -91,11 +91,46 @@ export function AdminMultiBranchApprovalsHub() {
   });
 
   const [isProcessing, setIsProcessing] = React.useState(false);
-  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => {
-    const role = String(account.role || '').toLowerCase();
-    const email = String(account.email || '').toLowerCase();
-    return ['branch', 'branch_manager'].includes(role) || email.includes('babaajapalsingh');
-  }), [safeNonAdminUsers]);
+  const branchAccounts = React.useMemo(() => {
+    const merged = new Map<string, any>();
+    (branches || []).forEach((branch: any) => {
+      const id = String(branch.id || branch.branchId || branch.contactEmail || '').trim();
+      if (!id) return;
+      merged.set(id, {
+        uid: id,
+        id,
+        branchId: branch.branchId || id,
+        branchCode: branch.branchCode || branch.code,
+        displayName: branch.branchName || branch.name || branch.contactEmail || id,
+        name: branch.branchName || branch.name || id,
+        email: branch.contactEmail,
+      });
+    });
+
+    (safeNonAdminUsers || [])
+      .filter((account: any) => {
+        const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+        const email = String(account.email || '').toLowerCase();
+        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) || email.includes('babaajapalsingh');
+      })
+      .forEach((account: any) => {
+        const id = String(account.uid || account.id || account.branchId || account.email || '').trim();
+        if (!id) return;
+        const existing = merged.get(id) || {};
+        merged.set(id, {
+          ...existing,
+          ...account,
+          uid: id,
+          displayName: existing.displayName || account.branchName || account.displayName || account.name || account.email || id,
+        });
+      });
+
+    return Array.from(merged.values()).sort((a, b) =>
+      String(a.displayName || a.name || a.email || a.uid).localeCompare(
+        String(b.displayName || b.name || b.email || b.uid)
+      )
+    );
+  }, [branches, safeNonAdminUsers]);
 
   // Helper map for branch names
   const branchNameMap = React.useMemo(() => {
@@ -262,16 +297,16 @@ export function AdminMultiBranchApprovalsHub() {
   const pendingInstitutionRequests = React.useMemo(() => {
     return allRequests.filter(r => {
       const status = String(r.status || '').toLowerCase();
-      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
-      return status === 'pending_branch_review' || status === 'pending_principal' || stage === 'Pending_Principal';
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '').toLowerCase();
+      return status === 'pending_branch_review' || status === 'pending_principal' || stage === 'pending_principal' || (status === 'pending' && stage === 'principal');
     });
   }, [allRequests]);
 
   const pendingSecretaryRequests = React.useMemo(() => {
     return allRequests.filter(r => {
       const status = String(r.status || '').toLowerCase();
-      const stage = String((r as any).currentStage || (r as any).approvalStage || '');
-      return status === 'pending_secretary' || stage === 'Pending_Secretary_Education';
+      const stage = String((r as any).currentStage || (r as any).approvalStage || '').toLowerCase();
+      return status === 'pending_secretary' || stage === 'pending_secretary_education' || (status === 'pending' && stage === 'secretary_education');
     });
   }, [allRequests]);
 

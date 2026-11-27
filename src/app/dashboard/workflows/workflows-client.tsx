@@ -60,6 +60,7 @@ export function WorkflowsClient() {
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     employees,
+    isSuperAdmin,
   } = useData();
 
   const db = useFirestore();
@@ -67,6 +68,7 @@ export function WorkflowsClient() {
 
   const [activeTab, setActiveTab] = React.useState('inbox');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [workflowBranchFilter, setWorkflowBranchFilter] = React.useState<string>('all');
   const [workflowGroupFilter, setWorkflowGroupFilter] = React.useState<string>('all');
   const [workflowStaffFilter, setWorkflowStaffFilter] = React.useState<string>('all');
   const [workflowDateFrom, setWorkflowDateFrom] = React.useState<string>('');
@@ -112,9 +114,46 @@ export function WorkflowsClient() {
   const rejectedRequests = approvalRequests?.filter(r => r.status === 'Rejected') || [];
   const activePoliciesCount = workflowDefinitions?.filter(w => w.isActive).length || 0;
 
-  // Filtered Pending Requests based on date range, group/module, staff, and search query
+  // Filtered Pending Requests based on branch, date range, group/module, staff, and search query
+  const branchOptions = React.useMemo(() => {
+    const map = new Map<string, { id: string; label: string; keys: Set<string> }>();
+    (branches || []).forEach((b: any) => {
+      const id = String(b.id || b.branchId || '').trim();
+      if (!id) return;
+      const keys = new Set<string>([id, b.branchId, b.branchCode, b.contactEmail].filter(Boolean).map(String));
+      map.set(id, { id, label: b.branchName || b.name || id, keys });
+    });
+    (safeNonAdminUsers || []).forEach((u: any) => {
+      const id = String(u.uid || u.branchId || '').trim();
+      if (!id) return;
+      const existing = Array.from(map.values()).find((opt) =>
+        [u.uid, u.branchId, u.branchCode, u.email].filter(Boolean).some((k) => opt.keys.has(String(k)))
+      );
+      if (existing) {
+        [u.uid, u.branchId, u.branchCode, u.email].filter(Boolean).forEach((k) => existing.keys.add(String(k)));
+      } else {
+        const keys = new Set<string>([id, u.branchId, u.branchCode, u.email].filter(Boolean).map(String));
+        map.set(id, { id, label: u.branchName || u.displayName || u.name || u.email || id, keys });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [branches, safeNonAdminUsers]);
+
+  const getBranchDisplayLabel = React.useCallback((branchId?: string) => {
+    if (!branchId) return 'Central Office';
+    if (branchId === 'central') return 'All Branches (Central Policy)';
+    const matched = branchOptions.find((opt) => opt.keys.has(branchId));
+    return matched?.label || branchId;
+  }, [branchOptions]);
+
   const pendingRequests = React.useMemo(() => {
+    const selectedBranchOpt = workflowBranchFilter === 'all'
+      ? null
+      : branchOptions.find((opt) => opt.id === workflowBranchFilter);
     return rawPendingRequests.filter(req => {
+      if (selectedBranchOpt && !selectedBranchOpt.keys.has(req.branchId || '')) {
+        return false;
+      }
       // Group / Module Filter
       if (workflowGroupFilter !== 'all' && req.module !== workflowGroupFilter) {
         return false;
@@ -141,13 +180,14 @@ export function WorkflowsClient() {
         const ref = (req.referenceId || '').toLowerCase();
         const by = (req.requestedByName || '').toLowerCase();
         const mod = (req.module || '').toLowerCase();
-        if (!title.includes(q) && !ref.includes(q) && !by.includes(q) && !mod.includes(q)) {
+        const branchLabel = getBranchDisplayLabel(req.branchId).toLowerCase();
+        if (!title.includes(q) && !ref.includes(q) && !by.includes(q) && !mod.includes(q) && !branchLabel.includes(q)) {
           return false;
         }
       }
       return true;
     });
-  }, [rawPendingRequests, workflowGroupFilter, workflowStaffFilter, workflowDateFrom, workflowDateTo, searchQuery]);
+  }, [rawPendingRequests, workflowBranchFilter, branchOptions, workflowGroupFilter, workflowStaffFilter, workflowDateFrom, workflowDateTo, searchQuery, getBranchDisplayLabel]);
 
   // Handle Add Policy
   const handleAddPolicy = async (e: React.FormEvent) => {
@@ -370,9 +410,12 @@ export function WorkflowsClient() {
     }
   };
 
-  // Operational workflow configuration belongs to Admin; Super Admin is excluded.
-  const userRole = (currentUserProfile?.role || '').toLowerCase();
-  const isAdmin = userRole === 'admin';
+  // Operational workflow configuration belongs to Admin / Auditor; Super Admin is excluded.
+  const userRole = String(currentUserProfile?.role || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+  const cleanEmail = String(currentUserProfile?.email || currentUser?.email || '').toLowerCase().trim();
+  const isAdmin =
+    !isSuperAdmin &&
+    (['admin', 'auditor', 'internal_auditor'].includes(userRole) || cleanEmail === 'iadesgpc@gmail.com');
 
   if (!isAdmin) {
     return (
@@ -771,6 +814,21 @@ export function WorkflowsClient() {
                 />
               </div>
 
+              {/* Branch Filter */}
+              <Select value={workflowBranchFilter} onValueChange={setWorkflowBranchFilter}>
+                <SelectTrigger className="w-[170px] h-8 text-xs font-bold rounded-xl">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Branches</SelectItem>
+                  {branchOptions.map((opt) => (
+                    <SelectItem key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               {/* Group / Module Filter */}
               <Select value={workflowGroupFilter} onValueChange={setWorkflowGroupFilter}>
                 <SelectTrigger className="w-[130px] h-8 text-xs font-bold rounded-xl">
@@ -863,9 +921,7 @@ export function WorkflowsClient() {
                               {req.module}
                             </Badge>
                             <Badge variant="secondary" className="font-bold text-xs bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
-                              {branches?.find(b => b.id === req.branchId || b.branchId === req.branchId)?.branchName ||
-                               safeNonAdminUsers?.find(u => u.uid === req.branchId)?.displayName ||
-                               'Branch'}
+                              {getBranchDisplayLabel(req.branchId)}
                             </Badge>
                             <span className="font-mono text-xs text-muted-foreground font-medium">
                               Ref: {req.referenceId}

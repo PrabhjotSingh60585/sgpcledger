@@ -61,7 +61,8 @@ service cloud.firestore {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
-          currentProfile().data.get('role', '') in ['admin', 'auditor']
+          currentProfile().data.get('role', '') is string &&
+          currentProfile().data.get('role', '').lower() in ['admin', 'auditor', 'internal_auditor']
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
@@ -302,17 +303,26 @@ service cloud.firestore {
       }
     }
 
+    // --- Institutional Branches Directory ---
+    match /branches/{branchId} {
+      allow read, list: if isSignedIn();
+      allow create, update: if isSuperAdmin() || isAdmin() || isBranchOwnerForBranch(branchId);
+      allow delete: if isSuperAdmin();
+    }
+
     // --- User Profiles & Personal Data ---
     match /users/{userId} {
       allow get: if isSignedIn() && (
         request.auth.uid == userId ||
         isSuperAdmin() ||
         isAdmin() ||
+        isExecutive() ||
+        isHeadOffice() ||
         isBranchOwnerForBranch(userId) ||
         isBranchOwnerOfUser(resource.data)
       );
       // Admin needs the institution-wide user directory to administer Branch and Staff permissions.
-      allow list: if isSuperAdmin() || isAdmin() || (
+      allow list: if isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() || (
         isBranch() &&
         isBranchOwnerOfUser(resource.data)
       );
@@ -476,15 +486,32 @@ service cloud.firestore {
     }
 
     match /workflow_definitions/{workflowId} {
-      allow read, list: if canUseOperationalWorkflow(resource.data.branchId);
-      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.branchId);
-      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.branchId)) &&
-        request.resource.data.branchId == resource.data.branchId;
-      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.branchId);
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
+      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
+    }
+
+    match /workflow_submissions/{submissionId} {
+      allow read, list: if isActiveUser() && !isSuperAdmin() && (
+        isAdmin() ||
+        isExecutive() ||
+        isHeadOffice() ||
+        canAccessBranch(resource.data.get('branchId', '')) ||
+        resource.data.get('staffUid', '') == request.auth.uid
+      );
+      allow write: if false; // Managed via /api/workflow-submissions
     }
 
     match /approval_requests/{requestId} {
-      allow read, list: if canUseOperationalWorkflow(resource.data.branchId);
+      allow read, list: if (
+        isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isHeadOffice())
+      ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
       allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId) &&
@@ -563,7 +590,29 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.branchId);
+      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
+    }
+
+    match /branch_unlock_keys/{branchId} {
+      allow read: if isSignedIn() && (
+        isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() ||
+        isBranchOwnerForBranch(branchId) || canAccessBranch(branchId)
+      );
+      allow list: if isSignedIn() && (isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice());
+      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation());
+      allow delete: if false;
+    }
+
+    match /fee_cash_handovers/{id} {
+      allow read, list: if isSignedIn() && (
+        isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() ||
+        canReadBranch(resource.data.get('branchId', ''))
+      );
+      allow create, update: if isSignedIn() && (
+        isAdmin() || belongsToBranch(request.resource.data.get('branchId', ''))
+      );
+      allow delete: if isAdmin();
     }
 
     // --- Institutional Registries (Read-Optimized for Stability) ---
@@ -1158,13 +1207,17 @@ service cloud.firestore {
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
       // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      );
       // Client writes are prohibited. All journals must post through the server-side accounting engine with transaction locks and balanced debits/credits.
       allow write: if false;
     }
 
     match /accounting_source_events/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      );
       allow write: if false;
     }
 
@@ -1174,7 +1227,9 @@ service cloud.firestore {
     }
 
     match /accounting_posting_exceptions/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(resource.data.branchId);
+      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
+        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      );
       allow write: if false;
     }
 

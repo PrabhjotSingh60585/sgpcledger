@@ -33,6 +33,11 @@ import { validateInventoryTransactionLink, type InventoryTransactionLink } from 
 import { getAllMasterAccounts, syncBankAccountToMaster, getMasterBankAccounts, getMasterCashAccounts, getMasterIncomeLedgers, getMasterExpenseLedgers, getMasterAdvanceControlLedgers, getMasterSalaryPayableLedgers } from '@/lib/financial-master-service';
 import { removeLinkedAccountingEntries } from '@/lib/accounts-store';
 import { purgeLinkedAccountingAndBrsEntries } from '@/lib/accounting-purge-service';
+import {
+  mergeAdminBranches,
+  mergeApprovalRequests,
+  mergeWorkflowDefinitions,
+} from '@/lib/admin-branches-workflows';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -818,7 +823,48 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     );
   }, [db, isBranch, currentUserProfile?.branchCode]);
   const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
-  const { data: branches } = useCollection<Branch>(useMemoFirebase(() => (db && user) ? collection(db, 'branches') : null, [db, user]));
+  const { data: branchesData } = useCollection<Branch>(useMemoFirebase(() => (db && user) ? collection(db, 'branches') : null, [db, user]));
+  const [adminHydratedBranches, setAdminHydratedBranches] = React.useState<Branch[]>([]);
+  const [adminHydratedWorkflows, setAdminHydratedWorkflows] = React.useState<WorkflowDefinition[]>([]);
+  const [adminHydratedApprovalRequests, setAdminHydratedApprovalRequests] = React.useState<ApprovalRequest[]>([]);
+  const [adminHydratedWorkflowSubmissions, setAdminHydratedWorkflowSubmissions] = React.useState<Array<Record<string, any>>>([]);
+
+  const refreshAdminBranchesAndWorkflows = React.useCallback(async () => {
+    if (!user || !(isSuperAdmin || isAdmin || isExecutive || isHeadOffice)) {
+      setAdminHydratedBranches([]);
+      setAdminHydratedWorkflows([]);
+      setAdminHydratedApprovalRequests([]);
+      setAdminHydratedWorkflowSubmissions([]);
+      return;
+    }
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/admin/branches-and-workflows', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) return;
+      const result = await response.json();
+      if (!result?.success) return;
+      if (Array.isArray(result.branches)) setAdminHydratedBranches(result.branches);
+      if (Array.isArray(result.workflowDefinitions)) setAdminHydratedWorkflows(result.workflowDefinitions);
+      if (Array.isArray(result.approvalRequests)) setAdminHydratedApprovalRequests(result.approvalRequests);
+      if (Array.isArray(result.workflowSubmissions)) setAdminHydratedWorkflowSubmissions(result.workflowSubmissions);
+    } catch (_) {
+      // Live Firestore listeners remain primary when available.
+    }
+  }, [user, isSuperAdmin, isAdmin, isExecutive, isHeadOffice]);
+
+  React.useEffect(() => {
+    void refreshAdminBranchesAndWorkflows();
+  }, [refreshAdminBranchesAndWorkflows]);
+
+  const branches = React.useMemo(() => {
+    return mergeAdminBranches(
+      [...(branchesData || []), ...adminHydratedBranches],
+      [...(allUsersData || []), ...(adminBranchesData || [])]
+    );
+  }, [branchesData, adminHydratedBranches, allUsersData, adminBranchesData]);
   const { data: primaryTeamMembers } = useCollection<TeamMember>(useMemoFirebase(() => {
     if (!db || !user || !currentUserProfile) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'team_members');
@@ -1270,23 +1316,40 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return scopedBranchIds.length > 1
       ? query(collection(db, 'fiscal_budgets'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'fiscal_budgets'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => {
+  }, [db, user, branchRootId, scopedBranchIds, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  const { data: workflowDefinitionsData } = useCollection<WorkflowDefinition>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'workflow_definitions');
     if (!branchRootId) return null;
-    return scopedBranchIds.length > 1
-      ? query(collection(db, 'workflow_definitions'), where('branchId', 'in', scopedBranchIds))
+    const workflowBranchIds = Array.from(new Set(['central', ...scopedBranchIds])).slice(0, 10);
+    return workflowBranchIds.length > 1
+      ? query(collection(db, 'workflow_definitions'), where('branchId', 'in', workflowBranchIds))
       : query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => {
+  }, [db, user, branchRootId, scopedBranchIds, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  const workflowDefinitions = React.useMemo(() => {
+    const merged = mergeWorkflowDefinitions(workflowDefinitionsData, adminHydratedWorkflows);
+    if (!selectedUserIdForAdmin) return merged;
+    const allowed = new Set(['central', ...scopedBranchIds]);
+    return merged.filter((item) => !item.branchId || allowed.has(item.branchId));
+  }, [workflowDefinitionsData, adminHydratedWorkflows, selectedUserIdForAdmin, scopedBranchIds]);
+  const { data: approvalRequestsData } = useCollection<ApprovalRequest>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'approval_requests');
     if (!branchRootId) return null;
     return scopedBranchIds.length > 1
       ? query(collection(db, 'approval_requests'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  }, [db, user, branchRootId, scopedBranchIds, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
+  const approvalRequests = React.useMemo(() => {
+    const merged = mergeApprovalRequests(
+      approvalRequestsData,
+      adminHydratedApprovalRequests,
+      adminHydratedWorkflowSubmissions
+    );
+    if (!selectedUserIdForAdmin) return merged;
+    const allowed = new Set(scopedBranchIds);
+    return merged.filter((item) => allowed.has(item.branchId));
+  }, [approvalRequestsData, adminHydratedApprovalRequests, adminHydratedWorkflowSubmissions, selectedUserIdForAdmin, scopedBranchIds]);
   const { data: students } = useCollection<Student>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'students');
@@ -1696,22 +1759,72 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   // Feature 5: Sequential Workflow
   const addWorkflowDefinition = React.useCallback(async (def: Omit<WorkflowDefinition, 'id' | 'branchId' | 'createdAt'>) => {
-    if (db && branchRootId) {
-      const id = uuidv4();
-      await setDoc(doc(db, 'workflow_definitions', id), { ...sanitizeUpdate(def), id, branchId: branchRootId, createdAt: new Date().toISOString() });
+    const targetBranchId = branchRootId || ((isAdmin || isExecutive || isHeadOffice) ? 'central' : null);
+    if (!db || !targetBranchId) return;
+    const id = uuidv4();
+    const payload = { ...sanitizeUpdate(def), id, branchId: targetBranchId, createdAt: new Date().toISOString() };
+    try {
+      await setDoc(doc(db, 'workflow_definitions', id), payload);
+    } catch (err) {
+      if (user && isAdmin) {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/admin/branches-and-workflows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'create_workflow_definition', definition: payload }),
+        });
+        if (!res.ok) throw err;
+      } else {
+        throw err;
+      }
     }
-  }, [db, branchRootId, sanitizeUpdate]);
+    await refreshAdminBranchesAndWorkflows();
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, user, sanitizeUpdate, refreshAdminBranchesAndWorkflows]);
 
   const updateWorkflowDefinition = React.useCallback(async (id: string, updates: Partial<WorkflowDefinition>) => {
-    if (db) await updateDoc(doc(db, 'workflow_definitions', id), sanitizeUpdate(updates));
-  }, [db, sanitizeUpdate]);
+    if (!db) return;
+    const cleanUpdates = sanitizeUpdate(updates);
+    try {
+      await updateDoc(doc(db, 'workflow_definitions', id), cleanUpdates);
+    } catch (err) {
+      if (user && isAdmin) {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/admin/branches-and-workflows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'update_workflow_definition', id, updates: cleanUpdates }),
+        });
+        if (!res.ok) throw err;
+      } else {
+        throw err;
+      }
+    }
+    await refreshAdminBranchesAndWorkflows();
+  }, [db, user, isAdmin, sanitizeUpdate, refreshAdminBranchesAndWorkflows]);
 
   const deleteWorkflowDefinition = React.useCallback(async (id: string) => {
-    if (db) await deleteDoc(doc(db, 'workflow_definitions', id));
-  }, [db]);
+    if (!db) return;
+    try {
+      await deleteDoc(doc(db, 'workflow_definitions', id));
+    } catch (err) {
+      if (user && isAdmin) {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/admin/branches-and-workflows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'delete_workflow_definition', id }),
+        });
+        if (!res.ok) throw err;
+      } else {
+        throw err;
+      }
+    }
+    await refreshAdminBranchesAndWorkflows();
+  }, [db, user, isAdmin, refreshAdminBranchesAndWorkflows]);
 
   const createApprovalRequest = React.useCallback(async (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => {
-    if (db && branchRootId) {
+    const targetBranchId = branchRootId || ((isAdmin || isExecutive || isHeadOffice) ? 'central' : null);
+    if (db && targetBranchId) {
       // Prevent duplicate pending requests for the same record; allow resubmission if Sent Back
       const existingReq = approvalRequests?.find(
         r => r.referenceId === req.referenceId &&
@@ -1740,6 +1853,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           }],
           updatedAt: now
         });
+        await refreshAdminBranchesAndWorkflows();
         return;
       }
 
@@ -1747,7 +1861,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await setDoc(doc(db, 'approval_requests', id), {
         ...sanitizeUpdate(req),
         id,
-        branchId: branchRootId,
+        branchId: targetBranchId,
         currentStepIndex: 0,
         approvalStage: 'principal',
         status: 'Pending',
@@ -1763,13 +1877,37 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         createdAt: now,
         updatedAt: now
       });
+      await refreshAdminBranchesAndWorkflows();
     }
-  }, [db, branchRootId, sanitizeUpdate, approvalRequests]);
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, sanitizeUpdate, approvalRequests, refreshAdminBranchesAndWorkflows]);
 
   const processApprovalAction = React.useCallback(async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => {
     if (!db || !user) return;
     const req = approvalRequests?.find(r => r.id === requestId);
     if (!req) throw new Error('Approval request not found or not accessible.');
+
+    if ((req as any).isWorkflowSubmission) {
+      const token = await user.getIdToken();
+      const apiAction = action === 'Approved' ? 'APPROVE' : action === 'Rejected' ? 'REJECT' : 'RETURN';
+      const response = await fetch('/api/workflow-submissions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          submissionId: (req as any).submissionId || req.id,
+          action: apiAction,
+          comments: comments || '',
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not process workflow submission action.');
+      }
+      await refreshAdminBranchesAndWorkflows();
+      return;
+    }
 
     const actorRole = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
 
@@ -1892,11 +2030,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       });
       await updateSourceRecord('Approved');
     }
-  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isSuperAdmin, isExecutive, approvalRequests, branchRootId]);
+    await refreshAdminBranchesAndWorkflows();
+  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isSuperAdmin, isExecutive, approvalRequests, branchRootId, refreshAdminBranchesAndWorkflows]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'approval_requests', id));
-  }, [db]);
+    await refreshAdminBranchesAndWorkflows();
+  }, [db, refreshAdminBranchesAndWorkflows]);
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
