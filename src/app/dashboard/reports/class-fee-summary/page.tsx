@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -957,8 +958,16 @@ function ClassFeeSummaryContent() {
   );
 }
 
-export default function ClassFeeSummaryReportPage() {
+function ClassFeeSummaryReportInner() {
+  const searchParams = useSearchParams();
+  const requestedReportId = searchParams.get('report') || undefined;
   const [reportSuiteView, setReportSuiteView] = React.useState<'suite' | 'proforma'>('suite');
+
+  React.useEffect(() => {
+    if (requestedReportId) {
+      setReportSuiteView('suite');
+    }
+  }, [requestedReportId]);
 
   return (
     <div className="space-y-6">
@@ -974,7 +983,7 @@ export default function ClassFeeSummaryReportPage() {
             )}
           >
             <BarChart3 className="h-4 w-4 text-amber-400" />
-            Fee Reports Suite (15-in-1 Unified Catalog)
+            Fee Reports Suite (Unified Catalog)
           </Button>
 
           <Button
@@ -992,23 +1001,29 @@ export default function ClassFeeSummaryReportPage() {
       </div>
 
       {reportSuiteView === 'suite' ? (
-        <ReportsHub />
+        <ReportsHub initialReportId={requestedReportId} />
       ) : (
-        <Suspense
-          fallback={
-            <div className="flex h-[60svh] w-full items-center justify-center">
-              <div className="flex flex-col items-center gap-4 text-slate-900">
-                <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
-                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-                  Loading SGPC Fee Detail Proformas...
-                </p>
-              </div>
-            </div>
-          }
-        >
-          <ClassFeeSummaryContent />
-        </Suspense>
+        <ClassFeeSummaryContent />
       )}
     </div>
+  );
+}
+
+export default function ClassFeeSummaryReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-[60svh] w-full items-center justify-center">
+          <div className="flex flex-col items-center gap-4 text-slate-900">
+            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+              Loading SGPC Fee Reports...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <ClassFeeSummaryReportInner />
+    </Suspense>
   );
 }

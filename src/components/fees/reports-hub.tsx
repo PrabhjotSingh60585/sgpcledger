@@ -68,6 +68,14 @@ import {
   sortFeeReportRows,
   getPresetDateRange,
 } from '@/lib/fee-report-filters';
+import {
+  ENHANCED_FEE_REPORT_DEFINITIONS,
+  exportEnhancedFeeReportToExcel,
+  exportEnhancedFeeReportToPdf,
+  generateReconciliationReport,
+  type EnhancedFeeReportId,
+} from '@/lib/fee-receipt-reconciliation-engine';
+import { FeeReconciliationReportsPanel } from '@/components/fees/fee-reconciliation-reports-panel';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -88,13 +96,33 @@ const REPORT_DOMAIN_GROUPS: Array<'Overview & Summary' | 'Collection & Receipts'
   'Concessions, Fleet & Audits',
 ];
 
-export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: string) => void } = {}) {
+const ENHANCED_FEE_REPORT_ID_SET = new Set<string>(
+  ENHANCED_FEE_REPORT_DEFINITIONS.map((d) => d.id)
+);
+
+export function ReportsHub({
+  onOpenStudent,
+  initialReportId,
+}: {
+  onOpenStudent?: (studentId: string) => void;
+  initialReportId?: string;
+} = {}) {
   const { toast } = useToast();
   const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserProfile, currentBranchId, branches } = useData();
   const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
   // Active Selection State
   const [selectedReportId, setSelectedReportId] = React.useState<FeeReportCategory>('classwise-summary');
+  const [activeEnhancedReportId, setActiveEnhancedReportId] = React.useState<EnhancedFeeReportId | null>(() =>
+    initialReportId && ENHANCED_FEE_REPORT_ID_SET.has(initialReportId)
+      ? (initialReportId as EnhancedFeeReportId)
+      : null
+  );
+  React.useEffect(() => {
+    if (initialReportId && ENHANCED_FEE_REPORT_ID_SET.has(initialReportId)) {
+      setActiveEnhancedReportId(initialReportId as EnhancedFeeReportId);
+    }
+  }, [initialReportId]);
   const [dataSource, setDataSource] = React.useState<'archive' | 'live' | 'uploaded'>('live');
 
   // Branch & Session Details (Sync automatically with global selectedFinancialYear)
@@ -199,6 +227,7 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
 
   // Reset incompatible filters and sort state cleanly whenever switching reports
   const switchReport = React.useCallback((nextReportId: FeeReportCategory, presetPatch?: Partial<FeeReportFilterState>) => {
+    setActiveEnhancedReportId(null);
     setSelectedReportId(nextReportId);
     if (dataSource === 'uploaded') setDataSource('live');
     setSortColumnIndex(null);
@@ -209,6 +238,11 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
       setFilters(INITIAL_FEE_REPORT_FILTER_STATE);
     }
     setCurrentPage(1);
+  }, [dataSource]);
+
+  const switchEnhancedReport = React.useCallback((nextId: EnhancedFeeReportId) => {
+    setActiveEnhancedReportId(nextId);
+    if (dataSource === 'uploaded') setDataSource('live');
   }, [dataSource]);
 
   const resetAllFilters = React.useCallback(() => {
@@ -831,11 +865,13 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <Label className="text-[11px] font-black uppercase tracking-wider text-slate-500 whitespace-nowrap">Active Report:</Label>
             <Select
-              value={isUploadedMode ? 'custom' : selectedReportId}
+              value={isUploadedMode ? 'custom' : activeEnhancedReportId || selectedReportId}
               onValueChange={(val) => {
                 if (val === 'custom') {
                   if (uploadedReportData) setDataSource('uploaded');
                   else fileInputRef.current?.click();
+                } else if (ENHANCED_FEE_REPORT_ID_SET.has(val)) {
+                  switchEnhancedReport(val as EnhancedFeeReportId);
                 } else {
                   switchReport(val as FeeReportCategory);
                 }
@@ -845,6 +881,14 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-xl shadow-2xl max-h-96">
+                <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 dark:bg-amber-950/50">
+                  Receipt, Deposit &amp; Reconciliation Registers
+                </div>
+                {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => (
+                  <SelectItem key={def.id} value={def.id} className="text-xs font-semibold">
+                    {def.title}
+                  </SelectItem>
+                ))}
                 {REPORT_DOMAIN_GROUPS.map((group) => {
                   const groupDefs = FEE_REPORT_DEFINITIONS.filter(
                     (def) => FEE_REPORT_FILTER_SPECS[def.id]?.domainGroup === group
@@ -930,8 +974,19 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
         </div>
       </div>
 
-      {/* Financial Performance KPI Highlights Ribbon */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
+      {/* Active Report Workspace: New Reconciliation / Deposit / Sequence Engine OR Classic 15 Fee Reports */}
+      {activeEnhancedReportId && !isUploadedMode ? (
+        <div id="fee-live-datasheet" className="scroll-mt-24">
+          <FeeReconciliationReportsPanel
+            activeReportId={activeEnhancedReportId}
+            onSelectReport={switchEnhancedReport}
+            onOpenStudent={onOpenStudent}
+          />
+        </div>
+      ) : (
+        <>
+          {/* Financial Performance KPI Highlights Ribbon */}
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 reports-kpi-grid">
         <Card className="rounded-2xl border border-slate-200/80 border-l-4 border-l-blue-600 bg-white dark:bg-slate-900 p-4 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-1.5">
             <span className="text-[10px] font-black uppercase tracking-wider">Enrolled Strength</span>
@@ -1816,6 +1871,114 @@ export function ReportsHub({ onOpenStudent }: { onOpenStudent?: (studentId: stri
           </div>
         </CardFooter>
       </Card>
+        </>
+      )}
+
+      {/* Enhanced Receipt, Deposit & Reconciliation Catalogue Grid (9 Automated Reports, Hidden on Print) */}
+      <section className="print:hidden space-y-4" aria-labelledby="fee-recon-catalog-title">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 id="fee-recon-catalog-title" className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
+              Automated Receipt, Cash Deposit &amp; Reconciliation Registers
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Live automation connecting Fee Hub receipts, Cash in Hand custody, Bank deposits, Sequence audit &amp; Exception detection.
+            </p>
+          </div>
+          <Badge variant="outline" className="w-fit border-amber-300 text-amber-800 bg-amber-50 text-xs font-bold">
+            {ENHANCED_FEE_REPORT_DEFINITIONS.length} new reconciliation registers
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => {
+            const isSelected = activeEnhancedReportId === def.id && dataSource !== 'uploaded';
+            return (
+              <Card
+                key={def.id}
+                className={cn(
+                  'group overflow-hidden rounded-2xl border bg-white shadow-sm transition-all dark:bg-slate-900',
+                  isSelected
+                    ? 'border-amber-500 ring-2 ring-amber-500/20'
+                    : 'border-slate-200 hover:border-amber-300 hover:shadow-md dark:border-slate-800'
+                )}
+              >
+                <CardHeader className="pb-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <Badge variant="outline" className="max-w-[75%] truncate text-[10px] border-amber-300 bg-amber-50 text-amber-900">
+                      {def.badge}
+                    </Badge>
+                    {isSelected && <Badge className="bg-amber-500 text-slate-950 font-black">Active</Badge>}
+                  </div>
+                  <CardTitle className="text-base leading-snug">{def.title}</CardTitle>
+                  <CardDescription className="line-clamp-2 min-h-10 text-xs">{def.description}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3 pt-0">
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="truncate font-medium">{def.punjabiTitle}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-emerald-700 font-bold">LIVE SYNC</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <Button
+                      type="button"
+                      variant={isSelected ? 'default' : 'outline'}
+                      className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold"
+                      onClick={() => {
+                        switchEnhancedReport(def.id);
+                        setTimeout(() => {
+                          document.getElementById('fee-live-datasheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 40);
+                      }}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{isSelected ? 'Viewing' : 'Open'}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-9 min-w-0 px-2 gap-1 text-[11px] font-bold border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+                      onClick={() => {
+                        const built = generateReconciliationReport(def.id, {
+                          students,
+                          studentReceipts,
+                          classFees,
+                          feeStructures,
+                          branchName,
+                          branchId: currentBranchId || currentUserProfile?.branchId,
+                          filters: { session: selectedSession },
+                        });
+                        exportEnhancedFeeReportToExcel(built);
+                      }}
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span className="truncate">Excel</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      className="h-9 min-w-0 px-2 gap-1 bg-amber-500 text-[11px] font-black text-slate-950 hover:bg-amber-400"
+                      onClick={async () => {
+                        const built = generateReconciliationReport(def.id, {
+                          students,
+                          studentReceipts,
+                          classFees,
+                          feeStructures,
+                          branchName,
+                          branchId: currentBranchId || currentUserProfile?.branchId,
+                          filters: { session: selectedSession },
+                        });
+                        await exportEnhancedFeeReportToPdf(built, currentBranchId || currentUserProfile?.branchId);
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">PDF</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Report Catalogue Grid (Exact 15 Existing Reports, Hidden on Print) */}
       <section className="print:hidden space-y-4" aria-labelledby="fee-report-catalog-title">

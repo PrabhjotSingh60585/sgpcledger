@@ -37,7 +37,13 @@ import {
   Calendar,
   Lock,
   Unlock,
-  Pencil
+  Pencil,
+  Ban,
+  BookOpenCheck,
+  FileImage,
+  Eye,
+  CheckCircle2,
+  AlertTriangle
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -49,9 +55,11 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
 import { PrintReceiptDialog } from './print-receipt-dialog';
+import { ReceiptBookCalibrationDialog } from './receipt-book-calibration-dialog';
 import { getStoredAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 import { OverrideStudentDetailsDialog } from './override-student-details-dialog';
@@ -62,8 +70,15 @@ import {
   getAdmissionMonthBillingWindow,
   getAdmissionMonthFeePercent,
   getStudentFeeStructureStartMonthIndex,
+  isCountableReceipt,
 } from '@/lib/fee-calculation';
 import { formatLocalDateKey } from '@/lib/fee-counter-receipt-summary';
+import {
+  getNextSequentialCashReceiptNumber,
+  readLocalReceiptBookCalibration,
+  writeLocalReceiptBookCalibration,
+  type CashReceiptBookCalibration,
+} from '@/lib/receipt-sequence';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -103,8 +118,10 @@ export function StudentFeeLedger({
     bankDetails, 
     addStudentReceipt, 
     feeDiscounts, 
+    cancelStudentReceipt,
     deleteStudentReceipt, 
     updateStudentReceipt,
+    currentBranchId,
     currentUserRole, 
     currentUserProfile,
     transportRoutes,
@@ -172,6 +189,17 @@ export function StudentFeeLedger({
   const [manualReceiptNo, setManualReceiptNo] = React.useState('');
   const [paymentMode, setPaymentMode] = React.useState<'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay'>('Cash');
   const [receivingBankId, setReceivingBankId] = React.useState('');
+  const [isBookCalibrationOpen, setIsBookCalibrationOpen] = React.useState(false);
+  const [allowAdminManualOverride, setAllowAdminManualOverride] = React.useState(false);
+  const [receiptBookCalibration, setReceiptBookCalibration] = React.useState<CashReceiptBookCalibration | null>(null);
+
+  // Cancel Receipt Dialog state (requires cancelled real receipt photo, never deletes from history)
+  const [cancelTargetReceipt, setCancelTargetReceipt] = React.useState<StudentReceipt | null>(null);
+  const [cancelReasonInput, setCancelReasonInput] = React.useState('');
+  const [cancelPhotoProof, setCancelPhotoProof] = React.useState<AdvanceProof | null>(null);
+  const [isCancellingReceipt, setIsCancellingReceipt] = React.useState(false);
+  const [cameraForCancel, setCameraForCancel] = React.useState(false);
+  const [previewCancelledReceipt, setPreviewCancelledReceipt] = React.useState<StudentReceipt | null>(null);
 
   // Filter of bank must allow to use ONLY banks that have a ledger from the previous one month with fee
   const { availableFeeBanks, bankFeeLedgerMap } = React.useMemo(() => {
@@ -427,9 +455,8 @@ export function StudentFeeLedger({
       return { month, due, paid: 0, balance: due, beforeAdmission: monthIndex < feeStructureStartMonthIndex };
     });
     // Allocate itemised receipt payments to the oldest outstanding month for the same fee head.
-    // This gives a consistent month-by-month running ledger when receipts store fee heads but
-    // do not record an individual month allocation.
-    [...userReceipts].reverse().forEach(receipt => {
+    // Exclude cancelled / rejected receipts so dues reflect only valid collections.
+    [...userReceipts].filter(isCountableReceipt).reverse().forEach(receipt => {
       (receipt.items || []).forEach(item => {
         const name = String(item.headName || '');
         if (!name || Number(item.paidAmount) <= 0) return;
@@ -450,7 +477,57 @@ export function StudentFeeLedger({
   }, [studentFeeStructure, userReceipts, currentStudent, admissionMonthWindow, feeStructureStartMonthIndex, transportRoutes]);
 
 
-  // Fetch institutional receipt prefix
+  const activeBranchId = String(currentStudent?.branchId || currentBranchId || currentUserProfile?.branchId || 'central').trim();
+
+  const branchReceipts = React.useMemo(
+    () => (studentReceipts || []).filter((r) => !activeBranchId || !r.branchId || r.branchId === activeBranchId),
+    [studentReceipts, activeBranchId]
+  );
+
+  // Load Hardcopy Receipt Book Calibration from Firestore + localStorage
+  React.useEffect(() => {
+    const localCal = readLocalReceiptBookCalibration(activeBranchId);
+    if (localCal) setReceiptBookCalibration(localCal);
+
+    let active = true;
+    if (db && activeBranchId) {
+      getDoc(doc(db, 'system_settings', `receipt_book_${activeBranchId}`))
+        .then((snap) => {
+          if (!active || !snap.exists()) return;
+          const data = snap.data() as CashReceiptBookCalibration;
+          if (data?.status === 'active' && data?.emptyFirstReceipt?.receiptNo) {
+            setReceiptBookCalibration(data);
+            writeLocalReceiptBookCalibration(activeBranchId, data);
+          }
+        })
+        .catch(() => {});
+    }
+
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (!detail || !detail.branchId || detail.branchId === activeBranchId) {
+        const refreshed = detail?.calibration || readLocalReceiptBookCalibration(activeBranchId);
+        if (refreshed) setReceiptBookCalibration(refreshed);
+      }
+    };
+    window.addEventListener('sgpc:receipt-book-updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('sgpc:receipt-book-updated', onUpdated);
+    };
+  }, [db, activeBranchId]);
+
+  const nextCashSequence = React.useMemo(
+    () =>
+      getNextSequentialCashReceiptNumber({
+        calibration: receiptBookCalibration,
+        branchReceipts,
+        branchId: activeBranchId,
+      }),
+    [receiptBookCalibration, branchReceipts, activeBranchId]
+  );
+
+  // Fetch institutional receipt prefix for digital fallback
   React.useEffect(() => {
     if (!db) return;
     let active = true;
@@ -458,14 +535,28 @@ export function StudentFeeLedger({
       if (!active || !snapshot.exists()) return;
       const prefix = String(snapshot.data().receiptPrefix || 'REC').trim();
       setReceiptPrefix(prefix || 'REC');
-      setManualReceiptNo(previous => previous.startsWith('REC') ? `${prefix || 'REC'}${Date.now().toString().slice(-6)}` : previous);
     }).catch(() => {});
     return () => { active = false; };
   }, [db]);
 
+  // Synchronize Receipt Number automatically based on calibrated sequential Cash Book or Digital mode
+  React.useEffect(() => {
+    if (paymentMode === 'Cash') {
+      if (!allowAdminManualOverride) {
+        if (nextCashSequence.ready && nextCashSequence.nextReceiptNo) {
+          setManualReceiptNo(nextCashSequence.nextReceiptNo);
+        } else {
+          setManualReceiptNo('');
+        }
+      }
+    } else if (!manualReceiptNo || (nextCashSequence.ready && manualReceiptNo === nextCashSequence.nextReceiptNo)) {
+      setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
+    }
+  }, [paymentMode, nextCashSequence.ready, nextCashSequence.nextReceiptNo, allowAdminManualOverride, receiptPrefix]);
+
   // Reset/initialize discounts when student changes
   React.useEffect(() => {
-    if (currentStudent && !manualReceiptNo) {
+    if (currentStudent && paymentMode !== 'Cash' && !manualReceiptNo) {
       setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
     }
 
@@ -520,8 +611,14 @@ export function StudentFeeLedger({
       canvas.width = videoRef.current.videoWidth;
       canvas.height = videoRef.current.videoHeight;
       canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg');
-      setReceiptProofs(prev => [...prev, { dataUrl, fileType: 'image/jpeg', fileName: `capture-${Date.now()}.jpg` }]);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const captured: AdvanceProof = { dataUrl, fileType: 'image/jpeg', fileName: `capture-${Date.now()}.jpg` };
+      if (cameraForCancel) {
+        setCancelPhotoProof(captured);
+        setCameraForCancel(false);
+      } else {
+        setReceiptProofs(prev => [...prev, captured]);
+      }
       stopCamera();
     }
   };
@@ -611,8 +708,8 @@ export function StudentFeeLedger({
       });
     });
 
-    // Reconcile paid receipts against standard heads
-    userReceipts.forEach(receipt => {
+    // Reconcile paid receipts against standard heads (ignore cancelled receipts)
+    userReceipts.filter(isCountableReceipt).forEach(receipt => {
       receipt.items?.forEach(item => {
         if (headMap.has(item.headName)) {
           const current = headMap.get(item.headName) || 0;
@@ -709,9 +806,9 @@ export function StudentFeeLedger({
 
       netTransportDemand = Math.max(0, grossTransportDemand - transportConcessionTotal);
 
-      // Reconcile already paid transport fees
+      // Reconcile already paid transport fees (ignore cancelled receipts)
       let totalTransportPaid = 0;
-      userReceipts.forEach(receipt => {
+      userReceipts.filter(isCountableReceipt).forEach(receipt => {
         receipt.items?.forEach(item => {
           if (item.headId === 'transport-fee' || item.headName.toLowerCase().includes('transport') || item.headName.toLowerCase().includes('fleet')) {
             totalTransportPaid += (item.paidAmount || 0);
@@ -873,6 +970,15 @@ export function StudentFeeLedger({
       return;
     }
     if (!currentStudent || !depositAmount) return;
+    if (paymentMode === 'Cash' && !nextCashSequence.ready && !allowAdminManualOverride) {
+      toast({
+        variant: 'destructive',
+        title: 'Receipt Book Calibration Required',
+        description: 'Upload your previous 3 hardcopy receipts and the first empty receipt before recording your first Cash fee collection.',
+      });
+      setIsBookCalibrationOpen(true);
+      return;
+    }
     if (!manualReceiptNo.trim()) { 
       toast({ variant: 'destructive', title: 'Receipt No. Required' }); 
       return; 
@@ -935,6 +1041,7 @@ export function StudentFeeLedger({
         proofs: receiptProofs,
         branchId: currentStudent.branchId,
         ...(paymentMode === 'Cheque' && referenceNo ? { chequeNo: referenceNo } : {}),
+        ...(paymentMode === 'Cash' && receiptBookCalibration?.id ? { calibrationId: receiptBookCalibration.id } : {}),
         sourceBank: sourceBankName || '',
         transactionId: referenceNo || '',
         referenceNo: referenceNo || '',
@@ -951,9 +1058,21 @@ export function StudentFeeLedger({
         description: `Receipt ${manualReceiptNo} created for ₹${currencyFormatter.format(depositAmount)}.` 
       });
 
-      // Prepare for next transaction
-      setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`); 
-      setFeeHeads([]); 
+      // Prepare next sequential number immediately for next collection
+      if (paymentMode === 'Cash' && !allowAdminManualOverride) {
+        const nextSim = getNextSequentialCashReceiptNumber({
+          calibration: receiptBookCalibration,
+          branchReceipts: [
+            ...branchReceipts,
+            { ...receiptData, id: `tmp-${Date.now()}` } as StudentReceipt,
+          ],
+          branchId: activeBranchId,
+        });
+        setManualReceiptNo(nextSim.ready ? nextSim.nextReceiptNo : '');
+      } else {
+        setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
+      }
+      setFeeHeads([]);  
       setNarration(''); 
       setReferenceNo(''); 
       setReceiptProofs([]);
@@ -1030,36 +1149,92 @@ export function StudentFeeLedger({
     }
   };
 
-  const handleDeleteReceipt = async (receipt: StudentReceipt) => {
+  const handleOpenCancelReceiptDialog = (receipt: StudentReceipt) => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     const receiptDate = (receipt.transactionDate || receipt.receivedOn || '').slice(0, 10);
     const isPastDay = receiptDate && receiptDate < todayStr;
-    const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
+    const isAdminUser = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
 
-    // Rule: If counter is closed or receipt is locked from a previous day, cannot delete without admin permission
-    if (receipt.isLocked && isPastDay && !isAdmin) {
+    if (receipt.isLocked && isPastDay && !isAdminUser) {
       toast({
         variant: 'destructive',
         title: 'Admin Permission Required 🔒',
-        description: `Receipt ${receipt.receiptNo} belongs to a settled past period (${receiptDate}). It cannot be deleted on the next day without administrative authority.`,
+        description: `Receipt ${receipt.receiptNo} belongs to a settled past period (${receiptDate}). Administrative authority is required to cancel it.`,
       });
       return;
     }
 
-    if (receipt.isLocked && !isAdmin) {
+    if (receipt.isLocked && !isAdminUser) {
       toast({
         variant: 'destructive',
         title: 'Counter Closed & Receipt Locked',
-        description: 'This receipt is locked by today\'s counter settlement. Reopen the counter on that day in Counter Settlement to adjust or delete this receipt.',
+        description: 'This receipt is locked by counter settlement. Reopen the counter on that day in Counter Settlement before cancelling.',
       });
       return;
     }
-    try {
-      await deleteStudentReceipt(receipt.id);
-      toast({ title: 'Receipt Deleted', description: `${receipt.receiptNo} removed from the ledger.` });
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
+
+    setCancelTargetReceipt(receipt);
+    setCancelReasonInput('');
+    setCancelPhotoProof(null);
+  };
+
+  const handleConfirmCancelReceipt = async () => {
+    if (!cancelTargetReceipt) return;
+    if (!cancelReasonInput.trim()) {
+      toast({ variant: 'destructive', title: 'Reason Required', description: 'Enter why this hardcopy receipt is being cancelled.' });
+      return;
     }
+    if (!cancelPhotoProof?.dataUrl) {
+      toast({ variant: 'destructive', title: 'Cancelled Receipt Photo Required', description: 'Upload or capture the real cancelled hardcopy receipt photo.' });
+      return;
+    }
+
+    setIsCancellingReceipt(true);
+    try {
+      await cancelStudentReceipt(cancelTargetReceipt.id, {
+        cancellationReason: cancelReasonInput.trim(),
+        cancelledReceiptPhoto: cancelPhotoProof,
+      });
+      toast({
+        title: 'Receipt Marked Cancelled',
+        description: `Receipt #${cancelTargetReceipt.receiptNo} remains in Payment History as Cancelled with real receipt photo attached.`,
+      });
+      setCancelTargetReceipt(null);
+      setCancelReasonInput('');
+      setCancelPhotoProof(null);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Cancel Failed', description: err?.message || 'Unable to cancel receipt.' });
+    } finally {
+      setIsCancellingReceipt(false);
+    }
+  };
+
+  const handleCancelPhotoFile = (file?: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const src = String(ev.target?.result || '');
+      if (!file.type.startsWith('image/')) {
+        setCancelPhotoProof({ dataUrl: src, fileType: file.type, fileName: file.name });
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setCancelPhotoProof({
+          dataUrl: canvas.toDataURL('image/jpeg', 0.8),
+          fileType: 'image/jpeg',
+          fileName: file.name,
+        });
+      };
+      img.onerror = () => setCancelPhotoProof({ dataUrl: src, fileType: file.type, fileName: file.name });
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handlePrintReceipt = (receipt: StudentReceipt) => {
@@ -1579,12 +1754,32 @@ export function StudentFeeLedger({
           </div>
           {/* Settlement gateway */}
           <Card id="fee-settlement-gateway" className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-12">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-3">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-6 py-3">
               <CardTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-slate-700">
                 <Receipt className="h-4 w-4 text-sky-600" />
                 Settlement &amp; Receipt
               </CardTitle>
-              <Badge variant="outline" className="text-[10px] font-bold">Direct recovery</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                {nextCashSequence.ready ? (
+                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-bold gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Book Active (First Empty: #{nextCashSequence.startReceiptNo})
+                  </Badge>
+                ) : (
+                  <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-bold gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Receipt Book Calibration Needed
+                  </Badge>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsBookCalibrationOpen(true)}
+                  className="h-7 px-2.5 text-[11px] font-bold gap-1 rounded-lg"
+                >
+                  <BookOpenCheck className="h-3.5 w-3.5 text-amber-600" />
+                  {nextCashSequence.ready ? 'Book Calibration / New Book' : 'Upload 3 Prev + 1 Empty'}
+                </Button>
+              </div>
             </CardHeader>
 
             {isCounterClosedForDate && (
@@ -1593,14 +1788,59 @@ export function StudentFeeLedger({
               </div>
             )}
 
+            {paymentMode === 'Cash' && !nextCashSequence.ready && (
+              <div className="border-b border-amber-300 bg-amber-50 px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-amber-950">
+                  <p className="font-black">First Cash Collection Requires Hardcopy Receipt Book Setup</p>
+                  <p className="text-[11px] opacity-90">
+                    Upload photos of your <strong>last 3 used receipts</strong> and the <strong>first empty receipt</strong>. That empty receipt number will be auto-assigned as your first Cash receipt, and subsequent receipts will auto-generate.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIsBookCalibrationOpen(true)}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0 gap-1.5"
+                >
+                  <BookOpenCheck className="h-4 w-4" /> Setup Receipt Book Now
+                </Button>
+              </div>
+            )}
+
             <CardContent className="grid grid-cols-1 gap-x-5 gap-y-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Receipt number *</Label>
-                <Input
-                  value={manualReceiptNo}
-                  onChange={e => setManualReceiptNo(e.target.value)}
-                  className="h-10 rounded-xl border-slate-200 bg-white font-mono text-sm font-black"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Receipt number *
+                  </Label>
+                  {paymentMode === 'Cash' && nextCashSequence.ready && (
+                    <span className="text-[10px] font-bold text-emerald-700">Auto-Generated</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={manualReceiptNo}
+                    readOnly={paymentMode === 'Cash' && !allowAdminManualOverride}
+                    onChange={e => setManualReceiptNo(e.target.value)}
+                    placeholder={paymentMode === 'Cash' && !nextCashSequence.ready ? 'Calibrate receipt book first' : 'Receipt no.'}
+                    className={cn(
+                      'h-10 rounded-xl border-slate-200 font-mono text-sm font-black',
+                      paymentMode === 'Cash' && !allowAdminManualOverride ? 'bg-emerald-50/70 text-emerald-950 border-emerald-200' : 'bg-white'
+                    )}
+                  />
+                  {paymentMode === 'Cash' && isAdmin && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title={allowAdminManualOverride ? 'Return to auto-sequence' : 'Admin manual override'}
+                      onClick={() => setAllowAdminManualOverride(v => !v)}
+                      className="h-10 w-9 shrink-0 rounded-xl border border-slate-200"
+                    >
+                      {allowAdminManualOverride ? <Lock className="h-3.5 w-3.5 text-amber-600" /> : <Unlock className="h-3.5 w-3.5 text-slate-500" />}
+                    </Button>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1941,9 +2181,36 @@ export function StudentFeeLedger({
                         const dateLabel = Number.isNaN(parsedDate.getTime())
                           ? '—'
                           : parsedDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                        const isCancelled =
+                          String(receipt.status || '').toLowerCase() === 'cancelled' ||
+                          String(receipt.status || '').toLowerCase() === 'reversed';
+                        const cancelledPhotoSrc =
+                          receipt.cancelledReceiptPhotoUrl || receipt.cancelledReceiptPhoto?.dataUrl || '';
                         return (
-                          <TableRow key={receipt.id || receipt.receiptNo} className="text-sm hover:bg-slate-50/60">
-                            <TableCell className="pl-6 font-mono text-xs font-bold text-slate-800">{receipt.receiptNo || '—'}</TableCell>
+                          <TableRow
+                            key={receipt.id || receipt.receiptNo}
+                            className={cn(
+                              'text-sm',
+                              isCancelled ? 'bg-rose-50/60 hover:bg-rose-50' : 'hover:bg-slate-50/60'
+                            )}
+                          >
+                            <TableCell className="pl-6 font-mono text-xs font-bold text-slate-800">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={cn(isCancelled && 'line-through text-rose-700')}>
+                                  {receipt.receiptNo || '—'}
+                                </span>
+                                {isCancelled && (
+                                  <Badge className="bg-rose-600 text-white text-[9px] font-black uppercase">
+                                    CANCELLED
+                                  </Badge>
+                                )}
+                              </div>
+                              {isCancelled && receipt.cancellationReason && (
+                                <p className="text-[10px] font-sans font-medium text-rose-700 mt-0.5">
+                                  Reason: {receipt.cancellationReason}
+                                </p>
+                              )}
+                            </TableCell>
                             <TableCell className="text-xs font-semibold text-slate-600">{dateLabel}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="text-[10px] font-bold">
@@ -1951,11 +2218,33 @@ export function StudentFeeLedger({
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right font-black tabular-nums text-slate-900">
-                              ₹{currencyFormatter.format(Number(receipt.amount) || 0)}
+                              {isCancelled ? (
+                                <div>
+                                  <span className="line-through text-slate-400">
+                                    ₹{currencyFormatter.format(Number(receipt.amount) || 0)}
+                                  </span>
+                                  <span className="block text-[10px] font-bold text-rose-700">₹0 Realized (Cancelled)</span>
+                                </div>
+                              ) : (
+                                `₹${currencyFormatter.format(Number(receipt.amount) || 0)}`
+                              )}
                             </TableCell>
                             <TableCell className="pr-6 text-right">
                               <div className="flex items-center justify-end gap-1">
-                                {receipt.isLocked && (
+                                {isCancelled && cancelledPhotoSrc && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 px-2.5 gap-1 rounded-lg border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-[11px] font-bold"
+                                    onClick={() => setPreviewCancelledReceipt(receipt)}
+                                    title="View real cancelled hardcopy receipt photo"
+                                  >
+                                    <FileImage className="h-3.5 w-3.5" /> Cancelled Photo
+                                  </Button>
+                                )}
+
+                                {receipt.isLocked && !isCancelled && (
                                   <Badge
                                     variant="outline"
                                     className="mr-1 gap-1 border-amber-300 bg-amber-50 text-[9px] font-black uppercase text-amber-800"
@@ -1976,75 +2265,63 @@ export function StudentFeeLedger({
                                   <Printer className="h-4 w-4" />
                                 </Button>
 
-                                {receipt.isLocked ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled
-                                    className="h-8 w-8 rounded-lg text-slate-300"
-                                    title="Unlock the receipt to edit it"
-                                    aria-label="Receipt is locked"
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                ) : (
-                                  <EditReceiptDialog receipt={receipt} />
-                                )}
+                                {!isCancelled && (
+                                  <>
+                                    {receipt.isLocked ? (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled
+                                        className="h-8 w-8 rounded-lg text-slate-300"
+                                        title="Unlock the receipt to edit it"
+                                        aria-label="Receipt is locked"
+                                      >
+                                        <Pencil className="h-4 w-4" />
+                                      </Button>
+                                    ) : (
+                                      <EditReceiptDialog receipt={receipt} />
+                                    )}
 
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className={cn(
-                                    'h-8 w-8 rounded-lg',
-                                    receipt.isLocked
-                                      ? 'text-amber-700 hover:bg-amber-50'
-                                      : 'text-slate-600 hover:bg-slate-100'
-                                  )}
-                                  onClick={() => void handleToggleReceiptLock(receipt)}
-                                  disabled={!canManageReceipts}
-                                  title={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
-                                  aria-label={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
-                                >
-                                  {receipt.isLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                                </Button>
-
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      disabled={receipt.isLocked}
                                       className={cn(
                                         'h-8 w-8 rounded-lg',
+                                        receipt.isLocked
+                                          ? 'text-amber-700 hover:bg-amber-50'
+                                          : 'text-slate-600 hover:bg-slate-100'
+                                      )}
+                                      onClick={() => void handleToggleReceiptLock(receipt)}
+                                      disabled={!canManageReceipts}
+                                      title={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
+                                      aria-label={receipt.isLocked ? 'Unlock receipt' : 'Lock receipt'}
+                                    >
+                                      {receipt.isLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                                    </Button>
+
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={receipt.isLocked}
+                                      onClick={() => handleOpenCancelReceiptDialog(receipt)}
+                                      className={cn(
+                                        'h-8 px-2 gap-1 rounded-lg text-xs font-bold',
                                         receipt.isLocked
                                           ? 'text-slate-300'
                                           : 'text-rose-600 hover:bg-rose-50'
                                       )}
-                                      title={receipt.isLocked ? 'Unlock the receipt to delete it' : 'Delete receipt'}
-                                      aria-label="Delete receipt"
+                                      title={
+                                        receipt.isLocked
+                                          ? 'Unlock the receipt to cancel it'
+                                          : 'Cancel receipt & attach hardcopy cancelled photo (keeps record in Payment History)'
+                                      }
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Ban className="h-3.5 w-3.5" />
+                                      <span className="hidden sm:inline">Cancel</span>
                                     </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent className="rounded-2xl">
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>Delete receipt {receipt.receiptNo}?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        This permanently removes the receipt from the ledger. Locked receipts and settled
-                                        counters require an administrator.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={() => void handleDeleteReceipt(receipt)}
-                                        className="rounded-xl bg-rose-600 text-white hover:bg-rose-500"
-                                      >
-                                        Delete Receipt
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
+                                  </>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -2085,6 +2362,150 @@ export function StudentFeeLedger({
           </div>
         </div>
       )}
+
+      {/* Hardcopy Receipt Book Calibration Dialog */}
+      <ReceiptBookCalibrationDialog
+        open={isBookCalibrationOpen}
+        onOpenChange={setIsBookCalibrationOpen}
+        branchId={activeBranchId}
+        existingCalibration={receiptBookCalibration}
+        branchReceipts={branchReceipts}
+        onCalibrated={(cal) => {
+          setReceiptBookCalibration(cal);
+          if (paymentMode === 'Cash' && !allowAdminManualOverride) {
+            setManualReceiptNo(cal.emptyFirstReceipt.receiptNo);
+          }
+        }}
+      />
+
+      {/* Cancel Receipt Modal (Mandatory Cancelled Hardcopy Photo, Never Deletes from History) */}
+      <Dialog open={Boolean(cancelTargetReceipt)} onOpenChange={(o) => !o && setCancelTargetReceipt(null)}>
+        <DialogContent className="max-w-lg rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black text-rose-800">
+              <Ban className="h-5 w-5 text-rose-600" />
+              Cancel Receipt #{cancelTargetReceipt?.receiptNo}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600">
+              Cancelled receipts stay permanently in <strong>Payment History</strong> as <strong>CANCELLED</strong> (the receipt number will never be reused). Upload the photo of the real cancelled hardcopy receipt leaf.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase text-slate-600">Cancellation Reason *</Label>
+              <Textarea
+                value={cancelReasonInput}
+                onChange={(e) => setCancelReasonInput(e.target.value)}
+                placeholder="e.g. Wrong amount entered / Clerical mistake — physical receipt marked CANCELLED"
+                className="min-h-[70px] text-xs"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase text-slate-600">Real Cancelled Hardcopy Receipt Photo *</Label>
+              {cancelPhotoProof?.dataUrl ? (
+                <div className="relative h-48 w-full rounded-2xl border border-rose-200 bg-slate-50 overflow-hidden">
+                  <Image src={cancelPhotoProof.dataUrl} alt="Cancelled receipt proof" fill className="object-contain" />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="destructive"
+                    className="absolute top-2 right-2 h-7 w-7"
+                    onClick={() => setCancelPhotoProof(null)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="h-32 rounded-2xl border-2 border-dashed border-rose-300 bg-rose-50/40 flex flex-col items-center justify-center text-xs text-rose-800 gap-1">
+                  <FileImage className="h-6 w-6" />
+                  <span>Upload or capture cancelled hardcopy receipt photo</span>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <label className="flex-1 cursor-pointer inline-flex items-center justify-center h-9 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold gap-1.5">
+                  <Upload className="h-3.5 w-3.5 text-rose-600" /> Upload Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleCancelPhotoFile(e.target.files?.[0])}
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 px-3 rounded-xl text-xs font-bold gap-1.5"
+                  onClick={() => {
+                    setCameraForCancel(true);
+                    void handleCameraOpen();
+                  }}
+                >
+                  <Camera className="h-3.5 w-3.5 text-rose-600" /> Capture Cam
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={() => setCancelTargetReceipt(null)}>
+              Keep Active
+            </Button>
+            <Button
+              type="button"
+              disabled={isCancellingReceipt || !cancelReasonInput.trim() || !cancelPhotoProof?.dataUrl}
+              onClick={handleConfirmCancelReceipt}
+              className="bg-rose-600 hover:bg-rose-500 text-white font-black gap-1.5"
+            >
+              <Ban className="h-4 w-4" />
+              {isCancellingReceipt ? 'Cancelling Receipt...' : 'Mark Cancelled (Keep in History)'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Cancelled Real Receipt Photo Modal */}
+      <Dialog open={Boolean(previewCancelledReceipt)} onOpenChange={(o) => !o && setPreviewCancelledReceipt(null)}>
+        <DialogContent className="max-w-2xl rounded-3xl p-6">
+          {previewCancelledReceipt && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                  <FileImage className="h-5 w-5 text-rose-600" />
+                  Cancelled Hardcopy Receipt · #{previewCancelledReceipt.receiptNo}
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Cancelled by {previewCancelledReceipt.cancelledBy || 'Authorised Staff'}
+                  {previewCancelledReceipt.cancelledAt
+                    ? ` on ${new Date(previewCancelledReceipt.cancelledAt).toLocaleString('en-IN')}`
+                    : ''}{' '}
+                  · Reason: {previewCancelledReceipt.cancellationReason || '—'}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="relative h-[420px] w-full rounded-2xl border bg-slate-950/5 overflow-hidden">
+                {(previewCancelledReceipt.cancelledReceiptPhotoUrl || previewCancelledReceipt.cancelledReceiptPhoto?.dataUrl) ? (
+                  <Image
+                    src={
+                      previewCancelledReceipt.cancelledReceiptPhotoUrl ||
+                      previewCancelledReceipt.cancelledReceiptPhoto?.dataUrl ||
+                      ''
+                    }
+                    alt={`Cancelled receipt ${previewCancelledReceipt.receiptNo}`}
+                    fill
+                    className="object-contain"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-slate-400">
+                    No photo attached
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Print receipt */}
       <PrintReceiptDialog

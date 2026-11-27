@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { ADDITIONAL_REPORT_DEFINITIONS } from '@/lib/report-designer/additional-report-definitions';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
+import { ENHANCED_FEE_REPORT_DEFINITIONS } from '@/lib/fee-receipt-reconciliation-engine';
 
 export const UNIFIED_REPORT_CATEGORIES = [
   'All Reports',
@@ -365,6 +366,27 @@ export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
     badge: 'Fee Waiver',
     isExisting: true,
   },
+  ...ENHANCED_FEE_REPORT_DEFINITIONS.map((def) => ({
+    id: `fee_recon_${def.id}`,
+    title: def.title,
+    punjabiTitle: def.punjabiTitle,
+    description: def.description,
+    format: def.id === 'monthly-fee-receipt-register' ? 'EXCEL / PDF' : 'PDF / EXCEL',
+    href: `/dashboard/reports/class-fee-summary?report=${def.id}`,
+    icon:
+      def.id === 'cash-deposit-register' || def.id === 'cash-custody-report'
+        ? Landmark
+        : def.id === 'receipt-sequence-audit' || def.id === 'fee-collection-reconciliation-exceptions'
+          ? ShieldCheck
+          : def.id === 'cash-online-reconciliation'
+            ? Scale
+            : def.id === 'monthly-fee-receipt-register'
+              ? FileSpreadsheet
+              : Receipt,
+    category: 'Fee Management' as const,
+    badge: def.badge,
+    isExisting: false,
+  })),
 
   // 6. Banking & Payments
   {

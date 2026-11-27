@@ -2161,7 +2161,13 @@ export type StudentReceipt = {
   utrNumber?: string;
   onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
   paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
-  status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
+  status?: 'Paid' | 'Pending' | 'Cancelled' | 'Reversed' | 'Active';
+  cancellationReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancelledReceiptPhoto?: AdvanceProof | null;
+  cancelledReceiptPhotoUrl?: string;
+  calibrationId?: string;
   /** Locked receipts cannot be edited or deleted until an authorised user unlocks them. */
   isLocked?: boolean;
   lockedAt?: string;

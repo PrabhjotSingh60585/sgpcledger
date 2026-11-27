@@ -44,7 +44,14 @@ import {
   Receipt,
   CalendarDays,
   SlidersHorizontal,
+  Scale,
+  FileSpreadsheet,
 } from 'lucide-react';
+import {
+  ENHANCED_FEE_REPORT_DEFINITIONS,
+  type EnhancedFeeReportId,
+} from '@/lib/fee-receipt-reconciliation-engine';
+import { FeeReconciliationReportsPanel } from '@/components/fees/fee-reconciliation-reports-panel';
 import { cn } from '@/lib/utils';
 import {
   saveBranchUnlockKey,
@@ -72,8 +79,8 @@ import {
 const INR = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
 
-type AuditorCentreTab = 'overview' | 'institutions' | 'objections' | 'rules' | 'inspections' | 'keys';
-const VALID_AUDITOR_TABS = new Set<AuditorCentreTab>(['overview', 'institutions', 'objections', 'rules', 'inspections', 'keys']);
+type AuditorCentreTab = 'overview' | 'institutions' | 'fee_reconciliation' | 'objections' | 'rules' | 'inspections' | 'keys';
+const VALID_AUDITOR_TABS = new Set<AuditorCentreTab>(['overview', 'institutions', 'fee_reconciliation', 'objections', 'rules', 'inspections', 'keys']);
 
 /**
  * Internal Audit & Financial Control Centre.
@@ -162,6 +169,21 @@ export function AuditorControlCentrePage() {
   const [noticeSubject, setNoticeSubject] = React.useState<string>('');
   const [noticeRemarks, setNoticeRemarks] = React.useState<string>('');
   const [isDispatchingNotice, setIsDispatchingNotice] = React.useState<boolean>(false);
+  const [auditorFeeReportId, setAuditorFeeReportId] = React.useState<EnhancedFeeReportId>('cash-online-reconciliation');
+  const [consolidatedBranchFees, setConsolidatedBranchFees] = React.useState<Array<{
+    branchId: string;
+    branchName: string;
+    uniqueReceipts: number;
+    cancelledCount: number;
+    cashCollected: number;
+    onlineCollected: number;
+    totalCollected: number;
+    depositedTotal: number;
+    cashInHandClosing: number;
+    reconciliationVariance: number;
+    exceptionCount: number;
+  }>>([]);
+  const [isLoadingFeeAudit, setIsLoadingFeeAudit] = React.useState<boolean>(false);
 
   // Branch Unlock Key Terminal State
   const [selectedKeyBranchId, setSelectedKeyBranchId] = React.useState<string>('');
@@ -648,6 +670,9 @@ export function AuditorControlCentrePage() {
             </TabsTrigger>
             <TabsTrigger value="institutions" className="rounded-xl px-4 py-2 text-xs font-bold gap-1.5">
               <Building2 className="h-3.5 w-3.5 text-blue-600" /> Institution Directory ({snapshot.institutions.length})
+            </TabsTrigger>
+            <TabsTrigger value="fee_reconciliation" className="rounded-xl px-4 py-2 text-xs font-bold gap-1.5">
+              <Scale className="h-3.5 w-3.5 text-emerald-600" /> Fee &amp; Deposit Reconciliation
             </TabsTrigger>
             <TabsTrigger value="objections" className="rounded-xl px-4 py-2 text-xs font-bold gap-1.5">
               <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> Audit Objections ({snapshot.kpis.openAuditObjections})
@@ -1337,6 +1362,111 @@ export function AuditorControlCentrePage() {
               </table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* TAB 7: CONSOLIDATED BRANCH FEE & CASH DEPOSIT RECONCILIATION */}
+        <TabsContent value="fee_reconciliation" className="mt-0 space-y-6">
+          <Card className="rounded-3xl border-slate-200 shadow-xs">
+            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-black flex items-center gap-2">
+                  <Scale className="h-4 w-4 text-emerald-600" /> Multi-Branch Fee Receipt, Cash Custody &amp; Bank Deposit Consolidation
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Consolidated read-only oversight across all authorized SGPC institutions ({selectedFinancialYear}). Unreconciled differences require verification and never auto-penalize staff.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isLoadingFeeAudit}
+                onClick={async () => {
+                  setIsLoadingFeeAudit(true);
+                  try {
+                    const { getAuth } = await import('firebase/auth');
+                    const user = getAuth().currentUser;
+                    if (!user) return;
+                    const token = await user.getIdToken();
+                    const res = await fetch(
+                      `/api/fees/reconciliation-reports?branchId=${encodeURIComponent(selectedBranchFilter)}&session=${encodeURIComponent(selectedFinancialYear)}&reportId=${encodeURIComponent(auditorFeeReportId)}`,
+                      { headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    if (res.ok) {
+                      const json = await res.json();
+                      if (Array.isArray(json?.branchSummaries)) {
+                        setConsolidatedBranchFees(json.branchSummaries);
+                      }
+                    }
+                  } finally {
+                    setIsLoadingFeeAudit(false);
+                  }
+                }}
+                className="h-8 text-xs font-bold gap-1.5"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                {isLoadingFeeAudit ? 'Syncing Server Ledger...' : 'Sync Server Cross-Branch Audit'}
+              </Button>
+            </CardHeader>
+            {consolidatedBranchFees.length > 0 && (
+              <CardContent className="pt-0 overflow-x-auto">
+                <table className="w-full text-left text-xs border rounded-xl overflow-hidden">
+                  <thead className="bg-slate-900 text-white uppercase text-[10px] font-bold">
+                    <tr>
+                      <th className="p-2.5">Institution / Branch</th>
+                      <th className="p-2.5 text-right">Receipts</th>
+                      <th className="p-2.5 text-right">Cancelled</th>
+                      <th className="p-2.5 text-right">Cash Collected</th>
+                      <th className="p-2.5 text-right">Online Collected</th>
+                      <th className="p-2.5 text-right">Deposited</th>
+                      <th className="p-2.5 text-right">Closing Cash</th>
+                      <th className="p-2.5 text-right">Variance</th>
+                      <th className="p-2.5 text-center">Audit Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {consolidatedBranchFees.map((bSum) => (
+                      <tr key={bSum.branchId} className="hover:bg-slate-50">
+                        <td className="p-2.5 font-bold">{bSum.branchName}</td>
+                        <td className="p-2.5 text-right font-mono">{bSum.uniqueReceipts}</td>
+                        <td className="p-2.5 text-right font-mono">{bSum.cancelledCount}</td>
+                        <td className="p-2.5 text-right font-mono">{INR(bSum.cashCollected)}</td>
+                        <td className="p-2.5 text-right font-mono">{INR(bSum.onlineCollected)}</td>
+                        <td className="p-2.5 text-right font-mono text-emerald-700 font-bold">{INR(bSum.depositedTotal)}</td>
+                        <td className="p-2.5 text-right font-mono">{INR(bSum.cashInHandClosing)}</td>
+                        <td className="p-2.5 text-right font-mono font-bold">
+                          <Badge className={Math.abs(bSum.reconciliationVariance) > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}>
+                            {Math.abs(bSum.reconciliationVariance) > 0 ? `${INR(bSum.reconciliationVariance)} (Review Required)` : 'Matched'}
+                          </Badge>
+                        </td>
+                        <td className="p-2.5 text-center">
+                          {canPerformAuditActions && (
+                            <RaiseAuditObjectionButton
+                              preset={{
+                                branchId: bSum.branchId,
+                                branchName: bSum.branchName,
+                                module: 'Fee Management',
+                                amount: Math.abs(bSum.reconciliationVariance),
+                                transactionRef: `Fee Recon ${selectedFinancialYear}`,
+                                observation: `Cross-branch fee/deposit variance in ${bSum.branchName}: ₹${bSum.reconciliationVariance.toLocaleString('en-IN')}.`,
+                              }}
+                              label="Flag"
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            )}
+          </Card>
+
+          <FeeReconciliationReportsPanel
+            activeReportId={auditorFeeReportId}
+            onSelectReport={setAuditorFeeReportId}
+            forcedBranchId={selectedBranchFilter}
+          />
         </TabsContent>
       </Tabs>
 
