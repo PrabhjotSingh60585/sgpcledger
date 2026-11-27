@@ -43,7 +43,8 @@ import { getCurrentFinancialYear, getSupportedFinancialYears } from '@/context/f
 
 const partyFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
-  type: z.enum(['Staff', 'Vendor', 'Department', 'Budget Head', 'Grant', 'School', 'College']),
+  type: z.enum(['Staff', 'Vendor', 'Contractor', 'Department', 'Budget Head', 'Grant', 'School', 'College']),
+  tabCategory: z.enum(['vendors', 'contractors', 'staff', 'staff_advance']).optional(),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   phoneNumber: z.string().optional(),
   address: z.string().optional(),
@@ -66,6 +67,7 @@ interface AddPartyDialogProps {
 const DEFAULT_PARTY_TYPES: PartyFormValues['type'][] = [
   'Staff',
   'Vendor',
+  'Contractor',
   'Department',
   'School',
   'College',
@@ -85,6 +87,7 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType, allowedTyp
     defaultValues: {
       name: '',
       type: preselectedType || 'Staff',
+      tabCategory: undefined,
       email: '',
       phoneNumber: '',
       address: '',
@@ -115,8 +118,22 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType, allowedTyp
       }
     }
     try {
+      const category =
+        data.tabCategory === 'staff_advance'
+          ? 'Staff Advance'
+          : data.tabCategory === 'staff'
+            ? 'Staff'
+            : data.tabCategory === 'contractors'
+              ? 'Contractor'
+              : data.tabCategory === 'vendors'
+                ? 'Vendor'
+                : undefined;
       const createdPartyId = await addParty(
-        { ...data, fiscalYear: data.type === 'Grant' ? data.fiscalYear : undefined },
+        {
+          ...data,
+          ...(data.tabCategory ? { tabCategory: data.tabCategory, category } : {}),
+          fiscalYear: data.type === 'Grant' ? data.fiscalYear : undefined,
+        },
         currentUser.uid
       );
       if (data.type === 'Grant' && recordGrantAdvance && onGrantAdvanceRequested && !createdPartyId) {
@@ -217,6 +234,36 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType, allowedTyp
                 )}
                 />
             </div>
+
+            {!isBudgetOrGrant && (
+                <FormField
+                control={form.control}
+                name="tabCategory"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Directory Tab Category</FormLabel>
+                    <Select
+                      onValueChange={(val) => field.onChange(val === 'auto' ? undefined : val)}
+                      value={field.value || 'auto'}
+                    >
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Auto (Match by Type & Staff Name)" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="auto">Auto (Match by Type & Staff Name)</SelectItem>
+                        <SelectItem value="vendors">Vendors</SelectItem>
+                        <SelectItem value="contractors">Contractors</SelectItem>
+                        <SelectItem value="staff">Staff</SelectItem>
+                        <SelectItem value="staff_advance">Staff Advance</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField

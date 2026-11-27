@@ -40,7 +40,8 @@ import { getSupportedFinancialYears } from '@/context/financial-year-context';
 
 const partyFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
-  type: z.enum(['Staff', 'Vendor', 'Department', 'Budget Head', 'Grant', 'School', 'College']),
+  type: z.enum(['Staff', 'Vendor', 'Contractor', 'Department', 'Budget Head', 'Grant', 'School', 'College']),
+  tabCategory: z.enum(['vendors', 'contractors', 'staff', 'staff_advance']).optional(),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   phoneNumber: z.string().optional(),
   address: z.string().optional(),
@@ -66,6 +67,7 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
     defaultValues: {
       name: party.name,
       type: party.type as any,
+      tabCategory: party.tabCategory,
       email: party.email || '',
       phoneNumber: party.phoneNumber || '',
       address: party.address || '',
@@ -84,6 +86,7 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
         form.reset({
             name: party.name,
             type: party.type as any,
+            tabCategory: party.tabCategory,
             email: party.email || '',
             phoneNumber: party.phoneNumber || '',
             address: party.address || '',
@@ -104,6 +107,17 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
         phoneNumber: data.phoneNumber,
         address: data.address,
       };
+      if (data.tabCategory) {
+        updates.tabCategory = data.tabCategory;
+        updates.category =
+          data.tabCategory === 'staff_advance'
+            ? 'Staff Advance'
+            : data.tabCategory === 'staff'
+              ? 'Staff'
+              : data.tabCategory === 'contractors'
+                ? 'Contractor'
+                : 'Vendor';
+      }
 
       if (isBudgetOrGrant) {
         updates.preapprovedAmount = data.preapprovedAmount;
@@ -173,6 +187,7 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
                         <SelectContent>
                         <SelectItem value="Staff">Staff</SelectItem>
                         <SelectItem value="Vendor">Vendor</SelectItem>
+                        <SelectItem value="Contractor">Contractor</SelectItem>
                         <SelectItem value="Department">Department</SelectItem>
                         <SelectItem value="School">School</SelectItem>
                         <SelectItem value="College">College</SelectItem>
@@ -185,6 +200,36 @@ export function EditPartyDialog({ party }: EditPartyDialogProps) {
                 )}
                 />
             </div>
+
+            {!isBudgetOrGrant && (
+                <FormField
+                control={form.control}
+                name="tabCategory"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Directory Tab Category</FormLabel>
+                    <Select
+                      onValueChange={(val) => field.onChange(val === 'auto' ? undefined : val)}
+                      value={field.value || 'auto'}
+                    >
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Auto (Match by Type & Staff Name)" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="auto">Auto (Match by Type & Staff Name)</SelectItem>
+                        <SelectItem value="vendors">Vendors</SelectItem>
+                        <SelectItem value="contractors">Contractors</SelectItem>
+                        <SelectItem value="staff">Staff</SelectItem>
+                        <SelectItem value="staff_advance">Staff Advance</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField

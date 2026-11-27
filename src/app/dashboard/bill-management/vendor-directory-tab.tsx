@@ -55,7 +55,15 @@ import { hasPermission } from '@/lib/permission-presets';
 import {
   classifyPartyBucket,
   findMatchingStaffForParty,
+  type PartyBucket,
 } from '@/lib/party-staff-classifier';
+
+const PARTY_BUCKET_META: Record<PartyBucket, { label: string; partyType: Party['type']; categoryName: string }> = {
+  vendors: { label: 'Vendors', partyType: 'Vendor', categoryName: 'Vendor' },
+  contractors: { label: 'Contractors', partyType: 'Contractor', categoryName: 'Contractor' },
+  staff: { label: 'Staff', partyType: 'Staff', categoryName: 'Staff' },
+  staff_advance: { label: 'Staff Advance', partyType: 'Staff', categoryName: 'Staff Advance' },
+};
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -71,6 +79,7 @@ export function VendorDirectoryTab() {
   const [vendorTypeFilter, setVendorTypeFilter] = React.useState<'all' | 'vendors' | 'contractors' | 'staff' | 'staff_advance' | 'with_purchases'>('all');
   const [selectedStaffFilterId, setSelectedStaffFilterId] = React.useState<string>('all');
   const [linkingPartyId, setLinkingPartyId] = React.useState<string | null>(null);
+  const [updatingCategoryId, setUpdatingCategoryId] = React.useState<string | null>(null);
   const [isAutoLinking, setIsAutoLinking] = React.useState(false);
 
   const canManageVendors = hasPermission('canManageParties', currentUserRole, currentUserProfile?.assignedDuties);
@@ -162,6 +171,31 @@ export function VendorDirectoryTab() {
       toast({ variant: 'destructive', title: 'Auto-Link Failed', description: e?.message || 'Error linking records.' });
     } finally {
       setIsAutoLinking(false);
+    }
+  };
+
+  const handleChangePartyTabCategory = async (party: Party, nextBucket: PartyBucket) => {
+    const meta = PARTY_BUCKET_META[nextBucket];
+    if (!meta) return;
+    setUpdatingCategoryId(party.id);
+    try {
+      await updateParty(party.id, party.userId, {
+        tabCategory: nextBucket,
+        type: meta.partyType,
+        category: meta.categoryName,
+      });
+      toast({
+        title: 'Tab Category Updated',
+        description: `"${party.name}" will now appear under the ${meta.label} tab.`,
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Category Update Failed',
+        description: e?.message || 'Could not update party category.',
+      });
+    } finally {
+      setUpdatingCategoryId(null);
     }
   };
 
@@ -432,7 +466,7 @@ export function VendorDirectoryTab() {
           {canOnboardVendors && (
             <AddPartyDialog
               preselectedType="Vendor"
-              allowedTypes={['Vendor', 'Staff', 'Department', 'School', 'College']}
+              allowedTypes={['Vendor', 'Contractor', 'Staff', 'Department', 'School', 'College']}
               trigger={
                 <Button
                   size="sm"
@@ -643,6 +677,30 @@ export function VendorDirectoryTab() {
                           </SelectContent>
                         </Select>
                       )}
+                    </div>
+                  )}
+
+                  {/* Quick Tab Category Switcher */}
+                  {canManageVendors && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/40 px-2.5 py-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Tab Category
+                      </span>
+                      <Select
+                        value={bucket}
+                        disabled={updatingCategoryId === vendor.id}
+                        onValueChange={(val) => handleChangePartyTabCategory(vendor, val as PartyBucket)}
+                      >
+                        <SelectTrigger className="h-7 w-36 text-[11px] font-bold bg-white dark:bg-slate-900 rounded-lg border-slate-200">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="vendors" className="text-xs font-semibold">Vendors</SelectItem>
+                          <SelectItem value="contractors" className="text-xs font-semibold">Contractors</SelectItem>
+                          <SelectItem value="staff" className="text-xs font-semibold">Staff</SelectItem>
+                          <SelectItem value="staff_advance" className="text-xs font-semibold">Staff Advance</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
 

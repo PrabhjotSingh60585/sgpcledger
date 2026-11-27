@@ -101,6 +101,15 @@ export function classifyPartyBucket(
   employees: Employee[] = [],
   employeeById?: Map<string, Employee>
 ): PartyBucket {
+  if (
+    party?.tabCategory === 'vendors' ||
+    party?.tabCategory === 'contractors' ||
+    party?.tabCategory === 'staff' ||
+    party?.tabCategory === 'staff_advance'
+  ) {
+    return party.tabCategory;
+  }
+
   const name = String(party?.name || '').trim();
   const cat = String(party?.category || '').trim().toLowerCase();
 
@@ -110,6 +119,14 @@ export function classifyPartyBucket(
 
   if (party?.type === 'Staff' || cat === 'staff' || cat.includes('employee')) {
     return 'staff';
+  }
+
+  if (cat === 'contractor') {
+    return 'contractors';
+  }
+
+  if (cat === 'vendor') {
+    return 'vendors';
   }
 
   // Staff beneficiaries entered under Vendor / Other type must match Staff directory by name/ID

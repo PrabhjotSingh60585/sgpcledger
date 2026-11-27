@@ -299,6 +299,7 @@ export type Party = {
   name: string;
   type: 'Staff' | 'Vendor' | 'Contractor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
   category?: string;
+  tabCategory?: 'vendors' | 'contractors' | 'staff' | 'staff_advance';
   linkedEmployeeId?: string;
   linkedStaffId?: string;
   userId: string;

@@ -49,4 +49,18 @@ test('Classifies beneficiaries matching Staff Data names into Staff tab instead 
   assert.strictEqual(classifier.classifyPartyBucket(partyAdvance, employees), 'staff_advance');
   assert.strictEqual(classifier.classifyPartyBucket(commercialVendor, employees), 'vendors');
   assert.strictEqual(classifier.classifyPartyBucket(contractor, employees), 'contractors');
+
+  // Explicit tab category overrides take precedence so users can move any entry across tabs
+  assert.strictEqual(
+    classifier.classifyPartyBucket({ ...partyStaffWithVendorType, tabCategory: 'contractors', category: 'Contractor' }, employees),
+    'contractors'
+  );
+  assert.strictEqual(
+    classifier.classifyPartyBucket({ ...commercialVendor, tabCategory: 'staff', category: 'Staff' }, employees),
+    'staff'
+  );
+  assert.strictEqual(
+    classifier.classifyPartyBucket({ ...partyStaffWithVendorType, tabCategory: 'vendors', category: 'Vendor' }, employees),
+    'vendors'
+  );
 });
