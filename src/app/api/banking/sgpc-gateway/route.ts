@@ -159,9 +159,6 @@ export async function POST(request: Request) {
       isActive = true,
       testMode = false,
       autoGenerateReceipt = true,
-      cashfreeAppId = '',
-      cashfreeSecretKey = '',
-      cashfreeEnvironment = 'SANDBOX',
     } = body;
 
     if (!branchId?.trim()) {
@@ -210,9 +207,6 @@ export async function POST(request: Request) {
       isActive: Boolean(isActive),
       testMode: Boolean(testMode),
       autoGenerateReceipt: Boolean(autoGenerateReceipt),
-      cashfreeAppId: String(cashfreeAppId || '').trim(),
-      cashfreeSecretKey: String(cashfreeSecretKey || '').trim(),
-      cashfreeEnvironment: cashfreeEnvironment === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX',
       updatedAt: nowIso,
     };
 

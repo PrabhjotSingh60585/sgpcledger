@@ -13,6 +13,13 @@ import { AuditObjectionsDesk } from '@/components/audit/audit-objections-desk';
 import { useToast } from '@/hooks/use-toast';
 import { GraduationCap, RefreshCw, ShieldCheck, ShieldAlert, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft, Wallet, Users, ShoppingCart, ReceiptText, ArrowUpRight, ClipboardList } from 'lucide-react';
 import type { ApprovalRequest } from '@/lib/types';
+import { resolvePortalId } from '@/lib/portal-registry';
+import {
+  filterPrincipalBranchRequests,
+  countRequestsReviewedByPrincipal,
+  validatePrincipalDecisionReason,
+  getApprovalThresholdDescription,
+} from '@/lib/principal-governance-service';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
@@ -24,7 +31,7 @@ export default function PrincipalPortalPage() {
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState('overview');
 
-  const isPrincipal = currentUserProfile?.role === 'principal';
+  const isPrincipal = resolvePortalId(currentUserProfile?.role) === 'principal';
   React.useEffect(() => {
     if (currentUserProfile && !isPrincipal) {
       toast({ title: 'Access restricted', description: 'The Principal Portal requires an assigned Principal role.', variant: 'destructive' });
@@ -32,16 +39,26 @@ export default function PrincipalPortalPage() {
     }
   }, [currentUserProfile, isPrincipal, router, toast]);
 
-  const allRequests = React.useMemo(() => (approvalRequests as ApprovalRequest[])
-    .slice()
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [approvalRequests]);
+  const allRequests = React.useMemo(
+    () =>
+      filterPrincipalBranchRequests(
+        approvalRequests as ApprovalRequest[],
+        currentUserProfile?.branchId
+      )
+        .slice()
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+    [approvalRequests, currentUserProfile?.branchId]
+  );
 
   const pending = React.useMemo(() => allRequests
     .filter((request) => request.status === 'Pending' && (request.approvalStage || 'principal') === 'principal'), [allRequests]);
 
   const awaitingOtherStages = React.useMemo(() => allRequests.filter((request) =>
     request.status === 'Pending' && (request.approvalStage || 'principal') !== 'principal'), [allRequests]);
-  const completedReviews = React.useMemo(() => allRequests.filter((request) => request.status !== 'Pending'), [allRequests]);
+  const completedReviewsCount = React.useMemo(
+    () => countRequestsReviewedByPrincipal(allRequests, currentUser?.uid),
+    [allRequests, currentUser?.uid]
+  );
   const moduleCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
     pending.forEach((request) => counts.set(request.module || 'Other', (counts.get(request.module || 'Other') || 0) + 1));
@@ -49,6 +66,15 @@ export default function PrincipalPortalPage() {
   }, [pending]);
 
   const act = async (request: ApprovalRequest, action: 'Approved' | 'Rejected' | 'Sent Back') => {
+    const reasonCheck = validatePrincipalDecisionReason(action, comments[request.id] || '');
+    if (!reasonCheck.valid) {
+      toast({
+        title: 'Reason required',
+        description: reasonCheck.error,
+        variant: 'destructive',
+      });
+      return;
+    }
     setBusyId(request.id);
     try {
       await processApprovalAction(request.id, action, comments[request.id] || '');
@@ -81,9 +107,9 @@ export default function PrincipalPortalPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><Clock className="h-4 w-4" />Awaiting Principal</CardDescription><CardTitle className="text-3xl tabular-nums">{pending.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Needs your review now</CardContent></Card>
-        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />With Auditor/Admin</CardDescription><CardTitle className="text-3xl tabular-nums">{awaitingOtherStages.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Already forwarded for verification</CardContent></Card>
-        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Reviewed Submissions</CardDescription><CardTitle className="text-3xl tabular-nums">{completedReviews.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Requests no longer pending</CardContent></Card>
-        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ReceiptText className="h-4 w-4" />Bill Approval Rule</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Above ₹5,000 requires Secretary Education approval; ₹5,000 or less completes after Auditor/Admin.</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />Other Approval Stages</CardDescription><CardTitle className="text-3xl tabular-nums">{awaitingOtherStages.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Awaiting Auditor or Secretary stage</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Reviewed By You</CardDescription><CardTitle className="text-3xl tabular-nums">{completedReviewsCount}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Decisions recorded by Principal</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ReceiptText className="h-4 w-4" />Bill Approval Rule</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">{getApprovalThresholdDescription()}</CardContent></Card>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">

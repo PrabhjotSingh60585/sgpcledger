@@ -1,16 +1,16 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { ExecutiveDashboardClient } from '../executive/executive-dashboard-client';
+import { HeadOfficeDashboardClient } from './head-office-dashboard-client';
 
 export const metadata: Metadata = {
   title: 'Head Office Secretariat Portal | SGPC Ledger',
-  description: 'Head Office Secretariat portal with cross-branch financial and academic oversight, audit inquiries, and official notice serving.',
+  description: 'Independent Head Office Secretariat portal with departmental processing, digital file management, and institutional oversight.',
 };
 
 export default function HeadOfficeDashboardPage() {
   return (
     <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading Head Office Portal...</div>}>
-      <ExecutiveDashboardClient forcedRole="head_office" />
+      <HeadOfficeDashboardClient />
     </Suspense>
   );
 }

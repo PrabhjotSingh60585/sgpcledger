@@ -34,6 +34,8 @@ import { isFeatureAuthorized } from '@/lib/permission-presets';
 import { normalizePortalRole } from '@/lib/portal-access';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { initServerAccountingSync } from '@/lib/server-accounting-sync';
+import { DesktopAppShell } from '@/components/desktop/desktop-app-shell';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -532,6 +534,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     ) : (
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
         <KeyboardShortcuts />
+        {isElectronDesktopRuntime() ? (
+          <DesktopAppShell>{children}</DesktopAppShell>
+        ) : (
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
           {!isSidebarHidden && !isImmersive && !isStudentPortal && <AppSidebar />}
           <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", (isSidebarHidden || isStudentPortal) && "ml-0")}>
@@ -619,6 +624,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             </ClientOnly>
           </SidebarInset>
         </div>
+        )}
       </SidebarProvider>
       )
   )
