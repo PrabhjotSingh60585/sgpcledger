@@ -28,17 +28,19 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '3.0.0',
-        releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
+        version: '3.2.0',
+        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
+        credit: 'Developed by Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
-          'Budget Management 3.0: 7-tab institutional control centre, Demand Engine & authoritative PDF preview',
-          'Grant Management 3.0: Transaction-ID deduplicated engine, bank-verified inflows, Salary linkage & Official UC PDFs',
-          '33 Budget & Grant reports registered in Central Unified Report Catalogue',
-          'Upgraded Accounts Management UI and Central Audit Grant Oversight',
+          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
+          '6-Scene Cinematic Startup Animation with real engine, security, and integration checks',
+          'Exclusive Desktop Portal Launcher with all 9 institutional portals & external public website card',
+          'Centralized Desktop Command Engine, animated Alt SGPC KeyGuide & contextual F1-F12 actions',
+          'SGPC Gateway 3.0 with bilingual search, recent/favourite commands, registers & report discovery',
+          'Native Tally Live Sync 4.0 over 127.0.0.1:9000 with master-first order and idempotent voucher push',
         ],
         type: 'updater_exe',
         filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',

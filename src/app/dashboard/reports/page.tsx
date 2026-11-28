@@ -203,6 +203,8 @@ export default function ReportsPage() {
 
   const searchParams = useSearchParams();
   const requestedCategory = searchParams.get('category');
+  const requestedReportId = searchParams.get('reportId');
+  const requestedMode = searchParams.get('mode');
 
   // Category State
   const [selectedCategory, setSelectedCategory] = React.useState<UnifiedReportCategory>(
@@ -210,6 +212,12 @@ export default function ReportsPage() {
       ? (requestedCategory as UnifiedReportCategory)
       : 'All Reports'
   );
+
+  React.useEffect(() => {
+    if (requestedCategory && UNIFIED_REPORT_CATEGORIES.includes(requestedCategory as any)) {
+      setSelectedCategory(requestedCategory as UnifiedReportCategory);
+    }
+  }, [requestedCategory]);
 
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const profileFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear || '2026-2027';
@@ -300,6 +308,28 @@ export default function ReportsPage() {
     setDesignerReportId(reportId);
     setViewMode('designer');
   };
+
+  React.useEffect(() => {
+    if (!requestedReportId) return;
+    const match = allReportsCatalog.find(
+      (r) =>
+        (r.id === requestedReportId || r.registryId === requestedReportId) &&
+        (!r.adminOnly || isCentralAdmin)
+    );
+    if (!match) return;
+    if (requestedMode === 'designer' && isCentralAdmin && match.registryId) {
+      setDesignerReportId(match.registryId);
+      setViewMode('designer');
+    } else if (match.registryId) {
+      const def = getReportDefinition(match.registryId);
+      if (def) {
+        setViewerReport(def);
+        setIsViewerOpen(true);
+      }
+    } else {
+      setSearchQuery(match.title);
+    }
+  }, [requestedReportId, requestedMode, allReportsCatalog, isCentralAdmin]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16">

@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
@@ -37,7 +39,22 @@ import { Clock } from 'lucide-react';
 
 export function InventoryClient() {
   const { stockItems, storeItems, stores, fixedAssets, purchaseOrders, currentBranchId, isSuperAdmin, isExecutive, isHeadOffice } = useData();
-  const [activeTab, setActiveTab] = React.useState('overview');
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = React.useState(() => searchParams?.get('tab') || 'overview');
+
+  React.useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam && ['overview', 'pending', 'fixed-assets', 'central-stock', 'branch-store', 'digital-registers'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveTab('digital-registers'),
+    op7: () => setActiveTab('digital-registers'),
+    op8: () => setActiveTab('central-stock'),
+    op9: () => setActiveTab('digital-registers'),
+  }, []);
   
   const stats = React.useMemo(() => {
     const allStock = stockItems || [];

@@ -1,240 +1,650 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>SGPC Ledger ERP - Initializing</title>
+  <meta charset="UTF-8" />
+  <title>SGPC Ledger — Digital Institutional Engine</title>
   <style>
+    :root {
+      --navy-deep: #061325;
+      --navy-mid: #0b203b;
+      --navy-rich: #102d50;
+      --gold: #d4a843;
+      --gold-bright: #f8d26a;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
     * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
     }
+
     body {
       display: flex;
       justify-content: center;
       align-items: center;
       height: 100vh;
-      background: #090e17;
+      background: transparent;
       overflow: hidden;
-      -webkit-app-region: drag;
       user-select: none;
+      -webkit-app-region: drag;
     }
-    .splash-card {
-      width: 580px;
-      height: 380px;
-      padding: 32px 36px;
-      background: linear-gradient(135deg, #090e17 0%, #0f172a 45%, #1e1b4b 100%);
-      border-radius: 28px;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      text-align: center;
-      color: #ffffff;
+
+    .splash-shell {
+      width: 680px;
+      height: 460px;
+      border-radius: 22px;
+      background: radial-gradient(circle at 20% 15%, rgba(212, 168, 67, 0.12), transparent 45%),
+                  radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.12), transparent 50%),
+                  linear-gradient(145deg, var(--navy-deep) 0%, var(--navy-mid) 52%, var(--navy-rich) 100%);
+      border: 1px solid rgba(212, 168, 67, 0.38);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       position: relative;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 30px 20px;
+      color: var(--text-main);
     }
-    /* Subtle glow backdrop */
-    .glow-orb {
+
+    canvas#particles {
       position: absolute;
-      top: -40px;
-      right: -40px;
-      width: 180px;
-      height: 180px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(99, 102, 241, 0) 70%);
+      inset: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
+      opacity: 0.75;
     }
-    .glow-orb-amber {
-      position: absolute;
-      bottom: -40px;
-      left: -40px;
-      width: 180px;
-      height: 180px;
-      background: radial-gradient(circle, rgba(245, 158, 11, 0.2) 0%, rgba(245, 158, 11, 0) 70%);
-      pointer-events: none;
+
+    .top-bar {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    .brand-section {
+
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      background: rgba(212, 168, 67, 0.12);
+      border: 1px solid rgba(212, 168, 67, 0.35);
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .scene-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+      box-shadow: 0 0 8px var(--gold-bright);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .version-chip {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: Consolas, monospace;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(212, 168, 67, 0.2);
+      color: #ffffff;
+      border-color: rgba(212, 168, 67, 0.45);
+    }
+
+    .stage-center {
+      position: relative;
+      z-index: 3;
       display: flex;
       flex-direction: column;
       align-items: center;
-      z-index: 2;
+      text-align: center;
+      gap: 12px;
+      margin: 4px 0;
     }
-    .logo-frame {
-      width: 76px;
-      height: 76px;
-      border-radius: 20px;
-      background: rgba(255, 255, 255, 0.08);
-      padding: 6px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      margin-bottom: 14px;
+
+    .logo-wrap {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      border-radius: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
-      position: relative;
+      background: rgba(10, 29, 55, 0.9);
+      border: 1.5px solid rgba(212, 168, 67, 0.55);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55), 0 0 28px rgba(212, 168, 67, 0.18);
+      overflow: hidden;
+      transform: scale(0.94);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
     }
-    .logo-frame img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      border-radius: 14px;
+
+    .logo-wrap.revealed {
+      transform: scale(1);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 36px rgba(212, 168, 67, 0.32);
     }
-    .org-title {
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 2.5px;
-      color: #f59e0b;
-      margin-bottom: 4px;
+
+    .light-sweep {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(248, 210, 106, 0.35) 50%, transparent 75%);
+      transform: translateX(-130%);
+      pointer-events: none;
     }
-    .app-title {
-      font-size: 24px;
+    .light-sweep.animate {
+      animation: sweepAcross 1.3s ease-out forwards;
+    }
+    @keyframes sweepAcross {
+      to { transform: translateX(130%); }
+    }
+
+    .brand-title {
+      font-size: 27px;
       font-weight: 900;
-      letter-spacing: -0.6px;
-      line-height: 1.15;
-      background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 50%, #93c5fd 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      margin-bottom: 6px;
+      letter-spacing: 2.2px;
+      color: #ffffff;
+      line-height: 1.1;
     }
-    .app-sub {
+
+    .brand-subtitle {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+
+    .brand-edition {
       font-size: 11px;
       font-weight: 500;
-      color: #94a3b8;
-      max-width: 440px;
-      line-height: 1.4;
-    }
-    .badge-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      z-index: 2;
-    }
-    .badge {
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      padding: 3px 10px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
       color: #cbd5e1;
     }
-    .badge.cyan {
-      background: rgba(14, 165, 233, 0.15);
-      border-color: rgba(14, 165, 233, 0.35);
-      color: #38bdf8;
+
+    .capabilities-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      max-width: 560px;
+      margin-top: 2px;
     }
-    .badge.amber {
-      background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(245, 158, 11, 0.35);
-      color: #fbbf24;
-    }
-    .progress-section {
-      width: 100%;
-      z-index: 2;
-      margin-top: 10px;
-    }
-    .loader-bar {
-      width: 100%;
-      height: 6px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 999px;
-      overflow: hidden;
-      position: relative;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-    }
-    .loader-fill {
-      width: 45%;
-      height: 100%;
-      background: linear-gradient(90deg, #f59e0b, #38bdf8, #818cf8);
-      border-radius: 999px;
-      position: absolute;
-      animation: sweep 1.8s infinite ease-in-out;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
-    }
-    @keyframes sweep {
-      0% { left: -45%; width: 45%; }
-      50% { left: 30%; width: 60%; }
-      100% { left: 100%; width: 45%; }
-    }
-    .status-text {
-      font-size: 11px;
-      color: #94a3b8;
-      margin-top: 10px;
+
+    .cap-chip {
+      font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.3px;
-      transition: opacity 0.25s ease;
+      color: #dbeafe;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 3px 9px;
+      border-radius: 999px;
+      transition: border-color 0.25s ease, background 0.25s ease;
     }
-    .footer-credits {
-      font-size: 9.5px;
-      font-weight: 500;
-      color: #64748b;
-      letter-spacing: 0.4px;
-      z-index: 2;
+
+    .cap-chip.active {
+      border-color: rgba(212, 168, 67, 0.65);
+      background: rgba(212, 168, 67, 0.14);
+      color: var(--gold-bright);
     }
-    .footer-credits span {
-      color: #94a3b8;
+
+    .checks-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .check-card {
+      background: rgba(8, 22, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 7px 10px;
+      text-align: left;
+      font-size: 10px;
+    }
+
+    .check-label {
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      font-size: 9px;
+    }
+
+    .check-val {
+      margin-top: 2px;
       font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .check-val.ok { color: var(--emerald); }
+    .check-val.warn { color: var(--gold-bright); }
+    .check-val.err { color: #f87171; }
+
+    .progress-area {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+    }
+
+    .scene-dots {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .dots-strip {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .s-dot {
+      width: 18px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      transition: background 0.25s ease, width 0.25s ease;
+    }
+    .s-dot.done { background: var(--emerald); }
+    .s-dot.current { background: var(--gold-bright); width: 28px; }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold) 0%, var(--gold-bright) 55%, var(--cyan) 100%);
+      transition: width 0.28s ease-out;
+    }
+
+    .status-line {
+      margin-top: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .error-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+      font-size: 11px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    .error-banner.visible { display: flex; }
+
+    .footer-bar {
+      position: relative;
+      z-index: 3;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .dev-credit {
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .logo-wrap, .progress-fill, .s-dot { transition: none !important; }
+      .light-sweep.animate { animation: none !important; }
+    }
+
+    body.reduced-motion .logo-wrap,
+    body.reduced-motion .progress-fill,
+    body.reduced-motion .s-dot {
+      transition: none !important;
+    }
+    body.reduced-motion canvas#particles {
+      display: none;
     }
   </style>
 </head>
 <body>
-  <div class="splash-card">
-    <div class="glow-orb"></div>
-    <div class="glow-orb-amber"></div>
+  <div class="splash-shell" role="status" aria-live="polite">
+    <canvas id="particles"></canvas>
 
-    <div class="brand-section">
-      <div class="logo-frame">
-        <img src="sgpc-ledger.png" alt="SGPC Crest" onerror="this.style.display='none'" />
+    <div class="top-bar">
+      <div class="scene-pill">
+        <span class="scene-dot"></span>
+        <span id="sceneBadge">Scene 1 of 6 · Engine Initialization</span>
       </div>
-      <div class="org-title">Shiromani Gurdwara Parbandhak Committee</div>
-      <h1 class="app-title">SGPC LEDGER ERP</h1>
-      <p class="app-sub">Institutional Accounts, Real Tally Integration, Biometrics &amp; Academic Administration</p>
-
-      <div class="badge-row">
-        <span class="badge amber">v1.0.6 Release</span>
-        <span class="badge cyan">100% Offline Standalone</span>
-        <span class="badge">Zero-XAMPP RealTime SQL</span>
+      <div class="top-actions">
+        <span id="versionChip" class="version-chip">v3.2.0 · Build 2026.11.28-D32</span>
+        <button id="btnFastMode" class="btn-ghost" type="button" title="Toggle reduced-motion visual effects">
+          Fast Mode
+        </button>
       </div>
     </div>
 
-    <div class="progress-section">
-      <div class="loader-bar">
-        <div class="loader-fill"></div>
+    <div class="stage-center">
+      <div id="logoWrap" class="logo-wrap">
+        <div id="lightSweep" class="light-sweep"></div>
+        <!-- Concept C Vector Emblem -->
+        <svg width="72" height="72" viewBox="0 0 512 512" fill="none" aria-label="SGPC Ledger Logo">
+          <defs>
+            <linearGradient id="spNavy" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#13345D"/>
+              <stop offset="100%" stop-color="#08172C"/>
+            </linearGradient>
+            <linearGradient id="spGold" x1="80" y1="64" x2="432" y2="448" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F8D26A"/>
+              <stop offset="50%" stop-color="#D4A843"/>
+              <stop offset="100%" stop-color="#B3831E"/>
+            </linearGradient>
+          </defs>
+          <rect x="36" y="36" width="440" height="440" rx="96" fill="url(#spNavy)" stroke="url(#spGold)" stroke-width="20"/>
+          <path d="M128 66H156V446H128C93 446 66 419 66 384V128C66 93 93 66 128 66Z" fill="#0B203B"/>
+          <line x1="156" y1="68" x2="156" y2="444" stroke="url(#spGold)" stroke-width="8"/>
+          <rect x="86" y="136" width="50" height="22" rx="11" fill="url(#spGold)"/>
+          <rect x="86" y="245" width="50" height="22" rx="11" fill="url(#spGold)"/>
+          <rect x="86" y="354" width="50" height="22" rx="11" fill="url(#spGold)"/>
+          <rect x="192" y="116" width="132" height="16" rx="8" fill="#E2E8F0" fill-opacity="0.88"/>
+          <rect x="192" y="152" width="92" height="12" rx="6" fill="#E2E8F0" fill-opacity="0.45"/>
+          <rect x="200" y="294" width="44" height="84" rx="10" fill="url(#spGold)" fill-opacity="0.85"/>
+          <rect x="272" y="240" width="44" height="138" rx="10" fill="url(#spGold)" fill-opacity="0.95"/>
+          <rect x="344" y="178" width="44" height="200" rx="10" fill="url(#spGold)"/>
+          <path d="M214 236L294 176L382 118" stroke="#38BDF8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="214" cy="236" r="13" fill="#38BDF8" stroke="#08172C" stroke-width="5"/>
+          <circle cx="294" cy="176" r="13" fill="#F8D26A" stroke="#08172C" stroke-width="5"/>
+          <circle cx="386" cy="116" r="22" fill="#F8D26A" stroke="#08172C" stroke-width="7"/>
+        </svg>
       </div>
-      <div id="statusMessage" class="status-text">Initializing High-Speed Local SSR Engine...</div>
+
+      <div>
+        <h1 class="brand-title">SGPC LEDGER</h1>
+        <div class="brand-subtitle">Institutional Resource Planning</div>
+        <div class="brand-edition">Professional Desktop Edition · Financial Accounting &amp; Institutional Management</div>
+      </div>
+
+      <div id="capabilitiesRow" class="capabilities-grid">
+        <span class="cap-chip" data-cap="0">Financial Accounting</span>
+        <span class="cap-chip" data-cap="1">Fee &amp; Payroll Management</span>
+        <span class="cap-chip" data-cap="2">Academic Management</span>
+        <span class="cap-chip" data-cap="3">Inventory &amp; Transport</span>
+        <span class="cap-chip" data-cap="4">Institutional Governance</span>
+        <span class="cap-chip" data-cap="5">Reporting &amp; Administration</span>
+      </div>
+
+      <div class="checks-row">
+        <div class="check-card">
+          <div class="check-label">Workspace Security</div>
+          <div id="chkSecurity" class="check-val">Checking Auth &amp; 2FA...</div>
+        </div>
+        <div class="check-card">
+          <div class="check-label">Cloud &amp; Local Engine</div>
+          <div id="chkEngine" class="check-val">Starting Desktop Engine...</div>
+        </div>
+        <div class="check-card">
+          <div class="check-label">Tally Port 9000</div>
+          <div id="chkTally" class="check-val">Standby (Optional)</div>
+        </div>
+      </div>
     </div>
 
-    <div class="footer-credits">
-      System Architecture &amp; Engineering: <span>Prabhjot Singh • SGPC IT</span>
+    <div class="progress-area">
+      <div class="scene-dots">
+        <span id="sceneTitle">Scene 1 — Digital Engine Initialization</span>
+        <div class="dots-strip" id="dotsStrip">
+          <span class="s-dot current" data-scene="1"></span>
+          <span class="s-dot" data-scene="2"></span>
+          <span class="s-dot" data-scene="3"></span>
+          <span class="s-dot" data-scene="4"></span>
+          <span class="s-dot" data-scene="5"></span>
+          <span class="s-dot" data-scene="6"></span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div class="status-line">
+        <span id="statusMessage">Starting SGPC Ledger desktop engine...</span>
+        <span id="progressPct" style="font-family: Consolas, monospace; color: #f8d26a;">10%</span>
+      </div>
+
+      <div id="errorBanner" class="error-banner">
+        <span id="errorText">Initialization failed.</span>
+        <div style="display:flex; gap:6px;">
+          <button id="btnRetry" class="btn-ghost" type="button">Retry</button>
+          <button id="btnDiagnostics" class="btn-ghost" type="button">Diagnostics</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bar">
+      <span>Secure Cloud &amp; Local Desktop Integration · © 2025–2026 Prabhjot Singh</span>
+      <span class="dev-credit">Developed by Prabhjot Singh</span>
     </div>
   </div>
 
   <script>
-    const messages = [
-      "Initializing High-Speed Local SSR Engine...",
-      "Verifying Offline Biometric Clock LAN Services & RealTime DB...",
-      "Loading Chart of Accounts, Institutional Budgets & Vouchers...",
-      "Mounting Inventory Register & Depreciation Engine...",
-      "Ready. Launching Desktop Suite..."
-    ];
-    let idx = 0;
-    const elem = document.getElementById('statusMessage');
-    setInterval(() => {
-      idx = (idx + 1) % messages.length;
-      if (elem) {
-        elem.style.opacity = '0';
-        setTimeout(() => {
-          elem.textContent = messages[idx];
-          elem.style.opacity = '1';
-        }, 200);
+    (function () {
+      var params = new URLSearchParams(window.location.search || '');
+      var ver = params.get('version') || '3.2.0';
+      var build = params.get('build') || '2026.11.28-D32';
+      var versionChip = document.getElementById('versionChip');
+      if (versionChip) versionChip.textContent = 'v' + ver + ' · Build ' + build;
+
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try {
+        if (localStorage.getItem('sgpc_desktop_fast_startup') === '1') reducedMotion = true;
+      } catch (_) {}
+      if (reducedMotion) document.body.classList.add('reduced-motion');
+
+      var btnFast = document.getElementById('btnFastMode');
+      if (btnFast) {
+        btnFast.textContent = reducedMotion ? 'Effects Off' : 'Fast Mode';
+        btnFast.addEventListener('click', function () {
+          reducedMotion = !reducedMotion;
+          document.body.classList.toggle('reduced-motion', reducedMotion);
+          btnFast.textContent = reducedMotion ? 'Effects Off' : 'Fast Mode';
+          try { localStorage.setItem('sgpc_desktop_fast_startup', reducedMotion ? '1' : '0'); } catch (_) {}
+          if (window.splashAPI && window.splashAPI.skipVisualEffects) {
+            window.splashAPI.skipVisualEffects();
+          }
+        });
       }
-    }, 1500);
+
+      // Subtle particle convergence animation on canvas
+      var canvas = document.getElementById('particles');
+      if (canvas && canvas.getContext && !reducedMotion) {
+        var ctx = canvas.getContext('2d');
+        canvas.width = 680;
+        canvas.height = 460;
+        var particles = [];
+        for (var i = 0; i < 36; i++) {
+          particles.push({
+            x: Math.random() * 680,
+            y: Math.random() * 460,
+            vx: (Math.random() - 0.5) * 0.45,
+            vy: (Math.random() - 0.5) * 0.45,
+            r: 1 + Math.random() * 1.8,
+            gold: i % 3 !== 0
+          });
+        }
+        function tick() {
+          if (document.body.classList.contains('reduced-motion')) return;
+          ctx.clearRect(0, 0, 680, 460);
+          for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.x < 0 || p.x > 680) p.vx *= -1;
+            if (p.y < 0 || p.y > 460) p.vy *= -1;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = p.gold ? 'rgba(248, 210, 106, 0.35)' : 'rgba(56, 189, 248, 0.32)';
+            ctx.fill();
+          }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      var SCENE_NAMES = {
+        1: 'Scene 1 — Digital Engine Initialization',
+        2: 'Scene 2 — Brand Reveal',
+        3: 'Scene 3 — Institutional Capabilities',
+        4: 'Scene 4 — Secure Workspace Initialization',
+        5: 'Scene 5 — Cloud & Local Accounting Integration',
+        6: 'Scene 6 — Launching Desktop Workspace'
+      };
+
+      function applyState(data) {
+        var scene = Math.max(1, Math.min(6, Number(data.scene) || 1));
+        var pct = Math.max(0, Math.min(100, Number(data.percent) || 10));
+
+        var badge = document.getElementById('sceneBadge');
+        var title = document.getElementById('sceneTitle');
+        var status = document.getElementById('statusMessage');
+        var fill = document.getElementById('progressFill');
+        var pctEl = document.getElementById('progressPct');
+        var logoWrap = document.getElementById('logoWrap');
+        var sweep = document.getElementById('lightSweep');
+
+        if (badge) badge.textContent = 'Scene ' + scene + ' of 6 · ' + (data.shortTag || 'Initializing');
+        if (title) title.textContent = SCENE_NAMES[scene] || '';
+        if (status && data.message) status.textContent = data.message;
+        if (fill) fill.style.width = pct + '%';
+        if (pctEl) pctEl.textContent = pct + '%';
+
+        if (scene >= 2 && logoWrap && !logoWrap.classList.contains('revealed')) {
+          logoWrap.classList.add('revealed');
+          if (sweep && !reducedMotion) sweep.classList.add('animate');
+        }
+
+        if (scene >= 3) {
+          var caps = document.querySelectorAll('.cap-chip');
+          for (var c = 0; c < caps.length; c++) {
+            caps[c].classList.add('active');
+          }
+        }
+
+        var dots = document.querySelectorAll('.s-dot');
+        for (var i = 0; i < dots.length; i++) {
+          var dScene = Number(dots[i].getAttribute('data-scene'));
+          dots[i].classList.toggle('done', dScene < scene);
+          dots[i].classList.toggle('current', dScene === scene);
+        }
+
+        if (data.securityStatus) {
+          var secEl = document.getElementById('chkSecurity');
+          if (secEl) {
+            secEl.textContent = data.securityStatus;
+            secEl.className = 'check-val ' + (data.securityVerified === true ? 'ok' : data.securityVerified === false ? 'warn' : '');
+          }
+        }
+        if (data.engineStatus) {
+          var engEl = document.getElementById('chkEngine');
+          if (engEl) {
+            engEl.textContent = data.engineStatus;
+            engEl.className = 'check-val ' + (data.engineOk ? 'ok' : '');
+          }
+        }
+        if (data.tallyStatus) {
+          var talEl = document.getElementById('chkTally');
+          if (talEl) {
+            talEl.textContent = data.tallyStatus;
+            talEl.className = 'check-val ' + (data.tallyConnected ? 'ok' : 'warn');
+          }
+        }
+
+        var errBox = document.getElementById('errorBanner');
+        var errText = document.getElementById('errorText');
+        if (data.error && errBox && errText) {
+          errText.textContent = data.error;
+          errBox.classList.add('visible');
+        } else if (errBox) {
+          errBox.classList.remove('visible');
+        }
+      }
+
+      document.getElementById('btnRetry')?.addEventListener('click', function () {
+        document.getElementById('errorBanner')?.classList.remove('visible');
+        if (window.splashAPI && window.splashAPI.retryEngine) window.splashAPI.retryEngine();
+      });
+
+      document.getElementById('btnDiagnostics')?.addEventListener('click', function () {
+        if (window.splashAPI && window.splashAPI.openDiagnostics) window.splashAPI.openDiagnostics();
+      });
+
+      if (window.splashAPI && window.splashAPI.onInitProgress) {
+        window.splashAPI.onInitProgress(applyState);
+      } else {
+        // Fallback when splash HTML is opened directly outside Electron splash preload
+        applyState({
+          scene: 1,
+          percent: 15,
+          shortTag: 'Standalone',
+          message: 'Starting SGPC Ledger desktop engine...'
+        });
+      }
+    })();
   </script>
 </body>
 </html>

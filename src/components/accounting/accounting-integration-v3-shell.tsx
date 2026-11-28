@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,8 @@ import { useFinancialYear } from '@/context/financial-year-context';
 import { TallyMasterImportWorkspace } from './tally-master-import-workspace';
 import { TallyTransactionImportWorkspace } from './tally-transaction-import-workspace';
 import { TallyAccountMappingCentreV3 } from './tally-account-mapping-centre-v3';
+import { TallyLiveSyncPanel } from './tally-live-sync-panel';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import {
   evaluateAccountingWorkflowStages,
   generateFinancialVerificationReport,
@@ -59,6 +62,22 @@ export function AccountingIntegrationV3Shell() {
   const [suggestions, setSuggestions] = useState<HistoricalMappingSuggestion[]>([]);
   const [importRegister, setImportRegister] = useState<ImportRegisterEntry[]>([]);
   const [accountingActivated, setAccountingActivated] = useState(false);
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => searchParams?.get('tab') || 'master-import');
+
+  useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam && ['live-sync', 'master-import', 'transaction-import', 'account-mapping', 'reconciliation', 'history-export'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveTab('transaction-import'),
+    op7: () => setActiveTab('master-import'),
+    op8: () => setActiveTab('account-mapping'),
+    op9: () => setActiveTab('reconciliation'),
+  }, []);
 
   const approvedMappingsCount = useMemo(
     () => suggestions.filter((s) => s.status === 'Verified' || s.status === 'Locked').length,
@@ -277,8 +296,11 @@ export function AccountingIntegrationV3Shell() {
         </div>
       </div>
 
-      <Tabs defaultValue="master-import" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 p-1">
+          <TabsTrigger value="live-sync" className="text-xs font-semibold">
+            <Zap className="h-3.5 w-3.5 mr-1.5 text-amber-600" /> Tally Live Sync 4.0
+          </TabsTrigger>
           <TabsTrigger value="master-import" className="text-xs">
             <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Import
           </TabsTrigger>
@@ -295,6 +317,13 @@ export function AccountingIntegrationV3Shell() {
             <History className="h-3.5 w-3.5 mr-1.5" /> Import History &amp; Exports ({importRegister.length})
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="live-sync">
+          <TallyLiveSyncPanel
+            mastersCount={masters.length}
+            approvedMappingsCount={approvedMappingsCount}
+          />
+        </TabsContent>
 
         <TabsContent value="master-import">
           <TallyMasterImportWorkspace

@@ -1,8 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,9 +46,28 @@ export function InventoryRegistersWorkspace() {
     bills = [],
   } = useData();
 
+  const searchParams = useSearchParams();
   const [activeRegister, setActiveRegister] = useState<InventoryRegisterId>('stock');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTool, setSelectedTool] = useState<'registers' | 'depreciation' | 'reorder' | 'verification'>('registers');
+
+  useEffect(() => {
+    const regParam = searchParams?.get('register') as InventoryRegisterId | null;
+    if (regParam && INVENTORY_18_REGISTERS.some((r) => r.id === regParam)) {
+      setActiveRegister(regParam);
+      setSelectedTool('registers');
+    }
+    const toolParam = searchParams?.get('tool');
+    if (toolParam && ['registers', 'depreciation', 'reorder', 'verification'].includes(toolParam)) {
+      setSelectedTool(toolParam as any);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setSelectedTool('registers'),
+    op7: () => setSelectedTool('depreciation'),
+    op9: () => setSelectedTool('verification'),
+  }, []);
 
   // Depreciation calculator state
   const [depMethod, setDepMethod] = useState<'straight_line' | 'wdv'>('straight_line');

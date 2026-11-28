@@ -71,6 +71,11 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
+    // Desktop startup must launch directly into the Desktop-Exclusive Portal Launcher,
+    // never the public marketing homepage, while preserving https://sgpcledger.org for web users.
+    if (typeof window !== 'undefined' && (window as any).electronAPI?.isDesktop) {
+      window.location.replace('/desktop-launcher');
+    }
   }, []);
   const { user, loading } = useUser();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

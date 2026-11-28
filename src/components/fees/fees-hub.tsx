@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { useFirestore } from '@/firebase/provider';
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -189,7 +190,18 @@ export function FeesHub() {
         if (tab === 'cash_in_hand') openCashInHand();
         else if (tab === 'settlement') openDailySettlement();
         else if (tab === 'collect') openFeeCounter();
+        else if (tab && ['fee_dashboard', 'setup', 'verification', 'defaulters', 'reports'].includes(tab)) {
+            setActiveTab(tab);
+        }
     }, [openCashInHand, openDailySettlement, openFeeCounter]);
+
+    useDesktopCommandHandlers({
+        new: () => setActiveTab('collect'),
+        op6: () => setActiveTab('settlement'),
+        op7: () => setActiveTab('defaulters'),
+        op8: () => setActiveTab('setup'),
+        op9: () => setActiveTab('verification'),
+    }, []);
 
     const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
         try {

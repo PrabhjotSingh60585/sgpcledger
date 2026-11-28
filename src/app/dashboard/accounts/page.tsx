@@ -5,7 +5,8 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -483,6 +484,35 @@ export default function AccountsHubPage() {
         setActiveTab(tabParam as AccountsActiveTab);
       }
     }
+  }, []);
+
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (!tabParam) return;
+    if (tabParam === 'accounting' || tabParam === 'financial_centre') setActiveTab('financial_centre');
+    else if (tabParam === 'overview') setActiveTab('dashboard');
+    else if (tabParam === 'bank_cash') setActiveTab('bank_accounts');
+    else if (tabParam === 'expenses') setActiveTab('day_book');
+    else if (tabParam === 'journal_ledger') setActiveTab('vouchers');
+    else if (tabParam === 'reconciliation') setActiveTab('tally_reconciliation');
+    else if (tabParam === 'reports') setActiveTab('reports_audit');
+    else if ([
+      'dashboard', 'bank_accounts', 'day_book', 'vouchers', 'chart_of_accounts',
+      'tally_reconciliation', 'financial_centre', 'reports_audit', 'income',
+      'fee_integration', 'bills', 'advances', 'purchases', 'salary',
+      'general_ledger', 'audit', 'approvals',
+    ].includes(tabParam)) {
+      setActiveTab(tabParam as AccountsActiveTab);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    new: () => setActiveTab('vouchers'),
+    op6: () => setActiveTab('day_book'),
+    op7: () => setActiveTab('vouchers'),
+    op8: () => setActiveTab('general_ledger'),
+    op9: () => setActiveTab('tally_reconciliation'),
   }, []);
 
   // Real-time server-side journals & posting exceptions

@@ -13,6 +13,7 @@ import ApplyTab from './apply-tab';
 import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import DraftsTab from './drafts-tab';
 import IndividualAttendanceTab from './individual-attendance-tab';
 import { InteractiveSalaryGlanceSheet } from '@/components/salary/interactive-salary-glance-sheet';
@@ -136,11 +137,23 @@ export default function SalaryManagementPage() {
         setActiveTab('attendance');
       } else if (['setup', 'config', 'apply'].includes(tabParam)) {
         setActiveTab('setup');
+      } else if (tabParam === 'payroll') {
+        setActiveTab('process');
+      } else if (tabParam === 'split') {
+        setActiveTab('disbursement');
       } else {
         setActiveTab(tabParam === 'revisions' || tabParam === 'claims_loans' ? 'revisions_claims' : tabParam);
       }
     }
   }, [router, searchParams]);
+
+  useDesktopCommandHandlers({
+    new: () => setActiveTab('setup'),
+    op6: () => setActiveTab('process'),
+    op7: () => setActiveTab('disbursement'),
+    op8: () => setActiveTab('attendance'),
+    op9: () => setActiveTab('audit'),
+  }, []);
 
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {

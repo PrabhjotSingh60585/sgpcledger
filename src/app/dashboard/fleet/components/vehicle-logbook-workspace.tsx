@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -86,7 +88,19 @@ export function VehicleLogbookWorkspace({
   routes,
 }: VehicleLogbookWorkspaceProps) {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
   const [activeRegister, setActiveRegister] = useState<TransportRegisterId>('vehicle_logbook');
+
+  useEffect(() => {
+    const regParam = searchParams?.get('register') as TransportRegisterId | null;
+    if (regParam && TRANSPORT_13_REGISTERS.some((r) => r.id === regParam)) {
+      setActiveRegister(regParam);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveRegister('vehicle_logbook'),
+  }, []);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('ALL');
   const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7));
   const [searchQuery, setSearchQuery] = useState('');

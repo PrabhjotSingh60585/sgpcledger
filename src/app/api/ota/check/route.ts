@@ -41,14 +41,14 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '3.0.0',
-        releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
+        version: '3.2.0',
+        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
-          'Budget Management 3.0: 7-tab control centre, authoritative PDF preview & 15 reports',
-          'Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, UC Centre & 18 reports',
-          'Upgraded Accounts Management UI and SGPC Institutional Governance',
+          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
+          '6-Scene Cinematic Startup Animation & Exclusive 9-Portal Desktop Launcher',
+          'Centralized Desktop Command Engine, animated Alt KeyGuide, F1-F12 & SGPC Gateway 3.0',
+          'Native Tally Live Sync 4.0, System Tray, Cloud Sync Centre & Multi-Window Support',
         ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '3.0.0');
+    const latestVersion = String(manifest.version || '3.2.0');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(

@@ -120,17 +120,20 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
+  buildNumber: '2026.11.28-D32',
+  releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP, KeyGuide & Tally Live Sync 4.0',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
+  credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
-    'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
-    'Budget Management 3.0: 7-tab control centre, Demand Engine & authoritative PDF preview',
-    'Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, Salary linkage & Official UC PDFs',
-    '33 new Budget & Grant reports registered in Central Unified Report Catalogue',
-    'Upgraded Accounts Management UI & Central Audit Grant Oversight',
-    'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
+    'Concept C Navy & Gold Digital Accounting Ledger branding across EXE, ICO, Splash, Tray & Updater',
+    '6-Scene Cinematic Startup Animation driven by real initialization progress',
+    'Exclusive Desktop Portal Launcher for all 9 portals with animated sgpcledger.org card',
+    'Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions',
+    'SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports',
+    'Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification',
+    'Inventory 3.0 (18 registers), Transport 3.0 (13 registers), Budget 3.0 & Grant 3.0',
   ],
   type: 'updater_exe',
   filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
@@ -149,6 +152,9 @@ console.log('[1/5] Gathering desktop runtime, Next.js standalone build, and feat
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(otaStagingDir, 'main.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(otaStagingDir, 'preload.js'));
+}
+if (fs.existsSync(path.join(rootDir, 'splash-preload.js'))) {
+  fs.copyFileSync(path.join(rootDir, 'splash-preload.js'), path.join(otaStagingDir, 'splash-preload.js'));
 }
 const cleanDesktopPkg = {
   name: 'sgpc-ledger',

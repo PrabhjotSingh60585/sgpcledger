@@ -533,7 +533,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       </div>
     ) : (
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
-        <KeyboardShortcuts />
+        {!isElectronDesktopRuntime() && <KeyboardShortcuts />}
         {isElectronDesktopRuntime() ? (
           <>
             <DesktopAppShell>{children}</DesktopAppShell>

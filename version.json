@@ -1,25 +1,28 @@
 {
-  "version": "3.0.0",
-  "releaseName": "SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control",
-  "releaseDate": "2026-11-28T06:47:09.718Z",
+  "version": "3.2.0",
+  "buildNumber": "2026.11.28-D32",
+  "releaseName": "SGPC Ledger Desktop 3.2 — Professional Desktop ERP, KeyGuide & Tally Live Sync 4.0",
+  "releaseDate": "2026-11-28T15:44:51.816Z",
   "architect": "Prabhjot Singh",
+  "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
-    "Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)",
-    "Budget Management 3.0: 7-tab control centre, Demand Engine & authoritative PDF preview",
-    "Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, Salary linkage & Official UC PDFs",
-    "33 new Budget & Grant reports registered in Central Unified Report Catalogue",
-    "Upgraded Accounts Management UI & Central Audit Grant Oversight",
-    "Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning"
+    "Concept C Navy & Gold Digital Accounting Ledger branding across EXE, ICO, Splash, Tray & Updater",
+    "6-Scene Cinematic Startup Animation driven by real initialization progress",
+    "Exclusive Desktop Portal Launcher for all 9 portals with animated sgpcledger.org card",
+    "Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions",
+    "SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports",
+    "Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification",
+    "Inventory 3.0 (18 registers), Transport 3.0 (13 registers), Budget 3.0 & Grant 3.0"
   ],
   "type": "updater_exe",
   "filesManifestUrl": "https://www.sgpcledger.org/api/ota/files-manifest",
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "aL4KZRBKvPI0Q6UpgPesxSSklAS0C2qRxHOuWTlnqU8JKm6P5UnBAIgSQNUf5IpYN+q7pQTAMnhSyB3fGD48Mw==",
-  "updaterSha512": "aL4KZRBKvPI0Q6UpgPesxSSklAS0C2qRxHOuWTlnqU8JKm6P5UnBAIgSQNUf5IpYN+q7pQTAMnhSyB3fGD48Mw==",
-  "zipSha512": "2cLn7sSxMlqejWWDkEt2agcy6UFfXhl+Q2FKS5tFVRtNKSdBJo5+M2roDOVZwID/Tp54VcgVofF8ExSxylsqZg==",
-  "sizeBytes": 104477408,
-  "updaterSizeBytes": 104477408
+  "sha512": "Cjp5lVFAsb8O+J1c64OI2/OrZrRGcutkyNUMy0Zy7qVyZiuxZyUKWvQVNYc3RfuzoyadIFqxM3sANF0Bl+yx1Q==",
+  "updaterSha512": "Cjp5lVFAsb8O+J1c64OI2/OrZrRGcutkyNUMy0Zy7qVyZiuxZyUKWvQVNYc3RfuzoyadIFqxM3sANF0Bl+yx1Q==",
+  "zipSha512": "q+mc+21MD8L3n3hoXuKzjnFS1PLqnBofqWDNRJSJCSz4iyoObFbPd1POVGscuG2OMNvb4vPEPY9do6VTsZLwJA==",
+  "sizeBytes": 103759072,
+  "updaterSizeBytes": 103759072
 }

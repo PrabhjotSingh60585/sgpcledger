@@ -59,6 +59,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { hasPermission } from '@/lib/permission-presets';
 import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 
 type GrantDateRange = { from: string; to: string };
 const getFinancialYearRange = (year: number): GrantDateRange => ({ from: String(year) + '-04-01', to: String(year + 1) + '-03-31' });
@@ -289,6 +290,12 @@ export default function GrantManagementPage() {
       if (tabParam && ['overview', 'sanctions', 'receipts', 'expenditure', 'verification', 'utilisation', 'audit'].includes(tabParam)) {
         setActiveTab(tabParam);
       }
+    }, []);
+    useDesktopCommandHandlers({
+      op6: () => setActiveTab('sanctions'),
+      op7: () => setActiveTab('receipts'),
+      op8: () => setActiveTab('utilisation'),
+      op9: () => setActiveTab('audit'),
     }, []);
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [pendingGrantAdvance, setPendingGrantAdvance] = React.useState<{ grantId: string; amount: number } | null>(null);

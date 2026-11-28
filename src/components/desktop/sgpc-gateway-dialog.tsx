@@ -6,37 +6,245 @@ import { useRouter } from 'next/navigation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Command } from 'lucide-react';
-import { searchGatewayCommands, type GatewayCommand } from '@/lib/desktop-command-registry';
+import { Search, Command, Star, Clock, BookOpen, FileBarChart2, Hash } from 'lucide-react';
+import {
+  SGPC_GATEWAY_COMMANDS,
+  searchGatewayCommands,
+  type GatewayCommand,
+} from '@/lib/desktop-command-registry';
+import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-service';
+import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
+import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
+import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
+import { useData } from '@/context/data-context';
+
+interface GatewayResultEntry {
+  id: string;
+  code: string;
+  label: string;
+  punjabiLabel?: string;
+  subtitle: string;
+  path: string;
+  shortcut?: string;
+  kind: 'command' | 'register' | 'report' | 'record';
+  baseCommand?: GatewayCommand;
+}
 
 interface SgpcGatewayDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelectCommand?: (cmd: GatewayCommand) => void;
+  pinnedCodes?: string[];
+  recentCodes?: string[];
+  onTogglePinCode?: (code: string) => void;
 }
 
 export function SgpcGatewayDialog({
   open,
   onOpenChange,
   onSelectCommand,
+  pinnedCodes = [],
+  recentCodes = [],
+  onTogglePinCode,
 }: SgpcGatewayDialogProps) {
   const router = useRouter();
+  const {
+    currentUserRole,
+    currentUserProfile,
+    bills = [],
+    studentReceipts = [],
+    employees = [],
+  } = useData();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const results = useMemo(() => searchGatewayCommands(query), [query]);
+  const portalId: PortalId | 'unknown' = resolvePortalIdSafe(
+    currentUserRole,
+    currentUserProfile?.role
+  );
+
+  const unifiedReports = useMemo(() => getUnifiedReportCatalog(), []);
+
+  const results = useMemo<GatewayResultEntry[]>(() => {
+    const q = query.trim().toLowerCase();
+    const entries: GatewayResultEntry[] = [];
+
+    // 1. Authorized Core & Module Commands
+    const cmds = searchGatewayCommands(query, portalId);
+    for (const c of cmds) {
+      entries.push({
+        id: `cmd:${c.code}`,
+        code: c.code,
+        label: c.label,
+        punjabiLabel: c.punjabiLabel,
+        subtitle: c.module,
+        path: c.path,
+        shortcut: c.shortcut,
+        kind: 'command',
+        baseCommand: c,
+      });
+    }
+
+    const canOperational = portalId !== 'developer' && portalId !== 'student';
+
+    // 2. Inventory 18 Registers & Transport 13 Registers (only when query present or authorized)
+    if (canOperational && q.length >= 2) {
+      for (const reg of INVENTORY_18_REGISTERS) {
+        if (
+          reg.title.toLowerCase().includes(q) ||
+          reg.punjabiTitle.toLowerCase().includes(q) ||
+          `inv${reg.number}`.includes(q) ||
+          'inventory'.includes(q) ||
+          'register'.includes(q)
+        ) {
+          entries.push({
+            id: `invreg:${reg.id}`,
+            code: `IR${reg.number}`,
+            label: `${reg.number}. ${reg.title}`,
+            punjabiLabel: reg.punjabiTitle,
+            subtitle: 'Inventory 18 Registers',
+            path: `/dashboard/inventory?tab=digital-registers&register=${reg.id}`,
+            kind: 'register',
+          });
+        }
+      }
+
+      for (const reg of TRANSPORT_13_REGISTERS) {
+        if (
+          reg.title.toLowerCase().includes(q) ||
+          reg.punjabiTitle.toLowerCase().includes(q) ||
+          `tr${reg.number}`.includes(q) ||
+          'transport'.includes(q) ||
+          'logbook'.includes(q)
+        ) {
+          entries.push({
+            id: `trreg:${reg.id}`,
+            code: `TR${reg.number}`,
+            label: `${reg.number}. ${reg.title}`,
+            punjabiLabel: reg.punjabiTitle,
+            subtitle: 'Transport 13 Registers',
+            path: `/dashboard/fleet?tab=logbook_registers&register=${reg.id}`,
+            kind: 'register',
+          });
+        }
+      }
+
+      // 3. Central Unified Reports
+      let reportHits = 0;
+      for (const rpt of unifiedReports) {
+        if (rpt.adminOnly && portalId !== 'auditor' && portalId !== 'secretary_education') {
+          continue;
+        }
+        if (
+          rpt.title.toLowerCase().includes(q) ||
+          (rpt.punjabiTitle && rpt.punjabiTitle.toLowerCase().includes(q)) ||
+          rpt.category.toLowerCase().includes(q)
+        ) {
+          entries.push({
+            id: `rpt:${rpt.id}`,
+            code: 'RPT',
+            label: rpt.title,
+            punjabiLabel: rpt.punjabiTitle,
+            subtitle: `Report · ${rpt.category}`,
+            path: `/dashboard/reports?reportId=${encodeURIComponent(rpt.id)}`,
+            kind: 'report',
+          });
+          reportHits++;
+          if (reportHits >= 10) break;
+        }
+      }
+
+      // 4. Authorized Record-Number Search (strictly within user's authorized branch dataset)
+      if (q.length >= 3) {
+        let recHits = 0;
+        for (const r of studentReceipts) {
+          const recNo = String(r.receiptNumber || r.id || '');
+          const name = String(r.studentName || '');
+          if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
+            entries.push({
+              id: `rcpt:${r.id}`,
+              code: 'REC',
+              label: `Receipt #${recNo} — ${name || 'Student'}`,
+              subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 5) break;
+          }
+        }
+        for (const b of bills) {
+          const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
+          const vendor = String((b as any).vendorName || (b as any).partyName || '');
+          if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
+            entries.push({
+              id: `bill:${b.id}`,
+              code: 'BIL',
+              label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
+              subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 8) break;
+          }
+        }
+        for (const emp of employees) {
+          const empName = String(emp.name || '');
+          const empCode = String(emp.employeeId || emp.id || '');
+          if (empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
+            entries.push({
+              id: `emp:${emp.id}`,
+              code: 'EMP',
+              label: `${empName} (${empCode})`,
+              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}`,
+              path: `/dashboard/staff?search=${encodeURIComponent(empName)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 11) break;
+          }
+        }
+      }
+    }
+
+    // Prioritize pinned & recent commands when query is empty
+    if (!q) {
+      const pinnedSet = new Set(pinnedCodes);
+      const recentOrder = new Map(recentCodes.map((c, i) => [c, i]));
+      entries.sort((a, b) => {
+        const aPin = pinnedSet.has(a.code) ? 0 : 1;
+        const bPin = pinnedSet.has(b.code) ? 0 : 1;
+        if (aPin !== bPin) return aPin - bPin;
+        const aRec = recentOrder.get(a.code) ?? 999;
+        const bRec = recentOrder.get(b.code) ?? 999;
+        return aRec - bRec;
+      });
+    }
+
+    return entries.slice(0, 60);
+  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, studentReceipts, bills, employees]);
 
   useEffect(() => {
     setSelectedIndex(0);
   }, [query, open]);
 
-  const execute = (cmd: GatewayCommand) => {
+  const execute = (entry: GatewayResultEntry) => {
     onOpenChange(false);
     setQuery('');
-    if (onSelectCommand) {
-      onSelectCommand(cmd);
+    if (entry.baseCommand && onSelectCommand) {
+      onSelectCommand(entry.baseCommand);
+    } else if (onSelectCommand) {
+      onSelectCommand({
+        code: entry.code,
+        label: entry.label,
+        punjabiLabel: entry.punjabiLabel,
+        module: entry.subtitle,
+        category: 'home',
+        path: entry.path,
+      });
     } else {
-      router.push(cmd.path);
+      router.push(entry.path);
     }
   };
 
@@ -57,19 +265,20 @@ export function SgpcGatewayDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl p-0 overflow-hidden border-[#102D50]/30">
-        <DialogHeader className="px-4 py-3 bg-[#102D50] text-white">
-          <DialogTitle className="text-sm font-semibold flex items-center justify-between">
+      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
+        <DialogHeader className="px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
+          <DialogTitle className="text-sm font-bold flex items-center justify-between">
             <span className="flex items-center gap-2">
               <Command className="h-4 w-4 text-[#D4A843]" />
-              SGPC Gateway — Open any authorised module
+              SGPC Gateway 3.0 — Modules, Registers, Reports &amp; Records
             </span>
-            <Badge className="bg-[#D4A843]/20 text-[#D4A843] border-[#D4A843]/40 text-[10px]">
-              Ctrl + K
+            <Badge className="bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40 text-[10px] font-mono">
+              Ctrl + K · Esc
             </Badge>
           </DialogTitle>
         </DialogHeader>
-        <div className="p-3 border-b bg-[#F1F4F8]">
+
+        <div className="p-3 border-b bg-[#F1F4F8] space-y-2">
           <div className="relative">
             <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
             <Input
@@ -77,67 +286,132 @@ export function SgpcGatewayDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type DB for Day Book, TB for Trial Balance, SC for Salary Calculator, BP for Budget..."
-              className="pl-9 h-9 text-xs bg-white border-[#D5DFE9]"
+              placeholder="Type code (DB, GL, TS, FC, SC, IR, VL), English/ਪੰਜਾਬੀ name, register, report, or receipt #..."
+              className="pl-9 h-9 text-xs bg-white border-[#D5DFE9] text-[#172B45]"
             />
           </div>
+          {!query.trim() && (pinnedCodes.length > 0 || recentCodes.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+              <Star className="h-3 w-3 text-amber-500" />
+              <span className="font-semibold">Pinned:</span>
+              {pinnedCodes.map((code) => {
+                const cmd = SGPC_GATEWAY_COMMANDS.find((c) => c.code === code);
+                if (!cmd) return null;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() =>
+                      execute({
+                        id: `pin:${cmd.code}`,
+                        code: cmd.code,
+                        label: cmd.label,
+                        subtitle: cmd.module,
+                        path: cmd.path,
+                        kind: 'command',
+                        baseCommand: cmd,
+                      })
+                    }
+                    className="px-1.5 py-0.5 rounded bg-white border border-slate-300 hover:border-[#102D50] font-mono font-bold text-[#102D50]"
+                  >
+                    {cmd.code} · {cmd.label}
+                  </button>
+                );
+              })}
+              {recentCodes.length > 0 && (
+                <span className="ml-2 flex items-center gap-1 text-slate-500">
+                  <Clock className="h-3 w-3" /> Recent sorted first
+                </span>
+              )}
+            </div>
+          )}
         </div>
-        <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 bg-white">
+
+        <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
           {results.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500">
-              No matching SGPC Gateway command found.
+            <div className="p-8 text-center text-xs text-slate-500">
+              No matching authorized command, register, report, or record found.
             </div>
           ) : (
-            results.map((cmd, idx) => (
-              <button
-                key={cmd.code}
-                type="button"
-                onClick={() => execute(cmd)}
-                className={`w-full px-4 py-2 text-left flex items-center justify-between text-xs transition-colors ${
-                  idx === selectedIndex
-                    ? 'bg-[#102D50] text-white'
-                    : 'hover:bg-slate-50 text-[#172B45]'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold font-mono ${
-                      idx === selectedIndex
-                        ? 'bg-[#D4A843] text-[#102D50]'
-                        : 'bg-[#102D50]/10 text-[#102D50]'
-                    }`}
-                  >
-                    {cmd.code}
-                  </span>
-                  <div>
-                    <div className="font-semibold">{cmd.label}</div>
-                    {cmd.punjabiLabel && (
-                      <div
-                        className={`text-[11px] ${
-                          idx === selectedIndex ? 'text-slate-200' : 'text-slate-500'
-                        }`}
-                      >
-                        {cmd.punjabiLabel}
+            results.map((entry, idx) => {
+              const isPinned = entry.kind === 'command' && pinnedCodes.includes(entry.code);
+              return (
+                <div
+                  key={entry.id}
+                  onClick={() => execute(entry)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') execute(entry);
+                  }}
+                  className={`w-full px-4 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                    idx === selectedIndex
+                      ? 'bg-[#102D50] text-white'
+                      : 'hover:bg-slate-50 text-[#172B45]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[2.4rem] px-1.5 h-6 rounded text-[10px] font-bold font-mono shrink-0 ${
+                        idx === selectedIndex
+                          ? 'bg-[#D4A843] text-[#102D50]'
+                          : 'bg-[#102D50]/10 text-[#102D50]'
+                      }`}
+                    >
+                      {entry.code}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate flex items-center gap-1.5">
+                        {entry.kind === 'register' && <BookOpen className="h-3 w-3 opacity-70 shrink-0" />}
+                        {entry.kind === 'report' && <FileBarChart2 className="h-3 w-3 opacity-70 shrink-0" />}
+                        {entry.kind === 'record' && <Hash className="h-3 w-3 opacity-70 shrink-0" />}
+                        <span className="truncate">{entry.label}</span>
                       </div>
+                      {entry.punjabiLabel && (
+                        <div
+                          className={`text-[11px] truncate ${
+                            idx === selectedIndex ? 'text-slate-200' : 'text-slate-500'
+                          }`}
+                        >
+                          {entry.punjabiLabel}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`text-[11px] hidden sm:inline ${
+                        idx === selectedIndex ? 'text-slate-200' : 'text-slate-400'
+                      }`}
+                    >
+                      {entry.subtitle}
+                    </span>
+                    {entry.shortcut && (
+                      <Badge variant="outline" className="text-[10px] font-mono">
+                        {entry.shortcut}
+                      </Badge>
+                    )}
+                    {entry.kind === 'command' && onTogglePinCode && (
+                      <button
+                        type="button"
+                        title={isPinned ? 'Unpin favourite' : 'Pin favourite'}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onTogglePinCode(entry.code);
+                        }}
+                        className="p-1 rounded hover:bg-white/15"
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            isPinned ? 'fill-[#D4A843] text-[#D4A843]' : 'opacity-45'
+                          }`}
+                        />
+                      </button>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[11px] ${
-                      idx === selectedIndex ? 'text-slate-200' : 'text-slate-400'
-                    }`}
-                  >
-                    {cmd.module}
-                  </span>
-                  {cmd.shortcut && (
-                    <Badge variant="outline" className="text-[10px] font-mono">
-                      {cmd.shortcut}
-                    </Badge>
-                  )}
-                </div>
-              </button>
-            ))
+              );
+            })
           )}
         </div>
       </DialogContent>

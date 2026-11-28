@@ -26,21 +26,21 @@ const prefsMod = loadTsModule('src/lib/desktop-preferences.ts');
 
 test('1. SGPC Gateway 2.0 resolves corrected App Router paths', () => {
   const findCode = (code) => cmdReg.SGPC_GATEWAY_COMMANDS.find((c) => c.code === code)?.path;
-  assert.equal(findCode('FC'), '/dashboard/fee-management');
+  assert.equal(findCode('FC'), '/dashboard/fee-management?tab=collect');
   assert.equal(findCode('BP'), '/dashboard/budgets');
   assert.equal(findCode('ST'), '/dashboard/student-management');
   assert.equal(findCode('BR'), '/dashboard/brs');
   assert.equal(findCode('BM'), '/dashboard/bill-management');
-  assert.equal(findCode('VL'), '/dashboard/fleet');
-  assert.equal(findCode('IR'), '/dashboard/inventory');
-  assert.equal(findCode('TM'), '/dashboard/accounting-integration');
+  assert.equal(findCode('VL'), '/dashboard/fleet?tab=logbook_registers');
+  assert.equal(findCode('IR'), '/dashboard/inventory?tab=digital-registers');
+  assert.equal(findCode('TM'), '/dashboard/accounting-integration?tab=master-import');
 });
 
 test('2. Every Gateway command path maps to an existing dashboard directory', () => {
   const dashRoot = path.join(__dirname, '..', 'src', 'app', 'dashboard');
   for (const cmd of cmdReg.SGPC_GATEWAY_COMMANDS) {
     if (cmd.path === '/dashboard') continue;
-    const seg = cmd.path.replace('/dashboard/', '').split('/')[0];
+    const seg = cmd.path.replace('/dashboard/', '').split('?')[0].split('/')[0];
     assert.ok(fs.existsSync(path.join(dashRoot, seg)), `Missing route directory for ${cmd.code}: ${cmd.path}`);
   }
 });

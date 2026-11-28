@@ -57,10 +57,13 @@ fs.mkdirSync(stagingDir, { recursive: true });
 
 console.log('Assembling full data packages and runtime inside desktop staging bundle...');
 
-// Copy main.js and preload.js
+// Copy main.js, preload.js, and splash-preload.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(stagingDir, 'preload.js'));
+}
+if (fs.existsSync(path.join(rootDir, 'splash-preload.js'))) {
+  fs.copyFileSync(path.join(rootDir, 'splash-preload.js'), path.join(stagingDir, 'splash-preload.js'));
 }
 
 // Copy scripts folder (native scanner WIA bridges, utility helpers)
@@ -232,7 +235,7 @@ const builderConfig = {
       { target: 'nsis', arch: ['x64'] },
       { target: 'dir', arch: ['x64'] }
     ],
-    icon: path.join(rootDir, 'build', 'sgpc-ledger.png'),
+    icon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
     artifactName: 'SGPC Ledger Setup.${ext}',
     signAndEditExecutable: false,
     signExecutable: false,
@@ -246,10 +249,13 @@ const builderConfig = {
     packElevateHelper: false,
     include: path.join(rootDir, 'build', 'installer.nsh'),
     license: path.join(rootDir, 'build', 'license.txt'),
+    installerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
+    uninstallerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
+    installerHeaderIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'SGPC Institutional Ledger ERP',
-    uninstallDisplayName: 'SGPC Institutional Ledger ERP',
+    shortcutName: 'SGPC Ledger',
+    uninstallDisplayName: 'SGPC Ledger Desktop ERP',
     runAfterFinish: true,
   },
   publish: null,
