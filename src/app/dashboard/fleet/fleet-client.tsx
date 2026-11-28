@@ -4,6 +4,8 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { VehicleLogbookWorkspace } from './components/vehicle-logbook-workspace';
+import { TransportFinanceWorkspace } from './components/transport-finance-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -1349,6 +1351,12 @@ export function FleetClient() {
             <TabsTrigger value="maintenance" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Wrench className="w-4 h-4" /> Service & Maintenance
             </TabsTrigger>
+            <TabsTrigger value="logbook_registers" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Gauge className="w-4 h-4" /> Logbook &amp; 13 Registers
+            </TabsTrigger>
+            <TabsTrigger value="finance_viability" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Car className="w-4 h-4" /> Transport Finance
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -2497,6 +2505,28 @@ export function FleetClient() {
               </Table>
             </Card>
           )}
+        </TabsContent>
+
+        {/* TAB 7: DIGITAL VEHICLE LOGBOOK & 13 REGISTERS */}
+        <TabsContent value="logbook_registers" className="space-y-4 m-0">
+          <VehicleLogbookWorkspace
+            branchId={currentBranchId || 'DEFAULT'}
+            vehicles={vehicles}
+            fuelLogs={fuelLogs}
+            maintenanceLogs={vehicleMaintenances}
+            students={students}
+            routes={transportRoutes}
+          />
+        </TabsContent>
+
+        {/* TAB 8: TRANSPORT FINANCE & ROUTE VIABILITY */}
+        <TabsContent value="finance_viability" className="space-y-4 m-0">
+          <TransportFinanceWorkspace
+            students={students}
+            fuelLogs={fuelLogs}
+            maintenanceLogs={vehicleMaintenances}
+            privateVans={vehicles.filter((v: any) => v.ownership === 'Private' || v.isPrivateVan)}
+          />
         </TabsContent>
       </Tabs>
 
