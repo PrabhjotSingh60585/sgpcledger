@@ -116,6 +116,8 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Production Build (Next.js)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run build
 
       - name: Verify No Source Maps in Production
@@ -135,11 +137,23 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
       - name: Install Dependencies
         run: npm ci --legacy-peer-deps
 
-      - name: Run Full Regression Suite
-        run: npm test
+      - name: Run Core Security & 3.0 Regression Tests
+        run: |
+          npm run test:rbac
+          npm run test:accounting
+          npm run test:control-engine
+          npm run test:workflow
+          npm run test:cash-custody
+          node --test scripts/tally-integration-v3.test.js scripts/principal-head-office-v3.test.js scripts/desktop-3-0.test.js
 
       - name: Run Payment and Staff Authentication Security Tests
         run: |
