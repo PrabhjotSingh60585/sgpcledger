@@ -4,6 +4,13 @@ import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { firestore } from '@/firebase/firebase';
+import {
+  loadBudgetPeriodLocks,
+  isBudgetPeriodLocked,
+  lockBudgetPeriod,
+  unlockBudgetPeriodWithSecurityKey,
+  type BudgetPeriodLockEntry,
+} from '@/lib/budget-period-lock';
 import { collection, doc, setDoc, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -362,8 +369,24 @@ export function BudgetsClient() {
     twoFactorPassedForBudget &&
     Boolean(currentBranchId && [activeBudget.branchId, activeBudget.institutionId].includes(currentBranchId));
 
+  // Admin Year/Month Budget Lock & Security Key state
+  const [periodLocks, setPeriodLocks] = React.useState<Record<string, BudgetPeriodLockEntry>>(() =>
+    loadBudgetPeriodLocks()
+  );
+  const [lockMonth, setLockMonth] = React.useState<string>('ALL');
+  const [securityKeyInput, setSecurityKeyInput] = React.useState<string>('');
+
   // Handle active budget update in state
   const handleUpdateActiveBudget = (updated: BudgetDocument) => {
+    const branchKey = currentBranchId || updated.branchId || 'DEFAULT';
+    if (isBudgetPeriodLocked(periodLocks, branchKey, updated.financialYear, lockMonth)) {
+      toast({
+        variant: 'destructive',
+        title: 'Budget Period Locked by Admin',
+        description: `FY ${updated.financialYear} (${lockMonth === 'ALL' ? 'Full Year' : `Month ${lockMonth}`}) is locked. Enter the Security Key to unlock.`,
+      });
+      return;
+    }
     setBudgets(prev => prev.map(b => (b.id === updated.id ? updated : b)));
   };
 
@@ -1088,6 +1111,112 @@ export function BudgetsClient() {
 
           {prepSubTab === 'builder' && (
             <div className="space-y-4">
+              {/* Admin Year/Month Lock & Security Key Unlock Bar */}
+              {(() => {
+                const branchKey = currentBranchId || activeBudget.branchId || 'DEFAULT';
+                const periodLocked = isBudgetPeriodLocked(
+                  periodLocks,
+                  branchKey,
+                  activeBudget.financialYear,
+                  lockMonth
+                );
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={periodLocked ? 'destructive' : 'outline'}>
+                        {periodLocked ? 'Locked by Admin' : 'Unlocked'}
+                      </Badge>
+                      <span className="font-semibold text-slate-700">
+                        FY {activeBudget.financialYear}
+                      </span>
+                      <select
+                        value={lockMonth}
+                        onChange={(e) => setLockMonth(e.target.value)}
+                        className="h-7 rounded-md border bg-white px-2 text-xs"
+                      >
+                        <option value="ALL">Full Year (All Months)</option>
+                        <option value="04">April (04)</option>
+                        <option value="05">May (05)</option>
+                        <option value="06">June (06)</option>
+                        <option value="07">July (07)</option>
+                        <option value="08">August (08)</option>
+                        <option value="09">September (09)</option>
+                        <option value="10">October (10)</option>
+                        <option value="11">November (11)</option>
+                        <option value="12">December (12)</option>
+                        <option value="01">January (01)</option>
+                        <option value="02">February (02)</option>
+                        <option value="03">March (03)</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {currentUserRole === 'admin' && !periodLocked && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs font-bold border-rose-300 text-rose-700"
+                          onClick={() => {
+                            const next = lockBudgetPeriod(periodLocks, {
+                              branchId: branchKey,
+                              financialYear: activeBudget.financialYear,
+                              month: lockMonth,
+                              adminName: currentUserProfile?.name || 'Admin',
+                            });
+                            setPeriodLocks(next);
+                            toast({
+                              title: 'Budget Period Locked',
+                              description: `Branch editing blocked for FY ${activeBudget.financialYear} (${lockMonth}).`,
+                            });
+                          }}
+                        >
+                          Lock Year / Month
+                        </Button>
+                      )}
+                      {periodLocked && (
+                        <>
+                          <Input
+                            type="password"
+                            value={securityKeyInput}
+                            onChange={(e) => setSecurityKeyInput(e.target.value)}
+                            placeholder="Security Key to unlock"
+                            className="h-7 w-44 text-xs bg-white"
+                          />
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs font-bold"
+                            onClick={async () => {
+                              const res = await unlockBudgetPeriodWithSecurityKey(periodLocks, {
+                                branchId: branchKey,
+                                financialYear: activeBudget.financialYear,
+                                month: lockMonth,
+                                securityKey: securityKeyInput,
+                                actorName: currentUserProfile?.name || currentUserRole || 'User',
+                                db: firestore,
+                              });
+                              if (!res.success) {
+                                toast({
+                                  variant: 'destructive',
+                                  title: 'Unlock Denied',
+                                  description: res.error,
+                                });
+                                return;
+                              }
+                              setPeriodLocks(res.locks);
+                              setSecurityKeyInput('');
+                              toast({
+                                title: 'Budget Period Unlocked',
+                                description: 'Security key verified.',
+                              });
+                            }}
+                          >
+                            Unlock with Key
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
               {!twoFactorPassedForBudget && currentUserProfile?.twoFactorEnabled && currentUserRole === 'admin' && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                   Budget row and column locking is disabled until this login has completed 2FA.

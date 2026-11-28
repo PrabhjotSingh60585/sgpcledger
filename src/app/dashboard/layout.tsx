@@ -535,7 +535,37 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
         <KeyboardShortcuts />
         {isElectronDesktopRuntime() ? (
-          <DesktopAppShell>{children}</DesktopAppShell>
+          <>
+            <DesktopAppShell>{children}</DesktopAppShell>
+            <ClientOnly>
+              {currentUserProfile?.twoFactorEnabled && (
+                <TwoFactorLoginDialog
+                  open={session2FaChallengeOpen}
+                  onOpenChange={setSession2FaChallengeOpen}
+                  config={{
+                    email: currentUserProfile.email || (currentUser as any)?.email || '',
+                    method: currentUserProfile.twoFactorMethod === 'google_authenticator' ? 'google_authenticator' : 'gmail_otp',
+                    totpSecret: currentUserProfile.twoFactorSecret,
+                  }}
+                  onSuccess={() => {
+                    setSession2FaVerified(
+                      currentUserProfile.id || (currentUser as any)?.uid,
+                      currentUserProfile.email || (currentUser as any)?.email
+                    );
+                    setSession2FaChallengeOpen(false);
+                  }}
+                  onCancel={async () => {
+                    try {
+                      if (auth) await auth.signOut();
+                    } catch (_) {}
+                    router.push('/login');
+                  }}
+                />
+              )}
+              <InactivityGuard />
+              <ForcePasswordChangeDialog />
+            </ClientOnly>
+          </>
         ) : (
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
           {!isSidebarHidden && !isImmersive && !isStudentPortal && <AppSidebar />}

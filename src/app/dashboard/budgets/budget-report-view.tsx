@@ -110,8 +110,8 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'bilingual');
   const [useGurmukhiDigits, setUseGurmukhiDigits] = React.useState(false);
 
-  // Authoritative Preview controls
-  const [previewMode, setPreviewMode] = React.useState<'pdf' | 'table'>('pdf');
+  // Authoritative Preview controls — Data Sheet is first option by default
+  const [previewMode, setPreviewMode] = React.useState<'table' | 'pdf'>('table');
   const [zoomPct, setZoomPct] = React.useState<number>(100);
   const [fitMode, setFitMode] = React.useState<'width' | 'page'>('width');
   const [pdfPageCount, setPdfPageCount] = React.useState<number>(1);
@@ -698,27 +698,27 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Authoritative Preview vs Data Table toggle */}
+          {/* Data Sheet (First Option) vs PDF Preview toggle */}
           <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <Button
-              type="button"
-              size="sm"
-              variant={previewMode === 'pdf' ? 'default' : 'ghost'}
-              onClick={() => setPreviewMode('pdf')}
-              className={cn('h-7 px-2.5 text-xs font-black rounded-lg gap-1.5', previewMode === 'pdf' && 'bg-slate-900 text-white')}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>PDF Preview</span>
-            </Button>
             <Button
               type="button"
               size="sm"
               variant={previewMode === 'table' ? 'default' : 'ghost'}
               onClick={() => setPreviewMode('table')}
-              className="h-7 px-2.5 text-xs font-bold rounded-lg gap-1.5"
+              className={cn('h-7 px-2.5 text-xs font-black rounded-lg gap-1.5', previewMode === 'table' && 'bg-slate-900 text-white')}
             >
               <TableIcon className="w-3.5 h-3.5" />
               <span>Data Sheet</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={previewMode === 'pdf' ? 'default' : 'ghost'}
+              onClick={() => setPreviewMode('pdf')}
+              className={cn('h-7 px-2.5 text-xs font-bold rounded-lg gap-1.5', previewMode === 'pdf' && 'bg-slate-900 text-white')}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF Preview</span>
             </Button>
           </div>
 
@@ -1447,17 +1447,17 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td style={getColStyle('accountHead')} className="border-r border-slate-300 truncate">
                         {renderHeadTitle(h)}
                       </td>
-                      <td style={getColStyle('previousYear1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y1)}</td>
-                      <td style={getColStyle('previousYear2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y2)}</td>
-                      <td style={getColStyle('previousYear3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.y3)}</td>
-                      <td style={getColStyle('q1')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q1)}</td>
-                      <td style={getColStyle('q2')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q2)}</td>
-                      <td style={getColStyle('q3')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q3)}</td>
-                      <td style={getColStyle('q1q2q3')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.q1q2q3)}</td>
-                      <td style={getColStyle('q4')} className="border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.q4)}</td>
-                      <td style={getColStyle('fyTotal')} className="border-r border-slate-300 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.fyTotal)}</td>
-                      <td style={getColStyle('approved')} className="border-r border-slate-300 font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 whitespace-nowrap">{fmt(c.approved)}</td>
-                      <td style={getColStyle('demand')} className="p-1.5 font-mono tabular-nums whitespace-nowrap">{fmt(c.demand)}</td>
+                      <td style={getColStyle('previousYear1')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.y1)}</td>
+                      <td style={getColStyle('previousYear2')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.y2)}</td>
+                      <td style={getColStyle('previousYear3')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.y3)}</td>
+                      <td style={getColStyle('q1')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.q1)}</td>
+                      <td style={getColStyle('q2')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.q2)}</td>
+                      <td style={getColStyle('q3')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.q3)}</td>
+                      <td style={getColStyle('q1q2q3')} className="border-r-2 border-slate-400 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.q1q2q3)}</td>
+                      <td style={getColStyle('q4')} className="border-r-2 border-slate-400 font-mono tabular-nums whitespace-nowrap">{fmt(c.q4)}</td>
+                      <td style={getColStyle('fyTotal')} className="border-r-2 border-slate-400 font-mono tabular-nums font-bold bg-slate-100 whitespace-nowrap">{fmt(c.fyTotal)}</td>
+                      <td style={getColStyle('approved')} className="border-r-2 border-slate-400 font-mono tabular-nums font-bold text-sky-900 bg-sky-50/50 whitespace-nowrap">{fmt(c.approved)}</td>
+                      <td style={getColStyle('demand')} className="p-1.5 border-r border-slate-300 font-mono tabular-nums whitespace-nowrap">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}

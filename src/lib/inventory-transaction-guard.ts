@@ -30,6 +30,7 @@ export interface InventoryTransactionRegistries {
   bills?: Bill[] | null;
   expenses?: Expense[] | null;
   studentReceipts?: StudentReceipt[] | null;
+  maintenanceChallans?: Array<{ id: string; challanNo?: string }> | null;
 }
 
 export const TRANSACTION_REQUIRED_ERROR =
@@ -51,27 +52,33 @@ export function validateInventoryTransactionLink(
   const sourceRef = String(link.sourceRef).trim();
 
   if (registries) {
-    if (link.sourceType === 'purchase_order' && Array.isArray(registries.purchaseOrders) && registries.purchaseOrders.length > 0) {
-      const matched = registries.purchaseOrders.find((po) => po.id === sourceId);
-      if (!matched) {
+    if (link.sourceType === 'purchase_order') {
+      const list = registries.purchaseOrders;
+      if (!Array.isArray(list) || !list.some((po) => po.id === sourceId)) {
         throw new Error(`Linked Purchase Order (${sourceRef}) was not found in active branch transactions.`);
       }
-    } else if (link.sourceType === 'bill' && Array.isArray(registries.bills) && registries.bills.length > 0) {
-      const matched = registries.bills.find((b) => b.id === sourceId);
-      if (!matched) {
+    } else if (link.sourceType === 'bill') {
+      const list = registries.bills;
+      if (!Array.isArray(list) || !list.some((b) => b.id === sourceId)) {
         throw new Error(`Linked Bill (${sourceRef}) was not found in active branch transactions.`);
       }
-    } else if (link.sourceType === 'expense' && Array.isArray(registries.expenses) && registries.expenses.length > 0) {
-      const matched = registries.expenses.find((e) => e.id === sourceId);
-      if (!matched) {
+    } else if (link.sourceType === 'expense') {
+      const list = registries.expenses;
+      if (!Array.isArray(list) || !list.some((e) => e.id === sourceId)) {
         throw new Error(`Linked Expense Voucher (${sourceRef}) was not found in active branch transactions.`);
       }
-    } else if (link.sourceType === 'student_receipt' && Array.isArray(registries.studentReceipts) && registries.studentReceipts.length > 0) {
-      const matched = registries.studentReceipts.find(
+    } else if (link.sourceType === 'student_receipt') {
+      const list = registries.studentReceipts;
+      const matched = Array.isArray(list) && list.find(
         (r) => r.id === sourceId || r.receiptNo === sourceRef || (r as any).receiptNumber === sourceRef
       );
-      if (!matched && !sourceRef) {
+      if (!matched) {
         throw new Error(`Linked Receipt (${sourceRef}) was not found in active branch receipts.`);
+      }
+    } else if (link.sourceType === 'maintenance_challan') {
+      const list = registries.maintenanceChallans;
+      if (!Array.isArray(list) || !list.some((c) => c.id === sourceId || c.challanNo === sourceRef)) {
+        throw new Error(`Linked Maintenance Challan (${sourceRef}) was not found in active branch challans.`);
       }
     }
   }
@@ -94,7 +101,8 @@ export function buildAvailableInventoryTransactions(
   const options: InventoryTransactionOption[] = [];
 
   (registries.purchaseOrders || []).forEach((po) => {
-    if (String(po.status || '').toLowerCase() === 'rejected') return;
+    const st = String(po.status || '').toLowerCase();
+    if (st === 'rejected' || st === 'cancelled' || st === 'draft') return;
     const total =
       Number(po.purchaseDetails?.totalBillAmount) ||
       (po.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
@@ -138,7 +146,7 @@ export function buildAvailableInventoryTransactions(
     });
   });
 
-  (registries.studentReceipts || []).slice(0, 100).forEach((rec) => {
+  (registries.studentReceipts || []).forEach((rec) => {
     if ((rec as any).isDeleted || (rec as any).deleted || String(rec.status || '').toLowerCase() === 'cancelled') return;
     const ref = rec.receiptNo || (rec as any).receiptNumber || `REC-${rec.id.slice(0, 8).toUpperCase()}`;
     const amt = Number(rec.amountPaid ?? rec.amount ?? 0) || 0;

@@ -24,27 +24,39 @@ function loadTsModule(relPath) {
 const cmdReg = loadTsModule('src/lib/desktop-command-registry.ts');
 const prefsMod = loadTsModule('src/lib/desktop-preferences.ts');
 
-test('1. SGPC Gateway resolves short codes TB, DB, SC, BP, TM, TT', () => {
-  const tb = cmdReg.searchGatewayCommands('TB');
-  assert.equal(tb[0].code, 'TB');
-  assert.equal(tb[0].label, 'Trial Balance');
-
-  const punjabiSearch = cmdReg.searchGatewayCommands('ਤਨਖ਼ਾਹ');
-  assert.ok(punjabiSearch.some((c) => c.code === 'SC'));
+test('1. SGPC Gateway 2.0 resolves corrected App Router paths', () => {
+  const findCode = (code) => cmdReg.SGPC_GATEWAY_COMMANDS.find((c) => c.code === code)?.path;
+  assert.equal(findCode('FC'), '/dashboard/fee-management');
+  assert.equal(findCode('BP'), '/dashboard/budgets');
+  assert.equal(findCode('ST'), '/dashboard/student-management');
+  assert.equal(findCode('BR'), '/dashboard/brs');
+  assert.equal(findCode('BM'), '/dashboard/bill-management');
+  assert.equal(findCode('VL'), '/dashboard/fleet');
+  assert.equal(findCode('IR'), '/dashboard/inventory');
+  assert.equal(findCode('TM'), '/dashboard/accounting-integration');
 });
 
-test('2. Dynamic function-key bar adapts per module', () => {
+test('2. Every Gateway command path maps to an existing dashboard directory', () => {
+  const dashRoot = path.join(__dirname, '..', 'src', 'app', 'dashboard');
+  for (const cmd of cmdReg.SGPC_GATEWAY_COMMANDS) {
+    if (cmd.path === '/dashboard') continue;
+    const seg = cmd.path.replace('/dashboard/', '').split('/')[0];
+    assert.ok(fs.existsSync(path.join(dashRoot, seg)), `Missing route directory for ${cmd.code}: ${cmd.path}`);
+  }
+});
+
+test('3. Dynamic function-key bar adapts per module including Fleet and Inventory', () => {
   const accKeys = cmdReg.getContextualFunctionKeys('/dashboard/accounts');
   assert.ok(accKeys.some((k) => k.key === 'F6' && k.label === 'Receipt'));
 
-  const salKeys = cmdReg.getContextualFunctionKeys('/dashboard/salary');
-  assert.ok(salKeys.some((k) => k.key === 'F6' && k.label === 'Calculate'));
+  const fleetKeys = cmdReg.getContextualFunctionKeys('/dashboard/fleet');
+  assert.ok(fleetKeys.some((k) => k.key === 'F7' && k.label === '13 Registers'));
 
-  const budKeys = cmdReg.getContextualFunctionKeys('/dashboard/budget');
-  assert.ok(budKeys.some((k) => k.key === 'F8' && k.label === 'Preview'));
+  const invKeys = cmdReg.getContextualFunctionKeys('/dashboard/inventory');
+  assert.ok(invKeys.some((k) => k.key === 'F6' && k.label === '18 Registers'));
 });
 
-test('3. Desktop runtime detection returns false in non-Electron environments', () => {
+test('4. Desktop runtime detection returns false in non-Electron environments', () => {
   assert.equal(prefsMod.isElectronDesktopRuntime(), false);
   assert.equal(prefsMod.DEFAULT_DESKTOP_PREFERENCES.layoutMode, 'upper');
   assert.equal(prefsMod.DEFAULT_DESKTOP_PREFERENCES.theme, 'navy');

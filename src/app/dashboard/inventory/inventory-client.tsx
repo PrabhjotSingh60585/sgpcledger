@@ -28,6 +28,7 @@ import UpdateStockTab from '../stock/update-stock-tab';
 import StoreItemsTab from '../store/store-items-tab';
 import StoreLedgerTab from '../store/store-ledger-tab';
 import UpdateStoreStockTab from '../store/update-store-stock-tab';
+import { InventoryRegistersWorkspace } from './components/inventory-registers-workspace';
 
 import { FixedAssetsTab } from './fixed-assets-tab';
 import { PendingInventoryTab } from './pending-inventory-tab';
@@ -186,6 +187,14 @@ export function InventoryClient() {
                     <Store className="h-4 w-4" />
                     Branch Warehouse
                 </TabsTrigger>
+
+                <TabsTrigger 
+                  value="digital-registers" 
+                  className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-slate-800 data-[state=active]:text-white transition-all flex items-center gap-2 shadow-sm"
+                >
+                    <ClipboardList className="h-4 w-4" />
+                    18 Registers &amp; Audit 3.0
+                </TabsTrigger>
             </TabsList>
         </div>
 
@@ -303,6 +312,10 @@ export function InventoryClient() {
                 <TabsContent value="update"><UpdateStoreStockTab /></TabsContent>
                 <TabsContent value="ledger"><StoreLedgerTab /></TabsContent>
             </Tabs>
+        </TabsContent>
+
+        <TabsContent value="digital-registers" className="m-0 space-y-6 focus-visible:ring-0">
+            <InventoryRegistersWorkspace />
         </TabsContent>
       </Tabs>
     </div>

@@ -4,9 +4,12 @@ import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  PRIMARY_RIBBON_MODULES,
+  DESKTOP_CATEGORIES,
+  getModulesForCategory,
+  resolveCategoryForPath,
   getContextualFunctionKeys,
   SGPC_GATEWAY_COMMANDS,
+  type DesktopCategoryId,
   type GatewayCommand,
 } from '@/lib/desktop-command-registry';
 import {
@@ -19,7 +22,6 @@ import {
 } from '@/lib/desktop-preferences';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -34,22 +36,75 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
-import { useFinancialYear } from '@/context/financial-year-context';
+import { FinancialYearSelector, useFinancialYear } from '@/context/financial-year-context';
 import { cn } from '@/lib/utils';
 
 interface WorkspaceTab {
   path: string;
   label: string;
+  pinned?: boolean;
 }
+
+const THEME_STYLES: Record<
+  DesktopThemePreset,
+  { shellBg: string; ribbonBg: string; subRibbonBg: string; statusBg: string; text: string }
+> = {
+  navy: {
+    shellBg: 'bg-[#F1F4F8] text-[#172B45]',
+    ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
+    subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
+    statusBg: 'bg-[#102D50] border-[#0A1E36] text-slate-200',
+    text: 'text-[#172B45]',
+  },
+  light: {
+    shellBg: 'bg-slate-100 text-slate-900',
+    ribbonBg: 'bg-white border-slate-200 text-slate-900',
+    subRibbonBg: 'bg-slate-50 border-slate-200 text-slate-800',
+    statusBg: 'bg-slate-200 border-slate-300 text-slate-800',
+    text: 'text-slate-900',
+  },
+  dark: {
+    shellBg: 'bg-slate-950 text-slate-100',
+    ribbonBg: 'bg-[#0B1F38] border-slate-800 text-slate-100',
+    subRibbonBg: 'bg-slate-900 border-slate-800 text-slate-200',
+    statusBg: 'bg-slate-900 border-slate-800 text-slate-300',
+    text: 'text-slate-100',
+  },
+  slate: {
+    shellBg: 'bg-slate-200 text-slate-900',
+    ribbonBg: 'bg-slate-800 border-slate-900 text-white',
+    subRibbonBg: 'bg-slate-700 border-slate-800 text-slate-100',
+    statusBg: 'bg-slate-800 border-slate-900 text-slate-200',
+    text: 'text-slate-900',
+  },
+  heritage: {
+    shellBg: 'bg-[#FAF6EE] text-[#2A1F0D]',
+    ribbonBg: 'bg-[#102D50] border-[#D4A843]/40 text-white',
+    subRibbonBg: 'bg-[#2C200E] border-[#D4A843]/30 text-[#F5E6C4]',
+    statusBg: 'bg-[#102D50] border-[#D4A843]/40 text-[#F5E6C4]',
+    text: 'text-[#2A1F0D]',
+  },
+  system: {
+    shellBg: 'bg-[#F1F4F8] text-[#172B45]',
+    ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
+    subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
+    statusBg: 'bg-[#102D50] border-[#0A1E36] text-slate-200',
+    text: 'text-[#172B45]',
+  },
+};
 
 export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() || '/dashboard';
   const { currentUser, currentUserProfile, currentBranchId } = useData();
-  const { selectedFinancialYear: financialYear } = useFinancialYear();
+  const { selectedFinancialYear } = useFinancialYear();
 
   const userId = currentUser?.uid || currentUserProfile?.id;
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
+  const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
+  const [activeCategory, setActiveCategory] = useState<DesktopCategoryId>(() =>
+    resolveCategoryForPath(pathname)
+  );
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(
@@ -58,10 +113,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>([
     { path: pathname, label: resolveTabLabel(pathname) },
   ]);
+  const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
 
   useEffect(() => {
     setPrefs(loadDesktopPreferences(userId));
   }, [userId]);
+
+  useEffect(() => {
+    setActiveCategory(resolveCategoryForPath(pathname));
+  }, [pathname]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -77,12 +137,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setOpenTabs((prev) => {
       if (prev.some((t) => t.path === pathname)) return prev;
-      return [...prev, { path: pathname, label: resolveTabLabel(pathname) }].slice(-8);
+      return [...prev, { path: pathname, label: resolveTabLabel(pathname) }].slice(-12);
     });
   }, [pathname]);
 
   const updatePrefs = (patch: Partial<DesktopPreferences>) => {
     setPrefs((prev) => {
+      if (patch.layoutMode === 'focus' && prev.layoutMode !== 'focus') {
+        setPreviousLayoutMode(prev.layoutMode);
+      }
       const next = { ...prev, ...patch };
       saveDesktopPreferences(next, userId);
       return next;
@@ -104,23 +167,20 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         target?.tagName === 'TEXTAREA' ||
         target?.isContentEditable;
 
-      // Ctrl+K -> SGPC Gateway
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setGatewayOpen((o) => !o);
         return;
       }
 
-      // Ctrl+F1 -> Toggle Accounting Focus Mode
       if ((e.ctrlKey || e.metaKey) && e.key === 'F1') {
         e.preventDefault();
         updatePrefs({
-          layoutMode: prefs.layoutMode === 'focus' ? 'upper' : 'focus',
+          layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus',
         });
         return;
       }
 
-      // Alt+1 .. Alt+0 -> Primary Modules
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const num = Number(e.key);
         if (!Number.isNaN(num) && e.key >= '0' && e.key <= '9') {
@@ -135,26 +195,41 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       if (isInput) return;
 
-      // F5 -> Refresh
       if (e.key === 'F5') {
         e.preventDefault();
         router.refresh();
         return;
       }
 
-      // Ctrl+Tab -> Next workspace tab
+      if (e.key === 'F12') {
+        e.preventDefault();
+        setPrefsOpen(true);
+        return;
+      }
+
       if (e.ctrlKey && e.key === 'Tab' && openTabs.length > 1) {
         e.preventDefault();
         const idx = openTabs.findIndex((t) => t.path === pathname);
-        const nextTab = openTabs[(idx + 1) % openTabs.length];
+        const step = e.shiftKey ? -1 : 1;
+        const nextTab = openTabs[(idx + step + openTabs.length) % openTabs.length];
         if (nextTab) navigateTo(nextTab.path);
         return;
       }
 
-      // Ctrl+W -> Close current workspace tab
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 't' && closedTabs.length > 0) {
+        e.preventDefault();
+        const [reopened, ...rest] = closedTabs;
+        setClosedTabs(rest);
+        setOpenTabs((prev) => [...prev, reopened]);
+        navigateTo(reopened.path);
+        return;
+      }
+
       if (e.ctrlKey && e.key.toLowerCase() === 'w' && openTabs.length > 1) {
         e.preventDefault();
+        const closing = openTabs.find((t) => t.path === pathname);
         const remaining = openTabs.filter((t) => t.path !== pathname);
+        if (closing) setClosedTabs((prev) => [closing, ...prev].slice(0, 10));
         setOpenTabs(remaining);
         if (remaining[0]) navigateTo(remaining[0].path);
       }
@@ -162,81 +237,107 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pathname, openTabs, prefs.layoutMode]);
+  }, [pathname, openTabs, closedTabs, prefs.layoutMode, previousLayoutMode]);
 
   const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
+  const categoryModules = useMemo(() => getModulesForCategory(activeCategory), [activeCategory]);
+  const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
 
-  const isDarkTheme = prefs.theme === 'dark';
-
-  const moduleRibbon = (
-    <nav
-      aria-label="Desktop Module Ribbon"
-      className={cn(
-        'flex items-center gap-1 px-2 py-1 border-b overflow-x-auto text-xs',
-        isDarkTheme
-          ? 'bg-[#0B1F38] border-slate-700 text-slate-200'
-          : 'bg-[#102D50] border-[#0A1E36] text-white'
-      )}
-    >
-      <div className="flex items-center gap-1.5 pr-3 mr-1 border-r border-white/15 shrink-0">
-        <span className="text-[#D4A843] font-bold text-sm">☬</span>
-        <span className="font-semibold tracking-tight text-xs">SGPC Ledger Desktop</span>
-      </div>
-
-      {PRIMARY_RIBBON_MODULES.map((mod) => {
-        const active =
-          mod.path === '/dashboard'
-            ? pathname === '/dashboard'
-            : pathname.startsWith(mod.path);
-        return (
-          <button
-            key={mod.path}
-            type="button"
-            onClick={() => navigateTo(mod.path)}
-            className={cn(
-              'px-2.5 h-7 rounded-[3px] flex items-center gap-1.5 shrink-0 transition-colors',
-              active
-                ? 'bg-[#2563BA] text-white font-semibold shadow-sm'
-                : 'hover:bg-white/10 text-slate-200'
-            )}
-          >
-            <span>{mod.label}</span>
-            <span className="text-[10px] text-[#D4A843] font-mono">{mod.shortcut}</span>
-          </button>
-        );
-      })}
-
-      <button
-        type="button"
-        onClick={() => setGatewayOpen(true)}
-        className="ml-auto px-2.5 h-7 rounded-[3px] bg-[#D4A843] text-[#102D50] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#e0b653]"
+  const twoLevelRibbon = (
+    <div className="shrink-0">
+      {/* Primary Category Ribbon */}
+      <nav
+        aria-label="Desktop Category Ribbon"
+        className={cn(
+          'flex items-center gap-1 px-2 py-1 border-b overflow-x-auto text-xs',
+          themeTokens.ribbonBg
+        )}
       >
-        <Command className="h-3.5 w-3.5" />
-        <span>Gateway</span>
-        <span className="text-[10px] font-mono">Ctrl+K</span>
-      </button>
+        <div className="flex items-center gap-1.5 pr-3 mr-1 border-r border-white/15 shrink-0">
+          <span className="text-[#D4A843] font-bold text-sm">☬</span>
+          <span className="font-semibold tracking-tight text-xs">SGPC Ledger</span>
+        </div>
 
-      <button
-        type="button"
-        onClick={() => setPrefsOpen(true)}
-        title="Desktop Preferences"
-        className="px-2 h-7 rounded-[3px] hover:bg-white/10 text-slate-200 flex items-center gap-1 shrink-0"
+        {DESKTOP_CATEGORIES.map((cat) => {
+          const active = activeCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                setActiveCategory(cat.id);
+                const first = getModulesForCategory(cat.id)[0];
+                if (first) navigateTo(first.path);
+              }}
+              className={cn(
+                'px-2.5 h-7 rounded-[3px] flex items-center gap-1 shrink-0 transition-colors',
+                active
+                  ? 'bg-[#2563BA] text-white font-semibold shadow-sm'
+                  : 'hover:bg-white/10 opacity-90'
+              )}
+            >
+              <span>{cat.label}</span>
+              {cat.altIndex !== undefined && (
+                <span className="text-[10px] text-[#D4A843] font-mono">Alt+{cat.altIndex}</span>
+              )}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setGatewayOpen(true)}
+          className="ml-auto px-2.5 h-7 rounded-[3px] bg-[#D4A843] text-[#102D50] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#e0b653]"
+        >
+          <Command className="h-3.5 w-3.5" />
+          <span>Gateway 2.0</span>
+          <span className="text-[10px] font-mono">Ctrl+K</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPrefsOpen(true)}
+          title="Desktop Preferences (F12)"
+          className="px-2 h-7 rounded-[3px] hover:bg-white/10 flex items-center gap-1 shrink-0"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+        </button>
+      </nav>
+
+      {/* Secondary Module Ribbon */}
+      <nav
+        aria-label="Desktop Module Ribbon"
+        className={cn(
+          'flex items-center gap-1 px-2 py-1 border-b overflow-x-auto text-[11px]',
+          themeTokens.subRibbonBg
+        )}
       >
-        <SlidersHorizontal className="h-3.5 w-3.5" />
-        <span className="hidden xl:inline">Layout</span>
-      </button>
-    </nav>
+        {categoryModules.map((mod) => {
+          const active =
+            mod.path === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(mod.path);
+          return (
+            <button
+              key={mod.code}
+              type="button"
+              onClick={() => navigateTo(mod.path)}
+              className={cn(
+                'px-2.5 h-6 rounded-[3px] flex items-center gap-1.5 shrink-0 transition-colors',
+                active
+                  ? 'bg-white text-[#102D50] font-semibold'
+                  : 'hover:bg-white/10 opacity-90'
+              )}
+            >
+              <span className="font-mono text-[10px] opacity-70">{mod.code}</span>
+              <span>{mod.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 
   const shortcutStrip = prefs.shortcutBarPosition !== 'hidden' && (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-2 px-3 py-1 text-[11px] border-t border-b overflow-x-auto',
-        isDarkTheme
-          ? 'bg-slate-900 border-slate-700 text-slate-200'
-          : 'bg-white border-[#D5DFE9] text-[#172B45]'
-      )}
-    >
+    <div className="flex items-center justify-between gap-2 px-3 py-1 text-[11px] border-t border-b bg-white border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0">
       <div className="flex items-center gap-1.5">
         {functionKeys.map((fk) => (
           <button
@@ -255,9 +356,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         ))}
       </div>
       <div className="flex items-center gap-2 shrink-0 text-[10px] text-slate-500">
-        <span>Alt+1..0 Modules</span>
-        <span>·</span>
         <span>Ctrl+K Gateway</span>
+        <span>·</span>
+        <span>F12 Preferences</span>
         <span>·</span>
         <span>Ctrl+F1 Focus</span>
       </div>
@@ -266,55 +367,47 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={cn(
-        'flex flex-col h-svh w-full overflow-hidden select-none',
-        isDarkTheme ? 'bg-slate-950 text-slate-100' : 'bg-[#F1F4F8] text-[#172B45]'
-      )}
+      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
       style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
     >
       {/* Top Menu Bar (hidden in Focus mode) */}
       {prefs.layoutMode !== 'focus' && (
         <div
           className={cn(
-            'flex items-center justify-between px-3 h-7 text-[11px] border-b',
-            isDarkTheme
-              ? 'bg-slate-900 border-slate-800 text-slate-300'
-              : 'bg-[#0A1E36] border-[#071526] text-slate-200'
+            'flex items-center justify-between px-3 h-8 text-[11px] border-b shrink-0',
+            themeTokens.ribbonBg
           )}
         >
           <div className="flex items-center gap-3">
-            {['File', 'Edit', 'View', 'Go To', 'Data', 'Tools', 'Help'].map((menu) => (
+            {['File', 'Edit', 'View', 'Go To', 'Registers', 'Tools', 'Help'].map((menu) => (
               <button
                 key={menu}
                 type="button"
                 onClick={() => {
-                  if (menu === 'Go To') setGatewayOpen(true);
+                  if (menu === 'Go To' || menu === 'Registers') setGatewayOpen(true);
                   else if (menu === 'View' || menu === 'Tools') setPrefsOpen(true);
+                  else if (menu === 'Help') navigateTo('/dashboard/user-manual');
                 }}
-                className="hover:text-white transition-colors"
+                className="hover:underline transition-colors"
               >
                 {menu}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="bg-white/10 text-slate-200 border-0 h-4 text-[10px]">
-              FY {financialYear || '2026-27'}
-            </Badge>
-            <span className="text-[10px] text-[#D4A843]">v3.0 Desktop</span>
+            <div className="scale-90 origin-right">
+              <FinancialYearSelector />
+            </div>
+            <span className="text-[10px] text-[#D4A843] font-semibold">v3.1 Desktop</span>
           </div>
         </div>
       )}
 
-      {/* Upper Navigation */}
-      {prefs.layoutMode === 'upper' && moduleRibbon}
-
-      {/* Upper Shortcut Bar */}
+      {prefs.layoutMode === 'upper' && twoLevelRibbon}
       {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'upper' && shortcutStrip}
 
-      {/* Focus Mode Exit Pill */}
       {prefs.layoutMode === 'focus' && (
-        <div className="flex items-center justify-between px-3 py-1 bg-[#102D50] text-white text-xs">
+        <div className="flex items-center justify-between px-3 py-1 bg-[#102D50] text-white text-xs shrink-0">
           <span className="font-semibold flex items-center gap-1.5">
             <Maximize2 className="h-3.5 w-3.5 text-[#D4A843]" />
             Accounting Focus Mode
@@ -332,7 +425,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               size="sm"
               variant="outline"
               className="h-6 text-[11px] bg-transparent text-white border-white/30"
-              onClick={() => updatePrefs({ layoutMode: 'upper' })}
+              onClick={() => updatePrefs({ layoutMode: previousLayoutMode })}
             >
               Exit Focus (Ctrl+F1)
             </Button>
@@ -340,9 +433,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Workspace Tabs */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <div className="flex items-center gap-1 px-2 pt-1 bg-[#E6ECF4] border-b border-[#D5DFE9] overflow-x-auto">
+        <div className="flex items-center gap-1 px-2 pt-1 bg-[#E6ECF4] border-b border-[#D5DFE9] overflow-x-auto shrink-0">
           {openTabs.map((tab) => {
             const active = tab.path === pathname;
             return (
@@ -363,6 +455,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                     onClick={(ev) => {
                       ev.stopPropagation();
                       const next = openTabs.filter((t) => t.path !== tab.path);
+                      setClosedTabs((prev) => [tab, ...prev].slice(0, 10));
                       setOpenTabs(next);
                       if (active && next[0]) navigateTo(next[0].path);
                     }}
@@ -377,57 +470,55 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Full-Width Central Workspace (No Permanent Sidebar) */}
-      <main className="flex-1 overflow-y-auto bg-white select-text p-3 md:p-4">
+      <main className="flex-1 overflow-y-auto bg-white select-text p-3 md:p-4 text-[#172B45]">
         {children}
       </main>
 
-      {/* Lower Shortcut Bar */}
       {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'lower' && shortcutStrip}
+      {prefs.layoutMode === 'lower' && twoLevelRibbon}
 
-      {/* Lower Navigation */}
-      {prefs.layoutMode === 'lower' && moduleRibbon}
-
-      {/* Desktop Status Bar */}
       {prefs.showStatusBar && (
-        <footer className="flex items-center justify-between px-3 h-6 bg-[#102D50] text-slate-200 text-[11px] border-t border-[#0A1E36] shrink-0">
+        <footer
+          className={cn(
+            'flex items-center justify-between px-3 h-6 text-[11px] border-t shrink-0',
+            themeTokens.statusBg
+          )}
+        >
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Ready
+              Local Engine Ready
             </span>
-            <span>{isOnline ? 'Firebase Connected' : 'Offline Mode'}</span>
-            <span>Local Engine</span>
+            <span>Network: {isOnline ? 'Online' : 'Offline'}</span>
+            <span>Auth: {currentUser?.uid ? 'Signed In' : 'Guest'}</span>
             <span className="hidden sm:inline">Branch: {currentBranchId || 'DEFAULT'}</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden md:inline">
               Role: {currentUserProfile?.role || 'User'}
             </span>
-            <span>FY {financialYear || '2026-27'}</span>
+            <span>FY {selectedFinancialYear || '2026-27'}</span>
             <button
               type="button"
               onClick={() => router.refresh()}
-              className="hover:text-white flex items-center gap-1"
+              className="hover:underline flex items-center gap-1"
             >
-              <RefreshCw className="h-3 w-3" /> v3.0
+              <RefreshCw className="h-3 w-3" /> v3.1
             </button>
           </div>
         </footer>
       )}
 
-      {/* SGPC Gateway Command Palette */}
       <SgpcGatewayDialog
         open={gatewayOpen}
         onOpenChange={setGatewayOpen}
         onSelectCommand={(cmd: GatewayCommand) => navigateTo(cmd.path)}
       />
 
-      {/* Desktop Preferences Dialog */}
       <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base">Desktop 3.0 Layout & Theme Studio</DialogTitle>
+            <DialogTitle className="text-base">Desktop 3.1 Layout &amp; Theme Studio</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 text-xs">
             <div className="space-y-1.5">
@@ -490,7 +581,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 }
 
 function resolveTabLabel(path: string): string {
-  const match = SGPC_GATEWAY_COMMANDS.find((c) => path.startsWith(c.path.split('?')[0]));
+  const match = SGPC_GATEWAY_COMMANDS.find((c) =>
+    c.path === '/dashboard' ? path === '/dashboard' : path.startsWith(c.path)
+  );
   if (match) return match.label;
   const seg = path.split('/').filter(Boolean).pop() || 'Dashboard';
   return seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');

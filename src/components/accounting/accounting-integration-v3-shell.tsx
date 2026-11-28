@@ -19,6 +19,8 @@ import {
   History,
   LayoutGrid,
 } from 'lucide-react';
+import { useData } from '@/context/data-context';
+import { useFinancialYear } from '@/context/financial-year-context';
 import { TallyMasterImportWorkspace } from './tally-master-import-workspace';
 import { TallyTransactionImportWorkspace } from './tally-transaction-import-workspace';
 import { TallyAccountMappingCentreV3 } from './tally-account-mapping-centre-v3';
@@ -38,8 +40,17 @@ import { useToast } from '@/hooks/use-toast';
 
 export function AccountingIntegrationV3Shell() {
   const { toast } = useToast();
-  const [branchId] = useState('DEFAULT');
-  const [financialYear] = useState('2026-27');
+  const {
+    currentBranchId,
+    accounts = [],
+    masterBankAccounts = [],
+    masterCashAccounts = [],
+    parties = [],
+    employees = [],
+  } = useData();
+  const { selectedFinancialYear } = useFinancialYear();
+  const branchId = currentBranchId || 'DEFAULT';
+  const financialYear = selectedFinancialYear || '2026-27';
 
   const [masters, setMasters] = useState<ImportedTallyMasterRecord[]>([]);
   const [snapshots, setSnapshots] = useState<MasterVersionSnapshot[]>([]);
@@ -156,27 +167,60 @@ export function AccountingIntegrationV3Shell() {
       ...prev,
     ]);
 
+    const dynamicTargets = [
+      ...(accounts || []).map((bh: any) => ({
+        id: bh.id || bh.code || bh.name,
+        name: bh.name || bh.englishName || bh.title || 'Budget Head',
+        punjabiName: bh.punjabiName || bh.punjabiTitle || bh.name,
+        category: 'budget_heads' as const,
+      })),
+      ...(masterBankAccounts || []).map((b: any) => ({
+        id: b.id,
+        name: b.name,
+        category: 'banks' as const,
+      })),
+      ...(masterCashAccounts || []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        category: 'cash' as const,
+      })),
+      ...(parties || [])
+        .filter((p: any) => p.type === 'Vendor' || p.type === 'Supplier')
+        .map((v: any) => ({
+          id: v.id,
+          name: v.name,
+          category: 'vendors' as const,
+        })),
+      ...(employees || []).map((st: any) => ({
+        id: st.id,
+        name: st.name,
+        category: 'staff' as const,
+      })),
+    ];
+
+    const fallbackTargets = [
+      {
+        id: 'BH-FEE-01',
+        name: 'Tuition Fee Account',
+        punjabiName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ',
+        category: 'budget_heads' as const,
+      },
+      {
+        id: 'BH-SAL-01',
+        name: 'Teaching Staff Salary',
+        punjabiName: 'ਅਧਿਆਪਕ ਅਮਲੇ ਦੀਆਂ ਤਨਖ਼ਾਹਾਂ',
+        category: 'budget_heads' as const,
+      },
+      { id: 'BNK-01', name: 'Institutional Bank Account', category: 'banks' as const },
+      { id: 'CSH-01', name: 'Institutional Cash Account', category: 'cash' as const },
+      { id: 'VND-01', name: 'ERP Vendor Master', category: 'vendors' as const },
+      { id: 'STF-01', name: 'ERP Staff Directory', category: 'staff' as const },
+    ];
+
     const nextSuggestions = generateHistoricalMappingSuggestions({
       masters,
       vouchers: accepted,
-      erpTargets: [
-        {
-          id: 'BH-FEE-01',
-          name: 'Tuition Fee Account',
-          punjabiName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ',
-          category: 'budget_heads',
-        },
-        {
-          id: 'BH-SAL-01',
-          name: 'Teaching Staff Salary',
-          punjabiName: 'ਅਧਿਆਪਕ ਅਮਲੇ ਦੀਆਂ ਤਨਖ਼ਾਹਾਂ',
-          category: 'budget_heads',
-        },
-        { id: 'BNK-01', name: 'Institutional Bank Account', category: 'banks' },
-        { id: 'CSH-01', name: 'Institutional Cash Account', category: 'cash' },
-        { id: 'VND-01', name: 'ERP Vendor Master', category: 'vendors' },
-        { id: 'STF-01', name: 'ERP Staff Directory', category: 'staff' },
-      ],
+      erpTargets: dynamicTargets.length > 0 ? [...dynamicTargets, ...fallbackTargets] : fallbackTargets,
     });
     setSuggestions(nextSuggestions);
   };
@@ -246,6 +290,9 @@ export function AccountingIntegrationV3Shell() {
           </TabsTrigger>
           <TabsTrigger value="reconciliation" className="text-xs">
             <Scale className="h-3.5 w-3.5 mr-1.5" /> Financial Verification
+          </TabsTrigger>
+          <TabsTrigger value="history-export" className="text-xs">
+            <History className="h-3.5 w-3.5 mr-1.5" /> Import History &amp; Exports ({importRegister.length})
           </TabsTrigger>
         </TabsList>
 
@@ -353,50 +400,60 @@ export function AccountingIntegrationV3Shell() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="automation">
+        <TabsContent value="history-export" className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Mandatory 9-Stage Accounting Workflow</CardTitle>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Tally Export Modes (Original vs SGPC Standardised)</CardTitle>
+              <CardDescription>
+                Export Masters Only, Transactions Only, or Complete Accounting Data
+              </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <CardContent className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('original', 'masters')}>
+                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (Original)
+              </Button>
+              <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('original', 'transactions')}>
+                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (Original)
+              </Button>
+              <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'masters')}>
+                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (SGPC Punjabi)
+              </Button>
+              <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'transactions')}>
+                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (SGPC Punjabi)
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Mandatory 9-Stage Workflow Status</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-2">
               {stages.map((st) => (
-                <div key={st.id} className="rounded-lg border p-3 text-xs space-y-1">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>
-                      0{st.step} · {st.label}
-                    </span>
-                    <Badge variant={st.completed ? 'default' : 'outline'}>
-                      {st.completed ? 'Done' : 'Pending'}
-                    </Badge>
-                  </div>
-                  <div className="text-slate-500">{st.description}</div>
+                <div key={st.id} className="rounded-lg border p-2.5 text-xs flex items-center justify-between">
+                  <span>0{st.step} · {st.label}</span>
+                  <Badge variant={st.completed ? 'default' : 'outline'}>
+                    {st.completed ? 'Done' : 'Pending'}
+                  </Badge>
                 </div>
               ))}
             </CardContent>
           </Card>
-        </TabsContent>
 
-        <TabsContent value="audit">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Import History & Backup Register</CardTitle>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Import History &amp; Backup Register</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {importRegister.length === 0 ? (
-                <p className="text-sm text-slate-500">No import batches recorded yet.</p>
+                <p className="text-xs text-slate-500">No import batches recorded in this session yet.</p>
               ) : (
                 importRegister.map((entry) => (
-                  <div
-                    key={entry.importRef}
-                    className="flex items-center justify-between rounded-md border p-2.5 text-xs"
-                  >
+                  <div key={entry.importRef} className="flex items-center justify-between rounded-md border p-2.5 text-xs">
                     <div>
-                      <span className="font-semibold">{entry.importRef}</span> · {entry.type} ·{' '}
-                      {entry.fileName} ({entry.recordsCount} records)
+                      <span className="font-semibold">{entry.importRef}</span> · {entry.type} · {entry.fileName} ({entry.recordsCount} records)
                     </div>
-                    <Badge variant={entry.status === 'Verified' ? 'default' : 'secondary'}>
-                      {entry.status}
-                    </Badge>
+                    <Badge variant={entry.status === 'Verified' ? 'default' : 'secondary'}>{entry.status}</Badge>
                   </div>
                 ))
               )}
