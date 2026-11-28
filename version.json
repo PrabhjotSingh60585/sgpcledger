@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "releaseName": "SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control",
-  "releaseDate": "2026-11-27T16:23:52.367Z",
+  "releaseDate": "2026-11-28T06:47:09.718Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
@@ -17,9 +17,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "yCvVoaFoWmu8+ei0pyBojTBT+VIlnRvuIPpKdjAFHmnX2e6om8pszUJ/y6LxmVU3/AbzZ0gj3BgeVywG7K/6wA==",
-  "updaterSha512": "yCvVoaFoWmu8+ei0pyBojTBT+VIlnRvuIPpKdjAFHmnX2e6om8pszUJ/y6LxmVU3/AbzZ0gj3BgeVywG7K/6wA==",
-  "zipSha512": "ivn+/0uFPlkHg8nmLpBrCu7y0wmETyaKWpchJqJF1AWcrLg1c3hpyOLJXa2yrazx/XvHvP5PeLcBXsDwSJAvbw==",
-  "sizeBytes": 104777440,
-  "updaterSizeBytes": 104777440
+  "sha512": "aL4KZRBKvPI0Q6UpgPesxSSklAS0C2qRxHOuWTlnqU8JKm6P5UnBAIgSQNUf5IpYN+q7pQTAMnhSyB3fGD48Mw==",
+  "updaterSha512": "aL4KZRBKvPI0Q6UpgPesxSSklAS0C2qRxHOuWTlnqU8JKm6P5UnBAIgSQNUf5IpYN+q7pQTAMnhSyB3fGD48Mw==",
+  "zipSha512": "2cLn7sSxMlqejWWDkEt2agcy6UFfXhl+Q2FKS5tFVRtNKSdBJo5+M2roDOVZwID/Tp54VcgVofF8ExSxylsqZg==",
+  "sizeBytes": 104477408,
+  "updaterSizeBytes": 104477408
 }

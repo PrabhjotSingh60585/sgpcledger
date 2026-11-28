@@ -203,10 +203,12 @@ if (!fs.existsSync(stagingModules)) {
 
 // 4. Create electron-builder configuration file
 const builderConfigFile = path.join(rootDir, 'dist', 'builder-config.json');
+const localElectronDist = path.join(rootDir, 'node_modules', 'electron', 'dist');
 const builderConfig = {
   appId: 'org.sgpcledger.app',
   productName: 'SGPC Ledger',
   electronVersion: installedElectronVer,
+  ...(fs.existsSync(path.join(localElectronDist, 'electron.exe')) ? { electronDist: localElectronDist } : {}),
   directories: {
     output: outputDir,
   },
