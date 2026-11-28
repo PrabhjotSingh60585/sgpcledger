@@ -19,7 +19,6 @@ import {
   History,
   LayoutGrid,
 } from 'lucide-react';
-import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
 import { TallyMasterImportWorkspace } from './tally-master-import-workspace';
 import { TallyTransactionImportWorkspace } from './tally-transaction-import-workspace';
 import { TallyAccountMappingCentreV3 } from './tally-account-mapping-centre-v3';
@@ -205,67 +204,37 @@ export function AccountingIntegrationV3Shell() {
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="border-slate-200 bg-gradient-to-r from-slate-900 to-indigo-950 text-white shadow-md">
-        <CardContent className="p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold">Accounting Integration 3.0</h1>
-                <Badge className="bg-emerald-500/20 text-emerald-200 border-emerald-400/30">
-                  FY {financialYear} · Connected
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Tally · ERP · Budget · Financial Automation
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-8 text-xs"
-                onClick={() => handleExport('original', 'complete')}
-              >
-                <Download className="h-3.5 w-3.5 mr-1" /> Export Original Tally
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-8 text-xs"
-                onClick={() => handleExport('sgpc_standardised', 'complete')}
-              >
-                <Download className="h-3.5 w-3.5 mr-1" /> Export SGPC Standardised
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold text-slate-800">Tally 3.0 Workbench · FY {financialYear}</span>
+          <Badge variant="outline">Masters: {masters.length}</Badge>
+          <Badge variant="outline">Vouchers: {vouchers.length}</Badge>
+          <Badge variant="outline">Mapped: {approvedMappingsCount}</Badge>
+          <Badge variant="outline">Pending: {pendingMappingsCount}</Badge>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs"
+            onClick={() => handleExport('original', 'complete')}
+          >
+            <Download className="h-3.5 w-3.5 mr-1" /> Original Tally
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs"
+            onClick={() => handleExport('sgpc_standardised', 'complete')}
+          >
+            <Download className="h-3.5 w-3.5 mr-1" /> SGPC Standardised
+          </Button>
+        </div>
+      </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-lg bg-white/10 p-3">
-              <div className="text-[11px] text-slate-300">Imported Masters</div>
-              <div className="text-2xl font-bold">{masters.length}</div>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3">
-              <div className="text-[11px] text-slate-300">Imported Vouchers</div>
-              <div className="text-2xl font-bold">{vouchers.length}</div>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3">
-              <div className="text-[11px] text-slate-300">Mapped Accounts</div>
-              <div className="text-2xl font-bold text-emerald-300">{approvedMappingsCount}</div>
-            </div>
-            <div className="rounded-lg bg-white/10 p-3">
-              <div className="text-[11px] text-slate-300">Pending Mappings</div>
-              <div className="text-2xl font-bold text-amber-300">{pendingMappingsCount}</div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Tabs defaultValue="connectors" className="space-y-4">
+      <Tabs defaultValue="master-import" className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 p-1">
-          <TabsTrigger value="connectors" className="text-xs">
-            <LayoutGrid className="h-3.5 w-3.5 mr-1.5" /> Connectors
-          </TabsTrigger>
           <TabsTrigger value="master-import" className="text-xs">
             <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Import
           </TabsTrigger>
@@ -276,19 +245,9 @@ export function AccountingIntegrationV3Shell() {
             <GitMerge className="h-3.5 w-3.5 mr-1.5" /> Account Mapping
           </TabsTrigger>
           <TabsTrigger value="reconciliation" className="text-xs">
-            <Scale className="h-3.5 w-3.5 mr-1.5" /> Transaction Reconciliation
-          </TabsTrigger>
-          <TabsTrigger value="automation" className="text-xs">
-            <Zap className="h-3.5 w-3.5 mr-1.5" /> Automation Rules
-          </TabsTrigger>
-          <TabsTrigger value="audit" className="text-xs">
-            <History className="h-3.5 w-3.5 mr-1.5" /> Audit & Period Locking
+            <Scale className="h-3.5 w-3.5 mr-1.5" /> Financial Verification
           </TabsTrigger>
         </TabsList>
-
-        <TabsContent value="connectors">
-          <FinancialManagementCentre />
-        </TabsContent>
 
         <TabsContent value="master-import">
           <TallyMasterImportWorkspace

@@ -112,6 +112,7 @@ import {
   ChequeBRSSyncItem,
 } from '@/lib/financial-slides-bridge';
 import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
+import { AccountingIntegrationV3Shell } from '@/components/accounting/accounting-integration-v3-shell';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
@@ -2204,6 +2205,7 @@ export function FinancialManagementCentre() {
             </Link>
           </div>
 
+          <AccountingIntegrationV3Shell />
           <ErpTallyConnectorWizard onCancel={() => setCentreViewMode('workspaces')} />
         </div>
       )}
