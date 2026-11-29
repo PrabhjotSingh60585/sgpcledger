@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.0';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D40';
+export const CURRENT_APP_VERSION = '4.0.1';
+export const CURRENT_BUILD_NUMBER = '2026.11.29-D41';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -126,7 +126,7 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
           'Local HTTP/XML integration via Electron main process with company identity verification, master-first import order, read-only test mode, idempotent voucher push with timeout read-back check, and verified Firebase/Internet indicators.',
         scopes: ['Desktop', 'Institutional', 'Auditor', 'Secretary Education'],
         shortcutHint: 'Alt → I → S',
-        actionHref: '/dashboard/accounting-integration?tab=live-sync',
+        actionHref: '/dashboard/accounts/tally-integration?tab=live-sync',
       },
       {
         id: 'd32-security',

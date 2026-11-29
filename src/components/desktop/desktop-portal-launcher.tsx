@@ -152,6 +152,13 @@ const PORTALS: LauncherPortalDef[] = [
   },
 ];
 
+// Desktop is an institutional operations shell. Student and Developer access
+// remain available through their dedicated web authentication paths, but are
+// intentionally excluded from the desktop portal launcher.
+const DESKTOP_PORTALS = PORTALS
+  .filter((portal) => portal.key !== 'student' && portal.key !== 'super-admin')
+  .map((portal, index) => ({ ...portal, index: index + 1 }));
+
 const LAST_PORTAL_KEY = 'sgpc_desktop_last_portal_v32';
 const READ_RELEASES_KEY = 'sgpc_desktop_read_releases_v32';
 
@@ -194,7 +201,9 @@ export function DesktopPortalLauncher() {
   useEffect(() => {
     try {
       const remembered = localStorage.getItem(LAST_PORTAL_KEY) || '';
-      setLastPortal(remembered);
+      const validRemembered = DESKTOP_PORTALS.some((portal) => portal.key === remembered) ? remembered : '';
+      setLastPortal(validRemembered);
+      if (remembered && !validRemembered) localStorage.removeItem(LAST_PORTAL_KEY);
       const readList: string[] = JSON.parse(localStorage.getItem(READ_RELEASES_KEY) || '[]');
       setHasUnreadRelease(!readList.includes(latestRelease.version));
       const storedLang = localStorage.getItem('sgpc_language');
@@ -293,7 +302,7 @@ export function DesktopPortalLauncher() {
 
       if (!e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '9') {
         const idx = Number(e.key);
-        const match = PORTALS.find((p) => p.index === idx);
+        const match = DESKTOP_PORTALS.find((p) => p.index === idx);
         if (match) {
           e.preventDefault();
           handleSelectPortal(match);
@@ -465,7 +474,7 @@ export function DesktopPortalLauncher() {
       </header>
 
       {/* Main Launcher Workspace */}
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
+      <main className="desktop-portal-content relative z-10 flex-1 max-w-7xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
         {/* Heading & Verified Active Session Prompt */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
@@ -475,7 +484,7 @@ export function DesktopPortalLauncher() {
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
                 ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਚੁਣੋ (ਕੀਬੋਰਡ: 1–9 ਦਬਾਓ)।'
-                : 'Select a portal to continue securely. Press keys 1–9 on your keyboard to open a portal.'}
+                : 'Select a portal to continue securely. Press keys 1–7 on your keyboard to open a portal.'}
             </p>
           </div>
 
@@ -506,9 +515,9 @@ export function DesktopPortalLauncher() {
           </div>
         </div>
 
-        {/* All 9 Portal Cards */}
+        {/* Institutional Portal Cards */}
         <section aria-label="Institutional Desktop Portals" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {PORTALS.map((portal) => {
+          {DESKTOP_PORTALS.map((portal) => {
             const Icon = portal.icon;
             const isRemembered = lastPortal === portal.key;
             return (
@@ -669,7 +678,7 @@ export function DesktopPortalLauncher() {
       >
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
-            SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">1–9</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics
+            SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">1–7</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics
           </span>
           <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
             {DEVELOPER_CREDIT}

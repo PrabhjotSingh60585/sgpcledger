@@ -771,7 +771,7 @@ export function computeConsolidatedAuditSnapshot(input: {
         summary: ex.errorMessage || ex.reason || 'Accounting pipeline blocked due to missing Tally mapping.',
         policyNote: 'Verify Tally account mapping before controlled reprocessing.',
         detectedAt: ex.createdAt || new Date().toISOString(),
-        targetRoute: '/dashboard/accounting-integration',
+        targetRoute: '/dashboard/accounts/tally-integration',
       });
     });
   }

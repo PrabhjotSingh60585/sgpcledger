@@ -173,7 +173,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/profile': 'staff_dossiers',
       '/dashboard/bill-management': 'procurement',
       '/dashboard/inventory': 'inventory',
-      '/dashboard/accounting-integration': 'accounts',
+      '/dashboard/accounts/tally-integration': 'accounts',
       '/dashboard/accounts': 'accounts',
       '/dashboard/advances': 'advance',
       '/dashboard/fleet': 'fleet',

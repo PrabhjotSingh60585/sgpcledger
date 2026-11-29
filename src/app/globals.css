@@ -369,6 +369,15 @@ html:-webkit-full-screen {
   }
 }
 
+@media screen {
+  html[data-sgpc-fullscreen='1'] .app-content-shell,
+  html[data-sgpc-fullscreen='1'] .app-content-shell > div,
+  html[data-sgpc-fullscreen='1'] .desktop-portal-content {
+    max-width: none !important;
+    width: 100%;
+  }
+}
+
 :fullscreen .app-content-shell,
 :-webkit-full-screen .app-content-shell,
 html[data-sgpc-immersive='1'] .app-content-shell,

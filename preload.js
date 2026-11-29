@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setZoomFactor: (factor) => ipcRenderer.invoke('desktop:set-zoom', Number(factor)),
   getAutoLaunch: () => ipcRenderer.invoke('desktop:get-auto-launch'),
   setAutoLaunch: (enabled) => ipcRenderer.invoke('desktop:set-auto-launch', Boolean(enabled)),
+  getDownloadFolder: () => ipcRenderer.invoke('desktop:get-download-folder'),
+  chooseDownloadFolder: () => ipcRenderer.invoke('desktop:choose-download-folder'),
   showNotification: (payload) => ipcRenderer.invoke('desktop:notify', payload),
   setAppLocked: (locked) => ipcRenderer.invoke('desktop:set-locked', Boolean(locked)),
 

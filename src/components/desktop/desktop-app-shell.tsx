@@ -905,7 +905,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56 text-xs">
                 {portalId !== 'developer' && portalId !== 'student' && (
-                  <DropdownMenuItem onClick={() => navigateTo('/dashboard/accounting-integration?tab=live-sync', 'TS')}>
+                  <DropdownMenuItem onClick={() => navigateTo('/dashboard/accounts/tally-integration?tab=live-sync', 'TS')}>
                     Tally Live Sync 4.0
                   </DropdownMenuItem>
                 )}

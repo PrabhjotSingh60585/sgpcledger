@@ -19,6 +19,7 @@ const {
   Menu = electronModule?.Menu,
   Tray = electronModule?.Tray,
   Notification = electronModule?.Notification,
+  screen = electronModule?.screen,
   shell = electronModule?.shell || (function () { try { return require('electron/common')?.shell; } catch (_) { return null; } })(),
   session = electronModule?.session,
   ipcMain = electronModule?.ipcMain,
@@ -48,7 +49,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.28-D32';
+const CURRENT_BUILD_NUMBER = '2026.11.29-D41';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -120,6 +121,9 @@ function loadDesktopConfig() {
       if (parsed.autoFullScreen === undefined || parsed.autoFullScreen === null) {
         parsed.autoFullScreen = true;
       }
+      if (!parsed.downloadFolder) {
+        parsed.downloadFolder = path.join(app.getPath('downloads'), 'SGPC Ledger');
+      }
       fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
@@ -129,6 +133,7 @@ function loadDesktopConfig() {
     mode: 'local', // 100% offline standalone engine, no dependency on external web address
     autoUpdate: true, // Fetch OTA delta patches from the SGPC cloud release channel
     autoFullScreen: true, // Present app functions (ledgers, reports, terminals) in full screen
+    downloadFolder: path.join(app.getPath('downloads'), 'SGPC Ledger'),
   };
 }
 
@@ -145,49 +150,36 @@ function saveDesktopConfig(newConfig) {
   }
 }
 
-const desktopConfig = loadDesktopConfig();
+let desktopConfig = loadDesktopConfig();
 activeEngineMode = 'local';
 
 /**
  * ---------------------------------------------------------------------------
  * FULL SCREEN FOR APP FUNCTIONS
  * ---------------------------------------------------------------------------
- * The institutional screens (ledgers, vouchers, attendance matrices, reports,
- * biometric terminal, admin console) are dense data grids and are presented on
- * the whole panel. Public/identity screens (home landing page, login, signup,
- * first-run setup) stay in a normal window so the operator can keep working
- * with other software while authenticating.
+ * Local desktop routes use the entire display, including the portal launcher,
+ * sign-in, setup, and institutional workspaces.
  *
  * The renderer is informed through a data attribute on <html> because Electron
  * native full screen does NOT trigger the DOM Fullscreen API (:fullscreen),
  * and globals.css keys the edge-to-edge layout off that attribute.
  * ---------------------------------------------------------------------------
  */
-const IDENTITY_SHELL_ROUTES = ['/', '/desktop-launcher', '/login', '/signup', '/setup'];
-
 // Set when the operator explicitly leaves full screen (F11 / Esc / View menu) so
 // the engine never fights their choice while they remain inside the application.
 let userDismissedFullScreen = false;
-// Tracks full screen that this engine itself switched on, so it can switch it
-// back off when the operator returns to login/launcher.
+// Tracks automatic fullscreen so the engine can exit it outside local routes.
 let autoFullScreenApplied = false;
 
-function getUrlPathname(rawUrl) {
-  try {
-    const pathname = new URL(rawUrl).pathname.replace(/\/+$/, '') || '/';
-    // Strip Next.js trailing-slash and locale prefixes (e.g. /en/dashboard)
-    return pathname;
-  } catch (_) {
-    return '/';
-  }
-}
-
 function isAppFunctionUrl(rawUrl) {
-  if (!rawUrl) return false;
-  const pathname = getUrlPathname(rawUrl);
-  if (pathname.startsWith('/api/')) return false;
-  if (pathname === '/login' || pathname.startsWith('/login/')) return false;
-  return !IDENTITY_SHELL_ROUTES.includes(pathname);
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname) &&
+      url.pathname !== '/api' && !url.pathname.startsWith('/api/');
+  } catch (_) {
+    return false;
+  }
 }
 
 function setRendererFullScreenFlag(active) {
@@ -207,7 +199,7 @@ function applyAutoFullScreenForUrl(rawUrl) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const onAppFunctionPage = isAppFunctionUrl(rawUrl);
 
-  // Leaving app functions (back to home / login / setup) → restore windowed mode
+  // Restore windowed mode outside the local desktop application.
   if (!onAppFunctionPage) {
     if (autoFullScreenApplied) {
       autoFullScreenApplied = false;
@@ -621,6 +613,13 @@ function setupAutoPermissions() {
 
     session.defaultSession.on('will-download', (event, item) => {
       const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      try {
+        const folder = desktopConfig.downloadFolder || path.join(app.getPath('downloads'), 'SGPC Ledger');
+        fs.mkdirSync(folder, { recursive: true });
+        item.setSavePath(path.join(folder, item.getFilename()));
+      } catch (err) {
+        console.warn('[SGPC Desktop] Could not apply default download folder:', err && err.message);
+      }
       const sendProgress = (state) => {
         if (!mainWindow || mainWindow.isDestroyed()) return;
         const totalBytes = item.getTotalBytes ? item.getTotalBytes() : 0;
@@ -1821,12 +1820,42 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
+          label: 'Print Directly to Default Printer',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: async () => {
+            if (!mainWindow || mainWindow.isDestroyed()) return;
+            const printers = typeof mainWindow.webContents.getPrintersAsync === 'function'
+              ? await mainWindow.webContents.getPrintersAsync()
+              : [];
+            const printer = printers.find((candidate) => candidate.isDefault) || printers[0];
+            mainWindow.webContents.print({
+              silent: true,
+              printBackground: true,
+              deviceName: printer ? printer.name : '',
+            });
+          },
+        },
+        {
+          label: 'Choose Default Save Folder...',
+          click: async () => {
+            if (!mainWindow) return;
+            const result = await dialog.showOpenDialog(mainWindow, {
+              title: 'Choose SGPC Ledger Default Save Folder',
+              properties: ['openDirectory', 'createDirectory'],
+              defaultPath: desktopConfig.downloadFolder,
+            });
+            if (!result.canceled && result.filePaths[0]) {
+              desktopConfig = saveDesktopConfig({ downloadFolder: result.filePaths[0] });
+            }
+          },
+        },
+        {
           label: 'Save Page as PDF...',
           click: async () => {
             if (!mainWindow) return;
             const { filePath } = await dialog.showSaveDialog(mainWindow, {
               title: 'Save Document as PDF',
-              defaultPath: `SGPC_Document_${Date.now()}.pdf`,
+              defaultPath: path.join(desktopConfig.downloadFolder, `SGPC_Document_${Date.now()}.pdf`),
               filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
             });
             if (filePath) {
@@ -2820,15 +2849,16 @@ function createWindow() {
   process.env.PORT = String(port);
 
   // 1. Create main window with deep navy backdrop matching Desktop 3.2 identity
+  const workArea = screen && screen.getPrimaryDisplay ? screen.getPrimaryDisplay().workAreaSize : { width: 1366, height: 850 };
   mainWindow = new BrowserWindow({
-    width: 1366,
-    height: 850,
-    minWidth: 1024,
-    minHeight: 700,
+    width: workArea.width,
+    height: workArea.height,
+    minWidth: Math.min(800, workArea.width),
+    minHeight: Math.min(600, workArea.height),
     show: false,
     backgroundColor: '#071426',
     title: `SGPC Ledger v${getLocalAppVersion()} — Institutional Resource Planning`,
-    icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
+    icon: path.join(__dirname, 'build', 'sgpc-desktop-crest-2025.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -2994,6 +3024,20 @@ function createWindow() {
 }
 
 // IPC Handlers for OTA Updates, Smart App Control, and Hardware Services
+ipcMain.handle('desktop:get-download-folder', async () => desktopConfig.downloadFolder);
+
+ipcMain.handle('desktop:choose-download-folder', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { canceled: true };
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose SGPC Ledger Default Save Folder',
+    properties: ['openDirectory', 'createDirectory'],
+    defaultPath: desktopConfig.downloadFolder,
+  });
+  if (result.canceled || !result.filePaths[0]) return { canceled: true };
+  desktopConfig = saveDesktopConfig({ downloadFolder: result.filePaths[0] });
+  return { canceled: false, folder: desktopConfig.downloadFolder };
+});
+
 ipcMain.handle('printer:list', async () => {
   if (!mainWindow || mainWindow.isDestroyed()) return [];
   try {
@@ -3014,6 +3058,23 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
   if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
   return new Promise((resolve) => {
     try {
+      const printOptions = { ...options };
+      if (printOptions.direct && !printOptions.deviceName && typeof mainWindow.webContents.getPrintersAsync === 'function') {
+        mainWindow.webContents.getPrintersAsync().then((printers) => {
+          const defaultPrinter = printers.find((printer) => printer.isDefault) || printers[0];
+          printOptions.deviceName = defaultPrinter ? defaultPrinter.name : '';
+          printOptions.silent = true;
+          mainWindow.webContents.print({
+            silent: true,
+            printBackground: true,
+            deviceName: printOptions.deviceName,
+            copies: printOptions.copies || 1,
+            pageSize: printOptions.pageSize || 'A4',
+            landscape: printOptions.landscape || false,
+          }, (success, failureReason) => resolve({ success, failureReason: failureReason || null }));
+        }).catch((err) => resolve({ success: false, error: err.message }));
+        return;
+      }
       mainWindow.webContents.print(
         {
           silent: options.silent || false,
@@ -3420,7 +3481,7 @@ ipcMain.handle('printer:print-to-pdf', async (_event, options = {}) => {
   if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
   const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
     title: 'Export SGPC Ledger Document to PDF',
-    defaultPath: options.defaultPath || `SGPC_Ledger_Export_${Date.now()}.pdf`,
+    defaultPath: options.defaultPath || path.join(desktopConfig.downloadFolder, `SGPC_Ledger_Export_${Date.now()}.pdf`),
     filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
   });
   if (canceled || !filePath) return { success: false, canceled: true };

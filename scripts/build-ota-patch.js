@@ -47,7 +47,7 @@ function copyFolderSync(from, to, options = {}) {
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
     // Never bundle installers, executables, OTA zips, local env secrets, or user biometric DBs
-    if (lower.endsWith('.exe') || lower.endsWith('.zip') || PROTECTED_PATTERNS.has(lower)) {
+    if (lower.endsWith('.exe') || lower.endsWith('.zip') || lower.startsWith('.env.') || PROTECTED_PATTERNS.has(lower)) {
       return;
     }
     const src = path.join(from, element);
@@ -120,16 +120,18 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.28-D32',
-  releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP, KeyGuide & Tally Live Sync 4.0',
+  buildNumber: '2026.11.29-D41',
+  releaseName: 'SGPC Ledger Desktop 4.0.1',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
-    'Concept C Navy & Gold Digital Accounting Ledger branding across EXE, ICO, Splash, Tray & Updater',
+    'Since 2025 crest for the main Windows app icon',
+    'Automatic fullscreen for the launcher, login and desktop workspace',
+    'Configurable default save folder and direct printing',
     '6-Scene Cinematic Startup Animation driven by real initialization progress',
-    'Exclusive Desktop Portal Launcher for all 9 portals with animated sgpcledger.org card',
+    'Desktop Portal Launcher for seven institutional portals',
     'Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions',
     'SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports',
     'Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification',

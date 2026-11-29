@@ -134,11 +134,11 @@ export const SGPC_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'DN', label: 'Donations & Offerings', punjabiLabel: 'ਦਾਨ', module: 'Donations', category: 'planning', path: '/dashboard/donations', keyGuideKey: 'D', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
 
   // TALLY & INTEGRATION (Alt -> I)
-  { code: 'TS', label: 'Tally Live Sync 4.0', punjabiLabel: 'ਟੈਲੀ ਲਾਈਵ ਸਿੰਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?tab=live-sync', shortcut: 'Alt+4', altIndex: 4, keyGuideKey: 'S', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'TM', label: 'Tally Master Import', punjabiLabel: 'ਟੈਲੀ ਮਾਸਟਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?tab=master-import', keyGuideKey: 'M', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'TT', label: 'Tally Transaction Import', punjabiLabel: 'ਟੈਲੀ ਵਾਊਚਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?tab=transaction-import', keyGuideKey: 'T', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'AMP', label: 'Tally Account Mapping', punjabiLabel: 'ਟੈਲੀ ਖਾਤਾ ਮਿਲਾਨ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?tab=account-mapping', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'FV', label: 'Financial Verification', punjabiLabel: 'ਵਿੱਤੀ ਤਸਦੀਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?tab=reconciliation', keyGuideKey: 'V', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TS', label: 'Tally Live Sync 4.0', punjabiLabel: 'ਟੈਲੀ ਲਾਈਵ ਸਿੰਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=live-sync', shortcut: 'Alt+4', altIndex: 4, keyGuideKey: 'S', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TM', label: 'Tally Master Import', punjabiLabel: 'ਟੈਲੀ ਮਾਸਟਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=master-import', keyGuideKey: 'M', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TT', label: 'Tally Transaction Import', punjabiLabel: 'ਟੈਲੀ ਵਾਊਚਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=transaction-import', keyGuideKey: 'T', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'AMP', label: 'Tally Account Mapping', punjabiLabel: 'ਟੈਲੀ ਖਾਤਾ ਮਿਲਾਨ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=account-mapping', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'FV', label: 'Financial Verification', punjabiLabel: 'ਵਿੱਤੀ ਤਸਦੀਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=reconciliation', keyGuideKey: 'V', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
 
   // FEES (Alt -> E)
   { code: 'FC', label: 'Fee Counter & Collection', punjabiLabel: 'ਫ਼ੀਸ ਕਾਊਂਟਰ', module: 'Fee Hub', category: 'fees', path: '/dashboard/fee-management?tab=collect', shortcut: 'Alt+5', altIndex: 5, keyGuideKey: 'C', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'tab' },
@@ -293,7 +293,7 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
     { key: 'Esc', label: 'Back', actionId: 'back', eventName: 'sgpc-fk-back' },
   ];
 
-  if (basePath.startsWith('/dashboard/accounts') || basePath.startsWith('/dashboard/accounting-integration')) {
+  if (basePath.startsWith('/dashboard/accounts')) {
     return [
       { key: 'F1', label: 'Help', actionId: 'help', eventName: 'sgpc-fk-help' },
       { key: 'F2', label: 'Edit', actionId: 'edit', eventName: 'sgpc-fk-edit' },
@@ -303,7 +303,7 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
       { key: 'F6', label: 'Receipt', actionId: 'op6', eventName: 'sgpc-fk-receipt', targetPath: '/dashboard/accounts?tab=day_book' },
       { key: 'F7', label: 'Payment', actionId: 'op7', eventName: 'sgpc-fk-payment', targetPath: '/dashboard/accounts?tab=vouchers' },
       { key: 'F8', label: 'Ledger', actionId: 'op8', eventName: 'sgpc-fk-ledger', targetPath: '/dashboard/accounts?tab=general_ledger' },
-      { key: 'F9', label: 'Verify Review', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/accounting-integration?tab=reconciliation' },
+      { key: 'F9', label: 'Verify Review', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/accounts/tally-integration?tab=reconciliation' },
       ...commonTail,
     ];
   }

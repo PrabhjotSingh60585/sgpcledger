@@ -694,7 +694,7 @@ export default function AccountsHubPage() {
       icon: FileSpreadsheet,
       accent: 'orange',
       badge: `${tallyBatches.length} Batches Synced`,
-      href: '/dashboard/accounting-integration',
+      href: '/dashboard/accounts/tally-integration',
     },
     {
       id: 'brs_action',

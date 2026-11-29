@@ -1,15 +1,17 @@
 {
-  "version": "4.0.0",
-  "buildNumber": "2026.11.28-D32",
-  "releaseName": "SGPC Ledger Desktop 3.2 — Professional Desktop ERP, KeyGuide & Tally Live Sync 4.0",
-  "releaseDate": "2026-11-29T07:00:26.999Z",
+  "version": "4.0.1",
+  "buildNumber": "2026.11.29-D41",
+  "releaseName": "SGPC Ledger Desktop 4.0.1",
+  "releaseDate": "2026-11-29T10:05:07.216Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
-    "Concept C Navy & Gold Digital Accounting Ledger branding across EXE, ICO, Splash, Tray & Updater",
+    "Since 2025 crest for the main Windows app icon",
+    "Automatic fullscreen for the launcher, login and desktop workspace",
+    "Configurable default save folder and direct printing",
     "6-Scene Cinematic Startup Animation driven by real initialization progress",
-    "Exclusive Desktop Portal Launcher for all 9 portals with animated sgpcledger.org card",
+    "Desktop Portal Launcher for seven institutional portals",
     "Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions",
     "SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports",
     "Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification",
@@ -20,9 +22,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "pCTMRI80YMKzHN3v3kjpi5GwOzC/lHhUPF93cMHF4/M6TKSwVpqknR0+CPRqTA0BKdxInnBi3V4BJYh2zSPZIg==",
-  "updaterSha512": "pCTMRI80YMKzHN3v3kjpi5GwOzC/lHhUPF93cMHF4/M6TKSwVpqknR0+CPRqTA0BKdxInnBi3V4BJYh2zSPZIg==",
-  "zipSha512": "09rW1o/qanseMhzQkx07o7QaiyvDEqHCHVG6ichM6EXQdBawIVfyA8ihXKJ5OtX8c2urrUOyj6w0f7H+35RVYQ==",
-  "sizeBytes": 103761120,
-  "updaterSizeBytes": 103761120
+  "sha512": "YWFFw9xCK+pel1XErQkrMp4VEugnFtTCVSWjcRsC3D0Yu+H3mY8maOGZLhCljfcJY94/77WoMJnCr5MsWaE4Qw==",
+  "updaterSha512": "YWFFw9xCK+pel1XErQkrMp4VEugnFtTCVSWjcRsC3D0Yu+H3mY8maOGZLhCljfcJY94/77WoMJnCr5MsWaE4Qw==",
+  "zipSha512": "7nEHrf7npqSoynqAzdJ/WTvzmeU42HbHvjHHN0UpZYjnIDL+6lkFU37t5qtiLyI5utpDleaALaROUj9Nw8iUOg==",
+  "sizeBytes": 103897824,
+  "updaterSizeBytes": 103897824
 }

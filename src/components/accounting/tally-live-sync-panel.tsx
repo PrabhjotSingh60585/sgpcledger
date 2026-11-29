@@ -52,6 +52,7 @@ import {
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/context/language-context';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 
 interface TallyLiveSyncPanelProps {
@@ -68,6 +69,8 @@ export function TallyLiveSyncPanel({
   onSyncVouchersXml,
 }: TallyLiveSyncPanelProps) {
   const { toast } = useToast();
+  const { isPunjabi } = useLanguage();
+  const bilingual = (english: string, punjabi: string) => isPunjabi ? punjabi : english;
   const { currentBranchId, currentUserProfile, expenses = [], bankDetails = [] } = useData();
   const { selectedFinancialYear } = useFinancialYear();
 
@@ -115,6 +118,37 @@ export function TallyLiveSyncPanel({
     saveTallyLiveConfig(next);
   };
 
+  // Pull actions should be self-starting: the first click discovers the company
+  // and binds it to this branch. A blank binding must not produce a confusing
+  // verification toast before the local Tally company list has been queried.
+  const ensureCompanyBinding = async (): Promise<string | null> => {
+    let companies = loadedCompanies;
+    if (companies.length === 0) {
+      const result = await getLoadedTallyCompanies(config.host, config.port);
+      companies = result.companies || [];
+      setLoadedCompanies(companies);
+      if (companies.length === 0) {
+        toast({
+          variant: 'destructive',
+          title: bilingual('Tally Company Not Found', '\u0a1f\u0a48\u0a32\u0a40 \u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a28\u0a39\u0a40\u0a02 \u0a2e\u0a3f\u0a32\u0a40'),
+          description: result.error || bilingual('Open TallyPrime and load the authorized company, then try again.', '\u0a1f\u0a48\u0a32\u0a40\u0a2a\u0a4d\u0a30\u0a3e\u0a07\u0a2e \u0a16\u0a4b\u0a32\u0a4d\u0a39\u0a4b \u0a05\u0a24\u0a47 \u0a05\u0a27\u0a3f\u0a15\u0a3e\u0a30\u0a24 \u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a32\u0a4b\u0a21 \u0a15\u0a30\u0a4b'),
+        });
+        return null;
+      }
+    }
+
+    const boundName = config.boundCompanyName.trim() || companies[0];
+    if (!config.boundCompanyName.trim()) {
+      saveConfig({ ...config, boundCompanyName: boundName });
+    }
+    const check = detectTallyCompanyMismatch(boundName, companies);
+    if (check.mismatch) {
+      toast({ variant: 'destructive', title: bilingual('Company Verification Required', '\u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a26\u0a40 \u0a2a\u0a41\u0a38\u0a3c\u0a1f\u0a40 \u0a32\u0a4b\u0a5c\u0a40\u0a02\u0a26\u0a40 \u0a39\u0a48'), description: check.reason });
+      return null;
+    }
+    return boundName;
+  };
+
   const handleTestAndDiscover = async () => {
     setIsTesting(true);
     try {
@@ -138,7 +172,7 @@ export function TallyLiveSyncPanel({
       }
 
       toast({
-        title: 'TallyPrime Connected',
+        title: bilingual('TallyPrime Connected', '\u0a1f\u0a48\u0a32\u0a40\u0a2a\u0a4d\u0a30\u0a3e\u0a07\u0a2e \u0a28\u0a3e\u0a32 \u0a1c\u0a41\u0a5c\u0a3f\u0a06'),
         description: companies.length
           ? `Detected ${companies.length} loaded company: ${companies.join(', ')}`
           : `Connected on ${config.host}:${config.port}`,
@@ -154,17 +188,15 @@ export function TallyLiveSyncPanel({
       toast({ variant: 'destructive', title: 'Desktop Required', description: 'Direct local HTTP/XML Tally pull runs in SGPC Ledger Desktop.' });
       return;
     }
-    if (companyCheck.mismatch) {
-      toast({ variant: 'destructive', title: 'Company Verification Required', description: companyCheck.reason });
-      return;
-    }
+    const boundCompanyName = await ensureCompanyBinding();
+    if (!boundCompanyName) return;
 
     setIsSyncing(true);
     try {
       const res = await api.tallyFetchMasters({
         host: config.host,
         port: config.port,
-        companyName: config.boundCompanyName,
+        companyName: boundCompanyName,
       });
       if (!res?.success) {
         const nextHist = appendTallyHistory(branchId, {
@@ -210,16 +242,14 @@ export function TallyLiveSyncPanel({
     }
     const api = (window as any).electronAPI;
     if (!api?.tallyFetchVouchers) return;
-    if (companyCheck.mismatch) {
-      toast({ variant: 'destructive', title: 'Company Mismatch Blocked', description: companyCheck.reason });
-      return;
-    }
+    const boundCompanyName = await ensureCompanyBinding();
+    if (!boundCompanyName) return;
     setIsSyncing(true);
     try {
       const res = await api.tallyFetchVouchers({
         host: config.host,
         port: config.port,
-        companyName: config.boundCompanyName,
+        companyName: boundCompanyName,
       });
       if (!res?.success) {
         toast({ variant: 'destructive', title: 'Voucher Pull Failed', description: res?.error });
@@ -301,17 +331,15 @@ export function TallyLiveSyncPanel({
       });
       return;
     }
-    if (companyCheck.mismatch) {
-      toast({ variant: 'destructive', title: 'Company Verification Blocked', description: companyCheck.reason });
-      return;
-    }
+    const boundCompanyName = await ensureCompanyBinding();
+    if (!boundCompanyName) return;
 
     setIsSyncing(true);
     try {
       const updated = [...queue];
       for (let i = 0; i < updated.length; i++) {
         if (updated[i].status !== 'queued' && updated[i].status !== 'failed') continue;
-        const result = await pushVoucherWithReadback({ config, item: updated[i] });
+        const result = await pushVoucherWithReadback({ config: { ...config, boundCompanyName }, item: updated[i] });
         updated[i] = {
           ...updated[i],
           status: result.status,
@@ -385,7 +413,7 @@ export function TallyLiveSyncPanel({
               />
             </div>
             <div className="sm:col-span-2">
-              <Label className="text-[11px] font-bold">Bound Tally Company Name</Label>
+              <Label className="text-[11px] font-bold">{bilingual('Bound Tally Company Name', '\u0a1f\u0a48\u0a32\u0a40 \u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a26\u0a3e \u0a28\u0a3e\u0a2e')}</Label>
               <Input
                 value={config.boundCompanyName}
                 onChange={(e) => saveConfig({ ...config, boundCompanyName: e.target.value })}
@@ -437,15 +465,15 @@ export function TallyLiveSyncPanel({
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="outline" onClick={handleTestAndDiscover} disabled={isTesting} className="h-8 text-xs gap-1.5">
                 <RefreshCw className={`h-3.5 w-3.5 ${isTesting ? 'animate-spin' : ''}`} />
-                Detect &amp; Verify Company
+                {bilingual('Detect & Verify Company', '\u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a32\u0a2d\u0a4b \u0a05\u0a24\u0a47 \u0a2a\u0a41\u0a38\u0a3c\u0a1f\u0a40 \u0a15\u0a30\u0a4b')}
               </Button>
               <Button type="button" size="sm" onClick={handlePullMasters} disabled={isSyncing} className="h-8 text-xs bg-[#102D50] text-white gap-1.5">
                 <Download className="h-3.5 w-3.5" />
-                1. Pull Masters
+                {bilingual('1. Pull Masters', '੧. ਮਾਸਟਰ ਲਿਆਓ')}
               </Button>
               <Button type="button" size="sm" onClick={handlePullVouchers} disabled={isSyncing} className="h-8 text-xs bg-indigo-700 text-white gap-1.5">
                 <Download className="h-3.5 w-3.5" />
-                2. Pull Vouchers
+                {bilingual('2. Pull Vouchers', '੨. ਵਾਊਚਰ ਲਿਆਓ')}
               </Button>
             </div>
           </div>

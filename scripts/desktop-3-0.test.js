@@ -33,7 +33,7 @@ test('1. SGPC Gateway 2.0 resolves corrected App Router paths', () => {
   assert.equal(findCode('BM'), '/dashboard/bill-management');
   assert.equal(findCode('VL'), '/dashboard/fleet?tab=logbook_registers');
   assert.equal(findCode('IR'), '/dashboard/inventory?tab=digital-registers');
-  assert.equal(findCode('TM'), '/dashboard/accounting-integration?tab=master-import');
+  assert.equal(findCode('TM'), '/dashboard/accounts/tally-integration?tab=master-import');
 });
 
 test('2. Every Gateway command path maps to an existing dashboard directory', () => {
