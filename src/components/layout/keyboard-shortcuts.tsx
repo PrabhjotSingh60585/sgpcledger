@@ -40,14 +40,15 @@ export function KeyboardShortcuts() {
                 if (sc.disabled || sc.key !== pressedKey) return false;
                 
                 if (sc.modifier === 'alt') {
-                    return event.altKey;
+                    return event.altKey && !event.ctrlKey && !event.metaKey;
                 }
                 
                 if (sc.modifier === 'cmd_ctrl') {
-                    return event.metaKey || event.ctrlKey;
+                    return (event.metaKey || event.ctrlKey) && !event.altKey;
                 }
                 
-                return false;
+                // Plain key (modifier: null, e.g. F1) fires only with no modifier held.
+                return !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
             });
 
             if (shortcut) {
@@ -63,6 +64,30 @@ export function KeyboardShortcuts() {
                     toast({
                         title: 'Staff Profile Dossier',
                         description: 'Opening staff profile editor...',
+                    });
+                } else if (shortcut.action === 'openHelp') {
+                    if (pathname !== '/dashboard/help') {
+                        router.push('/dashboard/help');
+                    }
+                    toast({
+                        title: 'Help Desk (F1)',
+                        description: 'Opening user manual and help desk...',
+                    });
+                } else if (shortcut.action === 'newRecord') {
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('sgpc-new-record'));
+                    }
+                    toast({
+                        title: 'New Record',
+                        description: 'Open the create form for the current module.',
+                    });
+                } else if (shortcut.action === 'editRecord') {
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('sgpc-edit-record'));
+                    }
+                    toast({
+                        title: 'Edit Current',
+                        description: 'Enter edit mode for the current record/page.',
                     });
                 } else if (shortcut.path) {
                     if (pathname !== shortcut.path) {

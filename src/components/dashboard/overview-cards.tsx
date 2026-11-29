@@ -25,6 +25,7 @@ import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
 import { isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, isValid, isToday } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { PieChart, Pie, PieCell, ResponsiveContainer, Tooltip } from 'recharts';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -106,6 +107,33 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         end: isValid(e) ? endOfDay(e) : endOfDay(new Date())
     };
   }, [startDate, endDate]);
+
+  // Trend composition: where institutional money flows in the selected period.
+  const pieData = React.useMemo(() => {
+    const feeInflow = (studentReceipts || []).filter((r: any) => {
+      const d = new Date(r.transactionDate);
+      return !isNaN(d.getTime()) && isWithinInterval(d, interval);
+    }).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
+    const totalOutflow = (expenses || []).filter((e: any) =>
+      e.status === 'Approved' && e.date && !isNaN(new Date(e.date).getTime()) && isWithinInterval(new Date(e.date), interval)
+    ).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
+    const payrollNet = (salaries || []).filter((s: any) => {
+      const d = new Date(s.year || 2026, (s.month || 1) - 1);
+      return s.status === 'approved' && !isNaN(d.getTime()) && d >= startOfMonth(interval.start) && d <= endOfMonth(interval.end);
+    }).reduce((sum: number, s: any) => sum + (Number(s.netSalary || s.netPayable) || 0), 0);
+    const total = feeInflow + totalOutflow + payrollNet;
+    return total > 0
+      ? [
+          { name: 'Fee Inflow', value: feeInflow },
+          { name: 'Expenses', value: totalOutflow },
+          { name: 'Salary', value: payrollNet },
+        ]
+      : [
+          { name: 'Fee Inflow', value: 0 },
+          { name: 'Expenses', value: 0 },
+          { name: 'Salary', value: 0 },
+        ];
+  }, [interval, studentReceipts, expenses, salaries]);
 
   const stats = React.useMemo(() => {
     // 1. Fiscal Corpus / Total Approved Budget
@@ -378,6 +406,40 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         footerLabel="Academics"
         footerValue="REGISTERED"
       />
+
+      {/* Trend composition pie — where institutional money flows */}
+      <Card className="border-none shadow-xl hover:shadow-2xl transition-all duration-500 group rounded-[2rem] md:rounded-[2.5rem] overflow-hidden bg-white dark:bg-slate-900 border-2 border-transparent hover:border-primary/10">
+        <CardHeader className="p-5 md:p-6">
+          <CardTitle className="text-[11px] md:text-xs font-black uppercase tracking-wider text-slate-900 dark:text-slate-100">Fund Composition</CardTitle>
+          <p className="text-[9px] md:text-[10px] text-muted-foreground mt-0.5">Fee inflow vs expenses vs salary share for the selected period.</p>
+        </CardHeader>
+        <CardContent className="p-5 md:p-6">
+          <div className="h-48 md:h-60 w-full flex items-center justify-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Tooltip />
+                <Pie
+                  data={pieData}
+                  dataKey="value"
+                  nameKey="name"
+                  isAnimationActive={false}
+                  innerRadius={70}
+                  outerRadius={90}
+                  paddingAngle={2}
+                >
+                  {[
+                    { name: 'Fee Inflow', color: '#10b981' },
+                    { name: 'Expenses', color: '#f43f5e' },
+                    { name: 'Salary', color: '#3b82f6' },
+                  ].map((entry, idx) => (
+                    <PieCell key={`pie-cell-${idx}`} fill={entry.color} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

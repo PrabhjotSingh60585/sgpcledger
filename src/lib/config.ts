@@ -33,4 +33,11 @@ export const defaultShortcutConfig: ShortcutConfigItem[] = [
     { key: 'h', modifier: 'cmd_ctrl', path: '/dashboard/help', label: 'Help Desk & Manual' },
     { key: 'm', modifier: 'cmd_ctrl', action: 'toggleSidebar', label: 'Toggle Sidebar' },
     { key: 'k', modifier: 'cmd_ctrl', path: '/dashboard/profile', action: 'openStaffProfileUpdate', label: 'Update Staff Profile / Dossier' },
+    { key: 'f1', modifier: null, action: 'openHelp', label: 'Help Desk (F1)' },
+    { key: 'n', modifier: 'cmd_ctrl', action: 'newRecord', label: 'New Record' },
+    { key: 'e', modifier: 'alt', action: 'editRecord', label: 'Edit Current' },
+    // HR module shortcut
+    { key: 'z', modifier: 'cmd_ctrl', path: '/dashboard/hr-command-centre', label: 'HR Command Centre' },
+    // Finance module shortcut
+    { key: 'q', modifier: 'cmd_ctrl', path: '/dashboard/banking', label: 'Banking & Finance' },
 ];

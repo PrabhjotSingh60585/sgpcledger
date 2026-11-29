@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
+import { AdminFeaturesFooter } from '@/components/dashboard/admin-features-footer';
 import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
@@ -534,6 +535,7 @@ export default function DashboardPage() {
           </TabsContent>
       )}
       <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
+      <AdminFeaturesFooter />
     </Tabs>
   );
 }

@@ -2306,7 +2306,7 @@ export type BranchGatewayConfig = {
   updatedBy?: string;
 };
 
-export type ShortcutModifier = 'cmd_ctrl' | 'alt';
+export type ShortcutModifier = 'cmd_ctrl' | 'alt' | null;
 
 export type ShortcutConfigItem = {
   key: string;
