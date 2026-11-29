@@ -35,6 +35,7 @@ import {
   DEVELOPER_CREDIT,
   PUBLIC_WEBSITE_URL,
   getLatestRelease,
+  RELEASE_CLOSING_QUOTE,
 } from '@/lib/desktop-release-manifest';
 import {
   loadDesktopPreferences,
@@ -571,8 +572,9 @@ export function DesktopPortalLauncher() {
                   )}
                 </div>
                 <p className={cn('text-xs mt-0.5', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  See what’s new in 4.0, including slide shortcuts, File Preview and the branch dashboard.
+                  {latestRelease.summary}
                 </p>
+                <p className="mt-2 text-xs font-semibold italic">“{RELEASE_CLOSING_QUOTE}”</p>
               </div>
             </div>
             <ArrowRight className="h-4 w-4 text-[#D4A843] shrink-0 transition-transform group-hover:translate-x-1" />

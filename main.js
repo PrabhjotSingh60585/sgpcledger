@@ -1444,6 +1444,8 @@ async function runCloudOtaCheck(interactive = true) {
     localVersion,
     cloudVersion,
     releaseName: cloud.manifest.releaseName || '',
+    summary: cloud.manifest.summary || '',
+    closingQuote: cloud.manifest.closingQuote || 'Less Manual Work. Greater Productivity. Smarter Institutional Management.',
     releaseDate: cloud.manifest.releaseDate || '',
     features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
     patchUrl: resolvedPatchUrl,
@@ -1502,8 +1504,9 @@ function promptCloudOtaUpdate(info) {
       `Installed version: v${info.localVersion}\n` +
       `Cloud version: v${info.cloudVersion}\n` +
       (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
+      (info.summary ? `\n${info.summary}` : '') +
       featureList +
-      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud now?',
+      `\n\nDownload SGPC Ledger Update.exe from the SGPC cloud now?\n\n“${info.closingQuote || 'Less Manual Work. Greater Productivity. Smarter Institutional Management.'}”`,
     buttons: ['Download Update', 'Remind Me Later'],
     defaultId: 0,
     cancelId: 1,
@@ -3344,6 +3347,8 @@ ipcMain.handle('ota:check', async () => {
         localVersion,
         cloudVersion: String(cloud.manifest.version),
         releaseName: cloud.manifest.releaseName || '',
+    summary: cloud.manifest.summary || '',
+    closingQuote: cloud.manifest.closingQuote || 'Less Manual Work. Greater Productivity. Smarter Institutional Management.',
         features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
         patchUrl: resolveCloudPatchUrl(cloud.manifest),
         sha512: cloud.manifest.sha512 || null,

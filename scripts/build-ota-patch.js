@@ -118,28 +118,21 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 
 // 2. Generate version.json metadata (Cloud OTA & desktop release manifest)
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+// Load the same release registry used by the web and desktop Release Centre.
+const ts = require('typescript');
+const releaseSource = fs.readFileSync(path.join(rootDir, 'src/lib/desktop-release-manifest.ts'), 'utf8');
+const releaseModule = { exports: {} };
+const releaseJs = ts.transpileModule(releaseSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+new Function('module', 'exports', releaseJs)(releaseModule, releaseModule.exports);
+const releaseCopy = releaseModule.exports.getReleaseCopy(pkg.version);
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D42',
-  releaseName: 'SGPC Ledger Desktop 4.0.2',
+  buildNumber: releaseModule.exports.CURRENT_BUILD_NUMBER,
+  ...releaseCopy,
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
-  features: [
-    'Since 2025 crest for the main Windows app icon',
-    'Automatic fullscreen for the launcher, login and desktop workspace',
-    'Configurable default save folder and direct printing',
-    '6-Scene Cinematic Startup Animation driven by real initialization progress',
-    'Desktop Portal Launcher for six institutional portals',
-    'One desktop command header and a single desktop sign-in launcher',
-    'Keyboard navigation codes for registered slides, registers and reports',
-    'Full-screen File Preview and permission-scoped Branch Dashboard charts',
-    'Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions',
-    'SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports',
-    'Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification',
-    'Inventory 3.0 (18 registers), Transport 3.0 (13 registers), Budget 3.0 & Grant 3.0',
-  ],
   type: 'updater_exe',
   filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
   updaterUrl: 'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',

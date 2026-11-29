@@ -20,6 +20,7 @@ import {
   PRODUCT_TITLE,
   PUBLIC_WEBSITE_URL,
   RELEASE_MANIFEST,
+  RELEASE_CLOSING_QUOTE,
   VERIFIED_COPYRIGHT,
 } from '@/lib/desktop-release-manifest';
 import {
@@ -206,6 +207,7 @@ export function AboutDesktopDialog({
                   <span className="font-mono text-[10px] text-slate-400">{rel.releaseDate}</span>
                 </div>
                 <p className="text-slate-300 mt-1 text-[11px]">{rel.summary}</p>
+                <p className="mt-2 italic text-[#F8D26A]">“{RELEASE_CLOSING_QUOTE}”</p>
               </div>
             ))}
           </TabsContent>
