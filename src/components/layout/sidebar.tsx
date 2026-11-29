@@ -771,15 +771,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         {
-          href: '/dashboard/accounts/tally-integration',
-          label: isPunjabi ? 'ਟੈਲੀ ਇੰਪੋਰਟ ਤੇ ਸਿੰਕ' : 'Tally Import & Sync',
-          icon: FileSpreadsheet,
-          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700',
-          duty: 'canManageBankDetails',
-          featureId: 'accounts',
-        },
-        {
-          href: '/dashboard/accounts/tally-integration',
+          href: '/dashboard/accounting-integration',
           label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Integration',
           icon: Layers,
           color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-cyan-800',
@@ -1029,7 +1021,7 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: itemsFor([
-        '/dashboard/accounts/tally-integration',
+        '/dashboard/accounting-integration',
         '/dashboard/accounts',
         '/dashboard/salary',
         '/dashboard/fee-management',

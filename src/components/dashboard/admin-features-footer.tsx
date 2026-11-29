@@ -48,8 +48,8 @@ const adminFeatures = [
 ];
 
 export function AdminFeaturesFooter() {
-  const { isSuperAdmin, isAdmin, currentUserRole } = useData();
-  const showAdmin = isSuperAdmin || isAdmin || String(currentUserRole || '').toLowerCase().includes('admin');
+  const { isSuperAdmin, currentUserRole } = useData();
+  const showAdmin = isSuperAdmin || currentUserRole === 'admin';
 
   if (!showAdmin) return null;
 

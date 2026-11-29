@@ -58,7 +58,7 @@ test('2. Feature Parity: every dashboard route directory is represented in Deskt
   const dashDir = path.join(ROOT, 'src', 'app', 'dashboard');
   const dirs = fs
     .readdirSync(dashDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name !== 'demo-setup' && fs.existsSync(path.join(dashDir, d.name, 'page.tsx')))
+    .filter((d) => d.isDirectory() && !['demo-setup', 'tally-import-sync'].includes(d.name) && fs.existsSync(path.join(dashDir, d.name, 'page.tsx')))
     .map((d) => d.name);
 
   const registeredSlideRoots = new Set(

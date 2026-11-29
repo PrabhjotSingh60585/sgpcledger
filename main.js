@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.29-D42';
+const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -1956,7 +1956,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: 'Tally Live Sync 4.0',
-          click: () => loadInternalPath('/dashboard/accounts/tally-integration?tab=live-sync'),
+          click: () => loadInternalPath('/dashboard/tally-import-sync?tab=live-sync'),
         },
         {
           label: 'Fee Counter & Hub',

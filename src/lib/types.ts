@@ -2313,7 +2313,7 @@ export type ShortcutConfigItem = {
   modifier: ShortcutModifier;
   label: string;
   path?: string;
-  action?: 'toggleSidebar' | 'openStaffProfileUpdate';
+  action?: 'toggleSidebar' | 'openStaffProfileUpdate' | 'openHelp' | 'newRecord' | 'editRecord';
   disabled?: boolean;
 };
 

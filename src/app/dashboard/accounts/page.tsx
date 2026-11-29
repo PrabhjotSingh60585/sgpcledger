@@ -57,10 +57,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BankEmailReconciliationDesk } from '@/components/banking/bank-email-reconciliation-desk';
-import { CoaGeneratorDesk } from '@/components/accounting/coa-generator-desk';
 import { getBranchDisplayName } from '@/lib/branch-display';
 import { getStoredAccounts, saveStoredAccounts, getStoredJournalVouchers, saveStoredJournalVouchers, getStoredDayBook, DAY_BOOK_STORAGE_KEY } from '@/lib/accounts-store';
-import { getStoredTallyBatches, TallyImportBatch, getTallyAccountingImportEnabled, setTallyAccountingImportEnabled } from '@/lib/tally-importer';
+import { getStoredTallyBatches, TallyImportBatch } from '@/lib/tally-importer';
 import type { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -71,14 +70,11 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import { CoupiBankAccountsManager, isEligibleFeeBankAccount } from '@/components/fees/coupi-bank-accounts-manager';
-import { FinancialManagementCentre } from '@/components/finance-centre/financial-management-centre';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
 import { FinancialReconciliationCentre } from '@/components/accounts/financial-reconciliation-centre';
 import { AccountManagementDashboard } from '@/components/accounts/account-management-dashboard';
-import { ErpTallyVisibilityControl } from '@/components/accounts/erp-tally-visibility-control';
 import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
-import { ErpTallyConnectorWizard } from '@/components/accounting/erp-tally-connector-wizard';
 import { CentralExceptionControlDesk } from '@/components/accounting/central-exception-control-desk';
 import { AccountMappingMatrix } from '@/components/accounting/account-mapping-matrix';
 import { AccountingEventLogView } from '@/components/accounting/accounting-event-log-view';
@@ -152,18 +148,11 @@ export default function AccountsHubPage() {
   const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [tallyBatches, setTallyBatches] = useState<TallyImportBatch[]>([]);
-  const [tallyImportsEnabled, setTallyImportsEnabled] = useState(true);
   const [erpDataVisible, setErpDataVisible] = useState(true);
   const [serverJournals, setServerJournals] = useState<ServerJournal[]>([]);
   const [postingExceptions, setPostingExceptions] = useState<any[]>([]);
   const { toast } = useToast();
 
-  useEffect(() => {
-    const refreshTallyImportSetting = () => setTallyImportsEnabled(getTallyAccountingImportEnabled());
-    refreshTallyImportSetting();
-    window.addEventListener('sgpc:tally-import-setting-updated', refreshTallyImportSetting);
-    return () => window.removeEventListener('sgpc:tally-import-setting-updated', refreshTallyImportSetting);
-  }, []);
 
   // Slide visibility preferences
   const [disabledSlideIds, setDisabledSlideIds] = useState<string[]>([]);
@@ -395,7 +384,6 @@ export default function AccountsHubPage() {
 
   // Tally & BRS Subtab state
   const [reconciliationSubtab, setReconciliationSubtab] = useState<'reconciliation_centre' | 'connectors' | 'mapping' | 'exceptions'>('reconciliation_centre');
-  const [tallyFlowStep, setTallyFlowStep] = useState<1 | 2 | 3 | 4>(1);
   const [chartSubView, setChartSubView] = useState<'tree' | 'mapping'>('tree');
 
   // Chart of Accounts filter
@@ -686,17 +674,6 @@ export default function AccountsHubPage() {
       tabTarget: 'vouchers' as AccountsActiveTab,
     },
     {
-      id: 'tally_gateway_action',
-      title: 'Accounting Integration & Tally Sync',
-      punjabi: 'ਲੇਖਾ ਏਕੀਕਰਣ ਅਤੇ ਟੈਲੀ ਸਿੰਕ ਡੈਸਕ',
-      description: 'Dedicated standalone integration dashboard: connect to TallyPrime gateway, import XML/Excel, map ledgers, and synchronize batches.',
-      actionLabel: 'Open Accounting Integration',
-      icon: FileSpreadsheet,
-      accent: 'orange',
-      badge: `${tallyBatches.length} Batches Synced`,
-      href: '/dashboard/accounts/tally-integration',
-    },
-    {
       id: 'brs_action',
       title: 'Bank Reconciliation (BRS) & Cheques',
       punjabi: 'ਬੈਂਕ ਸਟੇਟਮੈਂਟ ਮਿਲਾਨ ਅਤੇ ਚੈੱਕ',
@@ -731,7 +708,7 @@ export default function AccountsHubPage() {
     badgeColor?: string;
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
-    { id: 'tally_reconciliation', label: 'Tally Import & Mapping', icon: Sparkles, count: `${tallyBatches.length > 0 ? `${tallyBatches.length}` : 'New'}`, isHighlight: true, badgeColor: 'bg-orange-600 text-white' },
+    { id: 'tally_reconciliation', label: 'Bank Reconciliation', icon: Scale },
     { id: 'chart_of_accounts', label: 'Chart of Accounts & Groups', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'vouchers', label: 'Journal Voucher Reports', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
@@ -906,7 +883,8 @@ export default function AccountsHubPage() {
               else if (tab.includes('day-book')) setActiveTab('day_book');
               else if (tab.includes('journal-vouchers')) setActiveTab('vouchers');
               else if (tab.includes('reports')) setActiveTab('reports_audit');
-              else if (tab.includes('brs') || tab.includes('tally')) setActiveTab('tally_reconciliation');
+              else if (tab.includes('tally')) router.push('/dashboard/accounting-integration?workspace=tally');
+              else if (tab.includes('brs')) setActiveTab('tally_reconciliation');
               else if (tab.includes('banking') || tab.includes('bank')) setActiveTab('bank_accounts');
               else if (tab.includes('income-expenditure')) setActiveTab('income');
               else router.push(tab);
@@ -1799,46 +1777,12 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 6: TALLY IMPORT & SYNC — REDIRECT TO DEDICATED ACCOUNTING INTEGRATION */}
-      {/* TAB: TALLY IMPORT, SMART PUNJABI MAPPING & COA GENERATOR */}
       {activeTab === 'tally_reconciliation' && (
-        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-5 rounded-3xl border border-orange-200/80 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-black shadow-md shadow-orange-600/20">
-                <FileSpreadsheet className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <span>Accounting Integration: Smart Punjabi Mapping &amp; Tally Master Centre</span>
-                  <Badge className="bg-orange-600 text-white font-mono text-[9px] uppercase">Unlocked</Badge>
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Seamlessly bridge imported Tally Chart of Accounts with original Punjabi budget heads, generate missing masters, and synchronize accounting vouchers.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Link href="/dashboard/accounts/tally-integration">
-                <Button className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5">
-                  <span>Full 5-Step Tally Wizard</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          {/* Embedded Modern Smart Punjabi Mapping & COA Generator */}
-          <CoaGeneratorDesk />
-        </div>
+        <Button asChild><Link href="/dashboard/banking?tab=brs">Open Bank Reconciliation</Link></Button>
       )}
 
-      {/* TAB 7: FINANCIAL MANAGEMENT CENTRE (12 SLIDES) */}
       {activeTab === 'financial_centre' && (
-        <div className="animate-in fade-in zoom-in-95 duration-300">
-          <FinancialManagementCentre />
-        </div>
+        <Button asChild><Link href="/dashboard/accounting-integration">Open Accounting Integration</Link></Button>
       )}
 
       {/* TAB 8: STATUTORY REPORTS & AUDIT TRAIL */}

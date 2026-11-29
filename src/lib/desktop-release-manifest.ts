@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.2';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D42';
+export const CURRENT_APP_VERSION = '4.0.3';
+export const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,51 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.0.3 — Shortcuts, Help & Dashboard Insights',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.3 — ਸ਼ਾਰਟਕੱਟ, ਸਹਾਇਤਾ ਅਤੇ ਡੈਸ਼ਬੋਰਡ ਜਾਣਕਾਰੀ',
+    releaseDate: '2026-11-29',
+    commitRef: 'a1b6dc6b',
+    channel: 'desktop-stable',
+    summary: 'Release 4.0.3 exposes the module shortcut strip, adds F1 Help, Ctrl+N New and Alt+E Edit header actions, dashboard pie charts and the administrator feature catalogue footer.',
+    highlights: [
+      {
+        id: 'd43-header-actions',
+        category: 'Desktop Improvement',
+        title: 'Module shortcuts and Help / New / Edit header actions',
+        description: 'The command header carries the registered module shortcuts together with F1 Help, Ctrl+N New and Alt+E Edit actions for the active slide.',
+        shortcutHint: 'F1 · Ctrl+N · Alt+E',
+        scopes: ['Desktop', 'Web'],
+      },
+      {
+        id: 'd43-pie-charts',
+        category: 'Portal Improvement',
+        title: 'Dashboard financial pie charts',
+        description: 'The dashboard overview now renders pie charts alongside the approved, spent and remaining financial cards.',
+        scopes: ['Desktop', 'Web', 'Institutional'],
+        actionHref: '/dashboard',
+      },
+      {
+        id: 'd43-admin-catalogue',
+        category: 'Feature',
+        title: 'Administrator feature catalogue footer',
+        description: 'Administrators see a dashboard footer catalogue listing every registered feature, slide code and shortcut.',
+        scopes: ['Desktop', 'Web', 'Developer', 'Head Office'],
+        actionHref: '/dashboard',
+      },
+    ],
+    walkthroughs: [{
+      title: 'Use the new header actions',
+      steps: ['Press F1 anywhere to open the Help Desk.', 'Press Ctrl+N to start a new record on the current slide.', 'Press Alt+E to edit the record in focus.'],
+    }],
+    shortcutTips: [
+      { keys: 'F1', description: 'Open the Help Desk and manual.' },
+      { keys: 'Ctrl+N', description: 'Create a new record for the active module.' },
+      { keys: 'Alt+E', description: 'Edit the record currently in focus.' },
+    ],
+  },
+  {
+    version: '4.0.2',
+    buildNumber: '2026.11.29-D42',
     releaseName: 'SGPC Ledger 4.0 — Workspace, Shortcuts & Branch Dashboard',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 4.0 — ਕਾਰਜ-ਖੇਤਰ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਸ਼ਾਖਾ ਡੈਸ਼ਬੋਰਡ',
     releaseDate: '2026-11-29',

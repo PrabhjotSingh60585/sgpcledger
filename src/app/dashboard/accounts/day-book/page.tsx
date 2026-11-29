@@ -48,14 +48,13 @@ import {
   ShieldAlert,
   X
 } from 'lucide-react';
-import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { DayBookEntry, VoucherAttachment } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
-import { parseExcelTallyData, parseTallyXml, autoMapTallyLedgers, commitTallyImportBatch, downloadTallyImportTemplate, getFinancialYear } from '@/lib/tally-importer';
+import { getFinancialYear } from '@/lib/tally-importer';
 import { resolveAuthenticatedBranchName, isRawIdentifier } from '@/lib/reporting/report-formatters';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -167,21 +166,6 @@ export default function DayBookPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<DayBookEntry | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<VoucherAttachment | null>(null);
-  const [isTallyImportOpen, setIsTallyImportOpen] = useState(false);
-  const [isParsingTally, setIsParsingTally] = useState(false);
-  const [isImportingTally, setIsImportingTally] = useState(false);
-  const [tallyFile, setTallyFile] = useState<File | null>(null);
-  const [parsedTallyData, setParsedTallyData] = useState<{
-    vouchers: any[];
-    ledgers: any[];
-    companyName: string;
-    receiptsCount: number;
-    paymentsCount: number;
-    cashCount: number;
-    totalAmount: number;
-  } | null>(null);
-  const [importTargetOption, setImportTargetOption] = useState<'DAY_BOOK_CASH' | 'ALL_MODULES'>('ALL_MODULES');
-
   // Form State for New Voucher
   const [formData, setFormData] = useState({
     voucherType: 'Receipt' as 'Receipt' | 'Payment' | 'Contra' | 'Journal',
@@ -788,119 +772,6 @@ export default function DayBookPage() {
     }
   };
 
-  const handleTallyFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsParsingTally(true);
-    setTallyFile(file);
-    try {
-      let vouchers: any[] = [];
-      let ledgers: any[] = [];
-      let company = 'Tally Import';
-
-      const fileName = file.name.toLowerCase();
-      if (fileName.endsWith('.xml')) {
-        const text = await file.text();
-        const parsed = parseTallyXml(text);
-        vouchers = parsed.vouchers;
-        ledgers = parsed.ledgers;
-        company = parsed.companyName;
-      } else {
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array' });
-        const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        const parsed = parseExcelTallyData(rows, file.name.replace(/\.[^.]+$/, ''));
-        vouchers = parsed.vouchers;
-        ledgers = parsed.ledgers;
-        company = file.name.replace(/\.[^.]+$/, '');
-      }
-
-      const receiptsCount = vouchers.filter(v => /receipt|rcpt|income|sale/i.test(v.voucherType)).length;
-      const paymentsCount = vouchers.filter(v => /payment|pmt|purchase|expense/i.test(v.voucherType)).length;
-      const cashCount = vouchers.filter(v => v.entries.some((entry: any) => /cash|rokar|petty cash/i.test(entry.ledgerName))).length;
-      const totalAmount = vouchers.reduce((s, v) => s + (v.totalDebit || 0), 0);
-
-      setParsedTallyData({
-        vouchers,
-        ledgers,
-        companyName: company,
-        receiptsCount,
-        paymentsCount,
-        cashCount,
-        totalAmount,
-      });
-
-      toast({
-        title: 'Tally File Parsed Successfully',
-        description: `Found ${vouchers.length} vouchers (${cashCount} Cash Book, ${receiptsCount} Receipts, ${paymentsCount} Payments).`,
-      });
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Parse Failed',
-        description: err.message || 'Could not parse selected Tally spreadsheet or XML.',
-      });
-      setParsedTallyData(null);
-    } finally {
-      setIsParsingTally(false);
-    }
-  };
-
-  const handleCommitTallyDayBook = async () => {
-    if (!parsedTallyData || parsedTallyData.vouchers.length === 0) return;
-    setIsImportingTally(true);
-    try {
-      const mapped = autoMapTallyLedgers(parsedTallyData.ledgers, accounts).map(l => {
-        if (!l.mappedAccountId) {
-          return { ...l, isNewAccountProposed: true };
-        }
-        return l;
-      });
-
-      const targets = importTargetOption === 'ALL_MODULES'
-        ? (['ALL_MODULES'] as any)
-        : (['DAY_BOOK', 'CASH_BOOK'] as any);
-
-      const res = await commitTallyImportBatch({
-        vouchers: parsedTallyData.vouchers,
-        ledgers: mapped,
-        companyName: parsedTallyData.companyName,
-        sourceFileName: tallyFile?.name || 'DayBook_Import.xlsx',
-        financialYear: selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear,
-        formatType: tallyFile?.name.endsWith('.xml') ? 'TALLY_XML' : 'TALLY_EXCEL_CSV',
-        currentBranchId: currentBranchId || currentUserProfile?.branchId || undefined,
-        currentUserName: currentUser?.displayName || 'Day Book Accountant',
-        importMode: 'BOTH',
-        targetModules: targets,
-      });
-
-      if (res.success) {
-        setLocalEntries(getStoredDayBook());
-        toast({
-          title: 'Import Successful! 🟢',
-          description: `${res.postedDayBookCount} Day Book entries and ${res.postedCashBookCount} Cash Book records posted.`,
-        });
-        setIsTallyImportOpen(false);
-        setParsedTallyData(null);
-        setTallyFile(null);
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Import Failed',
-          description: res.message,
-        });
-      }
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Import Error',
-        description: err.message || 'Failed to post Tally records into Day Book.',
-      });
-    } finally {
-      setIsImportingTally(false);
-    }
-  };
-
   return (
     <div className="space-y-6 text-slate-900 pb-16">
       {/* INSTITUTIONAL HEADER & BRANCH IDENTIFICATION */}
@@ -958,15 +829,6 @@ export default function DayBookPage() {
             <span>Export .xlsx</span>
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsTallyImportOpen(true)}
-            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/50 hover:bg-orange-50 text-orange-800 shadow-sm flex items-center gap-1.5"
-          >
-            <UploadCloud className="h-4 w-4 text-orange-600" />
-            <span>Import Tally</span>
-          </Button>
 
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
@@ -1671,151 +1533,6 @@ export default function DayBookPage() {
         )}
       </Dialog>
 
-      {/* TALLY DIRECT IMPORTER MODAL */}
-      <Dialog open={isTallyImportOpen} onOpenChange={setIsTallyImportOpen}>
-        <DialogContent className="sm:max-w-[650px] rounded-3xl p-6">
-          <DialogHeader>
-            <div className="flex items-center gap-2">
-              <div className="h-9 w-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
-                <FileSpreadsheet className="h-5 w-5" />
-              </div>
-              <div>
-                <DialogTitle className="text-lg font-black uppercase text-slate-900">
-                  Import Tally Day Book & Cash Book
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground font-medium">
-                  Direct extraction from TallyPrime XML, Day Book sheets, or Cash Register spreadsheets for {resolvedBranchName}.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Financial year for import</Label>
-              <Select value={selectedFinancialYear === 'ALL' ? `${Number(getFinancialYear(new Date()).slice(0, 4))}-${Number(getFinancialYear(new Date()).slice(0, 4)) + 1}` : selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
-                <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {Array.from({ length: 12 }, (_, index) => {
-                    const start = new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0) - index;
-                    const value = `${start}-${start + 1}`;
-                    return <SelectItem key={value} value={value}>FY {value}</SelectItem>;
-                  })}
-                </SelectContent>
-              </Select>
-              <p className="text-[10px] text-slate-500">Only vouchers dated within this financial year can be posted.</p>
-            </div>
-            <div className="relative border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 rounded-2xl p-6 text-center transition-all cursor-pointer">
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv,.xml"
-                onChange={handleTallyFileSelect}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-              />
-              <div className="h-12 w-12 mx-auto rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mb-2">
-                <UploadCloud className="h-6 w-6" />
-              </div>
-              <p className="font-bold text-xs uppercase tracking-wider text-slate-800">
-                {tallyFile ? tallyFile.name : 'Select or Drop Tally Day Book / Cash Book (.xlsx, .csv, .xml)'}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Supports official Tally XML exports, standard Day Book sheets, and Cash Register sheets
-              </p>
-            </div>
-
-            {parsedTallyData && (
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase text-slate-900">Parsed Batch Summary:</span>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-[10px]">
-                    {parsedTallyData.vouchers.length} Vouchers Ready
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div className="p-2 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[9px] font-black uppercase text-muted-foreground">Receipts</span>
-                    <p className="text-base font-black text-emerald-700 font-mono">{parsedTallyData.receiptsCount}</p>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[9px] font-black uppercase text-muted-foreground">Payments</span>
-                    <p className="text-base font-black text-rose-700 font-mono">{parsedTallyData.paymentsCount}</p>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[9px] font-black uppercase text-muted-foreground">Cash Book</span>
-                    <p className="text-base font-black text-amber-700 font-mono">{parsedTallyData.cashCount}</p>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[9px] font-black uppercase text-muted-foreground">Total Vol.</span>
-                    <p className="text-base font-black text-slate-900 font-mono">₹{parsedTallyData.totalAmount.toLocaleString('en-IN')}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Import Destination</Label>
-                  <Select 
-                    value={importTargetOption} 
-                    onValueChange={(v: any) => setImportTargetOption(v)}
-                  >
-                    <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL_MODULES">🌐 All Modules (Day Book + Cash Book + General Ledger JV)</SelectItem>
-                      <SelectItem value="DAY_BOOK_CASH">📗 Day Book & Cash Book Register Only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between text-xs pt-1">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => downloadTallyImportTemplate('DAYBOOK')}
-                  className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  <Download className="h-3 w-3" /> Day Book Template
-                </button>
-                <span className="text-slate-300">•</span>
-                <button
-                  type="button"
-                  onClick={() => downloadTallyImportTemplate('CASHBOOK')}
-                  className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
-                >
-                  <Download className="h-3 w-3" /> Cash Book Template
-                </button>
-              </div>
-
-              <Link
-                href="/dashboard/accounts/tally-integration"
-                className="text-[11px] font-bold text-orange-600 hover:underline flex items-center gap-1"
-              >
-                Advanced Tally Hub <ExternalLink className="h-3 w-3" />
-              </Link>
-            </div>
-          </div>
-
-          <DialogFooter className="pt-4 border-t mt-2">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => setIsTallyImportOpen(false)} 
-              className="rounded-xl font-bold text-xs"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCommitTallyDayBook}
-              disabled={!parsedTallyData || parsedTallyData.vouchers.length === 0 || isImportingTally}
-              className="rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-md"
-            >
-              {isImportingTally ? 'Posting Records...' : 'Post into Day Book & Cash Book'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       {/* ATTACHMENT PREVIEW MODAL FOR DAY BOOK */}
       <Dialog open={Boolean(previewAttachment)} onOpenChange={open => !open && setPreviewAttachment(null)}>
         <DialogContent className="max-w-3xl rounded-3xl p-6">

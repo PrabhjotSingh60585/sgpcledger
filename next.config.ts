@@ -114,6 +114,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      ...['/dashboard/accounts/tally-integration', '/dashboard/tally-import-sync'].map(source => ({
+        source, destination: '/dashboard/accounting-integration?workspace=tally', permanent: false,
+      })),
       {
         source: '/SGPC_Ledger_Complete_Enterprise_User_Manual_English.pdf',
         destination: '/SGPC_Ledger_Enterprise_User_Manual.pdf',

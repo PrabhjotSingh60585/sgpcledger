@@ -25,7 +25,7 @@ import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
 import { isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth, endOfMonth, isValid, isToday } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { PieChart, Pie, PieCell, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -432,7 +432,7 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
                     { name: 'Expenses', color: '#f43f5e' },
                     { name: 'Salary', color: '#3b82f6' },
                   ].map((entry, idx) => (
-                    <PieCell key={`pie-cell-${idx}`} fill={entry.color} />
+                    <Cell key={`pie-cell-${idx}`} fill={entry.color} />
                   ))}
                 </Pie>
               </PieChart>

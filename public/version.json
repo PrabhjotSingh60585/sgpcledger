@@ -1,12 +1,15 @@
 {
-  "version": "4.0.2",
-  "buildNumber": "2026.11.29-D42",
-  "releaseName": "SGPC Ledger Desktop 4.0.2",
-  "releaseDate": "2026-11-29T12:07:59.188Z",
+  "version": "4.0.3",
+  "buildNumber": "2026.11.29-D43",
+  "releaseName": "SGPC Ledger Desktop 4.0.3",
+  "releaseDate": "2026-11-29T15:13:34.698Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions",
+    "Dashboard pie charts for the financial overview",
+    "Administrator feature catalogue footer across the dashboard",
     "Since 2025 crest for the main Windows app icon",
     "Automatic fullscreen for the launcher, login and desktop workspace",
     "Configurable default save folder and direct printing",
@@ -25,9 +28,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "QW0nT97EaimU2S5mT+kupzRAmc5xHIPnfX0MPkgWoBIPYGscMMbdXg5LD161MpTP1dAw5QUvNfYxwIIV+1NoKw==",
-  "updaterSha512": "QW0nT97EaimU2S5mT+kupzRAmc5xHIPnfX0MPkgWoBIPYGscMMbdXg5LD161MpTP1dAw5QUvNfYxwIIV+1NoKw==",
-  "zipSha512": "Wbadg9bPX/84r168YqD+EnzgR8MqQ6uaCHhc1HI4RB9FYghoT1xZ01q//QXMblo0eAqRfwXSehUUlOMWFElnIw==",
-  "sizeBytes": 103851232,
-  "updaterSizeBytes": 103851232
+  "sha512": "iJIr8Gi2wS0kVKxdH+ICvovfu/s4/1RL4H52yfrEYXJAByD6doM9N/6Kjw/483gzT6jjonhiw7VL/5Snws4AAQ==",
+  "updaterSha512": "iJIr8Gi2wS0kVKxdH+ICvovfu/s4/1RL4H52yfrEYXJAByD6doM9N/6Kjw/483gzT6jjonhiw7VL/5Snws4AAQ==",
+  "zipSha512": "Ta0IoBri/9CguponXh6g4+rakLCpMqw/Lu3s9NAJcXehx7imei2JcTDcQpyFSU8ZJalHh1UU5tk6viUQFG+1IQ==",
+  "sizeBytes": 103873248,
+  "updaterSizeBytes": 103873248
 }

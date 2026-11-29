@@ -120,13 +120,17 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D42',
-  releaseName: 'SGPC Ledger Desktop 4.0.2',
+  buildNumber: '2026.11.29-D43',
+  releaseName: 'SGPC Ledger Desktop 4.0.3',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions',
+    'Dashboard pie charts for the financial overview',
+    'Administrator feature catalogue footer across the dashboard',
+
     'Since 2025 crest for the main Windows app icon',
     'Automatic fullscreen for the launcher, login and desktop workspace',
     'Configurable default save folder and direct printing',

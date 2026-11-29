@@ -8,6 +8,7 @@
  *  - Explicit portal authorization (`allowedPortals` — never exposes unauthorized actions)
  */
 
+import { indexSearchText, searchScore } from './sgpc-search';
 import type { PortalId } from './portal-registry';
 import { CENTRAL_SLIDE_REGISTRY } from './central-permission-registry';
 import { getDesktopEntryRedirect } from './desktop-entry';
@@ -136,11 +137,12 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'DN', label: 'Donations & Offerings', punjabiLabel: 'ਦਾਨ', module: 'Donations', category: 'planning', path: '/dashboard/donations', keyGuideKey: 'D', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
 
   // TALLY & INTEGRATION (Alt -> I)
-  { code: 'TS', label: 'Tally Live Sync 4.0', punjabiLabel: 'ਟੈਲੀ ਲਾਈਵ ਸਿੰਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=live-sync', shortcut: 'Alt+4', altIndex: 4, keyGuideKey: 'S', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'TM', label: 'Tally Master Import', punjabiLabel: 'ਟੈਲੀ ਮਾਸਟਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=master-import', keyGuideKey: 'M', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'TT', label: 'Tally Transaction Import', punjabiLabel: 'ਟੈਲੀ ਵਾਊਚਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=transaction-import', keyGuideKey: 'T', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'AMP', label: 'Tally Account Mapping', punjabiLabel: 'ਟੈਲੀ ਖਾਤਾ ਮਿਲਾਨ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=account-mapping', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
-  { code: 'FV', label: 'Financial Verification', punjabiLabel: 'ਵਿੱਤੀ ਤਸਦੀਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounts/tally-integration?tab=reconciliation', keyGuideKey: 'V', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TIS', label: 'Tally Import & Sync', punjabiLabel: 'ਟੈਲੀ ਇੰਪੋਰਟ ਤੇ ਸਿੰਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'TS', label: 'Tally Live Sync 4.0', punjabiLabel: 'ਟੈਲੀ ਲਾਈਵ ਸਿੰਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally&tab=live-sync', shortcut: 'Alt+4', altIndex: 4, keyGuideKey: 'S', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TM', label: 'Tally Master Import', punjabiLabel: 'ਟੈਲੀ ਮਾਸਟਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally&tab=master-import', keyGuideKey: 'M', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'TT', label: 'Tally Transaction Import', punjabiLabel: 'ਟੈਲੀ ਵਾਊਚਰ ਇੰਪੋਰਟ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally&tab=transaction-import', keyGuideKey: 'T', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'AMP', label: 'Tally Account Mapping', punjabiLabel: 'ਟੈਲੀ ਖਾਤਾ ਮਿਲਾਨ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally&tab=account-mapping', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
+  { code: 'FV', label: 'Financial Verification', punjabiLabel: 'ਵਿੱਤੀ ਤਸਦੀਕ', module: 'Integration', category: 'integration', path: '/dashboard/accounting-integration?workspace=tally&tab=reconciliation', keyGuideKey: 'V', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
 
   // FEES (Alt -> E)
   { code: 'FC', label: 'Fee Counter & Collection', punjabiLabel: 'ਫ਼ੀਸ ਕਾਊਂਟਰ', module: 'Fee Hub', category: 'fees', path: '/dashboard/fee-management?tab=collect', shortcut: 'Alt+5', altIndex: 5, keyGuideKey: 'C', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'tab' },
@@ -341,7 +343,7 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
       { key: 'F6', label: 'Receipt', actionId: 'op6', eventName: 'sgpc-fk-receipt', targetPath: '/dashboard/accounts?tab=day_book' },
       { key: 'F7', label: 'Payment', actionId: 'op7', eventName: 'sgpc-fk-payment', targetPath: '/dashboard/accounts?tab=vouchers' },
       { key: 'F8', label: 'Ledger', actionId: 'op8', eventName: 'sgpc-fk-ledger', targetPath: '/dashboard/accounts?tab=general_ledger' },
-      { key: 'F9', label: 'Verify Review', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/accounts/tally-integration?tab=reconciliation' },
+      { key: 'F9', label: 'Verify Review', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/accounting-integration?workspace=tally&tab=reconciliation' },
       ...commonTail,
     ];
   }
@@ -429,27 +431,25 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
   ];
 }
 
+const searchIndex = new Map(SGPC_GATEWAY_COMMANDS.map(command => [
+  command.code,
+  indexSearchText(command.code, command.label, command.punjabiLabel, command.module, ...(command.keywords ?? [])),
+]));
+
 export function searchGatewayCommands(
   query: string,
   portalId?: PortalId | 'unknown' | null
 ): GatewayCommand[] {
-  const authorized = SGPC_GATEWAY_COMMANDS.filter((cmd) => isCommandAuthorizedForPortal(cmd, portalId));
-  const q = query.trim().toLowerCase();
-  if (!q) return authorized;
-  return authorized
-    .filter(
-      (cmd) =>
-        cmd.code.toLowerCase().includes(q) ||
-        cmd.label.toLowerCase().includes(q) ||
-        cmd.module.toLowerCase().includes(q) ||
-        (cmd.punjabiLabel && cmd.punjabiLabel.toLowerCase().includes(q)) ||
-        (cmd.keywords && cmd.keywords.some((kw) => kw.toLowerCase().includes(q)))
-    )
-    .sort((a, b) => {
-      const aExact = a.code.toLowerCase() === q ? 0 : 1;
-      const bExact = b.code.toLowerCase() === q ? 0 : 1;
-      return aExact - bExact;
-    });
+  if (!portalId || portalId === 'unknown') return [];
+  const authorized = SGPC_GATEWAY_COMMANDS.filter(command => isCommandAuthorizedForPortal(command, portalId));
+  if (!query.trim()) return authorized;
+  const terms = indexSearchText(query);
+  if (!terms.length) return [];
+  const code = query.trim().toUpperCase();
+  return authorized.map(command => ({
+    command,
+    score: command.code === code ? Infinity : searchScore(terms, searchIndex.get(command.code) ?? []),
+  })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score).map(hit => hit.command);
 }
 
 export interface CommandCoverageReport {

@@ -157,11 +157,11 @@ test('3. Desktop Portal Launcher registry includes all 9 distinct verified porta
 });
 
 test('4. Controlled Release Manifest declares 3.2.0 and covers Desktop, Web & all 9 portal scopes', () => {
-  assert.equal(manifestMod.CURRENT_APP_VERSION, '3.2.0');
+  assert.equal(manifestMod.CURRENT_APP_VERSION, require('../package.json').version);
   assert.equal(manifestMod.DEVELOPER_CREDIT, 'Developed by Prabhjot Singh');
-  assert.equal(manifestMod.RELEASE_MANIFEST[0].version, '3.2.0');
+  assert.equal(manifestMod.RELEASE_MANIFEST[0].version, manifestMod.CURRENT_APP_VERSION);
   assert.ok(manifestMod.RELEASE_MANIFEST.length >= 4, 'Release history should include 3.2.0 and earlier milestones');
-  const allHighlights = manifestMod.RELEASE_MANIFEST[0].highlights;
+  const allHighlights = manifestMod.RELEASE_MANIFEST.find(release => release.version === '3.2.0').highlights;
   assert.ok(allHighlights.length >= 6);
   const scopes = new Set(allHighlights.flatMap((h) => h.scopes));
   for (const s of ['Desktop', 'Institutional', 'Auditor', 'Principal', 'Head Office', 'Secretary Education', 'Assistant Director', 'Staff', 'Student', 'Developer']) {

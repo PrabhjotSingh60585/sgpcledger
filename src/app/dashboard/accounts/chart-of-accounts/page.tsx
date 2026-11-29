@@ -460,16 +460,6 @@ export default function ChartOfAccountsPage() {
               <Trash2 className="h-4 w-4 mr-2" /> Delete / Reset Imported Data
             </Button>
           )}
-          <Link href="/dashboard/accounts/tally-integration">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/50 hover:bg-orange-50 text-orange-800 shadow-sm flex items-center gap-1.5"
-            >
-              <Building2 className="h-4 w-4 text-orange-600" />
-              <span>Import Tally Ledgers</span>
-            </Button>
-          </Link>
           <Button
             variant="outline"
             size="sm"
