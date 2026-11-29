@@ -29,6 +29,7 @@ import {
   runDefaultDomActionFallback,
 } from '@/lib/desktop-command-engine';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
+import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
 import { AboutDesktopDialog } from './about-desktop-dialog';
 import { CloudSyncDiagnosticsDialog, type CloudSyncStatusSnapshot } from './cloud-sync-diagnostics-dialog';
@@ -151,6 +152,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     resolveCategoryForPath(fullRoute)
   );
   const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -453,6 +455,11 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'F1') {
         e.preventDefault();
         updatePrefs({ layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus' });
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setExplorerOpen((o) => !o);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
@@ -903,6 +910,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => setDiagnosticsOpen(true)}>Cloud Sync &amp; Diagnostics (Ctrl+Shift+D)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setExplorerOpen(true)}>SGPC Explorer — All Functions (Ctrl+Shift+E)</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => (window as any).electronAPI?.checkOtaInteractive?.()}>Check for Updates (Ctrl+Shift+U)</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRefreshWorkspace()}>Refresh Cache &amp; Data (F5)</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setPrefsOpen(true)}>Desktop Preferences (F12)</DropdownMenuItem>
@@ -917,7 +925,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuContent className="w-56 text-xs">
                 <DropdownMenuItem onClick={() => navigateTo('/dashboard/user-manual')}>Operations Manual (F1)</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigateTo('/dashboard/help')}>Institutional Help Desk</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setWhatsNewOpen(true)}>What&apos;s New in Desktop 3.2</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setWhatsNewOpen(true)}>What&apos;s New in Desktop 4.0</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => (window as any).electronAPI?.openPublicWebsite?.()}>Public Website (sgpcledger.org)</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setAboutOpen(true)}>About SGPC Ledger Desktop</DropdownMenuItem>
@@ -1097,7 +1105,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Workspace + Optional Split-Screen Pane */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
-        <main className="flex-1 overflow-y-auto p-3 md:p-4 text-[#172B45]">
+        <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
           {children}
         </main>
         {splitRoute && (
@@ -1183,7 +1191,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={handleRefreshWorkspace}
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> v3.2
+              <RefreshCw className="h-3 w-3" /> v4.0
             </button>
           </div>
         </footer>
@@ -1265,6 +1273,21 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           updatePrefs({ pinnedCommandCodes: next });
         }}
         onSelectCommand={(cmd: GatewayCommand) => navigateTo(cmd.path, cmd.code)}
+      />
+
+      <SgpcExplorerDialog
+        open={explorerOpen}
+        onOpenChange={setExplorerOpen}
+        portalId={portalId}
+        pinnedCodes={prefs.pinnedCommandCodes}
+        onTogglePinCode={(code) => {
+          const exists = prefs.pinnedCommandCodes.includes(code);
+          const next = exists
+            ? prefs.pinnedCommandCodes.filter((c) => c !== code)
+            : [...prefs.pinnedCommandCodes, code];
+          updatePrefs({ pinnedCommandCodes: next });
+        }}
+        onSelectFeature={(feat) => navigateTo(feat.route, feat.code)}
       />
 
       <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>

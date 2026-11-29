@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '3.2.0';
-export const CURRENT_BUILD_NUMBER = '2026.11.28-D32';
+export const CURRENT_APP_VERSION = '4.0.0';
+export const CURRENT_BUILD_NUMBER = '2026.11.29-D40';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';

@@ -1,8 +1,8 @@
 {
-  "version": "3.2.0",
+  "version": "4.0.0",
   "buildNumber": "2026.11.28-D32",
   "releaseName": "SGPC Ledger Desktop 3.2 — Professional Desktop ERP, KeyGuide & Tally Live Sync 4.0",
-  "releaseDate": "2026-11-28T15:44:51.816Z",
+  "releaseDate": "2026-11-29T07:00:26.999Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
@@ -20,9 +20,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "Cjp5lVFAsb8O+J1c64OI2/OrZrRGcutkyNUMy0Zy7qVyZiuxZyUKWvQVNYc3RfuzoyadIFqxM3sANF0Bl+yx1Q==",
-  "updaterSha512": "Cjp5lVFAsb8O+J1c64OI2/OrZrRGcutkyNUMy0Zy7qVyZiuxZyUKWvQVNYc3RfuzoyadIFqxM3sANF0Bl+yx1Q==",
-  "zipSha512": "q+mc+21MD8L3n3hoXuKzjnFS1PLqnBofqWDNRJSJCSz4iyoObFbPd1POVGscuG2OMNvb4vPEPY9do6VTsZLwJA==",
-  "sizeBytes": 103759072,
-  "updaterSizeBytes": 103759072
+  "sha512": "pCTMRI80YMKzHN3v3kjpi5GwOzC/lHhUPF93cMHF4/M6TKSwVpqknR0+CPRqTA0BKdxInnBi3V4BJYh2zSPZIg==",
+  "updaterSha512": "pCTMRI80YMKzHN3v3kjpi5GwOzC/lHhUPF93cMHF4/M6TKSwVpqknR0+CPRqTA0BKdxInnBi3V4BJYh2zSPZIg==",
+  "zipSha512": "09rW1o/qanseMhzQkx07o7QaiyvDEqHCHVG6ichM6EXQdBawIVfyA8ihXKJ5OtX8c2urrUOyj6w0f7H+35RVYQ==",
+  "sizeBytes": 103761120,
+  "updaterSizeBytes": 103761120
 }
