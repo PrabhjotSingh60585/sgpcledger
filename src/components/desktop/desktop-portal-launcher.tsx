@@ -8,11 +8,8 @@ import {
   ShieldCheck,
   GraduationCap,
   Landmark,
-  FileSpreadsheet,
   ClipboardCheck,
   Users,
-  BookOpen,
-  ShieldAlert,
   Sparkles,
   Globe,
   ExternalLink,
@@ -45,6 +42,7 @@ import {
   type DesktopThemePreset,
 } from '@/lib/desktop-preferences';
 import { useUser } from '@/firebase';
+import { useLanguage } from '@/context/language-context';
 import { getActiveOfflineSession } from '@/lib/offline-auth';
 import { cn } from '@/lib/utils';
 
@@ -59,9 +57,8 @@ interface LauncherPortalDef {
   accent: string;
 }
 
-const PORTALS: LauncherPortalDef[] = [
+const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
   {
-    index: 1,
     key: 'branch',
     name: 'Institutional Portal',
     punjabiName: 'ਸੰਸਥਾਗਤ ਪੋਰਟਲ',
@@ -71,7 +68,6 @@ const PORTALS: LauncherPortalDef[] = [
     accent: 'from-amber-500/20 to-amber-700/10 border-amber-400/35 text-amber-300',
   },
   {
-    index: 2,
     key: 'admin',
     name: 'Auditor Portal',
     punjabiName: 'ਆਡਿਟ ਪੋਰਟਲ',
@@ -81,7 +77,6 @@ const PORTALS: LauncherPortalDef[] = [
     accent: 'from-sky-500/20 to-blue-700/10 border-sky-400/35 text-sky-300',
   },
   {
-    index: 3,
     key: 'principal',
     name: 'Principal Portal',
     punjabiName: 'ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ',
@@ -91,37 +86,6 @@ const PORTALS: LauncherPortalDef[] = [
     accent: 'from-indigo-500/20 to-violet-700/10 border-indigo-400/35 text-indigo-300',
   },
   {
-    index: 4,
-    key: 'head-office',
-    name: 'Head Office Portal',
-    punjabiName: 'ਮੁੱਖ ਦਫ਼ਤਰ ਪੋਰਟਲ',
-    description: 'Department-restricted administration, digital office files, dispatch, noting sheets & DAK routing.',
-    loginPath: '/login/head-office',
-    icon: FileSpreadsheet,
-    accent: 'from-violet-500/20 to-purple-700/10 border-violet-400/35 text-violet-300',
-  },
-  {
-    index: 5,
-    key: 'executive',
-    name: 'Secretary Education Portal',
-    punjabiName: 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਪੋਰਟਲ',
-    description: 'Executive sanction authority, Rs 5,000+ final financial clearance, budgets & institutional oversight.',
-    loginPath: '/login/executive',
-    icon: Landmark,
-    accent: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/35 text-emerald-300',
-  },
-  {
-    index: 6,
-    key: 'assistant-director',
-    name: 'Assistant Director Portal',
-    punjabiName: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਪੋਰਟਲ',
-    description: 'Academic supervision, inspections, examination analytics, and institutional oversight.',
-    loginPath: '/login/assistant-director',
-    icon: ClipboardCheck,
-    accent: 'from-cyan-500/20 to-teal-700/10 border-cyan-400/35 text-cyan-300',
-  },
-  {
-    index: 7,
     key: 'staff',
     name: 'Staff Portal',
     punjabiName: 'ਸਟਾਫ਼ ਪੋਰਟਲ',
@@ -131,33 +95,27 @@ const PORTALS: LauncherPortalDef[] = [
     accent: 'from-teal-500/20 to-emerald-700/10 border-teal-400/35 text-teal-300',
   },
   {
-    index: 8,
-    key: 'student',
-    name: 'Student Portal',
-    punjabiName: 'ਵਿਦਿਆਰਥੀ ਪੋਰਟਲ',
-    description: 'Fee summary, academic progress, timetables, examinations, certificates & learning resources.',
-    loginPath: '/login/student',
-    icon: BookOpen,
-    accent: 'from-blue-500/20 to-indigo-700/10 border-blue-400/35 text-blue-300',
+    key: 'executive',
+    name: 'Secretary Education Portal',
+    punjabiName: 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਪੋਰਟਲ',
+    description: 'Executive sanction authority, Rs 5,000+ final financial clearance, budgets & institutional oversight.',
+    loginPath: '/login/executive',
+    icon: Landmark,
+    accent: 'from-emerald-500/20 to-teal-700/10 border-emerald-400/35 text-emerald-300',
   },
   {
-    index: 9,
-    key: 'super-admin',
-    name: 'Developer Portal',
-    punjabiName: 'ਡਿਵੈਲਪਰ ਪੋਰਟਲ',
-    description: 'System health, security policies, branch provisioning, release manifest & shortcut coverage.',
-    loginPath: '/login/super-admin',
-    icon: ShieldAlert,
-    accent: 'from-rose-500/20 to-red-700/10 border-rose-400/35 text-rose-300',
+    key: 'assistant-director',
+    name: 'Assistant Director Portal',
+    punjabiName: 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਪੋਰਟਲ',
+    description: 'Academic supervision, inspections, examination analytics, and institutional oversight.',
+    loginPath: '/login/assistant-director',
+    icon: ClipboardCheck,
+    accent: 'from-cyan-500/20 to-teal-700/10 border-cyan-400/35 text-cyan-300',
   },
 ];
 
-// Desktop is an institutional operations shell. Student and Developer access
-// remain available through their dedicated web authentication paths, but are
-// intentionally excluded from the desktop portal launcher.
-const DESKTOP_PORTALS = PORTALS
-  .filter((portal) => portal.key !== 'student' && portal.key !== 'super-admin')
-  .map((portal, index) => ({ ...portal, index: index + 1 }));
+const DESKTOP_PORTALS = PORTALS.map((portal, index) => ({ ...portal, index: index + 1 }));
+const PORTAL_SHORTCUT_RANGE = `1–${DESKTOP_PORTALS.length}`;
 
 const LAST_PORTAL_KEY = 'sgpc_desktop_last_portal_v32';
 const READ_RELEASES_KEY = 'sgpc_desktop_read_releases_v32';
@@ -174,7 +132,7 @@ const LAUNCHER_BG_BY_THEME: Record<DesktopThemePreset, string> = {
 export function DesktopPortalLauncher() {
   const router = useRouter();
   const { user } = useUser();
-  const [lang, setLang] = useState<'en' | 'pa'>('en');
+  const { language: lang, toggleLanguage } = useLanguage();
   const [prefs, setPrefs] = useState(() => loadDesktopPreferences());
   const [lastPortal, setLastPortal] = useState<string>('');
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
@@ -206,8 +164,6 @@ export function DesktopPortalLauncher() {
       if (remembered && !validRemembered) localStorage.removeItem(LAST_PORTAL_KEY);
       const readList: string[] = JSON.parse(localStorage.getItem(READ_RELEASES_KEY) || '[]');
       setHasUnreadRelease(!readList.includes(latestRelease.version));
-      const storedLang = localStorage.getItem('sgpc_language');
-      if (storedLang === 'pa' || storedLang === 'en') setLang(storedLang);
     } catch { }
   }, [latestRelease.version]);
 
@@ -285,22 +241,15 @@ export function DesktopPortalLauncher() {
     saveDesktopPreferences(nextPrefs);
   };
 
-  const handleToggleLang = () => {
-    const next = lang === 'en' ? 'pa' : 'en';
-    setLang(next);
-    try {
-      localStorage.setItem('sgpc_language', next);
-    } catch { }
-  };
-
-  // Keyboard shortcuts 1-9 & diagnostics/updates
+  // Portal number shortcuts plus diagnostics and updates.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (whatsNewOpen || aboutOpen || diagnosticsOpen) return;
+      if (e.defaultPrevented || whatsNewOpen || aboutOpen || diagnosticsOpen ||
+          document.documentElement.dataset.sgpcFilePreviewOpen === '1') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      if (!e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '9') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key)) {
         const idx = Number(e.key);
         const match = DESKTOP_PORTALS.find((p) => p.index === idx);
         if (match) {
@@ -394,7 +343,7 @@ export function DesktopPortalLauncher() {
               type="button"
               size="sm"
               variant="outline"
-              onClick={handleToggleLang}
+              onClick={toggleLanguage}
               className={cn(
                 'h-8 px-2.5 text-xs gap-1.5',
                 isLightTheme ? 'border-slate-300' : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
@@ -483,8 +432,8 @@ export function DesktopPortalLauncher() {
             </h1>
             <p className={cn('text-xs sm:text-sm font-medium', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
               {lang === 'pa'
-                ? 'ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਚੁਣੋ (ਕੀਬੋਰਡ: 1–9 ਦਬਾਓ)।'
-                : 'Select a portal to continue securely. Press keys 1–7 on your keyboard to open a portal.'}
+                ? `ਸੁਰੱਖਿਅਤ ਲੌਗਇਨ ਲਈ ਆਪਣਾ ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਚੁਣੋ (ਕੀਬੋਰਡ: ${PORTAL_SHORTCUT_RANGE} ਦਬਾਓ)।`
+                : `Select a portal to continue securely. Press ${PORTAL_SHORTCUT_RANGE} to open a portal.`}
             </p>
           </div>
 
@@ -622,7 +571,7 @@ export function DesktopPortalLauncher() {
                   )}
                 </div>
                 <p className={cn('text-xs mt-0.5', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  Discover Desktop 3.2 features, Alt KeyGuide shortcuts, Tally Live Sync 4.0 &amp; release history.
+                  See what’s new in 4.0, including slide shortcuts, File Preview and the branch dashboard.
                 </p>
               </div>
             </div>
@@ -678,7 +627,7 @@ export function DesktopPortalLauncher() {
       >
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
-            SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">1–7</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics
+            SGPC Ledger Desktop ERP · Build {latestRelease.buildNumber} · Press <kbd className="font-mono text-[#D4A843]">{PORTAL_SHORTCUT_RANGE}</kbd> for Portal, <kbd className="font-mono text-[#D4A843]">Ctrl+Shift+D</kbd> Diagnostics
           </span>
           <span className={cn('font-bold', isLightTheme ? 'text-[#102D50]' : 'text-[#F8D26A]')}>
             {DEVELOPER_CREDIT}

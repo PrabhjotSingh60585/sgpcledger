@@ -1,784 +1,590 @@
 'use client';
 
 import * as React from 'react';
-import * as XLSX from 'xlsx';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { usePathname } from 'next/navigation';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { useToast } from '@/hooks/use-toast';
-import {
-  FileDown,
-  Eye,
-  FolderOpen,
-  ExternalLink,
-  Trash2,
-  Upload,
-  Download,
-  FileText,
-  Image as ImageIcon,
-  FileSpreadsheet,
-  FileCode2,
-  Package,
-  Copy,
-  Check,
-  X,
-  Printer,
-  RefreshCw,
+  ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, File as FileIcon, FileText, FolderOpen,
+  LoaderCircle, Minus, Printer, X,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { useLanguage } from '@/context/language-context';
+import {
+  drawPreviewPdfPage, getPreviewKind, preparePdfPrint, readPreviewDocument,
+  type PreviewDocument, type PreviewKind,
+} from './file-preview-document';
+import './file-preview.css';
 
-export interface InAppDownloadItem {
-  id: string;
-  filename: string;
-  url?: string;
+type CompletedDownload = { filename: string; savePath: string; mimeType?: string; size?: number };
+type NativeResult = { success: boolean; error?: string; failureReason?: string };
+type PreviewBridge = {
+  onDownloadCompleted?: (listener: (file: CompletedDownload) => void) => () => void;
+  onDesktopCommand?: (listener: (command: { type: string }) => void) => () => void;
+  readFileForPreview?: (path: string) => Promise<NativeResult & { base64?: string; tooLarge?: boolean; size?: number }>;
+  showInFolder?: (path: string) => Promise<NativeResult>;
+  printDocument?: (options: { direct: boolean; silent: boolean }) => Promise<NativeResult>;
+};
+type PreviewFile = {
+  name: string;
+  size: number;
+  kind: PreviewKind;
   savePath?: string;
-  mimeType?: string;
-  receivedBytes: number;
-  totalBytes: number;
-  percent: number;
-  state: 'progressing' | 'completed' | 'interrupted' | 'cancelled' | 'local';
-  createdAt: string;
-  blobUrl?: string;
-  fileObj?: File;
+} & (
+  | { status: 'loading' }
+  | { status: 'error'; tooLarge?: boolean }
+  | { status: 'ready'; content: PreviewDocument }
+);
+
+const PREVIEW_OPEN = 'data-sgpc-file-preview-open';
+const OPEN_EVENT = 'sgpc:open-file-preview';
+const LOCK_EVENT = 'sgpc:desktop-locked';
+const PRINT_EVENT = 'sgpc:print-file-preview';
+const TOOL_BUTTON = 'h-8 gap-1.5 border-slate-700 bg-transparent px-2.5 text-slate-100 hover:bg-slate-800 hover:text-white focus-visible:ring-sky-300';
+const ICON_BUTTON = 'h-8 w-8 p-0 text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:ring-sky-300';
+const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200];
+
+function getBridge() {
+  return (window as Window & { electronAPI?: PreviewBridge }).electronAPI;
 }
 
-interface PreviewState {
-  itemId: string;
-  filename: string;
-  kind: 'pdf' | 'image' | 'spreadsheet' | 'text' | 'binary';
-  blobUrl?: string;
-  textContent?: string;
-  sheets?: Array<{ name: string; rows: string[][] }>;
-  activeSheetIdx?: number;
-  sizeBytes?: number;
-  error?: string;
+function isLocalFile(source: File | CompletedDownload): source is File {
+  return source instanceof File;
 }
 
-const MAX_LOCAL_HISTORY = 30;
-const HISTORY_KEY = 'sgpc_in_app_downloads_v1';
-
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function isDesktopLocked() {
+  return document.documentElement.dataset.sgpcDesktopLocked === '1';
 }
 
-function detectFileKind(filename: string, mimeType = ''): PreviewState['kind'] {
-  const lower = filename.toLowerCase();
-  const mime = mimeType.toLowerCase();
-  if (lower.endsWith('.pdf') || mime.includes('pdf')) return 'pdf';
-  if (/\.(png|jpe?g|gif|webp|bmp|svg|ico)$/.test(lower) || mime.startsWith('image/')) return 'image';
-  if (/\.(xlsx|xls|csv|tsv|ods)$/.test(lower) || mime.includes('spreadsheet') || mime.includes('csv')) return 'spreadsheet';
-  if (/\.(txt|log|json|md|xml|html?|sql|dat|js|ts|css)$/.test(lower) || mime.startsWith('text/') || mime.includes('json')) {
-    return 'text';
-  }
-  return 'binary';
+function formatSize(size: number, language: string) {
+  const unit = size >= 1024 ** 2 ? 'MB' : size >= 1024 ? 'KB' : 'B';
+  const value = size / (unit === 'MB' ? 1024 ** 2 : unit === 'KB' ? 1024 : 1);
+  return `${new Intl.NumberFormat(language, { maximumFractionDigits: unit === 'B' ? 0 : 1 }).format(value)} ${unit}`;
 }
 
-function getKindIcon(kind: PreviewState['kind']) {
-  switch (kind) {
-    case 'pdf':
-      return <FileText className="h-4 w-4 text-rose-600" />;
-    case 'image':
-      return <ImageIcon className="h-4 w-4 text-sky-600" />;
-    case 'spreadsheet':
-      return <FileSpreadsheet className="h-4 w-4 text-emerald-600" />;
-    case 'text':
-      return <FileCode2 className="h-4 w-4 text-indigo-600" />;
-    default:
-      return <Package className="h-4 w-4 text-amber-600" />;
-  }
+function PreviewMessage({ icon: Icon, title, description, loading = false }: {
+  icon: typeof FileIcon;
+  title: string;
+  description?: string;
+  loading?: boolean;
+}) {
+  return (
+    <div role="status" className="grid min-h-full place-items-center p-6 text-center">
+      <div className="max-w-sm space-y-2">
+        <Icon aria-hidden="true" className={`mx-auto mb-4 h-8 w-8 text-slate-500 ${loading ? 'motion-safe:animate-spin' : ''}`} />
+        <p className="text-base font-semibold text-slate-900">{title}</p>
+        {description && <p className="text-sm leading-relaxed text-slate-600">{description}</p>}
+      </div>
+    </div>
+  );
+}
+
+function PdfPage({ pdf, pageNumber, zoom, loadingLabel, errorLabel, onReady }: {
+  pdf: PDFDocumentProxy;
+  pageNumber: number;
+  zoom: number | null;
+  loadingLabel: string;
+  errorLabel: string;
+  onReady: () => void;
+}) {
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+
+  React.useEffect(() => {
+    const job = new AbortController();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setStatus('loading');
+    void (async () => {
+      try {
+        const page = await pdf.getPage(pageNumber);
+        job.signal.throwIfAborted();
+        const scale = ((zoom ?? 100) / 100) * (96 / 72);
+        canvas.style.width = `${page.getViewport({ scale }).width}px`;
+        await drawPreviewPdfPage(page, canvas, scale * Math.max(1.5, window.devicePixelRatio), job.signal);
+        if (!job.signal.aborted) setStatus('ready');
+      } catch {
+        if (!job.signal.aborted) setStatus('error');
+      }
+    })();
+    return () => job.abort();
+  }, [pdf, pageNumber, zoom]);
+
+  React.useLayoutEffect(() => {
+    if (status === 'ready') onReady();
+  }, [status, onReady]);
+
+  return (
+    <>
+      {status !== 'ready' && <PreviewMessage icon={status === 'loading' ? LoaderCircle : FileText} title={status === 'loading' ? loadingLabel : errorLabel} loading={status === 'loading'} />}
+      <canvas
+        ref={canvasRef}
+        hidden={status !== 'ready'}
+        role="img"
+        aria-label={`${pageNumber} / ${pdf.numPages}`}
+        className={`${status === 'ready' ? 'block' : 'hidden'} mx-auto h-auto bg-white shadow-sm ring-1 ring-slate-900/10 ${zoom === null ? 'max-w-full' : 'max-w-none'}`}
+      />
+    </>
+  );
 }
 
 export function InAppDownloaderPreviewDialog() {
-  const { toast } = useToast();
-  const [open, setOpen] = React.useState(false);
-  const [items, setItems] = React.useState<InAppDownloadItem[]>([]);
-  const [customUrl, setCustomUrl] = React.useState('');
-  const [isFetchingUrl, setIsFetchingUrl] = React.useState(false);
-  const [preview, setPreview] = React.useState<PreviewState | null>(null);
-  const [isLoadingPreview, setIsLoadingPreview] = React.useState(false);
-  const [copiedText, setCopiedText] = React.useState(false);
-  const localFileInputRef = React.useRef<HTMLInputElement>(null);
-  const blobUrlsRef = React.useRef<string[]>([]);
+  const { language } = useLanguage();
+  const pathname = usePathname();
+  const [mode, setMode] = React.useState<'closed' | 'open' | 'minimized'>('closed');
+  const [file, setFile] = React.useState<PreviewFile | null>(null);
+  const [page, setPage] = React.useState(1);
+  const [sheetIndex, setSheetIndex] = React.useState(0);
+  const [zoom, setZoom] = React.useState<number | null>(null);
+  const [printing, setPrinting] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const [actionError, setActionError] = React.useState<'print' | 'copy' | 'location' | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const restoreRef = React.useRef<HTMLButtonElement>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const paperRef = React.useRef<HTMLDivElement>(null);
+  const opener = React.useRef<HTMLElement | null>(null);
+  const minimizing = React.useRef(false);
+  const readJob = React.useRef<AbortController | null>(null);
+  const printJob = React.useRef<AbortController | null>(null);
+  const pendingDownload = React.useRef<CompletedDownload | null>(null);
+  const copyTimer = React.useRef<number | undefined>(undefined);
+  const wasInDashboard = React.useRef(false);
+  const scrollPosition = React.useRef({ left: 0, top: 0 });
+  const restorePdfScrollPending = React.useRef(false);
+  const open = mode === 'open';
+  const content = file?.status === 'ready' ? file.content : null;
+  const sheet = content?.kind === 'spreadsheet' ? content.sheets[sheetIndex] : undefined;
+  const isVisual = content?.kind === 'pdf' || content?.kind === 'image';
+  const printable = isVisual || Boolean(sheet?.rows.length) || (content?.kind === 'text' && content.text.length > 0);
+  const bridge = typeof window === 'undefined' ? undefined : getBridge();
+  const t = (english: string, punjabi: string) => language === 'pa' ? punjabi : english;
+  const shortcut = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘P' : 'Ctrl+P';
 
-  // Restore history metadata
-  React.useEffect(() => {
-    try {
-      const raw = localStorage.getItem(HISTORY_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setItems(parsed.slice(0, MAX_LOCAL_HISTORY));
-        }
-      }
-    } catch (_) {}
-
-    return () => {
-      blobUrlsRef.current.forEach((u) => {
-        try {
-          URL.revokeObjectURL(u);
-        } catch (_) {}
-      });
-    };
+  const showViewer = React.useCallback(() => {
+    if (isDesktopLocked()) return;
+    if (!document.documentElement.hasAttribute(PREVIEW_OPEN) && document.activeElement instanceof HTMLElement && document.activeElement !== restoreRef.current) {
+      opener.current = document.activeElement;
+    }
+    setMode('open');
   }, []);
 
-  const persistHistory = React.useCallback((next: InAppDownloadItem[]) => {
-    try {
-      const serializable = next.slice(0, MAX_LOCAL_HISTORY).map(({ blobUrl: _b, fileObj: _f, ...rest }) => rest);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(serializable));
-    } catch (_) {}
+  const discardPreview = React.useCallback(() => {
+    minimizing.current = false;
+    restorePdfScrollPending.current = false;
+    pendingDownload.current = null;
+    printJob.current?.abort();
+    readJob.current?.abort();
+    readJob.current = null;
+    window.clearTimeout(copyTimer.current);
+    setPrinting(false);
+    setCopied(false);
+    setFile(null);
+    setActionError(null);
+    scrollPosition.current = { left: 0, top: 0 };
+    setMode('closed');
   }, []);
 
-  const upsertItem = React.useCallback(
-    (incoming: InAppDownloadItem) => {
-      setItems((prev) => {
-        const idx = prev.findIndex((i) => i.id === incoming.id);
-        const next = idx >= 0
-          ? prev.map((item, i) => (i === idx ? { ...item, ...incoming } : item))
-          : [incoming, ...prev].slice(0, MAX_LOCAL_HISTORY);
-        persistHistory(next);
-        return next;
-      });
-    },
-    [persistHistory]
-  );
-
-  // Build preview from bytes/ArrayBuffer or File
-  const buildPreviewFromBuffer = React.useCallback(
-    async (item: InAppDownloadItem, buffer: ArrayBuffer, mimeHint = '') => {
-      const kind = detectFileKind(item.filename, mimeHint || item.mimeType);
-      const mime =
-        mimeHint ||
-        item.mimeType ||
-        (kind === 'pdf'
-          ? 'application/pdf'
-          : kind === 'image'
-          ? 'image/*'
-          : kind === 'text'
-          ? 'text/plain'
-          : 'application/octet-stream');
-
-      if (kind === 'pdf' || kind === 'image') {
-        const blob = new Blob([buffer], { type: mime });
-        const blobUrl = URL.createObjectURL(blob);
-        blobUrlsRef.current.push(blobUrl);
-        setPreview({
-          itemId: item.id,
-          filename: item.filename,
-          kind,
-          blobUrl,
-          sizeBytes: buffer.byteLength,
-        });
-        return;
-      }
-
-      if (kind === 'spreadsheet') {
-        try {
-          const wb = XLSX.read(buffer, { type: 'array' });
-          const sheets = wb.SheetNames.map((name) => {
-            const ws = wb.Sheets[name];
-            const rows = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '' }) as string[][];
-            return {
-              name,
-              rows: rows.slice(0, 500).map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? '')) : [String(r ?? '')])),
-            };
-          });
-          setPreview({
-            itemId: item.id,
-            filename: item.filename,
-            kind: 'spreadsheet',
-            sheets,
-            activeSheetIdx: 0,
-            sizeBytes: buffer.byteLength,
-          });
-          return;
-        } catch (err: any) {
-          setPreview({
-            itemId: item.id,
-            filename: item.filename,
-            kind: 'spreadsheet',
-            error: err?.message || 'Could not parse spreadsheet.',
-            sizeBytes: buffer.byteLength,
-          });
-          return;
-        }
-      }
-
-      if (kind === 'text') {
-        const rawText = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-        let formatted = rawText;
-        if (item.filename.toLowerCase().endsWith('.json')) {
-          try {
-            formatted = JSON.stringify(JSON.parse(rawText), null, 2);
-          } catch (_) {}
-        }
-        setPreview({
-          itemId: item.id,
-          filename: item.filename,
-          kind: 'text',
-          textContent: formatted.slice(0, 250000),
-          sizeBytes: buffer.byteLength,
-        });
-        return;
-      }
-
-      setPreview({
-        itemId: item.id,
-        filename: item.filename,
-        kind: 'binary',
-        sizeBytes: buffer.byteLength,
-      });
-    },
-    []
-  );
-
-  const handlePreviewItem = React.useCallback(
-    async (item: InAppDownloadItem) => {
-      setIsLoadingPreview(true);
-      try {
-        // 1. Direct in-memory File object
-        if (item.fileObj) {
-          const buf = await item.fileObj.arrayBuffer();
-          await buildPreviewFromBuffer(item, buf, item.fileObj.type);
-          return;
-        }
-
-        // 2. Existing blob URL
-        if (item.blobUrl) {
-          const res = await fetch(item.blobUrl);
-          const buf = await res.arrayBuffer();
-          await buildPreviewFromBuffer(item, buf, item.mimeType);
-          return;
-        }
-
-        // 3. Desktop IPC local file read
-        const electronAPI = typeof window !== 'undefined' ? (window as any).electronAPI : null;
-        if (item.savePath && electronAPI?.readFileForPreview) {
-          const res = await electronAPI.readFileForPreview(item.savePath);
-          if (!res?.success) {
-            setPreview({
-              itemId: item.id,
-              filename: item.filename,
-              kind: 'binary',
-              sizeBytes: item.totalBytes || item.receivedBytes,
-              error: res?.error || 'Preview unavailable on disk.',
-            });
-            return;
-          }
-          const binaryStr = atob(res.base64);
-          const bytes = new Uint8Array(binaryStr.length);
-          for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-          await buildPreviewFromBuffer(item, bytes.buffer, item.mimeType);
-          return;
-        }
-
-        // 4. Remote HTTP/HTTPS URL fetch
-        if (item.url && /^https?:|^blob:|^data:/i.test(item.url)) {
-          const res = await fetch(item.url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const buf = await res.arrayBuffer();
-          await buildPreviewFromBuffer(item, buf, res.headers.get('content-type') || item.mimeType || '');
-          return;
-        }
-
-        setPreview({
-          itemId: item.id,
-          filename: item.filename,
-          kind: 'binary',
-          sizeBytes: item.totalBytes || item.receivedBytes,
-          error: 'Select the file from disk or re-download to preview.',
-        });
-      } catch (err: any) {
-        setPreview({
-          itemId: item.id,
-          filename: item.filename,
-          kind: detectFileKind(item.filename, item.mimeType),
-          error: err?.message || 'Failed to preview file.',
-          sizeBytes: item.totalBytes || item.receivedBytes,
-        });
-      } finally {
-        setIsLoadingPreview(false);
-      }
-    },
-    [buildPreviewFromBuffer]
-  );
-
-  // Listen to Electron download progress + global window open/preview events
-  React.useEffect(() => {
-    const electronAPI = typeof window !== 'undefined' ? (window as any).electronAPI : null;
-    const unsubProgress = electronAPI?.onDownloadProgress
-      ? electronAPI.onDownloadProgress((p: any) => {
-          upsertItem({
-            id: String(p.id),
-            filename: String(p.filename || 'file'),
-            url: p.url,
-            savePath: p.savePath,
-            mimeType: p.mimeType,
-            receivedBytes: Number(p.receivedBytes) || 0,
-            totalBytes: Number(p.totalBytes) || 0,
-            percent: Number(p.percent) || 0,
-            state: p.state || 'progressing',
-            createdAt: new Date().toISOString(),
-          });
-        })
-      : undefined;
-
-    const onOpenDownloader = (ev: Event) => {
-      const detail = (ev as CustomEvent<any>).detail;
-      setOpen(true);
-      if (detail && detail.filename) {
-        const newItem: InAppDownloadItem = {
-          id: detail.id || `evt_${Date.now()}`,
-          filename: String(detail.filename),
-          url: detail.url,
-          savePath: detail.savePath,
-          mimeType: detail.mimeType,
-          receivedBytes: Number(detail.size) || 0,
-          totalBytes: Number(detail.size) || 0,
-          percent: 100,
-          state: 'completed',
-          createdAt: new Date().toISOString(),
-          blobUrl: detail.blobUrl,
-          fileObj: detail.fileObj,
-        };
-        upsertItem(newItem);
-        void handlePreviewItem(newItem);
-      }
-    };
-
-    window.addEventListener('sgpc:open-downloader-preview', onOpenDownloader);
-    return () => {
-      if (unsubProgress) unsubProgress();
-      window.removeEventListener('sgpc:open-downloader-preview', onOpenDownloader);
-    };
-  }, [upsertItem, handlePreviewItem]);
-
-  // Download URL directly inside app
-  const handleStartUrlDownload = async () => {
-    const url = customUrl.trim();
-    if (!url) return;
-    setIsFetchingUrl(true);
+  const openFile = React.useCallback(async (source: File | CompletedDownload) => {
+    if (isDesktopLocked()) return;
+    const local = isLocalFile(source);
+    const mimeType = (local ? source.type : source.mimeType ?? '').toLowerCase();
+    const name = local ? source.name : source.filename || 'File';
+    const kind = getPreviewKind(name, mimeType);
+    let metadata = { name, kind, size: source.size ?? 0, savePath: local ? undefined : source.savePath };
+    readJob.current?.abort();
+    const job = new AbortController();
+    readJob.current = job;
+    window.clearTimeout(copyTimer.current);
+    setCopied(false);
+    setActionError(null);
+    setPage(1);
+    setSheetIndex(0);
+    setZoom(null);
+    scrollPosition.current = { left: 0, top: 0 };
+    restorePdfScrollPending.current = false;
+    scrollRef.current?.scrollTo(scrollPosition.current);
+    setFile({ ...metadata, status: 'loading' });
+    showViewer();
 
     try {
-      const electronAPI = typeof window !== 'undefined' ? (window as any).electronAPI : null;
-      if (electronAPI?.downloadUrl) {
-        await electronAPI.downloadUrl(url);
-        toast({ title: 'Download Started', description: 'Tracking download progress inside SGPC Downloader.' });
-        setCustomUrl('');
+      if (kind === 'unsupported') {
+        setFile({ ...metadata, status: 'ready', content: { kind } });
         return;
       }
-
-      // Browser fetch with streaming progress
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status} while downloading`);
-      const contentType = response.headers.get('content-type') || 'application/octet-stream';
-      const total = Number(response.headers.get('content-length') || 0);
-      const rawName = decodeURIComponent(url.split('?')[0].split('/').pop() || 'downloaded-file');
-      const id = `web_${Date.now()}`;
-
-      const reader = response.body?.getReader();
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value) {
-            chunks.push(value);
-            received += value.byteLength;
-            upsertItem({
-              id,
-              filename: rawName,
-              url,
-              mimeType: contentType,
-              receivedBytes: received,
-              totalBytes: total || received,
-              percent: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 50,
-              state: 'progressing',
-              createdAt: new Date().toISOString(),
-            });
-          }
+      let bytes: ArrayBuffer;
+      if (local) {
+        bytes = await source.arrayBuffer();
+      } else {
+        // This branch receives save paths exclusively from the preload completion subscription.
+        const result = source.savePath ? await getBridge()?.readFileForPreview?.(source.savePath) : undefined;
+        job.signal.throwIfAborted();
+        if (!result?.success || typeof result.base64 !== 'string') {
+          setFile({ ...metadata, size: result?.size ?? metadata.size, status: 'error', tooLarge: result?.tooLarge });
+          return;
         }
+        bytes = Uint8Array.from(atob(result.base64), (character) => character.charCodeAt(0)).buffer;
       }
+      metadata = { ...metadata, size: bytes.byteLength };
+      const document = await readPreviewDocument(kind, name, mimeType, bytes, job.signal);
+      if (!job.signal.aborted) setFile({ ...metadata, status: 'ready', content: document });
+    } catch {
+      if (!job.signal.aborted) setFile({ ...metadata, status: 'error' });
+    }
+  }, [showViewer]);
 
-      const merged = new Blob(chunks as BlobPart[], { type: contentType });
-      const blobUrl = URL.createObjectURL(merged);
-      blobUrlsRef.current.push(blobUrl);
+  React.useEffect(() => {
+    const unsubscribe = getBridge()?.onDownloadCompleted?.((download) => {
+      if (isDesktopLocked()) return;
+      if (printJob.current) {
+        if (!printJob.current.signal.aborted) pendingDownload.current = download;
+        return;
+      }
+      void openFile(download);
+    });
+    const unsubscribeCommand = getBridge()?.onDesktopCommand?.((command) => {
+      if (command?.type === 'lock-app') discardPreview();
+    });
+    window.addEventListener(OPEN_EVENT, showViewer);
+    window.addEventListener(LOCK_EVENT, discardPreview);
+    return () => {
+      unsubscribe?.();
+      unsubscribeCommand?.();
+      window.removeEventListener(OPEN_EVENT, showViewer);
+      window.removeEventListener(LOCK_EVENT, discardPreview);
+      readJob.current?.abort();
+      printJob.current?.abort();
+      window.clearTimeout(copyTimer.current);
+    };
+  }, [discardPreview, openFile, showViewer]);
 
-      const doneItem: InAppDownloadItem = {
-        id,
-        filename: rawName,
-        url,
-        mimeType: contentType,
-        receivedBytes: merged.size,
-        totalBytes: merged.size,
-        percent: 100,
-        state: 'completed',
-        createdAt: new Date().toISOString(),
-        blobUrl,
-      };
-      upsertItem(doneItem);
-      setCustomUrl('');
-      await handlePreviewItem(doneItem);
-      toast({ title: 'Downloaded & Ready', description: `${rawName} (${formatBytes(merged.size)})` });
-    } catch (err: any) {
-      toast({
-        title: 'Download Failed',
-        description: err?.message || 'Could not download the requested URL.',
-        variant: 'destructive',
-      });
+  React.useLayoutEffect(() => {
+    if (!pathname) return;
+    const inDashboard = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
+    if (wasInDashboard.current && !inDashboard) discardPreview();
+    wasInDashboard.current = inDashboard;
+  }, [discardPreview, pathname]);
+
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    document.documentElement.setAttribute(PREVIEW_OPEN, '1');
+    return () => document.documentElement.removeAttribute(PREVIEW_OPEN);
+  }, [open]);
+
+  const setScrollElement = React.useCallback((element: HTMLDivElement | null) => {
+    scrollRef.current = element;
+    element?.scrollTo(scrollPosition.current);
+  }, []);
+
+  const restorePdfScroll = React.useCallback(() => {
+    if (!restorePdfScrollPending.current || !scrollRef.current) return;
+    scrollRef.current.scrollTo(scrollPosition.current);
+    restorePdfScrollPending.current = false;
+  }, []);
+
+  const closeViewer = () => {
+    if (!printJob.current) discardPreview();
+  };
+
+  const minimizeViewer = () => {
+    if (printJob.current) return;
+    minimizing.current = true;
+    if (scrollRef.current) {
+      scrollPosition.current = { left: scrollRef.current.scrollLeft, top: scrollRef.current.scrollTop };
+    }
+    restorePdfScrollPending.current = content?.kind === 'pdf';
+    setMode('minimized');
+  };
+
+  const printPreview = React.useCallback(async (direct: boolean) => {
+    if (!open || !printable || !content || printJob.current || isDesktopLocked()) return;
+    const job = new AbortController();
+    printJob.current = job;
+    setPrinting(true);
+    setActionError(null);
+    const printRoot = document.createElement('div');
+    printRoot.className = 'sgpc-file-preview-print';
+    printRoot.setAttribute('aria-hidden', 'true');
+    document.body.append(printRoot);
+
+    const dispose = () => {
+      if (content.kind === 'pdf') {
+        printRoot.querySelectorAll('img').forEach((image) => URL.revokeObjectURL(image.src));
+      }
+      printRoot.remove();
+    };
+    job.signal.addEventListener('abort', dispose, { once: true });
+
+    try {
+      if (content.kind === 'pdf') {
+        await preparePdfPrint(content.pdf, job.signal, printRoot);
+      } else {
+        if (!paperRef.current) throw new Error('Preview unavailable');
+        printRoot.append(paperRef.current.cloneNode(true));
+        await Promise.all(Array.from(printRoot.querySelectorAll('img'), (image) => image.decode()));
+      }
+      job.signal.throwIfAborted();
+      const nativePrint = getBridge()?.printDocument;
+      document.documentElement.setAttribute('data-sgpc-file-preview-printing', '1');
+      if (nativePrint) {
+        const result = await nativePrint({ direct, silent: direct });
+        if (!result.success && !/cancel/i.test(result.failureReason ?? result.error ?? '')) throw new Error('Print failed');
+      } else {
+        await new Promise<void>((resolve) => {
+          window.addEventListener('afterprint', () => resolve(), { once: true, signal: job.signal });
+          job.signal.addEventListener('abort', () => resolve(), { once: true });
+          window.print();
+        });
+      }
+    } catch {
+      if (!job.signal.aborted) setActionError('print');
     } finally {
-      setIsFetchingUrl(false);
+      dispose();
+      document.documentElement.removeAttribute('data-sgpc-file-preview-printing');
+      printJob.current = null;
+      if (!job.signal.aborted) {
+        setPrinting(false);
+        const download = pendingDownload.current;
+        pendingDownload.current = null;
+        if (download) void openFile(download);
+      }
+    }
+  }, [content, open, openFile, printable]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPrint = (event: Event) => {
+      void printPreview((event as CustomEvent<{ direct?: boolean }>).detail?.direct === true);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'p') return;
+      if (event.shiftKey && !getBridge()?.printDocument) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) void printPreview(event.shiftKey);
+    };
+    window.addEventListener(PRINT_EVENT, onPrint);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener(PRINT_EVENT, onPrint);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open, printPreview]);
+
+  const copyText = async () => {
+    if (content?.kind !== 'text') return;
+    const job = readJob.current;
+    try {
+      await navigator.clipboard.writeText(content.text);
+      if (job?.signal.aborted) return;
+      setActionError(null);
+      setCopied(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      if (!job?.signal.aborted) setActionError('copy');
     }
   };
 
-  const handleOpenLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const blobUrl = URL.createObjectURL(file);
-    blobUrlsRef.current.push(blobUrl);
-    const localItem: InAppDownloadItem = {
-      id: `local_${Date.now()}`,
-      filename: file.name,
-      mimeType: file.type,
-      receivedBytes: file.size,
-      totalBytes: file.size,
-      percent: 100,
-      state: 'local',
-      createdAt: new Date().toISOString(),
-      blobUrl,
-      fileObj: file,
-    };
-    upsertItem(localItem);
-    await handlePreviewItem(localItem);
-    e.target.value = '';
-  };
-
-  const handleTriggerBrowserSave = (item: InAppDownloadItem) => {
-    const href = item.blobUrl || item.url;
-    if (!href) return;
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = item.filename;
-    a.click();
-  };
-
-  const handleClearHistory = () => {
-    setItems([]);
-    setPreview(null);
+  const showInFolder = async () => {
+    const path = file?.savePath;
+    if (!path || printJob.current) return;
+    const job = readJob.current;
     try {
-      localStorage.removeItem(HISTORY_KEY);
-    } catch (_) {}
+      const result = await getBridge()?.showInFolder?.(path);
+      if (!job?.signal.aborted) setActionError(result?.success ? null : 'location');
+    } catch {
+      if (!job?.signal.aborted) setActionError('location');
+    }
   };
 
-  const electronAPI = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+  const fileType = file && {
+    pdf: 'PDF', image: t('Image', 'ਤਸਵੀਰ'), spreadsheet: t('Spreadsheet', 'ਸਪ੍ਰੈਡਸ਼ੀਟ'),
+    text: t('Text', 'ਟੈਕਸਟ'), unsupported: t('File', 'ਫ਼ਾਈਲ'),
+  }[file.kind];
+  const title = t('File Preview', 'ਫ਼ਾਈਲ ਝਲਕ');
+  const loadingLabel = t('Loading preview…', 'ਝਲਕ ਲੋਡ ਹੋ ਰਹੀ ਹੈ…');
+  const errorLabel = t('This file could not be previewed.', 'ਇਸ ਫ਼ਾਈਲ ਦੀ ਝਲਕ ਨਹੀਂ ਦਿਖਾਈ ਜਾ ਸਕੀ।');
+  const emptyLabel = t('The file is empty.', 'ਫ਼ਾਈਲ ਖਾਲੀ ਹੈ।');
+  const openLabel = t('Open file', 'ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ');
+  const printLabel = t('Print', 'ਪ੍ਰਿੰਟ ਕਰੋ');
+  const directPrintLabel = t('Print directly', 'ਸਿੱਧਾ ਪ੍ਰਿੰਟ ਕਰੋ');
+  const minimizeLabel = t('Minimize preview', 'ਝਲਕ ਛੋਟੀ ਕਰੋ');
+  const closeLabel = t('Close preview', 'ਝਲਕ ਬੰਦ ਕਰੋ');
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-6xl w-[96vw] h-[88vh] p-0 overflow-hidden flex flex-col rounded-3xl border border-slate-200 bg-white">
-        <DialogHeader className="px-6 py-4 bg-slate-900 text-white shrink-0 border-b border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                <FileDown className="h-5 w-5" />
+    <Dialog open={open} onOpenChange={(next) => next ? showViewer() : closeViewer()}>
+      {mode === 'minimized' && (
+        <Button
+          ref={restoreRef} type="button" onClick={showViewer}
+          className="fixed bottom-4 right-4 z-50 h-auto max-w-[calc(100%-2rem)] justify-start gap-2.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white shadow-lg hover:bg-slate-800 print:hidden"
+          aria-label={t('Restore file preview', 'ਫ਼ਾਈਲ ਝਲਕ ਮੁੜ ਖੋਲ੍ਹੋ')}
+        >
+          <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-300" />
+          <span className="min-w-0 text-left">
+            <span className="block text-xs font-semibold">{t('Restore preview', 'ਝਲਕ ਮੁੜ ਖੋਲ੍ਹੋ')}</span>
+            {file && <span className="block max-w-56 truncate text-xs text-slate-300" title={file.name}>{file.name}</span>}
+          </span>
+          <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+        </Button>
+      )}
+
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-slate-950" />
+        <DialogPrimitive.Content
+          lang={language}
+          className="sgpc-file-preview-dialog fixed inset-0 z-[101] flex h-dvh w-full flex-col bg-slate-100 font-body text-slate-900 outline-none"
+          onEscapeKeyDown={(event) => { if (printJob.current) event.preventDefault(); }}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            titleRef.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!isDesktopLocked()) (minimizing.current ? restoreRef.current : opener.current)?.focus();
+          }}
+        >
+          <header className="shrink-0 border-b border-slate-700 bg-slate-950 text-slate-100">
+            <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-700 bg-slate-900 text-sky-300">
+                <FileText className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div>
-                <DialogTitle className="text-base font-black text-white">
-                  In-App File Downloader &amp; Universal Previewer
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-300">
-                  Download files with live progress and preview PDFs, images, Excel/CSV sheets, logs, JSON, and documents inside SGPC Ledger.
-                </DialogDescription>
+              <div className="min-w-0 flex-1">
+                <DialogTitle ref={titleRef} tabIndex={-1} className="text-base font-semibold tracking-normal outline-none">{title}</DialogTitle>
+                <DialogDescription className="sr-only">{t('View and print a local file or a completed download.', 'ਸਥਾਨਕ ਫ਼ਾਈਲ ਜਾਂ ਡਾਊਨਲੋਡ ਹੋਈ ਫ਼ਾਈਲ ਵੇਖੋ ਅਤੇ ਪ੍ਰਿੰਟ ਕਰੋ।')}</DialogDescription>
+                {file && <p className="mt-1 truncate text-xs text-slate-300" title={file.name}>{file.name}</p>}
+              </div>
+              {file && <span className="hidden shrink-0 text-xs tabular-nums text-slate-300 sm:inline">{fileType} · {formatSize(file.size, language)}</span>}
+              <div className="flex shrink-0 items-center gap-1 border-l border-slate-700 pl-2">
+                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={minimizeLabel} title={minimizeLabel} onClick={minimizeViewer} disabled={printing}>
+                  <Minus aria-hidden="true" className="h-4 w-4" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={closeLabel} title={closeLabel} onClick={closeViewer} disabled={printing}>
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </Button>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                ref={localFileInputRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.xlsx,.xls,.csv,.tsv,.txt,.log,.json,.md,.xml,.html,.dat"
-                onChange={handleOpenLocalFile}
-                className="hidden"
-              />
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => localFileInputRef.current?.click()}
-                className="h-8 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold gap-1.5 rounded-xl"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                Open Local File to Preview
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 px-4 py-2 sm:px-6">
+              <input ref={inputRef} type="file" hidden onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (chosen && !printJob.current) void openFile(chosen);
+              }} />
+              <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => inputRef.current?.click()} disabled={printing}>
+                <FolderOpen aria-hidden="true" className="h-4 w-4" />{openLabel}
               </Button>
-            </div>
-          </div>
-
-          {/* URL Downloader Input */}
-          <div className="flex gap-2 pt-3">
-            <Input
-              value={customUrl}
-              onChange={(e) => setCustomUrl(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleStartUrlDownload()}
-              placeholder="Paste file URL to download & preview (e.g. /assets/SGPC_Ledger_Enterprise_User_Manual.pdf or https://...)"
-              className="h-9 bg-slate-950 border-slate-700 text-xs text-white placeholder:text-slate-400 font-mono"
-            />
-            <Button
-              type="button"
-              size="sm"
-              disabled={isFetchingUrl || !customUrl.trim()}
-              onClick={handleStartUrlDownload}
-              className="h-9 px-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black gap-1.5 rounded-xl shrink-0"
-            >
-              {isFetchingUrl ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              Download
-            </Button>
-          </div>
-        </DialogHeader>
-
-        {/* Split Layout: Left Downloads List | Right Live Multi-File Preview */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[360px_1fr]">
-          {/* Left Queue/History */}
-          <div className="border-r border-slate-200 bg-slate-50/70 flex flex-col min-h-0">
-            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                Files &amp; Downloads ({items.length})
-              </span>
-              {items.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={handleClearHistory} className="h-7 text-[11px] text-rose-600 px-2">
-                  <Trash2 className="h-3 w-3 mr-1" /> Clear
+              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300" onClick={() => void printPreview(false)} disabled={!printable || printing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
+                {printing ? <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <Printer aria-hidden="true" className="h-4 w-4" />}
+                {printing ? t('Preparing print…', 'ਪ੍ਰਿੰਟ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ…') : printLabel}
+              </Button>
+              {bridge?.printDocument && (
+                <Button
+                  type="button" size="sm" variant="outline" className={TOOL_BUTTON}
+                  onClick={() => void printPreview(true)} disabled={!printable || printing}
+                  aria-keyshortcuts="Control+Shift+P" title={`${directPrintLabel} (Ctrl+Shift+P)`}
+                >
+                  <Printer aria-hidden="true" className="h-4 w-4" />{directPrintLabel}
                 </Button>
               )}
-            </div>
-            <ScrollArea className="flex-1">
-              <div className="p-3 space-y-2">
-                {items.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-500 space-y-1">
-                    <FileDown className="h-7 w-7 text-slate-300 mx-auto" />
-                    <p className="font-bold text-slate-700">No downloads yet</p>
-                    <p>Download any report/file or click &ldquo;Open Local File to Preview&rdquo; above.</p>
-                  </div>
-                ) : (
-                  items.map((item) => {
-                    const kind = detectFileKind(item.filename, item.mimeType);
-                    const selected = preview?.itemId === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className={`p-3 rounded-2xl border transition-all space-y-2 ${
-                          selected ? 'bg-white border-indigo-400 shadow-sm ring-1 ring-indigo-300' : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {getKindIcon(kind)}
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-slate-900 truncate" title={item.filename}>
-                                {item.filename}
-                              </p>
-                              <p className="text-[10px] text-slate-500 font-mono">
-                                {formatBytes(item.totalBytes || item.receivedBytes)} · {item.state}
-                              </p>
-                            </div>
-                          </div>
-                          <Badge variant="outline" className="text-[9px] uppercase font-bold shrink-0">
-                            {kind}
-                          </Badge>
-                        </div>
+              {content?.kind === 'text' && content.text && (
+                <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => void copyText()} disabled={printing}>
+                  {copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+                  <span aria-live="polite">{copied ? t('Copied', 'ਕਾਪੀ ਹੋ ਗਿਆ') : t('Copy text', 'ਟੈਕਸਟ ਕਾਪੀ ਕਰੋ')}</span>
+                </Button>
+              )}
+              {file?.savePath && bridge?.showInFolder && (
+                <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => void showInFolder()} disabled={printing}>
+                  <FolderOpen aria-hidden="true" className="h-4 w-4" />{t('Show in folder', 'ਫੋਲਡਰ ਵਿੱਚ ਵੇਖੋ')}
+                </Button>
+              )}
 
-                        {item.state === 'progressing' && (
-                          <div className="space-y-1">
-                            <Progress value={item.percent} className="h-1.5" />
-                            <div className="text-[10px] text-slate-500 font-mono text-right">{item.percent}%</div>
-                          </div>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handlePreviewItem(item)}
-                            className="h-7 px-2.5 text-[11px] font-bold gap-1"
-                          >
-                            <Eye className="h-3 w-3" /> Preview
-                          </Button>
-                          {(item.blobUrl || item.url) && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleTriggerBrowserSave(item)}
-                              className="h-7 px-2 text-[11px] font-semibold"
-                              title="Save copy"
-                            >
-                              <Download className="h-3 w-3" />
-                            </Button>
-                          )}
-                          {item.savePath && electronAPI?.showInFolder && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => electronAPI.showInFolder(item.savePath)}
-                              className="h-7 px-2 text-[11px]"
-                              title="Show in Folder"
-                            >
-                              <FolderOpen className="h-3 w-3" />
-                            </Button>
-                          )}
-                          {item.savePath && electronAPI?.openExternal && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => electronAPI.openExternal(item.savePath)}
-                              className="h-7 px-2 text-[11px]"
-                              title="Open with OS app"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </ScrollArea>
-          </div>
-
-          {/* Right Multi-File Preview Pane */}
-          <div className="flex flex-col min-h-0 bg-white">
-            {preview ? (
-              <>
-                <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {getKindIcon(preview.kind)}
-                    <span className="text-sm font-black text-slate-900 truncate">{preview.filename}</span>
-                    {preview.sizeBytes !== undefined && (
-                      <Badge variant="secondary" className="text-[10px] font-mono">
-                        {formatBytes(preview.sizeBytes)}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {preview.kind === 'text' && preview.textContent && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          navigator.clipboard.writeText(preview.textContent || '');
-                          setCopiedText(true);
-                          setTimeout(() => setCopiedText(false), 1500);
-                        }}
-                        className="h-7 text-xs font-bold gap-1"
-                      >
-                        {copiedText ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-                        {copiedText ? 'Copied' : 'Copy Text'}
+              {(isVisual || content?.kind === 'spreadsheet') && (
+                <div className="ml-auto flex max-w-full flex-wrap items-center gap-2">
+                  {content?.kind === 'pdf' && (
+                    <div className="flex items-center gap-0.5 rounded-md border border-slate-700">
+                      <Button type="button" size="icon" variant="ghost" className={ICON_BUTTON} aria-label={t('Previous page', 'ਪਿਛਲਾ ਸਫ਼ਾ')} disabled={page === 1 || printing} onClick={() => { setPage(page - 1); scrollRef.current?.scrollTo({ top: 0 }); }}>
+                        <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                       </Button>
-                    )}
-                    {preview.kind === 'pdf' && preview.blobUrl && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => window.open(preview.blobUrl, '_blank')}
-                        className="h-7 text-xs font-bold gap-1"
-                      >
-                        <Printer className="h-3 w-3" /> Print / Popout
+                      <span className="whitespace-nowrap px-1 text-xs tabular-nums" aria-live="polite">{page} / {content.pdf.numPages}</span>
+                      <Button type="button" size="icon" variant="ghost" className={ICON_BUTTON} aria-label={t('Next page', 'ਅਗਲਾ ਸਫ਼ਾ')} disabled={page >= content.pdf.numPages || printing} onClick={() => { setPage(page + 1); scrollRef.current?.scrollTo({ top: 0 }); }}>
+                        <ChevronRight aria-hidden="true" className="h-4 w-4" />
                       </Button>
-                    )}
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setPreview(null)} className="h-7 w-7 p-0">
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex-1 min-h-0 overflow-auto p-4 bg-slate-100/50">
-                  {isLoadingPreview ? (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500 gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin" /> Loading preview...
-                    </div>
-                  ) : preview.error ? (
-                    <div className="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
-                      {preview.error}
-                    </div>
-                  ) : preview.kind === 'pdf' && preview.blobUrl ? (
-                    <iframe src={preview.blobUrl} title={preview.filename} className="w-full h-full min-h-[480px] rounded-xl border border-slate-200 bg-white" />
-                  ) : preview.kind === 'image' && preview.blobUrl ? (
-                    <div className="h-full flex items-center justify-center p-4">
-                      <img src={preview.blobUrl} alt={preview.filename} className="max-w-full max-h-full object-contain rounded-xl shadow-md border border-slate-200 bg-white" />
-                    </div>
-                  ) : preview.kind === 'spreadsheet' && preview.sheets ? (
-                    <div className="space-y-3">
-                      {preview.sheets.length > 1 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {preview.sheets.map((s, idx) => (
-                            <Button
-                              key={s.name}
-                              type="button"
-                              size="sm"
-                              variant={preview.activeSheetIdx === idx ? 'default' : 'outline'}
-                              onClick={() => setPreview((p) => (p ? { ...p, activeSheetIdx: idx } : p))}
-                              className="h-7 text-xs font-bold"
-                            >
-                              {s.name}
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                      <div className="overflow-auto max-h-[60vh] rounded-xl border border-slate-200 bg-white">
-                        <table className="w-full text-xs border-collapse">
-                          <tbody>
-                            {(preview.sheets[preview.activeSheetIdx || 0]?.rows || []).map((row, rIdx) => (
-                              <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold sticky top-0' : 'border-t border-slate-100 hover:bg-slate-50'}>
-                                {row.map((cell, cIdx) => (
-                                  <td key={cIdx} className="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
-                                    {cell}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ) : preview.kind === 'text' ? (
-                    <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-auto h-full whitespace-pre-wrap break-words">
-                      {preview.textContent}
-                    </pre>
-                  ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-2 text-slate-600">
-                      <Package className="h-10 w-10 text-amber-500" />
-                      <p className="text-sm font-black text-slate-900">{preview.filename}</p>
-                      <p className="text-xs">Binary / executable / archive file ({formatBytes(preview.sizeBytes || 0)}). Use Open or Show in Folder on the left.</p>
                     </div>
                   )}
+                  {isVisual && (
+                    <select
+                      className="h-8 max-w-full rounded-md border border-slate-700 bg-slate-900 px-2 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-50"
+                      aria-label={t('Zoom', 'ਜ਼ੂਮ')} value={zoom ?? ''} disabled={printing}
+                      onChange={(event) => setZoom(event.target.value ? Number(event.target.value) : null)}
+                    >
+                      <option value="">{content?.kind === 'pdf' ? t('Fit width', 'ਚੌੜਾਈ ਅਨੁਸਾਰ') : t('Fit image', 'ਤਸਵੀਰ ਫਿੱਟ ਕਰੋ')}</option>
+                      {ZOOM_LEVELS.map((percent) => <option key={percent} value={percent}>{percent}%</option>)}
+                    </select>
+                  )}
+                  {content?.kind === 'spreadsheet' && content.sheets.length > 1 && (
+                    <label className="flex min-w-0 items-center gap-2 text-xs text-slate-300">
+                      {t('Sheet', 'ਸ਼ੀਟ')}
+                      <select className="h-8 min-w-0 max-w-44 truncate rounded-md border border-slate-700 bg-slate-900 px-2 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-50" value={sheetIndex} disabled={printing} onChange={(event) => { setSheetIndex(Number(event.target.value)); scrollRef.current?.scrollTo({ top: 0, left: 0 }); }}>
+                        {content.sheets.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
+                      </select>
+                    </label>
+                  )}
                 </div>
-              </>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-500 space-y-2">
-                <Eye className="h-10 w-10 text-slate-300" />
-                <p className="text-sm font-black text-slate-700">In-App File Previewer</p>
-                <p className="text-xs max-w-md">
-                  Select any downloaded file on the left, paste a URL above, or open a local PDF, image, Excel/CSV spreadsheet, or text/JSON log to preview it right here inside the app.
-                </p>
+              )}
+            </div>
+          </header>
+
+          {actionError && (
+            <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-900 sm:px-6">
+              {actionError === 'print' ? t('Could not print the file.', 'ਫ਼ਾਈਲ ਪ੍ਰਿੰਟ ਨਹੀਂ ਹੋ ਸਕੀ।') : actionError === 'copy' ? t('Could not copy the text.', 'ਟੈਕਸਟ ਕਾਪੀ ਨਹੀਂ ਹੋ ਸਕਿਆ।') : t('Could not open the saved file location.', 'ਸੰਭਾਲੀ ਫ਼ਾਈਲ ਦੀ ਥਾਂ ਨਹੀਂ ਖੋਲ੍ਹੀ ਜਾ ਸਕੀ।')}
+            </p>
+          )}
+          {(sheet?.truncated || (content?.kind === 'text' && content.truncated)) && (
+            <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6">
+              {sheet?.truncated ? t('Showing up to 500 rows and 100 columns from this sheet.', 'ਇਸ ਸ਼ੀਟ ਦੀਆਂ 500 ਤੱਕ ਕਤਾਰਾਂ ਅਤੇ 100 ਤੱਕ ਕਾਲਮ ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।') : t('Showing the first 250,000 characters.', 'ਪਹਿਲੇ 250,000 ਅੱਖਰ ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।')}
+            </p>
+          )}
+
+          <div ref={setScrollElement} className="sgpc-file-preview-scroll min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={file?.status === 'loading' || printing}>
+            {!file && <PreviewMessage icon={FileIcon} title={t('Choose a file to preview', 'ਝਲਕ ਲਈ ਫ਼ਾਈਲ ਚੁਣੋ')} description={t('Open a PDF, image, spreadsheet, or text file.', 'PDF, ਤਸਵੀਰ, ਸਪ੍ਰੈਡਸ਼ੀਟ ਜਾਂ ਟੈਕਸਟ ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ।')} />}
+            {file?.status === 'loading' && <PreviewMessage icon={LoaderCircle} title={loadingLabel} loading />}
+            {file?.status === 'error' && <PreviewMessage icon={FileText} title={errorLabel} description={file.tooLarge ? t('The download exceeds the in-app preview size limit. Use Show in folder to locate it.', 'ਡਾਊਨਲੋਡ ਝਲਕ ਦੀ ਆਕਾਰ ਸੀਮਾ ਤੋਂ ਵੱਡਾ ਹੈ। ਫ਼ਾਈਲ ਲੱਭਣ ਲਈ ਫੋਲਡਰ ਵਿੱਚ ਵੇਖੋ।') : undefined} />}
+            {content?.kind === 'unsupported' && <PreviewMessage icon={FileIcon} title={t('Preview is unavailable for this file type.', 'ਇਸ ਕਿਸਮ ਦੀ ਫ਼ਾਈਲ ਦੀ ਝਲਕ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।')} />}
+            {content?.kind === 'pdf' && (
+              <div className={`flex min-h-full min-w-full flex-col items-center p-3 sm:p-6 ${zoom === null ? 'w-full' : 'w-max'}`}>
+                <PdfPage pdf={content.pdf} pageNumber={page} zoom={zoom} loadingLabel={loadingLabel} errorLabel={errorLabel} onReady={restorePdfScroll} />
               </div>
             )}
+            {content?.kind === 'image' && (
+              <div ref={paperRef} className={`sgpc-file-preview-image flex min-h-full min-w-full items-center justify-center p-3 sm:p-6 ${zoom === null ? 'w-full' : 'w-max'}`}>
+                {/* Local object URLs belong to the preview read job. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={content.url} alt={file?.name} style={zoom === null ? undefined : { width: `${content.width * zoom / 100}px` }} className={`h-auto bg-white shadow-sm ring-1 ring-slate-900/10 ${zoom === null ? 'sgpc-file-preview-image-fit max-w-full' : 'max-w-none'}`} />
+              </div>
+            )}
+            {content?.kind === 'text' && (content.text ? (
+              <div ref={paperRef} className="sgpc-file-preview-text mx-auto max-w-5xl p-3 sm:p-6">
+                <pre className="min-h-64 whitespace-pre-wrap break-words rounded-sm border border-slate-200 bg-white p-4 font-mono text-sm leading-6 text-slate-900 shadow-sm sm:p-8">{content.text}</pre>
+              </div>
+            ) : <PreviewMessage icon={FileText} title={emptyLabel} />)}
+            {content?.kind === 'spreadsheet' && (sheet?.rows.length ? (
+              <div ref={paperRef} className="sgpc-file-preview-sheet min-w-full w-max px-3 py-4 sm:px-6 sm:py-6">
+                <table aria-label={sheet.name} className="min-w-full border-collapse border border-slate-300 bg-white text-sm text-slate-900 shadow-sm">
+                  <tbody>
+                    {sheet.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex} className={rowIndex === 0 ? 'bg-slate-200 font-semibold' : 'even:bg-slate-50'}>
+                        {row.map((cell, columnIndex) => <td key={columnIndex} className="whitespace-pre border border-slate-200 px-3 py-1.5">{cell}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <PreviewMessage icon={FileText} title={t('This sheet is empty.', 'ਇਹ ਸ਼ੀਟ ਖਾਲੀ ਹੈ।')} />)}
           </div>
-        </div>
-      </DialogContent>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
     </Dialog>
   );
 }

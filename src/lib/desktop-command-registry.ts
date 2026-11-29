@@ -9,6 +9,8 @@
  */
 
 import type { PortalId } from './portal-registry';
+import { CENTRAL_SLIDE_REGISTRY } from './central-permission-registry';
+import { getDesktopEntryRedirect } from './desktop-entry';
 
 export type DesktopCategoryId =
   | 'home'
@@ -108,7 +110,7 @@ export const DESKTOP_CATEGORIES: DesktopCategoryDef[] = [
   { id: 'system', label: 'System', punjabiLabel: 'ਸਿਸਟਮ', altIndex: 0, keyGuideLetter: 'S' },
 ];
 
-export const SGPC_GATEWAY_COMMANDS: GatewayCommand[] = [
+const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   // HOME (Alt -> H)
   { code: 'HM', label: 'Executive Dashboard', punjabiLabel: 'ਮੁੱਖ ਡੈਸ਼ਬੋਰਡ', module: 'Home', category: 'home', path: '/dashboard', shortcut: 'Alt+1', altIndex: 1, keyGuideKey: 'D', handlerType: 'navigate' },
   { code: 'PF', label: 'My Profile & Dossier', punjabiLabel: 'ਮੇਰੀ ਪ੍ਰੋਫਾਈਲ', module: 'Home', category: 'home', path: '/dashboard/profile', keyGuideKey: 'P', handlerType: 'navigate' },
@@ -231,12 +233,48 @@ export const SGPC_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'MSG', label: 'Messaging', module: 'System', category: 'system', path: '/dashboard/messaging', handlerType: 'navigate' },
   { code: 'FBK', label: 'Feedback & Grievance', module: 'System', category: 'system', path: '/dashboard/feedback', handlerType: 'navigate' },
   { code: 'SRV', label: 'Surveys', module: 'System', category: 'system', path: '/dashboard/surveys', handlerType: 'navigate' },
-  { code: 'AIA', label: 'AI Assistant', module: 'System', category: 'system', path: '/dashboard/ai', handlerType: 'navigate' },
   { code: 'GDR', label: 'Google Drive', module: 'System', category: 'system', path: '/dashboard/google-drive', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
   { code: 'GGI', label: 'Google Integrations', module: 'System', category: 'system', path: '/dashboard/google-integrations', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
   { code: 'SCC', label: 'School Customization', module: 'System', category: 'system', path: '/dashboard/school-customization', allowedPortals: ['branch', 'principal', 'auditor', 'secretary_education'], handlerType: 'navigate' },
   { code: 'BTM', label: 'Batch Modules', module: 'System', category: 'system', path: '/dashboard/batch-modules', allowedPortals: ['branch', 'auditor', 'secretary_education', 'developer'], handlerType: 'navigate' },
+  { code: 'FMC', label: 'Financial Management Centre', module: 'Accounting', category: 'finance', path: '/dashboard/accounting-integration', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
 ];
+
+export function gatewayShortcut(code: string): string {
+  return `Ctrl+K → ${code} → Enter`;
+}
+
+// Permission capabilities can describe work done within a slide without a separate URL entry point.
+const SLIDES_WITH_FEATURE_LINKS = new Set(['fee', 'salary', 'fleet', 'academics', 'examinations']);
+
+function registerSlideFeatures(): GatewayCommand[] {
+  const commands = [...CORE_GATEWAY_COMMANDS];
+  const paths = new Set(commands.map(({ path }) => path));
+  CENTRAL_SLIDE_REGISTRY.forEach((slide, slideIndex) => {
+    const parent = CORE_GATEWAY_COMMANDS.find(({ path }) => path === slide.primaryRoute) ??
+      CORE_GATEWAY_COMMANDS.find(({ path }) => path.split('?')[0] === slide.primaryRoute);
+    if (!parent) return;
+    const add = (path: string, label: string, code: string, handlerType: GatewayCommand['handlerType']) => {
+      if (paths.has(path)) return;
+      paths.add(path);
+      commands.push({ code, path, label, handlerType, category: parent.category, module: parent.module, allowedPortals: parent.allowedPortals });
+    };
+    add(slide.primaryRoute, slide.label, `SL${slideIndex + 1}`, 'navigate');
+    slide.features.forEach(({ id, route, label }, featureIndex) => {
+      if (!route) return;
+      const hasQuery = route.includes('?');
+      if (hasQuery && (!SLIDES_WITH_FEATURE_LINKS.has(slide.id) || (slide.id === 'salary' && id === 'arrears'))) return;
+      add(route, label, `SL${slideIndex + 1}F${featureIndex + 1}`, hasQuery ? 'tab' : 'navigate');
+    });
+  });
+  return commands.map((command) => ({ ...command, shortcut: command.shortcut ?? gatewayShortcut(command.code) }));
+}
+
+export const SGPC_GATEWAY_COMMANDS = registerSlideFeatures();
+
+export function isDesktopCommandVisible(path: string): boolean {
+  return !getDesktopEntryRedirect(path);
+}
 
 export function isCommandAuthorizedForPortal(
   cmd: { allowedPortals?: PortalId[] },
@@ -268,7 +306,7 @@ export function getModulesForCategory(
   portalId?: PortalId | 'unknown' | null
 ): GatewayCommand[] {
   return SGPC_GATEWAY_COMMANDS.filter(
-    (c) => c.category === category && isCommandAuthorizedForPortal(c, portalId)
+    (c) => c.category === category && isDesktopCommandVisible(c.path) && isCommandAuthorizedForPortal(c, portalId)
   );
 }
 

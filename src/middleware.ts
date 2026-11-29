@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { getDesktopEntryRedirect } from '@/lib/desktop-entry';
 
 /**
  * Web visibility policy.
@@ -26,7 +27,16 @@ function isLocalHost(hostHeader: string | null): boolean {
 
 export function middleware(request: NextRequest) {
   // Local development -> no restrictions.
-  if (isLocalHost(request.headers.get('host'))) {
+  const host = request.headers.get('host');
+  if (isLocalHost(host)) {
+    if (/\bElectron\//i.test(request.headers.get('user-agent') || '')) {
+      const destination = getDesktopEntryRedirect(request.nextUrl.pathname);
+      if (destination) {
+        const url = new URL(destination, request.url);
+        if (host) url.host = host;
+        return NextResponse.redirect(url, 307);
+      }
+    }
     return NextResponse.next();
   }
 
@@ -45,5 +55,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/signup', '/setup'],
+  matcher: ['/', '/login/:path*', '/dashboard/head-office/:path*', '/dashboard/student/:path*', '/dashboard/super-admin/:path*', '/signup', '/setup'],
 };

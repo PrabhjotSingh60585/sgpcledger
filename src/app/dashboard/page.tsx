@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
+import { BranchDashboardAuditJournal, BranchDashboardOverview } from '@/components/dashboard/branch-dashboard-overview';
+import { getBranchDashboardPeriod, getBranchDashboardSlidePath } from '@/components/dashboard/branch-dashboard-data';
 import { DemoEmptySetupGuide } from '@/components/dashboard/demo-empty-setup-guide';
 import { useData } from '@/context/data-context';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -37,7 +39,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isPunjabi } = useLanguage();
-  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, allUsers = [], branches = [], advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const data = useData();
+  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, allUsers = [], branches = [], advances, expenses, salaries, isLoading, isSuperAdmin } = data;
   const branchAccounts = React.useMemo(() => {
     const merged = new Map<string, any>();
     (branches || []).forEach((branch: any) => {
@@ -96,6 +99,10 @@ export default function DashboardPage() {
   const roleType = (isActualSuperAdmin ? 'superadmin' : isPrincipal ? 'principal' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
   const [activeTab, setActiveTab] = React.useState('overview');
   const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
+  const branchAccess = data.permissionSettingsStatus;
+  const branchPolicyReady = isBranch && branchAccess === 'ready';
+  const branchCanSeeBudgets = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'fiscalBudgets'));
+  const branchCanSeeFees = branchPolicyReady && Boolean(getBranchDashboardSlidePath(data, 'studentReceipts'));
 
   // Canonical Auditor routing: /dashboard/auditor is the dedicated Auditor Command Centre
   React.useEffect(() => {
@@ -109,48 +116,51 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     const requestedTab = searchParams.get('tab');
-    const allowedTabs = isCentralOversight
+    const allowedTabs = isBranch
+      ? ['overview', 'approvals', ...(branchCanSeeBudgets ? ['budgets'] : []), ...(branchCanSeeFees ? ['fees'] : [])]
+      : isCentralOversight
       ? ['overview', 'approvals', 'data-access', 'budgets', 'fees']
-      : (isBranch || isPrincipal)
+      : isPrincipal
       ? ['overview', 'approvals', 'budgets', 'fees']
       : ['overview', 'budgets', 'fees'];
     if (requestedTab && allowedTabs.includes(requestedTab)) setActiveTab(requestedTab);
     else if (!requestedTab) setActiveTab('overview');
     else setActiveTab('overview');
-  }, [searchParams, isCentralOversight, isBranch, isPrincipal]);
+  }, [searchParams, isCentralOversight, isBranch, isPrincipal, branchCanSeeBudgets, branchCanSeeFees]);
 
   const changeDashboardTab = (tab: string) => {
     setActiveTab(tab);
     router.replace(tab === 'overview' ? '/dashboard' : `/dashboard?tab=${tab}`, { scroll: false });
   };
 
-  const canSeeSlide = (featureId: string) => {
-      if (isSuperAdmin || isActualSuperAdmin || isCentralOversight) return true;
-      if (roleType === 'admin') return rolePermissions?.admin?.[featureId] !== false;
-      if (roleType === 'branch') return rolePermissions?.branch?.[featureId] !== false;
-      return false;
+  const canSeeSlide = (featureId: 'budget' | 'fee') => {
+    if (isBranch) return featureId === 'budget' ? branchCanSeeBudgets : branchCanSeeFees;
+    return isCentralOversight;
   };
+  const canSeeBudgets = (isBranch || isCentralOversight) && canSeeSlide('budget');
+  const canSeeFees = (isBranch || isCentralOversight) && canSeeSlide('fee');
 
-  const { selectedFinancialYear, financialYearStartDate, financialYearEndDate, isDateInSelectedFinancialYear } = useFinancialYear();
-  const [startDate, setStartDate] = React.useState<string>(financialYearStartDate || '2026-04-01');
-  const [endDate, setEndDate] = React.useState<string>(financialYearEndDate || format(new Date(), 'yyyy-MM-dd'));
-  const [quickRange, setQuickRange] = React.useState<string>('this-year');
+  const { selectedFinancialYear, financialYearStartDate, financialYearEndDate } = useFinancialYear();
+  const [startDate, setStartDate] = React.useState(financialYearStartDate ?? (isBranch ? '' : '2026-04-01'));
+  const [endDate, setEndDate] = React.useState(financialYearEndDate ?? (isBranch ? '' : format(new Date(), 'yyyy-MM-dd')));
+  const [quickRange, setQuickRange] = React.useState(isBranch && selectedFinancialYear === 'ALL' ? 'all-time' : 'this-year');
+  const branchPeriod = React.useMemo(() => getBranchDashboardPeriod(quickRange, startDate, endDate), [quickRange, startDate, endDate]);
 
   // Dynamically sync date range whenever Financial Year selector changes in header
   React.useEffect(() => {
     if (selectedFinancialYear === 'ALL') {
       setQuickRange('all-time');
-      setStartDate('2020-04-01');
-      setEndDate(format(new Date(), 'yyyy-MM-dd'));
+      setStartDate(isBranch ? '' : '2020-04-01');
+      setEndDate(isBranch ? '' : format(new Date(), 'yyyy-MM-dd'));
     } else if (financialYearStartDate && financialYearEndDate) {
       setQuickRange('this-year');
       setStartDate(financialYearStartDate);
       setEndDate(financialYearEndDate);
     }
-  }, [selectedFinancialYear, financialYearStartDate, financialYearEndDate]);
+  }, [selectedFinancialYear, financialYearStartDate, financialYearEndDate, isBranch]);
 
   React.useEffect(() => {
-    if (isLoading || quickRange !== 'all-time') return;
+    if (isBranch || isLoading || quickRange !== 'all-time') return;
 
     const allDates: Date[] = [];
     if (advances && advances.length > 0) {
@@ -183,14 +193,19 @@ export default function DashboardPage() {
         setStartDate('2026-04-01');
         setEndDate(format(new Date(), 'yyyy-MM-dd'));
     }
-  }, [advances, expenses, salaries, isLoading, quickRange, startDate, endDate]);
+  }, [advances, expenses, salaries, isBranch, isLoading, quickRange, startDate, endDate]);
 
   const handleQuickRangeChange = (value: string) => {
     setQuickRange(value);
     if (value === 'all-time') {
-        setStartDate('2026-04-01');
-        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        setStartDate(isBranch ? '' : '2026-04-01');
+        setEndDate(isBranch ? '' : format(new Date(), 'yyyy-MM-dd'));
         return;
+    }
+    if (isBranch && value === 'this-year' && financialYearStartDate && financialYearEndDate) {
+      setStartDate(financialYearStartDate);
+      setEndDate(financialYearEndDate);
+      return;
     }
     const now = new Date();
     let start: Date;
@@ -227,7 +242,7 @@ export default function DashboardPage() {
     // auditor, branch, staff remain on /dashboard
   }, [isActualSuperAdmin, portalId, isLoading, router]);
 
-  if (!startDate || !endDate || isLoading) return (
+  if (isLoading || (!isBranch && (!startDate || !endDate))) return (
     <div className="flex h-[60svh] w-full items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-slate-900">
             <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
@@ -295,12 +310,13 @@ export default function DashboardPage() {
   if (isAdmin) return <AdminInstitutionalControlCentre />;
 
   // 3. Branch: Dedicated Branch Dashboard
+  const visibleTab = ((activeTab === 'budgets' && !canSeeBudgets) || (activeTab === 'fees' && !canSeeFees)) && isBranch ? 'overview' : activeTab;
   return (
-    <Tabs value={activeTab} onValueChange={changeDashboardTab} className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
+    <Tabs value={visibleTab} onValueChange={changeDashboardTab} className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         <TabsList className="h-12 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border shadow-sm rounded-2xl">
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                <LayoutGrid className="h-4 w-4" /> Overview
+                <LayoutGrid className="h-4 w-4" /> {isBranch && isPunjabi ? 'ਸੰਖੇਪ' : 'Overview'}
             </TabsTrigger>
             {isCentralOversight && (
               <TabsTrigger value="approvals" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
@@ -320,20 +336,38 @@ export default function DashboardPage() {
                 {isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)'}
               </TabsTrigger>
             )}
-            {(isBranch || isCentralOversight) && canSeeSlide('budget') && (
+            {canSeeBudgets && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                    <Wallet className="h-4 w-4" /> Budget Allocation
+                    <Wallet className="h-4 w-4" /> {isBranch && isPunjabi ? 'ਬਜਟ ਵੰਡ' : 'Budget Allocation'}
                 </TabsTrigger>
             )}
-            {(isBranch || isCentralOversight) && canSeeSlide('fee') && (
+            {canSeeFees && (
                 <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                    <GraduationCap className="h-4 w-4" /> Fee Management
+                    <GraduationCap className="h-4 w-4" /> {isBranch && isPunjabi ? 'ਫ਼ੀਸ ਪ੍ਰਬੰਧਨ' : 'Fee Management'}
                 </TabsTrigger>
             )}
         </TabsList>
       </div>
 
       <TabsContent value="overview" className="space-y-6 md:space-y-10 mt-0">
+      {isBranch ? (
+        <BranchDashboardOverview
+          access={branchAccess}
+          period={branchPeriod}
+          quickRange={quickRange}
+          startDate={startDate}
+          endDate={endDate}
+          financialYear={selectedFinancialYear}
+          onQuickRangeChange={handleQuickRangeChange}
+          onStartDateChange={(value) => { setStartDate(value); setQuickRange('custom'); }}
+          onEndDateChange={(value) => { setEndDate(value); setQuickRange('custom'); }}
+          onWhatsNew={() => setWhatsNewOpen(true)}
+        >
+          <DemoEmptySetupGuide />
+          <BranchDailyOperationsMonitor />
+        </BranchDashboardOverview>
+      ) : (
+      <>
       <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6 md:gap-8">
         <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -420,9 +454,6 @@ export default function DashboardPage() {
       {/* Empty Demo Branch Setup Guide & First-Record Tracker */}
       <DemoEmptySetupGuide />
 
-      {/* Branch Daily Operations Monitor & Daily Closing Ceremony */}
-      {isBranch && <BranchDailyOperationsMonitor />}
-
       <div className="relative pt-4">
         <div className="absolute -top-4 left-0 text-[10px] font-black uppercase text-muted-foreground tracking-widest px-4 py-1 bg-muted/30 rounded-t-xl flex items-center gap-2">
             <RefreshCw className="h-2.5 w-2.5 animate-spin" />
@@ -430,6 +461,8 @@ export default function DashboardPage() {
         </div>
         <OverviewCards startDate={startDate} endDate={endDate} />
       </div>
+      </>
+      )}
 
       {/* Unified bottom section for branch approvals and audit activity */}
       <section className="w-full space-y-5 pt-4">
@@ -438,8 +471,8 @@ export default function DashboardPage() {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">Daily Approved &amp; Pending</h2>
-            <p className="text-xs md:text-sm text-muted-foreground font-medium">Branch approval status and the latest institutional audit activity.</p>
+            <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">{isBranch && isPunjabi ? 'ਰੋਜ਼ਾਨਾ ਮਨਜ਼ੂਰ ਅਤੇ ਬਕਾਇਆ' : 'Daily Approved & Pending'}</h2>
+            <p className="text-xs md:text-sm text-muted-foreground font-medium">{isBranch && isPunjabi ? 'ਸ਼ਾਖਾ ਦੀਆਂ ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਸੰਸਥਾ ਦੀ ਆਡਿਟ ਸਰਗਰਮੀ।' : 'Branch approval status and the latest institutional audit activity.'}</p>
           </div>
         </div>
         {isBranch && <BranchApprovalDispatch />}
@@ -452,14 +485,16 @@ export default function DashboardPage() {
                   <Clock className="h-5 w-5 md:h-7 md:w-7" />
                 </div>
                 <div>
-                  <h3 className="text-lg md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">Audit Journal</h3>
-                  <p className="text-[10px] md:text-sm text-muted-foreground font-medium">Historical audit trail for the active period selection.</p>
+                  <h3 className="text-lg md:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">{isBranch && isPunjabi ? 'ਆਡਿਟ ਰੋਜ਼ਨਾਮਚਾ' : 'Audit Journal'}</h3>
+                  <p className="text-[10px] md:text-sm text-muted-foreground font-medium">{isBranch && isPunjabi ? 'ਚੁਣੀ ਮਿਆਦ ਦਾ ਆਡਿਟ ਰਿਕਾਰਡ।' : 'Historical audit trail for the active period selection.'}</p>
                 </div>
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-6 md:pt-10 px-2 md:px-8">
               <div className="bg-white/30 dark:bg-slate-900/30 rounded-3xl md:rounded-[3rem] p-4 md:p-10 border-2 border-dashed border-muted">
-                <RecentActivity startDate={startDate} endDate={endDate} />
+                {isBranch ? (
+                  <BranchDashboardAuditJournal access={branchAccess} period={branchPeriod} />
+                ) : <RecentActivity startDate={startDate} endDate={endDate} />}
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -487,13 +522,13 @@ export default function DashboardPage() {
         </TabsContent>
       )}
 
-      {(isBranch || isCentralOversight) && canSeeSlide('budget') && (
+      {canSeeBudgets && (
           <TabsContent value="budgets" className="mt-0">
               <BudgetsHub />
           </TabsContent>
       )}
 
-      {(isBranch || isCentralOversight) && canSeeSlide('fee') && (
+      {canSeeFees && (
           <TabsContent value="fees" className="mt-0">
               <FeesHub />
           </TabsContent>

@@ -1,0 +1,111 @@
+.sgpc-file-preview-dialog[role="dialog"] {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  border-radius: 0 !important;
+}
+
+.sgpc-file-preview-scroll {
+  container-type: size;
+}
+
+.sgpc-file-preview-image img {
+  flex-shrink: 0;
+}
+
+.sgpc-file-preview-image-fit {
+  max-height: calc(100cqh - 1.5rem);
+  object-fit: contain;
+}
+
+@media (min-width: 640px) {
+  .sgpc-file-preview-image-fit {
+    max-height: calc(100cqh - 3rem);
+  }
+}
+
+.sgpc-file-preview-print {
+  display: none;
+}
+
+@media print {
+  html:is([data-sgpc-file-preview-open], [data-sgpc-file-preview-printing]) body > :not(.sgpc-file-preview-print) {
+    display: none !important;
+  }
+
+  html:is([data-sgpc-file-preview-open], [data-sgpc-file-preview-printing]) body {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  html[data-sgpc-file-preview-open] .sgpc-file-preview-print {
+    display: block !important;
+    visibility: visible !important;
+    page: sgpc-file-preview;
+  }
+
+  .sgpc-file-preview-print :is(.sgpc-file-preview-text, .sgpc-file-preview-sheet, .sgpc-file-preview-image) {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .sgpc-file-preview-print .sgpc-file-preview-print-page {
+    break-inside: avoid;
+  }
+
+  .sgpc-file-preview-print .sgpc-file-preview-print-page + .sgpc-file-preview-print-page {
+    break-before: page;
+  }
+
+  .sgpc-file-preview-print img {
+    display: block;
+    width: auto !important;
+    max-width: 100% !important;
+    height: auto;
+    max-height: 280mm !important;
+    margin-inline: auto;
+    object-fit: contain;
+    box-shadow: none;
+  }
+
+  .sgpc-file-preview-print :is(pre, table) {
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    color: #0f172a;
+    background: #fff;
+    box-shadow: none;
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+
+  .sgpc-file-preview-print table {
+    table-layout: fixed;
+  }
+
+  .sgpc-file-preview-print tr {
+    break-inside: avoid;
+  }
+
+  .sgpc-file-preview-print td {
+    border: 0.5pt solid #cbd5e1;
+    padding: 2pt;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @page sgpc-file-preview {
+    size: A4;
+    margin: 8mm;
+  }
+}

@@ -29,7 +29,6 @@ import { cn } from '@/lib/utils';
 import { prefetchCoreRoutes } from '@/lib/cache-boost';
 import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
 import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
-import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
 import { normalizePortalRole } from '@/lib/portal-access';
 import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
@@ -746,11 +745,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="h-svh w-full bg-background">
         <DataProvider user={activeUser}>
           <AppFinancialYearBridge>
-            <LanguageProvider>
-                <ImmersiveModeProvider>
-                    <DashboardContent>{children}</DashboardContent>
-                </ImmersiveModeProvider>
-            </LanguageProvider>
+            <ImmersiveModeProvider>
+                <DashboardContent>{children}</DashboardContent>
+            </ImmersiveModeProvider>
           </AppFinancialYearBridge>
         </DataProvider>
     </div>

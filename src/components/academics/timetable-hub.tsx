@@ -84,6 +84,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [selectedBranchId, setSelectedBranchId] = React.useState<string>(isExecutiveOrAdmin ? 'ALL' : defaultBranchId);
 
   const [activeTab, setActiveTab] = React.useState(initialTab);
+  React.useEffect(() => setActiveTab(initialTab), [initialTab]);
   const [selectedDay, setSelectedDay] = React.useState<DayOfWeek>('Monday');
   const [selectedClass, setSelectedClass] = React.useState<string>('all');
   const [selectedTeacher, setSelectedTeacher] = React.useState<string>('all');

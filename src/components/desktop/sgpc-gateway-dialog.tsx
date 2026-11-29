@@ -9,6 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Search, Command, Star, Clock, BookOpen, FileBarChart2, Hash } from 'lucide-react';
 import {
   SGPC_GATEWAY_COMMANDS,
+  gatewayShortcut,
+  isDesktopCommandVisible,
+  isCommandAuthorizedForPortal,
   searchGatewayCommands,
   type GatewayCommand,
 } from '@/lib/desktop-command-registry';
@@ -17,6 +20,7 @@ import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-servi
 import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
 import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { useData } from '@/context/data-context';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
 interface GatewayResultEntry {
   id: string;
@@ -70,7 +74,10 @@ export function SgpcGatewayDialog({
     const entries: GatewayResultEntry[] = [];
 
     // 1. Authorized Core & Module Commands
-    const cmds = searchGatewayCommands(query, portalId);
+    const desktop = isElectronDesktopRuntime();
+    const cmds = searchGatewayCommands(query, portalId).filter((command) =>
+      desktop ? isDesktopCommandVisible(command.path) : command.code !== 'PL'
+    );
     for (const c of cmds) {
       entries.push({
         id: `cmd:${c.code}`,
@@ -85,72 +92,76 @@ export function SgpcGatewayDialog({
       });
     }
 
-    const canOperational = portalId !== 'developer' && portalId !== 'student';
+    const canOperational = portalId !== 'unknown' && portalId !== 'developer' && portalId !== 'student';
 
     // 2. Inventory 18 Registers & Transport 13 Registers (only when query present or authorized)
     if (canOperational && q.length >= 2) {
-      for (const reg of INVENTORY_18_REGISTERS) {
+      const canUse = (code: string) => SGPC_GATEWAY_COMMANDS.some((command) => command.code === code && isCommandAuthorizedForPortal(command, portalId));
+      for (const reg of canUse('IR') ? INVENTORY_18_REGISTERS : []) {
+        const code = `IR${reg.number}`;
         if (
           reg.title.toLowerCase().includes(q) ||
           reg.punjabiTitle.toLowerCase().includes(q) ||
-          `inv${reg.number}`.includes(q) ||
+          code.toLowerCase().includes(q) || `inv${reg.number}`.includes(q) ||
           'inventory'.includes(q) ||
           'register'.includes(q)
         ) {
           entries.push({
             id: `invreg:${reg.id}`,
-            code: `IR${reg.number}`,
+            code,
             label: `${reg.number}. ${reg.title}`,
             punjabiLabel: reg.punjabiTitle,
             subtitle: 'Inventory 18 Registers',
             path: `/dashboard/inventory?tab=digital-registers&register=${reg.id}`,
+            shortcut: gatewayShortcut(code),
             kind: 'register',
           });
         }
       }
 
-      for (const reg of TRANSPORT_13_REGISTERS) {
+      for (const reg of canUse('VL') ? TRANSPORT_13_REGISTERS : []) {
+        const code = `TR${reg.number}`;
         if (
           reg.title.toLowerCase().includes(q) ||
           reg.punjabiTitle.toLowerCase().includes(q) ||
-          `tr${reg.number}`.includes(q) ||
+          code.toLowerCase().includes(q) ||
           'transport'.includes(q) ||
           'logbook'.includes(q)
         ) {
           entries.push({
             id: `trreg:${reg.id}`,
-            code: `TR${reg.number}`,
+            code,
             label: `${reg.number}. ${reg.title}`,
             punjabiLabel: reg.punjabiTitle,
             subtitle: 'Transport 13 Registers',
             path: `/dashboard/fleet?tab=logbook_registers&register=${reg.id}`,
+            shortcut: gatewayShortcut(code),
             kind: 'register',
           });
         }
       }
 
       // 3. Central Unified Reports
-      let reportHits = 0;
-      for (const rpt of unifiedReports) {
+      for (const rpt of canUse('RC') ? unifiedReports : []) {
+        const code = `R-${rpt.id.toUpperCase()}`;
         if (rpt.adminOnly && portalId !== 'auditor' && portalId !== 'secretary_education') {
           continue;
         }
         if (
-          rpt.title.toLowerCase().includes(q) ||
+          code.toLowerCase().includes(q) || rpt.title.toLowerCase().includes(q) ||
           (rpt.punjabiTitle && rpt.punjabiTitle.toLowerCase().includes(q)) ||
           rpt.category.toLowerCase().includes(q)
         ) {
           entries.push({
             id: `rpt:${rpt.id}`,
-            code: 'RPT',
+            code,
             label: rpt.title,
             punjabiLabel: rpt.punjabiTitle,
             subtitle: `Report · ${rpt.category}`,
             path: `/dashboard/reports?reportId=${encodeURIComponent(rpt.id)}`,
+            shortcut: gatewayShortcut(code),
             kind: 'report',
           });
-          reportHits++;
-          if (reportHits >= 10) break;
         }
       }
 
@@ -222,6 +233,7 @@ export function SgpcGatewayDialog({
       });
     }
 
+    if (q) entries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
     return entries.slice(0, 60);
   }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, studentReceipts, bills, employees]);
 

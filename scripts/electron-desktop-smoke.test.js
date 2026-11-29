@@ -66,6 +66,8 @@ test('1. preload.js exposes full Desktop 3.2 & Tally Live Sync 4.0 IPC surface',
 
   for (const method of [
     'getDesktopInfo',
+    'getMainMenuCommands',
+    'runMainMenuCommand',
     'runDiagnostics',
     'openPublicWebsite',
     'openWorkspaceWindow',
@@ -93,6 +95,8 @@ test('1. preload.js exposes full Desktop 3.2 & Tally Live Sync 4.0 IPC surface',
   }
 
   await api.getDesktopInfo();
+  await api.getMainMenuCommands();
+  await api.runMainMenuCommand('workspace-menu-0-2');
   await api.runDiagnostics();
   await api.openPublicWebsite();
   await api.tallyPing({ host: '127.0.0.1', port: 9000 });
@@ -102,12 +106,15 @@ test('1. preload.js exposes full Desktop 3.2 & Tally Live Sync 4.0 IPC surface',
     invoked.map((x) => x.channel),
     [
       'desktop:get-info',
+      'desktop:main-menu-list',
+      'desktop:main-menu-run',
       'desktop:diagnostics',
       'desktop:open-public-website',
       'tally:ping',
       'desktop:backup-create',
     ]
   );
+  assert.equal(invoked.find((call) => call.channel === 'desktop:main-menu-run').payload, 'workspace-menu-0-2');
 });
 
 test('2. splash-preload.js exposes scene progress & diagnostics IPC controls', () => {
@@ -135,14 +142,15 @@ test('2. splash-preload.js exposes scene progress & diagnostics IPC controls', (
   );
 });
 
-test('3. Desktop packaging & OTA patch scripts include all Desktop 3.2 runtime files & Concept C icons', () => {
+test('3. Desktop packaging and OTA scripts include the desktop runtime and release branding', () => {
   const buildDesktop = fs.readFileSync(path.join(ROOT, 'scripts/build-desktop-app.js'), 'utf8');
-  for (const needle of ["'build', 'sgpc-ledger.ico'", 'splash-preload.js', "'build'", 'SGPC Ledger Desktop ERP']) {
+  for (const needle of ["'build', 'sgpc-desktop-crest-2025.png'", 'splash-preload.js', "'build'", 'SGPC Ledger Desktop ERP']) {
     assert.ok(buildDesktop.includes(needle), `scripts/build-desktop-app.js missing ${needle}`);
   }
 
   const buildOta = fs.readFileSync(path.join(ROOT, 'scripts/build-ota-patch.js'), 'utf8');
-  for (const needle of ['2026.11.28-D32', 'splash-preload.js', 'sgpc-ledger.ico']) {
+  const { buildNumber } = require('../version.json');
+  for (const needle of [buildNumber, 'splash-preload.js', 'sgpc-ledger.ico']) {
     assert.ok(buildOta.includes(needle), `scripts/build-ota-patch.js missing "${needle}"`);
   }
 });

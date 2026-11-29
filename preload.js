@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setZoomFactor: (factor) => ipcRenderer.invoke('desktop:set-zoom', Number(factor)),
   getAutoLaunch: () => ipcRenderer.invoke('desktop:get-auto-launch'),
   setAutoLaunch: (enabled) => ipcRenderer.invoke('desktop:set-auto-launch', Boolean(enabled)),
+  getMainMenuCommands: () => ipcRenderer.invoke('desktop:main-menu-list'),
+  runMainMenuCommand: (id) => ipcRenderer.invoke('desktop:main-menu-run', id),
   getDownloadFolder: () => ipcRenderer.invoke('desktop:get-download-folder'),
   chooseDownloadFolder: () => ipcRenderer.invoke('desktop:choose-download-folder'),
   showNotification: (payload) => ipcRenderer.invoke('desktop:notify', payload),
@@ -34,10 +36,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPrinters: () => ipcRenderer.invoke('printer:list'),
   printDocument: (options) => ipcRenderer.invoke('printer:print', options),
   printToPdf: (options) => ipcRenderer.invoke('printer:print-to-pdf', options),
-  openExternal: (filePath) => ipcRenderer.invoke('file:open-external', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('file:show-in-folder', filePath),
   readFileForPreview: (filePath) => ipcRenderer.invoke('file:preview-read', filePath),
-  downloadUrl: (url) => ipcRenderer.invoke('file:download-url', url),
   getScanners: () => ipcRenderer.invoke('scanner:list'),
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
   kickCashDrawer: (printerName) => ipcRenderer.invoke('cash-drawer:kick', printerName),
@@ -62,11 +62,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const handler = (_event, cmd) => callback(cmd);
     ipcRenderer.on('desktop:command', handler);
     return () => ipcRenderer.removeListener('desktop:command', handler);
-  },
-  onDownloadProgress: (callback) => {
-    const handler = (_event, progressInfo) => callback(progressInfo);
-    ipcRenderer.on('download-progress', handler);
-    return () => ipcRenderer.removeListener('download-progress', handler);
   },
   onDownloadCompleted: (callback) => {
     const handler = (_event, fileInfo) => callback(fileInfo);

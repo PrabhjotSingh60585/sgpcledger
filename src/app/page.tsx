@@ -253,14 +253,14 @@ export default function HomePage() {
               )}
             </button>
 
-            {/* What's New 3.0 Trigger */}
+            {/* What's New 4.0 Trigger */}
             <button
               onClick={() => setWhatsNewOpen(true)}
               className="h-9 px-3 rounded-xl border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
-              title="What's New in SGPC Ledger 3.0"
+              title="What's New in SGPC Ledger 4.0"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>What's New 3.0</span>
+              <span>What's New 4.0</span>
             </button>
 
             <Link href="/dashboard/help" className="hidden lg:inline-flex">
@@ -458,7 +458,7 @@ export default function HomePage() {
             onClick={() => setWhatsNewOpen(true)}
             className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
           >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 3.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 4.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
           </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
@@ -1848,7 +1848,7 @@ export default function HomePage() {
 
         </div>
       </footer>
-      <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
+      <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} defaultScope="Web" />
       <SpeedInsights />
 
     </div>

@@ -30,7 +30,7 @@ import {
 } from '@/lib/desktop-release-manifest';
 
 const READ_STORAGE_KEY = 'sgpc_desktop_read_releases_v32';
-const DISMISSED_FIRST_LAUNCH_KEY = 'sgpc_desktop_dismissed_v32_banner';
+const DISMISSED_FIRST_LAUNCH_KEY = 'sgpc_dismissed_v40_banner';
 
 const ALL_SCOPES: Array<ReleaseScopeTag | 'All'> = [
   'All',
@@ -171,7 +171,7 @@ export function WhatsNewModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="font-black tracking-tight text-white text-base sm:text-lg leading-snug break-words">
-                  SGPC LEDGER — Release Centre
+                  SGPC Ledger — What’s New 4.0
                 </DialogTitle>
                 <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase">
                   v{CURRENT_APP_VERSION}
@@ -221,7 +221,7 @@ export function WhatsNewModal({
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span>
-                <strong>Desktop 3.2 Installed:</strong> Press <kbd className="font-mono bg-black/30 px-1.5 py-0.5 rounded">Alt</kbd> to open SGPC KeyGuide or <kbd className="font-mono bg-black/30 px-1.5 py-0.5 rounded">Ctrl+K</kbd> for Gateway 3.0.
+                <strong>New in 4.0:</strong> From the dashboard, press <kbd className="font-mono bg-black/30 px-1.5 py-0.5 rounded">Ctrl+K</kbd>, type a slide code, and press Enter.
               </span>
             </div>
             <button

@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.1';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D41';
+export const CURRENT_APP_VERSION = '4.0.2';
+export const CURRENT_BUILD_NUMBER = '2026.11.29-D42';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -68,6 +68,59 @@ export const PUBLIC_WEBSITE_URL = 'https://sgpcledger.org';
 export const VERIFIED_COPYRIGHT = '© 2025–2026 Prabhjot Singh · Prepared for SGPC Institutional Evaluation';
 
 export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
+  {
+    version: CURRENT_APP_VERSION,
+    buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger 4.0 — Workspace, Shortcuts & Branch Dashboard',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 4.0 — ਕਾਰਜ-ਖੇਤਰ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਸ਼ਾਖਾ ਡੈਸ਼ਬੋਰਡ',
+    releaseDate: '2026-11-29',
+    commitRef: 'desktop-4.0.2',
+    channel: 'desktop-stable',
+    summary: 'Release 4.0.2 brings a single desktop launcher and command header, keyboard navigation across registered slides, a full-screen file viewer, and a redesigned branch dashboard.',
+    highlights: [
+      {
+        id: 'd42-desktop-entry',
+        category: 'Desktop Improvement',
+        title: 'One desktop launcher and command header',
+        description: 'Choose from six desktop portals. Principal is followed by Staff, which opens with key 4. Desktop commands are grouped in the workspace header.',
+        scopes: ['Desktop'],
+      },
+      {
+        id: 'd42-slides',
+        category: 'Feature',
+        title: 'Jump to an authorized slide by keyboard',
+        description: 'Open Gateway and type the displayed code for a slide, registered function, inventory or transport register, or report.',
+        shortcutHint: 'Ctrl+K → code → Enter',
+        scopes: ['Desktop', 'Web'],
+      },
+      {
+        id: 'd42-branch',
+        category: 'Portal Improvement',
+        title: 'Branch dashboard with interactive charts',
+        description: 'Use period filters, branch record cards, a purchase-status donut, an interactive trend, and approved-expense comparisons.',
+        scopes: ['Desktop', 'Web', 'Institutional'],
+        actionHref: '/dashboard',
+      },
+      {
+        id: 'd42-preview',
+        category: 'Desktop Improvement',
+        title: 'Full-screen File Preview',
+        description: 'Preview PDF, image, spreadsheet and text files. Minimize and restore the viewer, or print the active file to the default Windows printer.',
+        shortcutHint: 'Ctrl+O · Ctrl+Shift+P',
+        scopes: ['Desktop'],
+      },
+    ],
+    walkthroughs: [{
+      title: 'Go directly to a slide',
+      steps: ['Press Ctrl+K from the dashboard.', 'Enter EX for Examinations or search by slide name.', 'Press Enter to open the result.'],
+    }],
+    shortcutTips: [
+      { keys: 'Ctrl+K → code → Enter', description: 'Open an authorized slide, register or report.' },
+      { keys: '4', description: 'Open Staff sign-in from the desktop launcher.' },
+      { keys: 'Ctrl+O', description: 'Open desktop File Preview.' },
+      { keys: 'Ctrl+Shift+P', description: 'Print directly to the default Windows printer.' },
+    ],
+  },
   {
     version: '3.2.0',
     buildNumber: '2026.11.28-D32',

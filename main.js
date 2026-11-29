@@ -43,13 +43,17 @@ let mainWindow = null;
 let splashWindow = null;
 let desktopTray = null;
 const secondaryWindows = new Set();
+const completedPreviewDownloads = new WeakMap();
+const pendingDownloadPaths = new Set();
+let downloadListenerInstalled = false;
+let workspaceMenuCommands = new Map();
 let serverProcess = null;
 let embeddedMysqlProcess = null;
 let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.29-D41';
+const CURRENT_BUILD_NUMBER = '2026.11.29-D42';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -180,6 +184,29 @@ function isAppFunctionUrl(rawUrl) {
   } catch (_) {
     return false;
   }
+}
+
+function isLocalWorkspaceUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const port = process.env.PORT || '34567';
+    return url.protocol === 'http:' && url.port === port &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+function getDesktopRendererWindow(contents) {
+  if (!contents || contents.isDestroyed() || !isLocalWorkspaceUrl(contents.getURL())) return null;
+  const win = BrowserWindow.fromWebContents(contents);
+  return win && (win === mainWindow || secondaryWindows.has(win)) ? win : null;
+}
+
+function getDesktopIpcWindow(event) {
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
+      !isLocalWorkspaceUrl(event.senderFrame.url)) return null;
+  return getDesktopRendererWindow(event.sender);
 }
 
 function setRendererFullScreenFlag(active) {
@@ -611,64 +638,59 @@ function setupAutoPermissions() {
 
     session.defaultSession.setPermissionCheckHandler(() => true);
 
-    session.defaultSession.on('will-download', (event, item) => {
-      const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      try {
-        const folder = desktopConfig.downloadFolder || path.join(app.getPath('downloads'), 'SGPC Ledger');
-        fs.mkdirSync(folder, { recursive: true });
-        item.setSavePath(path.join(folder, item.getFilename()));
-      } catch (err) {
-        console.warn('[SGPC Desktop] Could not apply default download folder:', err && err.message);
-      }
-      const sendProgress = (state) => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        const totalBytes = item.getTotalBytes ? item.getTotalBytes() : 0;
-        const receivedBytes = item.getReceivedBytes ? item.getReceivedBytes() : 0;
-        const percent = totalBytes > 0 ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100)) : 0;
-        mainWindow.webContents.send('download-progress', {
-          id: downloadId,
-          filename: item.getFilename(),
-          url: item.getURL ? item.getURL() : '',
-          savePath: item.getSavePath ? item.getSavePath() : '',
-          mimeType: item.getMimeType ? item.getMimeType() : '',
-          receivedBytes,
-          totalBytes,
-          percent,
-          state,
-        });
-      };
-
-      item.on('updated', (e, state) => {
-        sendProgress(state === 'interrupted' ? 'interrupted' : 'progressing');
-      });
-
-      item.once('done', (event, state) => {
-        sendProgress(state);
-        if (state === 'completed' && mainWindow && !mainWindow.isDestroyed()) {
-          const savePath = item.getSavePath ? item.getSavePath() : '';
-          const fileInfo = {
-            id: downloadId,
-            filename: item.getFilename(),
-            url: item.getURL ? item.getURL() : '',
-            savePath: savePath,
-            mimeType: item.getMimeType(),
-            size: item.getTotalBytes(),
-          };
-          mainWindow.webContents.send('download-completed', fileInfo);
-          // Open in the In-App Downloader & Previewer for downloaded files
-          mainWindow.webContents.executeJavaScript(`
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('sgpc:open-downloader-preview', {
-                detail: ${JSON.stringify(fileInfo)}
-              }));
-            }
-          `).catch(() => { });
-        }
-      });
-    });
+    if (!downloadListenerInstalled) {
+      downloadListenerInstalled = true;
+      session.defaultSession.on('will-download', handleDesktopDownload);
+    }
   }
 
   // Register Windows Firewall rule silently on install/launch for LAN and local engine
+  registerDesktopNetworkAccess();
+}
+
+function handleDesktopDownload(_event, item, contents) {
+  if (!getDesktopRendererWindow(contents)) return;
+  const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let savePath;
+  let reservedPath;
+  try {
+    const folder = desktopConfig.downloadFolder || path.join(app.getPath('downloads'), 'SGPC Ledger');
+    const filename = path.basename(item.getFilename()) || 'SGPC document';
+    const { name, ext } = path.parse(filename);
+    fs.mkdirSync(folder, { recursive: true });
+    savePath = path.join(folder, filename);
+    let suffix = 1;
+    while (fs.existsSync(savePath) || pendingDownloadPaths.has(savePath.toLowerCase())) {
+      savePath = path.join(folder, `${name} (${suffix++})${ext}`);
+    }
+    reservedPath = savePath.toLowerCase();
+    pendingDownloadPaths.add(reservedPath);
+    item.setSavePath(savePath);
+  } catch (err) {
+    console.warn('[SGPC Desktop] Could not apply default download folder:', err && err.message);
+  }
+
+  // Browser/Chromium handles the transfer. The viewer receives a completed file.
+  item.once('done', (_doneEvent, state) => {
+    if (reservedPath) pendingDownloadPaths.delete(reservedPath);
+    if (state !== 'completed' || !getDesktopRendererWindow(contents)) return;
+    const completedPath = item.getSavePath();
+    if (!completedPath || !path.isAbsolute(completedPath)) return;
+    const allowed = completedPreviewDownloads.get(contents) || new Set();
+    if (allowed.size >= 100) allowed.delete(allowed.values().next().value);
+    allowed.add(path.normalize(completedPath));
+    completedPreviewDownloads.set(contents, allowed);
+    contents.send('download-completed', {
+      id: downloadId,
+      filename: path.basename(completedPath),
+      savePath: completedPath,
+      mimeType: item.getMimeType(),
+      size: item.getTotalBytes(),
+    });
+  });
+}
+
+function registerDesktopNetworkAccess() {
   if (process.platform === 'win32') {
     try {
       const execPath = process.execPath;
@@ -1788,9 +1810,22 @@ function trustPublisherCert() {
   }
 }
 
+async function printActiveWorkspace(direct = false) {
+  const contents = mainWindow?.webContents;
+  if (!contents || contents.isDestroyed()) return;
+  if (isLocalWorkspaceUrl(contents.getURL())) {
+    const handled = await contents.executeJavaScript(`(() => {
+      if (document.documentElement.dataset.sgpcFilePreviewOpen !== '1') return false;
+      window.dispatchEvent(new CustomEvent('sgpc:print-file-preview', { detail: { direct: ${direct} } }));
+      return true;
+    })()`).catch(() => false);
+    if (handled || contents.isDestroyed()) return;
+  }
+  contents.print({ silent: direct, printBackground: true });
+}
+
 /**
- * Builds the top application menu bar with Home navigation, Report printing,
- * Biometric terminal controls, and system utilities.
+ * Builds the Windows menu and registers the same commands for the desktop workspace.
  */
 function buildApplicationMenu(currentUrl, mode = 'local') {
   const isFullScreen = mainWindow ? mainWindow.isFullScreen() : false;
@@ -1801,11 +1836,13 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       submenu: [
         {
           label: 'Portal Launcher',
+          mirrorInWorkspace: false,
           accelerator: 'CmdOrCtrl+H',
           click: () => loadInternalPath('/desktop-launcher'),
         },
         {
           label: 'SGPC Gateway 3.0...',
+          mirrorInWorkspace: false,
           click: () => {
             if (mainWindow && !mainWindow.isDestroyed()) {
               mainWindow.webContents.send('desktop:command', { type: 'open-gateway' });
@@ -1813,27 +1850,25 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
-          label: 'Print Active Report / Voucher',
-          accelerator: 'CmdOrCtrl+P',
+          label: 'File Preview...',
+          mirrorInWorkspace: false,
+          accelerator: 'CmdOrCtrl+O',
           click: () => {
-            if (mainWindow) mainWindow.webContents.print();
+            const contents = mainWindow?.webContents;
+            if (!contents || !isLocalWorkspaceUrl(contents.getURL())) return;
+            return contents.executeJavaScript("window.dispatchEvent(new CustomEvent('sgpc:open-file-preview'))").catch(() => {});
           },
+        },
+        {
+          label: 'Print Active Report / Voucher',
+          mirrorInWorkspace: false,
+          accelerator: 'CmdOrCtrl+P',
+          click: () => printActiveWorkspace(),
         },
         {
           label: 'Print Directly to Default Printer',
           accelerator: 'CmdOrCtrl+Shift+P',
-          click: async () => {
-            if (!mainWindow || mainWindow.isDestroyed()) return;
-            const printers = typeof mainWindow.webContents.getPrintersAsync === 'function'
-              ? await mainWindow.webContents.getPrintersAsync()
-              : [];
-            const printer = printers.find((candidate) => candidate.isDefault) || printers[0];
-            mainWindow.webContents.print({
-              silent: true,
-              printBackground: true,
-              deviceName: printer ? printer.name : '',
-            });
-          },
+          click: () => printActiveWorkspace(true),
         },
         {
           label: 'Choose Default Save Folder...',
@@ -1851,6 +1886,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: 'Save Page as PDF...',
+          mirrorInWorkspace: false,
           click: async () => {
             if (!mainWindow) return;
             const { filePath } = await dialog.showSaveDialog(mainWindow, {
@@ -1887,6 +1923,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         { type: 'separator' },
         {
           label: 'Lock Application',
+          mirrorInWorkspace: false,
           accelerator: 'CmdOrCtrl+Shift+L',
           click: () => {
             if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1919,7 +1956,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: 'Tally Live Sync 4.0',
-          click: () => loadInternalPath('/dashboard/accounting-integration?tab=live-sync'),
+          click: () => loadInternalPath('/dashboard/accounts/tally-integration?tab=live-sync'),
         },
         {
           label: 'Fee Counter & Hub',
@@ -1980,11 +2017,9 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         { type: 'separator' },
         {
-          label: '🖨️ Print Active Page Now (Ctrl+P)',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.print();
-          },
+          label: 'Print Active View',
+          mirrorInWorkspace: false,
+          click: () => printActiveWorkspace(),
         },
       ],
     },
@@ -2038,6 +2073,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       submenu: [
         {
           label: '🔄 Check for Online Over-The-Air (OTA) Updates...',
+          mirrorInWorkspace: false,
           click: () => {
             runCloudOtaCheck(true).catch((err) => {
               dialog.showErrorBox('Cloud OTA Check Failed', `Could not check for updates:\n${err.message}`);
@@ -2050,6 +2086,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: '🚀 Launch Rapid In-Place Updater (SGPC Ledger Update.exe)',
+          confirmInWorkspace: 'Launch the local SGPC updater? An update can close the desktop workspace.',
           click: () => launchRapidUpdater(),
         },
         { type: 'separator' },
@@ -2076,6 +2113,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: '🛡️ Trust Publisher & Fix Smart App Control',
+          confirmInWorkspace: 'Add the SGPC publisher certificate to the Windows Trusted Publishers store?',
           click: () => trustPublisherCert(),
         },
         {
@@ -2089,6 +2127,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       submenu: [
         {
           label: isFullScreen ? '⛶ Exit Full Screen' : '⛶ Enter Full Screen',
+          mirrorInWorkspace: false,
           accelerator: 'F11',
           click: () => {
             if (mainWindow) {
@@ -2099,8 +2138,8 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
-          label: '⛶ Exit Full Screen (Esc)',
-          accelerator: 'Escape',
+          label: '⛶ Exit Full Screen',
+          mirrorInWorkspace: false,
           enabled: isFullScreen,
           click: () => {
             if (mainWindow && mainWindow.isFullScreen()) {
@@ -2199,7 +2238,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
-          label: "What's New in Desktop 3.2",
+          label: "What's New 4.0",
           click: () => {
             if (mainWindow && !mainWindow.isDestroyed()) {
               mainWindow.webContents.send('desktop:command', { type: 'open-whats-new' });
@@ -2219,8 +2258,21 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
     },
   ];
 
-  const menu = Menu.buildFromTemplate(template);
+  const commands = new Map();
+  const menu = Menu.buildFromTemplate(template.map((group, groupIndex) => ({
+    ...group,
+    submenu: group.submenu.map(({ confirmInWorkspace, mirrorInWorkspace, ...item }, itemIndex) => {
+      if (item.type === 'separator') return item;
+      const id = `workspace-menu-${groupIndex}-${itemIndex}`;
+      const mirror = mirrorInWorkspace !== false && !['Navigation', 'Help & About'].includes(group.label);
+      commands.set(id, { item, confirmInWorkspace, mirror });
+      return { ...item, id };
+    }),
+  })));
   Menu.setApplicationMenu(menu);
+  // The workspace renders this command list in its own header.
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setMenuBarVisibility(false);
+  workspaceMenuCommands = commands;
 }
 
 function updateWindowTitle(statusSuffix) {
@@ -3024,6 +3076,63 @@ function createWindow() {
 }
 
 // IPC Handlers for OTA Updates, Smart App Control, and Hardware Services
+ipcMain.handle('desktop:main-menu-list', (event) => {
+  if (getDesktopIpcWindow(event) !== mainWindow || !mainWindow) return [];
+  const groups = Menu.getApplicationMenu()?.items || [];
+  return groups.map((group) => ({
+    label: group.label,
+    items: (group.submenu?.items || [])
+      .filter((item) => item.visible && workspaceMenuCommands.get(item.id)?.mirror)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        accelerator: item.accelerator || undefined,
+        enabled: item.enabled,
+        checked: item.type === 'checkbox' ? item.checked : undefined,
+      })),
+  })).filter((group) => group.items.length > 0);
+});
+
+ipcMain.handle('desktop:main-menu-run', async (event, id) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win || win !== mainWindow) return { success: false, error: 'Main desktop workspace required.' };
+  const action = typeof id === 'string' ? workspaceMenuCommands.get(id) : null;
+  const menuItem = action && Menu.getApplicationMenu()?.getMenuItemById(id);
+  if (!menuItem?.enabled || !menuItem.visible) return { success: false, error: 'Command unavailable.' };
+
+  try {
+    if (action.confirmInWorkspace) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning',
+        title: 'Confirm desktop command',
+        message: action.confirmInWorkspace,
+        buttons: ['Continue', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (response !== 0) return { success: true };
+      if (win.isDestroyed() || getDesktopIpcWindow(event) !== win) {
+        return { success: false, error: 'Desktop workspace changed.' };
+      }
+    }
+
+    if (action.item.click) {
+      if (menuItem.type === 'checkbox') menuItem.checked = !menuItem.checked;
+      await action.item.click(menuItem, win);
+    } else {
+      const zoomActions = { resetZoom: 0, zoomIn: 0.5, zoomOut: -0.5 };
+      const step = zoomActions[action.item.role];
+      if (step === undefined) return { success: false, error: 'Command unavailable.' };
+      const contents = win.webContents;
+      const level = step === 0 ? 0 : contents.getZoomLevel() + step;
+      contents.setZoomLevel(Math.max(-3, Math.min(3, level)));
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Desktop command failed.' };
+  }
+});
+
 ipcMain.handle('desktop:get-download-folder', async () => desktopConfig.downloadFolder);
 
 ipcMain.handle('desktop:choose-download-folder', async () => {
@@ -3055,29 +3164,13 @@ ipcMain.handle('printer:list', async () => {
 });
 
 ipcMain.handle('printer:print', async (event, options = {}) => {
-  if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
+  const win = getDesktopIpcWindow(event);
+  if (!win) return { success: false, error: 'No active desktop workspace.' };
   return new Promise((resolve) => {
     try {
-      const printOptions = { ...options };
-      if (printOptions.direct && !printOptions.deviceName && typeof mainWindow.webContents.getPrintersAsync === 'function') {
-        mainWindow.webContents.getPrintersAsync().then((printers) => {
-          const defaultPrinter = printers.find((printer) => printer.isDefault) || printers[0];
-          printOptions.deviceName = defaultPrinter ? defaultPrinter.name : '';
-          printOptions.silent = true;
-          mainWindow.webContents.print({
-            silent: true,
-            printBackground: true,
-            deviceName: printOptions.deviceName,
-            copies: printOptions.copies || 1,
-            pageSize: printOptions.pageSize || 'A4',
-            landscape: printOptions.landscape || false,
-          }, (success, failureReason) => resolve({ success, failureReason: failureReason || null }));
-        }).catch((err) => resolve({ success: false, error: err.message }));
-        return;
-      }
-      mainWindow.webContents.print(
+      win.webContents.print(
         {
-          silent: options.silent || false,
+          silent: Boolean(options.direct || options.silent),
           printBackground: true,
           deviceName: options.deviceName || '',
           copies: options.copies || 1,
@@ -3094,28 +3187,19 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
   });
 });
 
-ipcMain.handle('file:open-external', async (event, filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
-    shell.openPath(filePath);
-    return { success: true };
-  }
-  return { success: false, error: 'File not found' };
-});
+function getCompletedPreviewPath(event, filePath) {
+  if (!getDesktopIpcWindow(event) || typeof filePath !== 'string' || !path.isAbsolute(filePath)) return null;
+  const fullPath = path.normalize(filePath);
+  return completedPreviewDownloads.get(event.sender)?.has(fullPath) ? fullPath : null;
+}
 
 ipcMain.handle('file:show-in-folder', async (event, filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
-    shell.showItemInFolder(filePath);
+  const completedPath = getCompletedPreviewPath(event, filePath);
+  if (completedPath && fs.existsSync(completedPath)) {
+    shell.showItemInFolder(completedPath);
     return { success: true };
   }
   return { success: false, error: 'File not found' };
-});
-
-ipcMain.handle('file:download-url', async (event, url) => {
-  if (url && mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.downloadURL(String(url));
-    return { success: true };
-  }
-  return { success: false, error: 'Download window unavailable' };
 });
 
 ipcMain.handle('ota:start-download', async (event, info) => {
@@ -3147,30 +3231,28 @@ ipcMain.handle('ota:install-later', async () => {
 
 ipcMain.handle('file:preview-read', async (event, filePath) => {
   try {
-    if (!filePath || !fs.existsSync(filePath)) {
-      return { success: false, error: 'File not found on disk.' };
+    const completedPath = getCompletedPreviewPath(event, filePath);
+    if (!completedPath) {
+      return { success: false, error: 'Select the file in File Preview.' };
     }
-    const stat = fs.statSync(filePath);
+    const stat = await fs.promises.lstat(completedPath);
+    if (!stat.isFile()) return { success: false, error: 'Preview requires a regular file.' };
     const maxBytes = 20 * 1024 * 1024;
     if (stat.size > maxBytes) {
       return {
         success: false,
         tooLarge: true,
         size: stat.size,
-        filename: path.basename(filePath),
-        error: `File is ${(stat.size / (1024 * 1024)).toFixed(1)} MB; open externally to view.`,
+        filename: path.basename(completedPath),
+        error: `This file is ${(stat.size / (1024 * 1024)).toFixed(1)} MB. In-app previews support files up to 20 MB.`,
       };
     }
-    const buf = fs.readFileSync(filePath);
-    const ext = path.extname(filePath).toLowerCase();
-    const isText = ['.txt', '.log', '.csv', '.tsv', '.json', '.md', '.xml', '.html', '.htm', '.sql', '.dat'].includes(ext);
+    const buf = await fs.promises.readFile(completedPath);
     return {
       success: true,
-      filename: path.basename(filePath),
-      ext,
+      filename: path.basename(completedPath),
       size: stat.size,
       base64: buf.toString('base64'),
-      textContent: isText ? buf.toString('utf8') : undefined,
     };
   } catch (err) {
     return { success: false, error: err && err.message ? err.message : 'Preview read failed' };
@@ -3406,6 +3488,7 @@ ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
     },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.setMenuBarVisibility(false);
   secondaryWindows.add(win);
   win.on('closed', () => secondaryWindows.delete(win));
   await win.loadURL(`http://127.0.0.1:${port}${cleanRoute}`);

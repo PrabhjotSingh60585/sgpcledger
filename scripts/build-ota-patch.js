@@ -4,7 +4,7 @@
  * SGPC LEDGER - OVER-THE-AIR (OTA) DELTA UPDATE & RAPID UPDATER BUILDER
  *
  * Generates ONLY:
- *   1. assets/sgpc-ledger-ota-update.zip & public/assets/sgpc-ledger-ota-update.zip
+ *   1. assets/sgpc-ledger-ota-update.zip
  *   2. assets/SGPC Ledger Update.exe (standalone rapid updater with embedded ZIP payload)
  *   3. version.json & public/version.json (with sha512 & byte size)
  *   4. files-manifest.json & public/files-manifest.json
@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
 
 const rootDir = path.join(__dirname, '..');
 const assetsDir = path.join(rootDir, 'assets');
@@ -120,8 +120,8 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D41',
-  releaseName: 'SGPC Ledger Desktop 4.0.1',
+  buildNumber: '2026.11.29-D42',
+  releaseName: 'SGPC Ledger Desktop 4.0.2',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
@@ -131,7 +131,10 @@ const versionMeta = {
     'Automatic fullscreen for the launcher, login and desktop workspace',
     'Configurable default save folder and direct printing',
     '6-Scene Cinematic Startup Animation driven by real initialization progress',
-    'Desktop Portal Launcher for seven institutional portals',
+    'Desktop Portal Launcher for six institutional portals',
+    'One desktop command header and a single desktop sign-in launcher',
+    'Keyboard navigation codes for registered slides, registers and reports',
+    'Full-screen File Preview and permission-scoped Branch Dashboard charts',
     'Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions',
     'SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports',
     'Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification',
@@ -312,8 +315,22 @@ if (fs.existsSync(zipPath)) {
 }
 
 console.log('[2/5] Compressing OTA delta files into sgpc-ledger-ota-update.zip...');
-const psZipCmd = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${otaStagingDir}', '${zipPath}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
-execSync(psZipCmd, { stdio: 'inherit' });
+// Use the same 7-Zip toolset as the installer. Standard Deflate is supported by both Windows patch readers.
+const compressZip = `
+  const { execFileSync } = require('child_process');
+  const { getPath7za } = require('app-builder-lib/out/toolsets/7zip');
+  const [source, destination] = process.argv.slice(1);
+  getPath7za().then((sevenZip) => {
+    execFileSync(sevenZip, ['a', '-tzip', '-mm=Deflate', '-mx=9', '-mfb=128', '-mpass=3', '-mtc=off', '-bsp0', destination, '*'], {
+      cwd: source,
+      stdio: 'inherit',
+    });
+  }).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+`;
+execFileSync(process.execPath, ['-e', compressZip, otaStagingDir, zipPath], { cwd: rootDir, stdio: 'inherit' });
 
 const zipStats = fs.statSync(zipPath);
 const zipSizeMb = (zipStats.size / (1024 * 1024)).toFixed(2);
@@ -323,7 +340,7 @@ if (zipStats.size > 98 * 1024 * 1024) {
   console.warn(`WARNING: sgpc-ledger-ota-update.zip is ${zipSizeMb} MB (close to or exceeding GitHub's 100 MB git push limit).`);
 }
 
-// Keep ZIP locally in assets/ for embedding & offline LAN, and publish ~80MB SGPC Ledger Update.exe in public/assets/ (under GitHub 100MB limit)
+// Keep the ZIP locally for offline use and embed it in the published updater executable.
 let zipSha512 = '';
 try {
   zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
@@ -351,7 +368,7 @@ try {
   console.warn('Authenticode signing notice:', err.message);
 }
 
-// Mirror signed ~80MB SGPC Ledger Update.exe to public/assets/ for cloud & GitHub delivery; clean redundant installer/zip from public/assets/
+// Mirror the signed updater to public/assets for cloud delivery.
 fs.copyFileSync(updaterOut, path.join(publicAssetsDir, 'SGPC Ledger Update.exe'));
 for (const stalePublic of ['SGPC Ledger Setup.exe', 'sgpc-ledger-ota-update.zip']) {
   const p = path.join(publicAssetsDir, stalePublic);

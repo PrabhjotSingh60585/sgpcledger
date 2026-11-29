@@ -12,6 +12,7 @@ import {
   type DesktopFeature,
   type MainMenuGroupId,
 } from '@/lib/desktop-feature-registry';
+import { isDesktopCommandVisible } from '@/lib/desktop-command-registry';
 import type { PortalId } from '@/lib/portal-registry';
 import { cn } from '@/lib/utils';
 
@@ -36,7 +37,7 @@ export function SgpcExplorerDialog({
   const [selectedGroup, setSelectedGroup] = useState<MainMenuGroupId | 'all'>('all');
 
   const results = useMemo(() => {
-    const matched = searchDesktopFeatures(query, portalId);
+    const matched = searchDesktopFeatures(query, portalId).filter(({ route }) => isDesktopCommandVisible(route));
     if (selectedGroup === 'all') return matched;
     return matched.filter((f) => f.category === selectedGroup);
   }, [query, portalId, selectedGroup]);

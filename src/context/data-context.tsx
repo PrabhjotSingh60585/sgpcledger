@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion, deleteField } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId, arrayUnion, deleteField, type DocumentData } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -39,6 +39,19 @@ import {
   mergeWorkflowDefinitions,
 } from '@/lib/admin-branches-workflows';
 
+type PermissionSettingsStatus = 'loading' | 'ready' | 'error';
+type BranchRecordStatus = 'loading' | 'ready' | 'error';
+type BranchRecordStatuses = Record<
+  'advances' | 'expenses' | 'purchaseOrders' | 'salaries' | 'studentReceipts' | 'stockLedgerEntries' | 'fiscalBudgets',
+  BranchRecordStatus
+>;
+
+function collectionStatus(rows: unknown[] | null, loading: boolean, error: Error | null): BranchRecordStatus {
+  if (error) return 'error';
+  if (loading) return 'loading';
+  return rows ? 'ready' : 'error';
+}
+
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
   currentUser: User | null;
@@ -48,6 +61,8 @@ interface DataContextType {
   isExecutive: boolean;
   isHeadOffice: boolean;
   canApproveSalaryAdvances: boolean;
+  permissionSettingsStatus: PermissionSettingsStatus;
+  branchRecordStatuses: BranchRecordStatuses;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   userPermissionOverrides: UserPermissionOverrides;
@@ -414,52 +429,72 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   });
   const [userPermissionOverrides, setUserPermissionOverrides] = React.useState<UserPermissionOverrides>({});
   const [branchPermissionBoundaries, setBranchPermissionBoundaries] = React.useState<BranchPermissionBoundaries>({});
+  const [permissionSettings, setPermissionSettings] = React.useState<{ uid: string; status: PermissionSettingsStatus } | null>(null);
+  const permissionUserId = user?.uid;
+  const permissionSettingsStatus = permissionSettings?.uid === permissionUserId ? permissionSettings?.status ?? 'loading' : 'loading';
   const [legacyBranchTeamMembers, setLegacyBranchTeamMembers] = React.useState<TeamMember[]>([]);
 
-  // Real-time synchronization of Super Admin 2FA Policy Tree
+  // Real-time synchronization of system access settings and the 2FA policy tree.
   React.useEffect(() => {
-    if (!db) return;
-    const unsub = onSnapshot(doc(db, 'system_settings', 'super_admin_config'), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        if (data?.twoFactorPolicies) {
-          setTwoFactorPolicies({
-            ...defaultTwoFactorPolicyTree,
-            ...data.twoFactorPolicies,
-          });
-        }
-        if (data?.enabledFeatures) {
-          setEnabledFeatures(data.enabledFeatures);
-        }
-        if (data?.rolePermissions) {
-          setRolePermissions({
-            admin: data.rolePermissions.admin || {},
-            branch: data.rolePermissions.branch || {}
-          });
-        }
-      }
-    }, (err) => console.warn('2FA Policy subscription notice:', err));
+    if (!db || !permissionUserId) {
+      setPermissionSettings(null);
+      return;
+    }
+    const outcomes = new Map<string, 'settled' | 'cache-miss' | 'error'>();
+    const syncStatus = () => {
+      const states = [...outcomes.values()];
+      const status: PermissionSettingsStatus = states.includes('error')
+        ? 'error'
+        : states.length < 3 ? 'loading'
+        : states.every((state) => state === 'settled') ? 'ready'
+        : navigator.onLine ? 'loading' : 'error';
+      setPermissionSettings((previous) => previous?.uid === permissionUserId && previous.status === status
+        ? previous
+        : { uid: permissionUserId, status });
+    };
 
-    // Separate real-time listener for per-user permission overrides
-    const unsubOverrides = onSnapshot(doc(db, 'system_settings', 'user_permission_overrides'), (snap) => {
-      if (snap.exists()) {
-        setUserPermissionOverrides(snap.data() as UserPermissionOverrides);
-      } else {
-        setUserPermissionOverrides({});
-      }
-    }, (err) => console.warn('Permission overrides subscription notice:', err));
+    function observeSettings(settingId: string, apply: (data: DocumentData | undefined) => void) {
+      return onSnapshot(doc(db, 'system_settings', settingId), { includeMetadataChanges: true }, (snapshot) => {
+        // A cached document can supply offline access settings. An empty cache
+        // cannot establish that the document is absent or that defaults apply.
+        if (snapshot.metadata.fromCache && !snapshot.exists()) {
+          if (!outcomes.has(settingId)) outcomes.set(settingId, 'cache-miss');
+        } else {
+          apply(snapshot.data());
+          outcomes.set(settingId, 'settled');
+        }
+        syncStatus();
+      }, (error) => {
+        outcomes.set(settingId, 'error');
+        syncStatus();
+        console.warn(`System settings subscription notice (${settingId}):`, error);
+      });
+    }
 
-    // Real-time listener for Admin-defined Branch Permission Boundaries
-    const unsubBoundaries = onSnapshot(doc(db, 'system_settings', 'branch_permission_boundaries'), (snap) => {
-      if (snap.exists()) {
-        setBranchPermissionBoundaries(snap.data() as BranchPermissionBoundaries);
-      } else {
-        setBranchPermissionBoundaries({});
+    const unsubConfig = observeSettings('super_admin_config', (data) => {
+      if (data?.twoFactorPolicies) {
+        setTwoFactorPolicies({ ...defaultTwoFactorPolicyTree, ...data.twoFactorPolicies });
       }
-    }, (err) => console.warn('Branch boundaries subscription notice:', err));
+      setEnabledFeatures(data?.enabledFeatures || {});
+      setRolePermissions({ admin: data?.rolePermissions?.admin || {}, branch: data?.rolePermissions?.branch || {} });
+    });
+    const unsubOverrides = observeSettings('user_permission_overrides', (data) => {
+      setUserPermissionOverrides((data ?? {}) as UserPermissionOverrides);
+    });
+    const unsubBoundaries = observeSettings('branch_permission_boundaries', (data) => {
+      setBranchPermissionBoundaries((data ?? {}) as BranchPermissionBoundaries);
+    });
 
-    return () => { unsub(); unsubOverrides(); unsubBoundaries(); };
-  }, [db]);
+    window.addEventListener('online', syncStatus);
+    window.addEventListener('offline', syncStatus);
+    return () => {
+      unsubConfig();
+      unsubOverrides();
+      unsubBoundaries();
+      window.removeEventListener('online', syncStatus);
+      window.removeEventListener('offline', syncStatus);
+    };
+  }, [db, permissionUserId]);
 
   const [isSyncingCloudData, setIsSyncingCloudData] = React.useState(false);
   const [lastCloudSyncTime, setLastCloudSyncTime] = React.useState<string | null>(() => {
@@ -974,12 +1009,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'parties');
     return branchRootId ? collection(db, 'users', branchRootId, 'parties') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
-  const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => {
+  const { data: advances, isLoading: isAdvancesLoading, error: advancesError } = useCollection<Advance>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'advances');
     return branchRootId ? collection(db, 'users', branchRootId, 'advances') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
-  const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => {
+  const { data: expenses, isLoading: isExpensesLoading, error: expensesError } = useCollection<Expense>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'expenses');
     return branchRootId ? collection(db, 'users', branchRootId, 'expenses') : null;
@@ -1055,7 +1090,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return [...(employeesData || []), linkedStaffEmployee];
   }, [employeesData, linkedStaffEmployee]);
 
-  const { data: salariesData, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
+  const { data: salariesData, isLoading: isSalariesLoading, error: salariesError } = useCollection<Salary>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collection(db, 'salaries');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
@@ -1121,7 +1156,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_categories');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_categories') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: stockLedgerEntries } = useCollection<StockLedgerEntry>(useMemoFirebase(() => {
+  const { data: stockLedgerEntries, isLoading: isStockLedgerLoading, error: stockLedgerError } = useCollection<StockLedgerEntry>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_ledger');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_ledger') : null;
@@ -1151,7 +1186,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stationery_sets');
     return branchRootId ? collection(db, 'users', branchRootId, 'stationery_sets') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: purchaseOrders } = useCollection<PurchaseOrder>(useMemoFirebase(() => {
+  const { data: purchaseOrders, isLoading: isPurchaseOrdersLoading, error: purchaseOrdersError } = useCollection<PurchaseOrder>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'purchase_orders');
     if (!branchRootId) return null;
@@ -1309,7 +1344,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ? query(collection(db, 'transport_routes'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'transport_routes'), where('branchId', '==', branchRootId));
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: fiscalBudgets } = useCollection<FiscalBudget>(useMemoFirebase(() => {
+  const { data: fiscalBudgets, isLoading: isFiscalBudgetsLoading, error: fiscalBudgetsError } = useCollection<FiscalBudget>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fiscal_budgets');
     if (!branchRootId) return null;
@@ -1392,7 +1427,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ? query(collection(db, 'fee_discounts'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'fee_discounts'), where('branchId', '==', branchRootId));
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: studentReceipts } = useCollection<StudentReceipt>(useMemoFirebase(() => {
+  const { data: studentReceipts, isLoading: isStudentReceiptsLoading, error: studentReceiptsError } = useCollection<StudentReceipt>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'student_receipts');
     if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
@@ -4358,7 +4393,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [branchRootId]);
 
   const contextValue: DataContextType = React.useMemo(() => ({
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers: filterAdminDemoRows(allUsers, excludeDemoRecordsFromAdmin), safeUsers: filterAdminDemoRows(safeUsers, excludeDemoRecordsFromAdmin), safeNonAdminUsers: filterAdminDemoRows(safeNonAdminUsers, excludeDemoRecordsFromAdmin), selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    branchRecordStatuses: {
+      advances: collectionStatus(advances, isAdvancesLoading, advancesError),
+      expenses: collectionStatus(expenses, isExpensesLoading, expensesError),
+      purchaseOrders: collectionStatus(purchaseOrders, isPurchaseOrdersLoading, purchaseOrdersError),
+      salaries: collectionStatus(salariesData, isSalariesLoading, salariesError),
+      studentReceipts: collectionStatus(studentReceipts, isStudentReceiptsLoading, studentReceiptsError),
+      stockLedgerEntries: collectionStatus(stockLedgerEntries, isStockLedgerLoading, stockLedgerError),
+      fiscalBudgets: collectionStatus(fiscalBudgets, isFiscalBudgetsLoading, fiscalBudgetsError),
+    },
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, permissionSettingsStatus, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers: filterAdminDemoRows(allUsers, excludeDemoRecordsFromAdmin), safeUsers: filterAdminDemoRows(safeUsers, excludeDemoRecordsFromAdmin), safeNonAdminUsers: filterAdminDemoRows(safeNonAdminUsers, excludeDemoRecordsFromAdmin), selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: filterAdminDemoRows(branches, excludeDemoRecordsFromAdmin), activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: filterAdminDemoRows(donations, excludeDemoRecordsFromAdmin), golakCounts: filterAdminDemoRows(golakCounts, excludeDemoRecordsFromAdmin), addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms: filterAdminDemoRows(rooms, excludeDemoRecordsFromAdmin), guests: filterAdminDemoRows(guests, excludeDemoRecordsFromAdmin), bookings: filterAdminDemoRows(bookings, excludeDemoRecordsFromAdmin), addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -4401,7 +4445,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     setUserPermissionOverridesBatch,
     saveUserDutyPermissions,
   }), [
-    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, excludeDemoRecordsFromAdmin, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    advancesError, expensesError, salariesError, stockLedgerError, purchaseOrdersError, fiscalBudgetsError, studentReceiptsError,
+    isAdvancesLoading, isExpensesLoading, isStockLedgerLoading, isPurchaseOrdersLoading, isFiscalBudgetsLoading, isStudentReceiptsLoading,
+    salariesData,
+    updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, excludeDemoRecordsFromAdmin, permissionSettingsStatus, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches, activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations, golakCounts, addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms, guests, bookings, addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -4460,6 +4507,16 @@ const defaultFallbackContext: DataContextType = {
   isExecutive: false,
   isHeadOffice: false,
   canApproveSalaryAdvances: false,
+  permissionSettingsStatus: 'loading',
+  branchRecordStatuses: {
+    advances: 'loading',
+    expenses: 'loading',
+    purchaseOrders: 'loading',
+    salaries: 'loading',
+    studentReceipts: 'loading',
+    stockLedgerEntries: 'loading',
+    fiscalBudgets: 'loading',
+  },
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
   userPermissionOverrides: {},
