@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { AccountingIntegrationV3Shell } from '@/components/accounting/accounting-integration-v3-shell';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -127,6 +128,29 @@ type ImportSource = 'masters' | 'transactions' | 'combined';
 const exportFormats = '.xml,.xlsx,.xls,.csv';
 
 export default function TallyIntegrationPage() {
+  const [legacy, setLegacy] = useState(false);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
+        <div>
+          <h1 className="font-semibold">Tally Import &amp; Sync</h1>
+          <p className="text-xs text-muted-foreground">{legacy ? 'Established accounting import and posting workflow' : 'V3 master and transaction workspaces (preview)'}</p>
+        </div>
+        <Button variant="outline" onClick={() => setLegacy(value => !value)}>
+          {legacy ? 'Open V3 Workbench' : 'Open Accounting Import & Posting'}
+        </Button>
+      </div>
+      <div hidden={legacy}>
+        <React.Suspense fallback={<p role="status">Loading Tally workbench…</p>}>
+          <AccountingIntegrationV3Shell />
+        </React.Suspense>
+      </div>
+      {legacy && <LegacyTallyIntegrationPage />}
+    </div>
+  );
+}
+
+function LegacyTallyIntegrationPage() {
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
