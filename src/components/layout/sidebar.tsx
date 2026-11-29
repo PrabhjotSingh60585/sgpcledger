@@ -877,7 +877,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ' : 'Examination Centre',
           icon: ClipboardCheck,
           color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['branch', 'staff'],
+          roles: ['branch', 'staff', 'principal', 'admin', 'auditor', 'executive', 'assistant_director', 'head_office', 'student'],
           featureId: 'examinations',
           subItems: [
             { href: '/dashboard/examinations?tab=overview', label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Examination Dashboard', icon: LayoutDashboard },
@@ -1095,10 +1095,9 @@ export function AppSidebar() {
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
     if (isBranchScoped && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
-    // Academic exclusion for Admin / Auditor ("no need of academic in admin")
-    const isAcademicFeature = ['timetable', 'examinations', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
+    // Academic exclusion for Admin / Auditor ("no need of academic in admin") — Examination Centre remains visible
+    const isAcademicFeature = ['timetable', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
       href.startsWith('/dashboard/academics') ||
-      href.startsWith('/dashboard/examinations') ||
       href.startsWith('/dashboard/academic-planner') ||
       href.startsWith('/dashboard/student-ranking');
     if (isAcademicFeature && (isAdmin || roleType === 'admin' || (portalId as any) === 'auditor' || isCentralAdminRole)) {
