@@ -1,6 +1,7 @@
 'use client';
 
 import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
+import { resolveExamWorkspaceTab } from '@/lib/academics/examination-engine-4';
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -69,7 +70,22 @@ export function ExaminationCentre() {
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
   const [tab, setTab] = React.useState('overview');
-  React.useEffect(() => { const requested = searchParams.get('tab'); if (requested && NAV.some(([value]) => value === requested)) setTab(requested); }, [searchParams]);
+  React.useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (!requested) return;
+    if (NAV.some(([value]) => value === requested)) {
+      setTab(requested);
+      return;
+    }
+    const mapped = resolveExamWorkspaceTab(requested);
+    const fallbackMap: Record<string, string> = {
+      paper_studio: 'papers',
+      operations: 'duty',
+      evaluation: 'marks',
+      administration: 'promotion',
+    };
+    setTab(fallbackMap[mapped] || mapped);
+  }, [searchParams]);
   const [selectedExam, setSelectedExam] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [form, setForm] = React.useState({ name: '', type: 'Unit Test', academicYear: '2026-27', className: '', subject: '', examDate: '', maxMarks: '100', passMarks: '33' });
