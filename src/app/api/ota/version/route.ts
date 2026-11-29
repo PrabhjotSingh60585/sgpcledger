@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { CURRENT_APP_VERSION, getReleaseCopy, RELEASE_CLOSING_QUOTE } from '@/lib/desktop-release-manifest';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export async function GET() {
       if (fs.existsSync(candidate)) {
         const raw = fs.readFileSync(candidate, 'utf8');
         const parsed = JSON.parse(raw);
-        return NextResponse.json(parsed, {
+        return NextResponse.json({ ...parsed, closingQuote: parsed.closingQuote || RELEASE_CLOSING_QUOTE }, {
           headers: {
             'Cache-Control': 'no-store, no-cache, must-revalidate',
             'Access-Control-Allow-Origin': '*',
@@ -28,20 +29,12 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '3.2.0',
-        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
+        version: CURRENT_APP_VERSION,
+        ...getReleaseCopy(),
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
         credit: 'Developed by Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
-        features: [
-          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
-          '6-Scene Cinematic Startup Animation with real engine, security, and integration checks',
-          'Exclusive Desktop Portal Launcher with all 9 institutional portals & external public website card',
-          'Centralized Desktop Command Engine, animated Alt SGPC KeyGuide & contextual F1-F12 actions',
-          'SGPC Gateway 3.0 with bilingual search, recent/favourite commands, registers & report discovery',
-          'Native Tally Live Sync 4.0 over 127.0.0.1:9000 with master-first order and idempotent voucher push',
-        ],
         type: 'updater_exe',
         filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',
         updaterUrl: 'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',

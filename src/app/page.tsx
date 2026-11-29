@@ -10,6 +10,7 @@ import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { SchoolsDirectorySection } from '@/components/home/schools-directory-section';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
+import { CURRENT_APP_VERSION, RELEASE_CLOSING_QUOTE, getLatestRelease } from '@/lib/desktop-release-manifest';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -257,10 +258,10 @@ export default function HomePage() {
             <button
               onClick={() => setWhatsNewOpen(true)}
               className="h-9 px-3 rounded-xl border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 transition-all shadow-sm"
-              title="What's New in SGPC Ledger 4.0"
+              title={`What's New in SGPC Ledger ${CURRENT_APP_VERSION}`}
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>What's New 4.0</span>
+              <span>What's New {CURRENT_APP_VERSION}</span>
             </button>
 
             <Link href="/dashboard/help" className="hidden lg:inline-flex">
@@ -458,13 +459,18 @@ export default function HomePage() {
             onClick={() => setWhatsNewOpen(true)}
             className="h-14 px-8 rounded-2xl border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-400/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 text-slate-900 dark:text-amber-300 font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all transform hover:scale-105 hover:border-amber-400"
           >
-            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in 4.0 (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" /> What's New in {CURRENT_APP_VERSION} (ਨਵੀਆਂ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ)
           </Button>
           <Link href="/login">
             <Button size="lg" variant="outline" className="h-14 px-8 rounded-2xl border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-black text-sm uppercase tracking-wider shadow-sm gap-2.5 backdrop-blur-md transition-all hover:border-amber-400">
               <Building2 className="w-4 h-4 text-amber-500" /> ਲਾਗਇਨ ਪੋਰਟਲ (Launch Portals)
             </Button>
           </Link>
+        </div>
+
+        <div className="mt-5 max-w-3xl text-center text-sm text-slate-700 dark:text-slate-300">
+          <p>{getLatestRelease().summary}</p>
+          <p className="mt-2 font-semibold italic">“{RELEASE_CLOSING_QUOTE}”</p>
         </div>
 
         {/* Core Pillars Metrics Strip with Gurmukhi Subtitles */}

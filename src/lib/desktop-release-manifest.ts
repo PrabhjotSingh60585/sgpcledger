@@ -58,6 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
+export const RELEASE_CLOSING_QUOTE = 'Less Manual Work. Greater Productivity. Smarter Institutional Management.';
+
 export const CURRENT_APP_VERSION = '4.0.2';
 export const CURRENT_BUILD_NUMBER = '2026.11.29-D42';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
@@ -71,44 +73,116 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'SGPC Ledger 4.0 — Workspace, Shortcuts & Branch Dashboard',
+    releaseName: 'SGPC Ledger Desktop 4.0.2 — Major Update',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 4.0 — ਕਾਰਜ-ਖੇਤਰ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਸ਼ਾਖਾ ਡੈਸ਼ਬੋਰਡ',
     releaseDate: '2026-11-29',
     commitRef: 'desktop-4.0.2',
     channel: 'desktop-stable',
-    summary: 'Release 4.0.2 brings a single desktop launcher and command header, keyboard navigation across registered slides, a full-screen file viewer, and a redesigned branch dashboard.',
+    summary: 'Accountants can now push and pull Tally data directly in Desktop Mode, saving hours of daily work. The Examination Centre has also been updated to enable the creation of question papers for any subject, with a range of new features. The release also introduces a modern desktop workspace, keyboard navigation, interactive branch dashboard and integrated file handling.',
     highlights: [
       {
-        id: 'd42-desktop-entry',
-        category: 'Desktop Improvement',
-        title: 'One desktop launcher and command header',
-        description: 'Choose from six desktop portals. Principal is followed by Staff, which opens with key 4. Desktop commands are grouped in the workspace header.',
-        scopes: ['Desktop'],
+        "id": "d42-tally",
+        "category": "Feature",
+        "title": "Direct Tally Push & Pull",
+        "description": "Accountants can pull Tally masters and transactions and push authorized vouchers directly in Desktop Mode, with company checks and read-back verification to reduce manual work.",
+        "scopes": [
+          "Desktop",
+          "Institutional",
+          "Auditor"
+        ]
       },
       {
-        id: 'd42-slides',
-        category: 'Feature',
-        title: 'Jump to an authorized slide by keyboard',
-        description: 'Open Gateway and type the displayed code for a slide, registered function, inventory or transport register, or report.',
-        shortcutHint: 'Ctrl+K → code → Enter',
-        scopes: ['Desktop', 'Web'],
+        "id": "d42-exam",
+        "category": "Feature",
+        "title": "Examination Centre 4.0",
+        "description": "Create question papers for any configured subject with paper blueprints, question management and quality checks.",
+        "scopes": [
+          "Desktop",
+          "Web",
+          "Institutional",
+          "Principal",
+          "Staff"
+        ]
       },
       {
-        id: 'd42-branch',
-        category: 'Portal Improvement',
-        title: 'Branch dashboard with interactive charts',
-        description: 'Use period filters, branch record cards, a purchase-status donut, an interactive trend, and approved-expense comparisons.',
-        scopes: ['Desktop', 'Web', 'Institutional'],
-        actionHref: '/dashboard',
+        "id": "d42-workspace",
+        "category": "Desktop Improvement",
+        "title": "Modern Desktop Workspace",
+        "description": "Full-width desktop interface with a unified command header and fullscreen launcher, sign-in and workspace.",
+        "scopes": [
+          "Desktop"
+        ]
       },
       {
-        id: 'd42-preview',
-        category: 'Desktop Improvement',
-        title: 'Full-screen File Preview',
-        description: 'Preview PDF, image, spreadsheet and text files. Minimize and restore the viewer, or print the active file to the default Windows printer.',
-        shortcutHint: 'Ctrl+O · Ctrl+Shift+P',
-        scopes: ['Desktop'],
+        "id": "d42-desktop-entry",
+        "category": "Desktop Improvement",
+        "title": "Dedicated Portal Launcher",
+        "description": "Choose from six desktop portals; Staff sign-in is available using key 4.",
+        "scopes": [
+          "Desktop"
+        ]
       },
+      {
+        "id": "d42-explorer",
+        "category": "Feature",
+        "title": "SGPC Explorer 4.0",
+        "description": "Discover registered modules, functions, inventory and transport registers, and reports in one place.",
+        "scopes": [
+          "Desktop"
+        ]
+      },
+      {
+        "id": "d42-slides",
+        "category": "Feature",
+        "title": "Smart Keyboard Navigation",
+        "description": "Open Gateway and enter the code for an authorized slide, function, register or report.",
+        "shortcutHint": "Ctrl+K → code → Enter",
+        "scopes": [
+          "Desktop",
+          "Web"
+        ]
+      },
+      {
+        "id": "d42-branch",
+        "category": "Portal Improvement",
+        "title": "Interactive Institutional Dashboard",
+        "description": "Use period filters, branch record cards, purchase-status charts, interactive trends and approved-expense comparisons.",
+        "scopes": [
+          "Desktop",
+          "Web",
+          "Institutional"
+        ],
+        "actionHref": "/dashboard"
+      },
+      {
+        "id": "d42-preview",
+        "category": "Desktop Improvement",
+        "title": "Full-Screen File Preview",
+        "description": "Preview PDF, image, spreadsheet and text files; minimize and restore the viewer.",
+        "shortcutHint": "Ctrl+O",
+        "scopes": [
+          "Desktop"
+        ]
+      },
+      {
+        "id": "d42-print",
+        "category": "Desktop Improvement",
+        "title": "Direct Printing & Smart Downloads",
+        "description": "Print supported active files to the default Windows printer and save downloads without overwriting files with the same name.",
+        "shortcutHint": "Ctrl+Shift+P",
+        "scopes": [
+          "Desktop"
+        ]
+      },
+      {
+        "id": "d42-ota",
+        "category": "Desktop Improvement",
+        "title": "Integrated OTA Updates",
+        "description": "Receive release information and download verified desktop updater packages through the integrated OTA system.",
+        "scopes": [
+          "Desktop"
+        ]
+      }
     ],
     walkthroughs: [{
       title: 'Go directly to a slide',
@@ -318,4 +392,16 @@ export function filterReleasesForScope(scope: ReleaseScopeTag | 'All'): ReleaseV
     ...rel,
     highlights: rel.highlights.filter((item) => item.scopes.includes(scope)),
   })).filter((rel) => rel.highlights.length > 0);
+}
+
+/** Shared release copy for OTA metadata generation and API fallbacks. */
+export function getReleaseCopy(version = CURRENT_APP_VERSION) {
+  const release = getReleaseByVersion(version);
+  if (!release) throw new Error(`Missing release notes for ${version}`);
+  return {
+    releaseName: release.releaseName,
+    summary: release.summary,
+    closingQuote: RELEASE_CLOSING_QUOTE,
+    features: release.highlights.map(item => `${item.title} — ${item.description}`),
+  };
 }

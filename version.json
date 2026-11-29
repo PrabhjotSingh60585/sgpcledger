@@ -1,24 +1,22 @@
 {
   "version": "4.0.2",
   "buildNumber": "2026.11.29-D42",
-  "releaseName": "SGPC Ledger Desktop 4.0.2",
+  "releaseName": "SGPC Ledger Desktop 4.0.2 — Major Update",
   "releaseDate": "2026-11-29T12:07:59.188Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
-    "Since 2025 crest for the main Windows app icon",
-    "Automatic fullscreen for the launcher, login and desktop workspace",
-    "Configurable default save folder and direct printing",
-    "6-Scene Cinematic Startup Animation driven by real initialization progress",
-    "Desktop Portal Launcher for six institutional portals",
-    "One desktop command header and a single desktop sign-in launcher",
-    "Keyboard navigation codes for registered slides, registers and reports",
-    "Full-screen File Preview and permission-scoped Branch Dashboard charts",
-    "Centralized Desktop Command Engine, animated Alt KeyGuide & full F1-F12 contextual actions",
-    "SGPC Gateway 3.0 bilingual command search, recent/pinned commands, registers & reports",
-    "Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification",
-    "Inventory 3.0 (18 registers), Transport 3.0 (13 registers), Budget 3.0 & Grant 3.0"
+    "Direct Tally Push & Pull — Accountants can pull Tally masters and transactions and push authorized vouchers directly in Desktop Mode, with company checks and read-back verification to reduce manual work.",
+    "Examination Centre 4.0 — Create question papers for any configured subject with paper blueprints, question management and quality checks.",
+    "Modern Desktop Workspace — Full-width desktop interface with a unified command header and fullscreen launcher, sign-in and workspace.",
+    "Dedicated Portal Launcher — Choose from six desktop portals; Staff sign-in is available using key 4.",
+    "SGPC Explorer 4.0 — Discover registered modules, functions, inventory and transport registers, and reports in one place.",
+    "Smart Keyboard Navigation — Open Gateway and enter the code for an authorized slide, function, register or report.",
+    "Interactive Institutional Dashboard — Use period filters, branch record cards, purchase-status charts, interactive trends and approved-expense comparisons.",
+    "Full-Screen File Preview — Preview PDF, image, spreadsheet and text files; minimize and restore the viewer.",
+    "Direct Printing & Smart Downloads — Print supported active files to the default Windows printer and save downloads without overwriting files with the same name.",
+    "Integrated OTA Updates — Receive release information and download verified desktop updater packages through the integrated OTA system."
   ],
   "type": "updater_exe",
   "filesManifestUrl": "https://www.sgpcledger.org/api/ota/files-manifest",
@@ -29,5 +27,7 @@
   "updaterSha512": "QW0nT97EaimU2S5mT+kupzRAmc5xHIPnfX0MPkgWoBIPYGscMMbdXg5LD161MpTP1dAw5QUvNfYxwIIV+1NoKw==",
   "zipSha512": "Wbadg9bPX/84r168YqD+EnzgR8MqQ6uaCHhc1HI4RB9FYghoT1xZ01q//QXMblo0eAqRfwXSehUUlOMWFElnIw==",
   "sizeBytes": 103851232,
-  "updaterSizeBytes": 103851232
+  "updaterSizeBytes": 103851232,
+  "summary": "Accountants can now push and pull Tally data directly in Desktop Mode, saving hours of daily work. The Examination Centre has also been updated to enable the creation of question papers for any subject, with a range of new features. The release also introduces a modern desktop workspace, keyboard navigation, interactive branch dashboard and integrated file handling.",
+  "closingQuote": "Less Manual Work. Greater Productivity. Smarter Institutional Management."
 }

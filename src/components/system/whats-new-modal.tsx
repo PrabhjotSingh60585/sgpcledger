@@ -25,6 +25,7 @@ import {
   CURRENT_APP_VERSION,
   DEVELOPER_CREDIT,
   RELEASE_MANIFEST,
+  RELEASE_CLOSING_QUOTE,
   filterReleasesForScope,
   type ReleaseScopeTag,
 } from '@/lib/desktop-release-manifest';
@@ -171,7 +172,7 @@ export function WhatsNewModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="font-black tracking-tight text-white text-base sm:text-lg leading-snug break-words">
-                  SGPC Ledger — What’s New 4.0
+                  SGPC Ledger — What’s New {CURRENT_APP_VERSION}
                 </DialogTitle>
                 <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase">
                   v{CURRENT_APP_VERSION}
@@ -431,6 +432,7 @@ export function WhatsNewModal({
               ))}
             </div>
           )}
+          <p className="border-t border-white/10 pt-3 text-center text-sm font-semibold italic text-[#F8D26A]">“{RELEASE_CLOSING_QUOTE}”</p>
         </div>
       </DialogContent>
     </Dialog>

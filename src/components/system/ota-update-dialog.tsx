@@ -12,12 +12,15 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { RELEASE_CLOSING_QUOTE } from '@/lib/desktop-release-manifest';
 import { CloudDownload, CheckCircle2, AlertCircle, Sparkles, Clock, Rocket } from 'lucide-react';
 
 interface OtaInfo {
   localVersion?: string;
   cloudVersion?: string;
   releaseName?: string;
+  summary?: string;
+  closingQuote?: string;
   features?: string[];
 }
 
@@ -129,6 +132,7 @@ export function OtaUpdateDialog() {
           <DialogDescription className="text-xs text-muted-foreground">
             {info?.releaseName || 'Direct SGPC Ledger Update.exe package (~80 MB)'} · Developed by Prabhjot Singh
           </DialogDescription>
+          {info?.summary && <p className="text-sm text-muted-foreground">{info.summary}</p>}
         </DialogHeader>
 
         {info?.features && info.features.length > 0 && progress.status === 'idle' && (
@@ -177,6 +181,7 @@ export function OtaUpdateDialog() {
           </div>
         )}
 
+        <p className="text-center text-xs font-semibold italic text-amber-700 dark:text-amber-300">“{info?.closingQuote || RELEASE_CLOSING_QUOTE}”</p>
         <DialogFooter className="flex flex-col sm:flex-row gap-2 pt-2">
           {progress.status === 'idle' && (
             <>

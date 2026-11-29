@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { CURRENT_APP_VERSION, getReleaseCopy, RELEASE_CLOSING_QUOTE } from '@/lib/desktop-release-manifest';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,15 +42,9 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '3.2.0',
-        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
+        version: CURRENT_APP_VERSION,
+        ...getReleaseCopy(),
         releaseDate: new Date().toISOString(),
-        features: [
-          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
-          '6-Scene Cinematic Startup Animation & Exclusive 9-Portal Desktop Launcher',
-          'Centralized Desktop Command Engine, animated Alt KeyGuide, F1-F12 & SGPC Gateway 3.0',
-          'Native Tally Live Sync 4.0, System Tray, Cloud Sync Centre & Multi-Window Support',
-        ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
         updaterUrl: '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
@@ -58,7 +53,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '3.2.0');
+    const latestVersion = String(manifest.version || CURRENT_APP_VERSION);
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(
@@ -69,6 +64,8 @@ export async function GET(req: NextRequest) {
         releaseName: manifest.releaseName || 'SGPC Ledger ERP Release',
         releaseDate: manifest.releaseDate || new Date().toISOString(),
         features: manifest.features || [],
+        summary: manifest.summary || '',
+        closingQuote: manifest.closingQuote || RELEASE_CLOSING_QUOTE,
         updaterUrl: manifest.updaterUrl || manifest.patchUrl || '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
         patchUrl: manifest.patchUrl || '/api/ota/download?file=SGPC%20Ledger%20Update.exe',
         filesManifestUrl: manifest.filesManifestUrl || '/api/ota/files-manifest',
