@@ -1077,7 +1077,7 @@ export function FinancialManagementCentre() {
       name: 'ERP & TallyPrime Connector Hub',
       keywords: ['tally', 'erp', 'xml', 'staging', 'connector', 'prime', 'sync'],
       category: 'External Integration',
-      action: () => router.push('/dashboard/accounts/tally-integration'),
+      action: () => router.push('/dashboard/accounting-integration?workspace=tally'),
     },
     {
       id: 'quarantine_desk',
@@ -1965,7 +1965,7 @@ export function FinancialManagementCentre() {
 
               <div className="flex items-center gap-2">
                 {!isAdminReadOnly && <Link
-                  href="/dashboard/accounts/tally-integration"
+                  href="/dashboard/accounting-integration?workspace=tally"
                   className="h-9 px-3.5 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shadow-sm flex items-center gap-1.5 shrink-0"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-amber-200" /> Tally Import &amp; Sync Desk
@@ -2065,7 +2065,7 @@ export function FinancialManagementCentre() {
                 label: 'Tally Import',
                 badge: `${tallyBatches.length > 0 ? `${tallyBatches.length} Batches` : 'XML/Port 9000'}`,
                 icon: Server,
-                action: () => router.push('/dashboard/accounts/tally-integration'),
+                action: () => router.push('/dashboard/accounting-integration?workspace=tally'),
                 isActive: centreViewMode === 'erp_connector' || centreViewMode === 'mapping',
                 highlight: true,
               },
@@ -2198,7 +2198,7 @@ export function FinancialManagementCentre() {
               </p>
             </div>
             <Link
-              href="/dashboard/accounts/tally-integration"
+              href="/dashboard/accounting-integration?workspace=tally"
               className="h-9 px-4 rounded-xl font-black text-xs uppercase bg-orange-600 hover:bg-orange-500 text-white shrink-0 inline-flex items-center gap-1.5 shadow-sm"
             >
               Open Tally Import Centre <ArrowRight className="h-3.5 w-3.5" />
@@ -2608,7 +2608,7 @@ export function FinancialManagementCentre() {
                 {budgetMappingFeed.status === 'ready' && budgetMappingFeed.approvedHeads > 0
                   ? 'Approved Identity Connected' : 'Mapping Review Required'}
               </Badge>
-              <Link href="/dashboard/accounts/tally-integration">
+              <Link href="/dashboard/accounting-integration?workspace=tally">
                 <Button variant="outline" size="sm" className="rounded-lg border-indigo-200 bg-white text-indigo-800 font-bold text-xs">
                   Review Tally Mapping <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                 </Button>

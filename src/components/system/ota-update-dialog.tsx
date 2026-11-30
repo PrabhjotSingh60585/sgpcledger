@@ -97,28 +97,37 @@ export function OtaUpdateDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-6 shadow-2xl">
         <DialogHeader className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] uppercase tracking-wider">
-              <Sparkles className="h-3 w-3 mr-1" />
-              Cloud Update {info?.cloudVersion || progress.cloudVersion || 'Latest'}
-            </Badge>
-            {info?.localVersion && (
-              <span className="text-xs text-muted-foreground font-mono">
-                Installed: v{info.localVersion}
-              </span>
-            )}
+          <div className="flex items-center gap-3">
+            <img
+              src="/sgpc-desktop-logo.svg"
+              alt="SGPC Ledger Desktop"
+              className="h-10 w-10 rounded-xl border border-[#D4A843]/40 shadow-sm shrink-0"
+            />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase tracking-wider">
+                  <Sparkles className="h-3 w-3 mr-1" />
+                  Desktop Update {info?.cloudVersion || progress.cloudVersion || 'Latest'}
+                </Badge>
+                {info?.localVersion && (
+                  <span className="text-xs text-muted-foreground font-mono">
+                    Installed: v{info.localVersion}
+                  </span>
+                )}
+              </div>
+              <DialogTitle className="text-xl font-black tracking-tight">
+                {progress.status === 'ready'
+                  ? 'Update Downloaded & Ready to Install'
+                  : progress.status === 'downloading'
+                  ? 'Downloading SGPC Ledger Update...'
+                  : progress.status === 'error'
+                  ? 'Update Download Interrupted'
+                  : `SGPC Ledger v${info?.cloudVersion || '3.2.0'} Available`}
+              </DialogTitle>
+            </div>
           </div>
-          <DialogTitle className="text-xl font-black tracking-tight">
-            {progress.status === 'ready'
-              ? 'Update Downloaded & Ready to Install'
-              : progress.status === 'downloading'
-              ? 'Downloading SGPC Ledger Update...'
-              : progress.status === 'error'
-              ? 'Update Download Interrupted'
-              : `SGPC Ledger v${info?.cloudVersion || '2.6.0'} Available`}
-          </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {info?.releaseName || 'Direct SGPC Ledger Update.exe package (~80 MB)'}
+            {info?.releaseName || 'Direct SGPC Ledger Update.exe package (~80 MB)'} · Developed by Prabhjot Singh
           </DialogDescription>
         </DialogHeader>
 

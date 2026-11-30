@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,8 @@ import { useFinancialYear } from '@/context/financial-year-context';
 import { TallyMasterImportWorkspace } from './tally-master-import-workspace';
 import { TallyTransactionImportWorkspace } from './tally-transaction-import-workspace';
 import { TallyAccountMappingCentreV3 } from './tally-account-mapping-centre-v3';
+import { TallyLiveSyncPanel } from './tally-live-sync-panel';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import {
   evaluateAccountingWorkflowStages,
   generateFinancialVerificationReport,
@@ -39,6 +42,15 @@ import {
 import { useToast } from '@/hooks/use-toast';
 
 export function AccountingIntegrationV3Shell() {
+  const { currentBranchId } = useData();
+  const { selectedFinancialYear } = useFinancialYear();
+  if (!currentBranchId || !selectedFinancialYear) {
+    return <p role="status" className="rounded-lg border p-4 text-sm">Select an authorised institution and financial year before importing Tally data.</p>;
+  }
+  return <ScopedAccountingIntegrationV3Shell key={JSON.stringify([currentBranchId, selectedFinancialYear])} />;
+}
+
+function ScopedAccountingIntegrationV3Shell() {
   const { toast } = useToast();
   const {
     currentBranchId,
@@ -49,8 +61,8 @@ export function AccountingIntegrationV3Shell() {
     employees = [],
   } = useData();
   const { selectedFinancialYear } = useFinancialYear();
-  const branchId = currentBranchId || 'DEFAULT';
-  const financialYear = selectedFinancialYear || '2026-27';
+  const branchId = currentBranchId!;
+  const financialYear = selectedFinancialYear!;
 
   const [masters, setMasters] = useState<ImportedTallyMasterRecord[]>([]);
   const [snapshots, setSnapshots] = useState<MasterVersionSnapshot[]>([]);
@@ -58,7 +70,23 @@ export function AccountingIntegrationV3Shell() {
   const [quarantinedVouchers, setQuarantinedVouchers] = useState<ImportedTallyVoucherRecord[]>([]);
   const [suggestions, setSuggestions] = useState<HistoricalMappingSuggestion[]>([]);
   const [importRegister, setImportRegister] = useState<ImportRegisterEntry[]>([]);
-  const [accountingActivated, setAccountingActivated] = useState(false);
+  const accountingActivated = false;
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => searchParams?.get('tab') || 'master-import');
+
+  useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam && ['live-sync', 'master-import', 'transaction-import', 'account-mapping', 'reconciliation', 'history-export'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveTab('transaction-import'),
+    op7: () => setActiveTab('master-import'),
+    op8: () => setActiveTab('account-mapping'),
+    op9: () => setActiveTab('reconciliation'),
+  }, []);
 
   const approvedMappingsCount = useMemo(
     () => suggestions.filter((s) => s.status === 'Verified' || s.status === 'Locked').length,
@@ -79,9 +107,8 @@ export function AccountingIntegrationV3Shell() {
         historicalAnalysisDone: suggestions.length > 0,
         approvedMappingsCount,
         pendingMappingsCount,
-        reconciliationDone: vouchers.length > 0 && quarantinedVouchers.length === 0,
-        financialVerificationPassed:
-          masters.length > 0 && vouchers.length > 0 && quarantinedVouchers.length === 0,
+        reconciliationDone: false,
+        financialVerificationPassed: false,
         accountingActivated,
       }),
     [
@@ -107,15 +134,15 @@ export function AccountingIntegrationV3Shell() {
       importedVouchersCount: vouchers.length,
       totalDebit: dr,
       totalCredit: cr,
-      openingBalancesReconciled: masters.length > 0,
-      closingBalancesReconciled: vouchers.length > 0,
+      openingBalancesReconciled: false,
+      closingBalancesReconciled: false,
       trialBalanceVerified: Math.abs(dr - cr) < 0.01 && vouchers.length > 0,
-      balanceSheetVerified: vouchers.length > 0,
-      incomeExpenditureVerified: vouchers.length > 0,
-      cashBookReconciled: vouchers.length > 0,
-      bankBookReconciled: vouchers.length > 0,
-      outstandingAdvancesReconciled: true,
-      budgetUtilisationVerified: approvedMappingsCount > 0,
+      balanceSheetVerified: false,
+      incomeExpenditureVerified: false,
+      cashBookReconciled: false,
+      bankBookReconciled: false,
+      outstandingAdvancesReconciled: false,
+      budgetUtilisationVerified: false,
       unresolvedDuplicatesCount: quarantinedVouchers.length,
     });
   }, [branchId, financialYear, masters.length, vouchers, approvedMappingsCount, quarantinedVouchers.length]);
@@ -198,29 +225,10 @@ export function AccountingIntegrationV3Shell() {
       })),
     ];
 
-    const fallbackTargets = [
-      {
-        id: 'BH-FEE-01',
-        name: 'Tuition Fee Account',
-        punjabiName: 'ਟਿਊਸ਼ਨ ਫ਼ੀਸ',
-        category: 'budget_heads' as const,
-      },
-      {
-        id: 'BH-SAL-01',
-        name: 'Teaching Staff Salary',
-        punjabiName: 'ਅਧਿਆਪਕ ਅਮਲੇ ਦੀਆਂ ਤਨਖ਼ਾਹਾਂ',
-        category: 'budget_heads' as const,
-      },
-      { id: 'BNK-01', name: 'Institutional Bank Account', category: 'banks' as const },
-      { id: 'CSH-01', name: 'Institutional Cash Account', category: 'cash' as const },
-      { id: 'VND-01', name: 'ERP Vendor Master', category: 'vendors' as const },
-      { id: 'STF-01', name: 'ERP Staff Directory', category: 'staff' as const },
-    ];
-
     const nextSuggestions = generateHistoricalMappingSuggestions({
       masters,
       vouchers: accepted,
-      erpTargets: dynamicTargets.length > 0 ? [...dynamicTargets, ...fallbackTargets] : fallbackTargets,
+      erpTargets: dynamicTargets,
     });
     setSuggestions(nextSuggestions);
   };
@@ -243,12 +251,13 @@ export function AccountingIntegrationV3Shell() {
     URL.revokeObjectURL(url);
     toast({
       title: 'Tally Export Ready',
-      description: `Exported ${scope} in ${mode === 'original' ? 'Original Tally Format' : 'SGPC Standardised Format'}.`,
+      description: `Exported ${scope} in ${mode === 'original' ? 'Original-name JSON snapshot' : 'SGPC JSON snapshot Format'}.`,
     });
   };
 
   return (
     <div className="space-y-4">
+      <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">V3 preview: imports and mapping decisions are session-only. Use the existing import workflow for persistent accounting posting and Tally XML export.</p>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-semibold text-slate-800">Tally 3.0 Workbench · FY {financialYear}</span>
@@ -264,7 +273,7 @@ export function AccountingIntegrationV3Shell() {
             className="h-7 text-xs"
             onClick={() => handleExport('original', 'complete')}
           >
-            <Download className="h-3.5 w-3.5 mr-1" /> Original Tally
+            <Download className="h-3.5 w-3.5 mr-1" /> Original-name JSON
           </Button>
           <Button
             size="sm"
@@ -272,13 +281,16 @@ export function AccountingIntegrationV3Shell() {
             className="h-7 text-xs"
             onClick={() => handleExport('sgpc_standardised', 'complete')}
           >
-            <Download className="h-3.5 w-3.5 mr-1" /> SGPC Standardised
+            <Download className="h-3.5 w-3.5 mr-1" /> SGPC JSON snapshot
           </Button>
         </div>
       </div>
 
-      <Tabs defaultValue="master-import" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-100 p-1">
+          <TabsTrigger value="live-sync" className="text-xs font-semibold">
+            <Zap className="h-3.5 w-3.5 mr-1.5 text-amber-600" /> Tally Live Sync 4.0
+          </TabsTrigger>
           <TabsTrigger value="master-import" className="text-xs">
             <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Import
           </TabsTrigger>
@@ -295,6 +307,13 @@ export function AccountingIntegrationV3Shell() {
             <History className="h-3.5 w-3.5 mr-1.5" /> Import History &amp; Exports ({importRegister.length})
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="live-sync">
+          <TallyLiveSyncPanel
+            mastersCount={masters.length}
+            approvedMappingsCount={approvedMappingsCount}
+          />
+        </TabsContent>
 
         <TabsContent value="master-import">
           <TallyMasterImportWorkspace
@@ -354,7 +373,7 @@ export function AccountingIntegrationV3Shell() {
                 Financial Statement Verification & Activation Guard
               </CardTitle>
               <CardDescription>
-                Accounting Management activation remains restricted until all critical discrepancies are resolved.
+                Preview only. Production activation requires server-verified reconciliation and persisted imports; use the existing accounting workflow for posting.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -379,11 +398,7 @@ export function AccountingIntegrationV3Shell() {
                   Critical discrepancies: {verificationReport.criticalDiscrepanciesCount}
                 </div>
                 <Button
-                  disabled={!verificationReport.canActivateAccounting || accountingActivated}
-                  onClick={() => {
-                    setAccountingActivated(true);
-                    toast({ title: 'Accounting Integration Activated' });
-                  }}
+                  disabled
                 >
                   {accountingActivated ? (
                     <>
@@ -403,7 +418,7 @@ export function AccountingIntegrationV3Shell() {
         <TabsContent value="history-export" className="space-y-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Tally Export Modes (Original vs SGPC Standardised)</CardTitle>
+              <CardTitle className="text-base">Session JSON snapshots (not Tally XML)</CardTitle>
               <CardDescription>
                 Export Masters Only, Transactions Only, or Complete Accounting Data
               </CardDescription>
@@ -416,10 +431,10 @@ export function AccountingIntegrationV3Shell() {
                 <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (Original)
               </Button>
               <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'masters')}>
-                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (SGPC Punjabi)
+                <Download className="h-3.5 w-3.5 mr-1" /> Masters Only (SGPC JSON)
               </Button>
               <Button size="sm" variant="outline" className="text-xs" onClick={() => handleExport('sgpc_standardised', 'transactions')}>
-                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (SGPC Punjabi)
+                <Download className="h-3.5 w-3.5 mr-1" /> Transactions Only (SGPC JSON)
               </Button>
             </CardContent>
           </Card>

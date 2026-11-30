@@ -771,14 +771,6 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਵਿੱਤੀ ਪ੍ਰਬੰਧਨ' : 'FINANCE MANAGEMENT',
       items: [
         {
-          href: '/dashboard/accounts/tally-integration',
-          label: isPunjabi ? 'ਟੈਲੀ ਇੰਪੋਰਟ ਤੇ ਸਿੰਕ' : 'Tally Import & Sync',
-          icon: FileSpreadsheet,
-          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700',
-          duty: 'canManageBankDetails',
-          featureId: 'accounts',
-        },
-        {
           href: '/dashboard/accounting-integration',
           label: isPunjabi ? 'ਲੇਖਾ ਏਕੀਕਰਣ (੧੫ ਸਲਾਈਡਾਂ)' : 'Accounting Integration',
           icon: Layers,
@@ -877,7 +869,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ' : 'Examination Centre',
           icon: ClipboardCheck,
           color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800',
-          roles: ['branch', 'staff'],
+          roles: ['branch', 'staff', 'principal', 'admin', 'auditor', 'executive', 'assistant_director', 'head_office', 'student'],
           featureId: 'examinations',
           subItems: [
             { href: '/dashboard/examinations?tab=overview', label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Examination Dashboard', icon: LayoutDashboard },
@@ -1091,14 +1083,21 @@ export function AppSidebar() {
     const isAdminFinanceSlide = isCentralAdminRole && [
       'accounts', 'fee', 'budgets', 'grant', 'advance', 'procurement', 'inventory', 'salary',
     ].includes(String(featureId || ''));
+    // Examination Centre is an authorised standalone slide for every operational
+    // education portal. Use the resolved portal rather than the legacy raw role
+    // because branch profiles may still store branch_manager/branch_head aliases.
+    const isExaminationCentre = featureId === 'examinations';
+    const canSeeExaminationCentre = isExaminationCentre && [
+      'branch', 'staff', 'principal', 'auditor', 'secretary_education',
+      'assistant_director', 'head_office',
+    ].includes(String(portalId || ''));
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
     if (isBranchScoped && href === '/dashboard/workflows') return null;
     if (isBranchScoped && (href === '/dashboard/schools-directory' || href.startsWith('/dashboard/schools-directory'))) return null;
-    // Academic exclusion for Admin / Auditor ("no need of academic in admin")
-    const isAcademicFeature = ['timetable', 'examinations', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
+    // Academic exclusion for Admin / Auditor ("no need of academic in admin") — Examination Centre remains visible
+    const isAcademicFeature = ['timetable', 'academic_planner', 'student_ranking'].includes(featureId || '') ||
       href.startsWith('/dashboard/academics') ||
-      href.startsWith('/dashboard/examinations') ||
       href.startsWith('/dashboard/academic-planner') ||
       href.startsWith('/dashboard/student-ranking');
     if (isAcademicFeature && (isAdmin || roleType === 'admin' || (portalId as any) === 'auditor' || isCentralAdminRole)) {
@@ -1206,13 +1205,13 @@ export function AppSidebar() {
 
       // 3. Role restriction check:
       // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
-      if (roles && !roles.includes(effectiveRole) && !hasAnyDutyAccess) {
+      if (roles && !roles.includes(effectiveRole) && !hasAnyDutyAccess && !canSeeExaminationCentre) {
         return null;
       }
 
       // 4. Operational duty check:
       // If a specific duty is configured, check it, but if the whole feature is authorized by other duties in its category, permit access
-      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted) {
+      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted && !canSeeExaminationCentre) {
         return null;
       }
 
@@ -1227,7 +1226,7 @@ export function AppSidebar() {
         };
 
         // If user does not have operational duty granted for this feature, check rolePermissions
-        if (!hasAnyDutyAccess) {
+        if (!hasAnyDutyAccess && !canSeeExaminationCentre) {
           if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
           if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
           // Staff must always be able to open Feedback & Grievance to submit issues; this does not grant access to other modules.

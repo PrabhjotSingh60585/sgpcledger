@@ -41,14 +41,14 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '4.0.3',
-        releaseName: 'SGPC Ledger Desktop 4.0.3 - Unified Search, Live Analytics & Spreadsheet Workspace',
+        version: '3.2.0',
+        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         features: [
-          'SGPC Ledger Desktop 4.0.3 with rebuilt Windows installer and OTA updater',
-          'Global Search for registered features and authorised cached records',
-          'Live dashboard charts and spreadsheet copy editing',
-          'Unified multi-level approval routing and centralised Tally integration',
+          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
+          '6-Scene Cinematic Startup Animation & Exclusive 9-Portal Desktop Launcher',
+          'Centralized Desktop Command Engine, animated Alt KeyGuide, F1-F12 & SGPC Gateway 3.0',
+          'Native Tally Live Sync 4.0, System Tray, Cloud Sync Centre & Multi-Window Support',
         ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '4.0.3');
+    const latestVersion = String(manifest.version || '3.2.0');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(

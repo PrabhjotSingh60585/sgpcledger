@@ -2306,14 +2306,14 @@ export type BranchGatewayConfig = {
   updatedBy?: string;
 };
 
-export type ShortcutModifier = 'cmd_ctrl' | 'alt';
+export type ShortcutModifier = 'cmd_ctrl' | 'alt' | null;
 
 export type ShortcutConfigItem = {
   key: string;
   modifier: ShortcutModifier;
   label: string;
   path?: string;
-  action?: 'toggleSidebar' | 'openStaffProfileUpdate';
+  action?: 'toggleSidebar' | 'openStaffProfileUpdate' | 'openHelp' | 'newRecord' | 'editRecord';
   disabled?: boolean;
 };
 

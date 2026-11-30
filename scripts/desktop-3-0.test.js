@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const ROOT = path.join(__dirname, '..');
 
 function loadTsModule(relPath) {
-  const fullPath = path.join(__dirname, '..', relPath);
+  const fullPath = path.join(ROOT, relPath);
   const source = fs.readFileSync(fullPath, 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
@@ -17,7 +18,14 @@ function loadTsModule(relPath) {
 
   const mod = { exports: {} };
   const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', compiled);
-  fn((id) => require(id), mod, mod.exports, fullPath, path.dirname(fullPath));
+  const requireFromSource = (id) => {
+    if (id.startsWith('./') || id.startsWith('../')) {
+      const sourcePath = path.resolve(path.dirname(fullPath), id + '.ts');
+      if (fs.existsSync(sourcePath)) return loadTsModule(path.relative(ROOT, sourcePath));
+    }
+    return require(id);
+  };
+  fn(requireFromSource, mod, mod.exports, fullPath, path.dirname(fullPath));
   return mod.exports;
 }
 
@@ -26,21 +34,21 @@ const prefsMod = loadTsModule('src/lib/desktop-preferences.ts');
 
 test('1. SGPC Gateway 2.0 resolves corrected App Router paths', () => {
   const findCode = (code) => cmdReg.SGPC_GATEWAY_COMMANDS.find((c) => c.code === code)?.path;
-  assert.equal(findCode('FC'), '/dashboard/fee-management');
+  assert.equal(findCode('FC'), '/dashboard/fee-management?tab=collect');
   assert.equal(findCode('BP'), '/dashboard/budgets');
   assert.equal(findCode('ST'), '/dashboard/student-management');
   assert.equal(findCode('BR'), '/dashboard/brs');
   assert.equal(findCode('BM'), '/dashboard/bill-management');
-  assert.equal(findCode('VL'), '/dashboard/fleet');
-  assert.equal(findCode('IR'), '/dashboard/inventory');
-  assert.equal(findCode('TM'), '/dashboard/accounting-integration');
+  assert.equal(findCode('VL'), '/dashboard/fleet?tab=logbook_registers');
+  assert.equal(findCode('IR'), '/dashboard/inventory?tab=digital-registers');
+  assert.equal(findCode('TM'), '/dashboard/accounting-integration?workspace=tally&tab=master-import');
 });
 
 test('2. Every Gateway command path maps to an existing dashboard directory', () => {
   const dashRoot = path.join(__dirname, '..', 'src', 'app', 'dashboard');
   for (const cmd of cmdReg.SGPC_GATEWAY_COMMANDS) {
-    if (cmd.path === '/dashboard') continue;
-    const seg = cmd.path.replace('/dashboard/', '').split('/')[0];
+    if (!cmd.path.startsWith('/dashboard/')) continue;
+    const seg = cmd.path.replace('/dashboard/', '').split('?')[0].split('/')[0];
     assert.ok(fs.existsSync(path.join(dashRoot, seg)), `Missing route directory for ${cmd.code}: ${cmd.path}`);
   }
 });

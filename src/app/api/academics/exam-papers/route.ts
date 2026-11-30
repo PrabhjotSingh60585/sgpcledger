@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
-const approvers = new Set(['principal', 'admin', 'executive', 'assistant_director', 'secretary_education', 'superadmin']);
+const approvers = new Set(['principal', 'admin', 'executive', 'assistant_director', 'secretary_education']);
 export async function POST(request: Request) {
   const principal = await getRequestPrincipal(request);
   if (!principal) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       const paper = snap.data() || {};
       const branch = String(paper.branchId || '');
       const ownBranch = String(principal.branchId || principal.profile?.branchId || '');
-      const central = principal.isSuperAdmin || principal.isAdmin || principal.isExecutive || ['assistant_director', 'head_office', 'auditor', 'secretary_education'].includes(role);
+      const central = principal.isAdmin || principal.isExecutive || ['assistant_director', 'head_office', 'auditor', 'secretary_education'].includes(role);
       if (!branch || (!central && (!ownBranch || branch !== ownBranch))) return { code: 403, error: 'Branch access denied.' };
       if (action === 'submit' && (paper.status !== 'draft' || paper.createdBy !== principal.uid)) return { code: 403, error: 'Only the author can submit their draft.' };
       if (action === 'approve' && (paper.status !== 'submitted' || !approvers.has(role) || paper.createdBy === principal.uid)) return { code: 403, error: 'Independent authorized approval required.' };

@@ -1,252 +1,431 @@
 'use client';
 
 import * as React from 'react';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Command, FileSearch, History } from 'lucide-react';
-import { SGPC_GATEWAY_COMMANDS, type GatewayCommand } from '@/lib/desktop-command-registry';
+import { Search, Command, Star, Clock, BookOpen, FileBarChart2, Hash } from 'lucide-react';
+import {
+  SGPC_GATEWAY_COMMANDS,
+  gatewayShortcut,
+  isDesktopCommandVisible,
+  isCommandAuthorizedForPortal,
+  searchGatewayCommands,
+  type GatewayCommand,
+} from '@/lib/desktop-command-registry';
+import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-service';
+import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
+import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
+import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { useData } from '@/context/data-context';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+
+interface GatewayResultEntry {
+  id: string;
+  code: string;
+  label: string;
+  punjabiLabel?: string;
+  subtitle: string;
+  path: string;
+  shortcut?: string;
+  kind: 'command' | 'register' | 'report' | 'record';
+  baseCommand?: GatewayCommand;
+}
 
 interface SgpcGatewayDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialCategory?: 'all' | 'features' | 'records';
   onSelectCommand?: (cmd: GatewayCommand) => void;
+  pinnedCodes?: string[];
+  recentCodes?: string[];
+  onTogglePinCode?: (code: string) => void;
 }
 
-type SearchResult = {
-  id: string;
-  title: string;
-  detail: string;
-  kind: 'feature' | 'record';
-  category: string;
-  path: string;
-  command?: GatewayCommand;
-  score: number;
-};
-
-const RECENT_SEARCHES_KEY = 'sgpc.desktop.search-history.v1';
-const SEARCH_SYNONYMS: Record<string, string[]> = {
-  salary: ['payroll', 'wages', 'tankhah', 'ਤਨਖਾਹ'],
-  tankhah: ['salary', 'payroll', 'ਤਨਖਾਹ'],
-  ਤਨਖਾਹ: ['salary', 'payroll', 'tankhah'],
-  tally: ['accounting integration', 'import', 'sync'],
-  voucher: ['journal', 'day book', 'payment', 'receipt'],
-  'pending approvals': ['approval', 'workflow', 'pending'],
-  fees: ['fee', 'receipt', 'collection', 'outstanding'],
-  staff: ['employee', 'hr', 'attendance'],
-};
-
-function normalize(value: unknown): string {
-  return String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/[₹,]/g, '').replace(/\s+/g, ' ').trim();
-}
-
-function editDistance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let diagonal = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const old = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diagonal = old;
-    }
-  }
-  return row[b.length];
-}
-
-function matchScore(query: string, text: string): number {
-  const q = normalize(query);
-  const t = normalize(text);
-  if (!q || !t) return 0;
-  if (t === q) return 120;
-  if (t.startsWith(q)) return 90;
-  if (t.includes(q)) return 75;
-  const queryTokens = q.split(' ').filter(Boolean);
-  const textTokens = t.split(' ');
-  let score = 0;
-  for (const token of queryTokens) {
-    if (textTokens.some((candidate) => candidate === token)) score += 24;
-    else if (textTokens.some((candidate) => candidate.startsWith(token))) score += 15;
-    else if (token.length >= 4 && textTokens.some((candidate) => editDistance(token, candidate) <= 1)) score += 10;
-  }
-  return queryTokens.length ? score / queryTokens.length : 0;
-}
-
-function safeRecordText(record: any): string {
-  const fields = [
-    record?.name, record?.title, record?.employeeName, record?.studentName,
-    record?.voucherNumber, record?.voucherNo, record?.journalNumber, record?.receiptNumber, record?.referenceNumber,
-    record?.admissionNumber, record?.employeeId, record?.registrationNumber, record?.registrationNo,
-    record?.narration, record?.purpose, record?.description, record?.subject, record?.fileName,
-    record?.headName, record?.budgetHeadName, record?.vendorName, record?.partyName, record?.sanctionNumber,
-    record?.poNumber, record?.chequeNo, record?.utrNumber, record?.status,
-    record?.date, record?.transactionDate, record?.amount,
-  ];
-  return fields.filter((value) => value != null && typeof value !== 'object').join(' ');
-}
-
-function asRecordResults(
-  records: any[],
-  category: string,
-  path: string,
-  query: string,
-): SearchResult[] {
-  if (!query) return [];
-  return (records || []).flatMap((record) => {
-    const searchable = safeRecordText(record);
-    const score = matchScore(query, `${category} ${searchable}`);
-    if (!score || !record?.id) return [];
-    const title = String(record.name || record.title || record.employeeName || record.studentName || record.voucherNumber || record.receiptNumber || record.referenceNumber || `${category} record`);
-    const status = record.status ? String(record.status) : '';
-    const date = record.date || record.transactionDate || '';
-    const amount = record.amount == null ? '' : `₹${Number(record.amount).toLocaleString('en-IN')}`;
-    return [{
-      id: `${category}:${record.id}`,
-      title,
-      detail: [category, status, date, amount].filter(Boolean).join(' · '),
-      kind: 'record' as const,
-      category,
-      path,
-      score,
-    }];
-  });
-}
-
-export function SgpcGatewayDialog({ open, onOpenChange, initialCategory = 'all', onSelectCommand }: SgpcGatewayDialogProps) {
+export function SgpcGatewayDialog({
+  open,
+  onOpenChange,
+  onSelectCommand,
+  pinnedCodes = [],
+  recentCodes = [],
+  onTogglePinCode,
+}: SgpcGatewayDialogProps) {
   const router = useRouter();
   const {
-    advances, expenses, salaries, studentReceipts, employees, students,
-    purchaseOrders, cashBookEntries, cheques, staffDocuments, dispatchLetters,
-    stockItems, vehicles, fuelLogs,
+    currentUserRole,
+    currentUserProfile,
+    bills = [],
+    studentReceipts = [],
+    employees = [],
   } = useData();
   const [query, setQuery] = useState('');
-  const deferredQuery = useDeferredValue(query);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [category, setCategory] = useState<'all' | 'features' | 'records'>('all');
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  const portalId: PortalId | 'unknown' = resolvePortalIdSafe(
+    currentUserRole,
+    currentUserProfile?.role
+  );
+
+  const unifiedReports = useMemo(() => getUnifiedReportCatalog(), []);
+
+  const results = useMemo<GatewayResultEntry[]>(() => {
+    const q = query.trim().toLowerCase();
+    const entries: GatewayResultEntry[] = [];
+
+    // 1. Authorized Core & Module Commands
+    const desktop = isElectronDesktopRuntime();
+    const cmds = searchGatewayCommands(query, portalId).filter((command) =>
+      desktop ? isDesktopCommandVisible(command.path) : command.code !== 'PL'
+    );
+    for (const c of cmds) {
+      entries.push({
+        id: `cmd:${c.code}`,
+        code: c.code,
+        label: c.label,
+        punjabiLabel: c.punjabiLabel,
+        subtitle: c.module,
+        path: c.path,
+        shortcut: c.shortcut,
+        kind: 'command',
+        baseCommand: c,
+      });
+    }
+
+    const canOperational = portalId !== 'unknown' && portalId !== 'developer' && portalId !== 'student';
+
+    // 2. Inventory 18 Registers & Transport 13 Registers (only when query present or authorized)
+    if (canOperational && q.length >= 2) {
+      const canUse = (code: string) => SGPC_GATEWAY_COMMANDS.some((command) => command.code === code && isCommandAuthorizedForPortal(command, portalId));
+      for (const reg of canUse('IR') ? INVENTORY_18_REGISTERS : []) {
+        const code = `IR${reg.number}`;
+        if (
+          reg.title.toLowerCase().includes(q) ||
+          reg.punjabiTitle.toLowerCase().includes(q) ||
+          code.toLowerCase().includes(q) || `inv${reg.number}`.includes(q) ||
+          'inventory'.includes(q) ||
+          'register'.includes(q)
+        ) {
+          entries.push({
+            id: `invreg:${reg.id}`,
+            code,
+            label: `${reg.number}. ${reg.title}`,
+            punjabiLabel: reg.punjabiTitle,
+            subtitle: 'Inventory 18 Registers',
+            path: `/dashboard/inventory?tab=digital-registers&register=${reg.id}`,
+            shortcut: gatewayShortcut(code),
+            kind: 'register',
+          });
+        }
+      }
+
+      for (const reg of canUse('VL') ? TRANSPORT_13_REGISTERS : []) {
+        const code = `TR${reg.number}`;
+        if (
+          reg.title.toLowerCase().includes(q) ||
+          reg.punjabiTitle.toLowerCase().includes(q) ||
+          code.toLowerCase().includes(q) ||
+          'transport'.includes(q) ||
+          'logbook'.includes(q)
+        ) {
+          entries.push({
+            id: `trreg:${reg.id}`,
+            code,
+            label: `${reg.number}. ${reg.title}`,
+            punjabiLabel: reg.punjabiTitle,
+            subtitle: 'Transport 13 Registers',
+            path: `/dashboard/fleet?tab=logbook_registers&register=${reg.id}`,
+            shortcut: gatewayShortcut(code),
+            kind: 'register',
+          });
+        }
+      }
+
+      // 3. Central Unified Reports
+      for (const rpt of canUse('RC') ? unifiedReports : []) {
+        const code = `R-${rpt.id.toUpperCase()}`;
+        if (rpt.adminOnly && portalId !== 'auditor' && portalId !== 'secretary_education') {
+          continue;
+        }
+        if (
+          code.toLowerCase().includes(q) || rpt.title.toLowerCase().includes(q) ||
+          (rpt.punjabiTitle && rpt.punjabiTitle.toLowerCase().includes(q)) ||
+          rpt.category.toLowerCase().includes(q)
+        ) {
+          entries.push({
+            id: `rpt:${rpt.id}`,
+            code,
+            label: rpt.title,
+            punjabiLabel: rpt.punjabiTitle,
+            subtitle: `Report · ${rpt.category}`,
+            path: `/dashboard/reports?reportId=${encodeURIComponent(rpt.id)}`,
+            shortcut: gatewayShortcut(code),
+            kind: 'report',
+          });
+        }
+      }
+
+      // 4. Authorized Record-Number Search (strictly within user's authorized branch dataset)
+      if (q.length >= 3) {
+        let recHits = 0;
+        for (const r of studentReceipts) {
+          const recNo = String(r.receiptNumber || r.id || '');
+          const name = String(r.studentName || '');
+          if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
+            entries.push({
+              id: `rcpt:${r.id}`,
+              code: 'REC',
+              label: `Receipt #${recNo} — ${name || 'Student'}`,
+              subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 5) break;
+          }
+        }
+        for (const b of bills) {
+          const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
+          const vendor = String((b as any).vendorName || (b as any).partyName || '');
+          if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
+            entries.push({
+              id: `bill:${b.id}`,
+              code: 'BIL',
+              label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
+              subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 8) break;
+          }
+        }
+        for (const emp of employees) {
+          const empName = String(emp.name || '');
+          const empCode = String(emp.employeeId || emp.id || '');
+          if (empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
+            entries.push({
+              id: `emp:${emp.id}`,
+              code: 'EMP',
+              label: `${empName} (${empCode})`,
+              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}`,
+              path: `/dashboard/staff?search=${encodeURIComponent(empName)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 11) break;
+          }
+        }
+      }
+    }
+
+    // Prioritize pinned & recent commands when query is empty
+    if (!q) {
+      const pinnedSet = new Set(pinnedCodes);
+      const recentOrder = new Map(recentCodes.map((c, i) => [c, i]));
+      entries.sort((a, b) => {
+        const aPin = pinnedSet.has(a.code) ? 0 : 1;
+        const bPin = pinnedSet.has(b.code) ? 0 : 1;
+        if (aPin !== bPin) return aPin - bPin;
+        const aRec = recentOrder.get(a.code) ?? 999;
+        const bRec = recentOrder.get(b.code) ?? 999;
+        return aRec - bRec;
+      });
+    }
+
+    if (q) entries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
+    return entries.slice(0, 60);
+  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, studentReceipts, bills, employees]);
 
   useEffect(() => {
-    if (!open) return;
-    setCategory(initialCategory);
-    try {
-      const saved = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
-      if (Array.isArray(saved)) setRecentSearches(saved.filter((item) => typeof item === 'string').slice(0, 8));
-    } catch { setRecentSearches([]); }
-  }, [open, initialCategory]);
+    setSelectedIndex(0);
+  }, [query, open]);
 
-  const results = useMemo(() => {
-    const q = deferredQuery.trim();
-    const expandedQueries = [q, ...(SEARCH_SYNONYMS[normalize(q)] || [])].filter(Boolean);
-    const featureResults: SearchResult[] = (category === 'records' ? [] : SGPC_GATEWAY_COMMANDS).map((command) => ({
-      id: `feature:${command.code}`,
-      title: command.label,
-      detail: `${command.module} · ${command.code}${command.shortcut ? ` · ${command.shortcut}` : ''}`,
-      kind: 'feature' as const,
-      category: 'Feature',
-      path: command.path,
-      command,
-      score: Math.max(...expandedQueries.map((term) => matchScore(term, `${command.label} ${command.module} ${command.code} ${command.punjabiLabel || ''}`))),
-    })).filter((result) => result.score > 0);
-    // Records come only from the user's already-authorised DataContext cache; this search makes no collection reads.
-    const recordResults = category === 'features' ? [] : [
-      ...asRecordResults(salaries as any[], 'Salary', '/dashboard/salary', q),
-      ...asRecordResults(employees as any[], 'Staff', '/dashboard/staff', q),
-      ...asRecordResults(students as any[], 'Student', '/dashboard/student-management', q),
-      ...asRecordResults(studentReceipts as any[], 'Fee receipt', '/dashboard/fee-management', q),
-      ...asRecordResults(expenses as any[], 'Expense', '/dashboard/expenses', q),
-      ...asRecordResults(advances as any[], 'Advance', '/dashboard/advances', q),
-      ...asRecordResults(cashBookEntries as any[], 'Day Book', '/dashboard/accounts/day-book', q),
-      ...asRecordResults(purchaseOrders as any[], 'Purchase order', '/dashboard/bill-management', q),
-      ...asRecordResults(cheques as any[], 'Cheque', '/dashboard/cheque-register', q),
-      ...asRecordResults(staffDocuments as any[], 'Staff document', '/dashboard/staff-documents', q),
-      ...asRecordResults(dispatchLetters as any[], 'Dispatch', '/dashboard/dispatch', q),
-      ...asRecordResults(stockItems as any[], 'Inventory', '/dashboard/inventory', q),
-      ...asRecordResults(vehicles as any[], 'Vehicle', '/dashboard/fleet', q),
-      ...asRecordResults(fuelLogs as any[], 'Fuel record', '/dashboard/fleet', q),
-    ].map((result) => ({ ...result, score: Math.max(result.score, ...expandedQueries.slice(1).map((term) => matchScore(term, result.title + ' ' + result.detail))) }));
-    return [...featureResults, ...recordResults].filter((result) => result.score > 0).sort((a, b) => b.score - a.score).slice(0, 60);
-  }, [deferredQuery, category, salaries, employees, students, studentReceipts, expenses, advances, cashBookEntries, purchaseOrders, cheques, staffDocuments, dispatchLetters, stockItems, vehicles, fuelLogs]);
-
-  useEffect(() => setSelectedIndex(0), [query, open, category]);
-
-  const rememberSearch = (value: string) => {
-    const normalized = value.trim();
-    if (!normalized) return;
-    const next = [normalized, ...recentSearches.filter((item) => normalize(item) !== normalize(normalized))].slice(0, 8);
-    setRecentSearches(next);
-    try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
-  };
-
-  const execute = (result: SearchResult) => {
-    rememberSearch(query);
+  const execute = (entry: GatewayResultEntry) => {
     onOpenChange(false);
-    if (result.command && onSelectCommand) onSelectCommand(result.command);
-    else router.push(result.path);
     setQuery('');
+    if (entry.baseCommand && onSelectCommand) {
+      onSelectCommand(entry.baseCommand);
+    } else if (onSelectCommand) {
+      onSelectCommand({
+        code: entry.code,
+        label: entry.label,
+        punjabiLabel: entry.punjabiLabel,
+        module: entry.subtitle,
+        category: 'home',
+        path: entry.path,
+      });
+    } else {
+      router.push(entry.path);
+    }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((prev) => (results.length ? (prev + 1) % results.length : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => results.length ? (prev - 1 + results.length) % results.length : 0);
+      setSelectedIndex((prev) =>
+        results.length ? (prev - 1 + results.length) % results.length : 0
+      );
     } else if (e.key === 'Enter' && results[selectedIndex]) {
       e.preventDefault();
       execute(results[selectedIndex]);
-    } else if (e.key === 'Escape') {
-      onOpenChange(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#102D50]/30">
-        <DialogHeader className="px-5 py-3.5 bg-[#102D50] text-white">
-          <DialogTitle className="text-base font-semibold flex items-center justify-between">
-            <span className="flex items-center gap-2"><Command className="h-4 w-4 text-[#D4A843]" />SGPC Global Search</span>
-            <Badge className="bg-[#D4A843]/20 text-[#D4A843] border-[#D4A843]/40 text-xs">Ctrl + K</Badge>
+      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
+        <DialogHeader className="px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
+          <DialogTitle className="text-sm font-bold flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <Command className="h-4 w-4 text-[#D4A843]" />
+              SGPC Gateway 3.0 — Modules, Registers, Reports &amp; Records
+            </span>
+            <Badge className="bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40 text-[10px] font-mono">
+              Ctrl + K · Esc
+            </Badge>
           </DialogTitle>
         </DialogHeader>
-        <div className="p-3.5 border-b bg-[#F1F4F8] space-y-2">
+
+        <div className="p-3 border-b bg-[#F1F4F8] space-y-2">
           <div className="relative">
-            <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
-            <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={handleKeyDown}
-              placeholder="Search features and records available to your account…" className="pl-9 h-10 text-sm bg-white border-[#D5DFE9]" />
+            <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Type code (DB, GL, TS, FC, SC, IR, VL), English/ਪੰਜਾਬੀ name, register, report, or receipt #..."
+              className="pl-9 h-9 text-xs bg-white border-[#D5DFE9] text-[#172B45]"
+            />
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            {(['all', 'features', 'records'] as const).map((value) => (
-              <button key={value} type="button" onClick={() => setCategory(value)} className={`rounded-full px-3 py-1 capitalize ${category === value ? 'bg-[#102D50] text-white' : 'bg-white text-slate-600 border'}`}>{value}</button>
-            ))}
-            <span className="ml-auto text-slate-500">Cached authorised data · no extra reads</span>
-          </div>
-        </div>
-        <div className="max-h-[min(60vh,520px)] overflow-y-auto divide-y divide-slate-100 bg-white">
-          {!query.trim() && recentSearches.length > 0 && (
-            <div className="p-3 border-b">
-              <div className="flex items-center gap-1.5 mb-2 text-[11px] font-bold uppercase text-slate-500"><History className="h-3.5 w-3.5" />Recent searches</div>
-              <div className="flex flex-wrap gap-1.5">{recentSearches.map((item) => <button key={item} onClick={() => setQuery(item)} className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs">{item}</button>)}
-                <button onClick={() => { setRecentSearches([]); localStorage.removeItem(RECENT_SEARCHES_KEY); }} className="px-2 py-1 text-xs text-slate-500 underline">Clear</button>
-              </div>
+          {!query.trim() && (pinnedCodes.length > 0 || recentCodes.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+              <Star className="h-3 w-3 text-amber-500" />
+              <span className="font-semibold">Pinned:</span>
+              {pinnedCodes.map((code) => {
+                const cmd = SGPC_GATEWAY_COMMANDS.find((c) => c.code === code);
+                if (!cmd) return null;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() =>
+                      execute({
+                        id: `pin:${cmd.code}`,
+                        code: cmd.code,
+                        label: cmd.label,
+                        subtitle: cmd.module,
+                        path: cmd.path,
+                        kind: 'command',
+                        baseCommand: cmd,
+                      })
+                    }
+                    className="px-1.5 py-0.5 rounded bg-white border border-slate-300 hover:border-[#102D50] font-mono font-bold text-[#102D50]"
+                  >
+                    {cmd.code} · {cmd.label}
+                  </button>
+                );
+              })}
+              {recentCodes.length > 0 && (
+                <span className="ml-2 flex items-center gap-1 text-slate-500">
+                  <Clock className="h-3 w-3" /> Recent sorted first
+                </span>
+              )}
             </div>
           )}
-          {results.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500"><FileSearch className="mx-auto mb-2 h-6 w-6 text-slate-300" />{query.trim() ? 'No matching feature or cached record.' : 'Search any registered feature or record already loaded for your account.'}</div>
-          ) : results.map((result, idx) => (
-            <button key={result.id} type="button" onClick={() => execute(result)} onMouseEnter={() => setSelectedIndex(idx)}
-              className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 text-sm transition-colors ${idx === selectedIndex ? 'bg-[#102D50] text-white' : 'hover:bg-slate-50 text-[#172B45]'}`}>
-              <div className="min-w-0"><div className="font-semibold truncate">{result.title}</div><div className={`text-xs truncate ${idx === selectedIndex ? 'text-slate-200' : 'text-slate-500'}`}>{result.detail}</div></div>
-              <Badge variant="outline" className={`shrink-0 text-[10px] ${idx === selectedIndex ? 'border-white/30 text-white' : ''}`}>{result.kind === 'feature' ? 'Feature' : 'Cached record'}</Badge>
-            </button>
-          ))}
         </div>
-        <div className="px-4 py-2 border-t bg-slate-50 text-[11px] text-slate-500">↑ ↓ Navigate <span className="mx-2">Enter Open workspace</span>Esc Close</div>
+
+        <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
+          {results.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No matching authorized command, register, report, or record found.
+            </div>
+          ) : (
+            results.map((entry, idx) => {
+              const isPinned = entry.kind === 'command' && pinnedCodes.includes(entry.code);
+              return (
+                <div
+                  key={entry.id}
+                  onClick={() => execute(entry)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') execute(entry);
+                  }}
+                  className={`w-full px-4 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                    idx === selectedIndex
+                      ? 'bg-[#102D50] text-white'
+                      : 'hover:bg-slate-50 text-[#172B45]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[2.4rem] px-1.5 h-6 rounded text-[10px] font-bold font-mono shrink-0 ${
+                        idx === selectedIndex
+                          ? 'bg-[#D4A843] text-[#102D50]'
+                          : 'bg-[#102D50]/10 text-[#102D50]'
+                      }`}
+                    >
+                      {entry.code}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate flex items-center gap-1.5">
+                        {entry.kind === 'register' && <BookOpen className="h-3 w-3 opacity-70 shrink-0" />}
+                        {entry.kind === 'report' && <FileBarChart2 className="h-3 w-3 opacity-70 shrink-0" />}
+                        {entry.kind === 'record' && <Hash className="h-3 w-3 opacity-70 shrink-0" />}
+                        <span className="truncate">{entry.label}</span>
+                      </div>
+                      {entry.punjabiLabel && (
+                        <div
+                          className={`text-[11px] truncate ${
+                            idx === selectedIndex ? 'text-slate-200' : 'text-slate-500'
+                          }`}
+                        >
+                          {entry.punjabiLabel}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`text-[11px] hidden sm:inline ${
+                        idx === selectedIndex ? 'text-slate-200' : 'text-slate-400'
+                      }`}
+                    >
+                      {entry.subtitle}
+                    </span>
+                    {entry.shortcut && (
+                      <Badge variant="outline" className="text-[10px] font-mono">
+                        {entry.shortcut}
+                      </Badge>
+                    )}
+                    {entry.kind === 'command' && onTogglePinCode && (
+                      <button
+                        type="button"
+                        title={isPinned ? 'Unpin favourite' : 'Pin favourite'}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onTogglePinCode(entry.code);
+                        }}
+                        className="p-1 rounded hover:bg-white/15"
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            isPinned ? 'fill-[#D4A843] text-[#D4A843]' : 'opacity-45'
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -5,13 +5,13 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   return NextResponse.json({
     status: 'ok',
-    version: '1.0.1',
-    appName: 'SGPC Institutional Ledger ERP',
+    version: '3.2.0',
+    appName: 'SGPC Ledger — Institutional Resource Planning',
+    edition: 'Professional Desktop Edition',
     developer: {
       name: 'Prabhjot Singh',
-      role: 'Supreme System Architect & Super Administrator',
+      credit: 'Developed by Prabhjot Singh',
       institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
-      division: 'SGPC IT & Digital Systems Architecture',
     },
     cloudUrl: 'https://www.sgpcledger.org',
     timestamp: new Date().toISOString(),

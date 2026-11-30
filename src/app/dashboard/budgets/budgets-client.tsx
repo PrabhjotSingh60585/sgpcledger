@@ -89,6 +89,7 @@ import {
 import { generateDefaultBudgetHeadRows } from './budget-master-heads';
 import { createBlankBranchBudgetDocument } from '@/lib/budget-storage';
 import { cn } from '@/lib/utils';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
@@ -164,6 +165,13 @@ export function BudgetsClient() {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveTab('preparation'),
+    op7: () => setActiveTab('utilisation'),
+    op8: () => setActiveTab('preview'),
+    op9: () => setActiveTab('audit'),
+  }, []);
   const [tallyDayBookEntries, setTallyDayBookEntries] = React.useState<ReturnType<typeof getStoredDayBook>>([]);
 
   React.useEffect(() => {

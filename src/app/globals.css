@@ -369,6 +369,15 @@ html:-webkit-full-screen {
   }
 }
 
+@media screen {
+  html[data-sgpc-fullscreen='1'] .app-content-shell,
+  html[data-sgpc-fullscreen='1'] .app-content-shell > div,
+  html[data-sgpc-fullscreen='1'] .desktop-portal-content {
+    max-width: none !important;
+    width: 100%;
+  }
+}
+
 :fullscreen .app-content-shell,
 :-webkit-full-screen .app-content-shell,
 html[data-sgpc-immersive='1'] .app-content-shell,
@@ -651,4 +660,33 @@ html {
 }
 img {
   content-visibility: auto;
+}
+
+/* Desktop 3.2 Row Density & Reduced Motion Support */
+html[data-desktop-density="compact"] table td,
+html[data-desktop-density="compact"] table th {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+  font-size: 0.75rem !important;
+}
+html[data-desktop-density="dense"] table td,
+html[data-desktop-density="dense"] table th {
+  padding-top: 0.2rem !important;
+  padding-bottom: 0.2rem !important;
+  padding-left: 0.5rem !important;
+  padding-right: 0.5rem !important;
+  font-size: 0.72rem !important;
+}
+html[data-desktop-reduced-motion="1"] *,
+html[data-desktop-reduced-motion="1"] *::before,
+html[data-desktop-reduced-motion="1"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+.freeze-first-col th:first-child,
+.freeze-first-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background-color: inherit;
 }

@@ -68,7 +68,7 @@ export default function MyBankDetailsPage() {
               <Landmark className="mx-auto h-9 w-9 text-muted-foreground/60" />
               <p className="mt-3 font-semibold">No Tally bank ledgers found.</p>
               <p className="mt-1 text-sm text-muted-foreground">Sync or import the Chart of Accounts from Tally to populate bank accounts and balances.</p>
-              <Button asChild className="mt-4 rounded-xl"><Link href="/dashboard/accounts/tally-integration">Open Tally Integration</Link></Button>
+              <Button asChild className="mt-4 rounded-xl"><Link href="/dashboard/accounting-integration?workspace=tally">Open Tally Integration</Link></Button>
             </div>
           ) : bankLedgers.map((account) => (
             <div key={account.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">

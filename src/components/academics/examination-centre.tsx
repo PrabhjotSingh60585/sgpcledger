@@ -1,6 +1,7 @@
 'use client';
 
 import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
+import { resolveExamWorkspaceTab } from '@/lib/academics/examination-engine-4';
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -69,7 +70,22 @@ export function ExaminationCentre() {
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
   const [tab, setTab] = React.useState('overview');
-  React.useEffect(() => { const requested = searchParams.get('tab'); if (requested && NAV.some(([value]) => value === requested)) setTab(requested); }, [searchParams]);
+  React.useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (!requested) return;
+    if (NAV.some(([value]) => value === requested)) {
+      setTab(requested);
+      return;
+    }
+    const mapped = resolveExamWorkspaceTab(requested);
+    const fallbackMap: Record<string, string> = {
+      paper_studio: 'papers',
+      operations: 'duty',
+      evaluation: 'marks',
+      administration: 'promotion',
+    };
+    setTab(fallbackMap[mapped] || mapped);
+  }, [searchParams]);
   const [selectedExam, setSelectedExam] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [form, setForm] = React.useState({ name: '', type: 'Unit Test', academicYear: '2026-27', className: '', subject: '', examDate: '', maxMarks: '100', passMarks: '33' });
@@ -418,22 +434,49 @@ export function ExaminationCentre() {
   const filteredExams = exams.filter(e => [e.name,e.className,e.subject,e.type].join(' ').toLowerCase().includes(search.toLowerCase()));
   const stat = (label: string, value: React.ReactNode, icon: React.ReactNode, detail: string) => <Card className="rounded-2xl"><CardContent className="p-4 flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary">{icon}</div><div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-black">{value}</p><p className="text-[11px] text-muted-foreground">{detail}</p></div></CardContent></Card>;
 
-  return <div className="mx-auto max-w-[1500px] space-y-5 p-3 sm:p-5 lg:p-7">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><GraduationCap className="h-4 w-4"/> Academic Management</div><h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Examination Centre</h1><p className="mt-1 text-sm text-muted-foreground">Plan examinations, manage marks, verify results and publish academic records.</p></div>
-      <Button onClick={() => setTab('planning')} className="rounded-xl"><Plus className="mr-2 h-4 w-4"/> Create Examination</Button>
+  return <div className="mx-auto max-w-[1550px] space-y-6 p-3 sm:p-5 lg:p-7">
+    {/* Redesigned Examination Centre Hero Header */}
+    <div className="relative overflow-hidden rounded-3xl border border-[#D4A843]/30 bg-gradient-to-br from-[#0A1D37] via-[#102D50] to-[#1A3F6E] p-6 text-white shadow-xl">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#D4A843]/40 bg-[#D4A843]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#F8D26A]">
+            <GraduationCap className="h-3.5 w-3.5" /> SGPC Academic &amp; Assessment Control Centre
+          </div>
+          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Examination Centre</h1>
+          <p className="max-w-2xl text-xs sm:text-sm text-slate-200">
+            End-to-end examination lifecycle: planning, timetable conflict checks, marks entry, moderation, QR admit cards, seating plans, question bank, report cards &amp; student promotions.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button onClick={() => setTab('planning')} className="rounded-xl bg-[#D4A843] font-bold text-[#0A1D37] hover:bg-[#e5b952]">
+            <Plus className="mr-1.5 h-4 w-4" /> Create Examination
+          </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={!activeExam} className="rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20">
+            <FileText className="mr-1.5 h-4 w-4" /> Export Marks CSV
+          </Button>
+          <Button variant="outline" onClick={() => window.print()} className="rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20">
+            <Printer className="mr-1.5 h-4 w-4" /> Print View
+          </Button>
+        </div>
+      </div>
     </div>
+
     {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200"><AlertCircle className="mr-2 inline h-4 w-4"/>{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+
+    {/* 6-Card Executive KPI Strip */}
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       {stat('Examinations', exams.length, <CalendarDays className="h-5 w-5"/>, 'Across this branch')}
-      {stat('Marks Pending', pendingMarks, <ClipboardCheck className="h-5 w-5"/>, 'Awaiting marks submission')}
+      {stat('Marks Pending', pendingMarks, <ClipboardCheck className="h-5 w-5"/>, 'Awaiting submission')}
       {stat('Published Results', published, <ShieldCheck className="h-5 w-5"/>, 'Officially released')}
-      {stat('Registered Students', activeExam ? classStudents.length : students.length, <Users className="h-5 w-5"/>, activeExam ? activeExam.className : 'All active students')}
+      {stat('QR Admit Cards', admitCards.length, <QrCode className="h-5 w-5"/>, 'Issued with fee check')}
+      {stat('Question Bank', questions.length, <BookOpen className="h-5 w-5"/>, `${paperDrafts.length} paper drafts`)}
+      {stat('Active Strength', activeExam ? classStudents.length : students.length, <Users className="h-5 w-5"/>, activeExam ? activeExam.className : 'All active students')}
     </div>
+
     <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-      <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl p-1">
-        {NAV.map(([value,label]) => <TabsTrigger key={value} value={value} className="shrink-0 rounded-lg text-xs">{label}</TabsTrigger>)}
+      <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-2xl border bg-slate-100/80 dark:bg-slate-900/80 p-1.5">
+        {NAV.map(([value,label]) => <TabsTrigger key={value} value={value} className="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-[#102D50] data-[state=active]:text-white data-[state=active]:shadow-sm">{label}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="overview" className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">

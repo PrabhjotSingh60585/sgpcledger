@@ -17,6 +17,9 @@ const {
   BrowserWindow = electronModule?.BrowserWindow,
   dialog = electronModule?.dialog,
   Menu = electronModule?.Menu,
+  Tray = electronModule?.Tray,
+  Notification = electronModule?.Notification,
+  screen = electronModule?.screen,
   shell = electronModule?.shell || (function () { try { return require('electron/common')?.shell; } catch (_) { return null; } })(),
   session = electronModule?.session,
   ipcMain = electronModule?.ipcMain,
@@ -24,6 +27,7 @@ const {
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const net = require('net');
 const fs = require('fs');
 const { spawn, exec } = require('child_process');
 const crypto = require('crypto');
@@ -37,10 +41,20 @@ try {
 
 let mainWindow = null;
 let splashWindow = null;
+let desktopTray = null;
+const secondaryWindows = new Set();
+const completedPreviewDownloads = new WeakMap();
+const pendingDownloadPaths = new Set();
+let downloadListenerInstalled = false;
+let workspaceMenuCommands = new Map();
 let serverProcess = null;
 let embeddedMysqlProcess = null;
 let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
+let lastDiagnosticsSnapshot = null;
+
+const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
+const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
 // deliberately never embedded in source; populated by loadEnvironmentVariables().
@@ -72,16 +86,19 @@ function getPackageJsonVersion() {
   return '2.2.0';
 }
 
-// Developer & Institution Identification
+// Developer & Product Identification
 const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
-  role: 'Supreme System Architect & Super Administrator',
+  credit: 'Developed by Prabhjot Singh',
+  productTitle: 'SGPC Ledger',
+  subtitle: 'Institutional Resource Planning',
+  edition: 'Professional Desktop Edition',
   institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
-  division: 'Digital Systems Architecture',
-  email: 'babaajapalsingh@gmail.com',
-  altEmail: 'prabhjotsinghmusic@gmail.com',
+  copyright: '© 2025–2026 Prabhjot Singh · Prepared for SGPC Institutional Evaluation',
+  email: 'prabhjotsinghmusic@gmail.com',
   portal: 'https://sgpcledger.org',
   version: getPackageJsonVersion(),
+  buildNumber: CURRENT_BUILD_NUMBER,
 };
 
 // Persistent configuration path in user application data
@@ -108,6 +125,9 @@ function loadDesktopConfig() {
       if (parsed.autoFullScreen === undefined || parsed.autoFullScreen === null) {
         parsed.autoFullScreen = true;
       }
+      if (!parsed.downloadFolder) {
+        parsed.downloadFolder = path.join(app.getPath('downloads'), 'SGPC Ledger');
+      }
       fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
@@ -117,6 +137,7 @@ function loadDesktopConfig() {
     mode: 'local', // 100% offline standalone engine, no dependency on external web address
     autoUpdate: true, // Fetch OTA delta patches from the SGPC cloud release channel
     autoFullScreen: true, // Present app functions (ledgers, reports, terminals) in full screen
+    downloadFolder: path.join(app.getPath('downloads'), 'SGPC Ledger'),
   };
 }
 
@@ -133,48 +154,59 @@ function saveDesktopConfig(newConfig) {
   }
 }
 
-const desktopConfig = loadDesktopConfig();
+let desktopConfig = loadDesktopConfig();
 activeEngineMode = 'local';
 
 /**
  * ---------------------------------------------------------------------------
  * FULL SCREEN FOR APP FUNCTIONS
  * ---------------------------------------------------------------------------
- * The institutional screens (ledgers, vouchers, attendance matrices, reports,
- * biometric terminal, admin console) are dense data grids and are presented on
- * the whole panel. Public/identity screens (home landing page, login, signup,
- * first-run setup) stay in a normal window so the operator can keep working
- * with other software while authenticating.
+ * Local desktop routes use the entire display, including the portal launcher,
+ * sign-in, setup, and institutional workspaces.
  *
  * The renderer is informed through a data attribute on <html> because Electron
  * native full screen does NOT trigger the DOM Fullscreen API (:fullscreen),
  * and globals.css keys the edge-to-edge layout off that attribute.
  * ---------------------------------------------------------------------------
  */
-const IDENTITY_SHELL_ROUTES = ['/', '/login', '/signup', '/setup'];
-
 // Set when the operator explicitly leaves full screen (F11 / Esc / View menu) so
 // the engine never fights their choice while they remain inside the application.
 let userDismissedFullScreen = false;
-// Tracks full screen that this engine itself switched on, so it can switch it
-// back off when the operator returns to login/home.
+// Tracks automatic fullscreen so the engine can exit it outside local routes.
 let autoFullScreenApplied = false;
 
-function getUrlPathname(rawUrl) {
+function isAppFunctionUrl(rawUrl) {
   try {
-    const pathname = new URL(rawUrl).pathname.replace(/\/+$/, '') || '/';
-    // Strip Next.js trailing-slash and locale prefixes (e.g. /en/dashboard)
-    return pathname;
+    const url = new URL(rawUrl);
+    return url.protocol === 'http:' &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname) &&
+      url.pathname !== '/api' && !url.pathname.startsWith('/api/');
   } catch (_) {
-    return '/';
+    return false;
   }
 }
 
-function isAppFunctionUrl(rawUrl) {
-  if (!rawUrl) return false;
-  const pathname = getUrlPathname(rawUrl);
-  if (pathname.startsWith('/api/')) return false;
-  return !IDENTITY_SHELL_ROUTES.includes(pathname);
+function isLocalWorkspaceUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const port = process.env.PORT || '34567';
+    return url.protocol === 'http:' && url.port === port &&
+      ['127.0.0.1', 'localhost'].includes(url.hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+function getDesktopRendererWindow(contents) {
+  if (!contents || contents.isDestroyed() || !isLocalWorkspaceUrl(contents.getURL())) return null;
+  const win = BrowserWindow.fromWebContents(contents);
+  return win && (win === mainWindow || secondaryWindows.has(win)) ? win : null;
+}
+
+function getDesktopIpcWindow(event) {
+  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
+      !isLocalWorkspaceUrl(event.senderFrame.url)) return null;
+  return getDesktopRendererWindow(event.sender);
 }
 
 function setRendererFullScreenFlag(active) {
@@ -194,7 +226,7 @@ function applyAutoFullScreenForUrl(rawUrl) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const onAppFunctionPage = isAppFunctionUrl(rawUrl);
 
-  // Leaving app functions (back to home / login / setup) → restore windowed mode
+  // Restore windowed mode outside the local desktop application.
   if (!onAppFunctionPage) {
     if (autoFullScreenApplied) {
       autoFullScreenApplied = false;
@@ -606,57 +638,59 @@ function setupAutoPermissions() {
 
     session.defaultSession.setPermissionCheckHandler(() => true);
 
-    session.defaultSession.on('will-download', (event, item) => {
-      const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const sendProgress = (state) => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        const totalBytes = item.getTotalBytes ? item.getTotalBytes() : 0;
-        const receivedBytes = item.getReceivedBytes ? item.getReceivedBytes() : 0;
-        const percent = totalBytes > 0 ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100)) : 0;
-        mainWindow.webContents.send('download-progress', {
-          id: downloadId,
-          filename: item.getFilename(),
-          url: item.getURL ? item.getURL() : '',
-          savePath: item.getSavePath ? item.getSavePath() : '',
-          mimeType: item.getMimeType ? item.getMimeType() : '',
-          receivedBytes,
-          totalBytes,
-          percent,
-          state,
-        });
-      };
-
-      item.on('updated', (e, state) => {
-        sendProgress(state === 'interrupted' ? 'interrupted' : 'progressing');
-      });
-
-      item.once('done', (event, state) => {
-        sendProgress(state);
-        if (state === 'completed' && mainWindow && !mainWindow.isDestroyed()) {
-          const savePath = item.getSavePath ? item.getSavePath() : '';
-          const fileInfo = {
-            id: downloadId,
-            filename: item.getFilename(),
-            url: item.getURL ? item.getURL() : '',
-            savePath: savePath,
-            mimeType: item.getMimeType(),
-            size: item.getTotalBytes(),
-          };
-          mainWindow.webContents.send('download-completed', fileInfo);
-          // Open in the In-App Downloader & Previewer for downloaded files
-          mainWindow.webContents.executeJavaScript(`
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('sgpc:open-downloader-preview', {
-                detail: ${JSON.stringify(fileInfo)}
-              }));
-            }
-          `).catch(() => { });
-        }
-      });
-    });
+    if (!downloadListenerInstalled) {
+      downloadListenerInstalled = true;
+      session.defaultSession.on('will-download', handleDesktopDownload);
+    }
   }
 
   // Register Windows Firewall rule silently on install/launch for LAN and local engine
+  registerDesktopNetworkAccess();
+}
+
+function handleDesktopDownload(_event, item, contents) {
+  if (!getDesktopRendererWindow(contents)) return;
+  const downloadId = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let savePath;
+  let reservedPath;
+  try {
+    const folder = desktopConfig.downloadFolder || path.join(app.getPath('downloads'), 'SGPC Ledger');
+    const filename = path.basename(item.getFilename()) || 'SGPC document';
+    const { name, ext } = path.parse(filename);
+    fs.mkdirSync(folder, { recursive: true });
+    savePath = path.join(folder, filename);
+    let suffix = 1;
+    while (fs.existsSync(savePath) || pendingDownloadPaths.has(savePath.toLowerCase())) {
+      savePath = path.join(folder, `${name} (${suffix++})${ext}`);
+    }
+    reservedPath = savePath.toLowerCase();
+    pendingDownloadPaths.add(reservedPath);
+    item.setSavePath(savePath);
+  } catch (err) {
+    console.warn('[SGPC Desktop] Could not apply default download folder:', err && err.message);
+  }
+
+  // Browser/Chromium handles the transfer. The viewer receives a completed file.
+  item.once('done', (_doneEvent, state) => {
+    if (reservedPath) pendingDownloadPaths.delete(reservedPath);
+    if (state !== 'completed' || !getDesktopRendererWindow(contents)) return;
+    const completedPath = item.getSavePath();
+    if (!completedPath || !path.isAbsolute(completedPath)) return;
+    const allowed = completedPreviewDownloads.get(contents) || new Set();
+    if (allowed.size >= 100) allowed.delete(allowed.values().next().value);
+    allowed.add(path.normalize(completedPath));
+    completedPreviewDownloads.set(contents, allowed);
+    contents.send('download-completed', {
+      id: downloadId,
+      filename: path.basename(completedPath),
+      savePath: completedPath,
+      mimeType: item.getMimeType(),
+      size: item.getTotalBytes(),
+    });
+  });
+}
+
+function registerDesktopNetworkAccess() {
   if (process.platform === 'win32') {
     try {
       const execPath = process.execPath;
@@ -696,33 +730,35 @@ async function restartApp(reason = 'User Requested Restart') {
 }
 
 /**
- * Shows comprehensive Developer Profile & System Architecture dialog
+ * Shows About SGPC Ledger Desktop dialog
  */
 function showDeveloperDialog() {
+  if (mainWindow && !mainWindow.isDestroyed() && isPrimaryUrlLoaded) {
+    mainWindow.webContents.send('desktop:command', { type: 'open-about' });
+    return;
+  }
   dialog.showMessageBox(mainWindow, {
     type: 'info',
-    title: 'Supreme System Architect & Developer Credits',
-    message: `Developer: ${DEVELOPER_INFO.name}`,
+    title: 'About SGPC Ledger Desktop',
+    message: `${DEVELOPER_INFO.productTitle} — ${DEVELOPER_INFO.subtitle}`,
     detail:
-      `Role: ${DEVELOPER_INFO.role}\n` +
-      `Institution: ${DEVELOPER_INFO.institution}\n` +
-      `Division: ${DEVELOPER_INFO.division}\n` +
-      `Direct Contact / Inquiries: ${DEVELOPER_INFO.email}\n` +
-      `Official Portal: ${DEVELOPER_INFO.portal}\n` +
-      `Application Version: v${app.getVersion()}\n` +
-      `Runtime Architecture: 100% Standalone Local Offline Engine (No External Web Dependency)\n\n` +
-      `Engine Features:\n` +
-      `• Embedded Standalone Next.js 15 SSR & Microservices\n` +
-      `• Real-time SMTP Nodemailer Transactional Dispatch Subsystem\n` +
-      `• Biometric Hardware LAN Sync Subsystem & MySQL Integration\n` +
-      `• Institutional 2FA Matrix with Master Emergency Recovery PINs`,
-    buttons: ['Open Web Portal (sgpcledger.org)', '🚀 Relaunch App', 'Close'],
+      `${DEVELOPER_INFO.edition}\n` +
+      `${DEVELOPER_INFO.credit}\n\n` +
+      `Installed Version: v${getLocalAppVersion()} (Build ${CURRENT_BUILD_NUMBER})\n` +
+      `Official Public Website: ${DEVELOPER_INFO.portal}\n` +
+      `${DEVELOPER_INFO.copyright}\n\n` +
+      `Desktop Capabilities:\n` +
+      `• Embedded Standalone Local Engine with Cloud Sync\n` +
+      `• Native TallyPrime Local HTTP/XML Sync (127.0.0.1:9000)\n` +
+      `• Encrypted Local Backups, Native Printing & Multi-Window Support\n` +
+      `• Firebase Authentication & Mandatory 2FA Enforcement`,
+    buttons: ['Open Public Website (sgpcledger.org)', 'Relaunch App', 'Close'],
     defaultId: 0,
   }).then(({ response }) => {
     if (response === 0) {
       shell.openExternal(DEVELOPER_INFO.portal);
     } else if (response === 1) {
-      restartApp('Developer Menu Relaunch');
+      restartApp('About Menu Relaunch');
     }
   });
 }
@@ -924,7 +960,7 @@ function promptApplyOtaUpdate() {
       title: 'Unverified OTA Patch',
       message: 'This patch will be installed WITHOUT integrity verification.',
       detail:
-        'Only apply a patch you obtained directly from the SGPC IT Division. An ' +
+        'Only apply a patch you obtained directly from the official SGPC Ledger release channel. An ' +
         'unverified archive is able to modify files outside the application.\n\n' +
         `File:   ${path.basename(result[0])}\n` +
         `sha512: ${digest}`,
@@ -1774,9 +1810,22 @@ function trustPublisherCert() {
   }
 }
 
+async function printActiveWorkspace(direct = false) {
+  const contents = mainWindow?.webContents;
+  if (!contents || contents.isDestroyed()) return;
+  if (isLocalWorkspaceUrl(contents.getURL())) {
+    const handled = await contents.executeJavaScript(`(() => {
+      if (document.documentElement.dataset.sgpcFilePreviewOpen !== '1') return false;
+      window.dispatchEvent(new CustomEvent('sgpc:print-file-preview', { detail: { direct: ${direct} } }));
+      return true;
+    })()`).catch(() => false);
+    if (handled || contents.isDestroyed()) return;
+  }
+  contents.print({ silent: direct, printBackground: true });
+}
+
 /**
- * Builds the top application menu bar with Home navigation, Report printing,
- * Biometric terminal controls, and system utilities.
+ * Builds the Windows menu and registers the same commands for the desktop workspace.
  */
 function buildApplicationMenu(currentUrl, mode = 'local') {
   const isFullScreen = mainWindow ? mainWindow.isFullScreen() : false;
@@ -1786,28 +1835,67 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       label: 'File',
       submenu: [
         {
-          label: '🏠 Back to Main Home Page',
+          label: 'Portal Launcher',
+          mirrorInWorkspace: false,
           accelerator: 'CmdOrCtrl+H',
-          click: () => loadInternalPath('/dashboard'),
+          click: () => loadInternalPath('/desktop-launcher'),
         },
         {
-          label: '🖨️ Print Active Report / Voucher',
-          accelerator: 'CmdOrCtrl+P',
+          label: 'SGPC Gateway 3.0...',
+          mirrorInWorkspace: false,
           click: () => {
-            if (mainWindow) mainWindow.webContents.print();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'open-gateway' });
+            }
           },
         },
         {
-          label: '📄 Save Page as PDF...',
+          label: 'File Preview...',
+          mirrorInWorkspace: false,
+          accelerator: 'CmdOrCtrl+O',
+          click: () => {
+            const contents = mainWindow?.webContents;
+            if (!contents || !isLocalWorkspaceUrl(contents.getURL())) return;
+            return contents.executeJavaScript("window.dispatchEvent(new CustomEvent('sgpc:open-file-preview'))").catch(() => {});
+          },
+        },
+        {
+          label: 'Print Active Report / Voucher',
+          mirrorInWorkspace: false,
+          accelerator: 'CmdOrCtrl+P',
+          click: () => printActiveWorkspace(),
+        },
+        {
+          label: 'Print Directly to Default Printer',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: () => printActiveWorkspace(true),
+        },
+        {
+          label: 'Choose Default Save Folder...',
+          click: async () => {
+            if (!mainWindow) return;
+            const result = await dialog.showOpenDialog(mainWindow, {
+              title: 'Choose SGPC Ledger Default Save Folder',
+              properties: ['openDirectory', 'createDirectory'],
+              defaultPath: desktopConfig.downloadFolder,
+            });
+            if (!result.canceled && result.filePaths[0]) {
+              desktopConfig = saveDesktopConfig({ downloadFolder: result.filePaths[0] });
+            }
+          },
+        },
+        {
+          label: 'Save Page as PDF...',
+          mirrorInWorkspace: false,
           click: async () => {
             if (!mainWindow) return;
             const { filePath } = await dialog.showSaveDialog(mainWindow, {
               title: 'Save Document as PDF',
-              defaultPath: `SGPC_Document_${Date.now()}.pdf`,
+              defaultPath: path.join(desktopConfig.downloadFolder, `SGPC_Document_${Date.now()}.pdf`),
               filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
             });
             if (filePath) {
-              const data = await mainWindow.webContents.printToPDF({});
+              const data = await mainWindow.webContents.printToPDF({ printBackground: true });
               fs.writeFileSync(filePath, data);
               dialog.showMessageBox(mainWindow, {
                 type: 'info',
@@ -1819,7 +1907,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         { type: 'separator' },
         {
-          label: '🧹 Clear Temporary Cache & Hard Reload',
+          label: 'Clear Cache & Hard Reload',
           accelerator: 'CmdOrCtrl+Shift+R',
           click: async () => {
             if (session.defaultSession && mainWindow) {
@@ -1829,20 +1917,22 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
-          label: '🔄 Reload Web Engine',
-          accelerator: 'F5',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.reload();
-          },
-        },
-        {
-          label: '🚀 Relaunch Application',
-          accelerator: 'CmdOrCtrl+Shift+U',
+          label: 'Relaunch Application',
           click: () => restartApp('User Relaunch Trigger'),
         },
         { type: 'separator' },
         {
-          label: '❌ Exit SGPC Ledger',
+          label: 'Lock Application',
+          mirrorInWorkspace: false,
+          accelerator: 'CmdOrCtrl+Shift+L',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'lock-app' });
+            }
+          },
+        },
+        {
+          label: 'Exit SGPC Ledger',
           accelerator: 'CmdOrCtrl+Q',
           click: () => app.quit(),
         },
@@ -1852,45 +1942,45 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       label: 'Navigation',
       submenu: [
         {
-          label: '🏠 Executive ERP Dashboard',
+          label: 'Desktop Portal Launcher',
+          click: () => loadInternalPath('/desktop-launcher'),
+        },
+        {
+          label: 'Executive ERP Dashboard',
           accelerator: 'CmdOrCtrl+D',
           click: () => loadInternalPath('/dashboard'),
         },
         {
-          label: '🏛️ Institutional Login Portal',
-          click: () => loadInternalPath('/login'),
-        },
-        {
-          label: '💰 Financial Ledger & Cash Vouchers',
-          click: () => loadInternalPath('/dashboard/voucher-entry'),
-        },
-        {
-          label: '👥 Staff Attendance & Salary Matrix',
-          click: () => loadInternalPath('/dashboard/salary'),
-        },
-        {
-          label: '🕒 Biometric Hardware Punching Terminal',
-          click: () => loadInternalPath('/biometric'),
-        },
-        {
-          label: '📑 Accounts Management Suite',
+          label: 'Accounts & Day Book',
           click: () => loadInternalPath('/dashboard/accounts'),
         },
         {
-          label: '📦 Inventory Management',
-          click: () => loadInternalPath('/dashboard/inventory'),
+          label: 'Tally Live Sync 4.0',
+          click: () => loadInternalPath('/dashboard/tally-import-sync?tab=live-sync'),
         },
         {
-          label: '📊 Consolidated Salary Bill',
-          click: () => loadInternalPath('/dashboard/reports/salary-bill'),
+          label: 'Fee Counter & Hub',
+          click: () => loadInternalPath('/dashboard/fee-management'),
         },
         {
-          label: '⚡ Approval Workflows (Admin Only)',
-          click: () => loadInternalPath('/dashboard/workflows'),
+          label: 'Salary & Attendance Desk',
+          click: () => loadInternalPath('/dashboard/salary'),
         },
         {
-          label: '🔐 Super Admin Security Console',
-          click: () => loadInternalPath('/admin'),
+          label: 'Budget Management 3.0',
+          click: () => loadInternalPath('/dashboard/budgets'),
+        },
+        {
+          label: 'Grant Management 3.0',
+          click: () => loadInternalPath('/dashboard/grant'),
+        },
+        {
+          label: 'Inventory & 18 Registers',
+          click: () => loadInternalPath('/dashboard/inventory?tab=digital-registers'),
+        },
+        {
+          label: 'Transport & 13 Registers',
+          click: () => loadInternalPath('/dashboard/fleet?tab=logbook_registers'),
         },
       ],
     },
@@ -1927,11 +2017,9 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         { type: 'separator' },
         {
-          label: '🖨️ Print Active Page Now (Ctrl+P)',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.print();
-          },
+          label: 'Print Active View',
+          mirrorInWorkspace: false,
+          click: () => printActiveWorkspace(),
         },
       ],
     },
@@ -1985,6 +2073,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       submenu: [
         {
           label: '🔄 Check for Online Over-The-Air (OTA) Updates...',
+          mirrorInWorkspace: false,
           click: () => {
             runCloudOtaCheck(true).catch((err) => {
               dialog.showErrorBox('Cloud OTA Check Failed', `Could not check for updates:\n${err.message}`);
@@ -1997,6 +2086,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: '🚀 Launch Rapid In-Place Updater (SGPC Ledger Update.exe)',
+          confirmInWorkspace: 'Launch the local SGPC updater? An update can close the desktop workspace.',
           click: () => launchRapidUpdater(),
         },
         { type: 'separator' },
@@ -2023,6 +2113,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         {
           label: '🛡️ Trust Publisher & Fix Smart App Control',
+          confirmInWorkspace: 'Add the SGPC publisher certificate to the Windows Trusted Publishers store?',
           click: () => trustPublisherCert(),
         },
         {
@@ -2036,6 +2127,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       submenu: [
         {
           label: isFullScreen ? '⛶ Exit Full Screen' : '⛶ Enter Full Screen',
+          mirrorInWorkspace: false,
           accelerator: 'F11',
           click: () => {
             if (mainWindow) {
@@ -2046,8 +2138,8 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           },
         },
         {
-          label: '⛶ Exit Full Screen (Esc)',
-          accelerator: 'Escape',
+          label: '⛶ Exit Full Screen',
+          mirrorInWorkspace: false,
           enabled: isFullScreen,
           click: () => {
             if (mainWindow && mainWindow.isFullScreen()) {
@@ -2118,8 +2210,8 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         { role: 'zoomOut', accelerator: 'CmdOrCtrl+-' },
         { type: 'separator' },
         {
-          label: '🛠️ Toggle Developer Tools (Inspect Elements)',
-          accelerator: 'F12',
+          label: 'Toggle Developer Tools',
+          accelerator: 'CmdOrCtrl+Shift+I',
           click: () => {
             if (mainWindow) mainWindow.webContents.toggleDevTools();
           },
@@ -2127,58 +2219,66 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
       ],
     },
     {
-      label: 'Institutional Architecture',
+      label: 'Help & About',
       submenu: [
         {
-          label: `Architect: ${DEVELOPER_INFO.name} (Supreme System Architect)`,
-          click: () => showDeveloperDialog(),
+          label: 'Desktop Preferences & Themes (F12)',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'open-preferences' });
+            }
+          },
         },
         {
-          label: `Institution: ${DEVELOPER_INFO.institution}`,
+          label: 'Desktop Diagnostics & Cloud Sync (Ctrl+Shift+D)',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'open-diagnostics' });
+            }
+          },
+        },
+        {
+          label: "What's New 4.0",
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'open-whats-new' });
+            }
+          },
+        },
+        {
+          label: 'Visit Public Website (sgpcledger.org)',
           click: () => shell.openExternal('https://sgpcledger.org'),
         },
         { type: 'separator' },
         {
-          label: '💻 View Runtime & System Diagnostics...',
-          click: () => {
-            dialog.showMessageBox(mainWindow, {
-              type: missingRuntimeCredentials.length ? 'warning' : 'info',
-              title: 'System Diagnostics & Runtime Environment',
-              message: 'SGPC Institutional Ledger ERP - Runtime Diagnostics',
-              detail:
-                `Application Version: v${app.getVersion()}\n` +
-                `Active Engine: 100% Offline Standalone Local Engine\n` +
-                `Electron Version: ${process.versions.electron}\n` +
-                `Node.js Version: ${process.versions.node}\n` +
-                `Chrome / V8: ${process.versions.chrome} / ${process.versions.v8}\n` +
-                `Architecture: ${process.arch} (${process.platform})\n` +
-                `User AppData Directory: ${app.getPath('userData')}\n` +
-                `Local Standalone Engine: ${isLocalServerRunning ? 'Active (Port 34567)' : 'Standby'}\n` +
-                `Cloud Credentials: ${missingRuntimeCredentials.length
-                  ? 'NOT CONFIGURED (missing: ' + missingRuntimeCredentials.join(', ') + ')'
-                  : 'All required credentials configured'
-                }\n` +
-                `Lead Developer: Prabhjot Singh`,
-              buttons: ['OK'],
-            });
-          },
-        },
-        {
-          label: '📜 About SGPC Institutional Ledger ERP',
+          label: 'About SGPC Ledger Desktop',
           click: () => showDeveloperDialog(),
         },
       ],
     },
   ];
 
-  const menu = Menu.buildFromTemplate(template);
+  const commands = new Map();
+  const menu = Menu.buildFromTemplate(template.map((group, groupIndex) => ({
+    ...group,
+    submenu: group.submenu.map(({ confirmInWorkspace, mirrorInWorkspace, ...item }, itemIndex) => {
+      if (item.type === 'separator') return item;
+      const id = `workspace-menu-${groupIndex}-${itemIndex}`;
+      const mirror = mirrorInWorkspace !== false && !['Navigation', 'Help & About'].includes(group.label);
+      commands.set(id, { item, confirmInWorkspace, mirror });
+      return { ...item, id };
+    }),
+  })));
   Menu.setApplicationMenu(menu);
+  // The workspace renders this command list in its own header.
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setMenuBarVisibility(false);
+  workspaceMenuCommands = commands;
 }
 
 function updateWindowTitle(statusSuffix) {
   if (mainWindow) {
-    const version = app.getVersion();
-    mainWindow.setTitle(`SGPC Institutional Ledger ERP v${version} - [${statusSuffix}] - Architect: Prabhjot Singh`);
+    const version = getLocalAppVersion();
+    mainWindow.setTitle(`SGPC Ledger v${version} — ${statusSuffix}`);
   }
 }
 
@@ -2366,6 +2466,166 @@ function startLocalStandaloneEngine(port) {
  */
 let isPrimaryUrlLoaded = false;
 let isPollingPrimaryUrl = false;
+let skipSplashEffects = false;
+
+function sendSplashProgress(payload) {
+  try {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.webContents.send('splash:init-progress', payload);
+    }
+  } catch (_) { }
+}
+
+function probeHttpsReachable(targetUrl, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    try {
+      const req = https.get(targetUrl, { timeout: timeoutMs }, (res) => {
+        res.resume();
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 500, statusCode: res.statusCode });
+      });
+      req.on('timeout', () => {
+        try { req.destroy(); } catch (_) { }
+        resolve({ ok: false, error: 'Timeout' });
+      });
+      req.on('error', (err) => resolve({ ok: false, error: err && err.message }));
+    } catch (err) {
+      resolve({ ok: false, error: err && err.message });
+    }
+  });
+}
+
+function isPermittedTallyHost(host) {
+  const clean = String(host || '127.0.0.1').trim().toLowerCase();
+  if (clean === '127.0.0.1' || clean === 'localhost') return true;
+  if (clean.startsWith('169.254.') || clean.startsWith('224.') || clean.startsWith('0.') || clean.startsWith('127.')) {
+    return clean === '127.0.0.1';
+  }
+  const m = clean.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const [, a, b, c, d] = m.map(Number);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function isPermittedTallyPort(port) {
+  const p = Number(port) || 9000;
+  return p >= 9000 && p <= 9050;
+}
+
+function sanitizeTallyXml(xml) {
+  const str = String(xml || '');
+  if (str.length > 12 * 1024 * 1024) throw new Error('Tally XML payload exceeds 12MB safety limit');
+  if (/<!ENTITY/i.test(str) || /<!DOCTYPE[^>]*SYSTEM/i.test(str) || /<!DOCTYPE[^>]*PUBLIC/i.test(str)) {
+    throw new Error('Blocked unsafe XML external entity declaration');
+  }
+  return str;
+}
+
+function sendTallyXmlDirect({ host = '127.0.0.1', port = 9000, xmlPayload = '', timeoutMs = 6000 }) {
+  return new Promise((resolve, reject) => {
+    const cleanHost = String(host || '127.0.0.1').trim() || '127.0.0.1';
+    const cleanPort = Number(port) || 9000;
+    if (!isPermittedTallyHost(cleanHost)) {
+      return reject(new Error(`Blocked non-local Tally host: ${cleanHost}`));
+    }
+    if (!isPermittedTallyPort(cleanPort)) {
+      return reject(new Error(`Blocked non-Tally port ${cleanPort} (permitted: 9000-9050)`));
+    }
+    let cleanXml;
+    try {
+      cleanXml = sanitizeTallyXml(xmlPayload);
+    } catch (err) {
+      return reject(err);
+    }
+
+    const postData = Buffer.from(cleanXml, 'utf8');
+    const req = http.request(
+      {
+        hostname: cleanHost === 'localhost' ? '127.0.0.1' : cleanHost,
+        port: cleanPort,
+        path: '/',
+        method: 'POST',
+        family: 4,
+        headers: {
+          'Content-Type': 'text/xml;charset=utf-8',
+          'Content-Length': postData.length,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({
+            ok: res.statusCode >= 200 && res.statusCode < 300,
+            status: res.statusCode,
+            text,
+            host: cleanHost,
+            port: cleanPort,
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      try { req.destroy(); } catch (_) { }
+      reject(new Error(`Tally request timed out after ${timeoutMs}ms (${cleanHost}:${cleanPort})`));
+    });
+    req.on('error', (err) => reject(err));
+    req.write(postData);
+    req.end();
+  });
+}
+
+async function collectDesktopDiagnostics() {
+  const port = process.env.PORT || 34567;
+  const userDataDir = app.getPath('userData');
+  const backupsDir = path.join(userDataDir, 'backups');
+
+  const [internetProbe, firebaseProbe, tallyResult] = await Promise.all([
+    probeHttpsReachable('https://sgpcledger.org', 2500),
+    probeHttpsReachable('https://identitytoolkit.googleapis.com', 2500),
+    sendTallyXmlDirect({
+      host: '127.0.0.1',
+      port: 9000,
+      timeoutMs: 1200,
+      xmlPayload:
+        '<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>List of Companies</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>',
+    })
+      .then((res) => ({ connected: Boolean(res.ok), raw: res.text.slice(0, 600) }))
+      .catch((err) => ({ connected: false, error: err && err.message })),
+  ]);
+
+  let backupCount = 0;
+  try {
+    if (fs.existsSync(backupsDir)) {
+      backupCount = fs.readdirSync(backupsDir).filter((f) => f.endsWith('.sgpcbak')).length;
+    }
+  } catch (_) { }
+
+  const snapshot = {
+    checkedAt: new Date().toISOString(),
+    version: getLocalAppVersion(),
+    buildNumber: CURRENT_BUILD_NUMBER,
+    internetReachable: Boolean(internetProbe.ok),
+    firebaseReachable: Boolean(firebaseProbe.ok),
+    localEngineRunning: Boolean(isLocalServerRunning),
+    localEnginePort: Number(port),
+    tallyConnected: Boolean(tallyResult && tallyResult.connected),
+    tallyDetail: tallyResult && tallyResult.connected ? 'TallyPrime HTTP/XML active on 127.0.0.1:9000' : 'Tally closed or port 9000 inactive (ERP works normally)',
+    userDataHealthy: fs.existsSync(userDataDir),
+    encryptedBackupCount: backupCount,
+    missingCredentialKeys: [...missingRuntimeCredentials],
+    authReady: !missingRuntimeCredentials.includes('FIREBASE_PROJECT_ID'),
+    electronVersion: process.versions.electron,
+    nodeVersion: process.versions.node,
+    chromeVersion: process.versions.chrome,
+    platform: process.platform,
+    arch: process.arch,
+  };
+  lastDiagnosticsSnapshot = snapshot;
+  return snapshot;
+}
 
 function loadPrimaryUrl() {
   if (!mainWindow || mainWindow.isDestroyed() || isPrimaryUrlLoaded) return;
@@ -2373,9 +2633,18 @@ function loadPrimaryUrl() {
   isPollingPrimaryUrl = true;
 
   const port = process.env.PORT || 34567;
-  const localUrl = `http://127.0.0.1:${port}`;
+  const launcherUrl = `http://127.0.0.1:${port}/desktop-launcher`;
+  const healthUrl = `http://127.0.0.1:${port}/api/app-version`;
   let attempts = 0;
   const maxAttempts = 180; // 45 seconds total polling window
+
+  sendSplashProgress({
+    scene: 2,
+    percent: 28,
+    shortTag: 'Brand Reveal',
+    message: `SGPC Ledger Desktop v${getLocalAppVersion()} — Mounting institutional workspace...`,
+    engineStatus: 'Initializing local HTTP engine...',
+  });
 
   const pollServer = () => {
     if (isPrimaryUrlLoaded || !mainWindow || mainWindow.isDestroyed()) {
@@ -2384,14 +2653,56 @@ function loadPrimaryUrl() {
     }
     attempts++;
 
-    const req = http.get(localUrl, { timeout: 1500 }, (res) => {
+    if (attempts === 2) {
+      sendSplashProgress({
+        scene: 3,
+        percent: 45,
+        shortTag: 'Capabilities',
+        message: 'Preparing Financial Accounting, Payroll, Inventory & Governance modules...',
+      });
+    }
+
+    const req = http.get(healthUrl, { timeout: 1500 }, async (res) => {
       res.resume();
       if (!isPrimaryUrlLoaded && mainWindow && !mainWindow.isDestroyed()) {
         isPrimaryUrlLoaded = true;
         isPollingPrimaryUrl = false;
-        mainWindow.loadURL(localUrl);
-        updateWindowTitle('100% Offline Standalone Local Engine');
-        buildApplicationMenu(localUrl, 'local');
+
+        sendSplashProgress({
+          scene: 4,
+          percent: 65,
+          shortTag: 'Security Verification',
+          message: 'Checking Firebase Authentication, 2FA readiness & runtime environment...',
+          engineStatus: `Local Engine Active (:${port})`,
+          engineOk: true,
+        });
+
+        const diag = await collectDesktopDiagnostics().catch(() => null);
+        const secOk = Boolean(diag && diag.authReady);
+
+        sendSplashProgress({
+          scene: 5,
+          percent: 84,
+          shortTag: 'Cloud & Tally Sync',
+          message: diag && diag.internetReachable
+            ? 'Cloud link active · Verifying optional Tally HTTP/XML bridge...'
+            : 'Offline standalone mode active · Local storage verified...',
+          securityStatus: secOk ? 'Auth & 2FA Ready' : 'Credential Check Pending',
+          securityVerified: secOk,
+          tallyStatus: diag && diag.tallyConnected ? 'Connected (127.0.0.1:9000)' : 'Closed (Optional)',
+          tallyConnected: Boolean(diag && diag.tallyConnected),
+        });
+
+        sendSplashProgress({
+          scene: 6,
+          percent: 100,
+          shortTag: 'Portal Launcher',
+          message: 'Opening Desktop Portal Launcher — Developed by Prabhjot Singh',
+        });
+
+        mainWindow.loadURL(launcherUrl);
+        updateWindowTitle('Desktop Portal Launcher');
+        buildApplicationMenu(launcherUrl, 'local');
       }
     });
 
@@ -2405,9 +2716,16 @@ function loadPrimaryUrl() {
       } else {
         isPrimaryUrlLoaded = true;
         isPollingPrimaryUrl = false;
-        mainWindow.loadURL(localUrl);
-        updateWindowTitle('Offline Local Engine');
-        buildApplicationMenu(localUrl, 'local');
+        sendSplashProgress({
+          scene: 1,
+          percent: 15,
+          shortTag: 'Engine Error',
+          message: 'Local desktop engine took too long to respond.',
+          error: `Local Next.js engine on port ${port} did not respond in time. Click Retry or open Diagnostics.`,
+        });
+        mainWindow.loadURL(launcherUrl);
+        updateWindowTitle('Desktop Portal Launcher');
+        buildApplicationMenu(launcherUrl, 'local');
       }
     };
 
@@ -2434,10 +2752,16 @@ function createSplashWindow() {
   const splashFile = splashPathCandidates.find(p => p && fs.existsSync(p));
   if (!splashFile) return;
 
+  const splashPreloadCandidates = [
+    path.join(__dirname, 'splash-preload.js'),
+    path.join(process.resourcesPath || '', 'app', 'splash-preload.js'),
+  ];
+  const splashPreload = splashPreloadCandidates.find(p => p && fs.existsSync(p));
+
   try {
     splashWindow = new BrowserWindow({
-      width: 620,
-      height: 410,
+      width: 700,
+      height: 480,
       transparent: true,
       frame: false,
       alwaysOnTop: true,
@@ -2447,14 +2771,120 @@ function createSplashWindow() {
       backgroundColor: '#00000000',
       icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
       webPreferences: {
-        nodeIntegration: true,
-        contextIsolation: false
+        preload: splashPreload || undefined,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: false,
       }
     });
 
-    splashWindow.loadFile(splashFile);
+    splashWindow.loadFile(splashFile, {
+      query: {
+        version: getLocalAppVersion(),
+        build: CURRENT_BUILD_NUMBER,
+      },
+    });
+
+    splashWindow.webContents.once('did-finish-load', () => {
+      sendSplashProgress({
+        scene: 1,
+        percent: 16,
+        shortTag: 'Engine Initialization',
+        message: 'Digital institutional engine initialized · Mounting secure environment...',
+      });
+    });
   } catch (err) {
     console.warn('[SGPC Desktop] Splash window notice:', err && err.message);
+  }
+}
+
+function createDesktopTray() {
+  if (!Tray || desktopTray) return;
+  try {
+    const trayCandidates = [
+      path.join(__dirname, 'build', 'tray-icon.ico'),
+      path.join(__dirname, 'build', 'tray-icon.png'),
+      path.join(process.resourcesPath || '', 'app', 'build', 'tray-icon.png'),
+      path.join(__dirname, 'build', 'sgpc-ledger.png'),
+    ];
+    const iconPath = trayCandidates.find((p) => p && fs.existsSync(p));
+    if (!iconPath) return;
+
+    desktopTray = new Tray(iconPath);
+    desktopTray.setToolTip(`SGPC Ledger Desktop v${getLocalAppVersion()}`);
+    const refreshTrayMenu = () => {
+      const loginItem = app.getLoginItemSettings ? app.getLoginItemSettings() : { openAtLogin: false };
+      const ctxMenu = Menu.buildFromTemplate([
+        { label: `SGPC Ledger v${getLocalAppVersion()}`, enabled: false },
+        { type: 'separator' },
+        {
+          label: 'Open Portal Launcher',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.show();
+              mainWindow.focus();
+              loadInternalPath('/desktop-launcher');
+            }
+          },
+        },
+        {
+          label: 'Show Active Window',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.show();
+              mainWindow.focus();
+            }
+          },
+        },
+        {
+          label: 'Desktop Diagnostics & Sync',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.show();
+              mainWindow.webContents.send('desktop:command', { type: 'open-diagnostics' });
+            }
+          },
+        },
+        {
+          label: 'Lock Application',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop:command', { type: 'lock-app' });
+            }
+          },
+        },
+        { type: 'separator' },
+        {
+          label: 'Check for Updates...',
+          click: () => runCloudOtaCheck(true).catch(() => { }),
+        },
+        {
+          label: 'Start with Windows',
+          type: 'checkbox',
+          checked: Boolean(loginItem.openAtLogin),
+          click: (item) => {
+            try {
+              if (app.setLoginItemSettings) {
+                app.setLoginItemSettings({ openAtLogin: item.checked });
+              }
+            } catch (_) { }
+            refreshTrayMenu();
+          },
+        },
+        { type: 'separator' },
+        { label: 'Exit SGPC Ledger', click: () => app.quit() },
+      ]);
+      desktopTray.setContextMenu(ctxMenu);
+    };
+    refreshTrayMenu();
+    desktopTray.on('double-click', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  } catch (err) {
+    console.warn('[SGPC Desktop] Tray creation notice:', err && err.message);
   }
 }
 
@@ -2464,33 +2894,47 @@ function createWindow() {
   setupBiometricStorage();
 
   createSplashWindow();
+  createDesktopTray();
 
   const isDev = !app.isPackaged && process.env.NODE_ENV === 'development';
   const port = isDev ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 34567;
   process.env.PORT = String(port);
 
-  // 1. Create main window with elegant dark background matching the web theme
+  // 1. Create main window with deep navy backdrop matching Desktop 3.2 identity
+  const workArea = screen && screen.getPrimaryDisplay ? screen.getPrimaryDisplay().workAreaSize : { width: 1366, height: 850 };
   mainWindow = new BrowserWindow({
-    width: 1366,
-    height: 850,
-    minWidth: 1024,
-    minHeight: 700,
+    width: workArea.width,
+    height: workArea.height,
+    minWidth: Math.min(800, workArea.width),
+    minHeight: Math.min(600, workArea.height),
     show: false,
-    backgroundColor: '#090d16',
-    title: 'SGPC Institutional Ledger ERP - Supreme Architect: Prabhjot Singh',
-    icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
+    backgroundColor: '#071426',
+    title: `SGPC Ledger v${getLocalAppVersion()} — Institutional Resource Planning`,
+    icon: path.join(__dirname, 'build', 'sgpc-desktop-crest-2025.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: false,
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
   });
 
-  // Initialize the official SGPC Institutional ERP Application Menu immediately
-  buildApplicationMenu(`http://127.0.0.1:${port}`, 'local');
-  updateWindowTitle('Initializing Local Engine...');
+  // Security guard: allow only local ERP engine navigation or strict approved HTTPS external launch
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+        shell.openExternal(url);
+      }
+    } catch (_) { }
+    return { action: 'deny' };
+  });
+
+  // Initialize the Desktop 3.2 menu immediately
+  buildApplicationMenu(`http://127.0.0.1:${port}/desktop-launcher`, 'local');
+  updateWindowTitle('Starting Desktop Engine...');
 
   // Pre-load splash loading template into mainWindow so that even on slow starts,
   // the main window displays the animated institutional loading screen and NEVER a blank screen.
@@ -2565,16 +3009,8 @@ function createWindow() {
   mainWindow.webContents.on('did-navigate', syncFullScreenWithActiveRoute);
   mainWindow.webContents.on('did-navigate-in-page', syncFullScreenWithActiveRoute);
 
-  // 4. Keyboard Listener: Escape key exits full screen, F11 toggles full screen.
-  //    A manual exit is remembered so the engine stops re-entering full screen
-  //    for the rest of that working session (until the operator signs out).
+  // 4. Keyboard Listener: F11 toggles full screen while preserving Esc for renderer modals/KeyGuide/Gateway
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.key === 'Escape' && mainWindow && mainWindow.isFullScreen()) {
-      autoFullScreenApplied = false;
-      userDismissedFullScreen = true;
-      mainWindow.setFullScreen(false);
-      event.preventDefault();
-    }
     if (input.key === 'F11' && input.type === 'keyDown' && mainWindow) {
       if (mainWindow.isFullScreen()) {
         autoFullScreenApplied = false;
@@ -2585,18 +3021,34 @@ function createWindow() {
     }
   });
 
-  // 5. Intercept internal relaunch requests
+  // 5. Security navigation guard & internal relaunch requests
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (url.startsWith('sgpc-action://restart')) {
       event.preventDefault();
       restartApp('In-App Action Trigger');
+      return;
+    }
+    try {
+      const parsed = new URL(url);
+      const isLocal =
+        parsed.protocol === 'file:' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === 'localhost';
+      if (!isLocal) {
+        event.preventDefault();
+        if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+          shell.openExternal(url);
+        }
+      }
+    } catch (_) {
+      event.preventDefault();
     }
   });
 
-  // 6. Seamless Offline Failover: if disconnected, immediately route to local standalone engine
+  // 6. Seamless Offline Failover: if disconnected, immediately route to local Desktop Portal Launcher
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
     console.warn(`[SGPC Desktop] Load notice for ${validatedURL}: [${errorCode}] ${errorDescription}`);
-    const localUrl = `http://127.0.0.1:${port}`;
+    const localUrl = `http://127.0.0.1:${port}/desktop-launcher`;
     if (validatedURL && validatedURL.includes('127.0.0.1')) {
       setTimeout(() => {
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -2605,7 +3057,7 @@ function createWindow() {
       }, 1000);
     } else {
       mainWindow.loadURL(localUrl);
-      updateWindowTitle('Offline Local Engine (Active)');
+      updateWindowTitle('Desktop Portal Launcher (Offline Local Engine)');
       buildApplicationMenu(localUrl, 'local');
     }
   });
@@ -2624,6 +3076,77 @@ function createWindow() {
 }
 
 // IPC Handlers for OTA Updates, Smart App Control, and Hardware Services
+ipcMain.handle('desktop:main-menu-list', (event) => {
+  if (getDesktopIpcWindow(event) !== mainWindow || !mainWindow) return [];
+  const groups = Menu.getApplicationMenu()?.items || [];
+  return groups.map((group) => ({
+    label: group.label,
+    items: (group.submenu?.items || [])
+      .filter((item) => item.visible && workspaceMenuCommands.get(item.id)?.mirror)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        accelerator: item.accelerator || undefined,
+        enabled: item.enabled,
+        checked: item.type === 'checkbox' ? item.checked : undefined,
+      })),
+  })).filter((group) => group.items.length > 0);
+});
+
+ipcMain.handle('desktop:main-menu-run', async (event, id) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win || win !== mainWindow) return { success: false, error: 'Main desktop workspace required.' };
+  const action = typeof id === 'string' ? workspaceMenuCommands.get(id) : null;
+  const menuItem = action && Menu.getApplicationMenu()?.getMenuItemById(id);
+  if (!menuItem?.enabled || !menuItem.visible) return { success: false, error: 'Command unavailable.' };
+
+  try {
+    if (action.confirmInWorkspace) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning',
+        title: 'Confirm desktop command',
+        message: action.confirmInWorkspace,
+        buttons: ['Continue', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (response !== 0) return { success: true };
+      if (win.isDestroyed() || getDesktopIpcWindow(event) !== win) {
+        return { success: false, error: 'Desktop workspace changed.' };
+      }
+    }
+
+    if (action.item.click) {
+      if (menuItem.type === 'checkbox') menuItem.checked = !menuItem.checked;
+      await action.item.click(menuItem, win);
+    } else {
+      const zoomActions = { resetZoom: 0, zoomIn: 0.5, zoomOut: -0.5 };
+      const step = zoomActions[action.item.role];
+      if (step === undefined) return { success: false, error: 'Command unavailable.' };
+      const contents = win.webContents;
+      const level = step === 0 ? 0 : contents.getZoomLevel() + step;
+      contents.setZoomLevel(Math.max(-3, Math.min(3, level)));
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Desktop command failed.' };
+  }
+});
+
+ipcMain.handle('desktop:get-download-folder', async () => desktopConfig.downloadFolder);
+
+ipcMain.handle('desktop:choose-download-folder', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { canceled: true };
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose SGPC Ledger Default Save Folder',
+    properties: ['openDirectory', 'createDirectory'],
+    defaultPath: desktopConfig.downloadFolder,
+  });
+  if (result.canceled || !result.filePaths[0]) return { canceled: true };
+  desktopConfig = saveDesktopConfig({ downloadFolder: result.filePaths[0] });
+  return { canceled: false, folder: desktopConfig.downloadFolder };
+});
+
 ipcMain.handle('printer:list', async () => {
   if (!mainWindow || mainWindow.isDestroyed()) return [];
   try {
@@ -2641,12 +3164,13 @@ ipcMain.handle('printer:list', async () => {
 });
 
 ipcMain.handle('printer:print', async (event, options = {}) => {
-  if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
+  const win = getDesktopIpcWindow(event);
+  if (!win) return { success: false, error: 'No active desktop workspace.' };
   return new Promise((resolve) => {
     try {
-      mainWindow.webContents.print(
+      win.webContents.print(
         {
-          silent: options.silent || false,
+          silent: Boolean(options.direct || options.silent),
           printBackground: true,
           deviceName: options.deviceName || '',
           copies: options.copies || 1,
@@ -2663,28 +3187,19 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
   });
 });
 
-ipcMain.handle('file:open-external', async (event, filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
-    shell.openPath(filePath);
-    return { success: true };
-  }
-  return { success: false, error: 'File not found' };
-});
+function getCompletedPreviewPath(event, filePath) {
+  if (!getDesktopIpcWindow(event) || typeof filePath !== 'string' || !path.isAbsolute(filePath)) return null;
+  const fullPath = path.normalize(filePath);
+  return completedPreviewDownloads.get(event.sender)?.has(fullPath) ? fullPath : null;
+}
 
 ipcMain.handle('file:show-in-folder', async (event, filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
-    shell.showItemInFolder(filePath);
+  const completedPath = getCompletedPreviewPath(event, filePath);
+  if (completedPath && fs.existsSync(completedPath)) {
+    shell.showItemInFolder(completedPath);
     return { success: true };
   }
   return { success: false, error: 'File not found' };
-});
-
-ipcMain.handle('file:download-url', async (event, url) => {
-  if (url && mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.downloadURL(String(url));
-    return { success: true };
-  }
-  return { success: false, error: 'Download window unavailable' };
 });
 
 ipcMain.handle('ota:start-download', async (event, info) => {
@@ -2716,30 +3231,28 @@ ipcMain.handle('ota:install-later', async () => {
 
 ipcMain.handle('file:preview-read', async (event, filePath) => {
   try {
-    if (!filePath || !fs.existsSync(filePath)) {
-      return { success: false, error: 'File not found on disk.' };
+    const completedPath = getCompletedPreviewPath(event, filePath);
+    if (!completedPath) {
+      return { success: false, error: 'Select the file in File Preview.' };
     }
-    const stat = fs.statSync(filePath);
+    const stat = await fs.promises.lstat(completedPath);
+    if (!stat.isFile()) return { success: false, error: 'Preview requires a regular file.' };
     const maxBytes = 20 * 1024 * 1024;
     if (stat.size > maxBytes) {
       return {
         success: false,
         tooLarge: true,
         size: stat.size,
-        filename: path.basename(filePath),
-        error: `File is ${(stat.size / (1024 * 1024)).toFixed(1)} MB; open externally to view.`,
+        filename: path.basename(completedPath),
+        error: `This file is ${(stat.size / (1024 * 1024)).toFixed(1)} MB. In-app previews support files up to 20 MB.`,
       };
     }
-    const buf = fs.readFileSync(filePath);
-    const ext = path.extname(filePath).toLowerCase();
-    const isText = ['.txt', '.log', '.csv', '.tsv', '.json', '.md', '.xml', '.html', '.htm', '.sql', '.dat'].includes(ext);
+    const buf = await fs.promises.readFile(completedPath);
     return {
       success: true,
-      filename: path.basename(filePath),
-      ext,
+      filename: path.basename(completedPath),
       size: stat.size,
       base64: buf.toString('base64'),
-      textContent: isText ? buf.toString('utf8') : undefined,
     };
   } catch (err) {
     return { success: false, error: err && err.message ? err.message : 'Preview read failed' };
@@ -2895,6 +3408,337 @@ ipcMain.handle('biometric:enqueue-punch', async (event, punch) => {
   return false;
 });
 
+// ---------------------------------------------------------------------------
+// Desktop 3.2 Native Services, Security, Encrypted Backup & Tally Bridge IPC
+// ---------------------------------------------------------------------------
+function getBackupEncryptionKey() {
+  const userDataDir = app.getPath('userData');
+  const keyFile = path.join(userDataDir, '.sgpc-backup.key');
+  if (fs.existsSync(keyFile)) {
+    return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
+  }
+  const key = crypto.randomBytes(32);
+  fs.writeFileSync(keyFile, key.toString('hex'), 'utf8');
+  return key;
+}
+
+ipcMain.handle('desktop:get-info', async () => {
+  let releaseDate = new Date().toISOString().slice(0, 10);
+  try {
+    const vPath = path.join(__dirname, 'version.json');
+    if (fs.existsSync(vPath)) {
+      const parsed = JSON.parse(fs.readFileSync(vPath, 'utf8'));
+      if (parsed.releaseDate) releaseDate = parsed.releaseDate;
+    }
+  } catch (_) { }
+  return {
+    productTitle: DEVELOPER_INFO.productTitle,
+    subtitle: DEVELOPER_INFO.subtitle,
+    edition: DEVELOPER_INFO.edition,
+    developerCredit: DEVELOPER_INFO.credit,
+    copyright: DEVELOPER_INFO.copyright,
+    publicWebsite: DEVELOPER_INFO.portal,
+    version: getLocalAppVersion(),
+    buildNumber: CURRENT_BUILD_NUMBER,
+    releaseDate,
+    channel: desktopConfig.autoUpdate === false ? 'manual' : 'ota-live',
+    electronVersion: process.versions.electron,
+    nodeVersion: process.versions.node,
+    chromeVersion: process.versions.chrome,
+    arch: process.arch,
+    platform: process.platform,
+    isFullScreen: mainWindow && !mainWindow.isDestroyed() ? mainWindow.isFullScreen() : false,
+  };
+});
+
+ipcMain.handle('desktop:diagnostics', async () => {
+  return collectDesktopDiagnostics();
+});
+
+ipcMain.handle('desktop:open-public-website', async () => {
+  const target = 'https://sgpcledger.org';
+  const parsed = new URL(target);
+  if (!APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+    return { success: false, error: 'Blocked URL outside approved allowlist' };
+  }
+  await shell.openExternal(target);
+  return { success: true, url: target };
+});
+
+ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
+  const port = process.env.PORT || 34567;
+  const cleanRoute = String(routePath || '/dashboard').startsWith('/') ? String(routePath || '/dashboard') : '/dashboard';
+  if (!cleanRoute.startsWith('/dashboard') && cleanRoute !== '/desktop-launcher' && !cleanRoute.startsWith('/login')) {
+    return { success: false, error: 'Disallowed workspace route' };
+  }
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#071426',
+    title: `SGPC Ledger v${getLocalAppVersion()} — Workspace Window`,
+    icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false,
+      webSecurity: true,
+    },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.setMenuBarVisibility(false);
+  secondaryWindows.add(win);
+  win.on('closed', () => secondaryWindows.delete(win));
+  await win.loadURL(`http://127.0.0.1:${port}${cleanRoute}`);
+  return { success: true };
+});
+
+ipcMain.handle('desktop:toggle-fullscreen', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { isFullScreen: false };
+  const next = !mainWindow.isFullScreen();
+  if (!next) {
+    autoFullScreenApplied = false;
+    userDismissedFullScreen = true;
+  }
+  mainWindow.setFullScreen(next);
+  return { isFullScreen: next };
+});
+
+ipcMain.handle('desktop:set-fullscreen', async (_event, active) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { isFullScreen: false };
+  const next = Boolean(active);
+  if (!next) {
+    autoFullScreenApplied = false;
+    userDismissedFullScreen = true;
+  }
+  mainWindow.setFullScreen(next);
+  return { isFullScreen: next };
+});
+
+ipcMain.handle('desktop:set-zoom', async (_event, factor) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { zoomFactor: 1 };
+  const clamped = Math.max(0.7, Math.min(1.5, Number(factor) || 1));
+  mainWindow.webContents.setZoomFactor(clamped);
+  return { zoomFactor: clamped };
+});
+
+ipcMain.handle('desktop:get-auto-launch', async () => {
+  try {
+    return { openAtLogin: Boolean(app.getLoginItemSettings().openAtLogin) };
+  } catch (_) {
+    return { openAtLogin: false };
+  }
+});
+
+ipcMain.handle('desktop:set-auto-launch', async (_event, enabled) => {
+  try {
+    app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+    return { openAtLogin: Boolean(enabled) };
+  } catch (err) {
+    return { openAtLogin: false, error: err && err.message };
+  }
+});
+
+ipcMain.handle('desktop:notify', async (_event, { title, body } = {}) => {
+  try {
+    if (Notification && Notification.isSupported && Notification.isSupported()) {
+      new Notification({
+        title: String(title || 'SGPC Ledger Desktop'),
+        body: String(body || ''),
+        icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
+      }).show();
+      return { success: true };
+    }
+  } catch (_) { }
+  return { success: false };
+});
+
+ipcMain.handle('desktop:set-locked', async (_event, locked) => {
+  updateWindowTitle(locked ? 'Locked' : 'Desktop Workspace');
+  return { locked: Boolean(locked) };
+});
+
+ipcMain.handle('printer:print-to-pdf', async (_event, options = {}) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return { success: false, error: 'No active window' };
+  const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export SGPC Ledger Document to PDF',
+    defaultPath: options.defaultPath || path.join(desktopConfig.downloadFolder, `SGPC_Ledger_Export_${Date.now()}.pdf`),
+    filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+  });
+  if (canceled || !filePath) return { success: false, canceled: true };
+  const pdfBuf = await mainWindow.webContents.printToPDF({
+    printBackground: true,
+    landscape: Boolean(options.landscape),
+    pageSize: options.pageSize || 'A4',
+  });
+  fs.writeFileSync(filePath, pdfBuf);
+  return { success: true, filePath };
+});
+
+ipcMain.handle('desktop:backup-create', async (_event, payload) => {
+  try {
+    const backupsDir = path.join(app.getPath('userData'), 'backups');
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const key = getBackupEncryptionKey();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const plain = Buffer.from(JSON.stringify(payload || {}), 'utf8');
+    const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const fileName = `sgpc-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.sgpcbak`;
+    const envelope = JSON.stringify({
+      v: 1,
+      alg: 'aes-256-gcm',
+      createdAt: new Date().toISOString(),
+      iv: iv.toString('hex'),
+      tag: tag.toString('hex'),
+      data: encrypted.toString('base64'),
+    });
+    fs.writeFileSync(path.join(backupsDir, fileName), envelope, 'utf8');
+    return { success: true, fileName, bytes: envelope.length };
+  } catch (err) {
+    return { success: false, error: err && err.message };
+  }
+});
+
+ipcMain.handle('desktop:backup-list', async () => {
+  try {
+    const backupsDir = path.join(app.getPath('userData'), 'backups');
+    if (!fs.existsSync(backupsDir)) return [];
+    return fs
+      .readdirSync(backupsDir)
+      .filter((f) => f.endsWith('.sgpcbak'))
+      .sort()
+      .reverse()
+      .map((name) => {
+        const st = fs.statSync(path.join(backupsDir, name));
+        return { fileName: name, sizeBytes: st.size, modifiedAt: st.mtime.toISOString() };
+      });
+  } catch (_) {
+    return [];
+  }
+});
+
+ipcMain.handle('desktop:backup-restore', async (_event, fileName) => {
+  try {
+    const backupsDir = path.join(app.getPath('userData'), 'backups');
+    const cleanName = path.basename(String(fileName || ''));
+    const fullPath = path.join(backupsDir, cleanName);
+    if (!cleanName.endsWith('.sgpcbak') || !fs.existsSync(fullPath)) {
+      return { success: false, error: 'Backup file not found' };
+    }
+    const envelope = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    const key = getBackupEncryptionKey();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'hex'));
+    decipher.setAuthTag(Buffer.from(envelope.tag, 'hex'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()]);
+    return { success: true, data: JSON.parse(decrypted.toString('utf8')) };
+  } catch (err) {
+    return { success: false, error: err && err.message };
+  }
+});
+
+// TallyPrime Native HTTP/XML Local Bridge IPC (127.0.0.1:9000)
+ipcMain.handle('tally:ping', async (_event, { host = '127.0.0.1', port = 9000 } = {}) => {
+  const xml = '<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>List of Companies</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>';
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload: xml, timeoutMs: 3000 });
+    return { connected: Boolean(res.ok), host: res.host, port: res.port, rawResponse: res.text.slice(0, 1200) };
+  } catch (err) {
+    return { connected: false, host, port, error: err && err.message };
+  }
+});
+
+ipcMain.handle('tally:get-companies', async (_event, { host = '127.0.0.1', port = 9000 } = {}) => {
+  const xml = '<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>List of Companies</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>';
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload: xml, timeoutMs: 5000 });
+    return { success: Boolean(res.ok), xml: res.text };
+  } catch (err) {
+    return { success: false, error: err && err.message };
+  }
+});
+
+ipcMain.handle('tally:fetch-masters', async (_event, { host = '127.0.0.1', port = 9000, companyName = '' } = {}) => {
+  const compVar = companyName ? `<SVCURRENTCOMPANY>${String(companyName).replace(/[<>&]/g, '')}</SVCURRENTCOMPANY>` : '';
+  const xml = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${compVar}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload: xml, timeoutMs: 25000 });
+    return { success: Boolean(res.ok), xml: res.text };
+  } catch (err) {
+    return { success: false, error: err && err.message };
+  }
+});
+
+ipcMain.handle('tally:fetch-vouchers', async (_event, { host = '127.0.0.1', port = 9000, fromDate = '', toDate = '', companyName = '' } = {}) => {
+  const cleanFrom = String(fromDate || '').replace(/-/g, '');
+  const cleanTo = String(toDate || '').replace(/-/g, '');
+  const compVar = companyName ? `<SVCURRENTCOMPANY>${String(companyName).replace(/[<>&]/g, '')}</SVCURRENTCOMPANY>` : '';
+  const xml = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Day Book</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${compVar}${cleanFrom ? `<SVFROMDATE>${cleanFrom}</SVFROMDATE>` : ''}${cleanTo ? `<SVTODATE>${cleanTo}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload: xml, timeoutMs: 30000 });
+    return { success: Boolean(res.ok), xml: res.text };
+  } catch (err) {
+    return { success: false, error: err && err.message };
+  }
+});
+
+ipcMain.handle('tally:push-voucher', async (_event, { host = '127.0.0.1', port = 9000, xmlPayload = '' } = {}) => {
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload, timeoutMs: 12000 });
+    const createdMatch = /<CREATED>(\d+)<\/CREATED>/i.exec(res.text);
+    const alteredMatch = /<ALTERED>(\d+)<\/ALTERED>/i.exec(res.text);
+    const errorsMatch = /<ERRORS>(\d+)<\/ERRORS>/i.exec(res.text);
+    return {
+      success: Boolean(res.ok) && Number(errorsMatch?.[1] || 0) === 0,
+      created: Number(createdMatch?.[1] || 0),
+      altered: Number(alteredMatch?.[1] || 0),
+      errors: Number(errorsMatch?.[1] || 0),
+      rawResponse: res.text.slice(0, 2000),
+    };
+  } catch (err) {
+    return { success: false, timedOut: String(err && err.message).includes('timed out'), error: err && err.message };
+  }
+});
+
+ipcMain.handle('tally:verify-voucher', async (_event, { host = '127.0.0.1', port = 9000, voucherIdentity = '', fromDate = '', toDate = '' } = {}) => {
+  const cleanFrom = String(fromDate || '').replace(/-/g, '');
+  const cleanTo = String(toDate || '').replace(/-/g, '');
+  const xml = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Day Book</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${cleanFrom ? `<SVFROMDATE>${cleanFrom}</SVFROMDATE>` : ''}${cleanTo ? `<SVTODATE>${cleanTo}</SVTODATE>` : ''}</STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+  try {
+    const res = await sendTallyXmlDirect({ host, port, xmlPayload: xml, timeoutMs: 12000 });
+    const found = Boolean(voucherIdentity && res.text.includes(String(voucherIdentity)));
+    return { success: true, existsInTally: found };
+  } catch (err) {
+    return { success: false, existsInTally: false, error: err && err.message };
+  }
+});
+
+ipcMain.on('splash:retry', () => {
+  isPrimaryUrlLoaded = false;
+  isPollingPrimaryUrl = false;
+  loadPrimaryUrl();
+});
+
+ipcMain.on('splash:skip-effects', () => {
+  skipSplashEffects = true;
+});
+
+ipcMain.on('splash:diagnostics', async () => {
+  const snap = await collectDesktopDiagnostics().catch(() => null);
+  dialog.showMessageBox(splashWindow || mainWindow, {
+    type: 'info',
+    title: 'SGPC Ledger Desktop Diagnostics',
+    message: 'Startup Engine Diagnostics',
+    detail: snap
+      ? `Version: v${snap.version} (${snap.buildNumber})\nLocal Engine: ${snap.localEngineRunning ? 'Running' : 'Standby'} (Port ${snap.localEnginePort})\nInternet: ${snap.internetReachable ? 'Reachable' : 'Offline'}\nFirebase Auth Endpoint: ${snap.firebaseReachable ? 'Reachable' : 'Offline'}\nTally 9000: ${snap.tallyDetail}\nMissing Env Keys: ${snap.missingCredentialKeys.length ? snap.missingCredentialKeys.join(', ') : 'None'}`
+      : 'Diagnostics unavailable during early boot.',
+    buttons: ['OK'],
+  });
+});
+
 // App lifecycle
 app.on('ready', () => {
   createWindow();
@@ -2904,6 +3748,9 @@ app.on('ready', () => {
 });
 
 app.on('window-all-closed', () => {
+  if (desktopTray) {
+    try { desktopTray.destroy(); desktopTray = null; } catch (_) { }
+  }
   if (process.platform !== 'darwin') {
     app.quit();
   }

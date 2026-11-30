@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title SGPC Institutional Ledger ERP - SGPC IT Division
+title SGPC Ledger Desktop ERP v3.2
 cd /d "%~dp0"
 
 echo ===============================================================================
 echo             SHIROMANI GURDWARA PARBANDHAK COMMITTEE (SGPC)
-echo               SGPC INSTITUTIONAL LEDGER ERP DESKTOP SUITE
-echo             SGPC IT & Digital Systems Architecture - Prabhjot Singh
+echo                  SGPC LEDGER - PROFESSIONAL DESKTOP ERP
+echo                        Developed by Prabhjot Singh
 echo ===============================================================================
 echo.
 echo Launching 100%% Standalone Local Offline Engine...

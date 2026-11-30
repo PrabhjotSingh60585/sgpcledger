@@ -160,7 +160,7 @@ export function TallyReadinessGuard({
             </Button>
           ) : <div />}
 
-          <Link href="/dashboard/accounts/tally-integration">
+          <Link href="/dashboard/accounting-integration?workspace=tally">
             <Button className="rounded-2xl font-black text-xs uppercase px-6 h-11 bg-amber-600 hover:bg-amber-700 text-white gap-2 shadow-lg shadow-amber-600/20">
               <UploadCloud className="h-4 w-4" /> Go to Tally Import &amp; Account Mapping <ArrowRight className="h-4 w-4" />
             </Button>

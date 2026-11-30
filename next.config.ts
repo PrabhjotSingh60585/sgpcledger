@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   ...(process.env.VERCEL ? {} : { outputFileTracingRoot: path.join(__dirname) }),
   reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
   output: process.env.VERCEL ? undefined : 'standalone',
+  // Keep Electron's loopback redirects on the same origin as its local session storage.
+  skipMiddlewareUrlNormalize: true,
   compress: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
@@ -112,6 +114,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      ...['/dashboard/accounts/tally-integration', '/dashboard/tally-import-sync'].map(source => ({
+        source, destination: '/dashboard/accounting-integration?workspace=tally', permanent: false,
+      })),
       {
         source: '/SGPC_Ledger_Complete_Enterprise_User_Manual_English.pdf',
         destination: '/SGPC_Ledger_Enterprise_User_Manual.pdf',

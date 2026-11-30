@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { useFirestore } from '@/firebase/provider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VehicleLogbookWorkspace } from './components/vehicle-logbook-workspace';
@@ -113,8 +115,23 @@ export function FleetClient() {
 
   const db = useFirestore();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
-  const [activeTab, setActiveTab] = React.useState('vehicles');
+  const [activeTab, setActiveTab] = React.useState(() => searchParams?.get('tab') || 'vehicles');
+
+  React.useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam && ['vehicles', 'routes', 'private_vans', 'allocator', 'fuel', 'maintenance', 'logbook_registers', 'finance_viability'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  useDesktopCommandHandlers({
+    op6: () => setActiveTab('logbook_registers'),
+    op7: () => setActiveTab('logbook_registers'),
+    op8: () => setActiveTab('allocator'),
+    op9: () => setActiveTab('finance_viability'),
+  }, []);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = React.useState<string>('All');
   const [vehicleStatusFilter, setVehicleStatusFilter] = React.useState<string>('All');

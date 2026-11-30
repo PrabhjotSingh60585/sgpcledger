@@ -28,17 +28,19 @@ export async function GET() {
     // Default release metadata fallback
     return NextResponse.json(
       {
-        version: '4.0.3',
-        releaseName: 'SGPC Ledger Desktop 4.0.3 - Unified Search, Live Analytics & Spreadsheet Workspace',
+        version: '3.2.0',
+        releaseName: 'SGPC Ledger Desktop 3.2 — Professional Desktop ERP & Tally Live Sync 4.0',
         releaseDate: new Date().toISOString(),
         architect: 'Prabhjot Singh',
+        credit: 'Developed by Prabhjot Singh',
         institution: 'Shiromani Gurdwara Parbandhak Committee',
         features: [
-          'SGPC Ledger Desktop 4.0.3 with rebuilt Windows installer and OTA updater',
-          'Global Search for registered features and authorised cached records',
-          'Live fee, expense, and enrolment dashboard charts with Excel export',
-          'In-app spreadsheet cell editing with original-file preservation',
-          'Unified multi-level approval routing and centralised Tally integration',
+          'Concept C Navy & Gold Digital Accounting Ledger branding across Desktop EXE, Tray & Installer (v3.2.0)',
+          '6-Scene Cinematic Startup Animation with real engine, security, and integration checks',
+          'Exclusive Desktop Portal Launcher with all 9 institutional portals & external public website card',
+          'Centralized Desktop Command Engine, animated Alt SGPC KeyGuide & contextual F1-F12 actions',
+          'SGPC Gateway 3.0 with bilingual search, recent/favourite commands, registers & report discovery',
+          'Native Tally Live Sync 4.0 over 127.0.0.1:9000 with master-first order and idempotent voucher push',
         ],
         type: 'updater_exe',
         filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',

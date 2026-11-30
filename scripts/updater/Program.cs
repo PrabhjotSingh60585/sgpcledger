@@ -51,26 +51,27 @@ namespace SgpcLedger.Updater
 
         private void InitializeComponent()
         {
-            this.Text = "SGPC Institutional Ledger ERP - Rapid Patch & Feature Updater";
-            this.Size = new Size(560, 270);
+            this.Text = "SGPC Ledger Desktop 3.2 — Rapid Desktop Updater";
+            this.Size = new Size(560, 290);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
-            this.BackColor = Color.FromArgb(14, 23, 38);
+            this.BackColor = Color.FromArgb(10, 29, 55);
+            try { this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             lblTitle = new Label();
-            lblTitle.Text = "SGPC Institutional Ledger ERP";
-            lblTitle.Font = new Font("Segoe UI", 14, FontStyle.Bold);
-            lblTitle.ForeColor = Color.FromArgb(245, 158, 11);
-            lblTitle.Location = new Point(20, 20);
+            lblTitle.Text = "SGPC LEDGER";
+            lblTitle.Font = new Font("Segoe UI", 15, FontStyle.Bold);
+            lblTitle.ForeColor = Color.FromArgb(212, 168, 67);
+            lblTitle.Location = new Point(20, 18);
             lblTitle.AutoSize = true;
             this.Controls.Add(lblTitle);
 
             lblSubtitle = new Label();
-            lblSubtitle.Text = "Rapid Desktop Feature & Engine Updater (In-Place Patch without Reinstall)";
+            lblSubtitle.Text = "Professional Desktop Edition · In-Place Delta Patch Updater";
             lblSubtitle.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            lblSubtitle.ForeColor = Color.FromArgb(156, 163, 175);
+            lblSubtitle.ForeColor = Color.FromArgb(186, 204, 226);
             lblSubtitle.Location = new Point(22, 50);
             lblSubtitle.AutoSize = true;
             this.Controls.Add(lblSubtitle);
@@ -90,11 +91,19 @@ namespace SgpcLedger.Updater
             progressBar.MarqueeAnimationSpeed = 30;
             this.Controls.Add(progressBar);
 
+            Label lblCredit = new Label();
+            lblCredit.Text = "Developed by Prabhjot Singh";
+            lblCredit.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            lblCredit.ForeColor = Color.FromArgb(212, 168, 67);
+            lblCredit.Location = new Point(24, 182);
+            lblCredit.AutoSize = true;
+            this.Controls.Add(lblCredit);
+
             btnAction = new Button();
             btnAction.Text = "Close";
             btnAction.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-            btnAction.BackColor = Color.FromArgb(245, 158, 11);
-            btnAction.ForeColor = Color.Black;
+            btnAction.BackColor = Color.FromArgb(212, 168, 67);
+            btnAction.ForeColor = Color.FromArgb(10, 29, 55);
             btnAction.FlatStyle = FlatStyle.Flat;
             btnAction.Location = new Point(419, 175);
             btnAction.Size = new Size(100, 32);

@@ -2,14 +2,13 @@
 
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  DESKTOP_CATEGORIES,
+  getAuthorizedCategories,
   getModulesForCategory,
-  resolveCategoryForPath,
   getContextualFunctionKeys,
   SGPC_GATEWAY_COMMANDS,
-  type DesktopCategoryId,
+  type DesktopCategoryDef,
   type GatewayCommand,
 } from '@/lib/desktop-command-registry';
 import {
@@ -17,12 +16,26 @@ import {
   saveDesktopPreferences,
   type DesktopLayoutMode,
   type DesktopPreferences,
-  type DesktopScaleMode,
+  type DesktopRowDensity,
   type DesktopShortcutBarPosition,
   type DesktopThemePreset,
 } from '@/lib/desktop-preferences';
+import {
+  dispatchDesktopAction,
+  getDirtyWorkspaces,
+  isWorkspaceDirty,
+  runDefaultDomActionFallback,
+} from '@/lib/desktop-command-engine';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
+import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
+import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
+import { DesktopWorkspaceCommands, type DesktopWorkspaceCommandGroup } from './desktop-workspace-commands';
+import { AboutDesktopDialog } from './about-desktop-dialog';
+import { CloudSyncDiagnosticsDialog, type CloudSyncStatusSnapshot } from './cloud-sync-diagnostics-dialog';
+import { WhatsNewModal } from '@/components/system/whats-new-modal';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Kbd } from '@/components/ui/kbd';
 import {
   Dialog,
   DialogContent,
@@ -30,14 +43,27 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  Command,
-  SlidersHorizontal,
-  Maximize2,
   X,
   RefreshCw,
+  Pin,
+  Columns2,
+  ExternalLink,
+  Lock,
+  ShieldCheck,
+  Wifi,
+  WifiOff,
+  Server,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
+import { useAuth } from '@/firebase';
 import { FinancialYearSelector, useFinancialYear } from '@/context/financial-year-context';
+import { useLanguage } from '@/context/language-context';
+import { resolvePortalIdSafe } from '@/lib/portal-registry';
+import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-service';
+import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
+import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
+import { clearActiveOfflineSession } from '@/lib/offline-auth';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 interface WorkspaceTab {
@@ -45,6 +71,8 @@ interface WorkspaceTab {
   label: string;
   pinned?: boolean;
 }
+
+const MAX_UNPINNED_TABS = 12;
 
 const THEME_STYLES: Record<
   DesktopThemePreset,
@@ -54,7 +82,7 @@ const THEME_STYLES: Record<
     shellBg: 'bg-[#F1F4F8] text-[#172B45]',
     ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
     subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
-    statusBg: 'bg-[#102D50] border-[#0A1E36] text-slate-200',
+    statusBg: 'bg-[#0A1E36] border-[#061325] text-slate-200',
     text: 'text-[#172B45]',
   },
   light: {
@@ -89,59 +117,143 @@ const THEME_STYLES: Record<
     shellBg: 'bg-[#F1F4F8] text-[#172B45]',
     ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
     subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
-    statusBg: 'bg-[#102D50] border-[#0A1E36] text-slate-200',
+    statusBg: 'bg-[#0A1E36] border-[#061325] text-slate-200',
     text: 'text-[#172B45]',
   },
 };
 
 export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const auth = useAuth();
+  const { toast } = useToast();
+  const { isPunjabi } = useLanguage();
   const pathname = usePathname() || '/dashboard';
-  const { currentUser, currentUserProfile, currentBranchId } = useData();
+  const searchParams = useSearchParams();
+  const searchStr = searchParams?.toString();
+  const fullRoute = searchStr ? `${pathname}?${searchStr}` : pathname;
+
+  const { currentUser, currentUserProfile, currentUserRole, currentBranchId } = useData();
   const { selectedFinancialYear } = useFinancialYear();
 
+  const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
   const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
-  const [activeCategory, setActiveCategory] = useState<DesktopCategoryId>(() =>
-    resolveCategoryForPath(pathname)
-  );
   const [gatewayOpen, setGatewayOpen] = useState(false);
-  const [gatewaySearchCategory, setGatewaySearchCategory] = useState<'all' | 'features' | 'records'>('all');
+  const [workspaceCommandsOpen, setWorkspaceCommandsOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const [isOnline, setIsOnline] = useState(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
-  const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>([
-    { path: pathname, label: resolveTabLabel(pathname) },
-  ]);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [appLocked, setAppLocked] = useState(false);
+  const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
+  const [splitRoute, setSplitRoute] = useState<string | null>(null);
+  const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
+  const [tabContextPath, setTabContextPath] = useState<string | null>(null);
+  const [, setDirtyTick] = useState(0);
+
+  // SGPC KeyGuide State (Alt tap -> Level 1 Categories -> Level 2 Modules)
+  const [keyGuideOpen, setKeyGuideOpen] = useState(false);
+  const [keyGuideLevel, setKeyGuideLevel] = useState<1 | 2>(1);
+  const [keyGuideCategory, setKeyGuideCategory] = useState<DesktopCategoryDef | null>(null);
+  const altTapState = React.useRef<{ pressingAlt: boolean; cancelledByCombo: boolean }>({
+    pressingAlt: false,
+    cancelledByCombo: false,
+  });
+
+  // Independently verified Sync/Diagnostics state
+  const [syncSnapshot, setSyncSnapshot] = useState<CloudSyncStatusSnapshot | null>(null);
+
+  const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>(() => {
+    const loaded = loadDesktopPreferences(userId);
+    if (loaded.savedTabs && loaded.savedTabs.length > 0) {
+      const hasCurr = loaded.savedTabs.some((t) => t.path === fullRoute);
+      return hasCurr
+        ? loaded.savedTabs
+        : [...loaded.savedTabs, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
+    }
+    return [{ path: fullRoute, label: resolveTabLabel(fullRoute) }];
+  });
   const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
 
   useEffect(() => {
-    setPrefs(loadDesktopPreferences(userId));
+    const loaded = loadDesktopPreferences(userId);
+    setPrefs(loaded);
   }, [userId]);
 
+  // Apply row density & reduced motion attributes to <html>
   useEffect(() => {
-    setActiveCategory(resolveCategoryForPath(pathname));
-  }, [pathname]);
+    document.documentElement.dataset.desktopDensity = prefs.rowDensity || 'comfortable';
+    document.documentElement.dataset.desktopReducedMotion = prefs.reducedMotion ? '1' : '0';
+  }, [prefs.rowDensity, prefs.reducedMotion]);
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
+    const onDirty = () => setDirtyTick((t) => t + 1);
+    window.addEventListener('sgpc:dirty-state-changed', onDirty);
+    return () => window.removeEventListener('sgpc:dirty-state-changed', onDirty);
+  }, []);
+
+  // Load initial verified diagnostics + auto-launch setting
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api) return;
+    api.getAutoLaunch?.().then((r: any) => setAutoLaunchEnabled(Boolean(r?.openAtLogin))).catch(() => { });
+    api.runDiagnostics?.().then((d: any) => {
+      if (!d) return;
+      setSyncSnapshot({
+        checkedAt: d.checkedAt || new Date().toISOString(),
+        internetVerified: Boolean(d.internetReachable),
+        firebaseAuthSignedIn: Boolean(currentUser?.uid),
+        firestoreVerified: Boolean(currentUser?.uid && d.internetReachable),
+        localEngineRunning: Boolean(d.localEngineRunning),
+        localEnginePort: d.localEnginePort,
+        tallyConnected: Boolean(d.tallyConnected),
+        tallyDetail: d.tallyDetail || '',
+        pendingSyncCount: 0,
+        failedJobsCount: 0,
+        conflictsCount: 0,
+        otaUpdateAvailable: false,
+        encryptedBackupCount: Number(d.encryptedBackupCount || 0),
+      });
+    }).catch(() => { });
+  }, [currentUser?.uid]);
+
+  // Electron native menu event listeners
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    if (!api?.onDesktopCommand) return;
+    return api.onDesktopCommand((cmd: { type?: string }) => {
+      if (cmd?.type === 'open-gateway') setGatewayOpen(true);
+      if (cmd?.type === 'open-preferences') setPrefsOpen(true);
+      if (cmd?.type === 'open-diagnostics') setDiagnosticsOpen(true);
+      if (cmd?.type === 'open-about') setAboutOpen(true);
+      if (cmd?.type === 'open-whats-new') setWhatsNewOpen(true);
+      if (cmd?.type === 'lock-app') setAppLocked(true);
+    });
   }, []);
 
   useEffect(() => {
+    if (appLocked) {
+      document.documentElement.dataset.sgpcDesktopLocked = '1';
+      setWorkspaceCommandsOpen(false);
+      window.dispatchEvent(new Event('sgpc:close-file-preview'));
+    }
+    return () => { delete document.documentElement.dataset.sgpcDesktopLocked; };
+  }, [appLocked]);
+
+  // Track open tabs while NEVER discarding pinned tabs
+  useEffect(() => {
     setOpenTabs((prev) => {
-      if (prev.some((t) => t.path === pathname)) return prev;
-      return [...prev, { path: pathname, label: resolveTabLabel(pathname) }].slice(-12);
+      if (prev.some((t) => t.path === fullRoute)) return prev;
+      const next = [...prev, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
+      const pinned = next.filter((t) => t.pinned);
+      const unpinned = next.filter((t) => !t.pinned).slice(-MAX_UNPINNED_TABS);
+      const combined = [...pinned, ...unpinned];
+      saveDesktopPreferences({ ...prefs, savedTabs: combined }, userId);
+      return combined;
     });
-  }, [pathname]);
+  }, [fullRoute]);
 
   const updatePrefs = (patch: Partial<DesktopPreferences>) => {
     setPrefs((prev) => {
@@ -154,72 +266,320 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const navigateTo = (path: string) => {
-    if (pathname !== path) {
-      router.push(path);
+  const navigateTo = (targetPath: string, commandCode?: string) => {
+    if (commandCode) {
+      const nextRecent = [
+        commandCode,
+        ...(prefs.recentCommandCodes || []).filter((c) => c !== commandCode),
+      ].slice(0, 8);
+      updatePrefs({ recentCommandCodes: nextRecent });
+    }
+    if (fullRoute !== targetPath) {
+      router.push(targetPath);
     }
   };
 
-  // Global keyboard-first handler
+  const handleRefreshWorkspace = () => {
+    clearGlobalQueryCache();
+    router.refresh();
+    toast({ title: 'Workspace Refreshed', description: 'Cleared local query cache and synced latest state.' });
+  };
+
+  const openFilePreview = () => {
+    window.dispatchEvent(new CustomEvent('sgpc:open-file-preview'));
+  };
+
+  const toggleFocusMode = () => {
+    updatePrefs({ layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus' });
+  };
+
+  const lockDesktop = () => {
+    setAppLocked(true);
+    (window as any).electronAPI?.setAppLocked?.(true);
+  };
+
+  const exportPageAsPdf = () => {
+    const api = (window as any).electronAPI;
+    if (api?.printToPdf) api.printToPdf({});
+    else if (!runDefaultDomActionFallback('export_pdf')) window.print();
+  };
+
+  const runWorkspaceAction = (actionId: string, key: string, source: 'keyboard' | 'menu') => {
+    dispatchDesktopAction({ actionId, key, source });
+    runDefaultDomActionFallback(actionId);
+  };
+
+  const executeFunctionKey = (fk: { key: string; label?: string; actionId: string; targetPath?: string; disabled?: boolean; disabledReason?: string }, source: 'keyboard' | 'strip' | 'menu' = 'keyboard') => {
+    if (fk.disabled) {
+      toast({
+        variant: 'destructive',
+        title: `${fk.key} Unavailable`,
+        description: fk.disabledReason || 'Action unavailable for current state.',
+      });
+      return;
+    }
+
+    if (fk.key === 'F1') {
+      navigateTo('/dashboard/user-manual');
+      return;
+    }
+    if (fk.key === 'F3') {
+      const fyTrigger = document.querySelector<HTMLElement>('[data-fy-selector] [role="combobox"], [aria-label*="Financial Year" i]');
+      if (fyTrigger) fyTrigger.click();
+      dispatchDesktopAction({ actionId: fk.actionId, key: fk.key, source });
+      return;
+    }
+    if (fk.key === 'F5') {
+      handleRefreshWorkspace();
+      return;
+    }
+    if (fk.key === 'F10') {
+      navigateTo('/dashboard/reports');
+      return;
+    }
+    if (fk.key === 'F11') {
+      const api = (window as any).electronAPI;
+      if (api?.toggleFullScreen) api.toggleFullScreen();
+      else if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { });
+      else document.exitFullscreen().catch(() => { });
+      return;
+    }
+    if (fk.key === 'F12') {
+      setPrefsOpen(true);
+      return;
+    }
+    if (fk.key === 'Esc') {
+      router.back();
+      return;
+    }
+
+    // F2 / F4 / F6-F9 / Ctrl+S: navigate to exact contextual tab if provided AND dispatch unified action
+    if (fk.targetPath && fullRoute !== fk.targetPath) {
+      navigateTo(fk.targetPath);
+    }
+    dispatchDesktopAction({
+      actionId: fk.actionId,
+      key: fk.key,
+      source,
+      targetPath: fk.targetPath,
+    });
+    if (fk.actionId === 'save' || fk.actionId === 'new') {
+      runDefaultDomActionFallback(fk.actionId);
+    }
+  };
+
+  const closeTabSafely = (tabPath: string) => {
+    if (openTabs.length <= 1) return;
+    const targetTab = openTabs.find((t) => t.path === tabPath);
+    if (targetTab?.pinned) {
+      toast({ title: 'Pinned Tab Protected', description: 'Unpin this tab before closing it.' });
+      return;
+    }
+    if (isWorkspaceDirty(tabPath)) {
+      const ok = window.confirm(`"${targetTab?.label || tabPath}" has unsaved changes. Close anyway?`);
+      if (!ok) return;
+    }
+    const remaining = openTabs.filter((t) => t.path !== tabPath);
+    if (targetTab) setClosedTabs((prev) => [targetTab, ...prev].slice(0, 12));
+    setOpenTabs(remaining);
+    updatePrefs({ savedTabs: remaining });
+    if (tabPath === fullRoute && remaining[0]) {
+      navigateTo(remaining[0].path);
+    }
+  };
+
+  const togglePinTab = (tabPath: string) => {
+    const next = openTabs.map((t) => (t.path === tabPath ? { ...t, pinned: !t.pinned } : t));
+    setOpenTabs(next);
+    updatePrefs({ savedTabs: next });
+  };
+
+  const authorizedCategories = useMemo(() => getAuthorizedCategories(portalId), [portalId]);
+  const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
+  const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
+
+  // Unified Global Keyboard + KeyGuide Engine
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.documentElement.hasAttribute('data-sgpc-file-preview-open') || workspaceCommandsOpen) {
+        altTapState.current = { pressingAlt: false, cancelledByCombo: false };
+        return;
+      }
+      if (e.defaultPrevented || e.isComposing) return;
+
+      // Track pure Alt press (ignoring AltGr / Ctrl+Alt)
+      if (e.key === 'Alt' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.getModifierState('AltGraph')) {
+        altTapState.current = { pressingAlt: true, cancelledByCombo: false };
+        return;
+      }
+      if (altTapState.current.pressingAlt && e.key !== 'Alt') {
+        altTapState.current.cancelledByCombo = true;
+      }
+
+      if (appLocked) return;
+
+      // Handle KeyGuide sequential letters when KeyGuide is active
+      if (keyGuideOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (keyGuideLevel === 2) {
+            setKeyGuideLevel(1);
+            setKeyGuideCategory(null);
+          } else {
+            setKeyGuideOpen(false);
+          }
+          return;
+        }
+        const ch = e.key.toUpperCase();
+        if (/^[A-Z0-9]$/.test(ch)) {
+          e.preventDefault();
+          if (keyGuideLevel === 1) {
+            const matchedCat = authorizedCategories.find((c) => c.keyGuideLetter === ch);
+            if (matchedCat) {
+              setKeyGuideCategory(matchedCat);
+              setKeyGuideLevel(2);
+            }
+          } else if (keyGuideCategory) {
+            const mods = getModulesForCategory(keyGuideCategory.id, portalId);
+            const matchedMod = mods.find((m) => m.keyGuideKey === ch);
+            if (matchedMod) {
+              setKeyGuideOpen(false);
+              setKeyGuideLevel(1);
+              setKeyGuideCategory(null);
+              navigateTo(matchedMod.path, matchedMod.code);
+            }
+          }
+          return;
+        }
+      }
+
       const target = e.target as HTMLElement | null;
       const isInput =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
         target?.isContentEditable;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const key = e.key.toLowerCase();
+      const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+
+      // System-wide Ctrl shortcuts (even inside inputs where safe)
+      if (ctrl && !e.shiftKey && key === 'o') {
         e.preventDefault();
-        setGatewaySearchCategory('all');
+        openFilePreview();
+        return;
+      }
+      if (ctrl && !e.shiftKey && key === 'k') {
+        e.preventDefault();
         setGatewayOpen((o) => !o);
         return;
       }
-
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      if (ctrl && !e.shiftKey && key === 'g') {
         e.preventDefault();
-        setGatewaySearchCategory('records');
         setGatewayOpen(true);
         return;
       }
-
-      if ((e.ctrlKey || e.metaKey) && e.key === 'F1') {
+      if (ctrl && !e.shiftKey && e.key === 'F1') {
         e.preventDefault();
-        updatePrefs({
-          layoutMode: prefs.layoutMode === 'focus' ? previousLayoutMode : 'focus',
-        });
+        toggleFocusMode();
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'e') {
+        e.preventDefault();
+        setExplorerOpen((o) => !o);
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'l') {
+        e.preventDefault();
+        lockDesktop();
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'd') {
+        e.preventDefault();
+        setDiagnosticsOpen(true);
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'u') {
+        e.preventDefault();
+        (window as any).electronAPI?.checkOtaInteractive?.();
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'w') {
+        e.preventDefault();
+        (window as any).electronAPI?.openPublicWebsite?.();
+        return;
+      }
+      if (ctrl && key === 's') {
+        e.preventDefault();
+        if (e.shiftKey) runWorkspaceAction('save_draft', 'Ctrl+Shift+S', 'keyboard');
+        else runWorkspaceAction('save', 'Ctrl+S', 'keyboard');
+        return;
+      }
+      if (ctrl && !e.shiftKey && key === 'p') {
+        e.preventDefault();
+        window.print();
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'y') {
+        e.preventDefault();
+        exportPageAsPdf();
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'x') {
+        e.preventDefault();
+        runWorkspaceAction('export_excel', 'Ctrl+Shift+X', 'keyboard');
+        return;
+      }
+      if (ctrl && !e.shiftKey && key === 'n') {
+        e.preventDefault();
+        runWorkspaceAction('new', 'Ctrl+N', 'keyboard');
+        return;
+      }
+      if (ctrl && !e.shiftKey && key === 'f') {
+        e.preventDefault();
+        runWorkspaceAction('search', 'Ctrl+F', 'keyboard');
+        return;
+      }
+      if (ctrl && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '0')) {
+        e.preventDefault();
+        const nextZoom =
+          e.key === '0'
+            ? 1
+            : e.key === '-'
+            ? Math.max(0.75, Number((prefs.zoomFactor - 0.1).toFixed(2)))
+            : Math.min(1.4, Number((prefs.zoomFactor + 0.1).toFixed(2)));
+        updatePrefs({ zoomFactor: nextZoom });
+        (window as any).electronAPI?.setZoomFactor?.(nextZoom);
         return;
       }
 
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Preserve Alt+0..9 category shortcuts (checking role authorization!)
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '0' && e.key <= '9') {
         const num = Number(e.key);
-        if (!Number.isNaN(num) && e.key >= '0' && e.key <= '9') {
-          const match = SGPC_GATEWAY_COMMANDS.find((c) => c.altIndex === num);
-          if (match) {
-            e.preventDefault();
-            navigateTo(match.path);
-          }
-          return;
+        const match = SGPC_GATEWAY_COMMANDS.find((c) => c.altIndex === num);
+        if (match && getModulesForCategory(match.category, portalId).some((m) => m.code === match.code)) {
+          e.preventDefault();
+          navigateTo(match.path, match.code);
         }
+        return;
       }
 
       if (isInput) return;
 
-      if (e.key === 'F5') {
+      // Contextual F1 - F12 Keys
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^F([1-9]|1[0-2])$/.test(e.key)) {
+        const fk = functionKeys.find((f) => f.key === e.key);
         e.preventDefault();
-        router.refresh();
-        return;
-      }
-
-      if (e.key === 'F12') {
-        e.preventDefault();
-        setPrefsOpen(true);
+        if (fk) {
+          executeFunctionKey(fk, 'keyboard');
+        } else {
+          executeFunctionKey({ key: e.key as any, label: e.key, actionId: e.key.toLowerCase() }, 'keyboard');
+        }
         return;
       }
 
       if (e.ctrlKey && e.key === 'Tab' && openTabs.length > 1) {
         e.preventDefault();
-        const idx = openTabs.findIndex((t) => t.path === pathname);
+        const idx = openTabs.findIndex((t) => t.path === fullRoute);
         const step = e.shiftKey ? -1 : 1;
         const nextTab = openTabs[(idx + step + openTabs.length) % openTabs.length];
         if (nextTab) navigateTo(nextTab.path);
@@ -235,317 +595,606 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (e.ctrlKey && e.key.toLowerCase() === 'w' && openTabs.length > 1) {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && key === 'w') {
         e.preventDefault();
-        const closing = openTabs.find((t) => t.path === pathname);
-        const remaining = openTabs.filter((t) => t.path !== pathname);
-        if (closing) setClosedTabs((prev) => [closing, ...prev].slice(0, 10));
-        setOpenTabs(remaining);
-        if (remaining[0]) navigateTo(remaining[0].path);
+        closeTabSafely(fullRoute);
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (document.documentElement.hasAttribute('data-sgpc-file-preview-open') || workspaceCommandsOpen) {
+        altTapState.current = { pressingAlt: false, cancelledByCombo: false };
+        return;
+      }
+      if (e.key === 'Alt' && altTapState.current.pressingAlt) {
+        const wasCombo = altTapState.current.cancelledByCombo;
+        altTapState.current = { pressingAlt: false, cancelledByCombo: false };
+        if (!wasCombo && !appLocked && !gatewayOpen && !prefsOpen) {
+          e.preventDefault();
+          setKeyGuideOpen((prev) => {
+            if (prev) {
+              setKeyGuideLevel(1);
+              setKeyGuideCategory(null);
+              return false;
+            }
+            setKeyGuideLevel(1);
+            setKeyGuideCategory(null);
+            return true;
+          });
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pathname, openTabs, closedTabs, prefs.layoutMode, previousLayoutMode]);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [
+    appLocked,
+    keyGuideOpen,
+    keyGuideLevel,
+    keyGuideCategory,
+    authorizedCategories,
+    portalId,
+    fullRoute,
+    openTabs,
+    closedTabs,
+    prefs.layoutMode,
+    prefs.zoomFactor,
+    previousLayoutMode,
+    functionKeys,
+    gatewayOpen,
+    prefsOpen,
+    workspaceCommandsOpen,
+  ]);
 
-  const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
-  const categoryModules = useMemo(() => getModulesForCategory(activeCategory), [activeCategory]);
-  const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
+  const handleSignOutToLauncher = async () => {
+    const dirty = getDirtyWorkspaces();
+    if (dirty.length > 0) {
+      const ok = window.confirm(`Unsaved drafts exist in ${dirty.map((d) => d.label).join(', ')}. Exit anyway?`);
+      if (!ok) return;
+    }
+    clearActiveOfflineSession();
+    try {
+      await auth?.signOut();
+    } catch { }
+    router.replace('/desktop-launcher');
+  };
 
-  const scaleMultiplier = prefs.scaleMode === 'large' ? 'text-[15px]' : prefs.scaleMode === 'compact' ? 'text-[12px]' : 'text-[14px]';
+  const showOperationalTools = portalId !== 'developer' && portalId !== 'student';
+  const workspaceCommandGroups: DesktopWorkspaceCommandGroup[] = [
+    {
+      panel: 'file',
+      label: 'Active workspace',
+      pa: 'ਮੌਜੂਦਾ ਵਰਕਸਪੇਸ',
+      items: [
+        { id: 'preview', label: 'File Preview', pa: 'ਫ਼ਾਈਲ ਝਲਕ', shortcut: 'Ctrl+O', run: openFilePreview },
+        { id: 'launcher', label: 'Portal Launcher', pa: 'ਪੋਰਟਲ ਚੋਣ', run: () => router.push('/desktop-launcher') },
+        { id: 'new', label: 'New Record', pa: 'ਨਵਾਂ ਰਿਕਾਰਡ', shortcut: 'Ctrl+N', run: () => runWorkspaceAction('new', 'Ctrl+N', 'menu') },
+        { id: 'save', label: 'Save Active Record', pa: 'ਮੌਜੂਦਾ ਰਿਕਾਰਡ ਸੰਭਾਲੋ', shortcut: 'Ctrl+S', run: () => runWorkspaceAction('save', 'Ctrl+S', 'menu') },
+        { id: 'save-draft', label: 'Save Draft', pa: 'ਖਰੜਾ ਸੰਭਾਲੋ', shortcut: 'Ctrl+Shift+S', run: () => runWorkspaceAction('save_draft', 'Ctrl+Shift+S', 'menu') },
+        { id: 'print', label: 'Print Active View', pa: 'ਮੌਜੂਦਾ ਦ੍ਰਿਸ਼ ਛਾਪੋ', shortcut: 'Ctrl+P', run: () => window.print() },
+        { id: 'pdf', label: 'Export Page as PDF', pa: 'ਪੰਨਾ PDF ਵਜੋਂ ਸੰਭਾਲੋ', shortcut: 'Ctrl+Shift+Y', run: exportPageAsPdf },
+        { id: 'spreadsheet', label: 'Export Spreadsheet', pa: 'ਸਪ੍ਰੈੱਡਸ਼ੀਟ ਨਿਰਯਾਤ ਕਰੋ', shortcut: 'Ctrl+Shift+X', run: () => runWorkspaceAction('export_excel', 'Ctrl+Shift+X', 'menu') },
+        { id: 'lock', label: 'Lock Desktop', pa: 'ਡੈਸਕਟਾਪ ਲਾਕ ਕਰੋ', shortcut: 'Ctrl+Shift+L', run: lockDesktop },
+        { id: 'sign-out', label: 'Switch Portal / Sign Out', pa: 'ਪੋਰਟਲ ਬਦਲੋ / ਸਾਈਨ ਆਉਟ', destructive: true, run: handleSignOutToLauncher },
+      ],
+    },
+    {
+      panel: 'navigate',
+      label: 'Go To',
+      pa: 'ਇੱਥੇ ਜਾਓ',
+      items: [
+        { id: 'gateway', label: 'Open SGPC Gateway 3.0', pa: 'SGPC ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
+        { id: 'key-guide', label: 'KeyGuide', pa: 'ਕੀਬੋਰਡ ਗਾਈਡ', shortcut: 'Tap Alt', run: () => { setKeyGuideLevel(1); setKeyGuideCategory(null); setKeyGuideOpen(true); } },
+        ...SGPC_GATEWAY_COMMANDS
+          .filter((command) => getModulesForCategory(command.category, portalId).some((item) => item.code === command.code))
+          .map((command) => ({
+            id: command.code,
+            label: `${command.code} · ${command.label}`,
+            pa: command.punjabiLabel ? `${command.code} · ${command.punjabiLabel}` : undefined,
+            shortcut: command.shortcut,
+            run: () => navigateTo(command.path, command.code),
+          })),
+      ],
+    },
+    {
+      panel: 'navigate',
+      label: 'Edit',
+      pa: 'ਸੋਧ',
+      items: [
+        { id: 'edit', label: 'Edit Selected Record', pa: 'ਚੁਣਿਆ ਰਿਕਾਰਡ ਸੋਧੋ', shortcut: 'F2', run: () => executeFunctionKey({ key: 'F2', actionId: 'edit' }, 'menu') },
+        { id: 'find', label: 'Find in Workspace', pa: 'ਵਰਕਸਪੇਸ ਵਿੱਚ ਲੱਭੋ', shortcut: 'Ctrl+F', run: () => runWorkspaceAction('search', 'Ctrl+F', 'menu') },
+        { id: 'copy', label: 'Copy Selection', pa: 'ਚੋਣ ਕਾਪੀ ਕਰੋ', shortcut: 'Ctrl+C', run: () => document.execCommand?.('copy') },
+      ],
+    },
+    {
+      panel: 'reports',
+      label: 'Workspace reports',
+      pa: 'ਵਰਕਸਪੇਸ ਰਿਪੋਰਟਾਂ',
+      items: [
+        { id: 'reports-hub', label: 'Reports Hub', pa: 'ਰਿਪੋਰਟ ਕੇਂਦਰ', shortcut: 'F10', run: () => executeFunctionKey({ key: 'F10', actionId: 'reports' }, 'menu') },
+      ],
+    },
+    {
+      panel: 'view',
+      label: 'Workspace layout',
+      pa: 'ਵਰਕਸਪੇਸ ਲੇਆਉਟ',
+      items: [
+        { id: 'focus', label: 'Focus Mode', pa: 'ਫੋਕਸ ਮੋਡ', shortcut: 'Ctrl+F1', checked: prefs.layoutMode === 'focus', run: toggleFocusMode },
+        {
+          id: 'split',
+          label: splitRoute ? 'Close Split-Screen Pane' : 'Open Split-Screen Workspace',
+          pa: splitRoute ? 'ਵੰਡਿਆ ਪੈਨ ਬੰਦ ਕਰੋ' : 'ਵੰਡਿਆ ਵਰਕਸਪੇਸ ਖੋਲ੍ਹੋ',
+          run: () => setSplitRoute((previous) => previous ? null : '/dashboard/accounts?tab=general_ledger'),
+        },
+        {
+          id: 'new-window',
+          label: 'Open Current Workspace in New Window',
+          pa: 'ਮੌਜੂਦਾ ਵਰਕਸਪੇਸ ਨਵੀਂ ਵਿੰਡੋ ਵਿੱਚ ਖੋਲ੍ਹੋ',
+          run: () => (window as any).electronAPI?.openWorkspaceWindow?.(fullRoute),
+        },
+        ...([
+          { value: 'comfortable', label: 'Density: Comfortable', pa: 'ਘਣਤਾ: ਆਰਾਮਦਾਇਕ' },
+          { value: 'compact', label: 'Density: Compact', pa: 'ਘਣਤਾ: ਸੰਖੇਪ' },
+          { value: 'dense', label: 'Density: Dense Grid', pa: 'ਘਣਤਾ: ਸੰਘਣਾ ਗ੍ਰਿਡ' },
+        ] as const).map(({ value, label, pa }) => ({
+          id: value,
+          label,
+          pa,
+          checked: prefs.rowDensity === value,
+          run: () => updatePrefs({ rowDensity: value }),
+        })),
+        { id: 'fullscreen', label: 'Toggle Full Screen', pa: 'ਪੂਰੀ ਸਕ੍ਰੀਨ ਬਦਲੋ', shortcut: 'F11', run: () => executeFunctionKey({ key: 'F11', actionId: 'fullscreen' }, 'menu') },
+        { id: 'theme', label: 'Layout & Theme Studio', pa: 'ਲੇਆਉਟ ਅਤੇ ਥੀਮ ਸਟੂਡੀਓ', shortcut: 'F12', run: () => setPrefsOpen(true) },
+      ],
+    },
+    {
+      panel: 'tools',
+      label: 'Workspace tools',
+      pa: 'ਵਰਕਸਪੇਸ ਟੂਲ',
+      items: [
+        { id: 'diagnostics', label: 'Cloud Sync & Diagnostics', pa: 'ਕਲਾਉਡ ਸਿੰਕ ਅਤੇ ਜਾਂਚ', shortcut: 'Ctrl+Shift+D', run: () => setDiagnosticsOpen(true) },
+        { id: 'explorer', label: 'SGPC Explorer — All Functions', pa: 'SGPC ਐਕਸਪਲੋਰਰ — ਸਾਰੇ ਕੰਮ', shortcut: 'Ctrl+Shift+E', run: () => setExplorerOpen(true) },
+        { id: 'updates', label: 'Check for Updates', pa: 'ਅੱਪਡੇਟ ਜਾਂਚੋ', shortcut: 'Ctrl+Shift+U', run: () => (window as any).electronAPI?.checkOtaInteractive?.() },
+        { id: 'refresh', label: 'Refresh Cache & Data', pa: 'ਕੈਸ਼ ਅਤੇ ਡੇਟਾ ਤਾਜ਼ਾ ਕਰੋ', shortcut: 'F5', run: handleRefreshWorkspace },
+      ],
+    },
+    {
+      panel: 'help',
+      label: 'Help and support',
+      pa: 'ਮਦਦ ਅਤੇ ਸਹਾਇਤਾ',
+      items: [
+        { id: 'manual', label: 'Operations Manual', pa: 'ਕੰਮਕਾਜ ਦੀ ਹਦਾਇਤ ਪੁਸਤਕ', shortcut: 'F1', run: () => navigateTo('/dashboard/user-manual') },
+        { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
+        { id: 'whats-new', label: "What's New in Desktop 4.0", pa: 'ਡੈਸਕਟਾਪ 4.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
+        { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
+        { id: 'about', label: 'About SGPC Ledger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
+      ],
+    },
+  ];
+  if (showOperationalTools) {
+    workspaceCommandGroups.push({
+      panel: 'navigate',
+      label: 'Registers',
+      pa: 'ਰਜਿਸਟਰ',
+      items: [
+        { id: 'inventory', label: 'All 18 Inventory Registers', pa: 'ਸਾਰੇ 18 ਭੰਡਾਰ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/inventory?tab=digital-registers') },
+        ...INVENTORY_18_REGISTERS.slice(0, 6).map((register) => ({
+          id: `inventory-${register.id}`,
+          label: `${register.number}. ${register.title}`,
+          run: () => navigateTo(`/dashboard/inventory?tab=digital-registers&register=${register.id}`),
+        })),
+        { id: 'transport', label: 'All 13 Transport Registers', pa: 'ਸਾਰੇ 13 ਆਵਾਜਾਈ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/fleet?tab=logbook_registers') },
+        ...TRANSPORT_13_REGISTERS.slice(0, 5).map((register) => ({
+          id: `transport-${register.id}`,
+          label: `${register.number}. ${register.title}`,
+          run: () => navigateTo(`/dashboard/fleet?tab=logbook_registers&register=${register.id}`),
+        })),
+      ],
+    });
+  }
 
-  const twoLevelRibbon = (
-    <div className="shrink-0">
-      {/* Primary Category Ribbon */}
-      <nav
-        aria-label="Desktop Category Ribbon"
-        className={cn(
-          'flex items-center gap-1.5 px-3 py-1.5 border-b overflow-x-auto text-[13px]',
-          themeTokens.ribbonBg
-        )}
-      >
-        <div className="flex items-center gap-2 pr-3.5 mr-1 border-r border-white/15 shrink-0">
-          <span className="text-[#D4A843] font-bold text-base">☬</span>
-          <span className="font-bold tracking-tight text-sm">SGPC Ledger</span>
-        </div>
-
-        {DESKTOP_CATEGORIES.map((cat) => {
-          const active = activeCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => {
-                setActiveCategory(cat.id);
-                const first = getModulesForCategory(cat.id)[0];
-                if (first) navigateTo(first.path);
-              }}
-              className={cn(
-                'px-3.5 h-9 rounded-md flex items-center gap-1.5 shrink-0 transition-colors',
-                active
-                  ? 'bg-[#2563BA] text-white font-semibold shadow-sm'
-                  : 'hover:bg-white/10 opacity-95'
-              )}
-            >
-              <span>{cat.label}</span>
-              {cat.altIndex !== undefined && (
-                <span className="text-[11px] text-[#D4A843] font-mono">Alt+{cat.altIndex}</span>
-              )}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => { setGatewaySearchCategory('all'); setGatewayOpen(true); }}
-          className="ml-auto px-3.5 h-9 rounded-md bg-[#D4A843] text-[#102D50] font-bold flex items-center gap-2 shrink-0 hover:bg-[#e0b653]"
-        >
-          <Command className="h-4 w-4" />
-          <span>Global Search</span>
-          <span className="text-[11px] font-mono">Ctrl+K</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setPrefsOpen(true)}
-          title="Desktop Preferences (F12)"
-          className="px-2.5 h-9 rounded-md hover:bg-white/10 flex items-center gap-1.5 shrink-0"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-        </button>
-      </nav>
-
-      {/* Secondary Module Ribbon */}
-      <nav
-        aria-label="Desktop Module Ribbon"
-        className={cn(
-          'flex items-center gap-1.5 px-3 py-1.5 border-b overflow-x-auto text-xs',
-          themeTokens.subRibbonBg
-        )}
-      >
-        {categoryModules.map((mod) => {
-          const active =
-            mod.path === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(mod.path);
-          return (
-            <button
-              key={mod.code}
-              type="button"
-              onClick={() => navigateTo(mod.path)}
-              className={cn(
-                'px-3 h-8 rounded-md flex items-center gap-2 shrink-0 transition-colors',
-                active
-                  ? 'bg-white text-[#102D50] font-bold shadow-xs'
-                  : 'hover:bg-white/10 opacity-95'
-              )}
-            >
-              <span className="font-mono text-[11px] opacity-75">{mod.code}</span>
-              <span>{mod.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
-  );
 
   const shortcutStrip = prefs.shortcutBarPosition !== 'hidden' && (
-    <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs border-t border-b bg-white border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0">
+    <div className="flex items-center justify-between gap-2 px-3 h-[42px] text-xs border-t border-b bg-white border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0">
       <div className="flex items-center gap-2">
         {functionKeys.map((fk) => (
           <button
             key={fk.key}
             type="button"
-            onClick={() => {
-              if (fk.key === 'F5') router.refresh();
-              else if (fk.key === 'Esc') router.back();
-              else if (fk.eventName) window.dispatchEvent(new CustomEvent(fk.eventName));
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border border-[#D5DFE9] bg-[#F1F4F8] hover:bg-[#e5ebf3] text-[#172B45] shrink-0"
+            disabled={fk.disabled}
+            title={fk.disabled ? fk.disabledReason : fk.description || `${fk.key}: ${fk.label}`}
+            onClick={() => executeFunctionKey(fk, 'strip')}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[5px] border border-[#C7D4E4] bg-[#F1F4F8] text-[#172B45] shrink-0 transition-colors font-semibold',
+              fk.disabled ? 'opacity-45 cursor-not-allowed' : 'hover:bg-[#e2e9f2] hover:border-[#9fb3cc]'
+            )}
           >
-            <span className="font-mono font-bold text-[#102D50]">{fk.key}</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#102D50]/10 font-mono text-xs font-black text-[#102D50]">{fk.key}</span>
             <span>{fk.label}</span>
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
+      <div className="hidden lg:flex items-center gap-2 shrink-0 text-[10px] text-slate-500 font-mono">
+        <span>Alt KeyGuide</span>
+        <span>·</span>
         <span>Ctrl+K Gateway</span>
         <span>·</span>
-        <span>F12 Preferences</span>
-        <span>·</span>
-        <span>Ctrl+F1 Focus</span>
+        <span>Ctrl+Shift+L Lock</span>
       </div>
     </div>
   );
 
   return (
     <div
-      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg, scaleMultiplier)}
+      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
       style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
     >
-      {/* Top Menu Bar (hidden in Focus mode) */}
-      {prefs.layoutMode !== 'focus' && (
-        <div
-          className={cn(
-            'flex items-center justify-between px-3.5 h-9 text-xs border-b shrink-0',
-            themeTokens.ribbonBg
-          )}
-        >
-          <div className="flex items-center gap-4">
-            {['File', 'Edit', 'View', 'Go To', 'Registers', 'Tools', 'Help'].map((menu) => (
-              <button
-                key={menu}
-                type="button"
-                onClick={() => {
-                  if (menu === 'Go To' || menu === 'Registers') setGatewayOpen(true);
-                  else if (menu === 'View' || menu === 'Tools') setPrefsOpen(true);
-                  else if (menu === 'Help') navigateTo('/dashboard/user-manual');
-                }}
-                className="hover:underline font-medium transition-colors"
-              >
-                {menu}
-              </button>
-            ))}
+      <DesktopWorkspaceCommands
+        compact={prefs.layoutMode === 'focus'}
+        open={workspaceCommandsOpen}
+        onOpenChange={setWorkspaceCommandsOpen}
+        onOpenFilePreview={openFilePreview}
+        groups={workspaceCommandGroups}
+      >
+        {prefs.layoutMode === 'focus' ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-keyshortcuts="Control+F1"
+            className="h-6 gap-1.5 border-white/25 bg-transparent text-xs text-white hover:bg-white/10 hover:text-white"
+            onClick={toggleFocusMode}
+          >
+            {isPunjabi ? 'ਫੋਕਸ ਤੋਂ ਬਾਹਰ' : 'Exit Focus'}
+            <Kbd className="hidden h-4 border-white/40 bg-white/10 text-white sm:inline-flex">Ctrl+F1</Kbd>
+          </Button>
+        ) : (
+          <div className="shrink-0 origin-right scale-90 max-sm:[&_[role=combobox]]:w-24" data-fy-selector>
+            <FinancialYearSelector />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="origin-right">
-              <FinancialYearSelector />
-            </div>
-            <span className="text-xs text-[#D4A843] font-bold">v4.0.3 Desktop</span>
-          </div>
-        </div>
-      )}
+        )}
+      </DesktopWorkspaceCommands>
 
-      {prefs.layoutMode === 'upper' && twoLevelRibbon}
       {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'upper' && shortcutStrip}
 
-      {prefs.layoutMode === 'focus' && (
-        <div className="flex items-center justify-between px-3 py-1 bg-[#102D50] text-white text-xs shrink-0">
-          <span className="font-semibold flex items-center gap-1.5">
-            <Maximize2 className="h-3.5 w-3.5 text-[#D4A843]" />
-            Accounting Focus Mode
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-6 text-[11px]"
-              onClick={() => setGatewayOpen(true)}
+      {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
+      {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
+        <div className="flex items-center justify-between gap-1 px-2 h-8 bg-[#E6ECF4] border-b border-[#D5DFE9] shrink-0">
+          <div className="flex items-center gap-1 overflow-x-auto flex-1">
+            {openTabs.map((tab) => {
+              const active = tab.path === fullRoute;
+              const dirty = isWorkspaceDirty(tab.path);
+              return (
+                <div
+                  key={tab.path}
+                  draggable
+                  onDragStart={() => setDraggedTabPath(tab.path)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (!draggedTabPath || draggedTabPath === tab.path) return;
+                    const arr = [...openTabs];
+                    const fromIdx = arr.findIndex((t) => t.path === draggedTabPath);
+                    const toIdx = arr.findIndex((t) => t.path === tab.path);
+                    if (fromIdx >= 0 && toIdx >= 0) {
+                      const [moved] = arr.splice(fromIdx, 1);
+                      arr.splice(toIdx, 0, moved);
+                      setOpenTabs(arr);
+                      updatePrefs({ savedTabs: arr });
+                    }
+                    setDraggedTabPath(null);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setTabContextPath(tabContextPath === tab.path ? null : tab.path);
+                  }}
+                  onClick={() => navigateTo(tab.path)}
+                  className={cn(
+                    'group relative flex items-center gap-1.5 px-2.5 h-7 rounded-t-[4px] text-xs border border-b-0 cursor-pointer shrink-0',
+                    active
+                      ? 'bg-white border-[#D5DFE9] font-semibold text-[#102D50]'
+                      : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
+                  )}
+                >
+                  {tab.pinned && <Pin className="h-3 w-3 text-[#D4A843]" />}
+                  <span className="truncate max-w-[150px]">{tab.label}</span>
+                  {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" />}
+                  {!tab.pinned && openTabs.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        closeTabSafely(tab.path);
+                      }}
+                      className="opacity-60 hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+
+                  {tabContextPath === tab.path && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute left-0 top-7 z-40 w-44 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-[11px] text-slate-800"
+                    >
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                        onClick={() => {
+                          togglePinTab(tab.path);
+                          setTabContextPath(null);
+                        }}
+                      >
+                        {tab.pinned ? 'Unpin Tab' : 'Pin Tab'}
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                        onClick={() => {
+                          const next = openTabs.filter((t) => t.path === tab.path || t.pinned);
+                          setOpenTabs(next);
+                          updatePrefs({ savedTabs: next });
+                          setTabContextPath(null);
+                        }}
+                      >
+                        Close Other Tabs
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                        onClick={() => {
+                          setSplitRoute(tab.path);
+                          setTabContextPath(null);
+                        }}
+                      >
+                        Open in Split Pane
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                        onClick={() => {
+                          (window as any).electronAPI?.openWorkspaceWindow?.(tab.path);
+                          setTabContextPath(null);
+                        }}
+                      >
+                        Open in New Window
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {splitRoute && (
+              <button
+                type="button"
+                onClick={() => setSplitRoute(null)}
+                className="px-2 h-6 rounded text-[10px] bg-amber-100 text-amber-900 font-semibold flex items-center gap-1"
+              >
+                <Columns2 className="h-3 w-3" /> Close Split
+              </button>
+            )}
+            <button
+              type="button"
+              title="Open Split-Screen Workspace"
+              onClick={() => setSplitRoute((prev) => (prev ? null : '/dashboard/reports'))}
+              className="p-1 rounded hover:bg-slate-300/60 text-slate-700"
             >
-              Gateway (Ctrl+K)
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6 text-[11px] bg-transparent text-white border-white/30"
-              onClick={() => updatePrefs({ layoutMode: previousLayoutMode })}
-            >
-              Exit Focus (Ctrl+F1)
-            </Button>
+              <Columns2 className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       )}
 
-      {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <div className="flex items-center gap-1.5 px-2.5 pt-1.5 bg-[#E6ECF4] border-b border-[#D5DFE9] overflow-x-auto shrink-0">
-          {openTabs.map((tab) => {
-            const active = tab.path === pathname;
-            return (
-              <div
-                key={tab.path}
-                className={cn(
-                  'group flex items-center gap-2 px-3.5 h-8 rounded-t-md text-[13px] border border-b-0 cursor-pointer shrink-0',
-                  active
-                    ? 'bg-white border-[#D5DFE9] font-bold text-[#102D50]'
-                    : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
-                )}
-                onClick={() => navigateTo(tab.path)}
-              >
-                <span>{tab.label}</span>
-                {openTabs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      const next = openTabs.filter((t) => t.path !== tab.path);
-                      setClosedTabs((prev) => [tab, ...prev].slice(0, 10));
-                      setOpenTabs(next);
-                      if (active && next[0]) navigateTo(next[0].path);
-                    }}
-                    className="opacity-60 hover:opacity-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+      {/* Main Workspace + Optional Split-Screen Pane */}
+      <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
+        <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
+          {children}
+        </main>
+        {splitRoute && (
+          <aside className="w-[42%] border-l border-[#D5DFE9] bg-slate-50 flex flex-col">
+            <div className="px-3 py-1.5 bg-[#102D50] text-white text-xs flex items-center justify-between">
+              <span className="font-semibold truncate">Split View: {resolveTabLabel(splitRoute)}</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => (window as any).electronAPI?.openWorkspaceWindow?.(splitRoute)}
+                  title="Pop out to Desktop Window"
+                  className="hover:text-[#D4A843]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" onClick={() => setSplitRoute(null)} className="hover:text-rose-300">
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      <main className="flex-1 overflow-y-auto bg-white select-text p-4 md:p-5 text-[#172B45]">
-        {children}
-      </main>
+            </div>
+            <iframe
+              src={splitRoute}
+              title="SGPC Split Workspace"
+              className="flex-1 w-full border-0 bg-white"
+            />
+          </aside>
+        )}
+      </div>
 
       {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'lower' && shortcutStrip}
-      {prefs.layoutMode === 'lower' && twoLevelRibbon}
 
+      {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
       {prefs.showStatusBar && (
         <footer
           className={cn(
-            'flex items-center justify-between px-3.5 h-7 text-xs border-t shrink-0',
+            'flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
             themeTokens.statusBg
           )}
         >
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDiagnosticsOpen(true)}
+              className="flex items-center gap-1.5 hover:underline"
+              title="Open Cloud Sync Centre & Desktop Diagnostics (Ctrl+Shift+D)"
+            >
+              {syncSnapshot?.internetVerified ? (
+                <Wifi className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <WifiOff className="h-3 w-3 text-amber-400" />
+              )}
+              <span>
+                {syncSnapshot?.internetVerified ? 'Cloud Verified' : 'Local Engine Active'}
+              </span>
+            </button>
             <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Local Engine Ready
+              <ShieldCheck className={cn('h-3 w-3', currentUser?.uid ? 'text-emerald-400' : 'text-amber-400')} />
+              Auth: {currentUser?.uid ? 'Verified' : 'Guest'}
             </span>
-            <span>Network: {isOnline ? 'Online' : 'Offline'}</span>
-            <span>Auth: {currentUser?.uid ? 'Signed In' : 'Guest'}</span>
-            <span className="hidden sm:inline">Branch: {currentBranchId || 'DEFAULT'}</span>
+            <span className="hidden md:flex items-center gap-1">
+              <Server className={cn('h-3 w-3', syncSnapshot?.tallyConnected ? 'text-emerald-400' : 'text-slate-400')} />
+              Tally: {syncSnapshot?.tallyConnected ? '9000 Live' : 'Standby'}
+            </span>
+            <span className="hidden sm:inline font-mono opacity-80">
+              Branch: {currentBranchId || 'DEFAULT'}
+            </span>
           </div>
+
           <div className="flex items-center gap-3">
-            <span className="hidden md:inline">
-              Role: {currentUserProfile?.role || 'User'}
-            </span>
+            <span className="hidden md:inline">Portal: {portalId}</span>
             <span>FY {selectedFinancialYear || '2026-27'}</span>
             <button
               type="button"
-              onClick={() => router.refresh()}
+              onClick={() => setAppLocked(true)}
               className="hover:underline flex items-center gap-1"
+              title="Lock Desktop Application (Ctrl+Shift+L)"
             >
-              <RefreshCw className="h-3 w-3" /> v4.0.3
+              <Lock className="h-3 w-3" /> Lock
+            </button>
+            <button
+              type="button"
+              onClick={handleRefreshWorkspace}
+              className="hover:underline flex items-center gap-1 font-mono"
+            >
+              <RefreshCw className="h-3 w-3" /> v4.0
             </button>
           </div>
         </footer>
       )}
 
+      {/* Animated Alt SGPC KeyGuide Overlay */}
+      <SgpcKeyGuideOverlay
+        open={keyGuideOpen}
+        level={keyGuideLevel}
+        selectedCategory={keyGuideCategory}
+        portalId={portalId}
+        reducedMotion={prefs.reducedMotion}
+        onSelectCategory={(cat) => {
+          setKeyGuideCategory(cat);
+          setKeyGuideLevel(2);
+        }}
+        onSelectCommand={(cmd) => {
+          setKeyGuideOpen(false);
+          setKeyGuideLevel(1);
+          setKeyGuideCategory(null);
+          navigateTo(cmd.path, cmd.code);
+        }}
+        onStepBack={() => {
+          setKeyGuideLevel(1);
+          setKeyGuideCategory(null);
+        }}
+        onClose={() => {
+          setKeyGuideOpen(false);
+          setKeyGuideLevel(1);
+          setKeyGuideCategory(null);
+        }}
+      />
+
+      {/* Application Lock Overlay */}
+      {appLocked && (
+        <div className="fixed inset-0 z-50 bg-[#071426]/95 backdrop-blur-md flex items-center justify-center p-6 text-white">
+          <div className="max-w-md w-full rounded-2xl border-2 border-[#D4A843]/50 bg-[#0B203B] p-6 text-center space-y-4 shadow-2xl">
+            <img src="/sgpc-desktop-logo.svg" alt="SGPC Ledger" className="h-14 w-14 mx-auto rounded-xl border border-[#D4A843]/50" />
+            <div>
+              <h2 className="text-lg font-black">SGPC Ledger Desktop Locked</h2>
+              <p className="text-xs text-slate-300 mt-1">
+                Active workspace tabs and drafts are safely preserved for {currentUserProfile?.displayName || currentUser?.email || 'Authorized User'}.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+              <Button
+                type="button"
+                onClick={() => {
+                  setAppLocked(false);
+                  (window as any).electronAPI?.setAppLocked?.(false);
+                }}
+                className="bg-[#D4A843] hover:bg-[#e5b952] text-[#0A1D37] font-black text-xs"
+              >
+                Unlock Workspace
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSignOutToLauncher}
+                className="border-white/20 bg-white/5 text-white hover:bg-white/10 text-xs"
+              >
+                Return to Portal Launcher
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <SgpcGatewayDialog
         open={gatewayOpen}
         onOpenChange={setGatewayOpen}
-        initialCategory={gatewaySearchCategory}
-        onSelectCommand={(cmd: GatewayCommand) => navigateTo(cmd.path)}
+        pinnedCodes={prefs.pinnedCommandCodes}
+        recentCodes={prefs.recentCommandCodes}
+        onTogglePinCode={(code) => {
+          const exists = prefs.pinnedCommandCodes.includes(code);
+          const next = exists
+            ? prefs.pinnedCommandCodes.filter((c) => c !== code)
+            : [...prefs.pinnedCommandCodes, code];
+          updatePrefs({ pinnedCommandCodes: next });
+        }}
+        onSelectCommand={(cmd: GatewayCommand) => navigateTo(cmd.path, cmd.code)}
+      />
+
+      <SgpcExplorerDialog
+        open={explorerOpen}
+        onOpenChange={setExplorerOpen}
+        portalId={portalId}
+        pinnedCodes={prefs.pinnedCommandCodes}
+        onTogglePinCode={(code) => {
+          const exists = prefs.pinnedCommandCodes.includes(code);
+          const next = exists
+            ? prefs.pinnedCommandCodes.filter((c) => c !== code)
+            : [...prefs.pinnedCommandCodes, code];
+          updatePrefs({ pinnedCommandCodes: next });
+        }}
+        onSelectFeature={(feat) => navigateTo(feat.route, feat.code)}
       />
 
       <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base">Desktop 3.1 Layout &amp; Theme Studio</DialogTitle>
+            <DialogTitle className="text-base font-black">Desktop 4.0 Layout, Density &amp; Theme Studio</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 text-xs">
             <div className="space-y-1.5">
               <div className="font-semibold">Navigation Layout</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['upper', 'lower', 'focus'] as DesktopLayoutMode[]).map((mode) => (
+              <div className="grid grid-cols-2 gap-2">
+                {(['upper', 'focus'] as DesktopLayoutMode[]).map((mode) => (
                   <Button
                     key={mode}
                     size="sm"
-                    variant={prefs.layoutMode === mode ? 'default' : 'outline'}
+                    variant={(prefs.layoutMode === 'focus') === (mode === 'focus') ? 'default' : 'outline'}
                     className="capitalize text-xs"
                     onClick={() => updatePrefs({ layoutMode: mode })}
                   >
-                    {mode === 'focus' ? 'Focus Mode' : `${mode} Nav`}
+                    {mode === 'focus' ? 'Focus Mode' : 'Command Header'}
                   </Button>
                 ))}
               </div>
@@ -569,24 +1218,24 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-semibold">Text &amp; Box Size</div>
+              <div className="font-semibold">Table Row Density</div>
               <div className="grid grid-cols-3 gap-2">
-                {(['compact', 'comfortable', 'large'] as DesktopScaleMode[]).map((scale) => (
+                {(['comfortable', 'compact', 'dense'] as DesktopRowDensity[]).map((den) => (
                   <Button
-                    key={scale}
+                    key={den}
                     size="sm"
-                    variant={prefs.scaleMode === scale ? 'default' : 'outline'}
+                    variant={prefs.rowDensity === den ? 'default' : 'outline'}
                     className="capitalize text-xs"
-                    onClick={() => updatePrefs({ scaleMode: scale })}
+                    onClick={() => updatePrefs({ rowDensity: den })}
                   >
-                    {scale}
+                    {den}
                   </Button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="font-semibold">Theme Preset</div>
+              <div className="font-semibold">Theme Preset (All 6 Themes)</div>
               <div className="grid grid-cols-3 gap-2">
                 {(['navy', 'light', 'dark', 'slate', 'heritage', 'system'] as DesktopThemePreset[]).map(
                   (theme) => (
@@ -603,18 +1252,60 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t">
+              <Button
+                type="button"
+                size="sm"
+                variant={prefs.reducedMotion ? 'default' : 'outline'}
+                onClick={() => updatePrefs({ reducedMotion: !prefs.reducedMotion })}
+                className="text-xs"
+              >
+                Reduced Motion: {prefs.reducedMotion ? 'ON' : 'OFF'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={autoLaunchEnabled ? 'default' : 'outline'}
+                onClick={async () => {
+                  const next = !autoLaunchEnabled;
+                  setAutoLaunchEnabled(next);
+                  await (window as any).electronAPI?.setAutoLaunch?.(next);
+                }}
+                className="text-xs"
+              >
+                Start w/ Windows: {autoLaunchEnabled ? 'ON' : 'OFF'}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
+      <AboutDesktopDialog
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        onOpenDiagnostics={() => setDiagnosticsOpen(true)}
+        onOpenWhatsNew={() => setWhatsNewOpen(true)}
+      />
+      <CloudSyncDiagnosticsDialog
+        open={diagnosticsOpen}
+        onOpenChange={setDiagnosticsOpen}
+        branchId={currentBranchId || 'DEFAULT'}
+        onStatusUpdated={(snap) => setSyncSnapshot(snap)}
+      />
     </div>
   );
 }
 
-function resolveTabLabel(path: string): string {
-  const match = SGPC_GATEWAY_COMMANDS.find((c) =>
-    c.path === '/dashboard' ? path === '/dashboard' : path.startsWith(c.path)
+function resolveTabLabel(fullRoute: string): string {
+  const exact = SGPC_GATEWAY_COMMANDS.find((c) => c.path === fullRoute);
+  if (exact) return exact.label;
+  const clean = fullRoute.split('?')[0];
+  const baseMatch = SGPC_GATEWAY_COMMANDS.find((c) =>
+    c.path.split('?')[0] === '/dashboard' ? clean === '/dashboard' : clean.startsWith(c.path.split('?')[0])
   );
-  if (match) return match.label;
-  const seg = path.split('/').filter(Boolean).pop() || 'Dashboard';
+  if (baseMatch) return baseMatch.label;
+  const seg = clean.split('/').filter(Boolean).pop() || 'Dashboard';
   return seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
 }

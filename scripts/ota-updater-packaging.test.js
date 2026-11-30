@@ -6,14 +6,13 @@ const os = require('node:os');
 const { execFileSync, execSync } = require('node:child_process');
 
 const rootDir = path.join(__dirname, '..');
+const releaseVersion = require('../package.json').version;
 
 test('OTA build configuration excludes installer and includes full desktop runtime', () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
   const buildScript = fs.readFileSync(path.join(rootDir, 'scripts', 'build-ota-patch.js'), 'utf8');
   const updaterSrc = fs.readFileSync(path.join(rootDir, 'scripts', 'updater', 'Program.cs'), 'utf8');
   const mainJs = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
 
-  assert.equal(pkg.version, '4.0.3');
   assert.ok(!buildScript.includes("fs.copyFileSync(setupExe"), 'build-ota-patch.js must not copy SGPC Ledger Setup.exe');
   assert.ok(buildScript.includes('-TargetFile'), 'sign-executables.ps1 should target only SGPC Ledger Update.exe');
   assert.ok(updaterSrc.includes('CloseRunningProcesses(installPath)'), 'Updater must close running Electron and Node child processes');
@@ -32,9 +31,8 @@ test('Generated OTA Update.exe, version.json, and files-manifest.json are valid 
   const publicUpdaterExe = path.join(rootDir, 'public', 'assets', 'SGPC Ledger Update.exe');
   const publicZip = path.join(rootDir, 'public', 'assets', 'sgpc-ledger-ota-update.zip');
 
-  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-  assert.equal(versionJson.version, pkg.version);
-  assert.equal(publicVersionJson.version, pkg.version);
+  assert.equal(versionJson.version, releaseVersion);
+  assert.deepEqual(publicVersionJson, versionJson);
   assert.equal(versionJson.type, 'updater_exe');
   assert.ok(versionJson.sha512 && versionJson.sha512.length > 20, 'version.json must include sha512');
   assert.ok(fs.existsSync(assetsUpdaterExe), 'assets/SGPC Ledger Update.exe must exist');
@@ -47,6 +45,7 @@ test('Generated OTA Update.exe, version.json, and files-manifest.json are valid 
   for (const required of [
     'main.js',
     'preload.js',
+    'build/sgpc-desktop-crest-2025.png',
     'package.json',
     'version.json',
     '.next/standalone/server.js',
@@ -56,6 +55,7 @@ test('Generated OTA Update.exe, version.json, and files-manifest.json are valid 
     assert.ok(manifestPaths.has(required), `files-manifest.json missing required entry: ${required}`);
   }
   assert.ok(!manifestPaths.has('public/assets/SGPC Ledger Setup.exe'), 'Installer must not be inside OTA payload');
+  assert.ok(![...manifestPaths].some((name) => /(?:^|\/)(?:\.env(?:\..*)?|local_biometric_db\.json)$/i.test(name)));
   assert.ok(!fs.existsSync(path.join(rootDir, 'public', 'assets', 'SGPC Ledger Setup.exe')), 'Stale installer must not exist in public/assets');
 });
 
@@ -81,8 +81,7 @@ test('SGPC Ledger Update.exe applies update in-place to mock install dir while p
     });
 
     const updatedVersion = JSON.parse(fs.readFileSync(path.join(appDir, 'version.json'), 'utf8'));
-    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-    assert.equal(updatedVersion.version, pkg.version);
+    assert.equal(updatedVersion.version, releaseVersion);
     assert.ok(fs.existsSync(path.join(appDir, '.next', 'standalone', 'server.js')), 'Standalone server.js must be extracted');
     assert.ok(fs.existsSync(path.join(appDir, 'scripts', 'desktop', 'biometric-direct-manager.js')), 'Desktop scripts must be extracted');
     assert.equal(fs.existsSync(path.join(staleChunksDir, 'stale-old-chunk-999.js')), false, 'Stale old chunk must be pruned');

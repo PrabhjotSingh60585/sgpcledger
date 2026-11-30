@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
+import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { useFirestore } from '@/firebase/provider';
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -153,6 +155,7 @@ const feeActionTabs: {
 ];
 
 export function FeesHub() {
+    const searchParams = useSearchParams();
     const db = useFirestore();
     const { students, studentReceipts, classFees, feeStructures, feeDiscounts, currentUserRole, currentUserProfile, currentUser, allUsers, employees, updateFeeStructure } = useData();
     const { toast } = useToast();
@@ -184,12 +187,27 @@ export function FeesHub() {
     React.useEffect(() => {
         // Same-route entry point for staff using /dashboard/fee-management?tab=...
         // Do not change the shared outer tab structure or require another route.
-        const params = new URLSearchParams(window.location.search);
-        const tab = params.get('tab');
+        const tab = searchParams.get('tab');
         if (tab === 'cash_in_hand') openCashInHand();
         else if (tab === 'settlement') openDailySettlement();
         else if (tab === 'collect') openFeeCounter();
-    }, [openCashInHand, openDailySettlement, openFeeCounter]);
+        else if (tab === 'structures' || tab === 'discounts') {
+            setConfigTab(tab === 'structures' ? 'fee_structures' : 'adjustments');
+            setActiveTab('setup');
+        } else if (tab === 'dues') setActiveTab('defaulters');
+        else if (tab === 'bank-reconciliation') setActiveTab('verification');
+        else if (tab && ['fee_dashboard', 'setup', 'verification', 'defaulters', 'reports'].includes(tab)) {
+            setActiveTab(tab);
+        }
+    }, [searchParams, openCashInHand, openDailySettlement, openFeeCounter]);
+
+    useDesktopCommandHandlers({
+        new: () => setActiveTab('collect'),
+        op6: () => setActiveTab('settlement'),
+        op7: () => setActiveTab('defaulters'),
+        op8: () => setActiveTab('setup'),
+        op9: () => setActiveTab('verification'),
+    }, []);
 
     const toggleFeeStructureLock = async (structure: NonNullable<typeof feeStructures>[number]) => {
         try {

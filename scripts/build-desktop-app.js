@@ -17,6 +17,9 @@ function copyFolderSync(from, to) {
   }
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
+    if (lower === '.env' || lower.startsWith('.env.') || lower === 'local_biometric_db.json' || lower === 'desktop-config.json') {
+      return;
+    }
     // Skip embedded OTA zip archives / installers / build outputs when assembling desktop runtime directories
     if (lower === 'sgpc-ledger-ota-update.zip' || (lower.endsWith('.exe') && (from.includes('public') || from.includes('assets')))) {
       return;
@@ -47,6 +50,10 @@ if (!skipBuild) {
 console.log('Synchronizing standalone assets...');
 require('./copy-assets.js');
 
+// Build OTA metadata before staging so the installer carries this release version.
+console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
+execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" --skip-next-build`, { stdio: 'inherit' });
+
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
   try {
@@ -57,10 +64,13 @@ fs.mkdirSync(stagingDir, { recursive: true });
 
 console.log('Assembling full data packages and runtime inside desktop staging bundle...');
 
-// Copy main.js and preload.js
+// Copy main.js, preload.js, and splash-preload.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(stagingDir, 'preload.js'));
+}
+if (fs.existsSync(path.join(rootDir, 'splash-preload.js'))) {
+  fs.copyFileSync(path.join(rootDir, 'splash-preload.js'), path.join(stagingDir, 'splash-preload.js'));
 }
 
 // Copy scripts folder (native scanner WIA bridges, utility helpers)
@@ -107,29 +117,11 @@ if (fs.existsSync(publicSrc)) {
   }
 }
 
-// Copy environment, SMTP, and biometric configs to staging root and standalone
-const envLocalSrc = path.join(rootDir, '.env.local');
-if (fs.existsSync(envLocalSrc)) {
-  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.local'));
-  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.production'));
-  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.next', 'standalone', '.env.local'));
-}
-const envSrc = path.join(rootDir, '.env');
-if (fs.existsSync(envSrc)) {
-  fs.copyFileSync(envSrc, path.join(stagingDir, '.env'));
-  fs.copyFileSync(envSrc, path.join(stagingDir, '.next', 'standalone', '.env'));
-}
-
+// Copy checked-in hardware and SMTP templates. Provision local credentials at runtime.
 const bioConfigSrc = path.join(rootDir, 'biometric.config.json');
 if (fs.existsSync(bioConfigSrc)) {
   fs.copyFileSync(bioConfigSrc, path.join(stagingDir, 'biometric.config.json'));
   fs.copyFileSync(bioConfigSrc, path.join(stagingDir, '.next', 'standalone', 'biometric.config.json'));
-}
-
-const bioDbSrc = path.join(rootDir, 'local_biometric_db.json');
-if (fs.existsSync(bioDbSrc)) {
-  fs.copyFileSync(bioDbSrc, path.join(stagingDir, 'local_biometric_db.json'));
-  fs.copyFileSync(bioDbSrc, path.join(stagingDir, '.next', 'standalone', 'local_biometric_db.json'));
 }
 
 const smtpConfigSrc = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
@@ -232,9 +224,8 @@ const builderConfig = {
       { target: 'nsis', arch: ['x64'] },
       { target: 'dir', arch: ['x64'] }
     ],
-    icon: path.join(rootDir, 'build', 'sgpc-ledger.png'),
+    icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
-    signAndEditExecutable: false,
     signExecutable: false,
     forceCodeSigning: false,
   },
@@ -246,10 +237,13 @@ const builderConfig = {
     packElevateHelper: false,
     include: path.join(rootDir, 'build', 'installer.nsh'),
     license: path.join(rootDir, 'build', 'license.txt'),
+    installerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
+    uninstallerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
+    installerHeaderIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'SGPC Institutional Ledger ERP',
-    uninstallDisplayName: 'SGPC Institutional Ledger ERP',
+    shortcutName: 'SGPC Ledger',
+    uninstallDisplayName: 'SGPC Ledger Desktop ERP',
     runAfterFinish: true,
   },
   publish: null,
@@ -326,16 +320,7 @@ if (fs.existsSync(unpackedDir)) {
   }
 }
 
-// 7. Automatically generate OTA delta package and lightweight SGPC Ledger Update.exe
-console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
-try {
-  const otaArgs = skipBuild ? ' --skip-next-build' : '';
-  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}"${otaArgs}`, { stdio: 'inherit' });
-} catch (err) {
-  console.warn('Notice: build-ota-patch step completed with notice:', err.message);
-}
-
-// 8. Sign all executables and sync AutoInstall helper scripts
+// 7. Sign all executables and sync AutoInstall helper scripts
 console.log('Signing all generated binaries and synchronizing 1-Click AutoInstaller...');
 try {
   const signScript = path.join(__dirname, 'sign-executables.ps1');
@@ -346,7 +331,7 @@ try {
   console.warn('Notice: Code signing completed with notice:', err.message);
 }
 
-// 9. Clean up intermediate staging caches to conserve disk space
+// 8. Clean up intermediate staging caches to conserve disk space
 console.log('Cleaning intermediate staging directories...');
 try {
   if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });

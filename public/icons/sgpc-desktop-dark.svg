@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="navyBg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#13345D"/>
+      <stop offset="100%" stop-color="#08172C"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="80" y1="64" x2="432" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8D26A"/>
+      <stop offset="50%" stop-color="#D4A843"/>
+      <stop offset="100%" stop-color="#B3831E"/>
+    </linearGradient>
+    <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FBE08C"/>
+      <stop offset="100%" stop-color="#C89226"/>
+    </linearGradient>
+    <linearGradient id="cyanPulse" x1="190" y1="220" x2="404" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#F8D26A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Digital Ledger Chassis -->
+  <rect x="36" y="36" width="440" height="440" rx="96" fill="url(#navyBg)" stroke="url(#goldGrad)" stroke-width="20"/>
+  <!-- Inner Precision Rule -->
+  <rect x="64" y="64" width="384" height="384" rx="72" stroke="rgba(212, 168, 67, 0.38)" stroke-width="4"/>
+
+  <!-- Left Ledger Spine Binding -->
+  <path d="M128 66H156V446H128C93 446 66 419 66 384V128C66 93 93 66 128 66Z" fill="#0B203B"/>
+  <line x1="156" y1="68" x2="156" y2="444" stroke="url(#goldGrad)" stroke-width="8"/>
+
+  <!-- Binding Clasps -->
+  <rect x="86" y="136" width="50" height="22" rx="11" fill="url(#goldGrad)"/>
+  <rect x="86" y="245" width="50" height="22" rx="11" fill="url(#goldGrad)"/>
+  <rect x="86" y="354" width="50" height="22" rx="11" fill="url(#goldGrad)"/>
+
+  <!-- Accounting Ledger Header Rule -->
+  <rect x="192" y="116" width="132" height="16" rx="8" fill="#E2E8F0" fill-opacity="0.88"/>
+  <rect x="192" y="152" width="92" height="12" rx="6" fill="#E2E8F0" fill-opacity="0.45"/>
+
+  <!-- Subtle Horizontal Accounting Ruled Lines -->
+  <line x1="192" y1="208" x2="412" y2="208" stroke="#E2E8F0" stroke-opacity="0.16" stroke-width="4" stroke-linecap="round"/>
+  <line x1="192" y1="264" x2="412" y2="264" stroke="#E2E8F0" stroke-opacity="0.16" stroke-width="4" stroke-linecap="round"/>
+  <line x1="192" y1="320" x2="412" y2="320" stroke="#E2E8F0" stroke-opacity="0.16" stroke-width="4" stroke-linecap="round"/>
+  <line x1="192" y1="388" x2="412" y2="388" stroke="url(#goldGrad)" stroke-opacity="0.85" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Financial Ledger Growth Bars -->
+  <rect x="200" y="294" width="44" height="84" rx="10" fill="url(#barGrad)" fill-opacity="0.85"/>
+  <rect x="272" y="240" width="44" height="138" rx="10" fill="url(#barGrad)" fill-opacity="0.95"/>
+  <rect x="344" y="178" width="44" height="200" rx="10" fill="url(#goldGrad)"/>
+
+  <!-- Digital Connectivity & Trend Arc -->
+  <path d="M214 236L294 176L382 118" stroke="url(#cyanPulse)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="214" cy="236" r="13" fill="#38BDF8" stroke="#08172C" stroke-width="5"/>
+  <circle cx="294" cy="176" r="13" fill="#F8D26A" stroke="#08172C" stroke-width="5"/>
+  <circle cx="386" cy="116" r="22" fill="#F8D26A" stroke="#08172C" stroke-width="7"/>
+</svg>
