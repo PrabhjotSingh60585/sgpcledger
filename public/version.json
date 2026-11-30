@@ -1,12 +1,14 @@
 {
-  "version": "4.0.3",
-  "buildNumber": "2026.11.29-D43",
-  "releaseName": "SGPC Ledger Desktop 4.0.3",
-  "releaseDate": "2026-11-30T05:24:45.609Z",
+  "version": "4.0.4",
+  "buildNumber": "2026.11.29-D44",
+  "releaseName": "SGPC Ledger Desktop 4.0.4",
+  "releaseDate": "2026-11-30T13:50:43.098Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "Tally Import & Sync dedicated slide with its own sidebar entry and TIS Gateway command",
+    "Accounting Integration restored as its own slide, separate from the Tally workbench",
     "Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions",
     "Dashboard pie charts for the financial overview",
     "Administrator feature catalogue footer across the dashboard",
@@ -28,9 +30,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "/L1KzQMXpoDilcQ4GAm2wbrPg1aYG70vxIHSpHEMQlp7mBvDrYJNk5BCnzWc4yaOU0YXzEjVQe/TPSyV+lVcFA==",
-  "updaterSha512": "/L1KzQMXpoDilcQ4GAm2wbrPg1aYG70vxIHSpHEMQlp7mBvDrYJNk5BCnzWc4yaOU0YXzEjVQe/TPSyV+lVcFA==",
-  "zipSha512": "MqD6VDchCYFm9JAuvWJd1tmhGKGGbqmtGYL/fKAJIoUU+JHKFdXNNGUy8tFjNlTLyK8tVUuQebL3178rYz4u2g==",
-  "sizeBytes": 104132832,
-  "updaterSizeBytes": 104132832
+  "sha512": "0GdNahdhIoYSuMQbdwdT46P3OE+NmTpTa7fundHV8gc2vqyvpbnKkU9LDCJ8Eq31ckS/VAy94w9Pa0MpHPk6Aw==",
+  "updaterSha512": "0GdNahdhIoYSuMQbdwdT46P3OE+NmTpTa7fundHV8gc2vqyvpbnKkU9LDCJ8Eq31ckS/VAy94w9Pa0MpHPk6Aw==",
+  "zipSha512": "K+7UsPdv3UwXTTEvDHXvgNlqsIqbGvP05N+lH2wQcYfra7ijp2nYqDF3kDx4YnZPDCkbctA+RdFM28gzPYzBNw==",
+  "sizeBytes": 103900896,
+  "updaterSizeBytes": 103900896
 }

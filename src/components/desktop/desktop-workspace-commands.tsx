@@ -60,6 +60,13 @@ interface NativeGroup {
   items: NativeCommand[];
 }
 
+interface WorkspaceFunctionKey {
+  key: string;
+  label?: string;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
 interface NativeMenuApi {
   getMainMenuCommands?: () => Promise<NativeGroup[]>;
   runMainMenuCommand?: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -130,6 +137,8 @@ export function DesktopWorkspaceCommands({
   onOpenChange,
   onOpenFilePreview,
   groups,
+  functionKeys = [],
+  onFunctionKey,
   children,
 }: {
   compact: boolean;
@@ -137,6 +146,8 @@ export function DesktopWorkspaceCommands({
   onOpenChange: (open: boolean) => void;
   onOpenFilePreview: () => void;
   groups: DesktopWorkspaceCommandGroup[];
+  functionKeys?: WorkspaceFunctionKey[];
+  onFunctionKey?: (key: WorkspaceFunctionKey) => void;
   children?: ReactNode;
 }) {
   const { isPunjabi } = useLanguage();
@@ -211,8 +222,8 @@ export function DesktopWorkspaceCommands({
   return (
     <>
       <div className={cn(
-        'no-print flex shrink-0 items-center border-b border-[#0A1E36] bg-[#102D50] text-white',
-        compact ? 'min-h-8 justify-between gap-2 px-3 py-1' : 'gap-2 px-2 py-2'
+        'no-print flex shrink-0 items-center border-b border-[#C7D4E4] bg-white text-[#172B45]',
+        compact ? 'min-h-8 justify-between gap-2 overflow-x-auto px-3 py-1' : 'min-h-10 gap-2 overflow-x-auto px-2 py-1'
       )}>
         {compact ? (
           <>
@@ -220,16 +231,16 @@ export function DesktopWorkspaceCommands({
               <Maximize2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#D4A843]" />
               <span className="truncate">{isPunjabi ? 'ਫੋਕਸ ਮੋਡ' : 'Focus Mode'}</span>
             </span>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
               <button
                 type="button"
                 aria-label={commandsLabel}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={(event) => openPanel('file', event.currentTarget)}
-                className={cn(actionClass, 'min-h-6 border-white/25 px-2 text-xs font-semibold hover:bg-white/10')}
+                className={cn(actionClass, 'min-h-6 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold hover:bg-[#E2E9F2]')}
               >
-                <PanelsTopLeft aria-hidden="true" className="h-3.5 w-3.5 text-[#F8D26A]" />
+                <PanelsTopLeft aria-hidden="true" className="h-3.5 w-3.5 text-[#2563BA]" />
                 {isPunjabi ? 'ਕਮਾਂਡਾਂ' : 'Commands'}
               </button>
               <button
@@ -238,11 +249,32 @@ export function DesktopWorkspaceCommands({
                 title={`${previewLabel} (Ctrl+O)`}
                 aria-label={previewLabel}
                 aria-keyshortcuts="Control+O"
-                className={cn(actionClass, 'min-h-6 border-white/25 px-2 text-xs font-semibold hover:bg-white/10')}
+                className={cn(actionClass, 'min-h-6 border-[#E5BA55] bg-[#F4D37D] px-2 text-xs font-semibold text-[#102D50] hover:bg-[#FFE39C]')}
               >
-                <FileSearch aria-hidden="true" className="h-3.5 w-3.5 text-[#F8D26A]" />
+                <FileSearch aria-hidden="true" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{previewLabel}</span>
               </button>
+              {functionKeys.length > 0 && onFunctionKey && (
+                <div aria-label="Contextual function commands" className="flex min-w-0 items-center gap-1 overflow-x-auto border-l border-[#D5DFE9] pl-2">
+                  {functionKeys.map((fk) => (
+                    <button
+                      key={fk.key}
+                      type="button"
+                      disabled={fk.disabled}
+                      title={fk.disabled ? fk.disabledReason : `${fk.key}: ${fk.label || 'Command'}`}
+                      aria-label={`${fk.key} ${fk.label || 'Command'}`}
+                      onClick={() => onFunctionKey(fk)}
+                      className={cn(
+                        'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-1.5 text-[10px] font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
+                        fk.disabled && 'cursor-not-allowed opacity-45'
+                      )}
+                    >
+                      <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[9px] font-black text-[#102D50]">{fk.key}</span>
+                      <span>{fk.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {children}
             </div>
           </>
@@ -250,19 +282,19 @@ export function DesktopWorkspaceCommands({
           <>
             <nav
               aria-label={commandsLabel}
-              className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-[minmax(0,1.15fr)_repeat(6,minmax(0,1fr))] lg:gap-2"
+              className="flex min-w-max shrink-0 items-center gap-1.5"
             >
               <button
                 type="button"
                 onClick={onOpenFilePreview}
                 aria-label={previewLabel}
                 aria-keyshortcuts="Control+O"
-                className={cn(actionClass, 'min-h-12 border-[#E5BA55] bg-[#F4D37D] px-2.5 text-start text-[#102D50] hover:bg-[#FFE39C] focus-visible:ring-[#102D50]')}
+                className={cn(actionClass, 'min-h-8 border-[#E5BA55] bg-[#F4D37D] px-2 text-start text-[#102D50] hover:bg-[#FFE39C] focus-visible:ring-[#102D50]')}
               >
                 <FileSearch aria-hidden="true" className="h-5 w-5 shrink-0" />
                 <span className="flex min-w-0 flex-col items-start gap-0.5 text-sm font-bold leading-tight">
                   {previewLabel}
-                  <Kbd className="h-4 border-[#AE8738] bg-[#FFF0C1] text-[#4C3711]">Ctrl+O</Kbd>
+                  <Kbd className="hidden h-4 border-[#AE8738] bg-[#FFF0C1] text-[10px] text-[#4C3711] sm:inline-flex">Ctrl+O</Kbd>
                 </span>
               </button>
               {COMMAND_PANELS.map(({ id, label, pa, icon: Icon, shortcut, action, actionPa }) => (
@@ -274,16 +306,37 @@ export function DesktopWorkspaceCommands({
                   aria-haspopup="dialog"
                   aria-expanded={open && panel === id}
                   onClick={(event) => openPanel(id, event.currentTarget)}
-                  className={cn(actionClass, 'min-h-12 flex-col items-start justify-center gap-0.5 border-[#416185] bg-[#193B62] px-2 text-start hover:border-[#86AAD2] hover:bg-[#234D7A]')}
+                  className={cn(actionClass, 'min-h-8 flex-row items-center gap-1.5 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-start hover:border-[#9FB3CC] hover:bg-[#E2E9F2]')}
                 >
                   <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
-                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[#C4DCF6]" />
+                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[#2563BA]" />
                     {isPunjabi ? pa : label}
                   </span>
-                  <Kbd className="h-4 border-[#7292B5] bg-[#102D50] text-[#F2F7FE]">{shortcut}</Kbd>
+                  <Kbd className="hidden h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66] sm:inline-flex">{shortcut}</Kbd>
                 </button>
               ))}
             </nav>
+            {functionKeys.length > 0 && onFunctionKey && (
+              <div aria-label="Contextual function commands" className="flex min-w-max shrink-0 items-center gap-1.5 border-l border-[#D5DFE9] pl-2">
+                {functionKeys.map((fk) => (
+                  <button
+                    key={fk.key}
+                    type="button"
+                    disabled={fk.disabled}
+                    title={fk.disabled ? fk.disabledReason : `${fk.key}: ${fk.label || 'Command'}`}
+                    aria-label={`${fk.key} ${fk.label || 'Command'}`}
+                    onClick={() => onFunctionKey(fk)}
+                    className={cn(
+                      'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
+                      fk.disabled && 'cursor-not-allowed opacity-45'
+                    )}
+                  >
+                    <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[10px] font-black text-[#102D50]">{fk.key}</span>
+                    <span>{fk.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {children}
           </>
         )}

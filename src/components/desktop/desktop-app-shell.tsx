@@ -833,24 +833,79 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
       style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
     >
+      <nav
+        aria-label="Desktop categories"
+        className={cn('no-print flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
+      >
+        {authorizedCategories.map((category) => {
+          const categoryPath = category.id === 'integration'
+            ? 'accounting-integration'
+            : category.id === 'people'
+              ? 'salary'
+              : category.id === 'resources'
+                ? 'inventory'
+                : category.id;
+          const categoryModules = getModulesForCategory(category.id, portalId);
+          const active = category.id === 'home'
+            ? pathname === '/dashboard' || categoryModules.some((module) => pathname === module.path.split('?')[0])
+            : categoryModules.some((module) => pathname === module.path.split('?')[0])
+              || pathname.startsWith(`/dashboard/${categoryPath}`);
+          return (
+            <button
+              key={category.id}
+              type="button"
+              title={`${category.label} (${category.keyGuideLetter})`}
+              aria-label={isPunjabi ? category.punjabiLabel : category.label}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => {
+                setKeyGuideCategory(category);
+                setKeyGuideLevel(2);
+                setKeyGuideOpen(true);
+              }}
+              className={cn(
+                'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]',
+                active
+                  ? 'border-[#E5BA55] bg-[#D4A843] text-[#102D50] shadow-sm'
+                  : prefs.theme === 'light'
+                    ? 'border-slate-300 bg-slate-100 text-[#173B66] hover:border-slate-400 hover:bg-white'
+                    : 'border-white/15 bg-white/5 text-white hover:border-white/35 hover:bg-white/15'
+              )}
+            >
+              <span className="rounded bg-black/15 px-1 font-mono text-[10px]">{category.keyGuideLetter}</span>
+              {isPunjabi ? category.punjabiLabel : category.label}
+            </button>
+          );
+        })}
+      </nav>
+
       <DesktopWorkspaceCommands
         compact={prefs.layoutMode === 'focus'}
         open={workspaceCommandsOpen}
         onOpenChange={setWorkspaceCommandsOpen}
         onOpenFilePreview={openFilePreview}
         groups={workspaceCommandGroups}
+        functionKeys={prefs.shortcutBarPosition === 'hidden' ? [] : functionKeys}
+        onFunctionKey={(fk) => {
+          const match = functionKeys.find((item) => item.key === fk.key);
+          if (match) executeFunctionKey(match, 'strip');
+        }}
       >
+        {prefs.layoutMode === 'focus' && (
+          <div className="shrink-0 origin-right scale-90 max-sm:[&_[role=combobox]]:w-24" data-fy-selector>
+            <FinancialYearSelector />
+          </div>
+        )}
         {prefs.layoutMode === 'focus' ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
             aria-keyshortcuts="Control+F1"
-            className="h-6 gap-1.5 border-white/25 bg-transparent text-xs text-white hover:bg-white/10 hover:text-white"
+            className="h-6 gap-1.5 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs text-[#173B66] hover:bg-[#E2E9F2]"
             onClick={toggleFocusMode}
           >
             {isPunjabi ? 'ਫੋਕਸ ਤੋਂ ਬਾਹਰ' : 'Exit Focus'}
-            <Kbd className="hidden h-4 border-white/40 bg-white/10 text-white sm:inline-flex">Ctrl+F1</Kbd>
+            <Kbd className="hidden h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[#173B66] sm:inline-flex">Ctrl+F1</Kbd>
           </Button>
         ) : (
           <div className="shrink-0 origin-right scale-90 max-sm:[&_[role=combobox]]:w-24" data-fy-selector>
@@ -858,8 +913,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </DesktopWorkspaceCommands>
-
-      {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'upper' && shortcutStrip}
 
       {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
@@ -1022,8 +1075,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           </aside>
         )}
       </div>
-
-      {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'lower' && shortcutStrip}
 
       {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
       {prefs.showStatusBar && (
