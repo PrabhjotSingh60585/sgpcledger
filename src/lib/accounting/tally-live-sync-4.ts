@@ -224,18 +224,66 @@ export function computeVoucherContentHash(input: {
  */
 export function parseTallyCompaniesFromXml(xmlText: string): string[] {
   const found = new Set<string>();
+  const source = String(xmlText || '')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+  const decodeXmlText = (value: string) => value
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .trim();
   const patterns = [
     /<NAME[^>]*>([^<]+)<\/NAME>/gi,
     /<COMPANYNAME[^>]*>([^<]+)<\/COMPANYNAME>/gi,
+    /<(?:COMPANY|COMPANYNAME)\b[^>]*\b(?:NAME|COMPANYNAME)\s*=\s*["']([^"']+)["'][^>]*\/?>(?:<\/\s*(?:COMPANY|COMPANYNAME)>)?/gi,
   ];
   for (const re of patterns) {
     let m: RegExpExecArray | null;
-    while ((m = re.exec(xmlText)) !== null) {
-      const val = m[1].trim();
+      while ((m = re.exec(source)) !== null) {
+      const val = decodeXmlText(m[1]);
       if (val && !val.startsWith('$$')) found.add(val);
     }
   }
   return Array.from(found);
+}
+
+export const TALLY_BRANCH_MATCH_THRESHOLD = 0.7;
+
+function normalizeCompanyWords(value: string): string[] {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/&amp;/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** Returns a conservative token similarity score in the range 0..1. */
+export function getBranchCompanyMatchScore(branchName: string, companyName: string): number {
+  const branchWords = new Set(normalizeCompanyWords(branchName));
+  const companyWords = new Set(normalizeCompanyWords(companyName));
+  if (!branchWords.size || !companyWords.size) return 0;
+  const overlap = [...branchWords].filter((word) => companyWords.has(word)).length;
+  return (2 * overlap) / (branchWords.size + companyWords.size);
+}
+
+export function findBranchCompanyMatch(
+  branchName: string,
+  loadedCompanies: string[],
+  threshold = TALLY_BRANCH_MATCH_THRESHOLD,
+): { companyName: string; score: number } | null {
+  const normalizedBranch = normalizeCompanyWords(branchName).join(' ');
+  if (!normalizedBranch) return null;
+  const matches = loadedCompanies
+    .map((companyName) => ({ companyName, score: getBranchCompanyMatchScore(branchName, companyName) }))
+    .filter((match) => match.score >= threshold)
+    .sort((a, b) => b.score - a.score);
+  return matches[0] || null;
 }
 
 /**

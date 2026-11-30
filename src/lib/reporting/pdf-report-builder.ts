@@ -3,7 +3,7 @@ import 'jspdf-autotable';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { generateQrDataUrl } from '@/lib/qr-code';
-import { ensureGurmukhiPdfFonts } from '@/lib/pdf-gurmukhi-fonts';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 import {
   UniversalReportPayload,
   ReportColumn,
@@ -92,7 +92,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
   });
 
   const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
-  const baseFont = hasGurmukhi ? 'Raavi' : 'helvetica';
+  const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -121,6 +121,11 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
       console.warn('QR Code generation failed for PDF:', e);
     }
   }
+
+  // Reserve a small, stable corner for verification. The QR is deliberately
+  // rendered smaller than its source bitmap so it cannot cover report text.
+  const qrBoxSize = isTallyLayout ? 28 : 36;
+  const qrReservedWidth = qrDataUrl ? qrBoxSize + 10 : 0;
 
   // 2. Draw Header (Tally Layout or Modern Institutional Banner)
   let currentY = Math.max(16, Number(custom?.marginTop) || 20);
@@ -168,13 +173,13 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     // Top-right compact QR Code & Document Reference
     if (qrDataUrl) {
       try {
-        doc.addImage(qrDataUrl, 'PNG', pageWidth - marginRight - 36, 14, 36, 36);
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - marginRight - qrBoxSize, 8, qrBoxSize, qrBoxSize);
       } catch {}
     }
     doc.setFontSize(6);
     doc.setTextColor(148, 163, 184);
-    doc.text(`DOC: ${docId.substring(0, 14).toUpperCase()}`, pageWidth - marginRight - (qrDataUrl ? 40 : 0), 22, { align: 'right' });
-    doc.text(`DATE: ${dateStr.slice(0, 11)}`, pageWidth - marginRight - (qrDataUrl ? 40 : 0), 30, { align: 'right' });
+    doc.text(`DOC: ${docId.substring(0, 14).toUpperCase()}`, pageWidth - marginRight - qrReservedWidth, 22, { align: 'right' });
+    doc.text(`DATE: ${dateStr.slice(0, 11)}`, pageWidth - marginRight - qrReservedWidth, 30, { align: 'right' });
 
     // Signature Tally Double Horizontal Line across width
     doc.setDrawColor(15, 23, 42);
@@ -204,7 +209,7 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
     doc.setFont(baseFont, 'bold');
     let schoolNameFontSize = 14;
     doc.setFontSize(schoolNameFontSize);
-    while (doc.getTextWidth(branchName) > pageWidth - 170 && schoolNameFontSize > 8) {
+    while (doc.getTextWidth(branchName) > pageWidth - marginLeft - marginRight - qrReservedWidth - 8 && schoolNameFontSize > 8) {
       schoolNameFontSize -= 0.5;
       doc.setFontSize(schoolNameFontSize);
     }
@@ -226,14 +231,14 @@ export async function buildPdfReport(payload: UniversalReportPayload): Promise<j
 
     if (qrDataUrl) {
       try {
-        doc.addImage(qrDataUrl, 'PNG', pageWidth - 70, 7, 56, 56);
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - marginRight - qrBoxSize, 8, qrBoxSize, qrBoxSize);
       } catch {}
     }
 
     doc.setFontSize(6.5);
     doc.setTextColor(203, 213, 225);
-    doc.text(`DOC ID: ${docId.substring(0, 18).toUpperCase()}...`, pageWidth - (qrDataUrl ? 80 : 40), 20, { align: 'right' });
-    if (custom?.showGeneratedDate !== false) doc.text(`DATE: ${dateStr}`, pageWidth - (qrDataUrl ? 80 : 40), 32, { align: 'right' });
+    doc.text(`DOC ID: ${docId.substring(0, 18).toUpperCase()}...`, pageWidth - marginRight - qrReservedWidth, 20, { align: 'right' });
+    if (custom?.showGeneratedDate !== false) doc.text(`DATE: ${dateStr}`, pageWidth - marginRight - qrReservedWidth, 32, { align: 'right' });
 
     currentY = Math.max(0, Number(custom?.marginTop) || 0) + headerHeight + 20;
 

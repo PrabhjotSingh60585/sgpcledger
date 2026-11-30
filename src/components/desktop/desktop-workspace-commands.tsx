@@ -29,6 +29,11 @@ const COMMAND_PANELS = [
 
 type PanelId = (typeof COMMAND_PANELS)[number]['id'];
 
+// Keep the lower toolbar focused on everyday workspace tools. The complete
+// File/Navigate/Reports/View/Tools/Help palette remains available through the
+// upper More button and the existing keyboard shortcuts.
+const TOOLBAR_PANEL_IDS: PanelId[] = ['file', 'view', 'tools'];
+
 export interface DesktopWorkspaceCommand {
   id: string;
   label: string;
@@ -188,6 +193,13 @@ export function DesktopWorkspaceCommands({
     return () => { cancelled = true; };
   }, [open, refresh]);
 
+  useEffect(() => {
+    if (!open) {
+      setPanel('file');
+      setRunError('');
+    }
+  }, [open]);
+
   const openPanel = (next: PanelId, trigger: HTMLButtonElement) => {
     openVersion.current += 1;
     opener.current = trigger;
@@ -231,7 +243,7 @@ export function DesktopWorkspaceCommands({
               <Maximize2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#D4A843]" />
               <span className="truncate">{isPunjabi ? 'ਫੋਕਸ ਮੋਡ' : 'Focus Mode'}</span>
             </span>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto">
               <button
                 type="button"
                 aria-label={commandsLabel}
@@ -297,7 +309,7 @@ export function DesktopWorkspaceCommands({
                   <Kbd className="hidden h-4 border-[#AE8738] bg-[#FFF0C1] text-[10px] text-[#4C3711] sm:inline-flex">Ctrl+O</Kbd>
                 </span>
               </button>
-              {COMMAND_PANELS.map(({ id, label, pa, icon: Icon, shortcut, action, actionPa }) => (
+              {COMMAND_PANELS.filter(({ id }) => TOOLBAR_PANEL_IDS.includes(id)).map(({ id, label, pa, icon: Icon, shortcut, action, actionPa }) => (
                 <button
                   key={id}
                   type="button"
@@ -347,7 +359,10 @@ export function DesktopWorkspaceCommands({
           className="no-print max-h-[min(85dvh,44rem)] max-w-[42rem] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl border-[#9BB0C9] bg-[#F1F5FA] p-0 text-[#172B45] sm:rounded-xl sm:p-0"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (document.activeElement === document.body) opener.current?.focus();
+            if (document.activeElement === document.body) {
+              opener.current?.focus();
+              if (!opener.current) document.querySelector<HTMLElement>('[data-desktop-more]')?.focus();
+            }
             const run = afterClose.current;
             afterClose.current = null;
             run?.();

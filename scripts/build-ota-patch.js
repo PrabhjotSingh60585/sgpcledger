@@ -120,13 +120,15 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D43',
-  releaseName: 'SGPC Ledger Desktop 4.0.3',
+  buildNumber: '2026.11.29-D44',
+  releaseName: 'SGPC Ledger Desktop 4.0.4',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Tally Import & Sync dedicated slide with its own sidebar entry and TIS Gateway command',
+    'Accounting Integration restored as its own slide, separate from the Tally workbench',
     'Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions',
     'Dashboard pie charts for the financial overview',
     'Administrator feature catalogue footer across the dashboard',

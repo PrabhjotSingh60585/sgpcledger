@@ -1251,6 +1251,7 @@ export function BudgetsClient() {
                 onUpdateBudget={handleUpdateActiveBudget}
                 onSave={handleSaveBudget}
                 isSaving={isSaving}
+                profile={currentUserProfile}
               />
               <SgpcOfficialBudgetSchedule2026 />
             </div>

@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.3';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
+export const CURRENT_APP_VERSION = '4.0.4';
+export const CURRENT_BUILD_NUMBER = '2026.11.29-D44';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,42 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.0.4 — Tally Import & Sync Slide',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.4 — ਟੈਲੀ ਇੰਪੋਰਟ ਅਤੇ ਸਿੰਕ ਸਲਾਈਡ',
+    releaseDate: '2026-11-29',
+    commitRef: '37199c5d',
+    channel: 'desktop-stable',
+    summary: 'Release 4.0.4 gives Tally Import & Sync its own named slide with a dedicated sidebar entry and Gateway code, and restores Accounting Integration as its own slide.',
+    highlights: [
+      {
+        id: 'd44-tally-slide',
+        category: 'Feature',
+        title: 'Tally Import & Sync is now its own slide',
+        description: 'Every Tally import, ledger mapping, reconciliation and live-sync feature now lives on the dedicated Tally Import & Sync slide with its own sidebar entry and TIS Gateway code.',
+        shortcutHint: 'Ctrl+K → TIS → Enter',
+        scopes: ['Desktop', 'Web', 'Institutional'],
+        actionHref: '/dashboard/tally-import-sync',
+      },
+      {
+        id: 'd44-accounting-integration',
+        category: 'Desktop Improvement',
+        title: 'Accounting Integration is separate again',
+        description: 'The Accounting Integration card and sidebar link open the Accounting Integration workspace instead of the Tally workbench.',
+        scopes: ['Desktop', 'Web'],
+        actionHref: '/dashboard/accounting-integration',
+      },
+    ],
+    walkthroughs: [{
+      title: 'Open the Tally Import & Sync slide',
+      steps: ['Press Ctrl+K to open Gateway.', 'Type TIS and press Enter.', 'Or pick Tally Import & Sync under Finance Management in the sidebar.'],
+    }],
+    shortcutTips: [
+      { keys: 'TIS', description: 'Open the Tally Import & Sync slide from Gateway.' },
+    ],
+  },
+  {
+    version: '4.0.3',
+    buildNumber: '2026.11.29-D43',
     releaseName: 'SGPC Ledger Desktop 4.0.3 — Shortcuts, Help & Dashboard Insights',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.3 — ਸ਼ਾਰਟਕੱਟ, ਸਹਾਇਤਾ ਅਤੇ ਡੈਸ਼ਬੋਰਡ ਜਾਣਕਾਰੀ',
     releaseDate: '2026-11-29',

@@ -281,7 +281,7 @@ export function DesktopPortalLauncher() {
         'min-h-screen flex flex-col justify-between relative overflow-x-hidden transition-colors',
         LAUNCHER_BG_BY_THEME[prefs.theme] || LAUNCHER_BG_BY_THEME.navy
       )}
-      style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
+      style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >
       {/* Subtle Navy & Gold Ambient Layer */}
       {!isLightTheme && (

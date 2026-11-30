@@ -33,6 +33,7 @@ import {
 import {
   appendTallyHistory,
   detectTallyCompanyMismatch,
+  findBranchCompanyMatch,
   getLoadedTallyCompanies,
   loadTallyConflicts,
   loadTallyHistory,
@@ -75,6 +76,12 @@ export function TallyLiveSyncPanel({
   const { selectedFinancialYear } = useFinancialYear();
 
   const branchId = currentBranchId || 'DEFAULT';
+  const branchName = String(
+    (currentUserProfile as any)?.branchName
+      || (currentUserProfile as any)?.schoolName
+      || (currentUserProfile as any)?.displayName
+      || branchId
+  ).trim();
   const financialYear = selectedFinancialYear || '2026-2027';
 
   const [config, setConfig] = useState<TallyLiveConfig>(() => loadTallyLiveConfig(branchId, financialYear));
@@ -137,16 +144,27 @@ export function TallyLiveSyncPanel({
       }
     }
 
-    const boundName = config.boundCompanyName.trim() || companies[0];
-    if (!config.boundCompanyName.trim()) {
-      saveConfig({ ...config, boundCompanyName: boundName });
+    const branchMatch = findBranchCompanyMatch(branchName, companies);
+    const boundName = config.boundCompanyName.trim();
+    const selectedCompany = branchMatch?.companyName;
+    if (!selectedCompany) {
+      toast({
+        variant: 'destructive',
+        title: bilingual('Branch Company Match Required', '\u0a38\u0a3e\u0a16\u0a3e \u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a26\u0a3e \u0a2e\u0a48\u0a1a \u0a32\u0a3c\u0a3e\u0a2e\u0a3f\u0a32 \u0a39\u0a4b\u0a23\u0a3e \u0a1a\u0a3e\u0a39\u0a40\u0a26\u0a3e \u0a39\u0a48'),
+        description: `Only a Tally company matching branch "${branchName}" by at least 70% can be added. Loaded companies: ${companies.join(', ') || 'none'}.`,
+      });
+      return null;
     }
-    const check = detectTallyCompanyMismatch(boundName, companies);
+    if (selectedCompany !== boundName) {
+      saveConfig({ ...config, boundCompanyName: selectedCompany });
+    }
+    const effectiveBoundName = selectedCompany;
+    const check = detectTallyCompanyMismatch(effectiveBoundName, companies);
     if (check.mismatch) {
       toast({ variant: 'destructive', title: bilingual('Company Verification Required', '\u0a15\u0a70\u0a2a\u0a28\u0a40 \u0a26\u0a40 \u0a2a\u0a41\u0a38\u0a3c\u0a1f\u0a40 \u0a32\u0a4b\u0a5c\u0a40\u0a02\u0a26\u0a40 \u0a39\u0a48'), description: check.reason });
       return null;
     }
-    return boundName;
+    return effectiveBoundName;
   };
 
   const handleTestAndDiscover = async () => {
