@@ -69,14 +69,17 @@ export interface ReportContextState {
  * Automatically applies school customized report templates if configured in School Customization.
  */
 export function useReportContext(): ReportContextState {
-  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin } = useData();
+  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin, allUsers } = useData();
   const { toast } = useToast();
 
   const branchIdentity = useMemo(() => {
     return resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
   }, [currentUserProfile, branches, currentBranchId]);
 
-  const effectiveBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || 'global';
+  const selectedAdminUser = selectedUserIdForAdmin
+    ? allUsers?.find((user: any) => user.uid === selectedUserIdForAdmin)
+    : undefined;
+  const effectiveBranchId = selectedAdminUser?.branchId || selectedAdminUser?.branchCode || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || 'global';
 
   const resolveTemplateDefinition = (metadata: UniversalReportPayload['metadata']) =>
     (metadata.reportTemplateId ? getReportDefinition(metadata.reportTemplateId) : undefined) ||

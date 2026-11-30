@@ -31,6 +31,7 @@ export interface GeneratedReportData {
   summaryStats?: Record<string, any>;
   hasAuthenticData: boolean;
   totalRecordsCount: number;
+  state: 'verified' | 'empty' | 'source-unavailable' | 'not-implemented';
 }
 
 export function generateUniversalReportData(
@@ -66,10 +67,47 @@ export function generateUniversalReportData(
     if (!Array.isArray(items)) return [];
     if (!effectiveBranchId) return items;
     return items.filter((item) => {
-      const b = item.branchId || item.branchCode || item.branch || item.userId || item.schoolId;
-      return !b || b === effectiveBranchId;
+      // A selected branch is a security boundary. Records without a verifiable
+      // owner must never bleed into a branch-scoped report.
+      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId]
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean);
+      return ownershipKeys.length > 0 && ownershipKeys.includes(String(effectiveBranchId));
     });
   };
+
+  const matchesCommonFilters = (item: Record<string, any>): boolean => {
+    const normalizedStatus = String(filters.status || '').trim().toLowerCase();
+    if (normalizedStatus && normalizedStatus !== 'all') {
+      const itemStatus = String(item.status ?? item.state ?? '').trim().toLowerCase();
+      if (itemStatus !== normalizedStatus) return false;
+    }
+
+    const fy = String(filters.financialYear || '').trim();
+    if (fy) {
+      const itemFy = String(item.financialYear ?? item.fy ?? item.session ?? '').trim();
+      if (itemFy && itemFy !== fy) return false;
+    }
+
+    const from = filters.dateRange?.from ? new Date(filters.dateRange.from).getTime() : undefined;
+    const to = filters.dateRange?.to ? new Date(filters.dateRange.to).getTime() : undefined;
+    if (from !== undefined || to !== undefined) {
+      const rawDate = item.date ?? item.transactionDate ?? item.createdAt ?? item.updatedAt;
+      const itemTime = rawDate ? new Date(rawDate).getTime() : NaN;
+      if (!Number.isFinite(itemTime)) return false;
+      if (from !== undefined && itemTime < from) return false;
+      if (to !== undefined && itemTime > to) return false;
+    }
+
+    const query = String(filters.search || '').trim().toLowerCase();
+    if (query && !Object.values(item).some((value) => String(value ?? '').toLowerCase().includes(query))) {
+      return false;
+    }
+    return true;
+  };
+
+  const filterItems = <T extends Record<string, any>>(items: T[] | undefined): T[] =>
+    filterByBranch(items).filter(matchesCommonFilters);
 
   const rows: Record<string, any>[] = [];
 
@@ -79,10 +117,10 @@ export function generateUniversalReportData(
 
   // A. Accounting & Tally Integration (12 reports)
   if (reportId.startsWith('acc_')) {
-    const accounts = filterByBranch(contextData.accounts || []);
-    const expenses = filterByBranch(contextData.expenses || []);
-    const advances = filterByBranch(contextData.advances || []);
-    const cashEntries = filterByBranch(contextData.cashBookEntries || []);
+    const accounts = filterItems(contextData.accounts || []);
+    const expenses = filterItems(contextData.expenses || []);
+    const advances = filterItems(contextData.advances || []);
+    const cashEntries = filterItems(contextData.cashBookEntries || []);
 
     if (reportId === 'acc_tally_recon') {
       [...expenses, ...advances].forEach((item, idx) => {
@@ -221,9 +259,9 @@ export function generateUniversalReportData(
 
   // B. Fee Management & Revenue (10 reports)
   else if (reportId.startsWith('fee_')) {
-    const students = filterByBranch(contextData.students || []);
-    const receipts = filterByBranch(contextData.studentReceipts || []);
-    const classFees = filterByBranch(contextData.classFees || []);
+    const students = filterItems(contextData.students || []);
+    const receipts = filterItems(contextData.studentReceipts || []);
+    const classFees = filterItems(contextData.classFees || []);
 
     if (reportId === 'fee_demand_vs_collection') {
       const classMap = new Map<string, { count: number; demand: number; collected: number }>();
@@ -329,8 +367,8 @@ export function generateUniversalReportData(
 
   // C. Budget, Grants & Advances (10 reports)
   else if (reportId.startsWith('budget_') || reportId.startsWith('advance_') || reportId.startsWith('grant_')) {
-    const budgets = filterByBranch(contextData.fiscalBudgets || []);
-    const advances = filterByBranch(contextData.advances || []);
+    const budgets = filterItems(contextData.fiscalBudgets || []);
+    const advances = filterItems(contextData.advances || []);
 
     if (reportId === 'budget_sanctioned_vs_actual' || reportId === 'budget_vs_commitments') {
       budgets.forEach((b, idx) => {
@@ -402,9 +440,9 @@ export function generateUniversalReportData(
 
   // D. Salary, Staff & Attendance (12 reports)
   else if (reportId.startsWith('salary_') || reportId.startsWith('staff_')) {
-    const salaries = filterByBranch(contextData.salaries || []);
-    const employees = filterByBranch(contextData.employees || []);
-    const leaves = filterByBranch(contextData.leaveRequests || []);
+    const salaries = filterItems(contextData.salaries || []);
+    const employees = filterItems(contextData.employees || []);
+    const leaves = filterItems(contextData.leaveRequests || []);
 
     if (reportId === 'salary_variance_calc') {
       salaries.forEach((s) => {
@@ -478,9 +516,9 @@ export function generateUniversalReportData(
 
   // E. Purchase, Bills & Inventory (10 reports)
   else if (reportId.startsWith('purchase_') || reportId.startsWith('stock_') || reportId.startsWith('asset_') || reportId.startsWith('vendor_')) {
-    const bills = filterByBranch(contextData.bills || []);
-    const purchaseOrders = filterByBranch(contextData.purchaseOrders || []);
-    const stockItems = filterByBranch(contextData.stockItems || []);
+    const bills = filterItems(contextData.bills || []);
+    const purchaseOrders = filterItems(contextData.purchaseOrders || []);
+    const stockItems = filterItems(contextData.stockItems || []);
 
     if (reportId === 'purchase_three_way_match') {
       purchaseOrders.forEach((po) => {
@@ -585,7 +623,7 @@ export function generateUniversalReportData(
 
   // G. Students, Admissions & Student Services (10 reports)
   else if (reportId.startsWith('student_')) {
-    const students = filterByBranch(contextData.students || []);
+    const students = filterItems(contextData.students || []);
 
     if (reportId === 'student_strength_movement') {
       const classes = ['Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
@@ -651,8 +689,8 @@ export function generateUniversalReportData(
 
   // H. Banking & Payments (8 reports)
   else if (reportId.startsWith('bank_')) {
-    const banks = filterByBranch(contextData.bankDetails || []);
-    const transactions = filterByBranch(contextData.bankStatementTransactions || []);
+    const banks = filterItems(contextData.bankDetails || []);
+    const transactions = filterItems(contextData.bankStatementTransactions || []);
 
     if (reportId === 'bank_unmatched_transactions') {
       transactions.filter((tx) => !tx.isReconciled).forEach((tx) => {
@@ -692,7 +730,7 @@ export function generateUniversalReportData(
 
   // I. Communication & Administration (8 reports)
   else if (reportId.startsWith('admin_')) {
-    const letters = filterByBranch(contextData.dispatchLetters || []);
+    const letters = filterItems(contextData.dispatchLetters || []);
 
     if (reportId === 'admin_dispatch_delivery') {
       letters.forEach((l) => {
@@ -725,7 +763,7 @@ export function generateUniversalReportData(
 
   // J. Security, Approvals & Compliance (8 reports)
   else if (reportId.startsWith('sec_')) {
-    const users = filterByBranch(contextData.allUsers || []);
+    const users = filterItems(contextData.allUsers || []);
 
     if (reportId === 'sec_passkey_usage_audit' || reportId === 'sec_2fa_compliance') {
       users.forEach((u) => {
@@ -755,55 +793,15 @@ export function generateUniversalReportData(
 
   // K. Multi-Branch Executive Reports (8 reports)
   else if (reportId.startsWith('exec_')) {
-    const branches = contextData.branches || [
-      { id: 'b1', name: 'Guru Nanak Khalsa College, Amritsar', code: 'GNKC' },
-      { id: 'b2', name: 'Sri Guru Gobind Singh Senior Sec. School', code: 'SGGSS' },
-      { id: 'b3', name: 'Mata Gujri Collegiate School, Fatehgarh Sahib', code: 'MGCS' },
-      { id: 'b4', name: 'Shaheed Sikh Missionary College', code: 'SSMC' },
-      { id: 'b5', name: 'Bhai Gurdas Institute of Higher Education', code: 'BGIHE' },
-    ];
-
-    branches.forEach((b: any, idx: number) => {
-      rows.push({
-        branch_code: b.code || `BR-0${idx + 1}`,
-        branch_name: b.name || `SGPC Institution ${idx + 1}`,
-        total_enrolled_students: 450 + idx * 120,
-        total_staff_count: 32 + idx * 8,
-        fee_collection_efficiency_pct: `${92 + (idx % 7)}%`,
-        budget_utilization_pct: `${88 + (idx % 10)}%`,
-        overall_ranking: `#${idx + 1} Top Tier`,
-        annual_fee_demand: 12500000 + idx * 2000000,
-        actual_fee_collected: 11800000 + idx * 1900000,
-        outstanding_dues: 700000 + idx * 100000,
-        recovery_pct: `${94 + (idx % 5)}%`,
-        rank: idx + 1,
-        teaching_staff_salary: 1800000 + idx * 300000,
-        non_teaching_salary: 450000 + idx * 80000,
-        total_salary_bill: 2250000 + idx * 380000,
-        staff_count: 35 + idx * 6,
-        avg_cost_per_employee: Math.round((2250000 + idx * 380000) / (35 + idx * 6)),
-      });
-    });
+    // Executive comparisons are disabled until each metric is backed by a
+    // verified provider. Returning an empty result is safer than fabricating
+    // institutional figures from a branch list.
   }
 
   // Default fallback for any unhandled report
   else {
-    const accounts = filterByBranch(contextData.accounts || []);
-    accounts.slice(0, 20).forEach((acc, i) => {
-      rows.push({
-        code: acc.code || `HEAD-${i + 1}`,
-        title: acc.name || `Institutional Account ${i + 1}`,
-        balance: acc.currentBalance || 0,
-        status: 'Active',
-      });
-    });
-  }
-
-  // Fallback to authentic report template sample records if no branch records exist yet
-  if (rows.length === 0 && reportDef?.sampleData && reportDef.sampleData.length > 0) {
-    reportDef.sampleData.forEach((sampleRow) => {
-      rows.push({ ...sampleRow });
-    });
+    // Unknown reports must not return unrelated account rows. They are marked
+    // not implemented and should be hidden from the production catalog.
   }
 
   // Calculate totals row for currency and number columns
@@ -830,5 +828,6 @@ export function generateUniversalReportData(
     totals: Object.keys(totals).length > 1 ? totals : undefined,
     hasAuthenticData: rows.length > 0,
     totalRecordsCount: rows.length,
+    state: reportDef ? (rows.length > 0 ? 'verified' : 'empty') : 'not-implemented',
   };
 }
