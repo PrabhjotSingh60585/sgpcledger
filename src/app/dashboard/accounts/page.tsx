@@ -701,7 +701,7 @@ export default function AccountsHubPage() {
     badgeColor?: string;
   }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutGrid, count: null },
-    { id: 'tally_reconciliation', label: 'Tally Import & Mapping', icon: Sparkles, count: `${tallyBatches.length > 0 ? `${tallyBatches.length}` : 'New'}`, isHighlight: true, badgeColor: 'bg-orange-600 text-white' },
+    { id: 'tally_reconciliation', label: 'Mapped Tally Data', icon: Sparkles, count: tallyBatches.length ? `${tallyBatches.length}` : null },
     { id: 'chart_of_accounts', label: 'Chart of Accounts & Groups', icon: BookOpen, count: accounts.length > 0 ? `${accounts.length}` : null },
     { id: 'day_book', label: 'Day Book & Cash Book', icon: Calendar, count: bankAndCashStats.totalDayBookCount > 0 ? `${bankAndCashStats.totalDayBookCount}` : null },
     { id: 'vouchers', label: 'Journal Voucher Reports', icon: FileCheck2, count: (vouchers.length + serverJournals.length) > 0 ? `${vouchers.length + serverJournals.length}` : null },
@@ -1769,8 +1769,7 @@ export default function AccountsHubPage() {
         </div>
       )}
 
-      {/* TAB 6: TALLY IMPORT & SYNC — REDIRECT TO DEDICATED ACCOUNTING INTEGRATION */}
-      {/* TAB: TALLY IMPORT, SMART PUNJABI MAPPING & COA GENERATOR */}
+      {/* Read-only mapping context remains available here; imports and sync are in Accounting Integration. */}
       {activeTab === 'tally_reconciliation' && (
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-5 rounded-3xl border border-orange-200/80 shadow-xs">
@@ -1780,23 +1779,15 @@ export default function AccountsHubPage() {
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <span>Accounting Integration: Smart Punjabi Mapping &amp; Tally Master Centre</span>
-                  <Badge className="bg-orange-600 text-white font-mono text-[9px] uppercase">Unlocked</Badge>
+                  <span>Mapped Tally Accounts</span>
+                  <Badge className="bg-slate-600 text-white font-mono text-[9px] uppercase">Account view</Badge>
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Seamlessly bridge imported Tally Chart of Accounts with original Punjabi budget heads, generate missing masters, and synchronize accounting vouchers.
+                  Review Tally account mappings alongside the institutional chart. Import, connection setup, and synchronization are managed in Accounting Integration.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link href="/dashboard/accounts/tally-integration">
-                <Button className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5">
-                  <span>Full 5-Step Tally Wizard</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            </div>
           </div>
 
           {/* Embedded Modern Smart Punjabi Mapping & COA Generator */}

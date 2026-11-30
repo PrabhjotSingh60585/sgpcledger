@@ -120,17 +120,16 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
+  releaseName: 'SGPC Ledger Desktop 4.0.3 - Unified Search, Live Analytics & Spreadsheet Workspace',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
-    'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
-    'Budget Management 3.0: 7-tab control centre, Demand Engine & authoritative PDF preview',
-    'Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, Salary linkage & Official UC PDFs',
-    '33 new Budget & Grant reports registered in Central Unified Report Catalogue',
-    'Upgraded Accounts Management UI & Central Audit Grant Oversight',
-    'Upgraded SGPC Ledger Update.exe rapid updater with node/Electron lock cleanup and stale chunk pruning',
+    'SGPC Ledger Desktop 4.0.3 with rebuilt Windows installer and OTA updater',
+    'Global Search for registered features and authorised records already available to the user',
+    'Live dashboard trends for fee income, approved expenses, and enrolled students with Excel export',
+    'In-app spreadsheet cell editing with separate XLSX copy export and original-file preservation',
+    'Unified multi-level approval routing and centralised Tally import/synchronisation workspace',
   ],
   type: 'updater_exe',
   filesManifestUrl: 'https://www.sgpcledger.org/api/ota/files-manifest',

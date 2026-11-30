@@ -5,11 +5,13 @@
 export type DesktopLayoutMode = 'upper' | 'lower' | 'focus';
 export type DesktopShortcutBarPosition = 'lower' | 'upper' | 'hidden';
 export type DesktopThemePreset = 'navy' | 'light' | 'dark' | 'slate' | 'heritage' | 'system';
+export type DesktopScaleMode = 'compact' | 'comfortable' | 'large';
 
 export interface DesktopPreferences {
   layoutMode: DesktopLayoutMode;
   shortcutBarPosition: DesktopShortcutBarPosition;
   theme: DesktopThemePreset;
+  scaleMode: DesktopScaleMode;
   showWorkspaceTabs: boolean;
   showStatusBar: boolean;
 }
@@ -18,6 +20,7 @@ export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   layoutMode: 'upper',
   shortcutBarPosition: 'lower',
   theme: 'navy',
+  scaleMode: 'comfortable',
   showWorkspaceTabs: true,
   showStatusBar: true,
 };

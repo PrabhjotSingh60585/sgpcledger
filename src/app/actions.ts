@@ -40,6 +40,7 @@ import {
 } from '@/lib/smtp';
 
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { resolvePortalId } from '@/lib/portal-registry';
 import { checkAccountEligibilityForEmail } from '@/lib/account-eligibility';
 import { canManageUserProfile, getAdminRequestContext, getRequestPrincipal } from '@/lib/api-auth';
 import type { UserProfile } from '@/lib/types';
@@ -4462,6 +4463,23 @@ export async function executeExecutivePOApprovalAction(params: {
       return { success: false, error: 'Database service unavailable' };
     }
 
+    if (!params.requesterToken) return { success: false, error: 'Authenticated Secretary Education session required.' };
+    const auth = getAdminAuth();
+    if (!auth) return { success: false, error: 'Authentication service unavailable.' };
+    const decoded = await auth.verifyIdToken(params.requesterToken);
+    if (decoded.uid !== params.executiveUserId) return { success: false, error: 'Approver identity does not match the verified session.' };
+    const approverDoc = await adminDb.collection('users').doc(decoded.uid).get();
+    const approver = approverDoc.data() as UserProfile | undefined;
+    const approverRole = resolvePortalId(String(approver?.role || decoded.role || ''));
+    if (!approverDoc.exists || approver?.status === 'suspended' || approver?.status === 'deleted' || approverRole !== 'secretary_education') {
+      return { success: false, error: 'Only Secretary Education may apply final purchase order sanction.' };
+    }
+    if (approver?.twoFactorEnabled) {
+      const verifiedAt = Number((decoded as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decoded as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return { success: false, error: 'Verified second-factor session required.' };
+    }
+
     const poDocRef = adminDb.collection('purchase_orders').doc(params.poId);
     const snap = await poDocRef.get();
     if (!snap.exists) {
@@ -4477,7 +4495,7 @@ export async function executeExecutivePOApprovalAction(params: {
     const items = poData.items || [];
     const totalAmount = items.reduce((sum: number, it: any) => sum + (Number(it.estimatedAmount) || 0), 0);
 
-    if (totalAmount <= 5000) {
+    if (totalAmount < 5000) {
       return {
         success: false,
         error: `PO amount (₹${totalAmount.toLocaleString('en-IN')}) does not exceed the ₹5,000 Executive threshold. It must follow standard administrative workflow.`,
@@ -4495,18 +4513,35 @@ export async function executeExecutivePOApprovalAction(params: {
       nextStatus = 'Returned for Correction';
     }
 
+    if (poData.status !== 'Approved by Branch') {
+      return { success: false, error: 'Purchase order is not at the Secretary Education sanction stage.' };
+    }
+
     const auditEntry = {
       approvedBy: params.executiveUserId,
       approvedAt: now,
       decision: params.action,
       remarks: params.remarks || '',
-      executiveName: params.executiveName,
+      executiveName: approver?.displayName || approver?.name || params.executiveName || params.executiveUserId,
     };
 
-    await poDocRef.update({
-      status: nextStatus,
-      approvalDetails: auditEntry,
-      updatedAt: now,
+    await adminDb.runTransaction(async (transaction) => {
+      const current = await transaction.get(poDocRef);
+      if (!current.exists || current.data()?.status !== 'Approved by Branch') {
+        throw new Error('Purchase order stage changed. Refresh the approval queue.');
+      }
+      const currentItems = current.data()?.items || [];
+      const currentTotal = currentItems.reduce((sum: number, item: any) => sum + (Number(item.estimatedAmount) || 0), 0);
+      if (currentTotal !== totalAmount || currentTotal < 5000) {
+        throw new Error('Purchase order amount changed. Refresh and revalidate the approval threshold.');
+      }
+      transaction.update(poDocRef, {
+        status: nextStatus,
+        approvalStage: params.action === 'Approve' ? 'complete' : params.action === 'Reject' ? 'rejected' : 'returned_for_correction',
+        approvalHistory: [...(current.data()?.approvalHistory || []), { ...auditEntry, actorUid: decoded.uid, actorRole: 'secretary_education', timestamp: now }],
+        approvalDetails: auditEntry,
+        updatedAt: now,
+      });
     });
 
     if (params.action === 'Approve') {
@@ -4514,7 +4549,7 @@ export async function executeExecutivePOApprovalAction(params: {
         poNumber: `PO-${params.poId.slice(0, 8).toUpperCase()}`,
         vendorName: poData.purpose || 'Institutional Vendor',
         totalAmount,
-        presidentSecretaryName: params.executiveName,
+        presidentSecretaryName: auditEntry.executiveName,
         branchName: poData.branchId || 'Institutional Campus',
       }).catch((e) => console.warn('[PO Executive Action Email Alert]:', e));
     }

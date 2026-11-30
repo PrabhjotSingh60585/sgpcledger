@@ -13,7 +13,9 @@ export function isBabaAjapalIdentifier(value?: string | null): boolean {
   if (!lower) return false;
   return (
     lower === 'yoruuj06y8gtoi4hhnylhuwjy7o2' ||
-    lower.includes('babaajapal') ||
+    lower === 'babaajapalsingh@gmail.com' ||
+    lower === 'babaajapalsingh@gamil.com' ||
+    lower === 'babaajapalsingh-branch-uid' ||
     lower === 'baba-ajapal-singh-01'
   );
 }
@@ -30,11 +32,6 @@ export function isCentralOversightUser(
 ): boolean {
   const role = String(currentUserRole || '').toLowerCase().trim();
   const profileRole = String(currentUserProfile?.role || '').toLowerCase().trim();
-  const email = String(currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
-  const displayName = String(currentUserProfile?.displayName || '').toUpperCase();
-  const designation = String(currentUserProfile?.designation || '').toUpperCase();
-
-  if (email.includes('babaajapal')) return false;
 
   const centralRoles = new Set([
     'admin',
@@ -49,16 +46,6 @@ export function isCentralOversightUser(
   ]);
 
   if (centralRoles.has(role) || centralRoles.has(profileRole)) {
-    return true;
-  }
-
-  if (
-    email === 'iadesgpc@gmail.com' ||
-    email.includes('iadesgpc') ||
-    email.includes('prabhjotsingh') ||
-    displayName.includes('INTERNAL AUDITOR') ||
-    designation.includes('INTERNAL AUDITOR')
-  ) {
     return true;
   }
 
@@ -114,6 +101,12 @@ export function resolveBranchKeys(
       addKey(matchedBranch.branchCode);
       addKey((matchedBranch as any).contactEmail);
     }
+
+    // Explicit legacy identifiers are reconciled only when the queried key
+    // exactly matches a registered alias; partial name/email matching is unsafe.
+    if (Array.from(keys).some((key) => isBabaAjapalIdentifier(key))) {
+      BABA_AJAPAL_ALIASES.forEach(addKey);
+    }
   } else {
     if (options?.currentUser) {
       addKey(options.currentUser.uid);
@@ -127,11 +120,6 @@ export function resolveBranchKeys(
     }
   }
 
-  const hasBaba = Array.from(keys).some((k) => isBabaAjapalIdentifier(k));
-  if (hasBaba) {
-    BABA_AJAPAL_ALIASES.forEach((alias) => addKey(alias));
-  }
-
   return keys;
 }
 
@@ -143,7 +131,7 @@ export function matchesBranchKeys(
   branchKeys: Set<string>,
   fallbackBranchId?: string | null
 ): boolean {
-  if (!branchKeys || branchKeys.size === 0) return true;
+  if (!branchKeys || branchKeys.size === 0) return false;
   if (!record) return false;
 
   const candidates = [

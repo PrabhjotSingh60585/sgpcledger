@@ -17,6 +17,7 @@ import {
   saveDesktopPreferences,
   type DesktopLayoutMode,
   type DesktopPreferences,
+  type DesktopScaleMode,
   type DesktopShortcutBarPosition,
   type DesktopThemePreset,
 } from '@/lib/desktop-preferences';
@@ -106,6 +107,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     resolveCategoryForPath(pathname)
   );
   const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gatewaySearchCategory, setGatewaySearchCategory] = useState<'all' | 'features' | 'records'>('all');
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -169,7 +171,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setGatewaySearchCategory('all');
         setGatewayOpen((o) => !o);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setGatewaySearchCategory('records');
+        setGatewayOpen(true);
         return;
       }
 
@@ -243,19 +253,21 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const categoryModules = useMemo(() => getModulesForCategory(activeCategory), [activeCategory]);
   const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
 
+  const scaleMultiplier = prefs.scaleMode === 'large' ? 'text-[15px]' : prefs.scaleMode === 'compact' ? 'text-[12px]' : 'text-[14px]';
+
   const twoLevelRibbon = (
     <div className="shrink-0">
       {/* Primary Category Ribbon */}
       <nav
         aria-label="Desktop Category Ribbon"
         className={cn(
-          'flex items-center gap-1 px-2 py-1 border-b overflow-x-auto text-xs',
+          'flex items-center gap-1.5 px-3 py-1.5 border-b overflow-x-auto text-[13px]',
           themeTokens.ribbonBg
         )}
       >
-        <div className="flex items-center gap-1.5 pr-3 mr-1 border-r border-white/15 shrink-0">
-          <span className="text-[#D4A843] font-bold text-sm">☬</span>
-          <span className="font-semibold tracking-tight text-xs">SGPC Ledger</span>
+        <div className="flex items-center gap-2 pr-3.5 mr-1 border-r border-white/15 shrink-0">
+          <span className="text-[#D4A843] font-bold text-base">☬</span>
+          <span className="font-bold tracking-tight text-sm">SGPC Ledger</span>
         </div>
 
         {DESKTOP_CATEGORIES.map((cat) => {
@@ -270,15 +282,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 if (first) navigateTo(first.path);
               }}
               className={cn(
-                'px-2.5 h-7 rounded-[3px] flex items-center gap-1 shrink-0 transition-colors',
+                'px-3.5 h-9 rounded-md flex items-center gap-1.5 shrink-0 transition-colors',
                 active
                   ? 'bg-[#2563BA] text-white font-semibold shadow-sm'
-                  : 'hover:bg-white/10 opacity-90'
+                  : 'hover:bg-white/10 opacity-95'
               )}
             >
               <span>{cat.label}</span>
               {cat.altIndex !== undefined && (
-                <span className="text-[10px] text-[#D4A843] font-mono">Alt+{cat.altIndex}</span>
+                <span className="text-[11px] text-[#D4A843] font-mono">Alt+{cat.altIndex}</span>
               )}
             </button>
           );
@@ -286,21 +298,21 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
         <button
           type="button"
-          onClick={() => setGatewayOpen(true)}
-          className="ml-auto px-2.5 h-7 rounded-[3px] bg-[#D4A843] text-[#102D50] font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#e0b653]"
+          onClick={() => { setGatewaySearchCategory('all'); setGatewayOpen(true); }}
+          className="ml-auto px-3.5 h-9 rounded-md bg-[#D4A843] text-[#102D50] font-bold flex items-center gap-2 shrink-0 hover:bg-[#e0b653]"
         >
-          <Command className="h-3.5 w-3.5" />
-          <span>Gateway 2.0</span>
-          <span className="text-[10px] font-mono">Ctrl+K</span>
+          <Command className="h-4 w-4" />
+          <span>Global Search</span>
+          <span className="text-[11px] font-mono">Ctrl+K</span>
         </button>
 
         <button
           type="button"
           onClick={() => setPrefsOpen(true)}
           title="Desktop Preferences (F12)"
-          className="px-2 h-7 rounded-[3px] hover:bg-white/10 flex items-center gap-1 shrink-0"
+          className="px-2.5 h-9 rounded-md hover:bg-white/10 flex items-center gap-1.5 shrink-0"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <SlidersHorizontal className="h-4 w-4" />
         </button>
       </nav>
 
@@ -308,7 +320,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       <nav
         aria-label="Desktop Module Ribbon"
         className={cn(
-          'flex items-center gap-1 px-2 py-1 border-b overflow-x-auto text-[11px]',
+          'flex items-center gap-1.5 px-3 py-1.5 border-b overflow-x-auto text-xs',
           themeTokens.subRibbonBg
         )}
       >
@@ -321,13 +333,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => navigateTo(mod.path)}
               className={cn(
-                'px-2.5 h-6 rounded-[3px] flex items-center gap-1.5 shrink-0 transition-colors',
+                'px-3 h-8 rounded-md flex items-center gap-2 shrink-0 transition-colors',
                 active
-                  ? 'bg-white text-[#102D50] font-semibold'
-                  : 'hover:bg-white/10 opacity-90'
+                  ? 'bg-white text-[#102D50] font-bold shadow-xs'
+                  : 'hover:bg-white/10 opacity-95'
               )}
             >
-              <span className="font-mono text-[10px] opacity-70">{mod.code}</span>
+              <span className="font-mono text-[11px] opacity-75">{mod.code}</span>
               <span>{mod.label}</span>
             </button>
           );
@@ -337,8 +349,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   );
 
   const shortcutStrip = prefs.shortcutBarPosition !== 'hidden' && (
-    <div className="flex items-center justify-between gap-2 px-3 py-1 text-[11px] border-t border-b bg-white border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0">
-      <div className="flex items-center gap-1.5">
+    <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs border-t border-b bg-white border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0">
+      <div className="flex items-center gap-2">
         {functionKeys.map((fk) => (
           <button
             key={fk.key}
@@ -348,14 +360,14 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               else if (fk.key === 'Esc') router.back();
               else if (fk.eventName) window.dispatchEvent(new CustomEvent(fk.eventName));
             }}
-            className="inline-flex items-center gap-1 px-2 h-6 rounded-[3px] border border-[#D5DFE9] bg-[#F1F4F8] hover:bg-[#e5ebf3] text-[#172B45] shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border border-[#D5DFE9] bg-[#F1F4F8] hover:bg-[#e5ebf3] text-[#172B45] shrink-0"
           >
             <span className="font-mono font-bold text-[#102D50]">{fk.key}</span>
             <span>{fk.label}</span>
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-2 shrink-0 text-[10px] text-slate-500">
+      <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
         <span>Ctrl+K Gateway</span>
         <span>·</span>
         <span>F12 Preferences</span>
@@ -367,18 +379,18 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
+      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg, scaleMultiplier)}
       style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
     >
       {/* Top Menu Bar (hidden in Focus mode) */}
       {prefs.layoutMode !== 'focus' && (
         <div
           className={cn(
-            'flex items-center justify-between px-3 h-8 text-[11px] border-b shrink-0',
+            'flex items-center justify-between px-3.5 h-9 text-xs border-b shrink-0',
             themeTokens.ribbonBg
           )}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             {['File', 'Edit', 'View', 'Go To', 'Registers', 'Tools', 'Help'].map((menu) => (
               <button
                 key={menu}
@@ -388,17 +400,17 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   else if (menu === 'View' || menu === 'Tools') setPrefsOpen(true);
                   else if (menu === 'Help') navigateTo('/dashboard/user-manual');
                 }}
-                className="hover:underline transition-colors"
+                className="hover:underline font-medium transition-colors"
               >
                 {menu}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <div className="scale-90 origin-right">
+          <div className="flex items-center gap-3">
+            <div className="origin-right">
               <FinancialYearSelector />
             </div>
-            <span className="text-[10px] text-[#D4A843] font-semibold">v3.1 Desktop</span>
+            <span className="text-xs text-[#D4A843] font-bold">v4.0.3 Desktop</span>
           </div>
         </div>
       )}
@@ -434,16 +446,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <div className="flex items-center gap-1 px-2 pt-1 bg-[#E6ECF4] border-b border-[#D5DFE9] overflow-x-auto shrink-0">
+        <div className="flex items-center gap-1.5 px-2.5 pt-1.5 bg-[#E6ECF4] border-b border-[#D5DFE9] overflow-x-auto shrink-0">
           {openTabs.map((tab) => {
             const active = tab.path === pathname;
             return (
               <div
                 key={tab.path}
                 className={cn(
-                  'group flex items-center gap-1.5 px-2.5 h-7 rounded-t-[4px] text-xs border border-b-0 cursor-pointer shrink-0',
+                  'group flex items-center gap-2 px-3.5 h-8 rounded-t-md text-[13px] border border-b-0 cursor-pointer shrink-0',
                   active
-                    ? 'bg-white border-[#D5DFE9] font-semibold text-[#102D50]'
+                    ? 'bg-white border-[#D5DFE9] font-bold text-[#102D50]'
                     : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
                 )}
                 onClick={() => navigateTo(tab.path)}
@@ -461,7 +473,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                     }}
                     className="opacity-60 hover:opacity-100"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
@@ -470,7 +482,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <main className="flex-1 overflow-y-auto bg-white select-text p-3 md:p-4 text-[#172B45]">
+      <main className="flex-1 overflow-y-auto bg-white select-text p-4 md:p-5 text-[#172B45]">
         {children}
       </main>
 
@@ -480,7 +492,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {prefs.showStatusBar && (
         <footer
           className={cn(
-            'flex items-center justify-between px-3 h-6 text-[11px] border-t shrink-0',
+            'flex items-center justify-between px-3.5 h-7 text-xs border-t shrink-0',
             themeTokens.statusBg
           )}
         >
@@ -503,7 +515,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={() => router.refresh()}
               className="hover:underline flex items-center gap-1"
             >
-              <RefreshCw className="h-3 w-3" /> v3.1
+              <RefreshCw className="h-3 w-3" /> v4.0.3
             </button>
           </div>
         </footer>
@@ -512,6 +524,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       <SgpcGatewayDialog
         open={gatewayOpen}
         onOpenChange={setGatewayOpen}
+        initialCategory={gatewaySearchCategory}
         onSelectCommand={(cmd: GatewayCommand) => navigateTo(cmd.path)}
       />
 
@@ -550,6 +563,23 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => updatePrefs({ shortcutBarPosition: pos })}
                   >
                     {pos}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="font-semibold">Text &amp; Box Size</div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['compact', 'comfortable', 'large'] as DesktopScaleMode[]).map((scale) => (
+                  <Button
+                    key={scale}
+                    size="sm"
+                    variant={prefs.scaleMode === scale ? 'default' : 'outline'}
+                    className="capitalize text-xs"
+                    onClick={() => updatePrefs({ scaleMode: scale })}
+                  >
+                    {scale}
                   </Button>
                 ))}
               </div>

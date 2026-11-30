@@ -4,6 +4,8 @@ import { getAdminRequestContext, getRequestPrincipal } from '@/lib/api-auth';
 import { BranchSubmissionService } from '@/lib/branch-submission-service';
 import { requiresLargeAmountApproval, resolvePortalId } from '@/lib/portal-registry';
 import type { UserProfile } from '@/lib/types';
+import { getApprovalPolicy } from '@/lib/approval-policy';
+import { createHash } from 'crypto';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,16 +119,48 @@ export async function POST(req: NextRequest) {
       data,
       parsedAmount
     );
+    const sourceRecordId = String(body.sourceRecordId || data?.sourceRecordId || data?.recordId || data?.id || '').trim();
+    if (sourceRecordId) {
+      submissionRecord.submissionId = `approval_${createHash('sha256').update(`${branchId}:${module}:${featureId}:${sourceRecordId}`).digest('hex').slice(0, 32)}`;
+    }
 
     // Initial stage is pending_branch_review
     submissionRecord.status = 'pending_branch_review';
 
-    // Persist into workflow_submissions collection
-    await db.collection('workflow_submissions').doc(submissionRecord.submissionId).set(submissionRecord);
-
-    // Create an audit entry
-    await db.collection('workflow_audit_logs').add({
+    const submissionRef = db.collection('approval_requests').doc(submissionRecord.submissionId);
+    const auditRef = db.collection('workflow_audit_logs').doc();
+    await db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(submissionRef);
+      if (existing.exists) throw new Error('This submission identifier already exists. Refresh and submit again.');
+      const policy = getApprovalPolicy(module, parsedAmount);
+      transaction.create(submissionRef, {
+        ...submissionRecord,
+        approvalId: submissionRecord.submissionId,
+        workflowId: `${String(module).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}_v1`,
+        workflowVersion: 1,
+        requiredApprovalStages: policy.requiredStages,
+        canonicalWorkflow: true,
+        sourceCollection: String(body.sourceCollection || ''),
+        sourceRecordId,
+        sourceRecordPath: String(body.sourceRecordPath || ''),
+        financialYear: String(body.financialYear || ''),
+        referenceId: sourceRecordId || submissionRecord.submissionId,
+        referenceTitle: title,
+        requestedBy: staffProfile.uid,
+        requestedByName: staffProfile.displayName || staffProfile.name || staffProfile.email || 'Branch Staff',
+        currentStepIndex: 0,
+        approvalStage: 'principal',
+        status: 'Pending',
+        currentStage: 'principal',
+        currentApproverRole: 'principal',
+        approvalStatus: 'Pending Principal',
+        disbursementStatus: 'Not Started',
+        accountingStatus: 'Not Posted',
+        version: 1,
+      });
+      transaction.create(auditRef, {
       submissionId: submissionRecord.submissionId,
+      approvalId: submissionRecord.submissionId,
       action: 'SUBMIT_TO_BRANCH',
       staffUid: staffProfile.uid,
       branchId,
@@ -134,6 +168,7 @@ export async function POST(req: NextRequest) {
       featureId,
       amount: parsedAmount,
       timestamp: new Date().toISOString(),
+      });
     });
 
     return NextResponse.json({ success: true, submission: submissionRecord });
@@ -254,10 +289,9 @@ export async function PUT(req: NextRequest) {
     }
 
     // 4. Cross-branch isolation: Branch & Principal reviewers can only review submissions for their own branch
-    const isCentralAuditor = caller.isAuditor || caller.canonicalRole === 'auditor' || caller.isAdmin;
+    const isCentralAuditor = caller.isAuditor || caller.canonicalRole === 'auditor';
     const isSecretaryEducation = caller.isSecretaryEducation || caller.canonicalRole === 'secretary_education';
-    const isHeadOffice = caller.isHeadOffice || caller.canonicalRole === 'head_office';
-    const hasCrossBranchAuthority = isCentralAuditor || isSecretaryEducation || isHeadOffice;
+    const hasCrossBranchAuthority = isCentralAuditor || isSecretaryEducation;
 
     const callerBranchId = caller.profile.branchId || caller.profile.branchCode;
     if (!hasCrossBranchAuthority && callerBranchId !== submission.branchId) {
@@ -269,16 +303,29 @@ export async function PUT(req: NextRequest) {
 
     // 5. State Machine Transition Logic
     const currentStatus = String(submission.status || 'pending_branch_review');
+    const roleAtStage: Record<string, string> = {
+      pending_branch_review: 'branch', submitted: 'branch', pending_principal: 'principal',
+      pending_auditor: 'auditor', pending_admin: 'auditor', pending_secretary: 'secretary_education',
+    };
+    const expectedRole = roleAtStage[currentStatus];
+    const actorRoleKey = String(reviewerRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (!expectedRole || actorRoleKey !== expectedRole || (expectedRole === 'branch' && !caller.isBranch)) {
+      return NextResponse.json({ success: false, error: `This request is awaiting ${expectedRole || 'no active'} review.` }, { status: 403 });
+    }
+    if (!['APPROVE', 'REJECT', 'RETURN'].includes(action)) {
+      return NextResponse.json({ success: false, error: `Unsupported workflow action: ${action}` }, { status: 400 });
+    }
+    if (action !== 'APPROVE' && String(comments || '').trim().length < 5) {
+      return NextResponse.json({ success: false, error: 'A reason of at least 5 characters is required.' }, { status: 400 });
+    }
     let nextStatus = currentStatus;
     const submissionAmount = Number(submission.amount) || 0;
-    const requiresSecApproval = requiresLargeAmountApproval(submissionAmount); // amount >= 5000
+    const requiresSecApproval = getApprovalPolicy(submission.module, submissionAmount).requiredStages.includes('secretary_education');
 
     if (action === 'REJECT') {
       nextStatus = 'rejected';
     } else if (action === 'RETURN') {
       nextStatus = 'returned_for_correction';
-    } else if (action === 'ESCALATE') {
-      nextStatus = 'escalated_to_ho';
     } else if (action === 'APPROVE') {
       // Validate current stage and reviewer authority
       if (currentStatus === 'pending_branch_review' || currentStatus === 'submitted') {
@@ -326,16 +373,29 @@ export async function PUT(req: NextRequest) {
 
     const newHistory = [...(submission.history || []), historyItem];
 
-    await subDocRef.update({
-      status: nextStatus,
-      updatedAt: now,
-      history: newHistory,
-      lastReviewedBy: reviewerUid,
-      lastReviewedRole: reviewerRole,
-    });
-
-    await db.collection('workflow_audit_logs').add({
+    const auditRef = db.collection('workflow_audit_logs').doc();
+    await db.runTransaction(async (transaction) => {
+      const fresh = await transaction.get(subDocRef);
+      if (!fresh.exists) throw new Error('Submission record not found');
+      const freshData = fresh.data() as any;
+      const freshStatus = String(freshData.status || 'pending_branch_review');
+      if (freshStatus !== currentStatus || Number(freshData.version || 0) !== Number(submission.version || 0)) {
+        throw new Error('This request changed while you were reviewing it. Refresh the approval queue.');
+      }
+      transaction.update(subDocRef, {
+        status: nextStatus,
+        approvalStatus: nextStatus === 'approved' ? 'Finally Approved' : nextStatus.replace(/_/g, ' ').replace(/^pending /, 'Pending '),
+        currentStage: nextStatus.replace(/^pending_/, ''),
+        currentApproverRole: nextStatus === 'pending_principal' ? 'principal' : nextStatus === 'pending_auditor' ? 'auditor' : nextStatus === 'pending_secretary' ? 'secretary_education' : null,
+        updatedAt: now,
+        version: Number(freshData.version || 0) + 1,
+        history: newHistory,
+        lastReviewedBy: reviewerUid,
+        lastReviewedRole: reviewerRole,
+      });
+      transaction.create(auditRef, {
       submissionId,
+      approvalId: submission.approvalId || submissionId,
       action: `REVIEW_${action}`,
       previousStatus: currentStatus,
       newStatus: nextStatus,
@@ -345,6 +405,7 @@ export async function PUT(req: NextRequest) {
       amount: submissionAmount,
       timestamp: now,
       comments: comments || '',
+      });
     });
 
     return NextResponse.json({

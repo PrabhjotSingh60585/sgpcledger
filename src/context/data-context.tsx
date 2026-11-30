@@ -23,6 +23,7 @@ import {
   syncUserIdentityToCloud,
 } from '@/lib/user-identity-resolver';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
+import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
 import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
@@ -173,7 +174,7 @@ interface DataContextType {
   updateWorkflowDefinition: (id: string, updates: Partial<WorkflowDefinition>) => Promise<void>;
   deleteWorkflowDefinition: (id: string) => Promise<void>;
   createApprovalRequest: (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => Promise<void>;
-  processApprovalAction: (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => Promise<void>;
+  processApprovalAction: (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => Promise<string | void>;
   deleteApprovalRequest: (id: string) => Promise<void>;
   branches: Branch[];
   activeBranchContext: string | null;
@@ -539,7 +540,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return;
     }
 
-    const effectiveEmail = meta.targetEmail || currentUserProfile?.email || user?.email || 'babaajapalsingh@gmail.com';
+    const effectiveEmail = meta.targetEmail || currentUserProfile?.email || user?.email || '';
+    if (!effectiveEmail) throw new Error('A verified account email is required for this security confirmation.');
     const gracePeriodMinutes = typeof twoFactorPolicies.sessionGraceMinutes === 'number' ? twoFactorPolicies.sessionGraceMinutes : 10;
     const gracePeriodMs = gracePeriodMinutes * 60 * 1000;
     const lastVerified = lastVerifiedTimeRef.current[effectiveEmail] || 0;
@@ -914,24 +916,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   // to ensure querying records by branchId never drops records using an alias or email.
   const scopedBranchIds = React.useMemo(() => {
     if (!branchRootId) return [];
-    const ids = new Set<string>([branchRootId]);
+    const ids = resolveBranchKeys(branchRootId, {
+      branches,
+      currentUserProfile,
+      currentUser: { uid: user?.uid, email: user?.email },
+    });
     // Never add the central auditor's own branch/profile to a selected branch scope.
     if (isBranch) {
       if (currentUserProfile?.branchId) ids.add(currentUserProfile.branchId);
       if (currentUserProfile?.branchCode) ids.add(currentUserProfile.branchCode);
-    }
-
-    const lower = branchRootId.toLowerCase().trim();
-    if (
-      branchRootId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
-      lower === 'babaajapalsingh@gmail.com' ||
-      lower === 'babaajapalsingh@gamil.com'
-    ) {
-      ids.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-      ids.add('babaajapalsingh@gmail.com');
-      ids.add('babaajapalsingh@gamil.com');
-      ids.add('babaajapalsingh-branch-uid');
-      ids.add('baba-ajapal-singh-01');
     }
 
     (branches || []).forEach((b: any) => {
@@ -941,7 +934,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (
         bId === branchRootId ||
         bBranchId === branchRootId ||
-        (bEmail && bEmail === lower) ||
+        (bEmail && bEmail === branchRootId.toLowerCase().trim()) ||
         (bId && ids.has(bId)) ||
         (bBranchId && ids.has(bBranchId))
       ) {
@@ -952,7 +945,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
 
     return Array.from(ids).slice(0, 10);
-  }, [branchRootId, isBranch, currentUserProfile?.branchId, currentUserProfile?.branchCode, branches]);
+  }, [branchRootId, isBranch, currentUserProfile, branches, user?.uid, user?.email]);
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'roles');
@@ -1540,27 +1533,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
 
-    // Guaranteed canonical entry for Baba Ajapal Singh Khalsa Public School in the branch selector
-    const hasBabaAjapal = list.some(u => {
-      const email = String(u.email || '').toLowerCase().trim();
-      return email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com' || u.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2';
-    });
-
-    if (!hasBabaAjapal) {
-      list.unshift({
-        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        email: 'babaajapalsingh@gmail.com',
-        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        name: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        role: 'branch',
-        designation: 'Branch Office',
-        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        status: 'active',
-      } as UserProfile);
-    }
-
     return list;
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
@@ -1837,22 +1809,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           throw new Error('A pending approval request already exists for this record.');
         }
         // Resubmission of a Sent Back record: reset stage to principal, status to Pending
-        await updateDoc(doc(db, 'approval_requests', existingReq.id), {
-          ...sanitizeUpdate(req),
-          currentStepIndex: 0,
-          approvalStage: 'principal',
-          status: 'Pending',
-          history: [...(existingReq.history || []), {
-            stepIndex: 0,
-            stepRole: 'Requester',
-            action: 'Approved' as const,
-            actionBy: req.requestedBy,
-            actionByName: req.requestedByName,
-            timestamp: now,
-            comments: 'Resubmitted after correction'
-          }],
-          updatedAt: now
+        if (!user) throw new Error('Sign in before resubmitting this request.');
+        const token = await user.getIdToken();
+        const response = await fetch('/api/approval-requests/resubmit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ requestId: existingReq.id, corrections: { referenceTitle: req.referenceTitle } }),
         });
+        const result = await response.json();
+        if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not resubmit approval request.');
         await refreshAdminBranchesAndWorkflows();
         return;
       }
@@ -1906,137 +1871,56 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         throw new Error(result?.error || 'Could not process workflow submission action.');
       }
       await refreshAdminBranchesAndWorkflows();
-      return;
+      return result.status;
     }
 
-    const actorRole = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
-
-    // Safeguard 1: Developer / Super Admin has no operational approval authority
-    if (isSuperAdmin || actorRole === 'superadmin' || actorRole === 'super-admin') {
-      throw new Error('Super Admin / Developer accounts have root governance authority only, with no operational approval authority.');
+    // Operational approvals are authorized and committed by the server so the
+    // request, source record, and approval history cannot be partially updated.
+    const approvalToken = await user.getIdToken();
+    const approvalResponse = await fetch('/api/approval-requests/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approvalToken}` },
+      body: JSON.stringify({ requestId, action, comments: comments || '' }),
+    });
+    const approvalResult = await approvalResponse.json();
+    if (!approvalResponse.ok || !approvalResult?.success) {
+      throw new Error(approvalResult?.error || 'Could not process approval action.');
     }
-
-    // Safeguard 2: No self-approval of controlled transactions
-    if (req.requestedBy && user.uid && req.requestedBy === user.uid) {
-      throw new Error('Self-approval is strictly prohibited: you cannot approve or decide your own request.');
-    }
-
-    const stage = req.approvalStage || 'principal';
-    const isPrincipalActor = actorRole === 'principal';
-    const isAdminActor = actorRole === 'admin' || isAdmin;
-    const isSecretaryActor = isExecutive || actorRole === 'executive' || actorRole === 'assistant_director';
-
-    // Safeguard 3: Branch isolation for Principal review
-    const userBranch = currentUserProfile?.branchId || branchRootId;
-    if (isPrincipalActor && req.branchId && userBranch && req.branchId !== userBranch) {
-      throw new Error('Branch isolation violation: You can only act on records belonging to your own branch.');
-    }
-
-    const allowed =
-      (stage === 'principal' && isPrincipalActor) ||
-      (stage === 'admin' && isAdminActor) ||
-      (stage === 'secretary_education' && isSecretaryActor);
-    if (action !== 'Sent Back' && !allowed) {
-      throw new Error('This request is not awaiting your approval stage.');
-    }
-    if (action === 'Sent Back' && !allowed) {
-      throw new Error('Only the current approval-stage owner can return this request.');
-    }
-    const now = new Date().toISOString();
-    const actorName = currentUserProfile?.displayName || currentUserProfile?.name || user.email || 'Authorizer';
-    const stageLabel = stage === 'principal' ? 'Principal' : stage === 'admin' ? 'Auditor/Admin' : 'Secretary Education';
-    const newHistory = [...(req.history || []), {
-      stepIndex: req.currentStepIndex,
-      stepRole: stageLabel,
-      action,
-      actionBy: user.uid,
-      actionByName: actorName,
-      timestamp: now,
-      comments: comments || ''
-    }];
-    const updateSourceRecord = async (targetStatus: 'Approved' | 'Rejected' | 'Sent Back' | 'Pending') => {
+    if (approvalResult.status === 'Approved' && req.module === 'Salary' && req.referenceId) {
       try {
-        const refId = req.referenceId;
-        const bId = req.branchId || branchRootId;
-        if (!refId) return;
-
-        if (req.module === 'Expenditure' && bId) {
-          await updateDoc(doc(db, 'users', bId, 'expenses', refId), {
-            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'Pending',
-            updatedAt: now,
-          });
-        } else if (req.module === 'Advance' && bId) {
-          await updateDoc(doc(db, 'users', bId, 'advances', refId), {
-            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'IN_SUMMARY',
-            updatedAt: now,
-          });
-        } else if (req.module === 'Procurement') {
-          await updateDoc(doc(db, 'purchase_orders', refId), {
-            status: targetStatus === 'Approved' ? 'Approved' : targetStatus === 'Rejected' ? 'Rejected' : targetStatus === 'Sent Back' ? 'Draft' : 'Submitted',
-            updatedAt: now,
-          });
-        } else if (req.module === 'Salary') {
-          await updateDoc(doc(db, 'salaries', refId), {
-            status: targetStatus === 'Approved' ? 'approved' : targetStatus === 'Rejected' ? 'rejected' : 'review',
-            updatedAt: now,
-          });
-        } else if (req.module === 'Budget') {
-          await updateDoc(doc(db, 'fiscal_budgets', refId), {
-            status: targetStatus === 'Approved' ? 'approved' : targetStatus === 'Rejected' ? 'rejected' : 'under_review',
-            updatedAt: now,
-          });
+        const token = await user.getIdToken();
+        const response = await fetch('/api/accounting/payroll-accrual', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ salaryIds: [req.referenceId] }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success) throw new Error(result?.error || 'Payroll accrual could not be completed.');
+        const item = result.results?.[0];
+        if (item?.status === 'awaiting_mapping') {
+          toast({ variant: 'destructive', title: 'Salary finally approved; accounting mapping required', description: item.reason || 'Configure payroll accounts before posting the accrual.' });
         }
-      } catch (err) {
-        console.warn('[processApprovalAction] Underlying record status update error:', err);
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Salary finally approved; accrual pending', description: error instanceof Error ? error.message : 'Retry payroll accrual from accounting workflow.' });
       }
-    };
-
-    if (action === 'Rejected') {
-      await updateDoc(doc(db, 'approval_requests', requestId), {
-        status: 'Rejected', approvalStage: 'rejected', history: newHistory, updatedAt: now
-      });
-      await updateSourceRecord('Rejected');
-      return;
-    }
-    if (action === 'Sent Back') {
-      const previousStage = stage === 'secretary_education' ? 'admin' : stage === 'admin' ? 'principal' : 'principal';
-      await updateDoc(doc(db, 'approval_requests', requestId), {
-        status: 'Sent Back', approvalStage: previousStage, history: newHistory, updatedAt: now
-      });
-      await updateSourceRecord('Sent Back');
-      return;
-    }
-    if (stage === 'principal') {
-      await updateDoc(doc(db, 'approval_requests', requestId), {
-        approvalStage: 'admin', currentStepIndex: req.currentStepIndex + 1, status: 'Pending',
-        principalApprovedBy: user.uid, principalApprovedByName: actorName, principalApprovedAt: now,
-        history: newHistory, updatedAt: now
-      });
-      await updateSourceRecord('Pending');
-    } else if (stage === 'admin') {
-      const isUnderThresholdBill = ['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000;
-      await updateDoc(doc(db, 'approval_requests', requestId), {
-        approvalStage: isUnderThresholdBill ? 'complete' : 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: isUnderThresholdBill ? 'Approved' : 'Pending',
-        adminApprovedBy: user.uid, adminApprovedByName: actorName, adminApprovedAt: now,
-        ...(isUnderThresholdBill ? { finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now } : {}),
-        history: newHistory, updatedAt: now
-      });
-      await updateSourceRecord(isUnderThresholdBill ? 'Approved' : 'Pending');
-    } else {
-      await updateDoc(doc(db, 'approval_requests', requestId), {
-        approvalStage: 'complete', currentStepIndex: req.currentStepIndex + 1, status: 'Approved',
-        finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now,
-        history: newHistory, updatedAt: now
-      });
-      await updateSourceRecord('Approved');
     }
     await refreshAdminBranchesAndWorkflows();
-  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isSuperAdmin, isExecutive, approvalRequests, branchRootId, refreshAdminBranchesAndWorkflows]);
+    return approvalResult.status;
+
+  }, [user, approvalRequests, refreshAdminBranchesAndWorkflows, toast]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
-    if (db) await deleteDoc(doc(db, 'approval_requests', id));
+    if (!user) throw new Error('Sign in to cancel this request.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/approval-requests/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ requestId: id, action: 'Cancelled' }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success) throw new Error(result?.error || 'Could not cancel approval request.');
     await refreshAdminBranchesAndWorkflows();
-  }, [db, refreshAdminBranchesAndWorkflows]);
+  }, [user, refreshAdminBranchesAndWorkflows]);
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
@@ -2505,6 +2389,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const ownerBranchId = existingAdvance?.branchId || uid || branchRootId;
     if (!ownerBranchId) return;
     if (u.status === 'Approved') {
+      const approvalId = (existingAdvance as any)?.approvalRequestId ||
+        (approvalRequests || []).find((request) => request.module === 'Advance' && request.referenceId === id)?.id;
+      if (!approvalId) throw new Error('Advance has no registered approval request. Submit it through the institutional approval workflow first.');
       const isSalAdv = isSalaryAdvance(existingAdvance || u, parties);
       if (isSalAdv) {
         const auth = canApproveSalaryAdvance(user, currentUserProfile);
@@ -2517,15 +2404,29 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           throw new Error(auth.reason || `Salary advances can only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`);
         }
       }
+      await processApprovalAction(approvalId, 'Approved');
+      return;
     }
     await updateDoc(doc(db, 'users', ownerBranchId, 'advances', id), u);
-  }, [db, branchRootId, advances, parties, user, currentUserProfile, toast]);
+  }, [db, branchRootId, advances, approvalRequests, parties, user, currentUserProfile, processApprovalAction, toast]);
 
   const addManualCredit = React.useCallback(async (cr: any[]) => { if (!user || !db || !branchRootId) return; const batch = writeBatch(db); for (const it of cr) { const id = uuidv4(); const h = parties?.find(p => p.id === it.budgetHeadId); const dt = new Date(it.date); const isF = dt >= FISCAL_2026_START; batch.set(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `manual_${Date.now()}`, partyId: user.uid, date: dt.toISOString(), budget: h?.name || it.description || 'Manual Credit', description: it.description || 'Opening Balance / Credit', budgetHeadId: it.budgetHeadId, amount: it.amount, approvedAmount: it.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: it.bankAccountId, type: 'manual_credit' }); if (h && isF) batch.update(doc(db, 'users', branchRootId, 'parties', h.id), { preapprovedAmount: (h.preapprovedAmount || 0) + it.amount }); } await batch.commit(); }, [user, db, branchRootId, parties, FISCAL_2026_START]);
   const addOpeningBalanceCredit = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `open_${Date.now()}`, partyId: user.uid, date: new Date(d.date).toISOString(), budget: 'Opening Balance', description: 'Bank Opening Balance', amount: d.amount, approvedAmount: d.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: d.bankAccountId, type: 'manual_credit' }); } }, [user, db, branchRootId]);
   const deleteManualCredit = React.useCallback(async (id: string) => { if (!user || !db || !branchRootId) return; const adv = advances?.find(a => a.id === id); if (!adv) return; await runTransaction(db, async (t) => { const ref = doc(db, 'users', branchRootId, 'advances', id); if (adv.budgetHeadId) { const hRef = doc(db, 'users', branchRootId, 'parties', adv.budgetHeadId); const hDoc = await t.get(hRef); if (hDoc.exists()) t.update(hRef, { preapprovedAmount: Math.max(0, (hDoc.data().preapprovedAmount || 0) - adv.amount) }); } t.delete(ref); }); }, [user, db, branchRootId, advances]);
   const clearAllManualCredits = React.useCallback(async () => { if (!db || !branchRootId || !advances) return; const batch = writeBatch(db); advances.filter(a => a.type === 'manual_credit').forEach(a => batch.delete(doc(db, 'users', branchRootId, 'advances', a.id))); await batch.commit(); }, [db, branchRootId, advances]);
-  const submitDraftsToSummary = React.useCallback(async (dr: Advance[]) => { if (!db || !branchRootId) return; const batch = writeBatch(db); dr.forEach(d => { if (d.status === 'Draft') batch.update(doc(db, 'users', branchRootId, 'advances', d.id), { status: 'IN_SUMMARY' }); }); await batch.commit(); const aid = currentUserProfile?.adminId || allUsers?.find(u => u.role === 'admin')?.uid || '8zH7VYp5CzOTFTowKJiwcPf9f023'; const id = uuidv4(); await setDoc(doc(db, 'users', aid, 'notifications', id), { id, userId: aid, title: "Summary Audit Ready", message: `Branch ${currentUserProfile?.displayName || 'Desk'} has submitted ${dr.length} requisitions for audit.`, type: 'warning', createdAt: new Date().toISOString(), read: false }); }, [db, branchRootId, currentUserProfile, allUsers]);
+  const submitDraftsToSummary = React.useCallback(async (drafts: Advance[]) => {
+    if (!user || !branchRootId) throw new Error('Institutional session is not ready.');
+    const token = await user.getIdToken();
+    for (const advance of drafts.filter((item) => item.status === 'Draft')) {
+      const response = await fetch('/api/approval-requests/submit-advance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ advanceId: advance.id, branchId: advance.branchId || branchRootId }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) throw new Error(result?.error || `Could not submit advance ${advance.id} for approval.`);
+    }
+  }, [user, branchRootId]);
 
   const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.url || b.dataUrl, fileType: b.fileType, fileName: b.fileName || 'Expense evidence', uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: ['branch', 'branch_manager', 'user', 'staff'].includes(String(currentUserProfile?.role || currentUserRole || '').toLowerCase()) ? 'Draft' : 'Pending', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START, currentUserProfile, currentUserRole]);
   const updateExpense = React.useCallback(async (id: string, uid: string, updates: Partial<Expense>, options?: { requireUnlocked: boolean; branchId: string }) => {
@@ -2958,8 +2859,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
     if (!db) return;
     if (s === 'approved') {
-      await approveSalaryRecord(id, u);
-      await syncApprovedSalaryAccrual([id]);
+      const salary = (salaries || []).find((item) => item.id === id);
+      const approvalId = (salary as any)?.approvalRequestId || (approvalRequests || []).find((item) => item.module === 'Salary' && item.referenceId === id)?.id;
+      if (!approvalId) throw new Error('Salary has no registered approval request. Submit it through the institutional approval workflow first.');
+      await processApprovalAction(approvalId, 'Approved', u?.remarks || u?.comments || '');
       return;
     }
     if (s === 'disbursed') {
@@ -2974,25 +2877,31 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return;
     }
     await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
-  }, [db, approveSalaryRecord, syncApprovedSalaryAccrual, user, currentUserProfile]);
+  }, [db, salaries, approvalRequests, processApprovalAction, user, currentUserProfile]);
   const lockSalary = React.useCallback(async (id: string, locked = true) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: locked }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => {
     if (!db || !salaries) return;
     const submitted = salaries.filter(s => s.status === 'submitted');
-    for (const salary of submitted) await approveSalaryRecord(salary.id);
-    if (submitted.length) await syncApprovedSalaryAccrual(submitted.map(s => s.id));
-  }, [db, salaries, approveSalaryRecord, syncApprovedSalaryAccrual]);
+    for (const salary of submitted) await updateSalaryStatus(salary.id, 'approved');
+  }, [db, salaries, updateSalaryStatus]);
   const submitAllDraftsForApproval = React.useCallback(async () => {
     if (db && salaries && user) {
-      const batch = writeBatch(db);
-      const targetBranch = branchRootId || currentUserProfile?.branchId || 'babaajapalsingh@gmail.com';
-      salaries.filter(s => s.status === 'draft' && (
+      const targetBranch = branchRootId || currentUserProfile?.branchId || null;
+      if (!targetBranch) throw new Error('Select an institution before submitting salary drafts.');
+      const drafts = salaries.filter(s => s.status === 'draft' && (
         s.createdBy === user.uid ||
-        s.branchId === targetBranch ||
-        s.branchId === 'babaajapalsingh@gmail.com' ||
-        user.email === 'babaajapalsingh@gmail.com'
-      )).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' }));
-      await batch.commit();
+        s.branchId === targetBranch
+      ));
+      const token = await user.getIdToken();
+      for (const salary of drafts) {
+        const response = await fetch('/api/approval-requests/submit-salary', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ salaryId: salary.id }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success) throw new Error(result?.error || `Could not register salary ${salary.id} for approval.`);
+      }
     }
   }, [db, salaries, user, branchRootId, currentUserProfile]);
 
@@ -3012,12 +2921,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateAllDraftsToReview = React.useCallback(async () => {
     if (db && salaries && user) {
       const batch = writeBatch(db);
-      const targetBranch = branchRootId || currentUserProfile?.branchId || 'babaajapalsingh@gmail.com';
+      const targetBranch = branchRootId || currentUserProfile?.branchId || null;
+      if (!targetBranch) throw new Error('Select an institution before submitting salary drafts.');
       salaries.filter(s => (s.status === 'draft' || s.status === 'review') && (
         s.createdBy === user.uid ||
-        s.branchId === targetBranch ||
-        s.branchId === 'babaajapalsingh@gmail.com' ||
-        user.email === 'babaajapalsingh@gmail.com'
+        s.branchId === targetBranch
       )).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' }));
       await batch.commit();
     }
@@ -3028,8 +2936,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const targets = salaries.filter(s => s.status === 'draft' && (
         s.createdBy === uid ||
         s.branchId === uid ||
-        s.branchId === branchRootId ||
-        s.branchId === 'babaajapalsingh@gmail.com'
+        s.branchId === branchRootId
       ));
       const batch = writeBatch(db);
       targets.forEach(s => batch.delete(doc(db, 'salaries', s.id)));
@@ -3585,14 +3492,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const approvalRef = doc(db, 'approval_requests', approvalReqId);
       batch.set(approvalRef, {
         id: approvalReqId,
+        approvalId: approvalReqId,
+        canonicalWorkflow: true,
+        workflowId: 'grant-purchase-permission-v1',
+        workflowVersion: 1,
+        version: 0,
         branchId: branchRootId,
         module: 'Grant',
         referenceId: id,
+        sourceCollection: `users/${branchRootId}/purchase_permissions`,
+        sourcePath: `users/${branchRootId}/purchase_permissions/${id}`,
         referenceTitle: `Grant Purchase Permission: ${d.purpose || 'Institutional Requisition'} (₹${Number(d.totalAmount || 0).toLocaleString('en-IN')})`,
         amount: Number(d.totalAmount || 0),
         requestedBy: user.uid,
         requestedByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
         currentStepIndex: 0,
+        approvalStage: 'principal',
+        currentStage: 'principal',
+        currentApproverRole: 'principal',
+        requiredStages: ['principal', 'auditor'],
+        approvalStatus: 'Pending Principal',
         status: 'Pending',
         grantId: d.grantId,
         history: [{

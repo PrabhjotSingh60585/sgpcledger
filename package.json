@@ -1,6 +1,6 @@
 {
   "name": "nextn",
-  "version": "3.0.0",
+  "version": "4.0.3",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -30,6 +30,7 @@
     "test:accounting": "node --test scripts/accounting-integration.test.js",
     "test:control-engine": "node --test scripts/financial-control-engine.test.js",
     "test:workflow": "node --test scripts/workflow-permissions.test.js",
+    "test:approval-policy": "node --test scripts/approval-policy.test.mjs",
     "test:rules": "node scripts/test-firestore-rules.js",
     "audit:gate": "node scripts/audit-gate.js",
     "provision:superadmin": "node scripts/provision-super-admin.js",

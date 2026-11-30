@@ -26,11 +26,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
 
-import { sendSalaryRejectionNotificationAction, sendPayrollBatchDisbursalNotificationAction } from '@/app/actions';
+import { sendSalaryRejectionNotificationAction } from '@/app/actions';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 
 export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId }: { navigateToTab: (tab: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, branches, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction, salaryStructures, selectedUserIdForAdmin, currentBranchId } = useData();
+  const { salaries, employees, branches, allUsers, deleteSalary, updateSalaryStatus, approvalRequests, processApprovalAction, deleteApprovalRequest, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction, salaryStructures, selectedUserIdForAdmin, currentBranchId } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
@@ -210,7 +210,12 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   const handleAction = async (salaryId: string, action: string, reason?: string) => {
     try {
       if (action === 'retract') {
-        await updateSalaryStatus(salaryId, 'draft');
+        const salary = (salaries || []).find((item) => item.id === salaryId);
+        const approval = (approvalRequests || []).find((item: any) =>
+          item.id === (salary as any)?.approvalRequestId || (item.module === 'Salary' && item.referenceId === salaryId)
+        );
+        if (approval) await deleteApprovalRequest(approval.id);
+        else await updateSalaryStatus(salaryId, 'draft');
         toast({ title: 'Retracted to Drafts' });
       } else if (action === 'delete') {
         const record = (salaries || []).find(s => s.id === salaryId);
@@ -230,96 +235,72 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
           }
           toast({ title: 'Approved Salary Deleted', description: 'The record was removed from this branch and an audit backup was saved.' });
         } else {
+          const approval = (approvalRequests || []).find((item: any) =>
+            item.id === (record as any).approvalRequestId || (item.module === 'Salary' && item.referenceId === salaryId)
+          );
+          if (approval && approval.status === 'Pending') await deleteApprovalRequest(approval.id);
           await deleteSalary(salaryId);
           toast({ title: 'Salary Record Deleted' });
         }
       } else if (action === 'approve') {
-        if (!isAdmin) throw new Error("Administrative clearance required to authorize salary.");
-        const sal = (salaries || []).find(s => s.id === salaryId);
-        const emp = sal ? getEmployee(sal.employeeId) : null;
+        if (!isAdmin) throw new Error('Auditor review authority is required to process salary approvals.');
+        const salary = (salaries || []).find((item) => item.id === salaryId);
+        if (!salary) throw new Error('Salary record was not found.');
+        const approval = (approvalRequests || []).find((item: any) =>
+          item.id === (salary as any).approvalRequestId || (item.module === 'Salary' && item.referenceId === salaryId)
+        );
+        if (!approval) throw new Error('Salary has no registered approval request. Submit it through the institutional approval workflow first.');
+        const employee = getEmployee(salary.employeeId);
+        let resultingStatus: string | undefined;
         await executeSecureAction(
           'payrollSalaryDisbursal',
           {
-            title: 'Salary Authorization Security Check',
-            description: `Authorizing salary release for ${emp?.name || 'employee'} (${sal?.month || ''}/${sal?.year || ''}).`,
+            title: 'Salary Approval Security Check',
+            description: `Reviewing salary for ${employee?.name || 'employee'} (${salary.month || ''}/${salary.year || ''}).`,
           },
           async () => {
-            await updateSalaryStatus(salaryId, 'approved');
-            // Approval is the authorization point for payroll accrual. The
-            // server re-reads the saved salary record, verifies branch scope,
-            // validates account mappings and posts an idempotent liability JV.
-            try {
-              const token = await currentUser?.getIdToken();
-              if (!token) throw new Error('Sign in again to create the payroll accounting entry.');
-              const accountingResponse = await fetch('/api/accounting/payroll-accrual', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ salaryIds: [salaryId] }),
-              });
-              const accountingResult = await accountingResponse.json();
-              if (!accountingResponse.ok || !accountingResult.success) {
-                throw new Error(accountingResult.error || 'Payroll accounting could not be completed.');
-              }
-              const item = accountingResult.results?.[0];
-              if (item?.status === 'posted' || item?.status === 'already_posted') {
-                toast({ title: 'Payroll accrual posted', description: 'Salary liability journal is recorded. This does not mark the bank payment as settled.' });
-              } else if (item?.status === 'awaiting_mapping') {
-                toast({ variant: 'destructive', title: 'Salary approved — accounting mapping required', description: item.reason || 'Configure the payroll accounts in central accounting mappings, then retry the accrual.' });
-              } else {
-                toast({ variant: 'destructive', title: 'Salary approved — accrual pending', description: item?.reason || 'The salary was approved, but its accounting entry needs review.' });
-              }
-            } catch (accountingError) {
-              console.error('[Payroll approval accounting sync]', accountingError);
-              toast({ variant: 'destructive', title: 'Salary approved — accounting sync failed', description: accountingError instanceof Error ? accountingError.message : 'Retry the payroll accrual from the accounting workflow.' });
-            }
-            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
-            sendPayrollBatchDisbursalNotificationAction({
-              monthName: format(new Date(2000, (sal?.month || 1) - 1, 1), 'MMMM'),
-              year: sal?.year || new Date().getFullYear(),
-              totalStaff: 1,
-              totalNetSalary: Number(sal?.netSalary) || 0,
-              sanctionedBy: (currentUserProfile as any)?.displayName || currentUser?.displayName || 'Administrator',
-              branchName: currentUserProfile?.branchId || 'Central Administrative Branch',
-              recipientEmail: targetEmail || 'babaajapalsingh@gmail.com',
-            }).catch(err => console.warn('[Payroll Disbursal Email Notice]:', err));
-            toast({ title: 'Salary Approved', description: 'Salary record has been officially authorized.' });
+            const status = await processApprovalAction(approval.id, 'Approved');
+            resultingStatus = typeof status === 'string' ? status : undefined;
           }
         );
+        toast({
+          title: resultingStatus === 'Approved' ? 'Salary finally approved' : 'Salary audit recorded',
+          description: resultingStatus === 'Approved' ? 'The required approval stages are complete.' : 'The salary was forwarded to its next required approval stage.',
+        });
       } else if (action === 'reject') {
-        const sal = (salaries || []).find(s => s.id === salaryId);
-        const emp = sal ? (employees || []).find(e => e.id === sal.employeeId) : null;
-        await updateSalaryStatus(salaryId, 'draft');
-
-        const linkedUser = allUsers?.find(u =>
-          (emp?.id && u.employeeId === emp.id) ||
-          ((emp as any)?.userId && u.uid === (emp as any)?.userId) ||
-          (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+        const salary = (salaries || []).find((item) => item.id === salaryId);
+        if (!salary) throw new Error('Salary record was not found.');
+        const approval = (approvalRequests || []).find((item: any) =>
+          item.id === (salary as any).approvalRequestId || (item.module === 'Salary' && item.referenceId === salaryId)
         );
-        const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
-        if (targetEmail && sal && emp) {
+        if (!approval) throw new Error('Salary has no registered approval request; it cannot be returned outside the approval workflow.');
+        await processApprovalAction(approval.id, 'Sent Back', reason || 'Returned for correction.');
+        const employee = (employees || []).find((item) => item.id === salary.employeeId);
+        const linkedUser = allUsers?.find((item) =>
+          (employee?.id && item.employeeId === employee.id) ||
+          ((employee as any)?.userId && item.uid === (employee as any).userId) ||
+          (employee?.name && item.name?.trim().toLowerCase() === employee.name?.trim().toLowerCase())
+        );
+        const targetEmail = employee?.officialEmail || employee?.personalEmail || employee?.email || linkedUser?.email;
+        if (targetEmail && employee) {
           try {
             await sendSalaryRejectionNotificationAction({
-              employeeName: emp.name,
-              employeeCode: String(emp.srNo || 'N/A'),
+              employeeName: employee.name,
+              employeeCode: String(employee.srNo || 'N/A'),
               recipientEmail: targetEmail,
-              month: sal.month,
-              year: sal.year,
-              netSalary: Number(sal.netSalary) || 0,
-              reason: reason || 'Discrepancy identified during payroll audit. Sent back to drafts for correction.',
+              month: salary.month,
+              year: salary.year,
+              netSalary: Number(salary.netSalary) || 0,
+              reason: reason || 'Discrepancy identified during payroll audit. Returned for correction.',
               reviewerName: currentUserProfile?.displayName || currentUser?.displayName || 'Institutional Audit Desk',
               branchName: currentUserProfile?.branchId || 'Institutional Branch',
             });
-          } catch (mailErr) {
-            console.warn('Salary rejection email notice:', mailErr);
+          } catch (mailError) {
+            console.warn('Salary correction email notice:', mailError);
           }
         }
-        toast({
-          variant: 'destructive',
-          title: 'Salary Draft Rejected',
-          description: `Sent back to drafts${targetEmail ? ` & rejection email sent to ${emp?.name}` : ''}.`,
-        });
-      }
-    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Salary returned for correction', description: `The request was sent back to its authorized previous stage${targetEmail ? ` and ${employee?.name} was notified` : ''}.` });
+      }    } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
   };

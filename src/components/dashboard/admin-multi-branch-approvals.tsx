@@ -41,6 +41,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { isBranchAccountUser } from '@/lib/admin-branches-workflows';
 import { ApprovalRequest, WorkflowDefinition, UserProfile, Branch } from '@/lib/types';
 import Link from 'next/link';
 
@@ -108,11 +110,7 @@ export function AdminMultiBranchApprovalsHub() {
     });
 
     (safeNonAdminUsers || [])
-      .filter((account: any) => {
-        const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-        const email = String(account.email || '').toLowerCase();
-        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) || email.includes('babaajapalsingh');
-      })
+      .filter((account: any) => isBranchAccountUser(account))
       .forEach((account: any) => {
         const id = String(account.uid || account.id || account.branchId || account.email || '').trim();
         if (!id) return;
@@ -147,12 +145,6 @@ export function AdminMultiBranchApprovalsHub() {
       if (u.branchCode) map.set(u.branchCode, name);
       if (u.email) map.set(u.email, name);
     });
-    const babaLabel = 'Baba Ajapal Singh Khalsa Public School, Nabha';
-    map.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', babaLabel);
-    map.set('babaajapalsingh@gmail.com', babaLabel);
-    map.set('babaajapalsingh@gamil.com', babaLabel);
-    map.set('babaajapalsingh-branch-uid', babaLabel);
-    map.set('baba-ajapal-singh-01', babaLabel);
     return map;
   }, [branches, branchAccounts]);
 
@@ -161,118 +153,18 @@ export function AdminMultiBranchApprovalsHub() {
     return branchNameMap.get(branchId) || branchId;
   }, [branchNameMap]);
 
-  // Unify formal approvalRequests with branch-submitted operational records (Salaries, Advances, Expenses)
-  // so that records submitted by branches are immediately visible and actionable in Admin / Auditor hub
+  // Only registered approval requests are actionable. Source records without a
+  // central workflow remain visible in the reconciliation panel for recovery.
   const allRequests = React.useMemo(() => {
-    const formalList = approvalRequests || [];
-    const synthesized: ApprovalRequest[] = [];
-
-    // Helper set of already linked reference IDs to prevent duplicate listing
-    const registeredRefIds = new Set<string>();
-    const seenRequestKeys = new Set<string>();
-    const uniqueFormalList: ApprovalRequest[] = [];
-
-    formalList.forEach(r => {
-      const dedupKey = `${r.module || ''}::${r.referenceId || r.id}::${Number(r.amount) || ''}::${r.branchId || ''}`;
-      if (!seenRequestKeys.has(dedupKey) && !seenRequestKeys.has(r.id)) {
-        seenRequestKeys.add(dedupKey);
-        seenRequestKeys.add(r.id);
-        uniqueFormalList.push(r);
-      }
-      if (r.referenceId) registeredRefIds.add(r.referenceId);
-      if ((r as any).sourceId) registeredRefIds.add((r as any).sourceId);
+    const seen = new Set<string>();
+    return (approvalRequests || []).filter((request) => {
+      const key = `${request.module || ''}::${request.referenceId || request.id}::${request.branchId || ''}`;
+      if (seen.has(key) || seen.has(request.id)) return false;
+      seen.add(key);
+      seen.add(request.id);
+      return true;
     });
-
-    // 1. Synthesize submitted salaries
-    (salaries || []).forEach(s => {
-      const salStatus = String(s.status || (s as any).approvalStatus || '').toLowerCase().trim();
-      if ((salStatus === 'submitted' || salStatus === 'review' || salStatus === 'under_review') && !registeredRefIds.has(s.id)) {
-        registeredRefIds.add(s.id);
-        const emp = (employees || []).find((e: any) => e.id === s.employeeId);
-        const empName = emp?.name || (s as any).employeeName || (s as any).staffName || 'Staff Member';
-        const empBranch = s.branchId || emp?.branchId || (s as any).createdBy || 'babaajapalsingh@gmail.com';
-        synthesized.push({
-          id: `syn-sal-${s.id}`,
-          referenceId: s.id,
-          module: 'Salary',
-          branchId: empBranch,
-          amount: Number(s.netSalary || s.netPayable || 0),
-          requestedBy: (s as any).createdBy || empBranch || 'Branch',
-          requestedByName: (s as any).createdByName || empName,
-          status: 'Pending',
-          approvalStage: 'admin',
-          currentStepIndex: 1,
-          referenceTitle: `Salary Batch: ${empName} (${(s as any).month || (s as any).monthName || ''} ${(s as any).year || ''})`,
-          createdAt: (s as any).createdAt || (s as any).updatedAt || new Date().toISOString(),
-          updatedAt: (s as any).updatedAt || new Date().toISOString(),
-          history: [],
-          isSynthesized: true,
-          sourceType: 'salary',
-        } as any);
-      }
-    });
-
-    // 2. Synthesize submitted advances
-    (advances || []).forEach(a => {
-      const aStatus = String(a.status || '').toLowerCase().trim();
-      if ((aStatus === 'in_summary' || aStatus === 'pending' || aStatus === 'submitted') && !registeredRefIds.has(a.id)) {
-        registeredRefIds.add(a.id);
-        const advBranch = a.branchId || (a as any).userId || (a as any).createdBy || 'babaajapalsingh@gmail.com';
-        synthesized.push({
-          id: `syn-adv-${a.id}`,
-          referenceId: a.id,
-          module: 'Advance',
-          branchId: advBranch,
-          amount: Number(a.amount || 0),
-          requestedBy: (a as any).userId || (a as any).createdBy || advBranch || 'Branch',
-          requestedByName: (a as any).partyName || (a as any).requestedByName || 'Branch Custodian',
-          status: 'Pending',
-          approvalStage: 'admin',
-          currentStepIndex: 1,
-          referenceTitle: `Advance Requisition: ${(a as any).partyName || (a as any).description || (a as any).budget || 'Operational Advance'}`,
-          createdAt: (a as any).date || (a as any).createdAt || new Date().toISOString(),
-          updatedAt: (a as any).updatedAt || new Date().toISOString(),
-          history: [],
-          isSynthesized: true,
-          sourceType: 'advance',
-        } as any);
-      }
-    });
-
-    // 3. Synthesize pending branch expenses/bills
-    (expenses || []).forEach(e => {
-      const eStatus = String(e.status || '').toLowerCase().trim();
-      const isAlreadyCovered = registeredRefIds.has(e.id) ||
-        (Array.isArray((e as any).billIds) && (e as any).billIds.some((bId: string) => registeredRefIds.has(bId)));
-      if (!isAlreadyCovered && (eStatus === 'pending' || eStatus === 'with auditor' || eStatus === 'submitted')) {
-        registeredRefIds.add(e.id);
-        if (Array.isArray((e as any).billIds)) {
-          (e as any).billIds.forEach((bId: string) => registeredRefIds.add(bId));
-        }
-        const expBranch = (e as any).branchId || (e as any).userId || (e as any).createdBy || 'babaajapalsingh@gmail.com';
-        synthesized.push({
-          id: `syn-exp-${e.id}`,
-          referenceId: e.id,
-          module: 'Expenditure',
-          branchId: expBranch,
-          amount: Number(e.amount || 0),
-          requestedBy: (e as any).userId || (e as any).createdBy || expBranch || 'Branch',
-          requestedByName: (e as any).partyName || (e as any).vendor || 'Branch Vendor/Staff',
-          status: 'Pending',
-          approvalStage: 'admin',
-          currentStepIndex: 1,
-          referenceTitle: `Bill/Expense: ${(e as any).description || (e as any).billNo || (e as any).title || 'Voucher Item'}`,
-          createdAt: (e as any).date || (e as any).createdAt || new Date().toISOString(),
-          updatedAt: (e as any).updatedAt || new Date().toISOString(),
-          history: [],
-          isSynthesized: true,
-          sourceType: 'expense',
-        } as any);
-      }
-    });
-
-    return [...uniqueFormalList, ...synthesized];
-  }, [approvalRequests, salaries, advances, expenses]);
+  }, [approvalRequests]);
 
   // Canonical Status Categorization
   const myQueueRequests = React.useMemo(() => {
@@ -349,29 +241,8 @@ export function AdminMultiBranchApprovalsHub() {
   const filterRequestList = React.useCallback((items: ApprovalRequest[]) => {
     return items.filter(req => {
       const matchMod = selectedModule === 'All' || req.module === selectedModule;
-      const selectedBranch = branchAccounts.find((branch: any) => branch.uid === branchFilter);
-      const selectedRegistryBranch = (branches || []).find((b: any) => b.id === branchFilter || b.branchId === branchFilter);
-      const selectedBranchKeys = new Set([
-        branchFilter,
-        selectedBranch?.branchId,
-        selectedBranch?.branchCode,
-        selectedBranch?.email,
-        selectedBranch?.uid,
-        selectedRegistryBranch?.id,
-        selectedRegistryBranch?.branchId,
-        selectedRegistryBranch?.branchCode,
-        selectedRegistryBranch?.contactEmail,
-      ].filter(Boolean));
-
-      if (branchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchFilter).includes('babaajapal') || selectedBranch?.email?.includes('babaajapal')) {
-        selectedBranchKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-        selectedBranchKeys.add('babaajapalsingh@gmail.com');
-        selectedBranchKeys.add('babaajapalsingh@gamil.com');
-        selectedBranchKeys.add('babaajapalsingh-branch-uid');
-        selectedBranchKeys.add('baba-ajapal-singh-01');
-      }
-
-      const matchBranch = branchFilter === 'all' || selectedBranchKeys.has(req.branchId);
+      const selectedBranchKeys = resolveBranchKeys(branchFilter, { allUsers: branchAccounts, branches });
+      const matchBranch = branchFilter === 'all' || matchesBranchKeys(req, selectedBranchKeys);
       const q = searchQuery.toLowerCase();
       const matchSearch =
         !q ||
@@ -660,27 +531,8 @@ export function AdminMultiBranchApprovalsHub() {
                       ...advances.map((r: any) => ({ ...r, sourceType: 'Advance' })),
                     ].filter((r: any) => {
                       if (branchFilter === 'all') return true;
-                      const selectedBranch = branchAccounts.find((b: any) => b.uid === branchFilter);
-                      const selectedRegistryBranch = (branches || []).find((b: any) => b.id === branchFilter || b.branchId === branchFilter);
-                      const selectedKeys = new Set([
-                        branchFilter,
-                        selectedBranch?.branchId,
-                        selectedBranch?.branchCode,
-                        selectedBranch?.email,
-                        selectedBranch?.uid,
-                        selectedRegistryBranch?.id,
-                        selectedRegistryBranch?.branchId,
-                        selectedRegistryBranch?.branchCode,
-                        selectedRegistryBranch?.contactEmail,
-                      ].filter(Boolean));
-                      if (branchFilter === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(branchFilter).includes('babaajapal') || selectedBranch?.email?.includes('babaajapal')) {
-                        selectedKeys.add('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
-                        selectedKeys.add('babaajapalsingh@gmail.com');
-                        selectedKeys.add('babaajapalsingh@gamil.com');
-                        selectedKeys.add('babaajapalsingh-branch-uid');
-                        selectedKeys.add('baba-ajapal-singh-01');
-                      }
-                      return selectedKeys.has(r.branchId);
+                      const selectedKeys = resolveBranchKeys(branchFilter, { allUsers: branchAccounts, branches });
+                      return matchesBranchKeys(r, selectedKeys);
                     })
                       .slice(0, 200).map((r: any, index: number) => {
                         const linked = allRequests.filter((request: any) =>

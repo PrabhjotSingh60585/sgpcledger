@@ -303,7 +303,7 @@ export function resolveInstitutionDirectory(
 
   (allUsers || []).forEach((u: any) => {
     const role = String(u?.role || u?.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    const isBranchRole = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) || isBabaAjapalIdentifier(u?.email || u?.uid);
+    const isBranchRole = ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role);
     if (!isBranchRole) return;
     if (String(u?.status || '').toLowerCase() === 'deleted') return;
     const id = String(u.branchId || u.uid || u.id || u.branchCode || '').trim();
@@ -311,16 +311,6 @@ export function resolveInstitutionDirectory(
     const code = String(u.branchCode || u.code || id).trim();
     if (id) upsert(id, name, code, u.institutionType || u.type);
   });
-
-  const hasBaba = Array.from(map.values()).some((e) => isBabaAjapalIdentifier(e.branchId) || isBabaAjapalIdentifier(e.branchName));
-  if (!hasBaba) {
-    upsert(
-      'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-      'Baba Ajapal Singh Khalsa Public School, Nabha',
-      'baba-ajapal-singh-01',
-      'School'
-    );
-  }
 
   return Array.from(map.values()).sort((a, b) => a.branchName.localeCompare(b.branchName));
 }

@@ -33,6 +33,9 @@ import {
   X,
   Printer,
   RefreshCw,
+  Save,
+  Pencil,
+  ExternalLink as OpenExternalIcon,
 } from 'lucide-react';
 
 export interface InAppDownloadItem {
@@ -60,6 +63,7 @@ interface PreviewState {
   activeSheetIdx?: number;
   sizeBytes?: number;
   error?: string;
+  activeCell?: { row: number; col: number };
 }
 
 const MAX_LOCAL_HISTORY = 30;
@@ -70,6 +74,17 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function spreadsheetColumnName(index: number): string {
+  let value = index + 1;
+  let label = '';
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    value = Math.floor((value - 1) / 26);
+  }
+  return label;
 }
 
 function detectFileKind(filename: string, mimeType = ''): PreviewState['kind'] {
@@ -108,6 +123,9 @@ export function InAppDownloaderPreviewDialog() {
   const [preview, setPreview] = React.useState<PreviewState | null>(null);
   const [isLoadingPreview, setIsLoadingPreview] = React.useState(false);
   const [copiedText, setCopiedText] = React.useState(false);
+  const [spreadsheetEditMode, setSpreadsheetEditMode] = React.useState(false);
+  const [spreadsheetDirty, setSpreadsheetDirty] = React.useState(false);
+  const workbookRef = React.useRef<{ itemId: string; workbook: XLSX.WorkBook } | null>(null);
   const localFileInputRef = React.useRef<HTMLInputElement>(null);
   const blobUrlsRef = React.useRef<string[]>([]);
 
@@ -185,6 +203,7 @@ export function InAppDownloaderPreviewDialog() {
       if (kind === 'spreadsheet') {
         try {
           const wb = XLSX.read(buffer, { type: 'array' });
+          workbookRef.current = { itemId: item.id, workbook: wb };
           const sheets = wb.SheetNames.map((name) => {
             const ws = wb.Sheets[name];
             const rows = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '' }) as string[][];
@@ -199,6 +218,7 @@ export function InAppDownloaderPreviewDialog() {
             kind: 'spreadsheet',
             sheets,
             activeSheetIdx: 0,
+            activeCell: { row: 0, col: 0 },
             sizeBytes: buffer.byteLength,
           });
           return;
@@ -244,6 +264,9 @@ export function InAppDownloaderPreviewDialog() {
 
   const handlePreviewItem = React.useCallback(
     async (item: InAppDownloadItem) => {
+      if (spreadsheetDirty && !window.confirm('Discard the unsaved spreadsheet edits? The original file is unchanged.')) return;
+      setSpreadsheetDirty(false);
+      setSpreadsheetEditMode(false);
       setIsLoadingPreview(true);
       try {
         // 1. Direct in-memory File object
@@ -310,7 +333,7 @@ export function InAppDownloaderPreviewDialog() {
         setIsLoadingPreview(false);
       }
     },
-    [buildPreviewFromBuffer]
+    [buildPreviewFromBuffer, spreadsheetDirty]
   );
 
   // Listen to Electron download progress + global window open/preview events
@@ -446,11 +469,13 @@ export function InAppDownloaderPreviewDialog() {
   const handleOpenLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const localPath = (window as any).electronAPI?.getPathForFile?.(file);
     const blobUrl = URL.createObjectURL(file);
     blobUrlsRef.current.push(blobUrl);
     const localItem: InAppDownloadItem = {
       id: `local_${Date.now()}`,
       filename: file.name,
+      savePath: typeof localPath === 'string' ? localPath : undefined,
       mimeType: file.type,
       receivedBytes: file.size,
       totalBytes: file.size,
@@ -474,6 +499,76 @@ export function InAppDownloaderPreviewDialog() {
     a.click();
   };
 
+  const getActiveSpreadsheetSheet = () => {
+    if (!preview?.sheets) return null;
+    const index = preview.activeSheetIdx || 0;
+    return { sheet: preview.sheets[index], index };
+  };
+
+  const updateSpreadsheetCell = (row: number, col: number, value: string) => {
+    const active = getActiveSpreadsheetSheet();
+    if (!active || !preview) return;
+    const nextRows = active.sheet.rows.map((cells) => [...cells]);
+    while (nextRows.length <= row) nextRows.push([]);
+    nextRows[row][col] = value;
+    const nextSheets = preview.sheets!.map((sheet, index) => index === active.index ? { ...sheet, rows: nextRows } : sheet);
+    setPreview({ ...preview, sheets: nextSheets, activeCell: { row, col } });
+    const holder = workbookRef.current;
+    if (holder?.itemId === preview.itemId) {
+      const worksheet = holder.workbook.Sheets[active.sheet.name];
+      const address = XLSX.utils.encode_cell({ r: row, c: col });
+      if (!worksheet[address]) worksheet[address] = { t: 's', v: value };
+      else {
+        worksheet[address].v = value;
+        worksheet[address].t = value === '' ? 'z' : 's';
+        delete worksheet[address].f;
+      }
+      const range = worksheet['!ref'] ? XLSX.utils.decode_range(worksheet['!ref']) : { s: { r: row, c: col }, e: { r: row, c: col } };
+      range.e.r = Math.max(range.e.r, row);
+      range.e.c = Math.max(range.e.c, col);
+      worksheet['!ref'] = XLSX.utils.encode_range(range);
+    }
+    setSpreadsheetDirty(true);
+  };
+
+  const saveSpreadsheetCopy = () => {
+    if (!preview || workbookRef.current?.itemId !== preview.itemId) return;
+    try {
+      const output = XLSX.write(workbookRef.current.workbook, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([output], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      const base = preview.filename.replace(/\.(xlsx|xls|csv|tsv|ods)$/i, '');
+      anchor.download = `${base}-edited.xlsx`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setSpreadsheetDirty(false);
+      toast({ title: 'Edited copy downloaded', description: 'The source file is unchanged. Review the exported copy before replacing or reimporting any institutional data.' });
+    } catch (error: any) {
+      toast({ title: 'Could not export spreadsheet', description: error?.message || 'Spreadsheet export failed.', variant: 'destructive' });
+    }
+  };
+
+  const openSpreadsheetInExcel = async () => {
+    const item = items.find((entry) => entry.id === preview?.itemId);
+    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (item?.savePath && api?.openExternal) {
+      const result = await api.openExternal(item.savePath);
+      if (result?.success) return;
+      toast({ title: 'Could not open file', description: result?.error || 'The file could not be opened by the operating system.', variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'Local Excel file required', description: 'This file is not saved to a local desktop path. Download it first, then open the downloaded copy in Excel.' });
+  };
+
+  const closePreview = () => {
+    if (spreadsheetDirty && !window.confirm('Discard the unsaved spreadsheet edits? The original file is unchanged.')) return;
+    setSpreadsheetDirty(false);
+    setSpreadsheetEditMode(false);
+    setPreview(null);
+  };
+
   const handleClearHistory = () => {
     setItems([]);
     setPreview(null);
@@ -485,7 +580,11 @@ export function InAppDownloaderPreviewDialog() {
   const electronAPI = typeof window !== 'undefined' ? (window as any).electronAPI : null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      if (!nextOpen && spreadsheetDirty && !window.confirm('Discard the unsaved spreadsheet edits? The original file is unchanged.')) return;
+      if (!nextOpen) { setSpreadsheetDirty(false); setSpreadsheetEditMode(false); }
+      setOpen(nextOpen);
+    }}>
       <DialogContent className="max-w-6xl w-[96vw] h-[88vh] p-0 overflow-hidden flex flex-col rounded-3xl border border-slate-200 bg-white">
         <DialogHeader className="px-6 py-4 bg-slate-900 text-white shrink-0 border-b border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -699,7 +798,16 @@ export function InAppDownloaderPreviewDialog() {
                         <Printer className="h-3 w-3" /> Print / Popout
                       </Button>
                     )}
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setPreview(null)} className="h-7 w-7 p-0">
+                    {preview.kind === 'spreadsheet' && preview.sheets && (
+                      <>
+                        <Button type="button" size="sm" variant={spreadsheetEditMode ? 'default' : 'outline'} onClick={() => setSpreadsheetEditMode((value) => !value)} className="h-7 text-xs font-bold gap-1">
+                          <Pencil className="h-3 w-3" />{spreadsheetEditMode ? 'Done Editing' : 'Edit in App'}
+                        </Button>
+                        {spreadsheetDirty && <Button type="button" size="sm" variant="outline" onClick={saveSpreadsheetCopy} className="h-7 text-xs font-bold gap-1"><Save className="h-3 w-3" />Save Copy</Button>}
+                        {items.find((item) => item.id === preview.itemId)?.savePath && <Button type="button" size="sm" variant="outline" onClick={openSpreadsheetInExcel} className="h-7 text-xs font-bold gap-1"><OpenExternalIcon className="h-3 w-3" />Open with desktop app</Button>}
+                      </>
+                    )}
+                    <Button type="button" size="sm" variant="ghost" onClick={closePreview} className="h-7 w-7 p-0">
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
@@ -722,6 +830,8 @@ export function InAppDownloaderPreviewDialog() {
                     </div>
                   ) : preview.kind === 'spreadsheet' && preview.sheets ? (
                     <div className="space-y-3">
+                      {spreadsheetEditMode && <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><span>Edits export to a separate XLSX copy. The original is preserved; advanced Excel features and formulas should be reviewed in Excel before use.</span><span className="shrink-0 font-mono">{String.fromCharCode(65 + ((preview.activeCell?.col || 0) % 26))}{(preview.activeCell?.row || 0) + 1}</span></div>}
+                      {spreadsheetEditMode && <div className="flex items-center gap-2 rounded-lg border bg-white px-2 py-1.5 text-xs"><span className="min-w-12 rounded border bg-slate-50 px-2 py-1 text-center font-mono">{spreadsheetColumnName(preview.activeCell?.col || 0)}{(preview.activeCell?.row || 0) + 1}</span><span className="font-bold text-slate-400">fx</span><span className="truncate font-mono text-slate-700">{(() => { const sheet = preview.sheets?.[preview.activeSheetIdx || 0]; const activeCell = preview.activeCell || { row: 0, col: 0 }; const cell = sheet ? workbookRef.current?.workbook.Sheets[sheet.name]?.[XLSX.utils.encode_cell({ r: activeCell.row, c: activeCell.col })] : null; return cell?.f ? `=${cell.f}` : sheet?.rows[activeCell.row]?.[activeCell.col] || ''; })()}</span></div>}
                       {preview.sheets.length > 1 && (
                         <div className="flex flex-wrap gap-1.5">
                           {preview.sheets.map((s, idx) => (
@@ -730,7 +840,7 @@ export function InAppDownloaderPreviewDialog() {
                               type="button"
                               size="sm"
                               variant={preview.activeSheetIdx === idx ? 'default' : 'outline'}
-                              onClick={() => setPreview((p) => (p ? { ...p, activeSheetIdx: idx } : p))}
+                              onClick={() => setPreview((p) => (p ? { ...p, activeSheetIdx: idx, activeCell: { row: 0, col: 0 } } : p))}
                               className="h-7 text-xs font-bold"
                             >
                               {s.name}
@@ -745,7 +855,19 @@ export function InAppDownloaderPreviewDialog() {
                               <tr key={rIdx} className={rIdx === 0 ? 'bg-slate-100 font-bold sticky top-0' : 'border-t border-slate-100 hover:bg-slate-50'}>
                                 {row.map((cell, cIdx) => (
                                   <td key={cIdx} className="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
-                                    {cell}
+                                    {spreadsheetEditMode ? (
+                                      <input
+                                        aria-label={`${preview.sheets?.[preview.activeSheetIdx || 0]?.name} row ${rIdx + 1} column ${cIdx + 1}`}
+                                        className="w-32 min-w-20 bg-transparent outline-none focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 rounded px-1"
+                                        value={cell}
+                                        onFocus={() => setPreview((p) => p ? { ...p, activeCell: { row: rIdx, col: cIdx } } : p)}
+                                        onChange={(event) => updateSpreadsheetCell(rIdx, cIdx, event.target.value)}
+                                        onKeyDown={(event) => {
+                                          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); saveSpreadsheetCopy(); }
+                                          if (event.key === 'F2') { event.preventDefault(); event.currentTarget.focus(); }
+                                        }}
+                                      />
+                                    ) : cell}
                                   </td>
                                 ))}
                               </tr>

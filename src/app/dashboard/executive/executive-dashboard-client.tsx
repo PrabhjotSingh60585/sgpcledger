@@ -18,6 +18,7 @@ import {
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getStoredAccounts, getStoredDayBook } from '@/lib/accounts-store';
 import { AccountHead, ApprovalRequest } from '@/lib/types';
+import { resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -501,17 +502,14 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
     return safeRequests.filter(req => {
       // Executive final-approval scope: all Salary, Advance and Budget requests,
       // plus Procurement/Expenditure bills strictly above ₹5,000.
-      const executiveEligible = ['Salary', 'Advance', 'Budget'].includes(req.module) ||
-        (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) > 5000);
-      const hasAdminApproval = Boolean(req.adminApprovedAt) ||
-        (req.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''));
-      if (!executiveEligible || (req.status === 'Pending' && !hasAdminApproval)) return false;
+      const stage = String((req as any).currentStage || req.approvalStage || '').toLowerCase();
+      const isPendingSecretary = req.status === 'Pending' &&
+        ['secretary_education', 'pending_secretary', 'pending_secretary_education'].includes(stage);
+      if (!isPendingSecretary) return false;
       // Branch filter
-      if (selectedBranchId !== 'ALL' && req.branchId) {
-        const isAjapalSelected = selectedBranchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(selectedBranchId).includes('babaajapal');
-        const isAjapalReq = req.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || String(req.branchId).includes('babaajapal');
-        if (isAjapalSelected && !isAjapalReq) return false;
-        if (!isAjapalSelected && req.branchId !== selectedBranchId) return false;
+      if (selectedBranchId !== 'ALL') {
+        const branchKeys = resolveBranchKeys(selectedBranchId, { branches: safeBranches });
+        if (!matchesBranchKeys(req, branchKeys)) return false;
       }
       // Status filter
       if (approvalStatusFilter !== 'all' && req.status !== approvalStatusFilter) {
@@ -565,12 +563,9 @@ export function ExecutiveDashboardClient({ forcedRole }: { forcedRole?: 'secreta
   // Pending approval counts
   const pendingApprovalsCount = useMemo(() => {
     return (approvalRequests || []).filter(r =>
-      r.status === 'Pending' && (
-        ['Salary', 'Advance', 'Budget'].includes(r.module) ||
-        (['Procurement', 'Expenditure'].includes(r.module) && Number(r.amount) > 5000)
-      ) && (
-        Boolean(r.adminApprovedAt) ||
-        (r.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''))
+      r.status === 'Pending' &&
+      ['secretary_education', 'pending_secretary', 'pending_secretary_education'].includes(
+        String((r as any).currentStage || r.approvalStage || '').toLowerCase()
       )
     ).length;
   }, [approvalRequests]);

@@ -34,6 +34,7 @@ import {
   ArrowRight,
   Check,
   ShieldAlert,
+  Search,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -53,6 +54,25 @@ interface WhatsNewSlide {
 }
 
 const SLIDES: WhatsNewSlide[] = [
+  {
+    id: 'version-4-0-3-desktop-upgrade',
+    badge: 'Desktop v4.0.3',
+    title: 'Global Search, Live Dashboard Analytics & Spreadsheet Editing',
+    punjabiTitle: 'ਗਲੋਬਲ ਖੋਜ, ਲਾਈਵ ਡੈਸ਼ਬੋਰਡ ਵਿਸ਼ਲੇਸ਼ਣ ਅਤੇ ਸਪ੍ਰੈਡਸ਼ੀਟ ਸੰਪਾਦਨ',
+    summary: 'Desktop 4.0.3 adds search across registered features and authorised records already loaded for your account, live institutional trends, and in-app spreadsheet cell editing that exports a separate copy.',
+    icon: Search,
+    accentBg: 'from-blue-500/25 via-cyan-600/15 to-slate-950 border-blue-400/40 text-blue-300',
+    badgeColor: 'bg-gradient-to-r from-blue-400 to-cyan-300 text-slate-950 font-black',
+    isSpecialOta: true,
+    features: [
+      { title: 'SGPC Global Search', desc: 'Search registered desktop features and records already available in your authorised account cache, with recent queries and keyboard navigation.' },
+      { title: 'Live Institutional Analytics', desc: 'Review fee income, approved expenses, and student strength charts for the selected date range. Export the chart data to Excel.' },
+      { title: 'Spreadsheet Workspace', desc: 'Edit cell values in app and download an XLSX copy while retaining the original file.' },
+      { title: 'Approval and Tally Governance', desc: 'Approval actions use the shared multi-level workflow, and Tally import and synchronisation remain in Accounting Integration.' },
+    ],
+    actionLabel: 'Open Global Search',
+    actionHref: '/dashboard',
+  },
   {
     id: 'version-3-0-major-release',
     badge: 'v3.0 Major Release',
@@ -279,15 +299,15 @@ export function WhatsNewModal({ open, onOpenChange }: WhatsNewModalProps) {
       const data = await res.json();
       setOtaStatus({
         checked: true,
-        isLatest: data?.version === '3.0.0' || data?.version === '3.0',
-        version: data?.version || '3.0.0',
+        isLatest: data?.version === '4.0.3',
+        version: data?.version || '4.0.3',
         releaseDate: data?.releaseDate || new Date().toISOString()
       });
     } catch (_) {
       setOtaStatus({
         checked: true,
         isLatest: true,
-        version: '3.0.0',
+        version: '4.0.3',
         releaseDate: new Date().toISOString()
       });
     } finally {

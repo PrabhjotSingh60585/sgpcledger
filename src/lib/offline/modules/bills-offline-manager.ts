@@ -8,6 +8,7 @@ import { StorageAdapter, STORES, getStorageAdapter } from '../storage/adapter';
 import { SyncOutbox } from '../sync/outbox';
 import { SyncEngine } from '../sync/engine';
 import { OfflineEntity, SyncStatus } from '../types';
+import { getApprovalPolicy } from '../../approval-policy';
 
 export interface PurchaseOrderItem {
   id: string;
@@ -89,7 +90,7 @@ export class BillsOfflineManager {
    * Determines if the PO amount exceeds the ₹5,000 threshold requiring Secretary Education approval
    */
   public requiresSecretaryEducationApproval(amount: number): boolean {
-    return amount > 5000;
+    return getApprovalPolicy('procurement', amount).requiredStages.includes('secretary_education');
   }
 
   /**

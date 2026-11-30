@@ -69,46 +69,17 @@ export function canApproveSalaryAdvance(
   const userEmail = (user?.email || '').toLowerCase().trim();
   const profileEmail = (profile?.email || '').toLowerCase().trim();
   const role = (profile?.role || '').toLowerCase().trim();
-  const uid = (user?.uid || profile?.uid || '').trim();
 
   // Check 1: Explicit iadesgpc email or admin handle or internal auditor designation
-  const isIadesgpcEmail =
-    userEmail === IADESGPC_ADMIN_EMAIL ||
-    profileEmail === IADESGPC_ADMIN_EMAIL ||
-    userEmail.includes('iadesgpc') ||
-    profileEmail.includes('iadesgpc') ||
-    (profile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
-    (profile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR');
+  const isIadesgpcEmail = userEmail === IADESGPC_ADMIN_EMAIL || profileEmail === IADESGPC_ADMIN_EMAIL;
 
-  // Check 2: System Superadmin
-  const isSuperAdmin =
-    userEmail === 'prabhjotsinghmsuic@gmail.com' ||
-    profileEmail === 'prabhjotsinghmsuic@gmail.com' ||
-    userEmail === 'prabhjotsinghmusic@gmail.com' ||
-    profileEmail === 'prabhjotsinghmusic@gmail.com' ||
-    userEmail === 'prabhjotsinghmusis@gmail.com' ||
-    profileEmail === 'prabhjotsinghmusis@gmail.com' ||
-    userEmail === 'prabhjotsinghmusic2@gmail.com' ||
-    profileEmail === 'prabhjotsinghmusic2@gmail.com' ||
-    role === 'superadmin' ||
-    role === 'super-admin' ||
-    ['qfNmMOdLBFcvGv5whZusePkRSpF2', 'prabhjotsinghmusic-superadmin', '8zH7VYp5CzOTFTowKJiwcPf9f023'].includes(uid);
-
-  // Check 3: Admin role with iadesgpc
-  const isAdminRole = role === 'admin';
-
-  if (isIadesgpcEmail || isSuperAdmin || (isAdminRole && isIadesgpcEmail)) {
-    return { allowed: true, isIadesgpc: true };
-  }
-
-  // Fallback for general admin role in dev/testing, but prioritize iadesgpc notice
-  if (isAdminRole) {
-    return { allowed: true, isIadesgpc: isIadesgpcEmail };
-  }
+  const isAuthorizedAuditor = isIadesgpcEmail && (role === 'auditor' || role === 'admin');
+  const isSecretarySanction = role === 'secretary_education';
+  if (isAuthorizedAuditor || isSecretarySanction) return { allowed: true, isIadesgpc: isAuthorizedAuditor };
 
   return {
     allowed: false,
     isIadesgpc: false,
-    reason: `Salary Advances can only be sanctioned and approved by Central Admin (${IADESGPC_ADMIN_EMAIL}). Branch accounts and non-admin users cannot approve salary advances.`,
+    reason: `Salary Advances require an authorized Auditor (${IADESGPC_ADMIN_EMAIL}) and any additional sanction required by policy.`,
   };
 }

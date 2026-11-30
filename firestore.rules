@@ -519,7 +519,7 @@ service cloud.firestore {
         request.resource.data.status == 'Pending';
       // New staged requests are approved only by the actor assigned to the current stage.
       // Every bill under ₹5,000 is validated as complete at creation; all others start with Principal.
-      allow update: if (
+      allow update: if false && (
         (!('approvalStage' in resource.data) && (
           isAdmin() || isHeadOffice() || isBranchOwnerForBranch(resource.data.branchId) ||
           (isExecutive() && request.resource.data.branchId == resource.data.branchId &&
@@ -590,7 +590,7 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
+      allow delete: if false;
     }
 
     match /branch_unlock_keys/{branchId} {
@@ -657,6 +657,7 @@ service cloud.firestore {
       // may append or change the post-payment physical-verification record.
       allow update: if belongsToBranch(request.resource.data.branchId) &&
         request.resource.data.branchId == resource.data.branchId &&
+        (request.resource.data.status != 'Approved' || resource.data.status == 'Approved') &&
         request.resource.data.get('physicalVerificationKey', '') == resource.data.get('physicalVerificationKey', '') &&
         (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -803,11 +804,9 @@ service cloud.firestore {
         resource.data.status != 'approved';
       allow create: if belongsToBranch(request.resource.data.branchId) && 
         request.resource.data.status != 'approved';
-      allow update: if belongsToBranch(request.resource.data.branchId) && (
-        request.resource.data.status != 'approved' ||
-        isSuperAdmin() || 
-        isAdmin()
-      );
+      allow update: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        (request.resource.data.status != 'approved' || resource.data.status == 'approved');
     }
 
     match /dispatch_letters/{id} {
@@ -968,12 +967,19 @@ service cloud.firestore {
     match /{path=**}/advances/{id} { 
       allow get, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
-      allow create, update: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) &&
+        (request.resource.data.status != 'Approved' || request.resource.data.type == 'manual_credit');
+      allow update: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        (request.resource.data.status != 'Approved' || resource.data.status == 'Approved');
     }
     match /{path=**}/expenses/{id} { 
       allow get, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
-      allow create, update: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) && request.resource.data.status != 'Approved';
+      allow update: if belongsToBranch(request.resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId &&
+        (request.resource.data.status != 'Approved' || resource.data.status == 'Approved');
     }
     match /{path=**}/bills/{id} { 
       allow read: if canReadBranch(resource.data.branchId);

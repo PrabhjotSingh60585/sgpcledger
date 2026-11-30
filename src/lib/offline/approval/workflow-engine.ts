@@ -4,10 +4,14 @@
  * Enforces server-side ₹5,000 threshold rules and immutable audit history.
  */
 
+import { getApprovalPolicy, normalizeApprovalRole } from '@/lib/approval-policy';
+
 export type ApprovalStage =
   | 'Draft'
   | 'Submitted_Offline'
   | 'Pending_Principal'
+  | 'Pending_Auditor'
+  /** @deprecated Legacy status; normalize to Pending_Auditor at persistence boundaries. */
   | 'Pending_Admin'
   | 'Pending_Secretary_Education'
   | 'Approved'
@@ -31,6 +35,7 @@ export interface ApprovalRequest {
   branchId: string;
   entityType: 'purchase_order' | 'bill' | 'expense' | 'salary_batch';
   entityId: string;
+  module?: string;
   amount: number;
   currentStage: ApprovalStage;
   version: number;
@@ -45,18 +50,19 @@ export class ApprovalWorkflowEngine {
   /**
    * Evaluates the required approval stages based on the ₹5,000 threshold
    */
-  public static getRequiredStages(amount: number): ApprovalStage[] {
-    if (amount >= this.SECRETARY_APPROVAL_THRESHOLD) {
-      return ['Pending_Principal', 'Pending_Admin', 'Pending_Secretary_Education', 'Approved'];
-    }
-    return ['Pending_Principal', 'Pending_Admin', 'Approved'];
+  public static getRequiredStages(amount: number, module = 'unknown'): ApprovalStage[] {
+    return getApprovalPolicy(module, amount).requiredStages.map((role) => {
+      if (role === 'principal') return 'Pending_Principal';
+      if (role === 'auditor') return 'Pending_Auditor';
+      return 'Pending_Secretary_Education';
+    });
   }
 
   /**
    * Determines the next approval stage for a valid approval action
    */
-  public static getNextApprovalStage(currentStage: ApprovalStage, amount: number): ApprovalStage {
-    const exceedsThreshold = amount >= this.SECRETARY_APPROVAL_THRESHOLD;
+  public static getNextApprovalStage(currentStage: ApprovalStage, amount: number, module = 'unknown'): ApprovalStage {
+    const required = getApprovalPolicy(module, amount).requiredStages;
 
     switch (currentStage) {
       case 'Draft':
@@ -64,10 +70,11 @@ export class ApprovalWorkflowEngine {
         return 'Pending_Principal';
 
       case 'Pending_Principal':
-        return 'Pending_Admin';
+        return 'Pending_Auditor';
 
+      case 'Pending_Auditor':
       case 'Pending_Admin':
-        return exceedsThreshold ? 'Pending_Secretary_Education' : 'Approved';
+        return required.includes('secretary_education') ? 'Pending_Secretary_Education' : 'Approved';
 
       case 'Pending_Secretary_Education':
         return 'Approved';
@@ -81,7 +88,7 @@ export class ApprovalWorkflowEngine {
    * Validates if a user's role is authorized to perform the action at the current stage
    */
   public static isRoleAuthorizedForStage(stage: ApprovalStage, role: string): boolean {
-    const normRole = role.toLowerCase().replace(/[\s-]/g, '_');
+    const normRole = normalizeApprovalRole(role);
 
     switch (stage) {
       case 'Draft':
@@ -91,15 +98,15 @@ export class ApprovalWorkflowEngine {
         return ['staff', 'branch', 'branch_manager', 'principal', 'accountant'].includes(normRole);
 
       case 'Pending_Principal':
-        return normRole === 'principal' || normRole === 'branch' || normRole === 'branch_manager';
+        return normRole === 'principal';
 
+      case 'Pending_Auditor':
       case 'Pending_Admin':
-        return normRole === 'admin' || normRole === 'auditor';
+        return normRole === 'auditor';
 
       case 'Pending_Secretary_Education':
         // Secretary Education (or executive equivalent); Assistant Director is academic oversight only
         return (
-          normRole === 'executive' ||
           normRole === 'secretary_education'
         );
 
@@ -122,8 +129,8 @@ export class ApprovalWorkflowEngine {
     reason?: string
   ): ApprovalRequest {
     // Non-negotiable: Developer / Super Admin is governance-only and cannot approve operational expenses
-    const normRole = actor.role.toLowerCase().replace(/[\s-]/g, '_');
-    if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer') {
+    const normRole = normalizeApprovalRole(actor.role);
+    if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer' || normRole === 'admin' || normRole === 'head_office') {
       throw new Error('Developer / Super Admin has zero operational approval authority; system governance only.');
     }
 
@@ -225,7 +232,7 @@ export class ApprovalWorkflowEngine {
       throw new Error(`Role '${actor.role}' is not authorized to approve at stage '${request.currentStage}'.`);
     }
 
-    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount);
+    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount, request.module);
     const newAudit: AuditActionLog = {
       id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       stage: nextStage,

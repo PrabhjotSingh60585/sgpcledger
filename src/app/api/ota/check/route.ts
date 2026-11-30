@@ -41,14 +41,14 @@ export async function GET(req: NextRequest) {
 
     if (!manifest) {
       manifest = {
-        version: '3.0.0',
-        releaseName: 'SGPC Ledger ERP v3.0 - Budget 3.0, Grant 3.0 & Accounts Management Control',
+        version: '4.0.3',
+        releaseName: 'SGPC Ledger Desktop 4.0.3 - Unified Search, Live Analytics & Spreadsheet Workspace',
         releaseDate: new Date().toISOString(),
         features: [
-          'Direct ~80 MB SGPC Ledger Update.exe cloud self-updater delivery (v3.0.0)',
-          'Budget Management 3.0: 7-tab control centre, authoritative PDF preview & 15 reports',
-          'Grant Management 3.0: Transaction-ID deduplicated engine, bank verification, UC Centre & 18 reports',
-          'Upgraded Accounts Management UI and SGPC Institutional Governance',
+          'SGPC Ledger Desktop 4.0.3 with rebuilt Windows installer and OTA updater',
+          'Global Search for registered features and authorised cached records',
+          'Live dashboard charts and spreadsheet copy editing',
+          'Unified multi-level approval routing and centralised Tally integration',
         ],
         type: 'updater_exe',
         filesManifestUrl: '/api/ota/files-manifest',
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const latestVersion = String(manifest.version || '3.0.0');
+    const latestVersion = String(manifest.version || '4.0.3');
     const updateAvailable = isNewerVersion(latestVersion, clientVersion);
 
     return NextResponse.json(

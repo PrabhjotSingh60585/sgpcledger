@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
+import { DesktopLiveAnalytics } from '@/components/dashboard/desktop-live-analytics';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
 import { DemoEmptySetupGuide } from '@/components/dashboard/demo-empty-setup-guide';
@@ -55,26 +56,13 @@ export default function DashboardPage() {
       .filter((account: any) => {
         const normEmail = String(account.email || '').toLowerCase().trim();
         const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) ||
-          normEmail === 'babaajapalsingh@gmail.com' || normEmail === 'babaajapalsingh@gamil.com';
+        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role);
       })
       .forEach((account: any) => {
         const id = String(account.uid || account.id || account.branchId || account.email || '');
         if (id) merged.set(id, { ...(merged.get(id) || {}), ...account, uid: id });
       });
 
-    // Ensure Baba Ajapal Singh Khalsa Public School is explicitly indexed in Admin
-    if (!Array.from(merged.values()).some((b: any) => String(b.email || '').toLowerCase().includes('babaajapalsingh'))) {
-      merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', {
-        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        email: 'babaajapalsingh@gmail.com',
-        role: 'branch',
-      });
-    }
     return Array.from(merged.values()).sort((a, b) =>
       String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
     );
@@ -426,10 +414,11 @@ export default function DashboardPage() {
       <div className="relative pt-4">
         <div className="absolute -top-4 left-0 text-[10px] font-black uppercase text-muted-foreground tracking-widest px-4 py-1 bg-muted/30 rounded-t-xl flex items-center gap-2">
             <RefreshCw className="h-2.5 w-2.5 animate-spin" />
-            Live Audit Stream 2026-27
+            Live Audit Stream {selectedFinancialYear}
         </div>
         <OverviewCards startDate={startDate} endDate={endDate} />
       </div>
+      <DesktopLiveAnalytics startDate={startDate} endDate={endDate} />
 
       {/* Unified bottom section for branch approvals and audit activity */}
       <section className="w-full space-y-5 pt-4">

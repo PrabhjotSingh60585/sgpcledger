@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   getPrinters: () => ipcRenderer.invoke('printer:list'),
@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (filePath) => ipcRenderer.invoke('file:open-external', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('file:show-in-folder', filePath),
   readFileForPreview: (filePath) => ipcRenderer.invoke('file:preview-read', filePath),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
   downloadUrl: (url) => ipcRenderer.invoke('file:download-url', url),
   getScanners: () => ipcRenderer.invoke('scanner:list'),
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
