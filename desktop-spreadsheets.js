@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SHEET = 'application/vnd.google-apps.spreadsheet';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const LIMIT = 20 * 1024 * 1024;
@@ -18,6 +19,22 @@ async function responseJson(response) {
 function requireBytes(bytes, limit = LIMIT) {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > limit) throw new Error('Workbook exceeds the supported size or contains no data.');
   return Buffer.from(bytes);
+}
+function googleCellValue(cell) {
+  if (!cell) return {};
+  if (cell.f) return { userEnteredValue: { formulaValue: '=' + String(cell.f).replace(/^=/, '') } };
+  if (cell.v instanceof Date) {
+    const excelSerial = (cell.v.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
+    return { userEnteredValue: { numberValue: excelSerial } };
+  }
+  if (cell.t === 'b') return { userEnteredValue: { boolValue: Boolean(cell.v) } };
+  if (typeof cell.v === 'number' && Number.isFinite(cell.v)) return { userEnteredValue: { numberValue: cell.v } };
+  if (cell.v === undefined || cell.v === null) return {};
+  return { userEnteredValue: { stringValue: String(cell.v) } };
+}
+function loadXlsx() {
+  try { return require('xlsx'); }
+  catch (_) { return require(path.join(__dirname,'.next','standalone','node_modules','xlsx')); }
 }
 async function connect(win, dialog, shell) {
   let configPath = process.env.SGPC_GOOGLE_DESKTOP_CLIENT_FILE;
@@ -35,7 +52,7 @@ async function connect(win, dialog, shell) {
   const redirect = 'http://127.0.0.1:' + server.address().port;
   try {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    url.search = new URLSearchParams({client_id:config.client_id,redirect_uri:redirect,response_type:'code',scope:'https://www.googleapis.com/auth/drive.file',state,prompt:'select_account',code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'}).toString();
+    url.search = new URLSearchParams({client_id:config.client_id,redirect_uri:redirect,response_type:'code',scope:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets',state,prompt:'select_account',code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'}).toString();
     const code = await new Promise((resolve,reject) => {
       const timeout = setTimeout(() => reject(new Error('Google sign-in timed out.')),120000);
       server.once('close',() => clearTimeout(timeout));
@@ -133,6 +150,48 @@ function register({ipcMain,dialog,shell,getDesktopIpcWindow}) {
         const file=await responseJson(await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',{method:'POST',headers:{...headers,'Content-Type':'multipart/related; boundary='+boundary},body}));
         conn.files.set(file.id,file.name);
         return {ok:true,sheets:[file,...Array.from(conn.files,([id,name])=>({id,name})).filter(item=>item.id!==file.id)]};
+      } else if (action==='save-google-sheet') {
+        if (!conn.files.has(options.id)) throw new Error('Select an authorised spreadsheet.');
+        const bytes=requireBytes(options.bytes,5*1024*1024);
+        const confirmation=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Update Google Sheet'],defaultId:0,cancelId:0,message:'Replace cell values in "'+String(conn.files.get(options.id)).slice(0,160)+'" with the in-app workbook edits?',detail:'The update keeps existing Google Sheet formatting. Cell values and formulas in matching tabs are replaced; the change cannot be undone here.'});
+        if (confirmation.response!==1) throw new Error('Google Sheet update cancelled.');
+        const XLSX=loadXlsx();
+        const workbook=XLSX.read(bytes,{type:'buffer',cellDates:true});
+        const spreadsheetId=encodeURIComponent(options.id);
+        const headers={Authorization:'Bearer '+conn.token,'Content-Type':'application/json'};
+        const meta=await responseJson(await fetch(SHEETS_API+'/'+spreadsheetId+'?fields=sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))',{headers}));
+        const remoteSheets=new Map((meta.sheets||[]).map(item=>[item.properties.title,item.properties]));
+        if (!workbook.SheetNames.length || workbook.SheetNames.some(name=>!remoteSheets.has(name))) throw new Error('The workbook tabs no longer match the selected Google Sheet. Reload it before saving.');
+        const requests=[];
+        let totalCells=0;
+        for (const name of workbook.SheetNames) {
+          const properties=remoteSheets.get(name);
+          const sheet=workbook.Sheets[name];
+          const ref=sheet['!ref'];
+          const range=ref ? XLSX.utils.decode_range(ref) : null;
+          const rowCount=range ? range.e.r-range.s.r+1 : 0;
+          const columnCount=range ? range.e.c-range.s.c+1 : 0;
+          const requiredRows=range ? range.e.r+1 : 0;
+          const requiredColumns=range ? range.e.c+1 : 0;
+          totalCells+=rowCount*columnCount;
+          if (totalCells>200000) throw new Error('This workbook has more than 200,000 cells. Split it into smaller workbooks before syncing.');
+          const grid=properties.gridProperties||{};
+          if (requiredRows>Number(grid.rowCount||1000) || requiredColumns>Number(grid.columnCount||26)) {
+            requests.push({updateSheetProperties:{properties:{sheetId:properties.sheetId,gridProperties:{rowCount:Math.max(requiredRows,Number(grid.rowCount||1000)),columnCount:Math.max(requiredColumns,Number(grid.columnCount||26))}},fields:'gridProperties.rowCount,gridProperties.columnCount'}});
+          }
+          requests.push({updateCells:{range:{sheetId:properties.sheetId,startRowIndex:0,endRowIndex:properties.gridProperties?.rowCount||1000,startColumnIndex:0,endColumnIndex:properties.gridProperties?.columnCount||26},fields:'userEnteredValue'}});
+          if (range) {
+            const rows=[];
+            for (let row=range.s.r;row<=range.e.r;row++) {
+              const values=[];
+              for (let column=range.s.c;column<=range.e.c;column++) values.push(googleCellValue(sheet[XLSX.utils.encode_cell({r:row,c:column})]));
+              rows.push({values});
+            }
+            requests.push({updateCells:{start:{sheetId:properties.sheetId,rowIndex:range.s.r,columnIndex:range.s.c},rows,fields:'userEnteredValue'}});
+          }
+        }
+        await responseJson(await fetch(SHEETS_API+'/'+spreadsheetId+':batchUpdate',{method:'POST',headers,body:JSON.stringify({requests})}));
+        return {ok:true};
       } else {
         if (!conn.files.has(options.id)) throw new Error('Select an authorised spreadsheet.');
         const id=encodeURIComponent(options.id);
