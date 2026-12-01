@@ -50,6 +50,7 @@ import {
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { openSalaryDraftWorkspace } from '@/lib/salary-draft-workspace-client';
 
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
   const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers, selectedUserIdForAdmin, currentBranchId } = useData();
@@ -68,6 +69,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
   const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(getSalaryPdfLayoutSettings);
   const [isExportingExcel, setIsExportingExcel] = React.useState(false);
+  const [isOpeningDraftWorkbook, setIsOpeningDraftWorkbook] = React.useState(false);
   const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
 
   const today = new Date();
@@ -139,6 +141,21 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       statusType: 'Draft',
     });
     toast({ title: 'Excel Exported', description: 'Draft salary spreadsheet downloaded successfully.' });
+  };
+
+  const draftInputIds = userSalaries.filter((record) => record.status === 'draft' && !record.isLocked).map((record) => record.id);
+  const handleOpenDraftWorkbook = async () => {
+    if (!currentUser || !draftInputIds.length || isOpeningDraftWorkbook) return;
+    setIsOpeningDraftWorkbook(true);
+    try {
+      await openSalaryDraftWorkspace(currentUser, draftInputIds, (description, failed) => {
+        toast({ title: 'Salary draft submission', description, variant: failed ? 'destructive' : 'default' });
+      });
+    } catch (error) {
+      toast({ title: 'Could not open Draft Inputs', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+    } finally {
+      setIsOpeningDraftWorkbook(false);
+    }
   };
 
   const handleExportPdf = () => {
@@ -516,6 +533,13 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                {['branch', 'principal'].includes(String(currentUserRole)) && (
+                  <Button type="button" size="sm" variant="outline"
+                    onClick={handleOpenDraftWorkbook} disabled={!draftInputIds.length || isOpeningDraftWorkbook}>
+                    {isOpeningDraftWorkbook ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
+                    Draft Inputs
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"

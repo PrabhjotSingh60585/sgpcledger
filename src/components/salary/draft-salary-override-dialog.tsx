@@ -422,6 +422,7 @@ export function DraftSalaryOverrideDialog({
         forceZeroSalary,
         baseAmount: Number(baseAmount),
         basicSalary: Number(proratedBasic),
+        calculationRoundingDecimals: null,
         totalDays: Number(totalDays),
         cl: Number(cl),
         ml: Number(ml),

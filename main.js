@@ -29,7 +29,7 @@ const http = require('http');
 const https = require('https');
 const net = require('net');
 const fs = require('fs');
-const { spawn, exec } = require('child_process');
+const { spawn, exec, execFile } = require('child_process');
 const crypto = require('crypto');
 
 let biometricDirectManager = null;
@@ -3181,6 +3181,7 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
           copies: options.copies || 1,
           pageSize: options.pageSize || 'A4',
           landscape: options.landscape || false,
+          margins: options.margins?.marginType === 'none' ? { marginType: 'none' } : undefined,
         },
         (success, failureReason) => {
           resolve({ success, failureReason: failureReason || null });
@@ -3262,6 +3263,63 @@ ipcMain.handle('file:preview-read', async (event, filePath) => {
   } catch (err) {
     return { success: false, error: err && err.message ? err.message : 'Preview read failed' };
   }
+});
+
+function findMicrosoftExcel() {
+  const officeFolders = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+  const standard = officeFolders.flatMap((folder) => [
+    path.join(folder, 'Microsoft Office', 'root', 'Office16', 'EXCEL.EXE'),
+    path.join(folder, 'Microsoft Office', 'Office16', 'EXCEL.EXE'),
+  ]).find((candidate) => fs.existsSync(candidate));
+  if (standard) return Promise.resolve(standard);
+  return new Promise((resolve) => {
+    const key = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\excel.exe';
+    const reg = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+    execFile(reg, ['query', key, '/ve'], { windowsHide: true, timeout: 5000 }, (_error, stdout) => {
+      const candidate = /^\s*\(Default\)\s+REG_SZ\s+(.+?\.exe)\s*$/im.exec(stdout || '')?.[1];
+      resolve(candidate && path.isAbsolute(candidate) && fs.existsSync(candidate) ? candidate : null);
+    });
+  });
+}
+
+ipcMain.handle('file:open-workbook-in-excel', async (event, options) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win || process.platform !== 'win32') return { success: false, error: 'Microsoft Excel is unavailable.' };
+  const { bytes, fileName } = options || {};
+  if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes.length > 20 * 1024 * 1024 ||
+      Buffer.from(bytes.subarray(0, 4)).readUInt32LE() !== 0x04034b50) {
+    return { success: false, error: 'An XLSX workbook of up to 20 MB is required.' };
+  }
+  try {
+    const executable = await findMicrosoftExcel();
+    if (!executable) return { success: false, error: 'Microsoft Excel is not installed.' };
+    const name = String(fileName || 'Ledger Workbook').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\.[^.]+$/, '').slice(0, 90);
+    const choice = await dialog.showSaveDialog(win, {
+      title: 'Save an Excel copy to open in Microsoft Excel',
+      defaultPath: path.join(desktopConfig.downloadFolder, `${name || 'Ledger Workbook'}.xlsx`),
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
+    });
+    if (choice.canceled || !choice.filePath) return { success: false, canceled: true };
+    if (path.extname(choice.filePath).toLowerCase() !== '.xlsx') return { success: false, error: 'Choose an .xlsx file.' };
+    await fs.promises.writeFile(choice.filePath, bytes);
+    await new Promise((resolve, reject) => {
+      const child = spawn(executable, [choice.filePath], { detached: true, stdio: 'ignore' });
+      child.once('error', reject);
+      child.once('spawn', () => {
+        child.unref();
+        resolve();
+      });
+    });
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Could not save the workbook or start Microsoft Excel.' };
+  }
+});
+
+ipcMain.handle('file:open-google-spreadsheet', async (event, id) => {
+  if (!getDesktopIpcWindow(event) || typeof id !== 'string' || !/^[\w-]{10,160}$/.test(id)) return { success: false };
+  await shell.openExternal(`https://docs.google.com/spreadsheets/d/${id}/edit`);
+  return { success: true };
 });
 
 // Native Windows WIA 2.0 / TWAIN Scanner Services

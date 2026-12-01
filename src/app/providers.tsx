@@ -41,10 +41,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <ServiceWorkerRegister />
           <FirebaseClientProvider>
             {children}
+            <InAppDownloaderPreviewDialog />
           </FirebaseClientProvider>
           <Toaster />
           <UniversalLetterPopupDialog />
-          <InAppDownloaderPreviewDialog />
           <OtaUpdateDialog />
         </NetworkStatusProvider>
       </LanguageProvider>

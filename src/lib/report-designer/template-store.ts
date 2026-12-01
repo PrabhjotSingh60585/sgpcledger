@@ -5,6 +5,34 @@ import { REPORT_REGISTRY, createDefaultTemplateForReport, getReportDefinition } 
 
 const STORAGE_KEY_PREFIX = 'sgpc_report_template_';
 const BUNDLE_STORAGE_KEY_PREFIX = 'sgpc_report_bundle_';
+const INSTITUTIONAL_DEFAULT_LAYOUT_PREFIX = 'sgpc_report_default_layout_';
+
+export interface ReportTemplatePatch {
+  name?: string;
+  description?: string;
+  hideZeroBalance?: boolean;
+  pdf?: Partial<PdfCustomSettings>;
+  excel?: Partial<ExcelCustomSettings>;
+}
+
+/**
+ * Pure in-memory template merge helper for "Apply Once" preview/print adjustments.
+ * Never persists to Firestore or localStorage.
+ */
+export function mergeReportTemplateOverride(
+  base: ReportCustomizationTemplate,
+  patch?: ReportTemplatePatch
+): ReportCustomizationTemplate {
+  if (!patch) return base;
+  return {
+    ...base,
+    ...(patch.name !== undefined ? { name: patch.name } : {}),
+    ...(patch.description !== undefined ? { description: patch.description } : {}),
+    ...(patch.hideZeroBalance !== undefined ? { hideZeroBalance: patch.hideZeroBalance } : {}),
+    pdf: patch.pdf ? { ...base.pdf, ...patch.pdf } : base.pdf,
+    excel: patch.excel ? { ...base.excel, ...patch.excel } : base.excel,
+  };
+}
 
 /**
  * Storage helpers for local fallback & offline fast cache
@@ -67,7 +95,42 @@ export async function getReportTemplate(
     }
   }
 
-  return createDefaultTemplateForReport(reportId, bId);
+  const baseDefault = createDefaultTemplateForReport(reportId, bId);
+  const instDefault = await getInstitutionalDefaultLayout(bId);
+  return instDefault ? mergeReportTemplateOverride(baseDefault, instDefault) : baseDefault;
+}
+
+/**
+ * Loads the institution-wide default layout override stored under system_settings.
+ */
+export async function getInstitutionalDefaultLayout(
+  branchId?: string
+): Promise<ReportTemplatePatch | null> {
+  const bId = branchId || 'global';
+  const localKey = `${INSTITUTIONAL_DEFAULT_LAYOUT_PREFIX}${bId}`;
+  try {
+    if (db) {
+      const snap = await getDoc(doc(db, 'system_settings', `report_default_layout_${bId}`));
+      if (snap.exists()) {
+        const data = snap.data() as ReportTemplatePatch;
+        if (typeof window !== 'undefined' && data) {
+          try {
+            localStorage.setItem(localKey, JSON.stringify(data));
+          } catch {}
+        }
+        return data;
+      }
+    }
+  } catch (err) {
+    console.warn('Firestore fetch failed for institutional default layout:', err);
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(localKey);
+      if (cached) return JSON.parse(cached) as ReportTemplatePatch;
+    } catch {}
+  }
+  return null;
 }
 
 /**

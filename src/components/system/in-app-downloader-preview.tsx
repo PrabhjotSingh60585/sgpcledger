@@ -3,6 +3,7 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, File as FileIcon, FileText, FolderOpen,
@@ -11,11 +12,23 @@ import {
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useLanguage } from '@/context/language-context';
+import { useUser } from '@/firebase/provider';
+import { getActiveOfflineSession } from '@/lib/offline-auth';
+import {
+  DOCUMENT_WORKSPACE_CLOSE_EVENT, DOCUMENT_WORKSPACE_OPEN_EVENT, dispatchDocumentCommand,
+  publishDocumentWorkspaceState, recordDocumentWorkspaceAudit,
+  type DocumentWorkspaceCommandName, type DocumentWorkspaceLaunchDetail,
+} from '@/lib/desktop-document-workspace';
+import { decryptWorkbook, encryptWorkbook } from '@/lib/encrypted-workbook';
+import type { ReportTemplatePatch } from '@/lib/report-designer/template-store';
 import {
   drawPreviewPdfPage, getPreviewKind, preparePdfPrint, readPreviewDocument,
   type PreviewDocument, type PreviewKind,
 } from './file-preview-document';
 import './file-preview.css';
+
+const PdfDesignerWorkspace = dynamic(() => import('./pdf-designer-workspace').then((module) => module.PdfDesignerWorkspace), { ssr: false });
+const ExcelDocumentWorkspace = dynamic(() => import('./excel-document-workspace').then((module) => module.ExcelDocumentWorkspace), { ssr: false });
 
 type CompletedDownload = { filename: string; savePath: string; mimeType?: string; size?: number };
 type NativeResult = { success: boolean; error?: string; failureReason?: string };
@@ -25,6 +38,8 @@ type PreviewBridge = {
   readFileForPreview?: (path: string) => Promise<NativeResult & { base64?: string; tooLarge?: boolean; size?: number }>;
   showInFolder?: (path: string) => Promise<NativeResult>;
   printDocument?: (options: { direct: boolean; silent: boolean }) => Promise<NativeResult>;
+  openWorkbookInExcel?: (options: { fileName: string; bytes: Uint8Array }) => Promise<NativeResult & { canceled?: boolean }>;
+  openGoogleSpreadsheet?: (id: string) => Promise<NativeResult>;
 };
 type PreviewFile = {
   name: string;
@@ -131,9 +146,21 @@ function PdfPage({ pdf, pageNumber, zoom, loadingLabel, errorLabel, onReady }: {
 
 export function InAppDownloaderPreviewDialog() {
   const { language } = useLanguage();
+  const { user } = useUser();
   const pathname = usePathname();
   const [mode, setMode] = React.useState<'closed' | 'open' | 'minimized'>('closed');
   const [file, setFile] = React.useState<PreviewFile | null>(null);
+  const [workspace, setWorkspace] = React.useState<DocumentWorkspaceLaunchDetail | null>(null);
+  const [printLayout, setPrintLayout] = React.useState<Extract<DocumentWorkspaceLaunchDetail, { kind: 'pdf' }> | null>(null);
+  const [revision, advanceRevision] = React.useReducer((value) => value + 1, 0);
+  const [dirty, setDirty] = React.useState(false);
+  const [layoutDirty, setLayoutDirty] = React.useState(false);
+  const [help, setHelp] = React.useState(false);
+  const [passphraseRequest, setPassphraseRequest] = React.useState<'save' | 'open' | null>(null);
+  const [passphrase, setPassphrase] = React.useState('');
+  const [encryptedError, setEncryptedError] = React.useState('');
+  const passwordResolver = React.useRef<((password: string | null) => void) | null>(null);
+  const activeWorkspace = printLayout || workspace;
   const [page, setPage] = React.useState(1);
   const [sheetIndex, setSheetIndex] = React.useState(0);
   const [zoom, setZoom] = React.useState<number | null>(null);
@@ -182,17 +209,75 @@ export function InAppDownloaderPreviewDialog() {
     setPrinting(false);
     setCopied(false);
     setFile(null);
+    setWorkspace(null);
+    setPrintLayout(null);
+    setDirty(false);
+    setLayoutDirty(false);
+    setHelp(false);
+    passwordResolver.current?.(null);
+    passwordResolver.current = null;
+    setPassphraseRequest(null);
+    setPassphrase('');
+    setEncryptedError('');
     setActionError(null);
     scrollPosition.current = { left: 0, top: 0 };
     setMode('closed');
   }, []);
 
+  const confirmDiscard = React.useCallback(() => (
+    (!dirty && !layoutDirty) || window.confirm('Discard unsaved document changes?')
+  ), [dirty, layoutDirty]);
+
+  const loadWorkspace = React.useCallback((detail: DocumentWorkspaceLaunchDetail) => {
+    setWorkspace(detail);
+    advanceRevision();
+    setFile(null);
+    setPrintLayout(null);
+    setDirty(false);
+    setLayoutDirty(false);
+    setEncryptedError('');
+    showViewer();
+  }, [showViewer]);
+
+  const requestPassphrase = React.useCallback((purpose: 'save' | 'open') => new Promise<string | null>((resolve) => {
+    passwordResolver.current?.(null);
+    passwordResolver.current = resolve;
+    setPassphrase('');
+    setPassphraseRequest(purpose);
+  }), []);
+
   const openFile = React.useCallback(async (source: File | CompletedDownload) => {
-    if (isDesktopLocked()) return;
+    if (isDesktopLocked() || !confirmDiscard()) return;
     const local = isLocalFile(source);
     const mimeType = (local ? source.type : source.mimeType ?? '').toLowerCase();
     const name = local ? source.name : source.filename || 'File';
     const kind = getPreviewKind(name, mimeType);
+    setEncryptedError('');
+    if (local && name.toLowerCase().endsWith('.sgpc-workbook')) {
+      showViewer();
+      const owner = user?.uid || getActiveOfflineSession()?.uid;
+      if (!owner) {
+        setEncryptedError('Sign in to recover a saved workbook.');
+        return;
+      }
+      let password = await requestPassphrase('open');
+      while (password && !isDesktopLocked()) {
+        try {
+          const recovered = await decryptWorkbook(source, password, owner);
+          if (isDesktopLocked()) return;
+          loadWorkspace({ kind: 'excel', payload: { title: recovered.filename, fileName: recovered.filename, xlsxBytes: recovered.bytes } });
+          return;
+        } catch (error) {
+          setEncryptedError(error instanceof Error ? error.message : 'Could not open encrypted workbook.');
+          password = await requestPassphrase('open');
+        }
+      }
+      return;
+    }
+    setWorkspace(null);
+    setPrintLayout(null);
+    setDirty(false);
+    setLayoutDirty(false);
     let metadata = { name, kind, size: source.size ?? 0, savePath: local ? undefined : source.savePath };
     readJob.current?.abort();
     const job = new AbortController();
@@ -228,16 +313,60 @@ export function InAppDownloaderPreviewDialog() {
         bytes = Uint8Array.from(atob(result.base64), (character) => character.charCodeAt(0)).buffer;
       }
       metadata = { ...metadata, size: bytes.byteLength };
+      job.signal.throwIfAborted();
+      if (kind === 'pdf' || kind === 'spreadsheet') {
+        if (bytes.byteLength > 20 * 1024 * 1024) {
+          setFile({ ...metadata, status: 'error', tooLarge: true });
+          return;
+        }
+        loadWorkspace(kind === 'pdf'
+          ? { kind: 'pdf', payload: { title: name, fileName: name, pdfBytes: new Uint8Array(bytes) } }
+          : { kind: 'excel', payload: { title: name, fileName: name, xlsxBytes: new Uint8Array(bytes) } });
+        return;
+      }
       const document = await readPreviewDocument(kind, name, mimeType, bytes, job.signal);
       if (!job.signal.aborted) setFile({ ...metadata, status: 'ready', content: document });
     } catch {
       if (!job.signal.aborted) setFile({ ...metadata, status: 'error' });
     }
-  }, [showViewer]);
+  }, [confirmDiscard, loadWorkspace, requestPassphrase, showViewer, user?.uid]);
+
+  React.useEffect(() => {
+    const onLaunch = (event: Event) => {
+      if (isDesktopLocked()) return;
+      const detail = (event as CustomEvent<DocumentWorkspaceLaunchDetail>).detail;
+      if (!detail) return;
+      if (workspace?.kind === 'excel' && detail.kind === 'pdf' && detail.payload.fromWorkbook) {
+        setPrintLayout(detail);
+        setLayoutDirty(false);
+      } else if (confirmDiscard()) {
+        readJob.current?.abort();
+        loadWorkspace(detail);
+      }
+    };
+    const onClose = () => { if (confirmDiscard()) discardPreview(); };
+    window.addEventListener(DOCUMENT_WORKSPACE_OPEN_EVENT, onLaunch);
+    window.addEventListener(DOCUMENT_WORKSPACE_CLOSE_EVENT, onClose);
+    return () => {
+      window.removeEventListener(DOCUMENT_WORKSPACE_OPEN_EVENT, onLaunch);
+      window.removeEventListener(DOCUMENT_WORKSPACE_CLOSE_EVENT, onClose);
+    };
+  }, [confirmDiscard, discardPreview, loadWorkspace, workspace?.kind]);
+
+  React.useEffect(() => {
+    publishDocumentWorkspaceState({
+      open: open && Boolean(activeWorkspace),
+      mode: activeWorkspace?.kind || null,
+      title: activeWorkspace?.payload.title || '',
+      reportId: activeWorkspace?.payload.reportId,
+      isDirty: dirty || layoutDirty,
+    });
+  }, [activeWorkspace, dirty, layoutDirty, open]);
 
   React.useEffect(() => {
     const unsubscribe = getBridge()?.onDownloadCompleted?.((download) => {
       if (isDesktopLocked()) return;
+      if (workspace) return;
       if (printJob.current) {
         if (!printJob.current.signal.aborted) pendingDownload.current = download;
         return;
@@ -254,11 +383,20 @@ export function InAppDownloaderPreviewDialog() {
       unsubscribeCommand?.();
       window.removeEventListener(OPEN_EVENT, showViewer);
       window.removeEventListener(LOCK_EVENT, discardPreview);
-      readJob.current?.abort();
-      printJob.current?.abort();
-      window.clearTimeout(copyTimer.current);
     };
-  }, [discardPreview, openFile, showViewer]);
+  }, [discardPreview, openFile, showViewer, workspace]);
+
+  React.useEffect(() => () => {
+    readJob.current?.abort();
+    printJob.current?.abort();
+    window.clearTimeout(copyTimer.current);
+  }, []);
+
+  const lastUser = React.useRef(user?.uid);
+  React.useEffect(() => {
+    if (lastUser.current && lastUser.current !== user?.uid) discardPreview();
+    lastUser.current = user?.uid;
+  }, [discardPreview, user?.uid]);
 
   React.useLayoutEffect(() => {
     if (!pathname) return;
@@ -285,11 +423,11 @@ export function InAppDownloaderPreviewDialog() {
   }, []);
 
   const closeViewer = () => {
-    if (!printJob.current) discardPreview();
+    if (!printJob.current && confirmDiscard()) discardPreview();
   };
 
   const minimizeViewer = () => {
-    if (printJob.current) return;
+    if (printJob.current || dirty || layoutDirty || passphraseRequest) return;
     minimizing.current = true;
     if (scrollRef.current) {
       scrollPosition.current = { left: scrollRef.current.scrollLeft, top: scrollRef.current.scrollTop };
@@ -356,9 +494,32 @@ export function InAppDownloaderPreviewDialog() {
   React.useEffect(() => {
     if (!open) return;
     const onPrint = (event: Event) => {
-      void printPreview((event as CustomEvent<{ direct?: boolean }>).detail?.direct === true);
+      const direct = (event as CustomEvent<{ direct?: boolean }>).detail?.direct === true;
+      if (activeWorkspace) dispatchDocumentCommand('print', { direct });
+      else void printPreview(direct);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (activeWorkspace && !event.altKey && !passphraseRequest) {
+        const key = event.key.toLowerCase();
+        const modifier = event.ctrlKey || event.metaKey;
+        const inInput = event.target instanceof HTMLElement && Boolean(event.target.closest('input, textarea, [contenteditable=true]'));
+        const commands: Partial<Record<string, DocumentWorkspaceCommandName>> = {
+          p: 'print', s: event.shiftKey ? 'save-as' : 'save', z: event.shiftKey ? 'redo' : 'undo', y: 'redo', f: 'find',
+        };
+        const command = modifier
+          ? inInput && ['z', 'y'].includes(key) ? undefined : commands[key]
+          : key === 'f2' ? 'edit' : key === 'f9' ? 'recalculate' : undefined;
+        if (key === 'f1' || command) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (!event.repeat) {
+            if (key === 'f1') setHelp((value) => !value);
+            else if (command) dispatchDocumentCommand(command, { direct: key === 'p' && event.shiftKey });
+          }
+        }
+        return;
+      }
+      if (activeWorkspace) return;
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'p') return;
       if (event.shiftKey && !getBridge()?.printDocument) return;
       event.preventDefault();
@@ -371,7 +532,94 @@ export function InAppDownloaderPreviewDialog() {
       window.removeEventListener(PRINT_EVENT, onPrint);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [open, printPreview]);
+  }, [activeWorkspace, open, passphraseRequest, printPreview]);
+
+  const reportId = activeWorkspace?.payload.reportId;
+  const branchId = activeWorkspace?.payload.branchId;
+  const [templatePermission, setTemplatePermission] = React.useState('');
+  const permissionKey = activeWorkspace?.kind === 'pdf' && user && reportId && branchId
+    ? JSON.stringify([user.uid, branchId, reportId]) : '';
+
+  React.useEffect(() => {
+    if (!permissionKey || !user || !reportId || !branchId) return;
+    const controller = new AbortController();
+    void user.getIdToken().then(async (token) => {
+      const query = new URLSearchParams({ branchId, reportId });
+      const response = await fetch(`/api/documents/report-layout?${query}`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: controller.signal,
+      });
+      if (response.ok && !controller.signal.aborted) setTemplatePermission(permissionKey);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [branchId, permissionKey, reportId, user]);
+
+  const saveTemplate = async (patch: ReportTemplatePatch, institutional: boolean) => {
+    const token = await user?.getIdToken();
+    const response = await fetch('/api/documents/report-layout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
+      body: JSON.stringify({ branchId, reportId, patch, institutional }),
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => null);
+      throw new Error(result?.error || 'Could not save report layout.');
+    }
+  };
+
+  const auditAction = async (action: Parameters<typeof recordDocumentWorkspaceAudit>[0]['action']) => {
+    if (!activeWorkspace || !branchId) return;
+    await recordDocumentWorkspaceAudit({
+      action, title: activeWorkspace.payload.title, branchId, reportId, idToken: await user?.getIdToken(),
+    });
+  };
+
+  const finishPassphrase = (value: string | null) => {
+    const resolve = passwordResolver.current;
+    passwordResolver.current = null;
+    setPassphraseRequest(null);
+    setPassphrase('');
+    resolve?.(value);
+  };
+
+  const saveLocal = async (bytes: Uint8Array<ArrayBuffer>, fileName: string) => {
+    const owner = user?.uid || getActiveOfflineSession()?.uid;
+    if (!owner) throw new Error('Sign in to save an encrypted workbook.');
+    const password = await requestPassphrase('save');
+    if (!password || isDesktopLocked()) throw new Error('Encrypted save was cancelled.');
+    const blob = await encryptWorkbook(bytes, password, owner, fileName);
+    if (isDesktopLocked()) throw new Error('Unlock Ledger to save the workbook.');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName.replace(/\.[^.]+$/, '') + '.sgpc-workbook';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const openExternal = async (bytes: Uint8Array<ArrayBuffer>, fileName: string) => {
+    const launch = getBridge()?.openWorkbookInExcel;
+    if (!launch) throw new Error('Opening Microsoft Excel requires the Windows desktop app.');
+    const result = await launch({ bytes, fileName });
+    if (!result.success) throw new Error(result.error || (result.canceled ? 'Excel launch was cancelled.' : 'Could not open Microsoft Excel.'));
+  };
+
+  const openGoogleSheets = async (bytes: Uint8Array<ArrayBuffer>, fileName: string) => {
+    if (!user || !branchId) throw new Error('An institutional sign-in is required for Google Sheets.');
+    const token = await user.getIdToken();
+    const body = new FormData();
+    body.set('branchId', branchId);
+    body.set('workbook', new Blob([bytes]), fileName);
+    const response = await fetch('/api/documents/google-sheets', {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.spreadsheetId) {
+      throw new Error(result?.error || 'Google Sheets is unavailable. Continue editing this workbook in Ledger.');
+    }
+    const openSpreadsheet = getBridge()?.openGoogleSpreadsheet;
+    if (openSpreadsheet) await openSpreadsheet(result.spreadsheetId);
+    else window.open(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(result.spreadsheetId)}/edit`, '_blank', 'noopener,noreferrer');
+  };
 
   const copyText = async () => {
     if (content?.kind !== 'text') return;
@@ -425,7 +673,7 @@ export function InAppDownloaderPreviewDialog() {
           <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-300" />
           <span className="min-w-0 text-left">
             <span className="block text-xs font-semibold">{t('Restore preview', 'ਝਲਕ ਮੁੜ ਖੋਲ੍ਹੋ')}</span>
-            {file && <span className="block max-w-56 truncate text-xs text-slate-300" title={file.name}>{file.name}</span>}
+            {(activeWorkspace || file) && <span className="block max-w-56 truncate text-xs text-slate-300">{activeWorkspace?.payload.title || file?.name}</span>}
           </span>
           <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-300" />
         </Button>
@@ -436,7 +684,10 @@ export function InAppDownloaderPreviewDialog() {
         <DialogPrimitive.Content
           lang={language}
           className="sgpc-file-preview-dialog fixed inset-0 z-[101] flex h-dvh w-full flex-col bg-slate-100 font-body text-slate-900 outline-none"
-          onEscapeKeyDown={(event) => { if (printJob.current) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => {
+            if (printJob.current || passphraseRequest) event.preventDefault();
+            if (passphraseRequest) finishPassphrase(null);
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             titleRef.current?.focus();
@@ -452,13 +703,13 @@ export function InAppDownloaderPreviewDialog() {
                 <FileText className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <DialogTitle ref={titleRef} tabIndex={-1} className="text-base font-semibold tracking-normal outline-none">{title}</DialogTitle>
+                <DialogTitle ref={titleRef} tabIndex={-1} className="text-base font-semibold tracking-normal outline-none">{activeWorkspace?.payload.title || title}</DialogTitle>
                 <DialogDescription className="sr-only">{t('View and print a local file or a completed download.', 'ਸਥਾਨਕ ਫ਼ਾਈਲ ਜਾਂ ਡਾਊਨਲੋਡ ਹੋਈ ਫ਼ਾਈਲ ਵੇਖੋ ਅਤੇ ਪ੍ਰਿੰਟ ਕਰੋ।')}</DialogDescription>
                 {file && <p className="mt-1 truncate text-xs text-slate-300" title={file.name}>{file.name}</p>}
               </div>
               {file && <span className="hidden shrink-0 text-xs tabular-nums text-slate-300 sm:inline">{fileType} · {formatSize(file.size, language)}</span>}
               <div className="flex shrink-0 items-center gap-1 border-l border-slate-700 pl-2">
-                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={minimizeLabel} title={minimizeLabel} onClick={minimizeViewer} disabled={printing}>
+                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={minimizeLabel} title={minimizeLabel} onClick={minimizeViewer} disabled={printing || dirty || layoutDirty || Boolean(passphraseRequest)}>
                   <Minus aria-hidden="true" className="h-4 w-4" />
                 </Button>
                 <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={closeLabel} title={closeLabel} onClick={closeViewer} disabled={printing}>
@@ -475,14 +726,30 @@ export function InAppDownloaderPreviewDialog() {
               <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => inputRef.current?.click()} disabled={printing}>
                 <FolderOpen aria-hidden="true" className="h-4 w-4" />{openLabel}
               </Button>
-              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300" onClick={() => void printPreview(false)} disabled={!printable || printing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
+              {activeWorkspace && (
+                <>
+                  {printLayout && <Button variant="outline" className={TOOL_BUTTON} onClick={() => {
+                    if (layoutDirty && !window.confirm('Discard this print layout?')) return;
+                    setPrintLayout(null);
+                    setLayoutDirty(false);
+                  }}>Back to Excel</Button>}
+                  {activeWorkspace.kind === 'excel' && <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('edit')}>Edit cell</Button>}
+                  <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('save')} aria-keyshortcuts="Control+S Meta+S">Save</Button>
+                  <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand(activeWorkspace.kind === 'excel' ? 'print' : 'toggle-designer')}>PDF Layout</Button>
+                  <Button variant="outline" className={TOOL_BUTTON} onClick={() => setHelp((value) => !value)} aria-keyshortcuts="F1" aria-expanded={help}>F1 Help</Button>
+                </>
+              )}
+              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300"
+                onClick={() => activeWorkspace ? dispatchDocumentCommand('print') : void printPreview(false)}
+                disabled={(!activeWorkspace && !printable) || printing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
                 {printing ? <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <Printer aria-hidden="true" className="h-4 w-4" />}
                 {printing ? t('Preparing print…', 'ਪ੍ਰਿੰਟ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ…') : printLabel}
               </Button>
-              {bridge?.printDocument && (
+              {bridge?.printDocument && activeWorkspace?.kind !== 'excel' && (
                 <Button
                   type="button" size="sm" variant="outline" className={TOOL_BUTTON}
-                  onClick={() => void printPreview(true)} disabled={!printable || printing}
+                  onClick={() => activeWorkspace ? dispatchDocumentCommand('print', { direct: true }) : void printPreview(true)}
+                  disabled={(!activeWorkspace && !printable) || printing}
                   aria-keyshortcuts="Control+Shift+P" title={`${directPrintLabel} (Ctrl+Shift+P)`}
                 >
                   <Printer aria-hidden="true" className="h-4 w-4" />{directPrintLabel}
@@ -536,6 +803,47 @@ export function InAppDownloaderPreviewDialog() {
             </div>
           </header>
 
+          {help && activeWorkspace && (
+            <p className="border-b bg-sky-50 px-4 py-2 text-sm text-slate-800">
+              Ctrl+P Print · Ctrl+S Save · Ctrl+Shift+S Save as · Ctrl+Z Undo · Ctrl+Y Redo · Ctrl+F Find
+              {activeWorkspace.kind === 'excel' && ' · F2 Edit cell · F9 Recalculate'}
+            </p>
+          )}
+          {encryptedError && <p role="alert" className="border-b bg-rose-50 px-4 py-2 text-sm text-rose-900">{encryptedError}</p>}
+          {passphraseRequest && (
+            <form className="flex flex-wrap items-end gap-2 border-b border-slate-200 bg-white px-4 py-3" onSubmit={(event) => {
+              event.preventDefault();
+              finishPassphrase(passphrase);
+            }}>
+              <label className="grid gap-1 text-sm font-medium">
+                {passphraseRequest === 'save' ? 'Set a workbook passphrase' : 'Enter the workbook passphrase'}
+                <input autoFocus className="h-9 rounded-md border border-slate-400 px-2" type="password" required
+                  autoComplete={passphraseRequest === 'save' ? 'new-password' : 'current-password'}
+                  minLength={passphraseRequest === 'save' ? 12 : undefined} maxLength={256}
+                  value={passphrase} onChange={(event) => setPassphrase(event.target.value)} />
+              </label>
+              <Button type="submit">{passphraseRequest === 'save' ? 'Save encrypted copy' : 'Unlock workbook'}</Button>
+              <Button type="button" variant="outline" onClick={() => finishPassphrase(null)}>Cancel</Button>
+            </form>
+          )}
+
+          {workspace?.kind === 'excel' && (
+            <div key={revision} className={printLayout ? 'hidden' : 'flex min-h-0 flex-1 flex-col overflow-hidden'}>
+              <ExcelDocumentWorkspace payload={workspace.payload} active={!printLayout && !passphraseRequest}
+                onDirtyChange={setDirty} onAction={auditAction} onSaveLocal={saveLocal}
+                onOpenExternal={bridge?.openWorkbookInExcel ? openExternal : undefined}
+                onGoogleSheets={user && workspace.payload.branchId ? openGoogleSheets : undefined} />
+            </div>
+          )}
+          {activeWorkspace?.kind === 'pdf' && (
+            <div key={`pdf-${revision}`} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <PdfDesignerWorkspace payload={activeWorkspace.payload} active={!passphraseRequest}
+                onDirtyChange={printLayout ? setLayoutDirty : setDirty}
+                onAction={auditAction}
+                onSaveTemplate={permissionKey && templatePermission === permissionKey ? saveTemplate : undefined} />
+            </div>
+          )}
+
           {actionError && (
             <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-900 sm:px-6">
               {actionError === 'print' ? t('Could not print the file.', 'ਫ਼ਾਈਲ ਪ੍ਰਿੰਟ ਨਹੀਂ ਹੋ ਸਕੀ।') : actionError === 'copy' ? t('Could not copy the text.', 'ਟੈਕਸਟ ਕਾਪੀ ਨਹੀਂ ਹੋ ਸਕਿਆ।') : t('Could not open the saved file location.', 'ਸੰਭਾਲੀ ਫ਼ਾਈਲ ਦੀ ਥਾਂ ਨਹੀਂ ਖੋਲ੍ਹੀ ਜਾ ਸਕੀ।')}
@@ -547,7 +855,7 @@ export function InAppDownloaderPreviewDialog() {
             </p>
           )}
 
-          <div ref={setScrollElement} className="sgpc-file-preview-scroll min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={file?.status === 'loading' || printing}>
+          {!activeWorkspace && <div ref={setScrollElement} className="sgpc-file-preview-scroll min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={file?.status === 'loading' || printing}>
             {!file && <PreviewMessage icon={FileIcon} title={t('Choose a file to preview', 'ਝਲਕ ਲਈ ਫ਼ਾਈਲ ਚੁਣੋ')} description={t('Open a PDF, image, spreadsheet, or text file.', 'PDF, ਤਸਵੀਰ, ਸਪ੍ਰੈਡਸ਼ੀਟ ਜਾਂ ਟੈਕਸਟ ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ।')} />}
             {file?.status === 'loading' && <PreviewMessage icon={LoaderCircle} title={loadingLabel} loading />}
             {file?.status === 'error' && <PreviewMessage icon={FileText} title={errorLabel} description={file.tooLarge ? t('The download exceeds the in-app preview size limit. Use Show in folder to locate it.', 'ਡਾਊਨਲੋਡ ਝਲਕ ਦੀ ਆਕਾਰ ਸੀਮਾ ਤੋਂ ਵੱਡਾ ਹੈ। ਫ਼ਾਈਲ ਲੱਭਣ ਲਈ ਫੋਲਡਰ ਵਿੱਚ ਵੇਖੋ।') : undefined} />}
@@ -582,7 +890,7 @@ export function InAppDownloaderPreviewDialog() {
                 </table>
               </div>
             ) : <PreviewMessage icon={FileText} title={t('This sheet is empty.', 'ਇਹ ਸ਼ੀਟ ਖਾਲੀ ਹੈ।')} />)}
-          </div>
+          </div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </Dialog>

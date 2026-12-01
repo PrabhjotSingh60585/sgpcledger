@@ -11,8 +11,8 @@ export type ReportModuleId =
   | 'admin_audit';
 
 export type ReportDataType = 'text' | 'currency' | 'number' | 'date' | 'percentage' | 'badge';
-export type ReportAlignment = 'left' | 'center' | 'right';
-export type PaperSize = 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+export type ReportAlignment = 'left' | 'center' | 'right' | 'justified';
+export type PaperSize = 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Custom';
 export type PageOrientation = 'portrait' | 'landscape' | 'auto';
 
 export interface ReportFieldDefinition {
@@ -99,7 +99,23 @@ export interface PdfCustomSettings {
   singlePageFit: boolean;
   repeatHeaders: boolean;
   watermarkText?: string;
+  watermarkOpacity?: number;
   language: 'en' | 'pa' | 'hi';
+  scaleMode?: 'fit_width' | 'fit_page' | 'custom';
+  scalePercent?: number;
+  customWidthMm?: number;
+  customHeightMm?: number;
+  fontFamily?: 'helvetica' | 'times' | 'courier' | 'gurmukhi';
+  fontWeight?: 'normal' | 'bold';
+  fontColor?: string;
+  textWrap?: boolean;
+  hideEmptyColumns?: boolean;
+  qrCodeEnabled?: boolean;
+  stampText?: string;
+  stampPosition?: 'bottom-right' | 'bottom-left' | 'top-right';
+  manualPageBreaks?: number[];
+  printAreaMode?: 'all' | 'range';
+  printPageRange?: string;
 
   // Header Customization
   showHeader: boolean;
