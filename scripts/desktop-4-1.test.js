@@ -71,7 +71,7 @@ test('3. Electron main.js & preload.js expose multi-window IPC and Desktop 4.1.0
   assert.ok(mainSrc.includes("ipcMain.handle('desktop:focus-window'"));
   assert.ok(preloadSrc.includes('listWorkspaceWindows'));
   assert.ok(preloadSrc.includes('focusWorkspaceWindow'));
-  assert.equal(manifest.CURRENT_APP_VERSION, '4.1.0');
+  assert.ok(['4.1.0', '5.0.0'].includes(manifest.CURRENT_APP_VERSION));
 });
 
 test('4. Google Drive normalizer, notification-only updater & installer-only build config', () => {

@@ -11,6 +11,12 @@ export interface VerifiedReportDefinition {
   sourceTab: string;
   sourceFunctionId: string;
   dataProviderId: string;
+  templateId: string;
+  renderingEngine: 'universal-report-engine' | 'dedicated-generator';
+  pdfHandler: string;
+  excelHandler: string;
+  printHandler: string;
+  previewHandler: string;
   requiredPermissions: string[];
   supportedFilters: string[];
   supportedFormats: string[];
@@ -49,6 +55,8 @@ const DISABLED_UNTIL_VERIFIED = new Set([
 // category-level handler is not sufficient evidence for a report contract.
 const EXPLICIT_PROVIDER_IDS = new Set([
   'acc_tally_recon', 'acc_unmapped_ledgers', 'acc_duplicate_vouchers', 'acc_missing_journal_register', 'acc_unbalanced_entries', 'acc_mapping_coverage', 'acc_posted_vs_unposted', 'acc_integration_health',
+  'acc_day_book', 'acc_cash_book', 'acc_bank_book', 'acc_journal_register', 'acc_receipt_register', 'acc_payment_register', 'acc_contra_register', 'acc_group_summary',
+  'acc_trial_balance_tally', 'acc_balance_sheet_tally', 'acc_income_expenditure_tally', 'acc_cash_flow_statement', 'acc_receivables_ageing', 'acc_payables_ageing', 'acc_cheque_register', 'acc_period_closing_audit', 'acc_reversal_register',
   'fee_demand_vs_collection', 'fee_aging_outstanding', 'fee_bank_credit_recon', 'fee_overrides_adjustments', 'fee_receivable_movement',
   'budget_sanctioned_vs_actual', 'budget_vs_commitments', 'advance_utilization_aging', 'grant_receipt_vs_utilization',
   'salary_variance_calc', 'salary_biometric_missing', 'salary_leave_deductions', 'staff_document_expiry',
@@ -68,6 +76,12 @@ function toVerifiedDefinition(def: ReportDefinition): VerifiedReportDefinition {
     sourceTab: source.tab,
     sourceFunctionId: `${def.moduleId}.reports.${def.id}`,
     dataProviderId: hasProvider ? `universal-report.${def.moduleId}` : '',
+    templateId: def.id,
+    renderingEngine: 'universal-report-engine',
+    pdfHandler: 'buildPdfReport',
+    excelHandler: 'buildExcelReport',
+    printHandler: 'window.print / buildPdfReport',
+    previewHandler: 'UniversalReportViewerDialog',
     requiredPermissions: ['reports.view'],
     supportedFilters: ['branch', 'financialYear', ...(def.supportedFilters || [])],
     supportedFormats: def.supportedFormats || [],

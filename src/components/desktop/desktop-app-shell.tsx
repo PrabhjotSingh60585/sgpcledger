@@ -61,6 +61,8 @@ import {
   Search,
   Printer,
   Download,
+  Bot,
+  Briefcase,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useAuth } from '@/firebase';
@@ -518,7 +520,22 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       }
       if (ctrl && e.shiftKey && key === 'w') {
         e.preventDefault();
-        (window as any).electronAPI?.openPublicWebsite?.();
+        navigateTo('/dashboard/desktop-os?tab=workspaces', 'OS');
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'a') {
+        e.preventDefault();
+        navigateTo('/dashboard/desktop-os?tab=copilot', 'OS');
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'b') {
+        e.preventDefault();
+        navigateTo('/dashboard/desktop-os?tab=backup', 'OS');
+        return;
+      }
+      if (ctrl && e.shiftKey && key === 'r') {
+        e.preventDefault();
+        navigateTo('/dashboard/reports', 'RC');
         return;
       }
       if (ctrl && key === 's') {
@@ -1013,6 +1030,22 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => navigateTo('/dashboard/desktop-os?tab=workspaces', 'OS')}
+              title="Intelligent Workspace Manager (Ctrl+Shift+W)"
+              className="inline-flex items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#E2E9F2]"
+            >
+              <Briefcase className="h-3.5 w-3.5 text-[#102D50]" /> Workspace
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('/dashboard/desktop-os?tab=copilot', 'OS')}
+              title="SGPC Copilot — Institutional Assistant (Ctrl+Shift+A)"
+              className="inline-flex items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2 py-0.5 font-semibold text-white hover:bg-[#173B66]"
+            >
+              <Bot className="h-3.5 w-3.5 text-[#F8D26A]" /> Copilot
+            </button>
+            <button
+              type="button"
               onClick={() =>
                 updatePrefs({
                   splitScreenPath: prefs.splitScreenPath
@@ -1259,7 +1292,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={handleRefreshWorkspace}
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> Desktop 4.1.0
+              <RefreshCw className="h-3 w-3" /> Desktop 5.0.0
             </button>
           </div>
         </footer>

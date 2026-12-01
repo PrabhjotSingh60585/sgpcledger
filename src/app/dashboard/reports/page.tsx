@@ -66,12 +66,16 @@ import {
   getUnifiedReportCatalog,
 } from '@/lib/reporting/unified-report-catalog';
 import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
+import { generateUniversalReportData } from '@/lib/reporting/universal-report-data-adapter';
+import { useReportContext } from '@/lib/reporting/report-context';
+import { useToast } from '@/hooks/use-toast';
 
 interface ReportCardProps {
   report: UnifiedReportItem;
   header: string;
   userId?: string;
   onOpenViewer?: (reportDef: ReportDefinition) => void;
+  onDirectExport?: (reportDef: ReportDefinition, mode: 'pdf' | 'excel' | 'print') => void;
   onOpenDesigner?: (reportId: string) => void;
   canDesign?: boolean;
 }
@@ -81,6 +85,7 @@ const ReportCard = ({
   header,
   userId,
   onOpenViewer,
+  onDirectExport,
   onOpenDesigner,
   canDesign,
 }: ReportCardProps) => {
@@ -132,6 +137,14 @@ const ReportCard = ({
       }
     : undefined;
 
+  const directAction = (mode: 'pdf' | 'excel' | 'print') =>
+    report.registryId && onDirectExport
+      ? () => {
+          const definition = getReportDefinition(report.registryId!);
+          if (definition) onDirectExport(definition, mode);
+        }
+      : openViewer;
+
   return (
     <Card className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 dark:border-slate-800">
       <CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] sm:items-center">
@@ -163,9 +176,9 @@ const ReportCard = ({
 
         <div className="flex items-center justify-start gap-0.5 sm:justify-end">
           <ActionButton label="Preview" icon={Eye} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!canPreview} />
-          <ActionButton label="PDF" icon={FileDown} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!report.registryId && !report.href} />
-          <ActionButton label="Excel" icon={FileSpreadsheet} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={Boolean(report.registryId ? !openViewer : !report.href || !report.format.toLowerCase().includes('excel'))} />
-          <ActionButton label="Print" icon={Printer} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!report.registryId && !report.href} />
+          <ActionButton label="PDF" icon={FileDown} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('pdf')} disabled={!report.registryId && !report.href} />
+          <ActionButton label="Excel" icon={FileSpreadsheet} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('excel')} disabled={Boolean(report.registryId ? !onDirectExport : !report.href || !report.format.toLowerCase().includes('excel'))} />
+          <ActionButton label="Print" icon={Printer} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('print')} disabled={!report.registryId && !report.href} />
           {canDesign && report.registryId && onOpenDesigner && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Customize template" onClick={() => onOpenDesigner(report.registryId!)}>
               <Sliders className="h-3.5 w-3.5" />
@@ -181,6 +194,9 @@ const ReportCard = ({
 };
 
 export default function ReportsPage() {
+  const contextData = useData();
+  const { exportPdf, exportExcel } = useReportContext();
+  const { toast } = useToast();
   const {
     currentUser,
     currentUserRole,
@@ -190,7 +206,7 @@ export default function ReportsPage() {
     selectedUserIdForAdmin,
     safeNonAdminUsers,
     setSelectedUserIdForAdmin,
-  } = useData();
+  } = contextData;
 
   const isSuperAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin';
   const isExecutive = currentUserRole === 'executive' || currentUserProfile?.role === 'executive';
@@ -311,6 +327,61 @@ export default function ReportsPage() {
   const handleOpenViewer = (reportDef: ReportDefinition) => {
     setViewerReport(reportDef);
     setIsViewerOpen(true);
+  };
+
+  const handleDirectExport = async (reportDef: ReportDefinition, mode: 'pdf' | 'excel' | 'print') => {
+    try {
+      const reportData = generateUniversalReportData(reportDef.id, contextData, {
+        branchId: effectiveBranchId || undefined,
+        financialYear: selectedFinancialYear,
+      });
+      if (!reportData.rows.length) {
+        toast({
+          title: 'No Records in Current Filter',
+          description: 'Opening report viewer so you can adjust branch or financial year filters.',
+        });
+        handleOpenViewer(reportDef);
+        return;
+      }
+      const payload = {
+        filename: `${reportDef.id}_${selectedFinancialYear}`,
+        metadata: {
+          title: reportDef.title,
+          subtitle: reportDef.description,
+          branchName: reportHeader,
+          sessionOrPeriod: selectedFinancialYear,
+          reportTemplateId: reportDef.id,
+          category: reportDef.category,
+        },
+        tableData: {
+          columns: reportData.columns.map((c) => ({
+            id: c.id,
+            header: c.header,
+            type: c.type,
+            align: c.align,
+            width: c.width,
+          })),
+          rows: reportData.rows,
+          totalsRow: reportData.totals,
+        },
+      };
+      if (mode === 'excel') {
+        await exportExcel(payload);
+        toast({ title: 'Excel Exported', description: `${reportDef.title} downloaded as .xlsx` });
+      } else if (mode === 'pdf') {
+        await exportPdf(payload);
+        toast({ title: 'PDF Exported', description: `${reportDef.title} downloaded as .pdf` });
+      } else {
+        await exportPdf(payload);
+        if (typeof window !== 'undefined') window.print();
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Export Failed',
+        description: err?.message || 'Unable to export report directly.',
+        variant: 'destructive',
+      });
+    }
   };
 
   const handleOpenDesigner = (reportId: string) => {
@@ -584,6 +655,7 @@ export default function ReportsPage() {
                     header={reportHeader}
                     userId={selectedUserIdForAdmin || undefined}
                     onOpenViewer={handleOpenViewer}
+                    onDirectExport={handleDirectExport}
                     onOpenDesigner={handleOpenDesigner}
                     canDesign={isSuperAdmin || isExecutive}
                   />

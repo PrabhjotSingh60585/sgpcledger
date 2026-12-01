@@ -119,6 +119,27 @@ export async function saveReportTemplate(
 }
 
 /**
+ * Bidirectional adapter for dedicated report generators (Advance Summary, Salary Bill,
+ * Attendance Sheet, Approved Budget) so their original settings stay linked to the
+ * central Firestore template without replacing their dedicated rendering engines.
+ */
+export async function syncDedicatedSettingsToCentralTemplate(
+  reportId: string,
+  branchId: string | undefined,
+  pdfPatch: Partial<PdfCustomSettings>,
+  excelPatch?: Partial<ExcelCustomSettings>,
+  user?: { id: string; name?: string }
+): Promise<ReportCustomizationTemplate> {
+  const existing = await getReportTemplate(reportId, branchId);
+  const merged: ReportCustomizationTemplate = {
+    ...existing,
+    pdf: { ...existing.pdf, ...pdfPatch },
+    excel: excelPatch ? { ...existing.excel, ...excelPatch } : existing.excel,
+  };
+  return saveReportTemplate(merged, branchId, user);
+}
+
+/**
  * Reset template back to factory defaults
  */
 export async function resetReportTemplateToDefault(

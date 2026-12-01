@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+
+const ROOT = path.join(__dirname, '..');
+
+function loadTsModule(relPath) {
+  const fullPath = path.join(ROOT, relPath);
+  const source = fs.readFileSync(fullPath, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  }).outputText;
+
+  const mod = { exports: {} };
+  const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', compiled);
+  fn((id) => require(id), mod, mod.exports, fullPath, path.dirname(fullPath));
+  return mod.exports;
+}
+
+const ws5 = loadTsModule('src/lib/desktop-workspaces-5.ts');
+const audit5 = loadTsModule('src/lib/desktop-audit-intelligence-5.ts');
+const manifest = loadTsModule('src/lib/desktop-release-manifest.ts');
+
+test('1. Desktop 5.0 defines all 7 Intelligent Workspace profiles & 6 Office Suite apps', () => {
+  assert.equal(ws5.INTELLIGENT_WORKSPACE_PROFILES.length, 7);
+  assert.equal(ws5.SGPC_OFFICE_SUITE_APPS.length, 6);
+  const roles = ws5.INTELLIGENT_WORKSPACE_PROFILES.map((w) => w.roleTitle);
+  assert.ok(roles.includes('Accountant'));
+  assert.ok(roles.includes('Principal'));
+  assert.ok(roles.includes('Auditor'));
+});
+
+test('2. Continuous Audit Intelligence flags duplicate bills and >= ₹5,000 missing approvals', () => {
+  const summary = audit5.runContinuousAuditIntelligence({
+    expenses: [
+      { id: 'e1', vendorName: 'ABC Stationers', date: '2026-11-10', amount: 8000, status: 'pending', billNumber: 'B1' },
+      { id: 'e2', vendorName: 'ABC Stationers', date: '2026-11-10', amount: 8000, status: 'approved', billNumber: 'B1' },
+    ],
+    accounts: [{ id: 'a1', name: 'Bank HDFC' }],
+    bankTransactions: [{ id: 'bt1', amount: 1200, status: 'unmatched' }],
+  });
+  assert.ok(summary.criticalCount >= 2);
+  assert.ok(summary.findings.some((f) => f.category === 'Duplicate Bill'));
+  assert.ok(summary.findings.some((f) => f.category === 'Approval Control'));
+  assert.ok(summary.findings.some((f) => f.category === 'Unmapped Account'));
+  assert.ok(summary.findings.some((f) => f.category === 'Unreconciled Bank'));
+
+  const inbox = audit5.buildInstitutionalTaskInbox({
+    auditSummary: summary,
+    pendingLeavesCount: 2,
+    pendingSalariesCount: 1,
+    pendingPurchasesCount: 3,
+    pendingPapersCount: 1,
+    localBackupCount: 0,
+  });
+  assert.ok(inbox.length >= 5);
+});
+
+test('3. Desktop 5.0 manifest, Copilot API & Encrypted Local Vault exist cleanly', () => {
+  assert.equal(manifest.CURRENT_APP_VERSION, '5.0.0');
+  const copilotSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/desktop-copilot/route.ts'), 'utf8');
+  assert.ok(copilotSrc.includes('advisoryOnly: true'));
+  const vaultSrc = fs.readFileSync(path.join(ROOT, 'src/lib/offline/desktop-local-db-5.ts'), 'utf8');
+  assert.ok(vaultSrc.includes('AES-GCM'));
+  assert.ok(vaultSrc.includes('SGPC_Ledger_OS_5'));
+});
