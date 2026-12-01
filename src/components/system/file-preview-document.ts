@@ -5,7 +5,7 @@ export type PreviewKind = 'pdf' | 'image' | 'spreadsheet' | 'text' | 'unsupporte
 export type PreviewDocument =
   | { kind: 'pdf'; pdf: PDFDocumentProxy }
   | { kind: 'image'; url: string; width: number }
-  | { kind: 'spreadsheet'; sheets: Array<{ name: string; rows: string[][]; truncated: boolean }> }
+  | { kind: 'spreadsheet'; sheets: Array<{ name: string; rows: string[][]; truncated: boolean; firstRow:number; firstColumn:number }> }
   | { kind: 'text'; text: string; truncated: boolean }
   | { kind: 'unsupported' };
 
@@ -23,7 +23,7 @@ export function getPreviewKind(filename: string, mimeType: string): PreviewKind 
   const mime = mimeType.toLowerCase().split(';', 1)[0].trim();
   if (name.endsWith('.pdf') || mime === 'application/pdf' || mime === 'application/x-pdf') return 'pdf';
   if (Object.hasOwn(IMAGE_TYPES, name.split('.').pop() ?? '') || mime.startsWith('image/')) return 'image';
-  if (/\.(xlsx|xls|csv|tsv|ods)$/.test(name) || /spreadsheet|excel|\bcsv\b|tab-separated-values/.test(mime)) return 'spreadsheet';
+  if (/\.(xlsx|xlsm|xlsb|xls|csv|tsv|ods)$/.test(name) || /spreadsheet|excel|\bcsv\b|tab-separated-values/.test(mime)) return 'spreadsheet';
   if (/\.(txt|log|json|md|xml|html?|sql|dat|js|ts|css)$/.test(name) || /^text\/|\b(json|xml)\b/.test(mime)) return 'text';
   return 'unsupported';
 }
@@ -102,7 +102,7 @@ export async function readPreviewDocument(
     const sheets = workbook.SheetNames.map((name) => {
       const sheet = workbook.Sheets[name];
       const reference = sheet['!ref'];
-      if (!reference) return { name, rows: [], truncated: false };
+      if (!reference) return { name, rows: [], truncated: false, firstRow:0, firstColumn:0 };
       const fullRange = xlsx.utils.decode_range(reference);
       const range = {
         s: fullRange.s,
@@ -113,6 +113,7 @@ export async function readPreviewDocument(
       };
       return {
         name,
+        firstRow:range.s.r, firstColumn:range.s.c,
         rows: xlsx.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '', raw: false, range }),
         truncated: fullRange.e.r > range.e.r || fullRange.e.c > range.e.c,
       };

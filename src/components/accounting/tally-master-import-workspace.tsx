@@ -174,10 +174,10 @@ export function TallyMasterImportWorkspace({
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
                 <Layers className="h-5 w-5 text-indigo-600" />
-                Tally Master Import
+                Master Merge
               </CardTitle>
               <CardDescription>
-                Accounting structure and Chart of Accounts manager · Importing masters never creates transactions or auto-mappings
+                Review Tally ledger identities alongside SGPC chart heads. Importing masters never creates transactions or auto-mappings.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">

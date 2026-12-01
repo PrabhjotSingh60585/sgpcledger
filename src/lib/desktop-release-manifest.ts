@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.3';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
+export const CURRENT_APP_VERSION = '4.0.4';
+export const CURRENT_BUILD_NUMBER = '2026.11.30-D44';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,22 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.0.4',
+    punjabiTitle: 'SGPC Ledger Desktop 4.0.4',
+    releaseDate: '2026-11-30',
+    commitRef: '',
+    channel: 'desktop-stable',
+    summary: 'Search authorised records and work with spreadsheet copies from File Preview.',
+    highlights: [
+      {id:'gateway-records',category:'Feature',title:'Universal Search',description:'Search registered commands and authorised records by reference, value or date. Open matching records and indexed preview cells.',scopes:['Desktop','Web'],shortcutHint:'Ctrl+K'},
+      {id:'workbook-editor',category:'Desktop Improvement',title:'Spreadsheet workspace',description:'Edit supported workbooks offline and export a separate XLSX or CSV copy. Connect Google Sheets with consent or open a copy in Microsoft Excel.',scopes:['Desktop'],shortcutHint:'Ctrl+O'},
+      {id:'dashboard-dates',category:'Portal Improvement',title:'Institutional analytics',description:'Filter branch charts by date, open the source report and export metrics.',scopes:['Desktop','Institutional','Auditor','Principal']},
+    ],
+    walkthroughs:[{title:'Edit a workbook copy',steps:['Open File Preview and select a workbook.','Choose Spreadsheet workspace.','Save the edited XLSX copy.']}],
+    shortcutTips:[{keys:'Ctrl+K',description:'Search authorised records and commands.'}],
+  },
+  {
+    version:'4.0.3', buildNumber:'2026.11.29-D43',
     releaseName: 'SGPC Ledger Desktop 4.0.3 — Shortcuts, Help & Dashboard Insights',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.3 — ਸ਼ਾਰਟਕੱਟ, ਸਹਾਇਤਾ ਅਤੇ ਡੈਸ਼ਬੋਰਡ ਜਾਣਕਾਰੀ',
     releaseDate: '2026-11-29',

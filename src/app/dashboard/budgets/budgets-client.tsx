@@ -117,6 +117,7 @@ import {
   defaultHeads as initialDefaultHeads
 } from './budget-heads-data';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { buildBudgetChartAccounts } from '@/lib/budget-chart-generation';
 import { useTallyErpMappings } from '@/hooks/use-tally-erp-mappings';
 import { getStoredDayBook } from '@/lib/accounts-store';
 import { useLanguage } from '@/context/language-context';
@@ -708,6 +709,32 @@ export function BudgetsClient() {
 
       const updated = await updateBudgetStatus(activeBudget.id, 'APPROVED', approverName, approvalRemarks);
       if (updated) {
+        let chartSyncMessage = '';
+        const chartBranchId = currentBranchId || updated.branchId || updated.institutionId;
+        try {
+          if (!currentUser || !chartBranchId) throw new Error('Sign in to an authorised institution before generating chart accounts.');
+          const token = await currentUser.getIdToken();
+          const chartAccounts = buildBudgetChartAccounts(updated, chartBranchId);
+          let created = 0;
+          let updatedCount = 0;
+          let skipped = 0;
+          for (let offset = 0; offset < chartAccounts.length; offset += 200) {
+            const chunk = chartAccounts.slice(offset, offset + 200);
+            const response = await fetch('/api/accounting/chart-of-accounts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ action: 'batch_upsert', branchId: chartBranchId, accounts: chunk }),
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success) throw new Error(result.error || 'Chart account update was rejected.');
+            created += result.created?.length || 0;
+            updatedCount += result.updated?.length || 0;
+            skipped += result.skipped?.length || 0;
+          }
+          chartSyncMessage = ` Chart heads: ${created} created, ${updatedCount} updated${skipped ? `, ${skipped} require review` : ''}. No vouchers were created.`;
+        } catch (chartError) {
+          chartSyncMessage = ` Budget approval succeeded, but chart generation needs retry: ${chartError instanceof Error ? chartError.message : 'account sync failed'}. No vouchers were created.`;
+        }
         const { registry, instruction } = await registerApprovedBudget(
           updated,
           approverName,
@@ -721,7 +748,7 @@ export function BudgetsClient() {
         setIsApproveOpen(false);
         toast({
           title: 'Budget Approved & Registered! 🏛️',
-          description: `Registered as ${registry.budgetId} in the Budget Registry with Instruction Directive ${registry.instructionId}.`
+          description: `Registered as ${registry.budgetId} in the Budget Registry with Instruction Directive ${registry.instructionId}.${chartSyncMessage}`
         });
       }
     } catch (err: any) {

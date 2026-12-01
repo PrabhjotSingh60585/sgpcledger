@@ -257,7 +257,7 @@ function ScopedAccountingIntegrationV3Shell() {
 
   return (
     <div className="space-y-4">
-      <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">V3 preview: imports and mapping decisions are session-only. Use the existing import workflow for persistent accounting posting and Tally XML export.</p>
+      <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Tally 3.0 workspace: imported masters, mappings, and vouchers remain session-only in this workspace. Approved budgets generate persistent chart heads separately; importing a budget never creates vouchers.</p>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-semibold text-slate-800">Tally 3.0 Workbench · FY {financialYear}</span>
@@ -292,7 +292,7 @@ function ScopedAccountingIntegrationV3Shell() {
             <Zap className="h-3.5 w-3.5 mr-1.5 text-amber-600" /> Tally Live Sync 4.0
           </TabsTrigger>
           <TabsTrigger value="master-import" className="text-xs">
-            <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Import
+            <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Merge
           </TabsTrigger>
           <TabsTrigger value="transaction-import" className="text-xs">
             <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Transaction Import

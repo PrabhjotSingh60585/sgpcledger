@@ -27,6 +27,7 @@ function DesktopEntryRedirect() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   return (
     <ThemeProvider
       attribute="class"
@@ -44,7 +45,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           </FirebaseClientProvider>
           <Toaster />
           <UniversalLetterPopupDialog />
-          <InAppDownloaderPreviewDialog />
+          {pathname !== '/dashboard' && !pathname?.startsWith('/dashboard/') && <InAppDownloaderPreviewDialog />}
           <OtaUpdateDialog />
         </NetworkStatusProvider>
       </LanguageProvider>

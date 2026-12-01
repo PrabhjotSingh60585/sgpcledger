@@ -1,6 +1,10 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
+import { useData } from '@/context/data-context';
+import { indexPreviewSheet, releasePreviewIndex } from '@/lib/preview-sheet-search';
+const SpreadsheetEditor = dynamic(() => import('./spreadsheet-editor'), { ssr: false });
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { usePathname } from 'next/navigation';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -134,6 +138,14 @@ export function InAppDownloaderPreviewDialog() {
   const pathname = usePathname();
   const [mode, setMode] = React.useState<'closed' | 'open' | 'minimized'>('closed');
   const [file, setFile] = React.useState<PreviewFile | null>(null);
+  const [editing, setEditing] = React.useState(false);
+  const workbookSource = React.useRef<File | null>(null);
+  const dirty = React.useRef(false);
+  const { currentUser, currentUserProfile, userPermissionOverrides, branchPermissionBoundaries } = useData();
+  const [searchable,setSearchable] = React.useState(false);
+  const [activeCell,setActiveCell] = React.useState('');
+  React.useEffect(() => {releasePreviewIndex(); setSearchable(false); return releasePreviewIndex;}, [currentUser,currentUserProfile,userPermissionOverrides,branchPermissionBoundaries]);
+  const mayDiscard = () => !dirty.current || window.confirm('Discard unsaved spreadsheet changes?');
   const [page, setPage] = React.useState(1);
   const [sheetIndex, setSheetIndex] = React.useState(0);
   const [zoom, setZoom] = React.useState<number | null>(null);
@@ -172,6 +184,10 @@ export function InAppDownloaderPreviewDialog() {
   }, []);
 
   const discardPreview = React.useCallback(() => {
+    dirty.current = false;
+    releasePreviewIndex(); setSearchable(false); setActiveCell('');
+    workbookSource.current = null;
+    setEditing(false);
     minimizing.current = false;
     restorePdfScrollPending.current = false;
     pendingDownload.current = null;
@@ -189,6 +205,11 @@ export function InAppDownloaderPreviewDialog() {
 
   const openFile = React.useCallback(async (source: File | CompletedDownload) => {
     if (isDesktopLocked()) return;
+    if (!mayDiscard()) return;
+    dirty.current = false;
+    setEditing(false);
+    releasePreviewIndex(); setSearchable(false); setActiveCell('');
+    workbookSource.current = null;
     const local = isLocalFile(source);
     const mimeType = (local ? source.type : source.mimeType ?? '').toLowerCase();
     const name = local ? source.name : source.filename || 'File';
@@ -214,6 +235,10 @@ export function InAppDownloaderPreviewDialog() {
         setFile({ ...metadata, status: 'ready', content: { kind } });
         return;
       }
+      if (kind === 'spreadsheet' && metadata.size > 20 * 1024 * 1024) {
+        setFile({ ...metadata, status: 'error', tooLarge: true });
+        return;
+      }
       let bytes: ArrayBuffer;
       if (local) {
         bytes = await source.arrayBuffer();
@@ -229,7 +254,10 @@ export function InAppDownloaderPreviewDialog() {
       }
       metadata = { ...metadata, size: bytes.byteLength };
       const document = await readPreviewDocument(kind, name, mimeType, bytes, job.signal);
-      if (!job.signal.aborted) setFile({ ...metadata, status: 'ready', content: document });
+      if (!job.signal.aborted) {
+        if (kind === 'spreadsheet') workbookSource.current = new File([bytes], name, {type: mimeType});
+        setFile({ ...metadata, status: 'ready', content: document });
+      }
     } catch {
       if (!job.signal.aborted) setFile({ ...metadata, status: 'error' });
     }
@@ -273,6 +301,22 @@ export function InAppDownloaderPreviewDialog() {
     return () => document.documentElement.removeAttribute(PREVIEW_OPEN);
   }, [open]);
 
+  async function enableSheetSearch() {
+    if (!currentUser || !workbookSource.current || content?.kind !== 'spreadsheet') return;
+    const job = readJob.current;
+    const { spreadsheetCompatibility } = await import('./spreadsheet-compatibility');
+    try {
+      const reason = await spreadsheetCompatibility(workbookSource.current);
+      if (!job || job.signal.aborted) return;
+      if (reason) { window.alert('Only unprotected, supported worksheets can be indexed.'); return; }
+      indexPreviewSheet(currentUser.uid, file!.name, content.sheets, (index,r,c) => {
+        setSheetIndex(index); setActiveCell(r+':'+c); showViewer();
+        requestAnimationFrame(() => document.getElementById('sgpc-preview-cell-'+r+'-'+c)?.scrollIntoView({block:'center'}));
+      });
+      setSearchable(true);
+    } catch { if (!job?.signal.aborted) window.alert('Unable to index this workbook.'); }
+  }
+
   const setScrollElement = React.useCallback((element: HTMLDivElement | null) => {
     scrollRef.current = element;
     element?.scrollTo(scrollPosition.current);
@@ -285,11 +329,11 @@ export function InAppDownloaderPreviewDialog() {
   }, []);
 
   const closeViewer = () => {
-    if (!printJob.current) discardPreview();
+    if (!printJob.current && mayDiscard()) discardPreview();
   };
 
   const minimizeViewer = () => {
-    if (printJob.current) return;
+    if (printJob.current || editing) return;
     minimizing.current = true;
     if (scrollRef.current) {
       scrollPosition.current = { left: scrollRef.current.scrollLeft, top: scrollRef.current.scrollTop };
@@ -359,6 +403,7 @@ export function InAppDownloaderPreviewDialog() {
       void printPreview((event as CustomEvent<{ direct?: boolean }>).detail?.direct === true);
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (editing) return;
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'p') return;
       if (event.shiftKey && !getBridge()?.printDocument) return;
       event.preventDefault();
@@ -371,7 +416,7 @@ export function InAppDownloaderPreviewDialog() {
       window.removeEventListener(PRINT_EVENT, onPrint);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [open, printPreview]);
+  }, [open, printPreview, editing]);
 
   const copyText = async () => {
     if (content?.kind !== 'text') return;
@@ -458,7 +503,7 @@ export function InAppDownloaderPreviewDialog() {
               </div>
               {file && <span className="hidden shrink-0 text-xs tabular-nums text-slate-300 sm:inline">{fileType} · {formatSize(file.size, language)}</span>}
               <div className="flex shrink-0 items-center gap-1 border-l border-slate-700 pl-2">
-                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={minimizeLabel} title={minimizeLabel} onClick={minimizeViewer} disabled={printing}>
+                <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={minimizeLabel} title={minimizeLabel} onClick={minimizeViewer} disabled={printing || editing}>
                   <Minus aria-hidden="true" className="h-4 w-4" />
                 </Button>
                 <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} aria-label={closeLabel} title={closeLabel} onClick={closeViewer} disabled={printing}>
@@ -475,14 +520,16 @@ export function InAppDownloaderPreviewDialog() {
               <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => inputRef.current?.click()} disabled={printing}>
                 <FolderOpen aria-hidden="true" className="h-4 w-4" />{openLabel}
               </Button>
-              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300" onClick={() => void printPreview(false)} disabled={!printable || printing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
+              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300" onClick={() => void printPreview(false)} disabled={!printable || printing || editing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
                 {printing ? <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <Printer aria-hidden="true" className="h-4 w-4" />}
                 {printing ? t('Preparing print…', 'ਪ੍ਰਿੰਟ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ…') : printLabel}
               </Button>
-              {bridge?.printDocument && (
+              {content?.kind === 'spreadsheet' && workbookSource.current && !editing && <Button type="button" size="sm" onClick={() => {releasePreviewIndex();setSearchable(false);setEditing(true);}}>Spreadsheet workspace</Button>}
+              {content?.kind === 'spreadsheet' && !editing && currentUser && <Button size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => {if(searchable){releasePreviewIndex();setSearchable(false);}else void enableSheetSearch();}}>{searchable ? 'Remove from search' : 'Search this workbook in Gateway'}</Button>}
+              {bridge?.printDocument && !editing && (
                 <Button
                   type="button" size="sm" variant="outline" className={TOOL_BUTTON}
-                  onClick={() => void printPreview(true)} disabled={!printable || printing}
+                  onClick={() => void printPreview(true)} disabled={!printable || printing || editing}
                   aria-keyshortcuts="Control+Shift+P" title={`${directPrintLabel} (Ctrl+Shift+P)`}
                 >
                   <Printer aria-hidden="true" className="h-4 w-4" />{directPrintLabel}
@@ -569,13 +616,15 @@ export function InAppDownloaderPreviewDialog() {
                 <pre className="min-h-64 whitespace-pre-wrap break-words rounded-sm border border-slate-200 bg-white p-4 font-mono text-sm leading-6 text-slate-900 shadow-sm sm:p-8">{content.text}</pre>
               </div>
             ) : <PreviewMessage icon={FileText} title={emptyLabel} />)}
-            {content?.kind === 'spreadsheet' && (sheet?.rows.length ? (
+            {editing && workbookSource.current && <SpreadsheetEditor source={workbookSource.current} dirty={dirty}
+              onPreview={(updated) => { dirty.current = false; void openFile(updated); }} />}
+            {!editing && content?.kind === 'spreadsheet' && (sheet?.rows.length ? (
               <div ref={paperRef} className="sgpc-file-preview-sheet min-w-full w-max px-3 py-4 sm:px-6 sm:py-6">
                 <table aria-label={sheet.name} className="min-w-full border-collapse border border-slate-300 bg-white text-sm text-slate-900 shadow-sm">
                   <tbody>
                     {sheet.rows.map((row, rowIndex) => (
                       <tr key={rowIndex} className={rowIndex === 0 ? 'bg-slate-200 font-semibold' : 'even:bg-slate-50'}>
-                        {row.map((cell, columnIndex) => <td key={columnIndex} className="whitespace-pre border border-slate-200 px-3 py-1.5">{cell}</td>)}
+                        {row.map((cell, columnIndex) => <td key={columnIndex} id={'sgpc-preview-cell-'+rowIndex+'-'+columnIndex} style={activeCell === rowIndex+':'+columnIndex ? {backgroundColor:'#fef08a'} : undefined} className="whitespace-pre border border-slate-200 px-3 py-1.5">{cell}</td>)}
                       </tr>
                     ))}
                   </tbody>

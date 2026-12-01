@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.29-D43';
+const CURRENT_BUILD_NUMBER = '2026.11.30-D44';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -3228,6 +3228,8 @@ ipcMain.handle('ota:install-later', async () => {
   } catch (_) {}
   return { success: true, savePath: pendingOtaExePath };
 });
+
+require('./desktop-spreadsheets').register({ ipcMain, dialog, shell, getDesktopIpcWindow });
 
 ipcMain.handle('file:preview-read', async (event, filePath) => {
   try {

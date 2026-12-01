@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,11 @@ import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { useData } from '@/context/data-context';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
+import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
+import { useSearchRecords } from '@/hooks/use-search-records';
+import { searchPreviewSheet } from '@/lib/preview-sheet-search';
+import { indexSearchText, searchScore } from '@/lib/sgpc-search';
+
 interface GatewayResultEntry {
   id: string;
   code: string;
@@ -32,6 +37,7 @@ interface GatewayResultEntry {
   shortcut?: string;
   kind: 'command' | 'register' | 'report' | 'record';
   baseCommand?: GatewayCommand;
+  openCell?: () => void;
 }
 
 interface SgpcGatewayDialogProps {
@@ -54,10 +60,9 @@ export function SgpcGatewayDialog({
   const router = useRouter();
   const {
     currentUserRole,
+    currentUser,
     currentUserProfile,
-    bills = [],
-    studentReceipts = [],
-    employees = [],
+
   } = useData();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -66,6 +71,21 @@ export function SgpcGatewayDialog({
     currentUserRole,
     currentUserProfile?.role
   );
+
+  const commands = useAuthorizedDesktopCommands();
+  const allowed = useMemo(() => new Set(commands.map(item => item.code)), [commands]);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const recordId = params.get('searchRecord');
+  const { records, error } = useSearchRecords(open || Boolean(recordId), commands);
+  const selected = recordId ? records.find(record => record.id === recordId && record.path.split('?')[0] === pathname) : undefined;
+  const [category, setCategory] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState('');
+  const [limit, setLimit] = useState(60);
+  const filtered = Boolean(category || from || to || status);
+  useEffect(() => { setLimit(60); setSelectedIndex(0); }, [query, category, from, to, status]);
 
   const unifiedReports = useMemo(() => getUnifiedReportCatalog(), []);
 
@@ -76,7 +96,7 @@ export function SgpcGatewayDialog({
     // 1. Authorized Core & Module Commands
     const desktop = isElectronDesktopRuntime();
     const cmds = searchGatewayCommands(query, portalId).filter((command) =>
-      desktop ? isDesktopCommandVisible(command.path) : command.code !== 'PL'
+      allowed.has(command.code) && (desktop ? isDesktopCommandVisible(command.path) : command.code !== 'PL')
     );
     for (const c of cmds) {
       entries.push({
@@ -96,7 +116,7 @@ export function SgpcGatewayDialog({
 
     // 2. Inventory 18 Registers & Transport 13 Registers (only when query present or authorized)
     if (canOperational && q.length >= 2) {
-      const canUse = (code: string) => SGPC_GATEWAY_COMMANDS.some((command) => command.code === code && isCommandAuthorizedForPortal(command, portalId));
+      const canUse = (code: string) => allowed.has(code);
       for (const reg of canUse('IR') ? INVENTORY_18_REGISTERS : []) {
         const code = `IR${reg.number}`;
         if (
@@ -165,58 +185,26 @@ export function SgpcGatewayDialog({
         }
       }
 
-      // 4. Authorized Record-Number Search (strictly within user's authorized branch dataset)
-      if (q.length >= 3) {
-        let recHits = 0;
-        for (const r of studentReceipts) {
-          const recNo = String(r.receiptNumber || r.id || '');
-          const name = String(r.studentName || '');
-          if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
-            entries.push({
-              id: `rcpt:${r.id}`,
-              code: 'REC',
-              label: `Receipt #${recNo} — ${name || 'Student'}`,
-              subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
-              path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 5) break;
-          }
-        }
-        for (const b of bills) {
-          const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
-          const vendor = String((b as any).vendorName || (b as any).partyName || '');
-          if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
-            entries.push({
-              id: `bill:${b.id}`,
-              code: 'BIL',
-              label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
-              subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
-              path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 8) break;
-          }
-        }
-        for (const emp of employees) {
-          const empName = String(emp.name || '');
-          const empCode = String(emp.employeeId || emp.id || '');
-          if (empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
-            entries.push({
-              id: `emp:${emp.id}`,
-              code: 'EMP',
-              label: `${empName} (${empCode})`,
-              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}`,
-              path: `/dashboard/staff?search=${encodeURIComponent(empName)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 11) break;
-          }
-        }
+    }
+
+    if (filtered) entries.length = 0;
+    if (q || filtered) {
+      const terms = indexSearchText(q);
+      if ((!category || category === 'Documents') && !from && !to && !status) {
+        for(const cell of searchPreviewSheet(currentUser?.uid,terms)) entries.push({
+          id:cell.id,label:cell.label,code:'XLS',kind:'record',subtitle:cell.cell,path:'',openCell:cell.open,
+        });
       }
+      const hits = records.flatMap(record => {
+        if (category && record.source.category !== category || from && (!record.date || record.date < from) ||
+            to && (!record.date || record.date > to) || status && record.status.toLowerCase() !== status.trim().toLowerCase()) return [];
+        const score = terms.length ? searchScore(terms, record.words) : 1;
+        return score ? [{ record, score }] : [];
+      }).sort((a, b) => b.score - a.score || a.record.label.localeCompare(b.record.label));
+      for (const { record } of hits) entries.push({
+        id: record.id, code: record.code, label: record.label, path: record.path, kind: 'record',
+        subtitle: [record.source.category, record.date, record.amount?.toLocaleString('en-IN')].filter(Boolean).join(' ? '),
+      });
     }
 
     // Prioritize pinned & recent commands when query is empty
@@ -234,8 +222,8 @@ export function SgpcGatewayDialog({
     }
 
     if (q) entries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
-    return entries.slice(0, 60);
-  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, studentReceipts, bills, employees]);
+    return entries;
+  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, allowed, records, currentUser, category, from, to, status, filtered]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -244,6 +232,7 @@ export function SgpcGatewayDialog({
   const execute = (entry: GatewayResultEntry) => {
     onOpenChange(false);
     setQuery('');
+    if (entry.openCell) {entry.openCell(); return;}
     if (entry.baseCommand && onSelectCommand) {
       onSelectCommand(entry.baseCommand);
     } else if (onSelectCommand) {
@@ -263,19 +252,36 @@ export function SgpcGatewayDialog({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((prev) => (results.length ? (prev + 1) % results.length : 0));
+      setSelectedIndex((prev) => (results.length ? (prev + 1) % Math.min(limit, results.length) : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIndex((prev) =>
-        results.length ? (prev - 1 + results.length) % results.length : 0
+        results.length ? (prev - 1 + Math.min(limit, results.length)) % Math.min(limit, results.length) : 0
       );
     } else if (e.key === 'Enter' && results[selectedIndex]) {
       e.preventDefault();
-      execute(results[selectedIndex]);
+      const entry = results[selectedIndex];
+      if ((e.ctrlKey || e.metaKey) && entry.path.startsWith('/dashboard')) {
+        const api = (window as Window & {electronAPI?:{openWorkspaceWindow?:(path:string)=>unknown}}).electronAPI;
+        if(api?.openWorkspaceWindow) api.openWorkspaceWindow(entry.path);
+        else window.open(entry.path,'_blank','noopener,noreferrer');
+        onOpenChange(false);
+      } else execute(entry);
     }
   };
 
   return (
+    <>
+    <Dialog open={Boolean(recordId) && !open} onOpenChange={next => {
+      if (!next) { const url = new URL(window.location.href); url.searchParams.delete('searchRecord'); router.replace(url.pathname + url.search); }
+    }}>
+      <DialogContent><DialogHeader><DialogTitle>{selected?.label || 'Record details'}</DialogTitle></DialogHeader>
+        {selected ? <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          {([['Record', selected.id], ['Date', selected.date], ['Amount', selected.amount?.toLocaleString('en-IN')], ...selected.fields]).filter(([,v]) => v).map(([k,v]) =>
+            <React.Fragment key={k}><dt className="text-muted-foreground">{k?.replace(/([a-z])([A-Z])/g, '$1 $2')}</dt><dd>{v}</dd></React.Fragment>)}
+        </dl> : <p role="status">{error || 'No matching authorised record is available yet.'}</p>}
+      </DialogContent>
+    </Dialog>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
         <DialogHeader className="px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
@@ -302,12 +308,24 @@ export function SgpcGatewayDialog({
               className="pl-9 h-9 text-xs bg-white border-[#D5DFE9] text-[#172B45]"
             />
           </div>
+          <details open={filtered || undefined}><summary className="cursor-pointer text-xs">Advanced filters</summary>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              <select aria-label="Category" value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">All categories</option>{['Transactions','Vouchers','Records','Documents','Students','Staff'].map(c => <option key={c}>{c}</option>)}
+              </select>
+              <label>From <input type="date" value={from} onChange={e => setFrom(e.target.value)}/></label>
+              <label>To <input type="date" value={to} onChange={e => setTo(e.target.value)}/></label>
+              <input aria-label="Record status" placeholder="Status" value={status} onChange={e => setStatus(e.target.value)}/>
+              <button onClick={() => {setCategory(''); setFrom(''); setTo(''); setStatus('');}}>Reset</button>
+            </div>
+          </details>
+          {error && <p role="status" className="text-xs">{error}</p>}
           {!query.trim() && (pinnedCodes.length > 0 || recentCodes.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
               <Star className="h-3 w-3 text-amber-500" />
               <span className="font-semibold">Pinned:</span>
               {pinnedCodes.map((code) => {
-                const cmd = SGPC_GATEWAY_COMMANDS.find((c) => c.code === code);
+                const cmd = commands.find((c) => c.code === code);
                 if (!cmd) return null;
                 return (
                   <button
@@ -345,7 +363,7 @@ export function SgpcGatewayDialog({
               No matching authorized command, register, report, or record found.
             </div>
           ) : (
-            results.map((entry, idx) => {
+            results.slice(0, limit).map((entry, idx) => {
               const isPinned = entry.kind === 'command' && pinnedCodes.includes(entry.code);
               return (
                 <div
@@ -426,7 +444,9 @@ export function SgpcGatewayDialog({
             })
           )}
         </div>
+        {results.length > limit && <button type="button" onClick={() => setLimit(value => value + 60)}>Show more results</button>}
       </DialogContent>
     </Dialog>
+    </>
   );
 }

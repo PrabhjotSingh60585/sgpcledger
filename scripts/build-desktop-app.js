@@ -66,6 +66,7 @@ console.log('Assembling full data packages and runtime inside desktop staging bu
 
 // Copy main.js, preload.js, and splash-preload.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'));
+fs.copyFileSync(path.join(rootDir, 'desktop-spreadsheets.js'), path.join(stagingDir, 'desktop-spreadsheets.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(stagingDir, 'preload.js'));
 }

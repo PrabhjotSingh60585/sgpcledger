@@ -47,7 +47,7 @@ function copyFolderSync(from, to, options = {}) {
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
     // Never bundle installers, executables, OTA zips, local env secrets, or user biometric DBs
-    if (lower.endsWith('.exe') || lower.endsWith('.zip') || lower.startsWith('.env.') || PROTECTED_PATTERNS.has(lower)) {
+    if (lower.endsWith('.exe') || lower.endsWith('.zip') || lower.endsWith('.js.map') || lower.endsWith('.mjs.map') || lower.startsWith('.env.') || PROTECTED_PATTERNS.has(lower)) {
       return;
     }
     const src = path.join(from, element);
@@ -120,13 +120,15 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D43',
-  releaseName: 'SGPC Ledger Desktop 4.0.3',
+  buildNumber: '2026.11.30-D44',
+  releaseName: 'SGPC Ledger Desktop 4.0.4',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Workbook editing, XLSX and CSV export, native Excel and optional Google Sheets connection',
+    'Permission-scoped Gateway record search and institutional dashboard date filters',
     'Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions',
     'Dashboard pie charts for the financial overview',
     'Administrator feature catalogue footer across the dashboard',
@@ -159,6 +161,7 @@ console.log('[1/5] Gathering desktop runtime, Next.js standalone build, and feat
 
 // Root runtime entrypoints & package.json (keeps Electron app.getVersion() synchronized)
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(otaStagingDir, 'main.js'));
+fs.copyFileSync(path.join(rootDir, 'desktop-spreadsheets.js'), path.join(otaStagingDir, 'desktop-spreadsheets.js'));
 if (fs.existsSync(path.join(rootDir, 'preload.js'))) {
   fs.copyFileSync(path.join(rootDir, 'preload.js'), path.join(otaStagingDir, 'preload.js'));
 }
@@ -219,6 +222,13 @@ if (fs.existsSync(smtpConfigSrc)) {
 // Public directory (skipping public/assets to avoid nesting installers/zips inside the patch)
 copyFolderSync(publicDir, path.join(otaStagingDir, 'public'), { skipAssetsFolder: true });
 copyFolderSync(publicDir, path.join(otaStagingDir, '.next', 'standalone', 'public'), { skipAssetsFolder: true });
+// The standalone Next.js server serves public files from its own public/ folder.
+// Keep large manuals there once; Electron's root public/ is only used for
+// desktop-managed assets, so duplicate manual copies needlessly bloat the OTA.
+for (const manual of ['SGPC_Institution_Portal_User_Guide_English.pdf', 'SGPC_Ledger_Enterprise_User_Manual.pdf']) {
+  const duplicateManual = path.join(otaStagingDir, 'public', manual);
+  if (fs.existsSync(duplicateManual)) fs.unlinkSync(duplicateManual);
+}
 
 // Root .next manifests & static chunks
 const nextManifests = [

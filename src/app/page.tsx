@@ -1841,7 +1841,7 @@ export default function HomePage() {
               </span>
               <span>•</span>
               <span className="text-amber-800 dark:text-amber-400 font-black">
-                SGPC Ledger Desktop 4.0.3
+                SGPC Ledger Desktop 4.0.4
               </span>
             </div>
           </div>

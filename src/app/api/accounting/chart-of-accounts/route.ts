@@ -96,6 +96,13 @@ function validateAccount(raw: AccountInput): { account: Record<string, any> } | 
       isActive: raw?.isActive !== false,
       status: raw?.status === 'Locked' || raw?.status === 'Inactive' ? raw.status : 'Active',
       tallyLedgerName: raw?.tallyLedgerName ? String(raw.tallyLedgerName).slice(0, 240) : undefined,
+      source: raw?.source === 'approved_budget' ? 'approved_budget' : undefined,
+      budgetId: raw?.budgetId ? String(raw.budgetId).slice(0, 180) : undefined,
+      budgetHeadId: raw?.budgetHeadId ? String(raw.budgetHeadId).slice(0, 180) : undefined,
+      financialYear: raw?.financialYear ? String(raw.financialYear).slice(0, 20) : undefined,
+      approvedAmount: raw?.approvedAmount == null ? undefined : paise(raw.approvedAmount),
+      proposedAmount: raw?.proposedAmount == null ? undefined : paise(raw.proposedAmount),
+      revisedAmount: raw?.revisedAmount == null ? undefined : paise(raw.revisedAmount),
     },
   };
 }
@@ -211,8 +218,22 @@ export async function POST(request: Request) {
         return;
       }
 
+      const safeAccount = existing && account.source === 'approved_budget'
+        ? {
+            ...account,
+            // Budget approval updates allocation metadata only; it must never
+            // reset ledger balances or erase previously merged Tally identity.
+            openingBalance: existing.openingBalance ?? account.openingBalance,
+            openingBalanceType: existing.openingBalanceType,
+            balanceType: existing.balanceType ?? account.balanceType,
+            currentBalance: existing.currentBalance ?? account.currentBalance,
+            tallyLedgerId: existing.tallyLedgerId,
+            tallyLedgerName: existing.tallyLedgerName,
+            createdAt: existing.createdAt,
+          }
+        : account;
       const payload = sanitizeFirestoreData({
-        ...account,
+        ...safeAccount,
         branchId: branch.branchId,
         updatedAt: now,
         updatedBy: actor,

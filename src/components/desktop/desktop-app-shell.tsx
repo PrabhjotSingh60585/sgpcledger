@@ -26,6 +26,8 @@ import {
   isWorkspaceDirty,
   runDefaultDomActionFallback,
 } from '@/lib/desktop-command-engine';
+import { ExploreLedger } from '@/components/dashboard/explore-ledger';
+import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -135,6 +137,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const { currentUser, currentUserProfile, currentUserRole, currentBranchId } = useData();
   const { selectedFinancialYear } = useFinancialYear();
 
+  const authorizedCommands = useAuthorizedDesktopCommands();
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
@@ -237,7 +240,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     if (appLocked) {
       document.documentElement.dataset.sgpcDesktopLocked = '1';
       setWorkspaceCommandsOpen(false);
-      window.dispatchEvent(new Event('sgpc:close-file-preview'));
+      window.dispatchEvent(new Event('sgpc:desktop-locked'));
     }
     return () => { delete document.documentElement.dataset.sgpcDesktopLocked; };
   }, [appLocked]);
@@ -440,7 +443,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               setKeyGuideLevel(2);
             }
           } else if (keyGuideCategory) {
-            const mods = getModulesForCategory(keyGuideCategory.id, portalId);
+            const mods = authorizedCommands.filter(cmd => cmd.category === keyGuideCategory.id);
             const matchedMod = mods.find((m) => m.keyGuideKey === ch);
             if (matchedMod) {
               setKeyGuideOpen(false);
@@ -468,7 +471,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         openFilePreview();
         return;
       }
-      if (ctrl && !e.shiftKey && key === 'k') {
+      if (ctrl && ((!e.shiftKey && key === 'k') || (e.shiftKey && key === 'f'))) {
         e.preventDefault();
         setGatewayOpen((o) => !o);
         return;
@@ -529,6 +532,11 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         runWorkspaceAction('export_excel', 'Ctrl+Shift+X', 'keyboard');
         return;
       }
+      if (ctrl && !e.shiftKey && key === 'e' && !isInput) {
+        e.preventDefault();
+        executeFunctionKey({ key: 'F2', actionId: 'edit' }, 'keyboard');
+        return;
+      }
       if (ctrl && !e.shiftKey && key === 'n') {
         e.preventDefault();
         runWorkspaceAction('new', 'Ctrl+N', 'keyboard');
@@ -555,7 +563,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       // Preserve Alt+0..9 category shortcuts (checking role authorization!)
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '0' && e.key <= '9') {
         const num = Number(e.key);
-        const match = SGPC_GATEWAY_COMMANDS.find((c) => c.altIndex === num);
+        const match = authorizedCommands.find((c) => c.altIndex === num);
         if (match && getModulesForCategory(match.category, portalId).some((m) => m.code === match.code)) {
           e.preventDefault();
           navigateTo(match.path, match.code);
@@ -637,6 +645,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     keyGuideLevel,
     keyGuideCategory,
     authorizedCategories,
+    authorizedCommands,
     portalId,
     fullRoute,
     openTabs,
@@ -689,8 +698,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'gateway', label: 'Open SGPC Gateway 3.0', pa: 'SGPC ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
         { id: 'key-guide', label: 'KeyGuide', pa: 'ਕੀਬੋਰਡ ਗਾਈਡ', shortcut: 'Tap Alt', run: () => { setKeyGuideLevel(1); setKeyGuideCategory(null); setKeyGuideOpen(true); } },
-        ...SGPC_GATEWAY_COMMANDS
-          .filter((command) => getModulesForCategory(command.category, portalId).some((item) => item.code === command.code))
+        ...authorizedCommands
           .map((command) => ({
             id: command.code,
             label: `${command.code} · ${command.label}`,
@@ -782,13 +790,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       pa: 'ਰਜਿਸਟਰ',
       items: [
         { id: 'inventory', label: 'All 18 Inventory Registers', pa: 'ਸਾਰੇ 18 ਭੰਡਾਰ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/inventory?tab=digital-registers') },
-        ...INVENTORY_18_REGISTERS.slice(0, 6).map((register) => ({
+        ...INVENTORY_18_REGISTERS.map((register) => ({
           id: `inventory-${register.id}`,
           label: `${register.number}. ${register.title}`,
           run: () => navigateTo(`/dashboard/inventory?tab=digital-registers&register=${register.id}`),
         })),
         { id: 'transport', label: 'All 13 Transport Registers', pa: 'ਸਾਰੇ 13 ਆਵਾਜਾਈ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/fleet?tab=logbook_registers') },
-        ...TRANSPORT_13_REGISTERS.slice(0, 5).map((register) => ({
+        ...TRANSPORT_13_REGISTERS.map((register) => ({
           id: `transport-${register.id}`,
           label: `${register.number}. ${register.title}`,
           run: () => navigateTo(`/dashboard/fleet?tab=logbook_registers&register=${register.id}`),
@@ -840,6 +848,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         onOpenFilePreview={openFilePreview}
         groups={workspaceCommandGroups}
       >
+        <button type="button" onClick={() => setGatewayOpen(true)} className="rounded border border-white/30 px-2 py-1 text-xs text-white" aria-keyshortcuts="Control+k">Search ? Ctrl+K</button>
         {prefs.layoutMode === 'focus' ? (
           <Button
             type="button"
@@ -859,6 +868,19 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         )}
       </DesktopWorkspaceCommands>
 
+      {prefs.layoutMode !== 'focus' && <nav aria-label="Departments" className="flex flex-wrap items-center gap-1 border-b bg-white px-3 py-1">
+        {authorizedCategories.map(category => {
+          const items = authorizedCommands.filter(item => item.category === category.id);
+          if (!items.length) return null;
+          return <select key={category.id} value="" aria-label={category.label} className="max-w-40 rounded border bg-white p-1 text-xs"
+            onChange={event => { const item = items.find(c => c.code === event.target.value); if (item) navigateTo(item.path,item.code); }}>
+            <option value="">{category.label}</option>
+            {Array.from(new Set(items.map(c => c.module)),module => <optgroup key={module} label={module}>
+              {items.filter(c => c.module === module).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+            </optgroup>)}
+          </select>;
+        })}
+      </nav>}
       {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'upper' && shortcutStrip}
 
       {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
@@ -995,6 +1017,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
         <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
           {children}
+          {pathname === '/dashboard' && <ExploreLedger commands={authorizedCommands} onSearch={() => setGatewayOpen(true)} />}
         </main>
         {splitRoute && (
           <aside className="w-[42%] border-l border-[#D5DFE9] bg-slate-50 flex flex-col">

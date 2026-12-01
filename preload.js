@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   printDocument: (options) => ipcRenderer.invoke('printer:print', options),
   printToPdf: (options) => ipcRenderer.invoke('printer:print-to-pdf', options),
   showInFolder: (filePath) => ipcRenderer.invoke('file:show-in-folder', filePath),
+  spreadsheetAction: (action, options) => ipcRenderer.invoke('spreadsheet:action', action, options),
   readFileForPreview: (filePath) => ipcRenderer.invoke('file:preview-read', filePath),
   getScanners: () => ipcRenderer.invoke('scanner:list'),
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
