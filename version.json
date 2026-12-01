@@ -1,14 +1,20 @@
 {
   "version": "4.0.4",
-  "buildNumber": "2026.11.30-D44",
+  "buildNumber": "2026.12.01-D45",
   "releaseName": "SGPC Ledger Desktop 4.0.4",
-  "releaseDate": "2026-12-01T05:31:26.425Z",
+  "releaseDate": "2026-12-01T07:56:45.342Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
     "Workbook editing, XLSX and CSV export, native Excel and optional Google Sheets connection",
     "Permission-scoped Gateway record search and institutional dashboard date filters",
+    "Shift-based automatic half-day attendance and manual employee codes in salary data",
+    "Service contract end dates in salary and attendance sheets",
+    "Portrait and landscape orientation for salary PDF previews",
+    "Salary PDF export uses font fallback by cell text to preserve English labels and Punjabi names",
+    "Tally Import & Sync dedicated slide with its own sidebar entry and TIS Gateway command",
+    "Accounting Integration restored as its own slide, separate from the Tally workbench",
     "Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions",
     "Dashboard pie charts for the financial overview",
     "Administrator feature catalogue footer across the dashboard",
@@ -30,9 +36,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "5i/C+Y8tLlRreC7a+h69HWXFsl/EwPaj3wUq1R/lYuSbMm5HAB2RFSTOqQ0clMsaV23SDnOjFuth/NtUN83YQg==",
-  "updaterSha512": "5i/C+Y8tLlRreC7a+h69HWXFsl/EwPaj3wUq1R/lYuSbMm5HAB2RFSTOqQ0clMsaV23SDnOjFuth/NtUN83YQg==",
-  "zipSha512": "qFalW9iHzpTUOkFyfSpAM7/Kl+lRvtd/lgE37Y08m5ipGd1xbKVHoCJCj2eiGLzHYgfO8Fr7mud8aaZyykgAaQ==",
-  "sizeBytes": 90672864,
-  "updaterSizeBytes": 90672864
+  "sha512": "RutP5UlAj25Aqo0MWNWA4GBZa3n188X355MiEZi8NLQuGzwqUV+F+n0SR8fHcyJ+xVWkt066wZUE6aTo3Jzxvw==",
+  "updaterSha512": "RutP5UlAj25Aqo0MWNWA4GBZa3n188X355MiEZi8NLQuGzwqUV+F+n0SR8fHcyJ+xVWkt066wZUE6aTo3Jzxvw==",
+  "zipSha512": "ISmqs++8Al3D+ANg9UvqgF19yGSQWGTGhhpFjAlCmT/Mq06dHOenLhToMasD9Crr2NPNBYR4C6W8hKC8YvEvFg==",
+  "sizeBytes": 98202112,
+  "updaterSizeBytes": 98202112
 }

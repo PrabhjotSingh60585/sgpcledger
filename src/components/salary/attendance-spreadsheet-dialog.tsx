@@ -77,6 +77,7 @@ import {
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
+import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 
 function AttendanceSpreadsheetSideRibbon({
   totalRows,
@@ -194,6 +195,7 @@ export interface SheetRowData {
   designation: string;
   groupName: string;
   contractType: string;
+  serviceEndDate: string;
   calculationSource: 'Fixed' | 'Daily Wage' | 'Monthly Rent';
   baseAmount: number;
   salaryStructureId?: string;
@@ -530,6 +532,7 @@ export function AttendanceSpreadsheetDialog({
         designation: emp.designation || 'Staff',
         groupName: getGroupName ? getGroupName(emp.groupId) : 'General',
         contractType: emp.contractType || 'Regular',
+        serviceEndDate: getEmployeeServiceEndDate(emp),
         calculationSource: (emp.calculationSource as any) || 'Fixed',
         baseAmount: Number(existingSalary?.baseAmount ?? emp.amount ?? 0),
         salaryStructureId: emp.salaryStructureId,
@@ -1414,7 +1417,7 @@ export function AttendanceSpreadsheetDialog({
       'Name',
       'Designation',
       'Department / Group',
-      'Contract Type',
+      'Contract Type / Service End Date',
     ];
 
     for (let d = 1; d <= totalDays; d++) {
@@ -1465,7 +1468,7 @@ export function AttendanceSpreadsheetDialog({
         r.name,
         r.designation,
         r.groupName,
-        r.contractType,
+        r.serviceEndDate ? `${r.contractType} · Ends ${r.serviceEndDate}` : r.contractType,
       ];
 
       // Day 1 to Day N
@@ -2434,6 +2437,11 @@ export function AttendanceSpreadsheetDialog({
                         <span>•</span>
                         <span className="truncate">{r.designation}</span>
                       </div>
+                      {r.serviceEndDate && (
+                        <div className="mt-0.5 text-[8px] font-bold uppercase text-amber-700" title="Service contract end date">
+                          Service ends: {r.serviceEndDate}
+                        </div>
+                      )}
                       <div className="mt-1 flex items-center">
                         {r.salaryStructureId ? (
                           <span

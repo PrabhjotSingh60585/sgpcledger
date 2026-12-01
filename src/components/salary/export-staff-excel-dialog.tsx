@@ -139,6 +139,7 @@ export function ExportStaffExcelDialog({
       list.push({
         empId: emp.id,
         srNo: emp.srNo ?? '',
+        employeeCode: emp.empCode || emp.employeeId || '',
         name: emp.name ?? '',
         designation: emp.designation ?? '',
         department: group?.name ?? '',
@@ -188,6 +189,7 @@ export function ExportStaffExcelDialog({
         r.designation.toLowerCase().includes(q) ||
         r.department.toLowerCase().includes(q) ||
         String(r.srNo).includes(q)
+        || String(r.employeeCode).toLowerCase().includes(q)
     );
   }, [dualPeriodRows, searchQuery]);
 
@@ -203,6 +205,7 @@ export function ExportStaffExcelDialog({
       // 1. Dual Period Main Sheet (Same employee, Period 1 column group & Period 2 column group)
       const exportRows = dualPeriodRows.map((r) => ({
         'Sr. No.': r.srNo,
+        'Employee Code': r.employeeCode,
         'Employee Name': r.name,
         'Designation': r.designation,
         'Department': r.department,

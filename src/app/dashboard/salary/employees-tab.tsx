@@ -114,6 +114,7 @@ const fleetItemSchema = z.object({
 
 const employeeFormSchema = z.object({
   srNo: z.coerce.number().optional(),
+  empCode: z.string().optional(),
   title: z.string().optional(),
   name: z.string().min(1, "Staff identity/name is mandatory."),
   groupId: z.string().optional(),
@@ -175,6 +176,7 @@ type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 
 const formatEmployeeForForm = (emp: Employee): EmployeeFormValues => ({
   srNo: emp.srNo ?? undefined,
+  empCode: emp.empCode || '',
   title: emp.title || "",
   name: emp.name || "",
   groupId: emp.groupId || "none",
@@ -803,6 +805,12 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                                 <FormControl><Input {...field} value={field.value || ''} className="h-11 rounded-2xl bg-muted/50 border-none font-black text-slate-900 shadow-inner" /></FormControl>
                             </FormItem>
                         )} />
+                        <FormField control={form.control} name="empCode" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase text-primary ml-1">Employee Code (Salary Sheet)</FormLabel>
+                                <FormControl><Input {...field} value={field.value || ''} placeholder="e.g. EMP-001" className="h-11 rounded-2xl bg-primary/5 border-none font-mono font-bold text-slate-900 shadow-inner" /></FormControl>
+                            </FormItem>
+                        )} />
                     </div>
                 </div>
 
@@ -863,7 +871,7 @@ function AddEmployeeDialog({ nextSrNo, employeeGroups, salaryStructures, shifts,
   const form = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeFormSchema),
     defaultValues: {
-      srNo: nextSrNo, title: "Mr.", name: "", groupId: "none", shiftId: "none", designation: "", appointmentDate: new Date().toISOString().split("T")[0], dateOfBirth: "", calculationSource: "Basic Salary", amount: 0, payScaleName: "", grade: "", fleet: [], status: "Active", accountNumber: "", ifscCode: "",
+      srNo: nextSrNo, empCode: "", title: "Mr.", name: "", groupId: "none", shiftId: "none", designation: "", appointmentDate: new Date().toISOString().split("T")[0], dateOfBirth: "", calculationSource: "Basic Salary", amount: 0, payScaleName: "", grade: "", fleet: [], status: "Active", accountNumber: "", ifscCode: "",
       salaryStructureId: "none", description: "", biometricId: "", phoneNumber: "", privateVanMobile: "", contractorId: "none",
       contractType: 'Regular', contractStartDate: new Date().toISOString().split("T")[0],
       allowedCL: 12, allowedML: 10, allowedOtherLeaves: 0, allowedLeavesPerMonth: 1, carriedForwardLeaves: 0, leaveBalanceYear: new Date().getFullYear(), leaveNotes: "",
@@ -877,6 +885,7 @@ function AddEmployeeDialog({ nextSrNo, employeeGroups, salaryStructures, shifts,
     try {
       const newEmployee = { 
         ...data, 
+        empCode: data.empCode?.trim() || null,
         groupId: (!data.groupId || data.groupId === "none") ? null : data.groupId, 
         createdBy: user.uid, 
         branchId: branchId, 
@@ -987,6 +996,7 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
         try {
             const updates = {
                 ...data,
+                empCode: data.empCode?.trim() || null,
                 payScaleName: data.payScaleName?.trim() || null,
                 grade: data.grade?.trim() || null,
                 appointmentDate: (data.appointmentDate && data.appointmentDate.trim() !== "") ? new Date(data.appointmentDate).toISOString() : null,
@@ -1165,6 +1175,8 @@ function StaffDirectoryTab() {
         e.name.toLowerCase().includes(q) ||
         (e.designation && e.designation.toLowerCase().includes(q)) ||
         String(e.srNo).includes(q) ||
+        (e.empCode && e.empCode.toLowerCase().includes(q)) ||
+        (e.employeeId && e.employeeId.toLowerCase().includes(q)) ||
         (e.payScaleName && e.payScaleName.toLowerCase().includes(q)) ||
         (e.grade && e.grade.toLowerCase().includes(q)) ||
         (e.biometricId && e.biometricId.toLowerCase().includes(q)) ||
@@ -1417,6 +1429,7 @@ function StaffDirectoryTab() {
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-70">{employee.designation}</span>
+                          {(employee.empCode || employee.employeeId) && <span className="text-[9px] font-mono font-black text-primary bg-primary/5 px-1.5 py-0.5 rounded">CODE: {employee.empCode || employee.employeeId}</span>}
                           {employee.payScaleName && (
                             <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-sm truncate max-w-[140px]" title={employee.payScaleName}>
                               {employee.payScaleName}

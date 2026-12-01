@@ -8,6 +8,7 @@ const stagingDir = path.join(rootDir, 'dist', 'staging');
 const outputDir = path.join(rootDir, 'dist', 'installer');
 const assetsDir = path.join(rootDir, 'assets');
 const installerOnly = process.argv.includes('--installer-only');
+const skipSigning = process.argv.includes('--skip-signing');
 
 console.log('=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===');
 
@@ -55,7 +56,9 @@ require('./copy-assets.js');
 // ZIP payload or updater executable.
 if (!installerOnly) {
   console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
-  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" --skip-next-build`, { stdio: 'inherit' });
+  const updaterArgs = ['--skip-next-build'];
+  if (skipSigning) updaterArgs.push('--skip-signing');
+  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" ${updaterArgs.join(' ')}`, { stdio: 'inherit' });
 } else {
   console.log('Installer-only mode: skipping OTA ZIP and updater generation.');
 }
@@ -331,7 +334,9 @@ if (!installerOnly && fs.existsSync(unpackedDir)) {
 console.log('Signing all generated binaries and synchronizing 1-Click AutoInstaller...');
 try {
   const signScript = path.join(__dirname, 'sign-executables.ps1');
-  if (fs.existsSync(signScript)) {
+  if (skipSigning) {
+    console.log('Signing skipped (--skip-signing).');
+  } else if (fs.existsSync(signScript)) {
     execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${signScript}"`, { stdio: 'inherit' });
   }
 } catch (err) {

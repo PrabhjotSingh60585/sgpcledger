@@ -421,10 +421,10 @@ export function aggregatePunchesIntoRecords(
   const records: BiometricRecord[] = [];
   const timeLimits = options.timeLimits;
   const isTimeLimitEnforced = Boolean(timeLimits?.enforceTimeLimits);
-  const minHalfDayMins = isTimeLimitEnforced && timeLimits?.minHalfDayHours !== undefined
+  const configuredMinHalfDayMins = isTimeLimitEnforced && timeLimits?.minHalfDayHours !== undefined
     ? Number(timeLimits.minHalfDayHours) * 60
     : (options.halfDayThresholdHours || 4) * 60;
-  const minFullDayMins = isTimeLimitEnforced && timeLimits?.minFullDayHours !== undefined
+  const configuredMinFullDayMins = isTimeLimitEnforced && timeLimits?.minFullDayHours !== undefined
     ? Number(timeLimits.minFullDayHours) * 60
     : (options.halfDayThresholdHours ? options.halfDayThresholdHours * 2 * 60 : 7 * 60);
   const singlePunchPolicy = options.singlePunchPolicy || 'half_day';
@@ -438,6 +438,28 @@ export function aggregatePunchesIntoRecords(
 
     const emp = matchEmployee(item.employeeId, item.staffName, employees);
     const empName = emp?.name || item.staffName || `Staff ID ${item.employeeId}`;
+
+    // When no explicit branch time policy is active, derive duration cutoffs
+    // from the employee's assigned shift. Half of the shift earns a half day;
+    // 75% earns a full day. Explicit time-limit settings remain authoritative.
+    let minHalfDayMins = configuredMinHalfDayMins;
+    let minFullDayMins = configuredMinFullDayMins;
+    const assignedShift = !isTimeLimitEnforced && emp?.shiftId
+      ? options.shifts?.find((shift) => shift.id === emp.shiftId)
+      : undefined;
+    const shiftRange = assignedShift?.timing.match(/(.+?)\s*[-–—]\s*(.+)/);
+    if (shiftRange) {
+      const shiftStart = timeStringToMinutes(shiftRange[1]);
+      const shiftEnd = timeStringToMinutes(shiftRange[2]);
+      if (shiftStart !== null && shiftEnd !== null) {
+        let scheduledMins = shiftEnd - shiftStart;
+        if (scheduledMins <= 0) scheduledMins += 1440;
+        if (scheduledMins > 0) {
+          minHalfDayMins = Math.ceil(scheduledMins / 2);
+          minFullDayMins = Math.ceil(scheduledMins * 0.75);
+        }
+      }
+    }
 
     if (minutesList.length === 0) continue;
 

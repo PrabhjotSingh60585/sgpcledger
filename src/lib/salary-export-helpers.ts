@@ -25,6 +25,7 @@ export interface SalaryExportOptions {
   userId?: string;
   branchId?: string;
   pdfSettings?: PdfSettings;
+  orientation?: 'portrait' | 'landscape';
 }
 
 const getActualAmount = (s: Salary, name: string, isEarning: boolean): number => {
@@ -71,7 +72,6 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean): number =>
 const getExpiryLabel = (emp?: Employee): string => {
   if (!emp) return 'REGULAR';
   const contract = emp.contractType || 'Regular';
-  if (contract === 'Regular' || contract === 'Bill Mukta') return contract.toUpperCase();
   const rawDate = emp.contractEndDate || emp.endOfContractDate;
   if (!rawDate) return contract.toUpperCase();
   try {
@@ -80,7 +80,7 @@ const getExpiryLabel = (emp?: Employee): string => {
       parsedDate = new Date(rawDate);
     }
     if (isValid(parsedDate)) {
-      return `${contract.toUpperCase()} UPTO ${format(parsedDate, 'dd-MM-yy')}`;
+      return `${contract.toUpperCase()} · ENDS ${format(parsedDate, 'dd-MM-yyyy')}`;
     }
   } catch (e) {}
   return contract.toUpperCase();
@@ -89,6 +89,7 @@ const getExpiryLabel = (emp?: Employee): string => {
 export interface ProcessedSalaryRow {
   srNo: number;
   empSrNo: string | number;
+  empCode: string;
   name: string;
   designation: string;
   department: string;
@@ -205,6 +206,7 @@ export function processSalariesForExport(
     return {
       srNo: index + 1,
       empSrNo: emp?.srNo || index + 1,
+      empCode: String(emp?.empCode || emp?.employeeId || ''),
       name: (emp?.name || 'Staff').toUpperCase(),
       designation: (emp?.designation || 'N/A').toUpperCase(),
       department: groupName.toUpperCase(),
@@ -542,7 +544,7 @@ export function exportSalariesToExcel(
 
     return [
       r.srNo,
-      r.empSrNo,
+      r.empCode,
       r.name,
       r.designation,
       r.department,
@@ -788,7 +790,7 @@ export async function exportSalariesToPdf(
   const isHeaderBold = userPdfSettings?.isHeaderBold !== false;
   const isAllTextBold = !!userPdfSettings?.isAllTextBold;
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: layoutSettings.pageSize });
+  const doc = new jsPDF({ orientation: options.orientation || 'landscape', unit: 'pt', format: layoutSettings.pageSize });
   const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
   const fontMain = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -825,7 +827,7 @@ export async function exportSalariesToPdf(
   }
 
   const timestamp = new Date().toISOString();
-  const dateStr = format(new Date(), 'M/d/yyyy, h:mm:ss a');
+  const dateStr = format(new Date(), 'dd/MM/yyyy, h:mm:ss a');
   const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
 
   // â”€â”€â”€ Header Band â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -876,7 +878,7 @@ export async function exportSalariesToPdf(
   const deductionCols = dynamicCols.filter(c => c.category === 'deduction');
 
   const headCol1: any[] = [
-    { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    { content: 'EMPLOYEE DETAILS', colSpan: 5, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
     { content: 'SALARY MATRIX', colSpan: 3 + allowanceCols.length, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
     ...(employerCols.length > 0 ? [{ content: 'EMPLOYER SHARE', colSpan: employerCols.length, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }] : []),
     { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
@@ -886,7 +888,7 @@ export async function exportSalariesToPdf(
   ];
 
   const headCol2: string[] = [
-    'SR.', 'NAME', 'DESIG', 'CONTRACT',
+    'SR.', 'EMP. CODE', 'NAME', 'DESIG', 'CONTRACT',
     'BASIC', 'PAYABLE DAYS', 'PRORATED',
     ...allowanceCols.map(c => c.shortHeader),
     ...employerCols.map(c => c.shortHeader),
@@ -913,6 +915,7 @@ export async function exportSalariesToPdf(
 
     return [
       r.empSrNo,
+      r.empCode,
       r.name,
       r.designation,
       r.contract,
@@ -947,7 +950,7 @@ export async function exportSalariesToPdf(
 
   const totalRow: any[] = [
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
-    { content: '', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
+    { content: '', colSpan: 4, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
     { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: '-', styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
     { content: totalBasic, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
@@ -996,6 +999,18 @@ export async function exportSalariesToPdf(
     },
     columnStyles,
     didParseCell: (data: any) => {
+      // Keep the Punjabi typeface for Gurmukhi names, but render English labels,
+      // names and numeric cells with Helvetica. Raavi fallback builds can lack
+      // Latin glyphs, which otherwise leaves the most important PDF columns
+      // (including employee names and headers) visually blank.
+      const rawCell = data.cell.raw;
+      const cellText = String(
+        rawCell && typeof rawCell === 'object' && 'content' in rawCell
+          ? rawCell.content
+          : rawCell ?? (Array.isArray(data.cell.text) ? data.cell.text.join(' ') : data.cell.text ?? '')
+      );
+      data.cell.styles.font = /[\u0A00-\u0A7F]/.test(cellText) ? fontMain : 'helvetica';
+
       // Alternate row tinting
       if (data.section === 'body' && data.row.index < processed.length) {
         if (data.row.index % 2 === 0) {

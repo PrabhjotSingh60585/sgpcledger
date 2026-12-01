@@ -1,8 +1,11 @@
 import { getDaysInMonth } from 'date-fns';
 import type { Employee, LeaveRequest, Salary, SalaryStructure } from '@/lib/types';
+import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
 
 export interface InteractiveGlanceRow {
   sr: number | string;
+  employeeCode: string;
+  serviceEndDate: string;
   id: string;
   name: string;
   designation: string;
@@ -298,6 +301,8 @@ export function buildInteractiveSalaryGlanceData(params: {
 
       return {
         sr: srDisplay,
+        employeeCode: String(emp.empCode || emp.employeeId || ''),
+        serviceEndDate: getEmployeeServiceEndDate(emp),
         id: emp.id,
         name: emp.name,
         designation: emp.designation || '—',

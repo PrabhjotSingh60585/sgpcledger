@@ -883,6 +883,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
     const [pdfPreviewTitle, setPdfPreviewTitle] = React.useState<string>('Consolidated Salary Bill');
     const [pdfPreviewFilename, setPdfPreviewFilename] = React.useState<string>('Salary_Bill.pdf');
+    const [pdfPreviewOrientation, setPdfPreviewOrientation] = React.useState<'portrait' | 'landscape'>('landscape');
+    const [pdfPreviewIncludesQr, setPdfPreviewIncludesQr] = React.useState(true);
     const [pdfLayoutDialogOpen, setPdfLayoutDialogOpen] = React.useState(false);
     const [pdfLayoutSettings, setPdfLayoutSettings] = React.useState<SalaryPdfLayoutSettings>(() => getSalaryPdfLayoutSettings());
 
@@ -1199,7 +1201,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         }
     };
 
-    const handlePreviewConsolidatedSalaryPdf = async (withQr: boolean = true) => {
+    const handlePreviewConsolidatedSalaryPdf = async (
+        withQr: boolean = true,
+        orientation: 'portrait' | 'landscape' = pdfPreviewOrientation,
+    ) => {
         const records = approvedSalaries.length > 0 ? approvedSalaries : filteredSalaries;
         if (!records.length) {
             toast({ variant: 'destructive', title: 'No Records', description: 'No salary records available for the selected cycle.' });
@@ -1220,6 +1225,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 branchName,
                 statusType: approvedSalaries.length > 0 ? 'Approved' : 'Submitted',
                 includeQrCode: withQr,
+                orientation,
                 userId: currentUser?.uid,
                 branchId: currentUserProfile?.branchId || selectedUser?.uid,
                 pdfSettings: currentUserProfile?.salaryPdfSettings,
@@ -1227,6 +1233,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
             const dataUri = doc.output('datauristring');
             setPdfPreviewUrl(dataUri);
+            setPdfPreviewOrientation(orientation);
+            setPdfPreviewIncludesQr(withQr);
             setPdfPreviewTitle(withQr ? 'Consolidated Salary Bill (Official QR Sanctioned)' : 'Consolidated Salary Bill');
             setPdfPreviewFilename(filename);
             toast({
@@ -2086,7 +2094,26 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             </DialogDescription>
                         </div>
                         <div className="flex items-center gap-2">
-
+                            <div className="flex items-center gap-2 rounded-xl border bg-slate-50 px-2 py-1.5">
+                                <Label htmlFor="salary-pdf-preview-orientation" className="text-[10px] font-black uppercase text-slate-600">Orientation</Label>
+                                <Select
+                                    value={pdfPreviewOrientation}
+                                    disabled={isGeneratingPdf}
+                                    onValueChange={(value) => {
+                                        const orientation = value as 'portrait' | 'landscape';
+                                        if (orientation === pdfPreviewOrientation) return;
+                                        void handlePreviewConsolidatedSalaryPdf(pdfPreviewIncludesQr, orientation);
+                                    }}
+                                >
+                                    <SelectTrigger id="salary-pdf-preview-orientation" className="h-8 w-32 rounded-lg bg-white text-xs font-bold">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="landscape">Landscape</SelectItem>
+                                        <SelectItem value="portrait">Portrait</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                             <Button
                                 size="sm"
                                 className="rounded-xl font-bold text-xs gap-1.5 shadow-sm bg-primary text-white"

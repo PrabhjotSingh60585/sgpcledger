@@ -1,6 +1,6 @@
 import { getAdminDb } from './firebase-admin';
 import { aggregatePunchesIntoRecords, evaluateAttendanceRules, AttendanceParseOptions } from './attendance-parser';
-import type { Employee, AttendanceLog, BiometricRecord } from './types';
+import type { Employee, AttendanceLog, BiometricRecord, Shift } from './types';
 import crypto from 'crypto';
 
 export async function autoProcessAttendance(branchId: string, month: number, year: number) {
@@ -16,6 +16,11 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   employeesSnapshot.forEach(doc => {
     employees.push({ id: doc.id, ...doc.data() } as Employee);
   });
+
+  // Load the same branch shifts used by the interactive attendance importer so
+  // automatic payroll processing can apply each employee's shift thresholds.
+  const shiftsSnapshot = await db.collection('shifts').where('branchId', '==', branchId).get();
+  const shifts = shiftsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Shift));
   
   // 2. Fetch Holidays — follow the full institutional calendar (Punjab Govt,
   //    SGPC Gurpurabs, institutional off-days and Google Calendar imports).
@@ -66,6 +71,7 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     year,
     holidays: holidaysList,
     employees,
+    shifts,
     halfDayThresholdHours: 4,
     singlePunchPolicy: 'half_day',
     considerSundaysAsOff: true,

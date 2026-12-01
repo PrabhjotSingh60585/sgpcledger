@@ -27,6 +27,8 @@ const publicAssetsDir = path.join(publicDir, 'assets');
 
 const skipNextBuild = process.argv.includes('--skip-next-build');
 const forceNextBuild = process.argv.includes('--build');
+const skipSigning = process.argv.includes('--skip-signing');
+const keepZipArtifact = !process.argv.includes('--no-zip-artifact');
 
 console.log('=== SGPC LEDGER OTA DELTA PATCH & UPDATER BUILDER (NO INSTALLER) ===');
 
@@ -39,7 +41,7 @@ const PROTECTED_PATTERNS = new Set([
 ]);
 
 function copyFolderSync(from, to, options = {}) {
-  const { skipDirs = [], skipAssetsFolder = false } = options;
+  const { skipDirs = [], skipAssetsFolder = false, stripDevFiles = false } = options;
   if (!fs.existsSync(from)) return;
   if (!fs.existsSync(to)) {
     fs.mkdirSync(to, { recursive: true });
@@ -50,6 +52,11 @@ function copyFolderSync(from, to, options = {}) {
     if (lower.endsWith('.exe') || lower.endsWith('.zip') || lower.startsWith('.env.') || PROTECTED_PATTERNS.has(lower)) {
       return;
     }
+    // Production Node runtime does not need source maps or bundled test suites.
+    if (stripDevFiles && (
+      lower.endsWith('.map') ||
+      ['test', 'tests', '__tests__', '__mocks__', 'benchmark', 'benchmarks'].includes(lower)
+    )) return;
     const src = path.join(from, element);
     const dest = path.join(to, element);
     const stat = fs.lstatSync(src);
@@ -120,13 +127,19 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D44',
+  buildNumber: '2026.12.01-D45',
   releaseName: 'SGPC Ledger Desktop 4.0.4',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Workbook editing, XLSX and CSV export, native Excel and optional Google Sheets connection',
+    'Permission-scoped Gateway record search and institutional dashboard date filters',
+    'Shift-based automatic half-day attendance and manual employee codes in salary data',
+    'Service contract end dates in salary and attendance sheets',
+    'Portrait and landscape orientation for salary PDF previews',
+    'Salary PDF export uses font fallback by cell text to preserve English labels and Punjabi names',
     'Tally Import & Sync dedicated slide with its own sidebar entry and TIS Gateway command',
     'Accounting Integration restored as its own slide, separate from the Tally workbench',
     'Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions',
@@ -250,9 +263,12 @@ copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'static'));
 // Copy complete standalone .next directory, server.js, and package.json
 const standaloneNextDir = path.join(standaloneSrcDir, '.next');
 if (fs.existsSync(standaloneNextDir)) {
-  copyFolderSync(standaloneNextDir, path.join(otaStagingDir, '.next', 'standalone', '.next'));
+  // The desktop main process recreates this copy from root .next/static before
+  // starting the standalone server. Avoid packaging the same hashed chunks twice.
+  copyFolderSync(standaloneNextDir, path.join(otaStagingDir, '.next', 'standalone', '.next'), {
+    skipDirs: ['static'],
+  });
 }
-copyFolderSync(staticDir, path.join(otaStagingDir, '.next', 'standalone', '.next', 'static'));
 
 fs.mkdirSync(path.join(otaStagingDir, '.next', 'standalone'), { recursive: true });
 fs.copyFileSync(
@@ -276,7 +292,7 @@ if (fs.existsSync(standaloneNodeModules)) {
     const srcPkgDir = path.join(standaloneNodeModules, entry);
     const destPkgDir = path.join(destNm, entry);
     if (fs.lstatSync(srcPkgDir).isDirectory()) {
-      copyFolderSync(srcPkgDir, destPkgDir);
+      copyFolderSync(srcPkgDir, destPkgDir, { stripDevFiles: true });
     } else {
       fs.copyFileSync(srcPkgDir, destPkgDir);
     }
@@ -315,7 +331,9 @@ fs.copyFileSync(filesManifestPath, path.join(publicDir, 'files-manifest.json'));
 console.log(`Generated files-manifest.json with ${filesManifest.length} entries.`);
 
 // 3b. Create OTA delta zip package
-const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
+const zipPath = keepZipArtifact
+  ? path.join(assetsDir, 'sgpc-ledger-ota-update.zip')
+  : path.join(rootDir, 'dist', 'sgpc-ledger-ota-update.zip');
 if (fs.existsSync(zipPath)) {
   try { fs.unlinkSync(zipPath); } catch (_) { }
 }
@@ -367,7 +385,9 @@ execSync(cscCmd, { stdio: 'inherit' });
 console.log('[4/5] Applying institutional Authenticode signature to SGPC Ledger Update.exe...');
 try {
   const signScript = path.join(rootDir, 'scripts', 'sign-executables.ps1');
-  if (fs.existsSync(signScript)) {
+  if (skipSigning) {
+    console.log('Updater signing skipped (--skip-signing).');
+  } else if (fs.existsSync(signScript)) {
     execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${signScript}" -TargetFile "${updaterOut}"`, { stdio: 'inherit' });
   }
 } catch (err) {
@@ -405,6 +425,11 @@ try {
   console.warn('Failed to embed updater sha512 into version.json:', e.message);
 }
 
+if (!keepZipArtifact && fs.existsSync(zipPath)) {
+  fs.rmSync(zipPath, { force: true });
+  console.log('Removed temporary OTA ZIP; only the self-contained updater executable is retained.');
+}
+
 // Clean up intermediate staging cache
 try {
   if (fs.existsSync(otaStagingDir)) {
@@ -414,5 +439,9 @@ try {
 
 console.log('[5/5] === UPDATER EXE & OTA BUILD COMPLETE (NO INSTALLER) ===');
 console.log(`  - Updater EXE : assets/SGPC Ledger Update.exe & public/assets/SGPC Ledger Update.exe (${exeSizeMb} MB)`);
-console.log(`  - Local ZIP   : assets/sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+if (keepZipArtifact) {
+  console.log(`  - Local ZIP   : assets/sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+} else {
+  console.log('  - Standalone OTA ZIP: not retained (--no-zip-artifact)');
+}
 console.log(`  - Manifests   : version.json (v${pkg.version}) & files-manifest.json (${filesManifest.length} files)`);

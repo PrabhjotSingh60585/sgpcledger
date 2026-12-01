@@ -149,7 +149,9 @@ export function InteractiveSalaryGlanceSheet() {
           <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
             <TableRow className="border-none">
               <TableHead className="py-1.5 px-1.5 font-black uppercase border-r border-slate-200">Sr</TableHead>
+              <TableHead className="py-1.5 px-1.5 font-black uppercase border-r border-slate-200">Employee Code</TableHead>
               <TableHead className="py-1.5 px-2 font-black uppercase border-r border-slate-200">Staff Name</TableHead>
+              <TableHead className="py-1.5 px-1.5 font-black uppercase border-r border-slate-200">Service End</TableHead>
               <TableHead className="py-1.5 px-1.5 font-black uppercase border-r border-slate-200">Structure</TableHead>
               <TableHead className="py-1.5 px-1.5 font-black uppercase text-center border-r border-slate-200">M.Days</TableHead>
               <TableHead className="py-1.5 px-1.5 font-black uppercase text-center border-r border-slate-200">Present</TableHead>
@@ -181,7 +183,9 @@ export function InteractiveSalaryGlanceSheet() {
               appliedRows.map((r, i) => (
                 <TableRow key={r.id} className={i % 2 === 1 ? 'bg-slate-50/50 dark:bg-slate-900/40' : ''}>
                   <TableCell className="py-1 px-1.5 font-mono text-slate-500 border-r border-slate-200">{r.sr}</TableCell>
+                  <TableCell className="py-1 px-1.5 font-mono font-bold text-slate-700 border-r border-slate-200">{r.employeeCode || '—'}</TableCell>
                   <TableCell className="py-1 px-2 font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-200">{r.name}</TableCell>
+                  <TableCell className="py-1 px-1.5 font-mono text-[9px] whitespace-nowrap border-r border-slate-200">{r.serviceEndDate || '—'}</TableCell>
                   <TableCell className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">
                     <Badge variant="outline" className="text-[9px] font-bold border-indigo-200 bg-indigo-50/70 text-indigo-800 px-1 py-0">
                       {r.structureName}
@@ -216,7 +220,7 @@ export function InteractiveSalaryGlanceSheet() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={15 + earningCols.length + deductionCols.length} className="py-8 text-center text-xs text-slate-500">
+                <TableCell colSpan={17 + earningCols.length + deductionCols.length} className="py-8 text-center text-xs text-slate-500">
                   No staff found with an applied salary structure for this period and group.
                 </TableCell>
               </TableRow>
@@ -225,7 +229,7 @@ export function InteractiveSalaryGlanceSheet() {
           {appliedRows.length > 0 && (
             <TableFooter className="bg-slate-900 text-white font-black text-[10px]">
               <TableRow className="border-none hover:bg-slate-900">
-                <TableCell colSpan={10} className="py-1.5 px-2 uppercase tracking-wider text-amber-300 border-r-2 border-slate-700">
+                <TableCell colSpan={12} className="py-1.5 px-2 uppercase tracking-wider text-amber-300 border-r-2 border-slate-700">
                   TOTAL · {appliedRows.length} Staff
                 </TableCell>
                 <TableCell className="py-1.5 px-1.5 text-right font-mono border-r border-slate-700">{inr.format(totals.baseBasic)}</TableCell>
