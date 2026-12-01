@@ -50,10 +50,6 @@ if (!skipBuild) {
 console.log('Synchronizing standalone assets...');
 require('./copy-assets.js');
 
-// Build OTA metadata before staging so the installer carries this release version.
-console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
-execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" --skip-next-build`, { stdio: 'inherit' });
-
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
   try {
@@ -221,13 +217,12 @@ const builderConfig = {
   ],
   win: {
     target: [
-      { target: 'nsis', arch: ['x64'] },
-      { target: 'dir', arch: ['x64'] }
+      { target: 'nsis', arch: ['x64'] }
     ],
     icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
-    signExecutable: false,
-    forceCodeSigning: false,
+    signExecutable: Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK),
+    forceCodeSigning: process.env.REQUIRE_CODE_SIGN === '1',
   },
   nsis: {
     oneClick: false,
@@ -252,19 +247,27 @@ const builderConfig = {
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
 
 // 5. Run electron-builder directly from stagingDir
-console.log('Invoking electron-builder to generate full-package Windows NSIS installer and win-unpacked directory...');
+const hasSigningCert = Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK);
+console.log(
+  hasSigningCert
+    ? 'Invoking electron-builder to generate Authenticode-signed Windows NSIS installer...'
+    : 'Invoking electron-builder to generate Windows NSIS installer (unsigned; set WIN_CSC_LINK/CSC_LINK for Authenticode signing)...'
+);
 try {
   const builderCli = path.join(rootDir, 'node_modules', 'electron-builder', 'cli.js');
+  const builderEnv = {
+    ...process.env,
+    NODE_OPTIONS: '--max-old-space-size=4096',
+  };
+  if (!hasSigningCert) {
+    builderEnv.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+    builderEnv.WIN_CSC_LINK = '';
+    builderEnv.CSC_LINK = '';
+  }
   execSync(`node "${builderCli}" --win --x64 --publish never --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
-    env: { 
-      ...process.env, 
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false',
-      WIN_CSC_LINK: '',
-      CSC_LINK: '',
-      NODE_OPTIONS: '--max-old-space-size=4096' 
-    },
+    env: builderEnv,
   });
   console.log('Desktop installer packaged successfully!');
 } catch (err) {
@@ -272,13 +275,13 @@ try {
   process.exit(1);
 }
 
-// 6. Copy artifact to assets/
+// 6. Copy NSIS installer artifact to assets/ and compute SHA-256 checksum
 if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
-// Copy NSIS installer and generated installer files
 if (fs.existsSync(outputDir)) {
+  const crypto = require('crypto');
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
     if (file.endsWith('.exe')) {
@@ -287,36 +290,10 @@ if (fs.existsSync(outputDir)) {
       fs.copyFileSync(srcPath, destPath);
       const stats = fs.statSync(destPath);
       const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+      const sha256 = crypto.createHash('sha256').update(fs.readFileSync(destPath)).digest('hex');
       console.log(`Copied ${file} (${sizeMb} MB) to assets/ directory!`);
+      console.log(`SHA-256 Checksum (${file}): ${sha256}`);
     }
-  }
-}
-
-// Also copy direct standalone executable from win-unpacked and generate Portable ZIP
-const unpackedDir = path.join(outputDir, 'win-unpacked');
-if (fs.existsSync(unpackedDir)) {
-  const unpackedExe = path.join(unpackedDir, 'SGPC Ledger.exe');
-  if (fs.existsSync(unpackedExe)) {
-    const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
-    fs.copyFileSync(unpackedExe, destDirectExe);
-    const stats = fs.statSync(destDirectExe);
-    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-    console.log(`Copied standalone executable SGPC Ledger.exe (${sizeMb} MB) to assets/ directory!`);
-  }
-
-  const portableZip = path.join(assetsDir, 'SGPC Ledger Portable.zip');
-  if (fs.existsSync(portableZip)) {
-    try { fs.unlinkSync(portableZip); } catch (_) {}
-  }
-  console.log('Generating SGPC Ledger Portable.zip from unpacked binaries...');
-  try {
-    const psZip = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${unpackedDir}', '${portableZip}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
-    execSync(psZip, { stdio: 'inherit' });
-    const stats = fs.statSync(portableZip);
-    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-    console.log(`Successfully created SGPC Ledger Portable.zip (${sizeMb} MB) in assets/!`);
-  } catch (err) {
-    console.warn('Notice: Portable ZIP compression notice:', err.message);
   }
 }
 

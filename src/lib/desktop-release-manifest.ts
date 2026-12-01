@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.4';
-export const CURRENT_BUILD_NUMBER = '2026.11.29-D44';
+export const CURRENT_APP_VERSION = '4.1.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.01-D410';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -70,6 +70,56 @@ export const VERIFIED_COPYRIGHT = '© 2025–2026 Prabhjot Singh · Prepared for
 export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
+    buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.1.0 — Complete Desktop Transformation & Examination Centre 5.0',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.1.0 — ਸੰਪੂਰਨ ਡੈਸਕਟਾਪ ਅਤੇ ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ 5.0',
+    releaseDate: '2026-12-01',
+    commitRef: 'desktop-4.1.0',
+    channel: 'desktop-stable',
+    summary:
+      'Desktop 4.1.0 introduces the Action Toolbar, side-by-side Split-Screen Workspaces, SGPC KeyGuide 4.1 (3-level shortcuts with custom bindings & conflict detection), Multi-Window/Multi-Monitor Electron IPC, Desktop Functionality Registry, and Examination Centre 5.0 with Textbook OCR/AI extraction and Live A4 Paper Studio.',
+    highlights: [
+      {
+        id: 'd41-keyguide',
+        category: 'Feature',
+        title: 'SGPC KeyGuide 4.1 (3-Level Shortcuts & Conflict Editor)',
+        description: 'Global, Module, and Contextual shortcuts with live search, custom key bindings, and conflict detection (Ctrl+/).',
+        scopes: ['Desktop'],
+        shortcutHint: 'Ctrl+/',
+      },
+      {
+        id: 'd41-split',
+        category: 'Desktop Improvement',
+        title: 'Action Toolbar, Split-Screen Workspaces & Multi-Monitor Windows',
+        description: 'Work on two ERP modules side-by-side in Split View or pop out any tab onto a secondary monitor.',
+        scopes: ['Desktop'],
+      },
+      {
+        id: 'd41-exam5',
+        category: 'Feature',
+        title: 'Examination Centre 5.0 & Live A4 Paper Studio',
+        description: 'PDF/OCR Textbook Library, AI Question Extraction & Correction, 3-panel Live A4 Preview matching exported PDF, Blueprint validation, Synchronized Answer Keys, Moderation & Conduct.',
+        scopes: ['Desktop', 'Web', 'Principal', 'Staff'],
+        actionHref: '/dashboard/examinations',
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Using SGPC KeyGuide 4.1 & Split View',
+        steps: [
+          'Press Alt to open the quick KeyGuide overlay or Ctrl+/ to customize shortcuts and check conflicts.',
+          'Click Split View in the Action Toolbar or right-click any workspace tab to open two modules side by side.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+/', description: 'Open SGPC KeyGuide 4.1 Shortcut Manager' },
+      { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
+      { keys: 'Alt+1..9', description: 'Switch Examination Centre 5.0 Workspaces' },
+    ],
+  },
+  {
+    version: '4.0.4',
     buildNumber: CURRENT_BUILD_NUMBER,
     releaseName: 'SGPC Ledger Desktop 4.0.4 — Tally Import & Sync Slide',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.4 — ਟੈਲੀ ਇੰਪੋਰਟ ਅਤੇ ਸਿੰਕ ਸਲਾਈਡ',

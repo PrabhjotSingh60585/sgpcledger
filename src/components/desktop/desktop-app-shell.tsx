@@ -29,6 +29,7 @@ import {
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
+import { SgpcKeyGuideManagerDialog } from './sgpc-keyguide-manager-dialog';
 import { DesktopWorkspaceCommands, type DesktopWorkspaceCommandGroup } from './desktop-workspace-commands';
 import { AboutDesktopDialog } from './about-desktop-dialog';
 import { CloudSyncDiagnosticsDialog, type CloudSyncStatusSnapshot } from './cloud-sync-diagnostics-dialog';
@@ -52,6 +53,14 @@ import {
   Wifi,
   WifiOff,
   Server,
+  Columns2,
+  Keyboard,
+  FilePlus2,
+  Pencil,
+  Save,
+  Search,
+  Printer,
+  Download,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useAuth } from '@/firebase';
@@ -145,6 +154,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [keyGuideManagerOpen, setKeyGuideManagerOpen] = useState(false);
   const [appLocked, setAppLocked] = useState(false);
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
   const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
@@ -479,6 +489,11 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       if (ctrl && !e.shiftKey && e.key === 'F1') {
         e.preventDefault();
         toggleFocusMode();
+        return;
+      }
+      if (ctrl && !e.shiftKey && key === '/') {
+        e.preventDefault();
+        setKeyGuideManagerOpen((o) => !o);
         return;
       }
       if (ctrl && e.shiftKey && key === 'e') {
@@ -928,6 +943,105 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         )}
       </DesktopWorkspaceCommands>
 
+      {/* Desktop 4.1 Action Toolbar */}
+      {prefs.layoutMode !== 'focus' && (
+        <div className="no-print flex items-center justify-between gap-2 px-2.5 h-8 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[11px] text-[#172B45] overflow-x-auto shrink-0">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => runWorkspaceAction('new_voucher', 'F3', 'menu')}
+              title="New Entry (F3)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <FilePlus2 className="h-3.5 w-3.5 text-[#102D50]" /> New
+            </button>
+            <button
+              type="button"
+              onClick={() => runWorkspaceAction('edit', 'F2', 'menu')}
+              title="Edit Selected (F2)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <Pencil className="h-3.5 w-3.5 text-[#102D50]" /> Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => runWorkspaceAction('save', 'Ctrl+S', 'menu')}
+              title="Save (Ctrl+S)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <Save className="h-3.5 w-3.5 text-[#102D50]" /> Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setGatewayOpen(true)}
+              title="Find Module or Record (Ctrl+K)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <Search className="h-3.5 w-3.5 text-[#102D50]" /> Find
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              title="Print Active View (Ctrl+P)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <Printer className="h-3.5 w-3.5 text-[#102D50]" /> Print
+            </button>
+            <button
+              type="button"
+              onClick={() => runWorkspaceAction('export', 'F9', 'menu')}
+              title="Export / Preview (F9)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#102D50]" /> Export
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleRefreshWorkspace();
+                (window as any).electronAPI?.showNotification?.({
+                  title: 'SGPC Ledger Desktop 4.1',
+                  body: 'Workspace cache refreshed and cloud sync triggered.',
+                });
+              }}
+              title="Sync & Refresh (F5)"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-[#E2E9F2]"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-[#102D50]" /> Sync
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                updatePrefs({
+                  splitScreenPath: prefs.splitScreenPath
+                    ? null
+                    : openTabs.find((t) => t.path !== fullRoute)?.path || '/dashboard/examinations',
+                })
+              }
+              title="Toggle Split-Screen Side-by-Side Workspace"
+              className={cn(
+                'inline-flex items-center gap-1 rounded border px-2 py-0.5 font-semibold transition-colors',
+                prefs.splitScreenPath
+                  ? 'border-[#102D50] bg-[#102D50] text-white'
+                  : 'border-[#C7D4E4] bg-white text-[#102D50] hover:bg-[#E2E9F2]'
+              )}
+            >
+              <Columns2 className="h-3.5 w-3.5" /> Split View
+            </button>
+            <button
+              type="button"
+              onClick={() => setKeyGuideManagerOpen(true)}
+              title="SGPC KeyGuide 4.1 — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
+              className="inline-flex items-center gap-1 rounded border border-[#D4A843]/70 bg-[#FAF6EE] px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
+            >
+              <Keyboard className="h-3.5 w-3.5 text-[#B4851E]" /> KeyGuide 4.1
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
         <div className="flex items-center justify-between gap-1 px-2 h-8 bg-[#E6ECF4] border-b border-[#D5DFE9] shrink-0">
@@ -1013,6 +1127,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
+                          updatePrefs({ splitScreenPath: tab.path });
+                          setTabContextPath(null);
+                        }}
+                      >
+                        Open in Split View
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                        onClick={() => {
                           (window as any).electronAPI?.openWorkspaceWindow?.(tab.path);
                           setTabContextPath(null);
                         }}
@@ -1029,11 +1153,57 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Workspace */}
+      {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
         <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
           {children}
         </main>
+        {prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
+          <aside className="hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
+            <div className="flex items-center justify-between gap-2 border-b bg-[#E6ECF4] px-2.5 py-1.5 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Columns2 className="h-3.5 w-3.5 text-[#102D50] shrink-0" />
+                <select
+                  aria-label="Split View Workspace"
+                  className="rounded border border-[#C7D4E4] bg-white px-2 py-0.5 text-xs font-semibold text-[#102D50] max-w-[240px]"
+                  value={prefs.splitScreenPath}
+                  onChange={(e) => updatePrefs({ splitScreenPath: e.target.value })}
+                >
+                  {openTabs.map((t) => (
+                    <option key={t.path} value={t.path}>
+                      {t.label}
+                    </option>
+                  ))}
+                  {!openTabs.some((t) => t.path === prefs.splitScreenPath) && (
+                    <option value={prefs.splitScreenPath}>{prefs.splitScreenPath}</option>
+                  )}
+                </select>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => navigateTo(prefs.splitScreenPath!)}
+                  className="rounded px-2 py-0.5 text-[11px] font-semibold text-[#102D50] hover:bg-white"
+                >
+                  Focus
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePrefs({ splitScreenPath: null })}
+                  className="rounded p-0.5 text-slate-600 hover:bg-white"
+                  title="Close Split View"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              title="Split Screen Workspace"
+              src={prefs.splitScreenPath}
+              className="flex-1 w-full border-0 bg-white"
+            />
+          </aside>
+        )}
       </div>
 
       {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
@@ -1089,7 +1259,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={handleRefreshWorkspace}
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> v4.0
+              <RefreshCw className="h-3 w-3" /> Desktop 4.1.0
             </button>
           </div>
         </footer>
@@ -1121,6 +1291,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           setKeyGuideLevel(1);
           setKeyGuideCategory(null);
         }}
+        onOpenManager={() => setKeyGuideManagerOpen(true)}
+      />
+
+      <SgpcKeyGuideManagerDialog
+        open={keyGuideManagerOpen}
+        onOpenChange={setKeyGuideManagerOpen}
+        portalId={portalId}
+        customShortcuts={prefs.customShortcuts || {}}
+        onUpdateCustomShortcuts={(next) => updatePrefs({ customShortcuts: next })}
+        onNavigate={(route) => navigateTo(route)}
       />
 
       {/* Application Lock Overlay */}
@@ -1191,7 +1371,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-black">Desktop 4.0 Layout, Density &amp; Theme Studio</DialogTitle>
+            <DialogTitle className="text-base font-black">Desktop 4.1 Layout, Density &amp; Theme Studio</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 text-xs">
             <div className="space-y-1.5">

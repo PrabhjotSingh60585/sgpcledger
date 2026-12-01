@@ -76,25 +76,19 @@ export function CentralExceptionControlDesk() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isRetrying, setIsRetrying] = useState<string | null>(null);
 
-  // Real exceptions tracked by authoritative posting gate (stored in localStorage or empty if cleared)
-  const [exceptions, setExceptions] = useState<AccountingExceptionItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('sgpc_forensic_exceptions_v1');
-        if (stored) return JSON.parse(stored);
-      } catch (_) {}
-    }
-    return [];
-  });
+  // Exceptions are strictly server-sourced from /api/accounting/engine (no localStorage fallback)
+  const [exceptions, setExceptions] = useState<AccountingExceptionItem[]>([]);
 
   const clearDemoExceptions = () => {
     setExceptions([]);
-    try {
-      localStorage.setItem('sgpc_forensic_exceptions_v1', JSON.stringify([]));
-    } catch (_) {}
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('sgpc_forensic_exceptions_v1');
+      } catch (_) {}
+    }
     toast({
-      title: 'Demo Exceptions Cleared',
-      description: 'The forensic quarantine desk is now clear of demo items.',
+      title: 'Local Exception Buffer Cleared',
+      description: 'Showing server-verified accounting exceptions only.',
     });
   };
 

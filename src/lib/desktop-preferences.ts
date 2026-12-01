@@ -25,6 +25,8 @@ export interface DesktopPreferences {
   pinnedCommandCodes: string[];
   recentCommandCodes: string[];
   savedTabs: SavedWorkspaceTab[];
+  customShortcuts?: Record<string, string>;
+  splitScreenPath?: string | null;
 }
 
 export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
@@ -39,6 +41,8 @@ export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   pinnedCommandCodes: ['DB', 'FC', 'SC', 'TS'],
   recentCommandCodes: [],
   savedTabs: [],
+  customShortcuts: {},
+  splitScreenPath: null,
 };
 
 export function isElectronDesktopRuntime(): boolean {

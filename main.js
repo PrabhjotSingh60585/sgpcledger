@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.29-D44';
+const CURRENT_BUILD_NUMBER = '2026.12.01-D410';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -1223,6 +1223,26 @@ function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000, onProgress = n
  * Returns `{ source, manifest }` from the first reachable source, or null.
  */
 async function fetchCloudManifest() {
+  // Desktop 4.1: Check the official SGPC Ledger Release Manager endpoint first
+  try {
+    const apiBuf = await httpsGetBuffer('https://sgpcledger.org/api/desktop-releases', 2, 5000);
+    const parsedApi = JSON.parse(apiBuf.toString('utf8'));
+    if (parsedApi && parsedApi.activeRelease && parsedApi.activeRelease.version) {
+      const rel = parsedApi.activeRelease;
+      return {
+        source: 'https://sgpcledger.org/api/desktop-releases',
+        manifest: {
+          version: rel.version,
+          releaseName: `SGPC Ledger Desktop ${rel.version}`,
+          releaseDate: rel.releaseDate || '',
+          releaseNotes: rel.releaseNotes || '',
+          minimumSupportedVersion: rel.minimumSupportedVersion || '4.0.0',
+          downloadPageUrl: 'https://sgpcledger.org/download',
+        },
+      };
+    }
+  } catch (_) {}
+
   for (const url of getOtaManifestUrls()) {
     try {
       const buf = await httpsGetBuffer(url, 3, 5000);
@@ -1487,48 +1507,33 @@ function emitOtaEvent(channel, payload) {
 
 function promptCloudOtaUpdate(info) {
   latestOtaInfo = info;
+  const payload = {
+    ...info,
+    downloadPageUrl: info.downloadPageUrl || 'https://sgpcledger.org/download',
+  };
   if (mainWindow && !mainWindow.isDestroyed() && isPrimaryUrlLoaded) {
-    emitOtaEvent('ota:update-available', info);
+    emitOtaEvent('ota:update-available', payload);
     return;
   }
   const featureList = info.features && info.features.length
-    ? `\n\nNew in this release:\n\u2022 ${info.features.join('\n\u2022 ')}`
+    ? `\n\nHighlights:\n\u2022 ${info.features.join('\n\u2022 ')}`
     : '';
   const res = dialog.showMessageBoxSync(mainWindow, {
-    type: 'question',
-    title: 'Cloud OTA Update Available',
-    message: `SGPC Ledger v${info.cloudVersion} is available!`,
+    type: 'info',
+    title: 'New Desktop Update Available',
+    message: `SGPC Ledger Desktop ${info.cloudVersion} is available!`,
     detail:
       `Installed version: v${info.localVersion}\n` +
-      `Cloud version: v${info.cloudVersion}\n` +
-      (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
+      `Latest version: v${info.cloudVersion}\n` +
+      (info.releaseDate ? `Published: ${info.releaseDate}\n` : '') +
       featureList +
-      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud now?',
+      '\n\nClick Download Update to open the official SGPC Ledger download page.',
     buttons: ['Download Update', 'Remind Me Later'],
     defaultId: 0,
     cancelId: 1,
   });
-  if (res === 0) {
-    downloadAndApplyCloudOtaPatch(info, { deferInstall: true }).then((readyPath) => {
-      if (!readyPath) return;
-      const installChoice = dialog.showMessageBoxSync(mainWindow, {
-        type: 'info',
-        title: 'Update Ready to Install',
-        message: `SGPC Ledger v${info.cloudVersion} is downloaded (100%) and verified.`,
-        detail: 'Click Install Now to update immediately, or Install Later to apply it later.',
-        buttons: ['Install Now', 'Install Later'],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (installChoice === 0) {
-        launchUpdaterAndQuit(readyPath);
-      }
-    }).catch((err) => {
-      dialog.showErrorBox(
-        'Cloud OTA Update Failed',
-        `Could not download or apply the update:\n${err.message}`
-      );
-    });
+  if (res === 0 && shell) {
+    shell.openExternal('https://sgpcledger.org/download');
   }
 }
 
@@ -3465,15 +3470,31 @@ ipcMain.handle('desktop:open-public-website', async () => {
   return { success: true, url: target };
 });
 
+ipcMain.handle('desktop:open-download-page', async () => {
+  const target = 'https://sgpcledger.org/download';
+  await shell.openExternal(target);
+  return { success: true, url: target };
+});
+
 ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
   const port = process.env.PORT || 34567;
   const cleanRoute = String(routePath || '/dashboard').startsWith('/') ? String(routePath || '/dashboard') : '/dashboard';
   if (!cleanRoute.startsWith('/dashboard') && cleanRoute !== '/desktop-launcher' && !cleanRoute.startsWith('/login')) {
     return { success: false, error: 'Disallowed workspace route' };
   }
+  let displayBounds = null;
+  try {
+    const displays = screen?.getAllDisplays?.() || [];
+    if (displays.length > 1) {
+      displayBounds = displays[1].workArea;
+    }
+  } catch (_) {}
+
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: displayBounds ? Math.min(1360, displayBounds.width - 40) : 1280,
+    height: displayBounds ? Math.min(860, displayBounds.height - 40) : 820,
+    x: displayBounds ? displayBounds.x + 20 : undefined,
+    y: displayBounds ? displayBounds.y + 20 : undefined,
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#071426',
@@ -3492,6 +3513,28 @@ ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
   secondaryWindows.add(win);
   win.on('closed', () => secondaryWindows.delete(win));
   await win.loadURL(`http://127.0.0.1:${port}${cleanRoute}`);
+  return { success: true, windowId: win.id };
+});
+
+ipcMain.handle('desktop:list-windows', async () => {
+  const list = [];
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    list.push({ id: mainWindow.id, title: mainWindow.getTitle(), isMain: true, focused: mainWindow.isFocused() });
+  }
+  for (const w of secondaryWindows) {
+    if (w && !w.isDestroyed()) {
+      list.push({ id: w.id, title: w.getTitle(), isMain: false, focused: w.isFocused() });
+    }
+  }
+  return list;
+});
+
+ipcMain.handle('desktop:focus-window', async (_event, windowId) => {
+  const all = [mainWindow, ...secondaryWindows].filter((w) => w && !w.isDestroyed());
+  const target = all.find((w) => w.id === Number(windowId));
+  if (!target) return { success: false };
+  if (target.isMinimized()) target.restore();
+  target.focus();
   return { success: true };
 });
 

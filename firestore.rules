@@ -1196,6 +1196,32 @@ service cloud.firestore {
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update, delete: if false;
     }
+    match /examination_textbooks/{id} {
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_blueprints/{id} {
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_conduct_logs/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if false;
+    }
+    match /examination_incidents/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update: if canManageAcademicBranch(resource.data.branchId);
+      allow delete: if false;
+    }
+    match /accounting_audit_observations/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create, update: if false; // Server-authoritative via /api/accounting/audit
+      allow delete: if false;
+    }
 
     // --- Server-only Gmail financial and correspondence records ---
     // OAuth refresh tokens, imported bank emails and official Dak attachments

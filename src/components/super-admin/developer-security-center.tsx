@@ -6,6 +6,7 @@ import { ShieldCheck, Activity, History, Users, Database, GitBranch, AlertTriang
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { DesktopReleaseManager } from './desktop-release-manager';
 
 type LoginEvent = {
   id: string;
@@ -125,6 +126,8 @@ export function DeveloperSecurityCenter() {
           ))}
         </div>
       </div>
+
+      <DesktopReleaseManager />
 
       <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5">
         <CardContent className="flex gap-3 p-4">
