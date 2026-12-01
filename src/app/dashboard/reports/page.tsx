@@ -39,7 +39,13 @@ import {
     BookOpen, 
     Lock, 
     ChevronRight,
-    Sparkle
+    Sparkle,
+    Eye,
+    Printer,
+    Database,
+    ExternalLink,
+    FileDown,
+    MoreHorizontal
 } from "lucide-react";
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -59,10 +65,8 @@ import {
   UnifiedReportItem,
   getUnifiedReportCatalog,
 } from '@/lib/reporting/unified-report-catalog';
+import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
 
-/**
- * EXACT REPORT CARD COMPONENT (Preserved from baseline design)
- */
 interface ReportCardProps {
   report: UnifiedReportItem;
   header: string;
@@ -90,93 +94,87 @@ const ReportCard = ({
   }
 
   const isLinkDisabled = !report.href && !report.registryId;
+  const canPreview = Boolean(report.registryId || report.href);
+  const linkage = report.registryId ? getReportLinkage(report.registryId) : undefined;
+  const isVerified = report.isExisting || linkage?.status === 'active';
+  const verificationLabel = isVerified ? 'Verified source' : 'Verification required';
+  const verificationTone = isVerified
+    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+
+  const ActionButton = ({
+    label,
+    icon: Icon,
+    href,
+    onClick,
+    disabled = false,
+  }: {
+    label: string;
+    icon: React.ElementType;
+    href?: string;
+    onClick?: () => void;
+    disabled?: boolean;
+  }) => {
+    const className = `h-8 gap-1.5 rounded-md px-2 text-[10px] font-bold uppercase tracking-wide ${
+      disabled ? 'text-muted-foreground/50' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+    }`;
+
+    if (href && !disabled) {
+      return <Button variant="ghost" size="sm" className={className} asChild><Link href={href}><Icon className="h-3.5 w-3.5" />{label}</Link></Button>;
+    }
+    return <Button variant="ghost" size="sm" className={className} onClick={onClick} disabled={disabled}><Icon className="h-3.5 w-3.5" />{label}</Button>;
+  };
+
+  const openViewer = report.registryId && onOpenViewer
+    ? () => {
+        const definition = getReportDefinition(report.registryId!);
+        if (definition) onOpenViewer(definition);
+      }
+    : undefined;
 
   return (
-    <Card className="group hover:shadow-2xl transition-all duration-300 rounded-[2.5rem] border-primary/10 hover:border-primary/30 overflow-hidden bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border-2 flex flex-col justify-between">
-      <CardHeader className="pb-4 space-y-3">
-        <div className="flex items-center justify-between mb-2">
-          <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white group-hover:scale-105 transition-all duration-300 shadow-sm shrink-0">
-            <report.icon className="h-6 w-6" />
+    <Card className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 dark:border-slate-800">
+      <CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] sm:items-center">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary">
+            <report.icon className="h-4 w-4" />
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {report.isExisting && (
-              <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-emerald-500/30 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30">
-                Preserved
-              </Badge>
-            )}
-            {report.badge && (
-              <Badge variant="outline" className="text-[9px] font-black uppercase px-2 h-5 border-primary/20 text-primary bg-primary/5">
-                {report.badge}
-              </Badge>
-            )}
-            <Badge variant="secondary" className="text-[10px] font-black uppercase px-2.5 h-5 bg-muted/60 border-none">
-              {report.format}
-            </Badge>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="truncate text-sm font-bold tracking-tight">{report.title}</CardTitle>
+              {report.badge && <Badge variant="outline" className="h-5 px-1.5 text-[9px] font-bold uppercase">{report.badge}</Badge>}
+            </div>
+            <CardDescription className="mt-1 line-clamp-1 text-xs">{report.description}</CardDescription>
           </div>
         </div>
 
-        <div>
-          <CardTitle className="text-base font-black tracking-tight group-hover:text-primary transition-colors uppercase leading-snug">
-            {report.title}
-          </CardTitle>
-          {report.punjabiTitle && (
-            <span className="text-[11px] font-semibold text-muted-foreground block mt-0.5 line-clamp-1">
-              {report.punjabiTitle}
-            </span>
-          )}
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <Database className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <span className="truncate">{linkage ? `${linkage.sourceRoute} · ${linkage.sourceTab}` : report.category}</span>
         </div>
 
-        <CardDescription className="text-xs font-medium leading-relaxed line-clamp-3 h-12 text-muted-foreground">
-          {report.description}
-        </CardDescription>
-      </CardHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className={`h-6 gap-1 px-2 text-[10px] font-bold ${verificationTone}`}>
+            {isVerified ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+            {verificationLabel}
+          </Badge>
+          <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{report.format}</span>
+        </div>
 
-      <CardContent className="pt-2 flex items-center gap-2">
-        {report.href ? (
-          <Button
-            variant="ghost"
-            className="w-full h-11 rounded-2xl font-black text-[10px] uppercase justify-between group-hover:bg-primary/10 border-2 border-dashed border-primary/20 transition-all text-primary"
-            asChild={!isLinkDisabled}
-            disabled={isLinkDisabled}
-          >
-            {isLinkDisabled ? (
-              <span>Audit Log Empty</span>
-            ) : (
-              <Link href={reportHref} className="flex w-full items-center justify-between px-2">
-                <span>Initialize Report Output</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            )}
-          </Button>
-        ) : (
-          <div className="flex items-center gap-2 w-full">
-            <Button
-              variant="ghost"
-              className="flex-1 h-11 rounded-2xl font-black text-[10px] uppercase justify-between group-hover:bg-primary/10 border-2 border-dashed border-primary/20 transition-all text-primary"
-              onClick={() => {
-                if (report.registryId && onOpenViewer) {
-                  const def = getReportDefinition(report.registryId);
-                  if (def) onOpenViewer(def);
-                }
-              }}
-            >
-              <span>Initialize Report Output</span>
-              <ArrowUpRight className="h-4 w-4" />
+        <div className="flex items-center justify-start gap-0.5 sm:justify-end">
+          <ActionButton label="Preview" icon={Eye} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!canPreview} />
+          <ActionButton label="PDF" icon={FileDown} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!report.registryId && !report.href} />
+          <ActionButton label="Excel" icon={FileSpreadsheet} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={Boolean(report.registryId ? !openViewer : !report.href || !report.format.toLowerCase().includes('excel'))} />
+          <ActionButton label="Print" icon={Printer} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!report.registryId && !report.href} />
+          {canDesign && report.registryId && onOpenDesigner && (
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Customize template" onClick={() => onOpenDesigner(report.registryId!)}>
+              <Sliders className="h-3.5 w-3.5" />
             </Button>
-
-            {canDesign && report.registryId && onOpenDesigner && (
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 rounded-2xl border-primary/20 hover:bg-primary/10 shrink-0"
-                title="Customize in Designer"
-                onClick={() => onOpenDesigner(report.registryId!)}
-              >
-                <Sliders className="h-4 w-4 text-primary" />
-              </Button>
-            )}
-          </div>
-        )}
+          )}
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Open source slide" disabled={isLinkDisabled} asChild={!isLinkDisabled}>
+            {isLinkDisabled ? <MoreHorizontal className="h-3.5 w-3.5" /> : <Link href={linkage?.sourceRoute ? `${linkage.sourceRoute}?tab=${encodeURIComponent(linkage.sourceTab)}` : reportHref} aria-label={`Open source slide for ${report.title}`}><ExternalLink className="h-3.5 w-3.5" /></Link>}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -246,6 +244,8 @@ export default function ReportsPage() {
   // Filter reports according to Role, Category, and Search Query
   const filteredReports = React.useMemo(() => {
     return allReportsCatalog.filter((report) => {
+      const linkage = report.registryId ? getReportLinkage(report.registryId) : undefined;
+      if (linkage?.status === 'disabled' || linkage?.status === 'deprecated') return false;
       // 1. Role Protection: Multi-Branch Executive reports restricted to central leadership
       if (report.adminOnly && !isCentralAdmin) {
         return false;
@@ -278,9 +278,15 @@ export default function ReportsPage() {
     const map: Record<string, number> = {};
     for (const cat of UNIFIED_REPORT_CATEGORIES) {
       if (cat === 'All Reports') {
-        map[cat] = allReportsCatalog.filter(r => !r.adminOnly || isCentralAdmin).length;
+        map[cat] = allReportsCatalog.filter(r => {
+          const linkage = r.registryId ? getReportLinkage(r.registryId) : undefined;
+          return linkage?.status !== 'disabled' && linkage?.status !== 'deprecated' && (!r.adminOnly || isCentralAdmin);
+        }).length;
       } else {
-        map[cat] = allReportsCatalog.filter(r => r.category === cat && (!r.adminOnly || isCentralAdmin)).length;
+        map[cat] = allReportsCatalog.filter(r => {
+          const linkage = r.registryId ? getReportLinkage(r.registryId) : undefined;
+          return r.category === cat && linkage?.status !== 'disabled' && linkage?.status !== 'deprecated' && (!r.adminOnly || isCentralAdmin);
+        }).length;
       }
     }
     return map;
@@ -293,7 +299,10 @@ export default function ReportsPage() {
     return null;
   }, [isSuperAdmin, selectedUserIdForAdmin, allUsers]);
 
-  const effectiveBranchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || '';
+  // Admin branch selection stores a user UID for backwards compatibility; the
+  // report pipeline must receive the user's verified institutional branch ID.
+  const selectedAdminBranchId = selectedUser?.branchId || selectedUser?.branchCode;
+  const effectiveBranchId = selectedAdminBranchId || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '';
 
   const reportHeader = selectedUser
     ? `${selectedUser.displayName || selectedUser.email}'s Report`
@@ -317,7 +326,7 @@ export default function ReportsPage() {
         (!r.adminOnly || isCentralAdmin)
     );
     if (!match) return;
-    if (requestedMode === 'designer' && isCentralAdmin && match.registryId) {
+    if (requestedMode === 'designer' && (isSuperAdmin || isExecutive) && match.registryId) {
       setDesignerReportId(match.registryId);
       setViewMode('designer');
     } else if (match.registryId) {
@@ -332,7 +341,7 @@ export default function ReportsPage() {
   }, [requestedReportId, requestedMode, allReportsCatalog, isCentralAdmin]);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-16">
+    <div className="space-y-6 animate-in fade-in duration-500 pb-16">
       {/* ===================================================================== */}
       {/* TOP HEADER & CONTROLS */}
       {/* ===================================================================== */}
@@ -345,10 +354,10 @@ export default function ReportsPage() {
             </span>
           </div>
           <h1 className="text-3xl font-black tracking-tight text-foreground">
-            Unified Report Center
+            Report Center
           </h1>
           <p className="text-xs text-muted-foreground font-medium mt-1">
-            Official institutional registry for audit, financial, academic, and administrative reports across all 50 SGPC institutions.
+            Verified institutional reporting workspace for audit, financial, academic, and administrative records.
           </p>
         </div>
 
@@ -405,7 +414,7 @@ export default function ReportsPage() {
           )}
 
           {/* Designer Mode Switcher */}
-          {isCentralAdmin && (
+          {(isSuperAdmin || isExecutive) && (
             <Button
               variant={viewMode === 'designer' ? 'default' : 'outline'}
               size="sm"
@@ -466,12 +475,12 @@ export default function ReportsPage() {
         /* =================================================================== */
         /* MAIN UNIFIED REPORT CENTER: VERTICAL SIDEBAR + REPORTS GRID */
         /* =================================================================== */
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-5 items-start">
           {/* ================================================================= */}
           {/* LEFT: VERTICAL CATEGORY SIDEBAR (12 MANDATORY REPORT DOMAINS) */}
           {/* ================================================================= */}
-          <aside className="w-full lg:w-72 shrink-0 bg-white/70 dark:bg-slate-900/70 p-4 rounded-[2rem] border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto">
-            <div className="px-3 py-2 border-b border-slate-200/60 dark:border-slate-800/60 mb-2">
+          <aside className="w-full lg:w-64 shrink-0 bg-card p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 shadow-none sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto">
+            <div className="px-2.5 py-2 border-b border-slate-200/60 dark:border-slate-800/60 mb-1">
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                 Report Domains (12)
               </span>
@@ -490,14 +499,14 @@ export default function ReportsPage() {
                     onClick={() => setSelectedCategory(catName)}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-all duration-200 ${
                       isSelected
-                        ? 'bg-primary text-primary-foreground font-black shadow-md scale-[1.02]'
+                        ? 'bg-primary text-primary-foreground font-black shadow-sm'
                         : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-bold text-xs'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 pr-2">
                       <IconComponent className={`h-4 w-4 shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-primary'}`} />
                       <div className="min-w-0">
-                        <span className={`block truncate ${isSelected ? 'text-xs font-black' : 'text-xs'}`}>
+                      <span className={`block truncate ${isSelected ? 'text-xs font-black' : 'text-xs'}`}>
                           {catName}
                         </span>
                         <span className={`block truncate text-[10px] opacity-75 ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
@@ -527,10 +536,10 @@ export default function ReportsPage() {
           {/* ================================================================= */}
           <main className="flex-1 min-w-0 space-y-6">
             {/* Search Bar & Category Banner */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/80 dark:bg-slate-900/80 p-4 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-3 rounded-lg border border-slate-200/80 dark:border-slate-800 shadow-none">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-black tracking-tight text-foreground uppercase">
+                  <h2 className="text-base font-black tracking-tight text-foreground uppercase">
                     {selectedCategory}
                   </h2>
                   <Badge variant="outline" className="text-[10px] font-black h-5 px-2 border-primary/20 text-primary">
@@ -547,7 +556,7 @@ export default function ReportsPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search by title, keyword, or Punjabi..."
-                  className="pl-9 pr-8 h-10 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
+                  className="pl-9 pr-8 h-9 rounded-md bg-muted/60 border border-border font-bold text-xs"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -562,9 +571,12 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            {/* Reports Cards Grid (Using Exact Baseline Design) */}
+            <div className="hidden sm:grid grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] gap-3 px-3 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+              <span>Report / description</span><span>Module / source</span><span>Verification / formats</span><span className="text-right">Actions</span>
+            </div>
+
             {filteredReports.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div className="space-y-2">
                 {filteredReports.map((report) => (
                   <ReportCard
                     key={report.id}
@@ -573,7 +585,7 @@ export default function ReportsPage() {
                     userId={selectedUserIdForAdmin || undefined}
                     onOpenViewer={handleOpenViewer}
                     onOpenDesigner={handleOpenDesigner}
-                    canDesign={isCentralAdmin}
+                    canDesign={isSuperAdmin || isExecutive}
                   />
                 ))}
               </div>

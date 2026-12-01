@@ -64,6 +64,7 @@ interface OfficialBudgetProformaPreparationProps {
   onUpdateBudget: (updated: BudgetDocument) => void;
   onSave: () => void;
   isSaving?: boolean;
+  profile?: Record<string, any> | null;
 }
 
 export function OfficialBudgetProformaPreparation({
@@ -72,6 +73,7 @@ export function OfficialBudgetProformaPreparation({
   onUpdateBudget,
   onSave,
   isSaving = false,
+  profile,
 }: OfficialBudgetProformaPreparationProps) {
   const { toast } = useToast();
   const isReadOnly = budget.status === 'APPROVED' || budget.status === 'ACTIVE' || budget.status === 'CLOSED';
@@ -85,6 +87,12 @@ export function OfficialBudgetProformaPreparation({
   const [financialYear, setFinancialYear] = React.useState(budget.financialYear || '2026-2027');
   const [budgetPeriod, setBudgetPeriod] = React.useState('1st April to 31st March');
   const [departmentName, setDepartmentName] = React.useState('Directorate of Education, SGPC');
+  const [sessionName, setSessionName] = React.useState(String(budget.officialProformaData?.['Session Name'] || budget.financialYear || ''));
+  const [preparedBy, setPreparedBy] = React.useState(budget.preparedBy || String(profile?.name || profile?.displayName || 'Accounts Officer'));
+
+  const profileInstitutionId = String(profile?.institutionId || profile?.schoolId || budget.institutionId || '');
+  const profileBranchId = String(profile?.branchId || budget.branchId || snapshot.branchId || '');
+  const profileEmail = String(profile?.email || '');
 
   // Establishment / Salary details (Schedule B)
   const [teachingStaffCount, setTeachingStaffCount] = React.useState(0);
@@ -253,8 +261,21 @@ export function OfficialBudgetProformaPreparation({
         'IT Infrastructure Demand': itInfrastructureDemand,
         'Solar Plant Demand': solarPlantDemand,
         'Furniture / Lab Demand': furnitureLabDemand,
+        'Session Name': sessionName,
+        'Budget ID': budget.budgetId,
+        'Institution ID': profileInstitutionId,
+        'Branch ID': profileBranchId,
+        'Prepared By': preparedBy,
+        'Profile Email': profileEmail,
+        'Auto Calculated Proposed Total': proposedTotal,
+        'Auto Calculated Previous Approved Total': totals.prevApprovedSum,
+        'Auto Calculated Variance': totals.variance,
+        'Finance Snapshot FY': snapshot.sourceFinancialYear,
+        'Finance Snapshot Fetched At': snapshot.fetchDate,
       },
       proposedTotal,
+      preparedBy,
+      branchId: profileBranchId || budget.branchId,
       updatedAt: new Date().toISOString(),
     };
 
@@ -398,6 +419,25 @@ export function OfficialBudgetProformaPreparation({
                 className="h-8 text-xs font-semibold bg-white"
               />
             </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Session Name</label>
+              <Input disabled={isReadOnly} value={sessionName} onChange={e => setSessionName(e.target.value)} className="h-8 text-xs font-semibold bg-white" placeholder="Academic session / budget session" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Prepared By</label>
+              <Input disabled={isReadOnly} value={preparedBy} onChange={e => setPreparedBy(e.target.value)} className="h-8 text-xs font-semibold bg-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Budget ID</label>
+              <Input disabled value={budget.budgetId} className="h-8 text-xs font-mono bg-slate-100" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Branch / Institution ID</label>
+              <Input disabled value={profileBranchId || profileInstitutionId || 'Not linked'} className="h-8 text-xs font-mono bg-slate-100" />
+            </div>
+          </div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-950">
+            <span className="font-bold">Automatic totals:</span> proposed {inr(totals.proposedSum)} · previous approved {inr(totals.prevApprovedSum)} · variance {inr(totals.variance)}. Profile values and finance snapshot references are saved with this official proforma.
           </div>
 
           <section className="space-y-4" aria-label="SGPC Budget Proforma schedules">

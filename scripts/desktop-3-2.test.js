@@ -273,6 +273,14 @@ test('5. Tally Live Sync 4.0 enforces Read-Only, Salary Draft, Period Lock, Unba
     '<ENVELOPE><COMPANYNAME>Other Branch Trust</COMPANYNAME></ENVELOPE>'
   );
   assert.deepEqual(companies, ['Other Branch Trust']);
+  const attributeCompanies = tallySyncMod.parseTallyCompaniesFromXml(
+    '<ENVELOPE><COMPANY NAME="Mata Gujri &amp; Sons" /></ENVELOPE>'
+  );
+  assert.deepEqual(attributeCompanies, ['Mata Gujri & Sons']);
+  const escapedCompanies = tallySyncMod.parseTallyCompaniesFromXml(
+    '&lt;ENVELOPE&gt;&lt;COMPANY NAME="Mata Gujri Public School" /&gt;&lt;/ENVELOPE&gt;'
+  );
+  assert.deepEqual(escapedCompanies, ['Mata Gujri Public School']);
   const mismatch = tallySyncMod.detectTallyCompanyMismatch(baseCfg.boundCompanyName, companies);
   assert.equal(mismatch.mismatch, true);
   assert.match(mismatch.reason, /mismatch/i);
@@ -281,6 +289,17 @@ test('5. Tally Live Sync 4.0 enforces Read-Only, Salary Draft, Period Lock, Unba
     'Mata Gujri Public School Fatehgarh Sahib',
   ]);
   assert.equal(match.mismatch, false);
+
+  const branchMatch = tallySyncMod.findBranchCompanyMatch(
+    'Mata Gujri Public School Fatehgarh Sahib',
+    ['Mata Gujri Public School Fatehgarh Sahib - Main Branch']
+  );
+  assert.ok(branchMatch);
+  assert.ok(branchMatch.score >= 0.7);
+  assert.equal(
+    tallySyncMod.findBranchCompanyMatch('Nabha Branch', ['Unrelated College Amritsar']),
+    null
+  );
 });
 
 test('6. Splash HTML contains 6 scenes, retry & diagnostics controls, reduced-motion CSS, and Desktop Diagnostics IPCs exist', () => {

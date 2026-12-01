@@ -26,8 +26,6 @@ import {
   isWorkspaceDirty,
   runDefaultDomActionFallback,
 } from '@/lib/desktop-command-engine';
-import { ExploreLedger } from '@/components/dashboard/explore-ledger';
-import { useAuthorizedDesktopCommands } from '@/hooks/use-authorized-desktop-commands';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -48,7 +46,6 @@ import {
   X,
   RefreshCw,
   Pin,
-  Columns2,
   ExternalLink,
   Lock,
   ShieldCheck,
@@ -137,7 +134,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const { currentUser, currentUserProfile, currentUserRole, currentBranchId } = useData();
   const { selectedFinancialYear } = useFinancialYear();
 
-  const authorizedCommands = useAuthorizedDesktopCommands();
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
@@ -151,7 +147,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [appLocked, setAppLocked] = useState(false);
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
-  const [splitRoute, setSplitRoute] = useState<string | null>(null);
   const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
   const [tabContextPath, setTabContextPath] = useState<string | null>(null);
   const [, setDirtyTick] = useState(0);
@@ -240,7 +235,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     if (appLocked) {
       document.documentElement.dataset.sgpcDesktopLocked = '1';
       setWorkspaceCommandsOpen(false);
-      window.dispatchEvent(new Event('sgpc:desktop-locked'));
+      window.dispatchEvent(new Event('sgpc:close-file-preview'));
     }
     return () => { delete document.documentElement.dataset.sgpcDesktopLocked; };
   }, [appLocked]);
@@ -443,7 +438,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               setKeyGuideLevel(2);
             }
           } else if (keyGuideCategory) {
-            const mods = authorizedCommands.filter(cmd => cmd.category === keyGuideCategory.id);
+            const mods = getModulesForCategory(keyGuideCategory.id, portalId);
             const matchedMod = mods.find((m) => m.keyGuideKey === ch);
             if (matchedMod) {
               setKeyGuideOpen(false);
@@ -471,7 +466,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         openFilePreview();
         return;
       }
-      if (ctrl && ((!e.shiftKey && key === 'k') || (e.shiftKey && key === 'f'))) {
+      if (ctrl && !e.shiftKey && key === 'k') {
         e.preventDefault();
         setGatewayOpen((o) => !o);
         return;
@@ -532,11 +527,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         runWorkspaceAction('export_excel', 'Ctrl+Shift+X', 'keyboard');
         return;
       }
-      if (ctrl && !e.shiftKey && key === 'e' && !isInput) {
-        e.preventDefault();
-        executeFunctionKey({ key: 'F2', actionId: 'edit' }, 'keyboard');
-        return;
-      }
       if (ctrl && !e.shiftKey && key === 'n') {
         e.preventDefault();
         runWorkspaceAction('new', 'Ctrl+N', 'keyboard');
@@ -563,15 +553,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       // Preserve Alt+0..9 category shortcuts (checking role authorization!)
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '0' && e.key <= '9') {
         const num = Number(e.key);
-        const match = authorizedCommands.find((c) => c.altIndex === num);
+        const match = SGPC_GATEWAY_COMMANDS.find((c) => c.altIndex === num);
         if (match && getModulesForCategory(match.category, portalId).some((m) => m.code === match.code)) {
           e.preventDefault();
           navigateTo(match.path, match.code);
         }
         return;
       }
-
-      if (isInput) return;
 
       // Contextual F1 - F12 Keys
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^F([1-9]|1[0-2])$/.test(e.key)) {
@@ -584,6 +572,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         }
         return;
       }
+
+      // Function keys are commands, not text input. Keep them global so an
+      // active form field cannot swallow F1-F12 actions.
+      if (isInput) return;
 
       if (e.ctrlKey && e.key === 'Tab' && openTabs.length > 1) {
         e.preventDefault();
@@ -645,7 +637,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     keyGuideLevel,
     keyGuideCategory,
     authorizedCategories,
-    authorizedCommands,
     portalId,
     fullRoute,
     openTabs,
@@ -698,7 +689,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'gateway', label: 'Open SGPC Gateway 3.0', pa: 'SGPC ਗੇਟਵੇ 3.0 ਖੋਲ੍ਹੋ', shortcut: 'Ctrl+K', run: () => setGatewayOpen(true) },
         { id: 'key-guide', label: 'KeyGuide', pa: 'ਕੀਬੋਰਡ ਗਾਈਡ', shortcut: 'Tap Alt', run: () => { setKeyGuideLevel(1); setKeyGuideCategory(null); setKeyGuideOpen(true); } },
-        ...authorizedCommands
+        ...SGPC_GATEWAY_COMMANDS
+          .filter((command) => getModulesForCategory(command.category, portalId).some((item) => item.code === command.code))
           .map((command) => ({
             id: command.code,
             label: `${command.code} · ${command.label}`,
@@ -732,12 +724,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       pa: 'ਵਰਕਸਪੇਸ ਲੇਆਉਟ',
       items: [
         { id: 'focus', label: 'Focus Mode', pa: 'ਫੋਕਸ ਮੋਡ', shortcut: 'Ctrl+F1', checked: prefs.layoutMode === 'focus', run: toggleFocusMode },
-        {
-          id: 'split',
-          label: splitRoute ? 'Close Split-Screen Pane' : 'Open Split-Screen Workspace',
-          pa: splitRoute ? 'ਵੰਡਿਆ ਪੈਨ ਬੰਦ ਕਰੋ' : 'ਵੰਡਿਆ ਵਰਕਸਪੇਸ ਖੋਲ੍ਹੋ',
-          run: () => setSplitRoute((previous) => previous ? null : '/dashboard/accounts?tab=general_ledger'),
-        },
         {
           id: 'new-window',
           label: 'Open Current Workspace in New Window',
@@ -790,13 +776,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       pa: 'ਰਜਿਸਟਰ',
       items: [
         { id: 'inventory', label: 'All 18 Inventory Registers', pa: 'ਸਾਰੇ 18 ਭੰਡਾਰ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/inventory?tab=digital-registers') },
-        ...INVENTORY_18_REGISTERS.map((register) => ({
+        ...INVENTORY_18_REGISTERS.slice(0, 6).map((register) => ({
           id: `inventory-${register.id}`,
           label: `${register.number}. ${register.title}`,
           run: () => navigateTo(`/dashboard/inventory?tab=digital-registers&register=${register.id}`),
         })),
         { id: 'transport', label: 'All 13 Transport Registers', pa: 'ਸਾਰੇ 13 ਆਵਾਜਾਈ ਰਜਿਸਟਰ', run: () => navigateTo('/dashboard/fleet?tab=logbook_registers') },
-        ...TRANSPORT_13_REGISTERS.map((register) => ({
+        ...TRANSPORT_13_REGISTERS.slice(0, 5).map((register) => ({
           id: `transport-${register.id}`,
           label: `${register.number}. ${register.title}`,
           run: () => navigateTo(`/dashboard/fleet?tab=logbook_registers&register=${register.id}`),
@@ -839,49 +825,108 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
-      style={{ fontFamily: "'Segoe UI', 'Noto Sans Gurmukhi', sans-serif" }}
+      style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >
+      <nav
+        aria-label="Desktop categories"
+        className={cn('no-print flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
+      >
+        {authorizedCategories.map((category) => {
+          const categoryPath = category.id === 'integration'
+            ? 'accounting-integration'
+            : category.id === 'people'
+              ? 'salary'
+              : category.id === 'resources'
+                ? 'inventory'
+                : category.id;
+          const categoryModules = getModulesForCategory(category.id, portalId);
+          const active = category.id === 'home'
+            ? pathname === '/dashboard' || categoryModules.some((module) => pathname === module.path.split('?')[0])
+            : categoryModules.some((module) => pathname === module.path.split('?')[0])
+              || pathname.startsWith(`/dashboard/${categoryPath}`);
+          return (
+            <button
+              key={category.id}
+              type="button"
+              title={`${category.label} (${category.keyGuideLetter})`}
+              aria-label={isPunjabi ? category.punjabiLabel : category.label}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => {
+                setKeyGuideCategory(category);
+                setKeyGuideLevel(2);
+                setKeyGuideOpen(true);
+              }}
+              className={cn(
+                'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]',
+                active
+                  ? 'border-[#E5BA55] bg-[#D4A843] text-[#102D50] shadow-sm'
+                  : prefs.theme === 'light'
+                    ? 'border-slate-300 bg-slate-100 text-[#173B66] hover:border-slate-400 hover:bg-white'
+                    : 'border-white/15 bg-white/5 text-white hover:border-white/35 hover:bg-white/15'
+              )}
+            >
+              <span className="rounded bg-black/15 px-1 font-mono text-[10px]">{category.keyGuideLetter}</span>
+              {isPunjabi ? category.punjabiLabel : category.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          title="More desktop commands"
+          aria-label="More desktop commands"
+          aria-haspopup="dialog"
+          aria-expanded={workspaceCommandsOpen}
+          data-desktop-more
+          onClick={() => setWorkspaceCommandsOpen(true)}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[#D4A843]/60 bg-[#173B66] px-2.5 text-xs font-semibold text-[#F8D26A] transition-colors hover:border-[#F8D26A] hover:bg-[#234D7A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
+        >
+          <span className="rounded bg-[#D4A843] px-1 font-mono text-[10px] font-black text-[#102D50]">…</span>
+          More
+        </button>
+        <button
+          type="button"
+          title="Search workspace (Ctrl+K)"
+          aria-label="Search workspace"
+          aria-keyshortcuts="Control+K"
+          onClick={() => setGatewayOpen(true)}
+          className="ml-auto inline-flex min-h-8 min-w-[180px] shrink-0 items-center justify-between gap-2 rounded-md border border-[#C7D4E4] bg-white/95 px-3 text-xs font-semibold text-[#173B66] shadow-sm transition-colors hover:border-[#9FB3CC] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
+        >
+          <span className="truncate">Search workspace...</span>
+          <Kbd className="h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66]">Ctrl+K</Kbd>
+        </button>
+        <div className="shrink-0 rounded-md border border-white/15 bg-white/95 px-2 text-[#173B66]" data-fy-selector>
+          <FinancialYearSelector />
+        </div>
+      </nav>
+
       <DesktopWorkspaceCommands
         compact={prefs.layoutMode === 'focus'}
         open={workspaceCommandsOpen}
         onOpenChange={setWorkspaceCommandsOpen}
         onOpenFilePreview={openFilePreview}
         groups={workspaceCommandGroups}
+        functionKeys={prefs.shortcutBarPosition === 'hidden' ? [] : functionKeys}
+        onFunctionKey={(fk) => {
+          const match = functionKeys.find((item) => item.key === fk.key);
+          if (match) executeFunctionKey(match, 'strip');
+        }}
       >
-        <button type="button" onClick={() => setGatewayOpen(true)} className="rounded border border-white/30 px-2 py-1 text-xs text-white" aria-keyshortcuts="Control+k">Search ? Ctrl+K</button>
         {prefs.layoutMode === 'focus' ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
             aria-keyshortcuts="Control+F1"
-            className="h-6 gap-1.5 border-white/25 bg-transparent text-xs text-white hover:bg-white/10 hover:text-white"
+            className="h-6 gap-1.5 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs text-[#173B66] hover:bg-[#E2E9F2]"
             onClick={toggleFocusMode}
           >
             {isPunjabi ? 'ਫੋਕਸ ਤੋਂ ਬਾਹਰ' : 'Exit Focus'}
-            <Kbd className="hidden h-4 border-white/40 bg-white/10 text-white sm:inline-flex">Ctrl+F1</Kbd>
+            <Kbd className="hidden h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[#173B66] sm:inline-flex">Ctrl+F1</Kbd>
           </Button>
         ) : (
-          <div className="shrink-0 origin-right scale-90 max-sm:[&_[role=combobox]]:w-24" data-fy-selector>
-            <FinancialYearSelector />
-          </div>
+          null
         )}
       </DesktopWorkspaceCommands>
-
-      {prefs.layoutMode !== 'focus' && <nav aria-label="Departments" className="flex flex-wrap items-center gap-1 border-b bg-white px-3 py-1">
-        {authorizedCategories.map(category => {
-          const items = authorizedCommands.filter(item => item.category === category.id);
-          if (!items.length) return null;
-          return <select key={category.id} value="" aria-label={category.label} className="max-w-40 rounded border bg-white p-1 text-xs"
-            onChange={event => { const item = items.find(c => c.code === event.target.value); if (item) navigateTo(item.path,item.code); }}>
-            <option value="">{category.label}</option>
-            {Array.from(new Set(items.map(c => c.module)),module => <optgroup key={module} label={module}>
-              {items.filter(c => c.module === module).map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
-            </optgroup>)}
-          </select>;
-        })}
-      </nav>}
-      {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'upper' && shortcutStrip}
 
       {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
@@ -968,16 +1013,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
-                          setSplitRoute(tab.path);
-                          setTabContextPath(null);
-                        }}
-                      >
-                        Open in Split Pane
-                      </button>
-                      <button
-                        type="button"
-                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
-                        onClick={() => {
                           (window as any).electronAPI?.openWorkspaceWindow?.(tab.path);
                           setTabContextPath(null);
                         }}
@@ -991,62 +1026,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             })}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {splitRoute && (
-              <button
-                type="button"
-                onClick={() => setSplitRoute(null)}
-                className="px-2 h-6 rounded text-[10px] bg-amber-100 text-amber-900 font-semibold flex items-center gap-1"
-              >
-                <Columns2 className="h-3 w-3" /> Close Split
-              </button>
-            )}
-            <button
-              type="button"
-              title="Open Split-Screen Workspace"
-              onClick={() => setSplitRoute((prev) => (prev ? null : '/dashboard/reports'))}
-              className="p-1 rounded hover:bg-slate-300/60 text-slate-700"
-            >
-              <Columns2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
         </div>
       )}
 
-      {/* Main Workspace + Optional Split-Screen Pane */}
+      {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
         <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
           {children}
-          {pathname === '/dashboard' && <ExploreLedger commands={authorizedCommands} onSearch={() => setGatewayOpen(true)} />}
         </main>
-        {splitRoute && (
-          <aside className="w-[42%] border-l border-[#D5DFE9] bg-slate-50 flex flex-col">
-            <div className="px-3 py-1.5 bg-[#102D50] text-white text-xs flex items-center justify-between">
-              <span className="font-semibold truncate">Split View: {resolveTabLabel(splitRoute)}</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => (window as any).electronAPI?.openWorkspaceWindow?.(splitRoute)}
-                  title="Pop out to Desktop Window"
-                  className="hover:text-[#D4A843]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </button>
-                <button type="button" onClick={() => setSplitRoute(null)} className="hover:text-rose-300">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-            <iframe
-              src={splitRoute}
-              title="SGPC Split Workspace"
-              className="flex-1 w-full border-0 bg-white"
-            />
-          </aside>
-        )}
       </div>
-
-      {prefs.layoutMode !== 'focus' && prefs.shortcutBarPosition === 'lower' && shortcutStrip}
 
       {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
       {prefs.showStatusBar && (

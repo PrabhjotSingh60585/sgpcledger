@@ -110,8 +110,8 @@ export async function ensureGurmukhiPdfFonts(doc: jsPDF): Promise<boolean> {
 export function getGurmukhiFontName(doc: jsPDF): string {
   try {
     const fontList = doc.getFontList();
-    if (fontList && fontList['Raavi']) return 'Raavi';
     if (fontList && fontList['NotoSansGurmukhi']) return 'NotoSansGurmukhi';
+    if (fontList && fontList['Raavi']) return 'Raavi';
   } catch {}
   return 'Raavi';
 }

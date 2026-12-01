@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
+import { DesktopLiveAnalytics } from '@/components/dashboard/desktop-live-analytics';
 import { RecentActivity } from '@/components/dashboard/recent-activity-client';
 import { BranchDailyOperationsMonitor } from '@/components/dashboard/branch-daily-operations-monitor';
 import { BranchDashboardAuditJournal, BranchDashboardOverview } from '@/components/dashboard/branch-dashboard-overview';
@@ -461,6 +462,7 @@ export default function DashboardPage() {
             Live Audit Stream 2026-27
         </div>
         <OverviewCards startDate={startDate} endDate={endDate} />
+        <DesktopLiveAnalytics startDate={startDate} endDate={endDate} />
       </div>
       </>
       )}

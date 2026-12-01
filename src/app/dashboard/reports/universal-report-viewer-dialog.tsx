@@ -42,6 +42,7 @@ import { generateUniversalReportData, ReportFilterCriteria } from '@/lib/reporti
 import { useReportContext } from '@/lib/reporting/report-context';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
+import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
 
 interface UniversalReportViewerDialogProps {
   report: ReportDefinition | null;
@@ -61,7 +62,11 @@ export function UniversalReportViewerDialog({
   const { toast } = useToast();
 
   const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null) || '2026-2027';
-  const [selectedBranch, setSelectedBranch] = React.useState<string>('all-users');
+  const initialBranch = contextData.selectedUserIdForAdmin
+    ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchId
+      || contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchCode
+    : contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode;
+  const [selectedBranch, setSelectedBranch] = React.useState<string>(initialBranch || 'all-users');
   const [selectedFy, setSelectedFy] = React.useState<string>(defaultProfileFy);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [tableSearch, setTableSearch] = React.useState<string>('');
@@ -73,6 +78,14 @@ export function UniversalReportViewerDialog({
       setSelectedFy(profFy);
     }
   }, [contextData.currentUserProfile, (contextData as any)?.selectedFinancialYear, selectedFy]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const selectedAdminUser = contextData.selectedUserIdForAdmin
+      ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)
+      : undefined;
+    setSelectedBranch(selectedAdminUser?.branchId || selectedAdminUser?.branchCode || contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode || 'all-users');
+  }, [isOpen, contextData.selectedUserIdForAdmin, contextData.allUsers, contextData.currentBranchId, contextData.currentUserProfile]);
 
   // Reset filters when opening a new report
   React.useEffect(() => {
@@ -180,6 +193,9 @@ export function UniversalReportViewerDialog({
 
   if (!report || !reportData) return null;
 
+  const linkage = getReportLinkage(report.id);
+  const hasRows = reportData.rows.length > 0;
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-6xl max-h-[92vh] flex flex-col p-0 gap-0 rounded-3xl overflow-hidden border-primary/20 bg-background/95 backdrop-blur-xl">
@@ -225,6 +241,7 @@ export function UniversalReportViewerDialog({
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
                 onClick={handleExportExcel}
+                disabled={!hasRows}
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 Excel
@@ -234,7 +251,7 @@ export function UniversalReportViewerDialog({
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 shadow-md"
                 onClick={handleExportPdf}
-                disabled={isExporting}
+                disabled={isExporting || !hasRows}
               >
                 <FileText className="h-3.5 w-3.5" />
                 {isExporting ? 'Generating...' : 'PDF'}
@@ -287,9 +304,9 @@ export function UniversalReportViewerDialog({
             <div className="text-center py-16 space-y-3 bg-muted/10 rounded-2xl border border-dashed">
               <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto" />
               <div className="space-y-1">
-                <p className="text-sm font-bold text-foreground">No Records Matching Filter</p>
+              <p className="text-sm font-bold text-foreground">{reportData.state === 'not-implemented' ? 'Report Not Implemented' : 'No Records for Selected Filters'}</p>
                 <p className="text-xs text-muted-foreground">
-                  Try adjusting the branch filter or clearing the search term.
+                  {reportData.state === 'not-implemented' ? 'This report is not available in the production registry.' : 'No live records matched the selected institution, financial year, and filters.'}
                 </p>
               </div>
             </div>
@@ -385,8 +402,13 @@ export function UniversalReportViewerDialog({
         {/* Footer Notes */}
         <div className="p-4 border-t bg-muted/10 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <span>Official ERP Verified Report — SGPC Institutional Framework</span>
+            {hasRows ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
+            <span>{hasRows ? 'Verified live records — SGPC Institutional Framework' : 'No live records available for the selected filters'}</span>
+            {linkage?.sourceRoute && (
+              <Link href={`${linkage.sourceRoute}?tab=${encodeURIComponent(linkage.sourceTab)}`} className="font-semibold text-primary hover:underline">
+                Open source slide
+              </Link>
+            )}
           </div>
         </div>
       </DialogContent>

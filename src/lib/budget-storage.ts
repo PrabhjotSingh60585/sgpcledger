@@ -1124,7 +1124,9 @@ export async function generateBudgetSummaryPdf(
     try {
       const qrPayload = `https://www.sgpcledger.org/verify?type=BUDGET_AUDIT&id=${effectiveBudget.budgetId}&fy=${effectiveBudget.financialYear}&inst=${encodeURIComponent(effectiveBudget.institutionName || effectiveBudget.budgetHead || '')}`;
       const qrDataUrl = await generateQrDataUrl(qrPayload, 160);
-      doc.addImage(qrDataUrl, 'PNG', pageWidth - pageMargin - 44, 16, 44, 44);
+      // Keep verification QR in the reserved top-right corner so it never
+      // covers the official budget table or signature content.
+      doc.addImage(qrDataUrl, 'PNG', pageWidth - pageMargin - 30, 8, 30, 30);
     } catch {}
   }
 

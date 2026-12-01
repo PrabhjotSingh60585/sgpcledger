@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
+import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 import {
   ReportDefinition,
   ReportCustomizationTemplate,
@@ -13,9 +14,8 @@ function safePdfText(value: unknown): string {
   return String(value ?? '')
     .replace(/₹/g, 'Rs. ')
     .replace(/[`'’]/g, '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\x20-\x7E]/g, ' ')
+    // Preserve Punjabi/Gurmukhi Unicode; bundled PDF fonts handle the glyphs.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
     .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
@@ -102,6 +102,9 @@ export async function generateCustomPdf(
     format: formatSize,
   });
 
+  const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
+  const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
+
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
@@ -138,13 +141,13 @@ export async function generateCustomPdf(
 
     // Header Content
     doc.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     doc.setFontSize(14);
 
     const textX = marginLeft + 14;
     doc.text(schoolName.toUpperCase(), textX, currentY + 18);
 
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(baseFont, 'normal');
     doc.setFontSize(8.5);
     // Do not print internal branch IDs or affiliation boilerplate in report branding.
     if (pdfConfig.customHeaderText) {
@@ -158,12 +161,12 @@ export async function generateCustomPdf(
       doc.text(contactInfo, textX, currentY + 43);
     }
 
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(baseFont, 'bold');
     doc.setFontSize(9.5);
     doc.text(`REPORT: ${reportTitle.toUpperCase()}`, textX, currentY + 58);
 
     // Right-aligned header metadata (Period, Date)
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(baseFont, 'normal');
     doc.setFontSize(8);
     const rightAlignX = marginLeft + printableWidth - 14;
 
@@ -180,7 +183,7 @@ export async function generateCustomPdf(
     // Optional Subtitle / Note
     if (reportSubtitle) {
       doc.setTextColor(71, 85, 105);
-      doc.setFont('helvetica', 'italic');
+      doc.setFont(baseFont, 'italic');
       doc.setFontSize(8);
       doc.text(reportSubtitle, marginLeft, currentY);
       currentY += 14;
@@ -303,7 +306,7 @@ export async function generateCustomPdf(
       textColor: [30, 41, 59],
       lineColor: hexToRgb(pdfConfig.tableBorderColor || '#e2e8f0', [226, 232, 240]),
       lineWidth: Math.max(0.1, Number(pdfConfig.tableBorderWidth) || 0.4),
-      font: 'helvetica',
+      font: baseFont,
     },
     headStyles: {
       fillColor: hexToRgb(pdfConfig.tableHeaderBgColor || pdfConfig.headerBgColor, headerRgb),
@@ -344,20 +347,20 @@ export async function generateCustomPdf(
         doc.line(sigX, signatoryY + 30, sigX + lineLen, signatoryY + 30);
       }
 
-      doc.setFont('helvetica', 'bold');
+      doc.setFont(baseFont, 'bold');
       doc.setFontSize(8.5);
       doc.setTextColor(30, 41, 59);
       doc.text(sig.title, sigX + lineLen / 2, signatoryY + 43, { align: 'center' });
 
       if (sig.designation) {
-        doc.setFont('helvetica', 'normal');
+        doc.setFont(baseFont, 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(100, 116, 139);
         doc.text(sig.designation, sigX + lineLen / 2, signatoryY + 53, { align: 'center' });
       }
 
       if (sig.name) {
-        doc.setFont('helvetica', 'italic');
+        doc.setFont(baseFont, 'italic');
         doc.setFontSize(7.5);
         doc.setTextColor(51, 65, 85);
         doc.text(`(${sig.name})`, sigX + lineLen / 2, signatoryY + 63, { align: 'center' });
@@ -375,7 +378,7 @@ export async function generateCustomPdf(
     if (pdfConfig.watermarkText) {
       doc.saveGraphicsState();
       doc.setTextColor(203, 213, 225);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont(baseFont, 'bold');
       doc.setFontSize(42);
       // Angle diagonally across center
       doc.text(pdfConfig.watermarkText.replace(/₹/g, 'Rs.'), pageWidth / 2, pageHeight / 2, {
@@ -396,7 +399,7 @@ export async function generateCustomPdf(
         doc.line(marginLeft, footerY - 8, marginLeft + printableWidth, footerY - 8);
       }
 
-      doc.setFont('helvetica', 'normal');
+      doc.setFont(baseFont, 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
 

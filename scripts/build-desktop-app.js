@@ -7,6 +7,7 @@ const standaloneDir = path.join(rootDir, '.next', 'standalone');
 const stagingDir = path.join(rootDir, 'dist', 'staging');
 const outputDir = path.join(rootDir, 'dist', 'installer');
 const assetsDir = path.join(rootDir, 'assets');
+const installerOnly = process.argv.includes('--installer-only');
 
 console.log('=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===');
 
@@ -50,9 +51,14 @@ if (!skipBuild) {
 console.log('Synchronizing standalone assets...');
 require('./copy-assets.js');
 
-// Build OTA metadata before staging so the installer carries this release version.
-console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
-execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" --skip-next-build`, { stdio: 'inherit' });
+// OTA generation is optional so an installer-only release does not rebuild the
+// ZIP payload or updater executable.
+if (!installerOnly) {
+  console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
+  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" --skip-next-build`, { stdio: 'inherit' });
+} else {
+  console.log('Installer-only mode: skipping OTA ZIP and updater generation.');
+}
 
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
