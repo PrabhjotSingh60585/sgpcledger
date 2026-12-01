@@ -33,80 +33,85 @@ import { GmailDakIntelligenceDesk } from '@/components/communication/gmail-dak-i
 import { GoogleDriveHub } from '@/components/integrations/google-drive-hub';
 import { GoogleFormsIntegrationCard } from '@/app/dashboard/surveys/google-forms-integration-card';
 import { useData } from '@/context/data-context';
+import { googleIntegrationFetch } from '@/lib/desktop-google-oauth';
 
 export function GoogleIntegrationsSuite() {
   const { isPunjabi } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { currentBranchId, currentUserProfile } = useData();
+  const { currentBranchId, currentUserProfile, currentUser } = useData();
   
   const initialTab = searchParams.get('tab') || 'dashboard';
   const [activeTab, setActiveTab] = React.useState<string>(initialTab);
 
   const [serviceStatus, setServiceStatus] = React.useState({
-    gmail: { status: 'checking', label: 'Gmail API', latency: '—', account: 'Loading...' },
-    drive: { status: 'checking', label: 'Google Drive Storage', latency: '—', account: 'Drive Cloud API' },
-    forms: { status: 'checking', label: 'Google Forms API', latency: '—', account: 'Form Service' },
-    docs: { status: 'checking', label: 'Google Docs & Notes', latency: '—', account: 'Document Service' },
-    tasks: { status: 'checking', label: 'Google Tasks Sync', latency: '—', account: 'Task Service' },
+    gmail: { status: 'checking', label: 'Gmail API', latency: '—', account: 'Checking connection…' },
+    drive: { status: 'checking', label: 'Google Drive Storage', latency: '—', account: 'Checking connection…' },
+    forms: { status: 'ready', label: 'Google Forms API', latency: '—', account: 'Open Forms manager to check access' },
+    docs: { status: 'unavailable', label: 'Google Docs', latency: '—', account: 'No live connector configured' },
+    tasks: { status: 'unavailable', label: 'Google Tasks', latency: '—', account: 'No live connector configured' },
   });
 
   const branchId = currentBranchId || currentUserProfile?.branchId || 'central';
 
   React.useEffect(() => {
-    // Check real connectivity
+    let cancelled = false;
     const checkServices = async () => {
       try {
-        const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`);
-        const data = await res.json();
-        const hasGmail = data?.accounts && data.accounts.length > 0;
-        const gmailAcc = hasGmail ? data.accounts[0].emailAddress : 'Not connected';
-
+        const token = currentUser ? await currentUser.getIdToken() : '';
+        const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+        const [gmailResponse, driveResponse] = await Promise.all([
+          googleIntegrationFetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers, cache: 'no-store' }),
+          googleIntegrationFetch('/api/google-drive/token', { headers, cache: 'no-store' }),
+        ]);
+        const [data, driveData] = await Promise.all([gmailResponse.json(), driveResponse.json()]);
+        const activeGmailAccount = (data?.accounts || []).find((account: any) => account.status === 'Connected');
+        const hasGmail = Boolean(gmailResponse.ok && data?.success && activeGmailAccount);
+        const gmailAcc = hasGmail ? activeGmailAccount.email : (gmailResponse.ok ? 'Not connected' : (data?.error || 'Could not check Gmail connection'));
+        if (cancelled) return;
         setServiceStatus({
           gmail: {
             status: hasGmail ? 'connected' : 'ready',
             label: 'Gmail API',
-            latency: hasGmail ? '42ms' : 'Ready to connect',
+            latency: gmailResponse.ok ? 'Verified' : 'Unavailable',
             account: gmailAcc,
           },
           drive: {
-            status: 'connected',
+            status: driveResponse.ok && driveData?.success ? 'connected' : 'ready',
             label: 'Google Drive Storage',
-            latency: '28ms',
-            account: 'SGPC Cloud Archive Active',
+            latency: driveResponse.ok && driveData?.success ? 'Verified' : '—',
+            account: driveResponse.ok && driveData?.success ? driveData.email : 'Not connected',
           },
           forms: {
-            status: 'connected',
+            status: 'ready',
             label: 'Google Forms API',
-            latency: '35ms',
-            account: 'Google Forms Integration Active',
+            latency: '—',
+            account: 'Open Forms manager to check access',
           },
           docs: {
-            status: 'connected',
-            label: 'Google Docs & Notes',
-            latency: '19ms',
-            account: 'SGPC Official Letter Docs',
+            status: 'unavailable',
+            label: 'Google Docs',
+            latency: '—',
+            account: 'No live connector configured',
           },
           tasks: {
-            status: 'connected',
+            status: 'unavailable',
             label: 'Google Tasks Sync',
-            latency: '22ms',
-            account: 'Task Follow-ups Active',
+            latency: '—',
+            account: 'No live connector configured',
           },
         });
       } catch {
-        setServiceStatus(prev => ({
+        if (!cancelled) setServiceStatus(prev => ({
           ...prev,
-          gmail: { status: 'ready', label: 'Gmail API', latency: 'Ready', account: 'OAuth Configured' },
-          drive: { status: 'connected', label: 'Google Drive Storage', latency: 'OK', account: 'Drive Storage' },
-          forms: { status: 'connected', label: 'Google Forms API', latency: 'OK', account: 'Google Forms' },
-          docs: { status: 'connected', label: 'Google Docs & Notes', latency: 'OK', account: 'Official Docs' },
-          tasks: { status: 'connected', label: 'Google Tasks Sync', latency: 'OK', account: 'Task Sync' },
+          gmail: { ...prev.gmail, status: 'unavailable', latency: '—', account: 'Could not check the connection' },
+          drive: { ...prev.drive, status: 'unavailable', latency: '—', account: 'Could not check the connection' },
         }));
       }
     };
     checkServices();
-  }, [branchId]);
+    return () => { cancelled = true; };
+  }, [branchId, currentUser]);
 
   React.useEffect(() => {
     const tab = searchParams.get('tab');
@@ -253,13 +258,14 @@ export function GoogleIntegrationsSuite() {
                   <span className="text-xs font-black uppercase text-slate-500 tracking-wider">
                     {svc.label}
                   </span>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 font-bold text-[10px] flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Active
+                  <Badge variant="outline" className={`font-bold text-[10px] flex items-center gap-1 ${svc.status === 'connected' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : svc.status === 'checking' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                    {svc.status === 'connected' ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : null}
+                    {svc.status === 'connected' ? 'Connected' : svc.status === 'checking' ? 'Checking' : svc.status === 'unavailable' ? 'Unavailable' : 'Not connected'}
                   </Badge>
                 </div>
                 <div>
                   <p className="text-lg font-black text-slate-900">{svc.account}</p>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">Latency: {svc.latency} · Response status 200 OK</p>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">Connection check: {svc.latency}</p>
                 </div>
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-slate-400 font-medium">Protocol</span>
@@ -327,34 +333,9 @@ export function GoogleIntegrationsSuite() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-slate-100 text-xs">
-                {[
-                  { time: 'Just now', service: 'Gmail API', event: 'Token Heartbeat & Status Verification', status: 'SUCCESS', details: 'OAuth Token active, latency 42ms' },
-                  { time: '12 mins ago', service: 'Google Drive', event: 'Cloud Backup Storage Sync', status: 'SUCCESS', details: 'Institutional PDF archive & voucher receipts index verified' },
-                  { time: '45 mins ago', service: 'Google Forms', event: 'Survey Responses Synchronized', status: 'SUCCESS', details: 'Synced 0 new response submissions' },
-                  { time: '2 hours ago', service: 'Bank Reconciliation', event: 'Scheduled Inward Email Scan', status: 'SUCCESS', details: 'Scanned 14 messages, 0 unmapped vouchers' },
-                  { time: '5 hours ago', service: 'Docs & Tasks', event: 'Letter Editor Export Handshake', status: 'SUCCESS', details: 'Google Docs API template handshake confirmed' },
-                ].map((log, idx) => (
-                  <div key={idx} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-slate-900">{log.service}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">· {log.time}</span>
-                        </div>
-                        <p className="text-slate-600 font-medium">{log.event}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 sm:self-center pl-11 sm:pl-0">
-                      <span className="text-[11px] text-slate-500 font-mono truncate max-w-xs">{log.details}</span>
-                      <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[9px] font-mono">
-                        {log.status}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                <div className="p-6 text-center text-sm text-slate-500">
+                  Activity entries are shown here only when the connected service records real events. No Google activity log is available yet.
+                </div>
               </div>
             </CardContent>
           </Card>

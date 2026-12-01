@@ -1,8 +1,8 @@
 {
   "version": "4.0.4",
-  "buildNumber": "2026.12.01-D45",
+  "buildNumber": "2026.12.01-D46",
   "releaseName": "SGPC Ledger Desktop 4.0.4",
-  "releaseDate": "2026-12-01T08:53:39.112Z",
+  "releaseDate": "2026-12-01T09:10:43.031Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
@@ -36,9 +36,9 @@
   "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
   "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha512": "iaLOdpW/+4JqaaddqjFDDd6XZCiMMxJkzh6NA69WFhM0IbCcT3ciIGOuOpP++P9ewjVEQBwKOO20OarsFdjtoQ==",
-  "updaterSha512": "iaLOdpW/+4JqaaddqjFDDd6XZCiMMxJkzh6NA69WFhM0IbCcT3ciIGOuOpP++P9ewjVEQBwKOO20OarsFdjtoQ==",
-  "zipSha512": "i5yK3k81UgHDQ8f2BgYs+hvBcxQ/YCOTzS2lWZnv+XOtL+Mn06hVvHJE7pVMeHIHpBgx7PmC2i3h1GvoqFSUbA==",
-  "sizeBytes": 98206208,
-  "updaterSizeBytes": 98206208
+  "sha512": "2OUKuK8McTdko3V5TqLjBgoMkLRd3T1WaOm8poO+K9s6B/RT1E7srVCjd7TpTR1xgm4Wp+FQ2NHpolMPypGqyg==",
+  "updaterSha512": "2OUKuK8McTdko3V5TqLjBgoMkLRd3T1WaOm8poO+K9s6B/RT1E7srVCjd7TpTR1xgm4Wp+FQ2NHpolMPypGqyg==",
+  "zipSha512": "whsEJcMEQElOOth8CS3Aj+YdG6aP+DiEDRd7/+ga2+oKPhMbBx7DtLt9T8/xMqE50dwe2h98eRvkJD++se64sg==",
+  "sizeBytes": 98212864,
+  "updaterSizeBytes": 98212864
 }

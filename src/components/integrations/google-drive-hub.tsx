@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { AuthorizeGmailDialog } from '@/app/dashboard/receipt/authorize-gmail-dialog';
+import { googleIntegrationFetch } from '@/lib/desktop-google-oauth';
 import {
   APP_DRIVE_FOLDER,
   type DriveFile,
@@ -70,7 +71,7 @@ export function GoogleDriveHub() {
       try {
         setTokenResolving(true);
         const token = currentUser ? await currentUser.getIdToken() : '';
-        const res = await fetch('/api/google-drive/token', {
+        const res = await googleIntegrationFetch('/api/google-drive/token', {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         const data = await res.json();

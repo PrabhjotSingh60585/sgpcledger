@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getDesktopInfo: () => ipcRenderer.invoke('desktop:get-info'),
   runDiagnostics: () => ipcRenderer.invoke('desktop:diagnostics'),
   openPublicWebsite: () => ipcRenderer.invoke('desktop:open-public-website'),
+  openExternalUrl: (url) => ipcRenderer.invoke('desktop:open-external-url', String(url || '')),
+  googleIntegrationRequest: (request) => ipcRenderer.invoke('desktop:google-api-request', request || {}),
   openWorkspaceWindow: (routePath) => ipcRenderer.invoke('desktop:open-workspace-window', routePath),
   toggleFullScreen: () => ipcRenderer.invoke('desktop:toggle-fullscreen'),
   setFullScreen: (active) => ipcRenderer.invoke('desktop:set-fullscreen', Boolean(active)),

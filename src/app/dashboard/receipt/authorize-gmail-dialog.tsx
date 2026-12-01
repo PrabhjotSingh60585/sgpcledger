@@ -18,12 +18,48 @@ import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectRes
 import { useAuth } from '@/firebase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { googleAuthConfig } from '@/firebase/config';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { launchDesktopGoogleOAuth, resolveDesktopGoogleDriveToken } from '@/lib/desktop-google-oauth';
 
 export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { authorizeGmail, disconnectGmail, currentUserProfile } = useData();
+  const { authorizeGmail, disconnectGmail, currentUserProfile, currentUser, currentBranchId } = useData();
   const auth = useAuth();
   const { toast } = useToast();
   const [step, setStep] = React.useState<'intro' | 'connecting' | 'success'>('intro');
+  const [waitingForDesktopOAuth, setWaitingForDesktopOAuth] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!waitingForDesktopOAuth || !open || !isElectronDesktopRuntime()) return;
+    let cancelled = false;
+    let attempts = 0;
+    let checking = false;
+    const timer = window.setInterval(async () => {
+      if (cancelled || checking) return;
+      checking = true;
+      attempts += 1;
+      try {
+        const connected = await resolveDesktopGoogleDriveToken(currentUser);
+        if (cancelled) return;
+        await authorizeGmail(connected.accessToken, connected.email);
+        setWaitingForDesktopOAuth(false);
+        setStep('success');
+        toast({ title: 'Google account connected', description: `${connected.email} is ready for Drive and Workspace services.` });
+        window.setTimeout(() => {
+          onOpenChange(false);
+          setStep('intro');
+        }, 1200);
+      } catch {
+        if (attempts >= 180 && !cancelled) {
+          setWaitingForDesktopOAuth(false);
+          setStep('intro');
+          toast({ variant: 'destructive', title: 'Google connection not detected', description: 'Complete authorization in your browser, then try connecting again.' });
+        }
+      } finally {
+        checking = false;
+      }
+    }, 3500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [waitingForDesktopOAuth, open, currentUser, authorizeGmail, onOpenChange, toast]);
 
   // Listen for Redirect Result if user returned from Google redirect mode
   React.useEffect(() => {
@@ -60,6 +96,20 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
   }, [auth, authorizeGmail, onOpenChange, toast]);
 
   const handleConnect = async (mode: 'popup' | 'redirect' = 'popup') => {
+    if (!auth && !isElectronDesktopRuntime()) return;
+
+    if (isElectronDesktopRuntime()) {
+      try {
+        setStep('connecting');
+        await launchDesktopGoogleOAuth(currentUser, currentBranchId || currentUserProfile?.branchId || 'central', 'both');
+        setWaitingForDesktopOAuth(true);
+      } catch (error: any) {
+        setStep('intro');
+        toast({ variant: 'destructive', title: 'Google connection unavailable', description: error?.message || 'Unable to start Google authorization.' });
+      }
+      return;
+    }
+
     if (!auth) return;
     
     const provider = new GoogleAuthProvider();
@@ -129,7 +179,7 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
   return (
     <Dialog open={open} onOpenChange={(val) => {
         onOpenChange(val);
-        if (!val) setStep('intro');
+        if (!val) { setStep('intro'); setWaitingForDesktopOAuth(false); }
     }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -147,9 +197,9 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
             <div className="space-y-6 w-full px-4">
               <Alert className="text-left bg-amber-50 border-amber-200">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
-                <AlertTitle className="text-amber-800 text-xs font-bold uppercase">Chrome Blocking Fix</AlertTitle>
+                <AlertTitle className="text-amber-800 text-xs font-bold uppercase">{isElectronDesktopRuntime() ? 'Secure desktop sign-in' : 'Chrome Blocking Fix'}</AlertTitle>
                 <AlertDescription className="text-amber-700 text-xs space-y-2">
-                  <p>If standard sign-in is blocked, click <strong>"Use Redirect Mode"</strong>. This handles authorization without using popups.</p>
+                  <p>{isElectronDesktopRuntime() ? 'Google authorization opens in your default browser. Return to SGPC Ledger when consent is complete.' : <>If standard sign-in is blocked, click <strong>"Use Redirect Mode"</strong>. This handles authorization without using popups.</>}</p>
                   <p>Ensure project <strong>{googleAuthConfig.projectId}</strong> has the Gmail API enabled.</p>
                 </AlertDescription>
               </Alert>
@@ -170,12 +220,12 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
               
               <div className="space-y-3">
                 <Button onClick={() => handleConnect('popup')} className="w-full h-12 text-base font-semibold bg-white text-black border shadow-sm hover:bg-gray-50 flex items-center justify-center gap-3 transition-all active:scale-95">
-                    Sign in with Google
+                    {isElectronDesktopRuntime() ? 'Continue in browser' : 'Sign in with Google'}
                 </Button>
-                <Button variant="secondary" onClick={() => handleConnect('redirect')} className="w-full h-10 flex items-center justify-center gap-2">
+                {!isElectronDesktopRuntime() && <Button variant="secondary" onClick={() => handleConnect('redirect')} className="w-full h-10 flex items-center justify-center gap-2">
                     <ExternalLink className="h-4 w-4" />
                     Use Redirect Mode (Popup Fix)
-                </Button>
+                </Button>}
                 {currentUserProfile?.gmailAuthorized && (
                   <Button
                     variant="outline"
@@ -205,7 +255,10 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
                 <Globe className="h-6 w-6 text-primary/40 absolute top-5 left-5" />
               </div>
               <p className="font-semibold text-lg animate-pulse">Waiting for Google...</p>
-              <p className="text-sm text-muted-foreground px-8">Please check the address bar or the popup window to complete authorization.</p>
+              <p className="text-sm text-muted-foreground px-8">{isElectronDesktopRuntime() ? 'Finish authorization in your default browser, then return here. The desktop app will detect the connection automatically.' : 'Please check the address bar or the popup window to complete authorization.'}</p>
+              {isElectronDesktopRuntime() && (
+                <Button variant="outline" onClick={() => { setWaitingForDesktopOAuth(false); setStep('intro'); }}>Cancel</Button>
+              )}
             </div>
           )}
 

@@ -34,6 +34,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { GmailConnectionRecord, GmailAccessLog } from '@/lib/gmail/gmail-types';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { googleIntegrationFetch, launchDesktopGoogleOAuth } from '@/lib/desktop-google-oauth';
 
 export function GmailConnectionCentre() {
   const { currentBranchId, currentUser, currentUserProfile } = useData();
@@ -58,7 +60,7 @@ export function GmailConnectionCentre() {
     try {
       setIsLoading(true);
       const headers = await getAuthHeaders();
-      const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers });
+      const res = await googleIntegrationFetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`, { headers });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to load Gmail connections.');
       setAccounts(data.accounts || []);
@@ -77,8 +79,16 @@ export function GmailConnectionCentre() {
 
   const handleConnectGmail = async () => {
     try {
+      if (isElectronDesktopRuntime()) {
+        await launchDesktopGoogleOAuth(currentUser, branchId, selectedPurpose);
+        toast({
+          title: 'Google authorization opened in your browser',
+          description: 'Complete consent in your default browser, return to SGPC Ledger, then refresh the account list.',
+        });
+        return;
+      }
       const headers = await getAuthHeaders();
-      const res = await fetch(`/api/gmail/oauth/url?branchId=${encodeURIComponent(branchId)}&purpose=${selectedPurpose}`, { headers });
+      const res = await googleIntegrationFetch(`/api/gmail/oauth/url?branchId=${encodeURIComponent(branchId)}&purpose=${selectedPurpose}`, { headers });
       const data = await res.json();
       if (data.success && data.url && data.isConfigured === true) {
         window.location.href = data.url;
@@ -107,7 +117,7 @@ export function GmailConnectionCentre() {
   const handleTestConnection = async (connectionId: string) => {
     try {
       setTestingId(connectionId);
-      const res = await fetch('/api/gmail/accounts', {
+      const res = await googleIntegrationFetch('/api/gmail/accounts', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify({ connectionId, action: 'test' }),
@@ -136,7 +146,7 @@ export function GmailConnectionCentre() {
   const handleDisconnect = async (connectionId: string) => {
     try {
       setDisconnectingId(connectionId);
-      const res = await fetch(`/api/gmail/accounts?connectionId=${encodeURIComponent(connectionId)}`, {
+      const res = await googleIntegrationFetch(`/api/gmail/accounts?connectionId=${encodeURIComponent(connectionId)}`, {
         method: 'DELETE', headers: await getAuthHeaders(),
       });
       const data = await res.json();

@@ -53,8 +53,22 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.11.30-D44';
+const CURRENT_BUILD_NUMBER = '2026.12.01-D46';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
+const APPROVED_EXTERNAL_HOSTS = new Set([
+  'sgpcledger.org', 'www.sgpcledger.org',
+  'accounts.google.com', 'drive.google.com', 'docs.google.com',
+  'sheets.google.com', 'mail.google.com', 'calendar.google.com', 'forms.google.com',
+]);
+
+function isApprovedExternalUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || ''));
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password &&
+      !parsed.port && APPROVED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch (_) { return false; }
+}
+
 
 // Credentials that must be supplied by the institution via .env.local. They are
 // deliberately never embedded in source; populated by loadEnvironmentVariables().
@@ -2924,8 +2938,7 @@ function createWindow() {
   // Security guard: allow only local ERP engine navigation or strict approved HTTPS external launch
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
-      const parsed = new URL(url);
-      if (APPROVED_PUBLIC_URLS.has(`${parsed.protocol}//${parsed.host}`)) {
+      if (isApprovedExternalUrl(url)) {
         shell.openExternal(url);
       }
     } catch (_) { }
@@ -3465,6 +3478,49 @@ ipcMain.handle('desktop:open-public-website', async () => {
   }
   await shell.openExternal(target);
   return { success: true, url: target };
+});
+
+ipcMain.handle('desktop:open-external-url', async (_event, rawUrl) => {
+  if (!isApprovedExternalUrl(rawUrl)) {
+    return { success: false, error: 'This external URL is not approved for desktop launch.' };
+  }
+  await shell.openExternal(String(rawUrl));
+  return { success: true };
+});
+
+ipcMain.handle('desktop:google-api-request', async (_event, request = {}) => {
+  const method = String(request.method || 'GET').toUpperCase();
+  const idToken = String(request.idToken || '');
+  const rawPath = String(request.path || '');
+  let target;
+  try { target = new URL(rawPath, 'https://www.sgpcledger.org'); } catch (_) {
+    return { ok: false, status: 400, data: { error: 'Invalid Google integration request.' } };
+  }
+  const allowedPath = /^\/api\/(gmail(?:\/|$)|google-drive\/token$)/.test(target.pathname);
+  if (!allowedPath || target.origin !== 'https://www.sgpcledger.org' || !['GET', 'POST', 'DELETE'].includes(method)) {
+    return { ok: false, status: 403, data: { error: 'This Google integration request is not allowed.' } };
+  }
+  if (!idToken || idToken.length > 12000) {
+    return { ok: false, status: 401, data: { error: 'A valid desktop sign-in is required.' } };
+  }
+  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
+  if (body && body.length > 2_000_000) {
+    return { ok: false, status: 413, data: { error: 'Google integration request is too large.' } };
+  }
+  try {
+    const response = await fetch(target.toString(), {
+      method,
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body } : {}),
+    });
+    const data = await response.json().catch(() => ({ error: `Google service returned HTTP ${response.status}.` }));
+    return { ok: response.ok, status: response.status, data };
+  } catch (error) {
+    return { ok: false, status: 503, data: { error: error?.message || 'Could not reach the SGPC Google integration service.' } };
+  }
 });
 
 ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
