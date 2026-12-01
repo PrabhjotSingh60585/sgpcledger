@@ -40,7 +40,12 @@ export default function SpreadsheetEditor({source, dirty, onPreview}: {
         const book = xlsx.read(await file.text(), {type:'string', raw:true, FS:/\.tsv$/i.test(file.name) ? '\t' : ','});
         file = new File([xlsx.write(book, {type:'array', bookType:'xlsx'})], 'table.xlsx');
       }
-      await transformExcelToFortune(file, (next: Sheet[]) => { if (active) setSheets(next); }, () => {}, ref);
+      // The converter schedules imperative width/height updates after 1 ms. That
+      // timer can fire before FortuneSheet has mounted its imported sheet IDs,
+      // throwing "sheet not found" in Electron. The workbook already carries
+      // these dimensions in each sheet's config, so let the component apply them
+      // from its initial data instead of calling the ref during conversion.
+      await transformExcelToFortune(file, (next: Sheet[]) => { if (active) setSheets(next); }, () => {}, undefined);
     }
     void load().catch(e => { if (active) setMessage(e instanceof Error ? e.message : 'Workbook could not be opened.'); });
     return () => { active = false; if(connection.current) void native?.('close', {handle:connection.current}); };
