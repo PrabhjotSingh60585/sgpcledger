@@ -288,7 +288,7 @@ if (!fs.existsSync(assetsDir)) {
 if (fs.existsSync(outputDir)) {
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
-    if (file.endsWith('.exe')) {
+    if (file.endsWith('.exe') && (!installerOnly || file === 'SGPC Ledger Setup.exe')) {
       const srcPath = path.join(outputDir, file);
       const destPath = path.join(assetsDir, file);
       fs.copyFileSync(srcPath, destPath);
@@ -301,7 +301,7 @@ if (fs.existsSync(outputDir)) {
 
 // Also copy direct standalone executable from win-unpacked and generate Portable ZIP
 const unpackedDir = path.join(outputDir, 'win-unpacked');
-if (fs.existsSync(unpackedDir)) {
+if (!installerOnly && fs.existsSync(unpackedDir)) {
   const unpackedExe = path.join(unpackedDir, 'SGPC Ledger.exe');
   if (fs.existsSync(unpackedExe)) {
     const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
