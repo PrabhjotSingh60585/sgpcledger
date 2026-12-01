@@ -70,3 +70,30 @@ test('3. Desktop 5.0 manifest, Copilot API & Encrypted Local Vault exist cleanly
   assert.ok(vaultSrc.includes('AES-GCM'));
   assert.ok(vaultSrc.includes('SGPC_Ledger_OS_5'));
 });
+
+test('4. Revised Desktop 5.0 UI Plan: Branch Governance exclusion, no standalone File Preview, Row 2 contextual bar & Bottom Utility Bar', () => {
+  const cmdReg = fs.readFileSync(path.join(ROOT, 'src/lib/desktop-command-registry.ts'), 'utf8');
+  assert.ok(cmdReg.includes("id: 'purchase'"));
+  assert.ok(cmdReg.includes("id: 'students'"));
+  assert.ok(cmdReg.includes("id: 'examination'"));
+  assert.ok(
+    cmdReg.includes("id: 'governance'") &&
+      !cmdReg.match(/id:\s*'governance'[^}]*allowedPortals:\s*\[[^\]]*'branch'/)
+  );
+
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-app-shell.tsx'), 'utf8');
+  assert.ok(shellSrc.includes('Go To / Search anything...'));
+  assert.ok(shellSrc.includes('aria-label="Active workspace header and contextual functions"'));
+  assert.ok(shellSrc.includes('aria-label="Desktop utility bar"'));
+  assert.ok(shellSrc.includes('Desktop 5.0'));
+  assert.ok(!shellSrc.includes("label: 'File Preview'"));
+
+  const cmdBarSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-workspace-commands.tsx'), 'utf8');
+  assert.ok(!cmdBarSrc.includes('title={`${previewLabel} (Ctrl+O)`}'));
+
+  const gatewaySrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/sgpc-gateway-dialog.tsx'), 'utf8');
+  assert.ok(gatewaySrc.includes('Go To / Search anything...'));
+  assert.ok(gatewaySrc.includes('getStoredJournalVouchers'));
+  assert.ok(gatewaySrc.includes('Ledger Account ·'));
+  assert.ok(gatewaySrc.includes('Student Record'));
+});

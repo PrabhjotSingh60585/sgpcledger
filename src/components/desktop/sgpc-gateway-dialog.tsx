@@ -19,6 +19,7 @@ import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-servi
 import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
 import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
 import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
+import { getStoredJournalVouchers } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
@@ -58,6 +59,9 @@ export function SgpcGatewayDialog({
     bills = [],
     studentReceipts = [],
     employees = [],
+    students = [],
+    accounts = [],
+    expenses = [],
   } = useData();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -68,6 +72,7 @@ export function SgpcGatewayDialog({
   );
 
   const unifiedReports = useMemo(() => getUnifiedReportCatalog(), []);
+  const journalVouchers = useMemo(() => getStoredJournalVouchers(), [open]);
 
   const results = useMemo<GatewayResultEntry[]>(() => {
     const q = query.trim().toLowerCase();
@@ -165,9 +170,80 @@ export function SgpcGatewayDialog({
         }
       }
 
-      // 4. Authorized Record-Number Search (strictly within user's authorized branch dataset)
-      if (q.length >= 3) {
+      // 4. Authorized Record, Ledger Account, Voucher & Student Search (strictly within user's authorized branch dataset)
+      if (q.length >= 2) {
         let recHits = 0;
+        for (const acc of accounts) {
+          const accCode = String(acc.code || '');
+          const accName = String(acc.name || '');
+          const accPa = String(acc.punjabiName || '');
+          if (
+            accCode.toLowerCase().includes(q) ||
+            accName.toLowerCase().includes(q) ||
+            accPa.toLowerCase().includes(q)
+          ) {
+            entries.push({
+              id: `acc:${acc.id}`,
+              code: accCode || 'ACC',
+              label: `${accCode ? `${accCode} · ` : ''}${accName}`,
+              punjabiLabel: accPa || undefined,
+              subtitle: `Ledger Account · ${acc.category}`,
+              path: `/dashboard/accounts?tab=general_ledger&accountId=${encodeURIComponent(acc.id)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 4) break;
+          }
+        }
+        for (const jv of journalVouchers) {
+          const vNo = String(jv.voucherNumber || jv.referenceNumber || jv.id || '');
+          const narration = String(jv.narration || '');
+          if (vNo.toLowerCase().includes(q) || narration.toLowerCase().includes(q)) {
+            entries.push({
+              id: `jv:${jv.id}`,
+              code: 'JV',
+              label: `Voucher #${vNo}${narration ? ` — ${narration.slice(0, 48)}` : ''}`,
+              subtitle: `Journal Voucher · Rs ${Number(jv.totalDebit || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/accounts?tab=vouchers&search=${encodeURIComponent(vNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 8) break;
+          }
+        }
+        for (const exp of expenses) {
+          const desc = String((exp as any).description || (exp as any).accountHead || '');
+          const vNo = String((exp as any).voucherNo || (exp as any).referenceNumber || exp.id || '');
+          if (vNo.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) {
+            entries.push({
+              id: `exp:${exp.id}`,
+              code: 'EXP',
+              label: `Voucher ${vNo ? `#${vNo}` : ''} — ${desc || 'Expense'}`,
+              subtitle: `Voucher / Expense · Rs ${Number((exp as any).amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/accounts?tab=day_book&search=${encodeURIComponent(desc || vNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 11) break;
+          }
+        }
+        for (const stu of students) {
+          const stuName = String(stu.name || '');
+          const admNo = String(stu.admissionNo || stu.id || '');
+          const classLabel = [stu.className, stu.section].filter(Boolean).join(' ');
+          if (stuName.toLowerCase().includes(q) || admNo.toLowerCase().includes(q)) {
+            entries.push({
+              id: `stu:${stu.id}`,
+              code: 'STU',
+              label: `${stuName}${admNo ? ` (${admNo})` : ''}`,
+              subtitle: `Student Record${classLabel ? ` · ${classLabel}` : ''}`,
+              path: `/dashboard/student-management?search=${encodeURIComponent(admNo || stuName)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 15) break;
+          }
+        }
         for (const r of studentReceipts) {
           const recNo = String(r.receiptNumber || r.id || '');
           const name = String(r.studentName || '');
@@ -181,7 +257,7 @@ export function SgpcGatewayDialog({
               kind: 'record',
             });
             recHits++;
-            if (recHits >= 5) break;
+            if (recHits >= 19) break;
           }
         }
         for (const b of bills) {
@@ -197,7 +273,7 @@ export function SgpcGatewayDialog({
               kind: 'record',
             });
             recHits++;
-            if (recHits >= 8) break;
+            if (recHits >= 23) break;
           }
         }
         for (const emp of employees) {
@@ -213,7 +289,7 @@ export function SgpcGatewayDialog({
               kind: 'record',
             });
             recHits++;
-            if (recHits >= 11) break;
+            if (recHits >= 27) break;
           }
         }
       }
@@ -235,7 +311,7 @@ export function SgpcGatewayDialog({
 
     if (q) entries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
     return entries.slice(0, 60);
-  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, studentReceipts, bills, employees]);
+  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, accounts, journalVouchers, expenses, students, studentReceipts, bills, employees]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -298,7 +374,7 @@ export function SgpcGatewayDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type code (DB, GL, TS, FC, SC, IR, VL), English/ਪੰਜਾਬੀ name, register, report, or receipt #..."
+              placeholder="Go To / Search anything... (slides, tabs, reports, ledgers, vouchers, staff, students)"
               className="pl-9 h-9 text-xs bg-white border-[#D5DFE9] text-[#172B45]"
             />
           </div>

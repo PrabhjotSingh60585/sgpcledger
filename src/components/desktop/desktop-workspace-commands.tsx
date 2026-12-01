@@ -144,6 +144,8 @@ export function DesktopWorkspaceCommands({
   groups,
   functionKeys = [],
   onFunctionKey,
+  showBar = true,
+  initialPanel,
   children,
 }: {
   compact: boolean;
@@ -153,6 +155,8 @@ export function DesktopWorkspaceCommands({
   groups: DesktopWorkspaceCommandGroup[];
   functionKeys?: WorkspaceFunctionKey[];
   onFunctionKey?: (key: WorkspaceFunctionKey) => void;
+  showBar?: boolean;
+  initialPanel?: PanelId;
   children?: ReactNode;
 }) {
   const { isPunjabi } = useLanguage();
@@ -194,11 +198,14 @@ export function DesktopWorkspaceCommands({
   }, [open, refresh]);
 
   useEffect(() => {
+    if (open && initialPanel) {
+      setPanel(initialPanel);
+    }
     if (!open) {
-      setPanel('file');
+      setPanel(initialPanel ?? 'file');
       setRunError('');
     }
-  }, [open]);
+  }, [open, initialPanel]);
 
   const openPanel = (next: PanelId, trigger: HTMLButtonElement) => {
     openVersion.current += 1;
@@ -233,41 +240,80 @@ export function DesktopWorkspaceCommands({
 
   return (
     <>
-      <div className={cn(
-        'no-print flex shrink-0 items-center border-b border-[#C7D4E4] bg-white text-[#172B45]',
-        compact ? 'min-h-8 justify-between gap-2 overflow-x-auto px-3 py-1' : 'min-h-10 gap-2 overflow-x-auto px-2 py-1'
-      )}>
-        {compact ? (
-          <>
-            <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
-              <Maximize2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#D4A843]" />
-              <span className="truncate">{isPunjabi ? 'ਫੋਕਸ ਮੋਡ' : 'Focus Mode'}</span>
-            </span>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto">
-              <button
-                type="button"
+      {showBar && (
+        <div className={cn(
+          'no-print flex shrink-0 items-center border-b border-[#C7D4E4] bg-white text-[#172B45]',
+          compact ? 'min-h-8 justify-between gap-2 overflow-x-auto px-3 py-1' : 'min-h-10 gap-2 overflow-x-auto px-2 py-1'
+        )}>
+          {compact ? (
+            <>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
+                <Maximize2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#D4A843]" />
+                <span className="truncate">{isPunjabi ? 'ਫੋਕਸ ਮੋਡ' : 'Focus Mode'}</span>
+              </span>
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto">
+                <button
+                  type="button"
+                  aria-label={commandsLabel}
+                  aria-haspopup="dialog"
+                  aria-expanded={open}
+                  onClick={(event) => openPanel('file', event.currentTarget)}
+                  className={cn(actionClass, 'min-h-6 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold hover:bg-[#E2E9F2]')}
+                >
+                  <PanelsTopLeft aria-hidden="true" className="h-3.5 w-3.5 text-[#2563BA]" />
+                  {isPunjabi ? 'ਕਮਾਂਡਾਂ' : 'Commands'}
+                </button>
+                {functionKeys.length > 0 && onFunctionKey && (
+                  <div aria-label="Contextual function commands" className="flex min-w-0 items-center gap-1 overflow-x-auto border-l border-[#D5DFE9] pl-2">
+                    {functionKeys.map((fk) => (
+                      <button
+                        key={fk.key}
+                        type="button"
+                        disabled={fk.disabled}
+                        title={fk.disabled ? fk.disabledReason : `${fk.key}: ${fk.label || 'Command'}`}
+                        aria-label={`${fk.key} ${fk.label || 'Command'}`}
+                        onClick={() => onFunctionKey(fk)}
+                        className={cn(
+                          'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-1.5 text-[10px] font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
+                          fk.disabled && 'cursor-not-allowed opacity-45'
+                        )}
+                      >
+                        <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[9px] font-black text-[#102D50]">{fk.key}</span>
+                        <span>{fk.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {children}
+              </div>
+            </>
+          ) : (
+            <>
+              <nav
                 aria-label={commandsLabel}
-                aria-haspopup="dialog"
-                aria-expanded={open}
-                onClick={(event) => openPanel('file', event.currentTarget)}
-                className={cn(actionClass, 'min-h-6 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold hover:bg-[#E2E9F2]')}
+                className="flex min-w-max shrink-0 items-center gap-1.5"
               >
-                <PanelsTopLeft aria-hidden="true" className="h-3.5 w-3.5 text-[#2563BA]" />
-                {isPunjabi ? 'ਕਮਾਂਡਾਂ' : 'Commands'}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenFilePreview}
-                title={`${previewLabel} (Ctrl+O)`}
-                aria-label={previewLabel}
-                aria-keyshortcuts="Control+O"
-                className={cn(actionClass, 'min-h-6 border-[#E5BA55] bg-[#F4D37D] px-2 text-xs font-semibold text-[#102D50] hover:bg-[#FFE39C]')}
-              >
-                <FileSearch aria-hidden="true" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{previewLabel}</span>
-              </button>
+                {COMMAND_PANELS.filter(({ id }) => TOOLBAR_PANEL_IDS.includes(id)).map(({ id, label, pa, icon: Icon, shortcut, action, actionPa }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={`${isPunjabi ? actionPa : action} (${shortcut})`}
+                    aria-label={isPunjabi ? pa : label}
+                    aria-haspopup="dialog"
+                    aria-expanded={open && panel === id}
+                    onClick={(event) => openPanel(id, event.currentTarget)}
+                    className={cn(actionClass, 'min-h-8 flex-row items-center gap-1.5 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-start hover:border-[#9FB3CC] hover:bg-[#E2E9F2]')}
+                  >
+                    <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[#2563BA]" />
+                      {isPunjabi ? pa : label}
+                    </span>
+                    <Kbd className="hidden h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66] sm:inline-flex">{shortcut}</Kbd>
+                  </button>
+                ))}
+              </nav>
               {functionKeys.length > 0 && onFunctionKey && (
-                <div aria-label="Contextual function commands" className="flex min-w-0 items-center gap-1 overflow-x-auto border-l border-[#D5DFE9] pl-2">
+                <div aria-label="Contextual function commands" className="flex min-w-max shrink-0 items-center gap-1.5 border-l border-[#D5DFE9] pl-2">
                   {functionKeys.map((fk) => (
                     <button
                       key={fk.key}
@@ -277,82 +323,21 @@ export function DesktopWorkspaceCommands({
                       aria-label={`${fk.key} ${fk.label || 'Command'}`}
                       onClick={() => onFunctionKey(fk)}
                       className={cn(
-                        'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-1.5 text-[10px] font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
+                        'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
                         fk.disabled && 'cursor-not-allowed opacity-45'
                       )}
                     >
-                      <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[9px] font-black text-[#102D50]">{fk.key}</span>
+                      <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[10px] font-black text-[#102D50]">{fk.key}</span>
                       <span>{fk.label}</span>
                     </button>
                   ))}
                 </div>
               )}
               {children}
-            </div>
-          </>
-        ) : (
-          <>
-            <nav
-              aria-label={commandsLabel}
-              className="flex min-w-max shrink-0 items-center gap-1.5"
-            >
-              <button
-                type="button"
-                onClick={onOpenFilePreview}
-                aria-label={previewLabel}
-                aria-keyshortcuts="Control+O"
-                className={cn(actionClass, 'min-h-8 border-[#E5BA55] bg-[#F4D37D] px-2 text-start text-[#102D50] hover:bg-[#FFE39C] focus-visible:ring-[#102D50]')}
-              >
-                <FileSearch aria-hidden="true" className="h-5 w-5 shrink-0" />
-                <span className="flex min-w-0 flex-col items-start gap-0.5 text-sm font-bold leading-tight">
-                  {previewLabel}
-                  <Kbd className="hidden h-4 border-[#AE8738] bg-[#FFF0C1] text-[10px] text-[#4C3711] sm:inline-flex">Ctrl+O</Kbd>
-                </span>
-              </button>
-              {COMMAND_PANELS.filter(({ id }) => TOOLBAR_PANEL_IDS.includes(id)).map(({ id, label, pa, icon: Icon, shortcut, action, actionPa }) => (
-                <button
-                  key={id}
-                  type="button"
-                  title={`${isPunjabi ? actionPa : action} (${shortcut})`}
-                  aria-label={isPunjabi ? pa : label}
-                  aria-haspopup="dialog"
-                  aria-expanded={open && panel === id}
-                  onClick={(event) => openPanel(id, event.currentTarget)}
-                  className={cn(actionClass, 'min-h-8 flex-row items-center gap-1.5 border-[#C7D4E4] bg-[#F1F4F8] px-2 text-start hover:border-[#9FB3CC] hover:bg-[#E2E9F2]')}
-                >
-                  <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
-                    <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[#2563BA]" />
-                    {isPunjabi ? pa : label}
-                  </span>
-                  <Kbd className="hidden h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66] sm:inline-flex">{shortcut}</Kbd>
-                </button>
-              ))}
-            </nav>
-            {functionKeys.length > 0 && onFunctionKey && (
-              <div aria-label="Contextual function commands" className="flex min-w-max shrink-0 items-center gap-1.5 border-l border-[#D5DFE9] pl-2">
-                {functionKeys.map((fk) => (
-                  <button
-                    key={fk.key}
-                    type="button"
-                    disabled={fk.disabled}
-                    title={fk.disabled ? fk.disabledReason : `${fk.key}: ${fk.label || 'Command'}`}
-                    aria-label={`${fk.key} ${fk.label || 'Command'}`}
-                    onClick={() => onFunctionKey(fk)}
-                    className={cn(
-                      'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[#C7D4E4] bg-[#F1F4F8] px-2 text-xs font-semibold text-[#172B45] transition-colors hover:border-[#9FB3CC] hover:bg-[#E2E9F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563BA]',
-                      fk.disabled && 'cursor-not-allowed opacity-45'
-                    )}
-                  >
-                    <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[10px] font-black text-[#102D50]">{fk.key}</span>
-                    <span>{fk.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {children}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
 
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
