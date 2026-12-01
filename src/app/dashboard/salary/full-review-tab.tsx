@@ -1683,13 +1683,13 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             </div>
                             <div className="flex gap-2 text-slate-900">
                                 <Select value={String(startMonth)} onValueChange={v => { setStartMonth(Number(v)); setAllMonths(false); }}>
-                                    <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                         {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000, m - 1, 1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <Select value={String(endMonth)} onValueChange={v => { setEndMonth(Number(v)); setAllMonths(false); }}>
-                                    <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                         {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000, m - 1, 1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
@@ -1776,7 +1776,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         <div className="flex items-center gap-1.5">
                             <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Period:</span>
                             <Select value={String(startMonth)} onValueChange={v => { setStartMonth(Number(v)); setAllMonths(false); }}>
-                                <SelectTrigger disabled={allMonths} className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectTrigger className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl shadow-2xl text-slate-900">
@@ -1787,7 +1787,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             </Select>
                             <span className="text-[9px] text-slate-400 font-black">→</span>
                             <Select value={String(endMonth)} onValueChange={v => { setEndMonth(Number(v)); setAllMonths(false); }}>
-                                <SelectTrigger disabled={allMonths} className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectTrigger className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl shadow-2xl text-slate-900">
