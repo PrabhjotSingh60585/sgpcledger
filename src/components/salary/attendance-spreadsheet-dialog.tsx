@@ -78,6 +78,8 @@ import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComp
 import { cn } from '@/lib/utils';
 import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
 import { getEmployeeServiceEndDate } from '@/lib/employee-service-dates';
+import { parseUniversalAttendanceFile, filterBiometricRecordsByPeriod } from '@/lib/attendance-parser';
+import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 
 function AttendanceSpreadsheetSideRibbon({
   totalRows,
@@ -267,6 +269,7 @@ export function AttendanceSpreadsheetDialog({
     leaveRequests,
     biometricData,
     saveBiometricData,
+    shifts,
     currentUser,
     currentBranchId: branchRootId,
     currentUserProfile,
@@ -357,6 +360,10 @@ export function AttendanceSpreadsheetDialog({
   const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
   const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
   const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
+  const [isBiometricUploading, setIsBiometricUploading] = React.useState(false);
+  const biometricUploadInputRef = React.useRef<HTMLInputElement>(null);
+  const [isCalculatorOpen, setIsCalculatorOpen] = React.useState(false);
+  const [calculatorPosition, setCalculatorPosition] = React.useState({ x: 800, y: 100 });
   const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
   const spreadsheetScrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -1229,6 +1236,69 @@ export function AttendanceSpreadsheetDialog({
     }
   };
 
+  const handleBiometricFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsBiometricUploading(true);
+    try {
+      const parsed = await parseUniversalAttendanceFile(file, {
+        employees: activeStaffList,
+        shifts: shifts || [],
+        month,
+        year,
+        halfDayThresholdHours: 4,
+        singlePunchPolicy: 'half_day',
+      });
+      const records = filterBiometricRecordsByPeriod(parsed.records || [], month, year);
+      if (!records.length) {
+        throw new Error(`No biometric punches were found for ${format(new Date(year, month - 1), 'MMMM yyyy')}.`);
+      }
+
+      await saveBiometricData(records);
+      const statusMap: Record<string, AttendanceStatus> = {
+        P: 'P', HD: 'HD', OD: 'OD', WO: 'WO', H: 'H', A: 'A', CL: 'CL', ML: 'ML', LWP: 'LWP',
+      };
+      const recordByDateAndEmployee = new Map<string, BiometricRecord>();
+      records.forEach((record) => {
+        const day = Number(record.date.slice(8, 10));
+        const employeeKey = String(record.employeeId || record.sourceBiometricId || '').trim().toLowerCase();
+        if (day >= 1 && day <= totalDays && employeeKey) recordByDateAndEmployee.set(`${employeeKey}_${day}`, record);
+        const sourceKey = String(record.sourceBiometricId || '').trim().toLowerCase();
+        if (day >= 1 && day <= totalDays && sourceKey) recordByDateAndEmployee.set(`${sourceKey}_${day}`, record);
+      });
+
+      let updatedStaff = 0;
+      const updatedRows = rows.map((row) => {
+        const nextAttendance = { ...row.dailyAttendance };
+        let rowUpdated = false;
+        for (let day = 1; day <= totalDays; day += 1) {
+          const record = recordByDateAndEmployee.get(`${String(row.employeeId).trim().toLowerCase()}_${day}`)
+            || recordByDateAndEmployee.get(`${String(row.biometricId || '').trim().toLowerCase()}_${day}`);
+          if (!record) continue;
+          const status = statusMap[String(record.status || (record.isHalfDay ? 'HD' : record.isOnDuty ? 'OD' : 'P')).toUpperCase()];
+          if (status) {
+            nextAttendance[day] = status;
+            rowUpdated = true;
+          }
+        }
+        if (rowUpdated) updatedStaff += 1;
+        return rowUpdated ? { ...row, dailyAttendance: nextAttendance } : row;
+      });
+      setRows(updatedRows);
+      window.dispatchEvent(new CustomEvent('sgpc-attendance-updated'));
+      onSyncComplete?.();
+      toast({
+        title: 'Biometric file imported',
+        description: `${records.length} punch records saved; attendance updated for ${updatedStaff} staff in ${format(new Date(year, month - 1), 'MMMM yyyy')}.`,
+      });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Biometric upload failed', description: error?.message || 'Could not read this biometric file.' });
+    } finally {
+      setIsBiometricUploading(false);
+      event.target.value = '';
+    }
+  };
+
   const handleApplyFormulaBar = () => {
     if (!selectedCell) return;
     const inputVal = formulaBarInput.trim();
@@ -1991,6 +2061,7 @@ export function AttendanceSpreadsheetDialog({
         isFullscreen ? 'fixed inset-0 z-50 h-screen w-screen' : 'h-[92vh] max-h-[92vh] w-full rounded-3xl'
       )}
     >
+      <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={calculatorPosition} />
       {/* Top Header Bar */}
       <div className="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-3">
@@ -2090,6 +2161,13 @@ export function AttendanceSpreadsheetDialog({
               onChange={handleUploadExcelFile}
               className="hidden"
             />
+            <input
+              type="file"
+              accept=".dat,.txt,.log,.csv,.tsv,.xlsx,.xls,.pdf"
+              ref={biometricUploadInputRef}
+              onChange={handleBiometricFileUpload}
+              className="hidden"
+            />
             <Button
               variant="outline"
               size="sm"
@@ -2098,6 +2176,18 @@ export function AttendanceSpreadsheetDialog({
             >
               <Upload className="h-3.5 w-3.5" />
               Open Excel File (.xlsx)
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => biometricUploadInputRef.current?.click()}
+              disabled={isBiometricUploading}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-cyan-300 text-cyan-800 bg-cyan-50/70 hover:bg-cyan-100"
+              title="Upload a biometric machine log or attendance export and apply punches to this month"
+            >
+              {isBiometricUploading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5" />}
+              {isBiometricUploading ? 'Importing punches…' : 'Upload Biometric'}
             </Button>
 
             {/* Download Matrix with Formulas */}
@@ -2147,6 +2237,19 @@ export function AttendanceSpreadsheetDialog({
               <Calculator className="h-3.5 w-3.5" />
               Formulas & EPF
               <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0 h-4 font-mono font-black">24%</Badge>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCalculatorPosition({ x: 24, y: 24 });
+                setIsCalculatorOpen(true);
+              }}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100"
+              title="Open the financial desk calculator"
+            >
+              <Calculator className="h-3.5 w-3.5" /> Calculator
             </Button>
 
             {/* Reset Overrides Button (Shown if any row has overrides) */}
