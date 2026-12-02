@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Unlock, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode, Printer, Settings2, CalendarDays, Landmark } from 'lucide-react';
 import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import jsPDF from 'jspdf';
@@ -1404,7 +1405,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         const periodText = allMonths
             ? `Full Year ${year}`
             : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-        const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || (selectedUser?.displayName) || 'Payroll Desk';
+        const schoolDetails = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId || selectedUser?.branchId);
+        const branchName = schoolDetails.name;
 
         if (formatType === 'excel') {
             exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
@@ -1412,6 +1414,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 filename: `Approved_Salaries_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
                 periodText,
                 branchName,
+                branchAddress: schoolDetails.address,
+                branchCode: schoolDetails.code,
+                branchPhone: schoolDetails.phone,
+                branchEmail: schoolDetails.email,
                 statusType: 'Approved',
             });
             toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });

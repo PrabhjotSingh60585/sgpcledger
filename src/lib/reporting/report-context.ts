@@ -69,6 +69,8 @@ export interface ReportContextState {
     name: string;
     address?: string;
     code?: string;
+    phone?: string;
+    email?: string;
   };
   effectiveBranchId: string;
   exportPdf: (
@@ -123,6 +125,8 @@ export function useReportContext(): ReportContextState {
         branchName: branchIdentity.name,
         branchAddress: branchIdentity.address,
         branchCode: branchIdentity.code,
+        branchPhone: branchIdentity.phone,
+        branchEmail: branchIdentity.email,
         ...payload.metadata,
       };
 
@@ -180,6 +184,8 @@ export function useReportContext(): ReportContextState {
         branchName: branchIdentity.name,
         branchAddress: branchIdentity.address,
         branchCode: branchIdentity.code,
+        branchPhone: branchIdentity.phone,
+        branchEmail: branchIdentity.email,
         ...payload.metadata,
       };
 

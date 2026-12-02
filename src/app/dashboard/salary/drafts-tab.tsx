@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import * as XLSX from 'xlsx';
 import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,6 +55,10 @@ import { openSalaryDraftWorkspace } from '@/lib/salary-draft-workspace-client';
 
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
   const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers, selectedUserIdForAdmin, currentBranchId } = useData();
+  const schoolDetails = React.useMemo(
+    () => resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId),
+    [currentUserProfile, branches, currentBranchId]
+  );
   const { toast } = useToast();
   const db = useFirestore();
   const [groupFilter, setGroupFilter] = React.useState('all');
@@ -137,7 +142,11 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       title: 'Draft Salary Register',
       filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
       periodText,
-      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      branchName: schoolDetails.name,
+      branchAddress: schoolDetails.address,
+      branchCode: schoolDetails.code,
+      branchPhone: schoolDetails.phone,
+      branchEmail: schoolDetails.email,
       statusType: 'Draft',
     });
     toast({ title: 'Excel Exported', description: 'Draft salary spreadsheet downloaded successfully.' });
@@ -168,7 +177,11 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       title: 'Preliminary Salary Bill (Draft Estimate)',
       filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
       periodText,
-      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      branchName: schoolDetails.name,
+      branchAddress: schoolDetails.address,
+      branchCode: schoolDetails.code,
+      branchPhone: schoolDetails.phone,
+      branchEmail: schoolDetails.email,
       statusType: 'Draft',
       pdfSettings: currentUserProfile?.salaryPdfSettings,
     });

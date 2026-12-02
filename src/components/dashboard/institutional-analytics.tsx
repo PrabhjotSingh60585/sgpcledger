@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useData } from '@/context/data-context';
 import { useFinancialYear } from '@/context/financial-year-context';
@@ -74,12 +74,17 @@ export default function InstitutionalAnalytics({ commands }: { commands: Gateway
 }
 
 function ChartCard({ chart }: { chart: DashboardChart }) {
-  return <article className="rounded-xl border p-3"><h3 className="mb-2 text-sm font-semibold"><a href={chart.path}>{chart.title}</a></h3>{chart.rows.length ? <div className="h-64">
+  const isPie = chart.kind === 'pie' || chart.kind === 'donut';
+  const total = isPie
+    ? chart.rows.reduce((sum, row) => sum + Number(row[chart.series[0]] || 0), 0)
+    : 0;
+
+  return <article className="rounded-xl border p-3.5 bg-card/60"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-semibold"><a href={chart.path} className="hover:underline">{chart.title}</a></h3><span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">{chart.kind}</span></div>{chart.rows.length ? <div className="space-y-2"><div className="h-64">
     <ResponsiveContainer width="100%" height="100%">
-      {chart.kind === 'pie' || chart.kind === 'donut' ? <PieChart><Pie data={chart.rows} dataKey={chart.series[0]} nameKey="name" outerRadius={82} innerRadius={chart.kind === 'donut' ? 48 : 0} label>{chart.rows.map((row, index) => <Cell key={`${row.name}-${index}`} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : Number(value).toLocaleString('en-IN')} /></PieChart>
-        : chart.kind === 'line' ? <LineChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} />{chart.series.map((series, index) => <Line key={series} dataKey={series} stroke={COLORS[index % COLORS.length]} strokeWidth={2} />)}</LineChart>
-          : chart.kind === 'area' ? <AreaChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} />{chart.series.map((series, index) => <Area key={series} dataKey={series} stroke={COLORS[index % COLORS.length]} fill={COLORS[index % COLORS.length]} fillOpacity={0.18} />)}</AreaChart>
-            : <BarChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} />{chart.series.map((series, index) => <Bar key={series} dataKey={series} fill={COLORS[index % COLORS.length]} />)}</BarChart>}
+      {isPie ? <PieChart><Pie data={chart.rows} dataKey={chart.series[0]} nameKey="name" outerRadius={80} innerRadius={chart.kind === 'donut' ? 44 : 0} label={({ name, percent }) => `${String(name).slice(0, 14)} ${(percent * 100).toFixed(0)}%`}>{chart.rows.map((row, index) => <Cell key={`${row.name}-${index}`} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : Number(value).toLocaleString('en-IN')} /><Legend wrapperStyle={{ fontSize: '11px' }} /></PieChart>
+        : chart.kind === 'line' ? <LineChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} /><Legend wrapperStyle={{ fontSize: '11px' }} />{chart.series.map((series, index) => <Line key={series} dataKey={series} stroke={COLORS[index % COLORS.length]} strokeWidth={2} />)}</LineChart>
+          : chart.kind === 'area' ? <AreaChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} /><Legend wrapperStyle={{ fontSize: '11px' }} />{chart.series.map((series, index) => <Area key={series} dataKey={series} stroke={COLORS[index % COLORS.length]} fill={COLORS[index % COLORS.length]} fillOpacity={0.18} />)}</AreaChart>
+            : <BarChart data={chart.rows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(value: number) => chart.unit === 'INR' ? money(value) : value} /><Legend wrapperStyle={{ fontSize: '11px' }} />{chart.series.map((series, index) => <Bar key={series} dataKey={series} fill={COLORS[index % COLORS.length]} />)}</BarChart>}
     </ResponsiveContainer>
-  </div> : <div className="flex h-64 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">No matching data for this period.</div>}</article>;
+  </div>{isPie && total > 0 && <div className="grid grid-cols-2 gap-1.5 border-t pt-2 text-[11px]">{chart.rows.slice(0, 6).map((row, index) => { const val = Number(row[chart.series[0]] || 0); return <div key={`${row.name}-sum-${index}`} className="flex items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1"><span className="flex items-center gap-1.5 truncate"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />{row.name}</span><span className="font-mono font-semibold shrink-0">{chart.unit === 'INR' ? money(val) : val.toLocaleString('en-IN')}</span></div>; })}</div>}</div> : <div className="flex h-64 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">No matching data for this period.</div>}</article>;
 }

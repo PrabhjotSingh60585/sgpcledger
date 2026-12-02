@@ -23,6 +23,11 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
     subtitle: metadata.subtitle,
     metadata: {
       'School Name': metadata.branchName || 'SGPC Central Directorate',
+      ...(metadata.branchCode ? { 'School Code': metadata.branchCode } : {}),
+      ...(metadata.branchAddress ? { 'School Address': metadata.branchAddress } : {}),
+      ...(metadata.branchPhone || metadata.branchEmail
+        ? { 'Contact': [metadata.branchPhone, metadata.branchEmail].filter(Boolean).join(' · ') }
+        : {}),
       'Reporting Period': metadata.sessionOrPeriod || 'All Periods',
       'Status': metadata.status || 'Verified',
       'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),

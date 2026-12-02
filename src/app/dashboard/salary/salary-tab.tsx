@@ -42,6 +42,8 @@ import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
+import { exportSalariesToExcel } from '@/lib/salary-export-helpers';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { AdvancedSalaryCalculatorDialog } from '@/components/salary/advanced-salary-calculator-dialog';
 import { SplitSalaryDialog } from '@/components/salary/split-salary-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -130,7 +132,11 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const firestore = useFirestore();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const { employees, salaries, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, leaveRequests } = useData();
+  const { employees, salaries, branches, currentBranchId, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, leaveRequests } = useData();
+  const schoolDetails = React.useMemo(
+    () => resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId),
+    [currentUserProfile, branches, currentBranchId]
+  );
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [isEmployeeLocked, setIsEmployeeLocked] = React.useState(false);
   const [isManualEdit, setIsManualEdit] = React.useState(false);
@@ -602,14 +608,70 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       ['Net salary', currencyFormatter.format(calculatedTotals.netSalary)],
       ...splitRows,
     ];
-    const html = `<html><head><title>Salary Slip - ${selectedEmployee.name}</title><style>body{font-family:Arial;padding:32px;color:#172033}h1{color:#b91c1c}table{border-collapse:collapse;width:100%;max-width:680px}td{border-bottom:1px solid #ddd;padding:10px}td:last-child{text-align:right;font-weight:700}</style></head><body><h1>Salary Slip</h1><p>${selectedEmployee.name} · ${selectedMonth}/${selectedYear}</p><table>${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('')}</table></body></html>`;
+    const schoolMetaLine = [
+      schoolDetails.code ? `Code: ${schoolDetails.code}` : '',
+      schoolDetails.address,
+      schoolDetails.phone ? `Ph: ${schoolDetails.phone}` : '',
+      schoolDetails.email,
+    ].filter(Boolean).join(' · ');
+    const html = `<html><head><title>Salary Slip - ${selectedEmployee.name}</title><style>body{font-family:Arial;padding:32px;color:#172033}h1{color:#102D50;margin-bottom:4px}h2{color:#b91c1c;margin:4px 0 6px}table{border-collapse:collapse;width:100%;max-width:680px;margin-top:16px}td{border-bottom:1px solid #ddd;padding:10px}td:last-child{text-align:right;font-weight:700}</style></head><body><h1>${schoolDetails.name}</h1>${schoolMetaLine ? `<p style="margin:0 0 12px;color:#475569;font-size:12px">${schoolMetaLine}</p>` : ''}<h2>Salary Slip</h2><p>${selectedEmployee.name} · ${selectedMonth}/${selectedYear}</p><table>${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('')}</table></body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = `salary-slip-${selectedEmployee.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.html`;
     link.click();
     URL.revokeObjectURL(url);
-  }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals, splitConfig]);
+  }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals, splitConfig, schoolDetails]);
+
+  const handleDownloadSalaryExcel = React.useCallback(() => {
+    const monthSalaries = (salaries || []).filter(
+      (s) => Number(s.month) === Number(selectedMonth) && Number(s.year) === Number(selectedYear)
+    );
+    const exportList: Salary[] = monthSalaries.length > 0
+      ? monthSalaries
+      : selectedEmployee
+        ? [{
+            id: `preview-${selectedEmployee.id}-${selectedYear}-${selectedMonth}`,
+            employeeId: selectedEmployee.id,
+            employeeName: selectedEmployee.name,
+            month: selectedMonth,
+            year: selectedYear,
+            basicSalary: calculatedTotals.proratedBasic,
+            grossSalary: calculatedTotals.grossSalary,
+            totalDeductions: calculatedTotals.totalDeductions,
+            netSalary: calculatedTotals.netSalary,
+            earnings: calculatedTotals.calculatedEarnings,
+            deductions: calculatedTotals.calculatedDeductions,
+            payableDays: calculatedTotals.payableDays,
+            presentDays: calculatedTotals.payableDays,
+            totalDays: totalDaysInMonth,
+            lwp: Number(watchedValues.lwp) || 0,
+            paymentMode: 'Bank Transfer',
+            status: 'draft',
+            createdAt: new Date().toISOString(),
+            remarks: 'Live Salary Desk Sheet',
+          } as unknown as Salary]
+        : [];
+
+    if (!exportList.length) {
+      toast({ variant: 'destructive', title: 'No Salary Data', description: 'Select an employee or save salary records for this month first.' });
+      return;
+    }
+
+    const periodText = format(new Date(selectedYear, selectedMonth - 1, 1), 'MMMM yyyy');
+    exportSalariesToExcel(exportList, employees || [], employeeGroups || [], {
+      title: 'Salary Desk Payroll Register',
+      filename: `Salary_Sheet_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`,
+      periodText,
+      branchName: schoolDetails.name,
+      branchAddress: schoolDetails.address,
+      branchCode: schoolDetails.code,
+      branchPhone: schoolDetails.phone,
+      branchEmail: schoolDetails.email,
+      statusType: monthSalaries.length > 0 ? 'All' : 'Draft',
+    });
+    toast({ title: 'Excel Downloaded', description: `Salary sheet (${periodText}) exported with school details.` });
+  }, [salaries, selectedMonth, selectedYear, selectedEmployee, calculatedTotals, watchedValues, totalDaysInMonth, employees, employeeGroups, schoolDetails, toast]);
 
   React.useEffect(() => {
     if (salaryToEditId) {
@@ -809,6 +871,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         setValue('year', y);
                                     }}
                                 />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleDownloadSalaryExcel}
+                                    className="h-9 px-3 rounded-xl border-emerald-500/40 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900 font-black text-[11px] flex items-center gap-1.5 shadow-sm"
+                                >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                                    <span>Download Excel</span>
+                                </Button>
+                                <ExportStaffExcelDialog />
                                 <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
@@ -1489,6 +1562,9 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                     </Button>
                     <Button type="button" variant="outline" onClick={downloadSalarySlip} disabled={!selectedEmployee} className="w-full h-10 rounded-xl font-black border-primary/30 text-primary">
                         <Download className="mr-2 h-4 w-4" /> Download Salary Slip
+                    </Button>
+                    <Button type="button" variant="outline" onClick={handleDownloadSalaryExcel} className="w-full h-10 rounded-xl font-black border-emerald-600/35 bg-emerald-50/50 text-emerald-800 hover:bg-emerald-100/80">
+                        <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-700" /> Download Salary Excel (.xlsx)
                     </Button>
                     <div className="flex gap-3 w-full">
                         {isAdmin ? (

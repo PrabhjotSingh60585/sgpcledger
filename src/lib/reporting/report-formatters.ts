@@ -87,63 +87,123 @@ export function isRawIdentifier(val?: string | null): boolean {
   return false;
 }
 
+export interface ResolvedSchoolDetails {
+  name: string;
+  address?: string;
+  code?: string;
+  phone?: string;
+  email?: string;
+}
+
+function formatBranchAddress(entity: any): string | undefined {
+  if (!entity) return undefined;
+  const direct = entity.branchAddress || entity.schoolAddress || entity.address;
+  const parts = [
+    direct,
+    entity.city,
+    entity.district,
+    entity.state,
+    entity.pincode || entity.pinCode,
+  ]
+    .map((part) => (typeof part === 'string' || typeof part === 'number' ? String(part).trim() : ''))
+    .filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const deduped: string[] = [];
+  for (const part of parts) {
+    if (!deduped.some((existing) => existing.toLowerCase().includes(part.toLowerCase()))) {
+      deduped.push(part);
+    }
+  }
+  return deduped.join(', ');
+}
+
+function firstValidName(...candidates: unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim() && !isRawIdentifier(candidate)) {
+      return candidate.trim();
+    }
+  }
+  return undefined;
+}
+
 /**
- * Resolves authenticated branch name from user profile, context, and available branch registries
+ * Resolves authenticated school/branch name and contact details from user profile, context, and available branch registries
  */
 export function resolveAuthenticatedBranchName(
   profile?: any,
   branches?: any[],
   currentBranchId?: string | null,
   fallback: string = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
-): { name: string; address?: string; code?: string } {
-  // 1. Direct branchName on authenticated user profile
-  if (profile?.branchName && !isRawIdentifier(profile.branchName)) {
+): ResolvedSchoolDetails {
+  const targetId = currentBranchId || profile?.branchId || profile?.branchCode;
+  const matched =
+    branches && branches.length > 0 && targetId
+      ? branches.find(
+          (b: any) =>
+            b.id === targetId ||
+            b.code === targetId ||
+            b.branchId === targetId ||
+            b.branchCode === targetId
+        )
+      : undefined;
+
+  const resolvedName = firstValidName(
+    matched?.schoolName,
+    matched?.institutionName,
+    matched?.name,
+    matched?.branchName,
+    matched?.displayName,
+    profile?.schoolName,
+    profile?.institutionName,
+    profile?.branchName,
+    profile?.role === 'branch' ? profile?.displayName : undefined
+  );
+
+  const address = formatBranchAddress(matched) || formatBranchAddress(profile);
+  const code =
+    matched?.code ||
+    matched?.branchCode ||
+    matched?.schoolCode ||
+    matched?.udiseCode ||
+    matched?.affiliationNo ||
+    profile?.branchCode ||
+    profile?.schoolCode ||
+    profile?.code;
+  const phone = matched?.phone || matched?.contactNumber || matched?.mobile || profile?.phone || profile?.mobile;
+  const email = matched?.email || matched?.officialEmail || profile?.schoolEmail || profile?.officialEmail;
+
+  if (resolvedName) {
     return {
-      name: profile.branchName.trim(),
-      address: profile.branchAddress || profile.address,
-      code: profile.branchCode || profile.code,
+      name: resolvedName,
+      ...(address ? { address } : {}),
+      ...(code ? { code: String(code).trim() } : {}),
+      ...(phone ? { phone: String(phone).trim() } : {}),
+      ...(email ? { email: String(email).trim() } : {}),
     };
   }
 
-  // 2. Check matched branch in branches collection
-  if (branches && branches.length > 0) {
-    const targetId = currentBranchId || profile?.branchId;
-    if (targetId) {
-      const matched = branches.find(
-        (b: any) =>
-          b.id === targetId ||
-          b.code === targetId ||
-          b.branchId === targetId ||
-          b.branchCode === targetId
-      );
-      if (matched) {
-        const name = matched.name || matched.branchName || matched.schoolName || matched.institutionName || matched.displayName;
-        if (name && !isRawIdentifier(name)) {
-          return {
-            name: name.trim(),
-            address: matched.address,
-            code: matched.code || matched.branchCode,
-          };
-        }
-      }
-    }
-  }
-
-  // 3. User display name if role is branch-centric
-  if (profile?.role === 'branch' && profile?.displayName && !isRawIdentifier(profile.displayName)) {
-    return { name: profile.displayName.trim() };
-  }
-
-  // 4. Check localStorage fallback (for browser offline scenarios)
+  // Check localStorage fallback (for browser offline scenarios)
   if (typeof window !== 'undefined') {
     try {
       const stored = localStorage.getItem('sgpc_branch_name') || localStorage.getItem('selectedBranchName') || localStorage.getItem('branchName');
       if (stored && !isRawIdentifier(stored)) {
-        return { name: stored.trim() };
+        return {
+          name: stored.trim(),
+          ...(address ? { address } : {}),
+          ...(code ? { code: String(code).trim() } : {}),
+          ...(phone ? { phone: String(phone).trim() } : {}),
+          ...(email ? { email: String(email).trim() } : {}),
+        };
       }
     } catch {}
   }
 
   const safeFallback = fallback && !isRawIdentifier(fallback) ? fallback : 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA';
-  return { name: safeFallback };
+  return {
+    name: safeFallback,
+    ...(address ? { address } : {}),
+    ...(code ? { code: String(code).trim() } : {}),
+    ...(phone ? { phone: String(phone).trim() } : {}),
+    ...(email ? { email: String(email).trim() } : {}),
+  };
 }

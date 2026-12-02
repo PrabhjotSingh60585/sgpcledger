@@ -19,6 +19,10 @@ export interface SalaryExportOptions {
   filename: string;
   periodText: string;
   branchName?: string;
+  branchAddress?: string;
+  branchCode?: string;
+  branchPhone?: string;
+  branchEmail?: string;
   statusType: 'Draft' | 'Submitted' | 'Approved' | 'All';
   showRemarks?: boolean;
   includeQrCode?: boolean;
@@ -491,9 +495,15 @@ export function exportSalariesToExcel(
   const deductionCols = dynamicCols.filter(c => c.category === 'deduction');
 
   const institutionTitle = 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE (S.G.P.C.)';
-  const branchText = options.branchName ? `Branch / Directorate: ${options.branchName}` : 'Central Payroll Register';
+  const branchDetails = [
+    options.branchName ? `School / Branch: ${options.branchName}` : 'Central Payroll Register',
+    options.branchCode ? `Code: ${options.branchCode}` : '',
+    options.branchAddress ? `Address: ${options.branchAddress}` : '',
+  ].filter(Boolean).join('  |  ');
+  const branchText = branchDetails;
+  const contactText = [options.branchPhone ? `Phone: ${options.branchPhone}` : '', options.branchEmail ? `Email: ${options.branchEmail}` : ''].filter(Boolean).join('  |  ');
   const subtitle = `${options.title.toUpperCase()}  |  PERIOD: ${options.periodText}  |  STATUS: [${options.statusType.toUpperCase()}]`;
-  const generatedOn = `Generated On: ${format(new Date(), 'dd-MMM-yyyy HH:mm:ss')}  |  Total Records: ${processed.length}`;
+  const generatedOn = `Generated On: ${format(new Date(), 'dd-MMM-yyyy HH:mm:ss')}  |  Total Records: ${processed.length}${contactText ? `  |  ${contactText}` : ''}`;
 
   const headers = [
     'Sr.',
@@ -829,9 +839,15 @@ export async function exportSalariesToPdf(
   const timestamp = new Date().toISOString();
   const dateStr = format(new Date(), 'dd/MM/yyyy, h:mm:ss a');
   const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
+  const schoolMetaLine = [
+    options.branchAddress,
+    options.branchCode ? `Code: ${options.branchCode}` : '',
+    options.branchPhone ? `Ph: ${options.branchPhone}` : '',
+    options.branchEmail,
+  ].filter(Boolean).join(' · ');
 
   // â”€â”€â”€ Header Band â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const headerH = 68;
+  const headerH = schoolMetaLine ? 74 : 68;
   doc.setFillColor(...TEAL);
   doc.rect(0, 0, pageWidth, headerH, 'F');
 
@@ -851,6 +867,11 @@ export async function exportSalariesToPdf(
   doc.setFont(fontMain, 'bold');
   doc.setTextColor(...WHITE);
   doc.text(institution, centerX, 22, { align: 'center' });
+  if (schoolMetaLine) {
+    doc.setFontSize(7.5);
+    doc.setFont(fontMain, 'normal');
+    doc.text(schoolMetaLine.slice(0, 110), centerX, 31, { align: 'center' });
+  }
 
   doc.setFontSize(9);
   doc.setFont(fontMain, 'bold');

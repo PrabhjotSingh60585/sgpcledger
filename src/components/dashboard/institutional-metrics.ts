@@ -50,13 +50,50 @@ export function getInstitutionalMetrics(data: Data, commands: GatewayCommand[], 
       rows: group(students.filter(row => within(row.admissionDate)), row => row.admissionDate.slice(0, 7), () => 1, 'Admissions') });
   }
   const staffRoute = access('SF');
-  if (staffRoute) metrics.push({ label: 'Total Staff', value: data.isEmployeesLoading ? null : scoped(data.employees).filter(row => row.status === 'Active').length, path: staffRoute, detail: 'Current active register' });
+  if (staffRoute) {
+    const activeEmployees = data.isEmployeesLoading ? [] : scoped(data.employees).filter(row => row.status === 'Active');
+    metrics.push({ label: 'Total Staff', value: data.isEmployeesLoading ? null : activeEmployees.length, path: staffRoute, detail: 'Current active register' });
+    if (!data.isEmployeesLoading && activeEmployees.length > 0) {
+      charts.push({
+        id: 'staff-dept',
+        title: 'Staff distribution by department',
+        kind: 'pie',
+        unit: 'Staff',
+        path: staffRoute,
+        series: ['Staff'],
+        rows: group(activeEmployees, row => (row as any).department || row.designation || 'General', () => 1, 'Staff'),
+      });
+    }
+  }
+  if (studentRoute && activeStudents.length > 0) {
+    charts.push({
+      id: 'student-gender',
+      title: 'Student composition by gender',
+      kind: 'donut',
+      unit: 'Students',
+      path: studentRoute,
+      series: ['Students'],
+      rows: group(activeStudents, row => (row as any).gender || 'Unspecified', () => 1, 'Students'),
+    });
+  }
 
   const feeRoute = access('FC', 'studentReceipts');
   if (feeRoute) {
     const receipts = scoped(data.studentReceipts).filter(row => isCountableReceipt(row) && !['Pending', 'Reversed'].includes(row.status ?? '') && row.onlinePaymentStatus !== 'pending_verification');
     const dateOf = (row: typeof receipts[number]) => row.receiptDate || row.transactionDate || row.receivedOn;
-    metrics.push({ label: 'Fee Realised', value: receipts.filter(row => within(dateOf(row))).reduce((sum, row) => sum + Number(row.amountPaid ?? row.amount), 0), path: feeRoute, detail: 'Verified receipts in period', money: true });
+    const periodReceipts = receipts.filter(row => within(dateOf(row)));
+    metrics.push({ label: 'Fee Realised', value: periodReceipts.reduce((sum, row) => sum + Number(row.amountPaid ?? row.amount), 0), path: feeRoute, detail: `${periodReceipts.length} verified receipts in period`, money: true });
+    if (periodReceipts.length > 0) {
+      charts.push({
+        id: 'fee-mode',
+        title: 'Fee collection by payment mode',
+        kind: 'donut',
+        unit: 'INR',
+        path: feeRoute,
+        series: ['Amount'],
+        rows: group(periodReceipts, row => (row as any).paymentMode || (row as any).mode || 'Cash / Counter', row => Number(row.amountPaid ?? row.amount), 'Amount'),
+      });
+    }
     const dues = commands.find(command => command.path === '/dashboard/fee-management?tab=dues')?.path;
     if (dues && studentRoute && Number.isFinite(fiscalStart)) {
       const byStudent = new Map<string, typeof receipts>();
@@ -132,8 +169,29 @@ export function getInstitutionalMetrics(data: Data, commands: GatewayCommand[], 
       const month = String(row.year) + '-' + String(row.month).padStart(2,'0');
       return month >= start.slice(0,7) && month <= end.slice(0,7);
     });
+    const totalNetSalary = rows.reduce((sum, row) => sum + Number(row.netPayable ?? row.netSalary ?? 0), 0);
+    metrics.push({ label: 'Payroll Outflow', value: totalNetSalary, path: salary, detail: `${rows.length} salary records in period`, money: true });
     charts.push({ id: 'salary', title: 'Salary approval and disbursement', kind: 'bars', unit: 'INR', path: salary, series: ['Net salary'],
-      rows: group(rows, row => row.isDisbursed ? 'disbursed' : row.status, row => row.netPayable ?? row.netSalary, 'Net salary') });
+      rows: group(rows, row => row.isDisbursed ? 'Disbursed' : (row.status || 'Draft'), row => row.netPayable ?? row.netSalary, 'Net salary') });
+    charts.push({ id: 'salary-pie', title: 'Payroll share by status', kind: 'pie', unit: 'INR', path: salary, series: ['Net salary'],
+      rows: group(rows, row => row.isDisbursed ? 'Disbursed' : (row.status || 'Draft'), row => row.netPayable ?? row.netSalary, 'Net salary') });
+  }
+  const billsRoute = access('PM') || access('BM');
+  if (billsRoute && Array.isArray((data as any).bills)) {
+    const periodBills = scoped((data as any).bills, true).filter((row: any) => within(row.billDate || row.date || row.createdAt));
+    const totalBills = periodBills.reduce((sum: number, row: any) => sum + Number(row.amount || row.totalAmount || 0), 0);
+    metrics.push({ label: 'Bills & Purchases', value: totalBills, path: billsRoute, detail: `${periodBills.length} bills in period`, money: true });
+    if (periodBills.length > 0) {
+      charts.push({
+        id: 'bills-pie',
+        title: 'Purchase bills by status',
+        kind: 'donut',
+        unit: 'INR',
+        path: billsRoute,
+        series: ['Amount'],
+        rows: group(periodBills, (row: any) => row.status || 'Submitted', (row: any) => Number(row.amount || row.totalAmount || 0), 'Amount'),
+      });
+    }
   }
   const transport = access('TF');
   if (transport) {
@@ -153,8 +211,25 @@ export function getInstitutionalMetrics(data: Data, commands: GatewayCommand[], 
       months.set(name, month);
     }
     const rows = [...months.values()].sort((a,b) => a.name.localeCompare(b.name));
+    const totalReceipts = rows.reduce((s, r) => s + Number(r.Receipts || 0), 0);
+    const totalPayments = rows.reduce((s, r) => s + Number(r.Payments || 0), 0);
+    metrics.push({ label: 'Cashbook Receipts', value: totalReceipts, path: cash, detail: 'Total receipts in selected period', money: true });
     charts.push({ id: 'financial', title: 'Monthly receipts and payments', unit: 'INR', kind: 'line', path: cash, rows, series: ['Receipts', 'Payments'] },
       { id: 'cash', title: 'Net cash flow', unit: 'INR', kind: 'area', path: cash, rows: rows.map(row => ({ name: row.name, Net: Number(row.Receipts) - Number(row.Payments) })), series: ['Net'] });
+    if (totalReceipts > 0 || totalPayments > 0) {
+      charts.push({
+        id: 'receipts-vs-payments',
+        title: 'Receipts vs Payments share',
+        unit: 'INR',
+        kind: 'pie',
+        path: cash,
+        series: ['Amount'],
+        rows: [
+          ...(totalReceipts > 0 ? [{ name: 'Receipts', Amount: totalReceipts }] : []),
+          ...(totalPayments > 0 ? [{ name: 'Payments', Amount: totalPayments }] : []),
+        ],
+      });
+    }
     if (Number.isFinite(fiscalStart)) {
       const totals = group(entries.filter(row => row.entryDate >= (fiscalStart - 1) + '-04-01' && row.entryDate <= (fiscalStart + 1) + '-03-31'), row => row.entryDate < fiscalStart + '-04-01' ? 'Previous year' : 'Selected year', row => row.entryType === 'Receipt' ? row.amount : -row.amount, 'Net');
       charts.push({ id: 'comparison', title: 'Net cash flow by financial year', unit: 'INR', kind: 'bars', path: cash, rows: totals, series: ['Net'] });

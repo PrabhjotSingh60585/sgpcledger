@@ -214,9 +214,11 @@ async function renderPdfReport(
     // Sub-title / Branch Location (Centered)
     const branchLine = [
       branchName && branchName !== institutionName ? branchName : null,
-      custom?.address,
-      metadata.branchAddress,
-    ].filter(Boolean).join(', ');
+      custom?.address || metadata.branchAddress,
+      metadata.branchCode ? `Code: ${metadata.branchCode}` : null,
+      metadata.branchPhone,
+      metadata.branchEmail,
+    ].filter(Boolean).join(' · ');
     if (branchLine) {
       doc.setFont(baseFont, 'normal');
       doc.setFontSize(8.5);

@@ -35,6 +35,8 @@ export interface ReportMetadata {
   branchName?: string;
   branchAddress?: string;
   branchCode?: string;
+  branchPhone?: string;
+  branchEmail?: string;
   sessionOrPeriod?: string;
   dateRange?: string;
   status?: string;
