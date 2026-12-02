@@ -15,6 +15,7 @@ import 'jspdf-autotable';
 import { useFirestore } from '@/firebase/provider';
 import { doc, updateDoc } from 'firebase/firestore';
 import { generateSecurePdf } from '@/lib/secure-export';
+import { openExcelWorkspaceDialog, openPdfDesignerWorkspace } from '@/lib/desktop-document-workspace';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -399,6 +400,87 @@ function ApprovedSalaryReportContent() {
                     <Button variant="outline" className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm" onClick={handleExportToSheets} disabled={isExportingToSheets || filteredSalaries.length === 0}>
                         {isExportingToSheets ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
                         Export to Sheets
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="rounded-xl font-bold h-10 border-emerald-600/30 text-emerald-700 shadow-sm"
+                        disabled={filteredSalaries.length === 0}
+                        onClick={() => {
+                            const period = format(new Date(year, month - 1), 'MMMM yyyy');
+                            openExcelWorkspaceDialog({
+                                title: `Approved Salary Bank Sheet — ${period}`,
+                                fileName: `approved-bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}.xlsx`,
+                                branchId: currentUserProfile?.branchId || 'central',
+                                reportPayload: {
+                                    filename: `approved-bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}`,
+                                    metadata: { title: `Approved Bank Disbursement Sheet (${period})`, branchName: headerFromParams, status: 'Approved' },
+                                    tableData: {
+                                        columns: [
+                                            { id: 'sr', header: 'Sr No', type: 'number', align: 'center' },
+                                            { id: 'name', header: 'Employee Name', type: 'text' },
+                                            { id: 'designation', header: 'Designation', type: 'text' },
+                                            { id: 'account', header: 'Account Number', type: 'text' },
+                                            { id: 'ifsc', header: 'IFSC Code', type: 'text' },
+                                            { id: 'net', header: 'Net Salary (INR)', type: 'currency', align: 'right' },
+                                        ],
+                                        rows: filteredSalaries.map((s, idx) => {
+                                            const emp = getEmployee(s.employeeId);
+                                            return {
+                                                sr: idx + 1,
+                                                name: emp?.name || 'Unknown',
+                                                designation: emp?.designation || 'N/A',
+                                                account: emp?.accountNumber || 'N/A',
+                                                ifsc: emp?.ifscCode || 'N/A',
+                                                net: Math.round(s.netSalary || 0),
+                                            };
+                                        }),
+                                        totalsRow: { sr: '', name: 'GRAND TOTAL', designation: '', account: '', ifsc: '', net: Math.round(grandTotal) },
+                                    },
+                                },
+                            });
+                        }}
+                    >
+                        <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel 2.0
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="rounded-xl font-bold h-10 border-primary/20 text-primary shadow-sm"
+                        disabled={filteredSalaries.length === 0}
+                        onClick={() => {
+                            const period = format(new Date(year, month - 1), 'MMMM yyyy');
+                            openPdfDesignerWorkspace({
+                                title: `Approved Bank Sheet — ${period}`,
+                                branchId: currentUserProfile?.branchId || 'central',
+                                payload: {
+                                    filename: `bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}`,
+                                    metadata: { title: `Approved Bank Disbursement Sheet (${period})`, branchName: headerFromParams, status: 'Approved' },
+                                    tableData: {
+                                        columns: [
+                                            { id: 'sr', header: '#', type: 'number', align: 'center' },
+                                            { id: 'name', header: 'Employee Name', type: 'text' },
+                                            { id: 'designation', header: 'Designation', type: 'text' },
+                                            { id: 'account', header: 'Account Number', type: 'text' },
+                                            { id: 'ifsc', header: 'IFSC Code', type: 'text' },
+                                            { id: 'net', header: 'Amount', type: 'currency', align: 'right' },
+                                        ],
+                                        rows: filteredSalaries.map((s, idx) => {
+                                            const emp = getEmployee(s.employeeId);
+                                            return {
+                                                sr: idx + 1,
+                                                name: emp?.name || 'Unknown',
+                                                designation: emp?.designation || 'N/A',
+                                                account: emp?.accountNumber || 'N/A',
+                                                ifsc: emp?.ifscCode || 'N/A',
+                                                net: Math.round(s.netSalary || 0),
+                                            };
+                                        }),
+                                        totalsRow: { sr: '', name: 'GRAND TOTAL', designation: '', account: '', ifsc: '', net: Math.round(grandTotal) },
+                                    },
+                                },
+                            });
+                        }}
+                    >
+                        <Printer className="mr-2 h-4 w-4" /> PDF Designer
                     </Button>
                     <Button className="rounded-xl font-black h-10 shadow-lg bg-primary text-white" onClick={handleDownload} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export for Bank</Button>
                 </div>

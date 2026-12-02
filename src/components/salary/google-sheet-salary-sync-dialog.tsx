@@ -15,15 +15,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
-import { useFirestore } from '@/firebase';
-import { writeBatch, doc, collection, getDocs, query, where, setDoc } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
 import {
   FileSpreadsheet,
   RefreshCw,
@@ -55,10 +51,10 @@ import {
   validateAndParseGoogleSheetRows,
   SheetValidationReport,
   ValidatedSalaryRecord,
-  downloadLiveSalaryGoogleSheet,
+  generateLiveSalaryGoogleSheetWorkbook,
   findActiveAdvancesForEmployee,
 } from '@/lib/google-sheets-salary';
-import type { Salary } from '@/lib/types';
+import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -73,10 +69,8 @@ interface GoogleSheetSalarySyncDialogProps {
 
 export function GoogleSheetSalarySyncDialog({
   trigger,
-  onSyncSuccess,
 }: GoogleSheetSalarySyncDialogProps) {
   const { toast } = useToast();
-  const firestore = useFirestore();
   const {
     employees,
     salaries,
@@ -86,7 +80,6 @@ export function GoogleSheetSalarySyncDialog({
     currentUser,
     currentUserProfile,
     currentBranchId,
-    syncAllCloudDataToOffline,
     biometricData,
   } = useData();
 
@@ -98,14 +91,12 @@ export function GoogleSheetSalarySyncDialog({
   const [sheetUrl, setSheetUrl] = useState<string>('');
   const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
   const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [targetStatus, setTargetStatus] = useState<'submitted' | 'draft' | 'approved'>('submitted');
-  const [updateEmployeeMaster, setUpdateEmployeeMaster] = useState<boolean>(true);
-  const [skipUnmatched, setSkipUnmatched] = useState<boolean>(true);
 
   // Loading & Processing States
   const [isFetching, setIsFetching] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
-  const [rawRows, setRawRows] = useState<any[]>([]);
+  const [spreadsheetId, setSpreadsheetId] = useState('');
+  const branchId = currentBranchId || currentUserProfile?.branchId || currentUser?.uid;
   const [validationReport, setValidationReport] = useState<SheetValidationReport | null>(null);
   const [previewFilter, setPreviewFilter] = useState<'all' | 'valid' | 'invalid'>('all');
   const [previewSearch, setPreviewSearch] = useState('');
@@ -203,7 +194,7 @@ export function GoogleSheetSalarySyncDialog({
   // Download live sheet with formulas, biometric attendance, active advances, and applied structures
   const handleDownloadLiveSheet = () => {
     try {
-      downloadLiveSalaryGoogleSheet({
+      const workbook = generateLiveSalaryGoogleSheetWorkbook({
         employees: employees || [],
         salaryStructures: salaryStructures || [],
         advances: advances || [],
@@ -214,6 +205,8 @@ export function GoogleSheetSalarySyncDialog({
         getGroupName,
       });
 
+      setOpen(false);
+      openExcelWorkspaceDialog({ title: 'Salary Planning Workbook', fileName: 'Salary_Planning.xlsx', workbook, branchId });
       toast({
         title: 'Live Salary & Biometric Sheet Exported 🟢',
         description: `Exported ${(employees || []).length} staff with biometric attendance, active advances (₹${advanceStats.totalOutstanding.toLocaleString('en-IN')}), and live formulas (EPF 24%).`,
@@ -243,10 +236,12 @@ export function GoogleSheetSalarySyncDialog({
       // Save configuration
       saveGoogleSheetConfig({ sheetUrl: sheetUrl.trim() });
 
+      if (!currentUser || !branchId) throw new Error('Sign in to your institution to connect Google Sheets.');
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/salary/google-sheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sheetUrl: sheetUrl.trim() }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sheetUrl: sheetUrl.trim(), branchId }),
       });
 
       const data = await res.json();
@@ -255,7 +250,7 @@ export function GoogleSheetSalarySyncDialog({
         throw new Error(data.error || 'Failed to fetch data from Google Sheet.');
       }
 
-      setRawRows(data.rawRows || []);
+      setSpreadsheetId(data.sheetId);
 
       // Run validation against current employee roster
       const report = validateAndParseGoogleSheetRows(
@@ -303,172 +298,21 @@ export function GoogleSheetSalarySyncDialog({
     });
   }, [validationReport, previewFilter, previewSearch]);
 
-  // Commit and synchronize validated records to database
-  const handleCommitSalaryUpdates = async () => {
-    if (!firestore || !currentUser) {
-      toast({
-        title: 'Authentication Error',
-        description: 'You must be logged in to commit salary updates.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!validationReport || validationReport.validRowsCount === 0) {
-      toast({
-        title: 'No Valid Records',
-        description: 'There are no valid records ready to synchronize.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Determine target records to update
-    const recordsToSync = validationReport.records.filter(r => (skipUnmatched ? r.isValid : true));
-
-    if (recordsToSync.length === 0) {
-      toast({
-        title: 'No Records Selected',
-        description: 'Please resolve errors or allow matched records.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
+  const handleOpenGoogleWorkbook = async () => {
+    if (!currentUser || !branchId || !spreadsheetId) return;
     setIsCommitting(true);
     try {
-      const branchId = currentBranchId || currentUserProfile?.branchId || currentUser.uid;
-
-      // 1. Fetch existing salaries for this branch, month, and year to prevent duplicate records
-      const q = query(
-        collection(firestore, 'salaries'),
-        where('branchId', '==', branchId),
-        where('month', '==', month),
-        where('year', '==', year)
-      );
-      const existingSnap = await getDocs(q);
-      const existingSalariesByEmpId = new Map<string, string>(); // employeeId -> docId
-      existingSnap.forEach(d => {
-        const data = d.data();
-        if (data.employeeId) existingSalariesByEmpId.set(data.employeeId, d.id);
+      const token = await currentUser.getIdToken();
+      const query = new URLSearchParams({ branchId, id: spreadsheetId });
+      const response = await fetch(`/api/documents/google-sheets?${query}`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-
-      // 2. Perform atomic batch write
-      const batch = writeBatch(firestore);
-      let updatedCount = 0;
-      let totalAdvanceRecovered = 0;
-
-      for (const rec of recordsToSync) {
-        if (!rec.employeeId) continue;
-
-        const existingDocId = existingSalariesByEmpId.get(rec.employeeId);
-        const salaryDocId = existingDocId || uuidv4();
-        const salaryRef = doc(firestore, 'salaries', salaryDocId);
-
-        const salaryPayload: Partial<Salary> = {
-          id: salaryDocId,
-          employeeId: rec.employeeId,
-          branchId,
-          month,
-          year,
-          totalDays: rec.totalDays,
-          payableDays: rec.payableDays,
-          cl: rec.cl,
-          ml: rec.ml,
-          lwp: rec.lwp,
-          breakDays: rec.breakDays,
-          baseAmount: rec.baseAmount,
-          basicSalary: rec.proratedBasic,
-          hra: rec.hra,
-          da: rec.da,
-          medicalAllowance: rec.medicalAllowance,
-          otherAllowances: rec.otherAllowances,
-          earnings: rec.earnings,
-          grossSalary: rec.grossSalary,
-          epfDeduction: rec.epfDeduction,
-          esiDeduction: rec.esiDeduction,
-          tdsDeduction: rec.tdsDeduction,
-          professionalTax: rec.professionalTax,
-          recovery: rec.recovery,
-          advance: rec.advance,
-          otherDeductions: rec.otherDeductions,
-          deductions: rec.deductions,
-          employerEpf: rec.employerEpf,
-          employerEsi: rec.employerEsi,
-          netSalary: rec.netSalary,
-          status: targetStatus,
-          createdBy: currentUser.uid,
-          description: `Google Sheet Synchronized Payroll (${rec.name})`,
-        };
-
-        batch.set(salaryRef, salaryPayload, { merge: true });
-        updatedCount += 1;
-
-        // Synchronize advance recovery directly with employee active advances
-        if (rec.advance > 0 && rec.matchedEmployee) {
-          totalAdvanceRecovered += rec.advance;
-          const advInfo = findActiveAdvancesForEmployee(rec.matchedEmployee, advances);
-          if (advInfo.activeAdvances.length > 0) {
-            let remainingToAdjust = rec.advance;
-            for (const adv of advInfo.activeAdvances) {
-              if (remainingToAdjust <= 0) break;
-              const currentAdjusted = Number(adv.adjustedAmount || 0);
-              const totalAdvance = Number(adv.approvedAmount ?? adv.amount ?? 0);
-              const remainingBalance = Math.max(0, totalAdvance - currentAdjusted);
-              if (remainingBalance > 0) {
-                const recoveryChunk = Math.min(remainingToAdjust, remainingBalance);
-                const advDocRef = doc(firestore, 'users', branchId, 'advances', adv.id);
-                batch.update(advDocRef, {
-                  adjustedAmount: currentAdjusted + recoveryChunk,
-                  status: currentAdjusted + recoveryChunk >= totalAdvance ? 'Closed' : 'Approved',
-                });
-                remainingToAdjust -= recoveryChunk;
-              }
-            }
-          }
-        }
-
-        // Optionally update base salary in employee record
-        if (updateEmployeeMaster && rec.matchedEmployee && rec.baseAmount > 0) {
-          const empRef = doc(firestore, 'employees', rec.matchedEmployee.id);
-          batch.update(empRef, {
-            amount: rec.baseAmount,
-            updatedAt: new Date().toISOString(),
-          });
-        }
-      }
-
-      await batch.commit();
-
-      // Save last sync timestamp
-      saveGoogleSheetConfig({
-        sheetUrl,
-        lastSyncedAt: new Date().toISOString(),
-        lastSyncCount: updatedCount,
-      });
-
-      // Synchronize offline cache if available
-      if (syncAllCloudDataToOffline) {
-        syncAllCloudDataToOffline().catch(() => {});
-      }
-
-      toast({
-        title: 'Salary & Advances Successfully Synchronized 🟢',
-        description: `Updated ${updatedCount} employee salary record(s)${totalAdvanceRecovered > 0 ? ` and synchronized ₹${totalAdvanceRecovered.toLocaleString('en-IN')} in active advance recoveries` : ''} from Google Sheet for ${month}/${year}. Flowed into Accounts & Budget actuals.`,
-      });
-
-      if (onSyncSuccess) {
-        onSyncSuccess(month, year, updatedCount);
-      }
-
+      if (!response.ok) throw new Error('Could not open the Google workbook. You can open a local copy in Ledger.');
+      const xlsxBytes = new Uint8Array(await response.arrayBuffer());
       setOpen(false);
-      setStep('config');
-    } catch (err: any) {
-      toast({
-        title: 'Synchronization Failed',
-        description: err.message || 'Error occurred while saving salary records.',
-        variant: 'destructive',
-      });
+      openExcelWorkspaceDialog({ title: 'Google Salary Workbook', fileName: 'Google_Salary.xlsx', branchId, xlsxBytes });
+    } catch (error) {
+      toast({ title: 'Google Sheets unavailable', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     } finally {
       setIsCommitting(false);
     }
@@ -668,7 +512,7 @@ export function GoogleSheetSalarySyncDialog({
                       Go to <a href="https://sheets.google.com" target="_blank" rel="noreferrer" className="text-emerald-700 font-bold underline">Google Sheets</a>, click <strong>File &gt; Open &gt; Upload</strong>. Edit attendance, basic pay, or advance recoveries — all formulas update in real time.
                     </li>
                     <li>
-                      Click <strong>Share &gt; Anyone with the link can view</strong>, copy the link, and switch to <strong>&quot;2. Sync from Google Sheet&quot;</strong> to pull back into the Ledger.
+                      Share with the institution Google account, then paste the sheet link into the Google Sheets tab for review.
                     </li>
                   </ol>
                 </div>
@@ -691,7 +535,7 @@ export function GoogleSheetSalarySyncDialog({
                     <Label htmlFor="sheetUrl" className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center justify-between">
                       <span>Google Sheet Shareable URL *</span>
                       <span className="text-[10px] text-muted-foreground font-semibold">
-                        Requires "Anyone with the link can view"
+                        Uses the institution Google account
                       </span>
                     </Label>
                     <div className="relative">
@@ -762,41 +606,8 @@ export function GoogleSheetSalarySyncDialog({
                       </Select>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
-                        ਸਥਿਤੀ • Sync Record Status
-                      </Label>
-                      <Select value={targetStatus} onValueChange={(val: any) => setTargetStatus(val)}>
-                        <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
-                          <SelectValue placeholder="Status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="submitted" className="font-bold text-xs">Submitted for Audit</SelectItem>
-                          <SelectItem value="approved" className="font-bold text-xs">Approved Disbursal</SelectItem>
-                          <SelectItem value="draft" className="font-bold text-xs">Draft Voucher</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  {/* Validation Options */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">Update Employee Master Base Pay</div>
-                        <div className="text-[11px] text-muted-foreground">Keep employee master salary in sync with the sheet</div>
-                      </div>
-                      <Switch checked={updateEmployeeMaster} onCheckedChange={setUpdateEmployeeMaster} />
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">Exclude Unmatched Staff Automatically</div>
-                        <div className="text-[11px] text-muted-foreground">Prevent unmapped or foreign rows from corrupting payroll</div>
-                      </div>
-                      <Switch checked={skipUnmatched} onCheckedChange={setSkipUnmatched} />
-                    </div>
-                  </div>
+                                      </div>
+                  <p className="text-xs text-slate-600">Share the private sheet with the institution Google account. Open Draft Inputs in Salary Desk to edit ERP salary records.</p>
                 </div>
 
                 <DialogFooter className="gap-2 pt-2">
@@ -1094,11 +905,11 @@ export function GoogleSheetSalarySyncDialog({
               </Button>
 
               <Button
-                onClick={handleCommitSalaryUpdates}
-                disabled={isCommitting || validationReport.validRowsCount === 0}
+                onClick={handleOpenGoogleWorkbook}
+                disabled={isCommitting}
                 className="h-11 px-6 rounded-2xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
               >
-                {isCommitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {isCommitting ? 'Opening workbook' : 'Open in Excel Workspace'}
                 {isCommitting
                   ? 'Applying Updates to Ledger...'
                   : `Commit ${validationReport.validRowsCount} Record(s) to Ledger`}

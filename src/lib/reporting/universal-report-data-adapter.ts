@@ -12,6 +12,12 @@
 
 import { ReportColumn } from './report-types';
 import { getReportDefinition } from '@/lib/report-designer/report-registry';
+import {
+  buildTallyBalanceSheet,
+  buildTallyBookRegister,
+  buildTallyTrialBalance,
+  type TallyBookRegisterKind,
+} from '@/lib/accounting/tally-statements';
 
 export interface ReportFilterCriteria {
   branchId?: string;
@@ -242,6 +248,123 @@ export function generateUniversalReportData(
           compliance_grade: chk.grade,
         });
       });
+    } else if (
+      [
+        'acc_day_book',
+        'acc_cash_book',
+        'acc_bank_book',
+        'acc_journal_register',
+        'acc_receipt_register',
+        'acc_payment_register',
+        'acc_contra_register',
+        'acc_group_summary',
+      ].includes(reportId)
+    ) {
+      const kindMap: Record<string, TallyBookRegisterKind> = {
+        acc_day_book: 'day_book',
+        acc_cash_book: 'cash_book',
+        acc_bank_book: 'bank_book',
+        acc_journal_register: 'journal_register',
+        acc_receipt_register: 'receipt_register',
+        acc_payment_register: 'payment_register',
+        acc_contra_register: 'contra_register',
+        acc_group_summary: 'group_summary',
+      };
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      const bookRows = buildTallyBookRegister({
+        kind: kindMap[reportId],
+        accounts: accounts as any,
+        journals: journals as any,
+      });
+      bookRows.forEach((r) => rows.push(r));
+    } else if (reportId === 'acc_trial_balance_tally') {
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
+      tb.rows.forEach((r) => rows.push(r));
+    } else if (reportId === 'acc_balance_sheet_tally') {
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
+      const bs = buildTallyBalanceSheet(tb);
+      bs.liabilities.forEach((g) => rows.push({ side: 'Liabilities', group: g.name, amount: g.total }));
+      bs.equity.forEach((g) => rows.push({ side: 'Capital / Equity', group: g.name, amount: g.total }));
+      if (bs.netProfit > 0) rows.push({ side: 'Capital / Equity', group: 'Surplus (Net Income)', amount: bs.netProfit });
+      bs.assets.forEach((g) => rows.push({ side: 'Assets', group: g.name, amount: g.total }));
+      if (bs.netLoss > 0) rows.push({ side: 'Assets', group: 'Deficit (Net Loss)', amount: bs.netLoss });
+    } else if (reportId === 'acc_income_expenditure_tally') {
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
+      tb.rows
+        .filter((r) => r.category === 'Income' || r.category === 'Expense')
+        .forEach((r) => rows.push({ category: r.category, name: r.name, amount: r.currentBalance }));
+    } else if (reportId === 'acc_cash_flow_statement') {
+      const receipts = filterItems(contextData.studentReceipts || []);
+      const feeIn = receipts.reduce((s, r) => s + Number(r.totalPaid || r.amount || 0), 0);
+      const grants = filterItems(contextData.grants || []);
+      const grantIn = grants.reduce((s, g) => s + Number(g.receivedAmount || g.sanctionedAmount || 0), 0);
+      const expOut = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const salOut = filterItems(contextData.salaries || []).reduce((s, x) => s + Number(x.netSalary || x.amount || 0), 0);
+      rows.push({ stream: 'Student Fee Collections', inflow: feeIn, outflow: 0, netFlow: feeIn });
+      rows.push({ stream: 'Grants & Endowments', inflow: grantIn, outflow: 0, netFlow: grantIn });
+      rows.push({ stream: 'Vendor Bills & Operational Expenses', inflow: 0, outflow: expOut, netFlow: -expOut });
+      rows.push({ stream: 'Staff Salaries & Payroll', inflow: 0, outflow: salOut, netFlow: -salOut });
+    } else if (reportId === 'acc_receivables_ageing') {
+      const nowMs = Date.now();
+      advances.forEach((a) => {
+        const dt = new Date(a.date || a.createdAt || nowMs).getTime();
+        const days = Math.max(0, Math.floor((nowMs - (Number.isFinite(dt) ? dt : nowMs)) / 86400000));
+        const bucket = days <= 30 ? '0-30 Days' : days <= 60 ? '31-60 Days' : days <= 90 ? '61-90 Days' : '90+ Days';
+        rows.push({
+          party: a.employeeName || a.partyName || a.purpose || 'Staff Advance',
+          date: a.date || 'N/A',
+          bucket,
+          amount: Number(a.balance || a.amount || 0),
+        });
+      });
+    } else if (reportId === 'acc_payables_ageing') {
+      expenses
+        .filter((e) => !['paid', 'settled'].includes(String(e.status || '').toLowerCase()))
+        .forEach((e) => {
+          rows.push({
+            vendor: e.vendorName || e.partyName || e.paidTo || 'Vendor',
+            billNo: e.billNumber || e.voucherNo || e.id?.slice(0, 8) || 'BILL',
+            date: e.date || 'N/A',
+            amount: Number(e.amount || 0),
+            status: e.status || 'Pending',
+          });
+        });
+    } else if (reportId === 'acc_cheque_register') {
+      expenses
+        .filter((e) => e.chequeNo || e.utrNumber || e.paymentMode)
+        .forEach((e) => {
+          rows.push({
+            date: e.date || 'N/A',
+            instrumentNo: e.chequeNo || e.utrNumber || e.paymentMode || '—',
+            payee: e.vendorName || e.partyName || e.paidTo || 'Payee',
+            amount: Number(e.amount || 0),
+            status: e.status || 'Issued',
+          });
+        });
+    } else if (reportId === 'acc_period_closing_audit') {
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      const turnover = journals.reduce((s, j) => s + Number(j.totalDebit || j.amount || 0), 0);
+      rows.push({
+        period: filters.financialYear || '2026-27',
+        status: 'Open (Active)',
+        voucherCount: journals.length,
+        totalTurnover: turnover,
+      });
+    } else if (reportId === 'acc_reversal_register') {
+      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
+      journals
+        .filter((j) => Boolean(j.isReversal || String(j.narration || '').toLowerCase().includes('revers')))
+        .forEach((j) => {
+          rows.push({
+            voucherId: j.id,
+            date: j.accountingDate || j.date || 'N/A',
+            reason: j.narration || 'Authorized Reversal',
+            amount: Number(j.totalDebit || j.amount || 0),
+          });
+        });
     } else {
       // Default accounting fallback
       accounts.forEach((acc) => {

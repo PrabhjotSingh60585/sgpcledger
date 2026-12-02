@@ -62,7 +62,6 @@ if (!installerOnly) {
 } else {
   console.log('Installer-only mode: skipping OTA ZIP and updater generation.');
 }
-
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
   try {
@@ -231,13 +230,12 @@ const builderConfig = {
   ],
   win: {
     target: [
-      { target: 'nsis', arch: ['x64'] },
-      { target: 'dir', arch: ['x64'] }
+      { target: 'nsis', arch: ['x64'] }
     ],
     icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
-    signExecutable: false,
-    forceCodeSigning: false,
+    signExecutable: Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK),
+    forceCodeSigning: process.env.REQUIRE_CODE_SIGN === '1',
   },
   nsis: {
     oneClick: false,
@@ -262,19 +260,27 @@ const builderConfig = {
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
 
 // 5. Run electron-builder directly from stagingDir
-console.log('Invoking electron-builder to generate full-package Windows NSIS installer and win-unpacked directory...');
+const hasSigningCert = Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK);
+console.log(
+  hasSigningCert
+    ? 'Invoking electron-builder to generate Authenticode-signed Windows NSIS installer...'
+    : 'Invoking electron-builder to generate Windows NSIS installer (unsigned; set WIN_CSC_LINK/CSC_LINK for Authenticode signing)...'
+);
 try {
   const builderCli = path.join(rootDir, 'node_modules', 'electron-builder', 'cli.js');
+  const builderEnv = {
+    ...process.env,
+    NODE_OPTIONS: '--max-old-space-size=4096',
+  };
+  if (!hasSigningCert) {
+    builderEnv.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+    builderEnv.WIN_CSC_LINK = '';
+    builderEnv.CSC_LINK = '';
+  }
   execSync(`node "${builderCli}" --win --x64 --publish never --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
-    env: { 
-      ...process.env, 
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false',
-      WIN_CSC_LINK: '',
-      CSC_LINK: '',
-      NODE_OPTIONS: '--max-old-space-size=4096' 
-    },
+    env: builderEnv,
   });
   console.log('Desktop installer packaged successfully!');
 } catch (err) {
@@ -282,13 +288,13 @@ try {
   process.exit(1);
 }
 
-// 6. Copy artifact to assets/
+// 6. Copy NSIS installer artifact to assets/ and compute SHA-256 checksum
 if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
-// Copy NSIS installer and generated installer files
 if (fs.existsSync(outputDir)) {
+  const crypto = require('crypto');
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
     if (file.endsWith('.exe') && (!installerOnly || file === 'SGPC Ledger Setup.exe')) {
@@ -297,7 +303,9 @@ if (fs.existsSync(outputDir)) {
       fs.copyFileSync(srcPath, destPath);
       const stats = fs.statSync(destPath);
       const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+      const sha256 = crypto.createHash('sha256').update(fs.readFileSync(destPath)).digest('hex');
       console.log(`Copied ${file} (${sizeMb} MB) to assets/ directory!`);
+      console.log(`SHA-256 Checksum (${file}): ${sha256}`);
     }
   }
 }
@@ -329,7 +337,6 @@ if (!installerOnly && fs.existsSync(unpackedDir)) {
     console.warn('Notice: Portable ZIP compression notice:', err.message);
   }
 }
-
 // 7. Sign all executables and sync AutoInstall helper scripts
 console.log('Signing all generated binaries and synchronizing 1-Click AutoInstaller...');
 try {

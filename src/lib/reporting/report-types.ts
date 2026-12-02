@@ -1,6 +1,6 @@
 export type ReportOrientation = 'portrait' | 'landscape' | 'auto';
 
-export type ReportAlignment = 'left' | 'center' | 'right';
+export type ReportAlignment = 'left' | 'center' | 'right' | 'justified';
 
 export type ReportDataType = 'text' | 'currency' | 'number' | 'date' | 'percentage';
 
@@ -49,21 +49,40 @@ export interface ReportMetadata {
   isTallyLayout?: boolean;
   /** Branch-scoped School Customization settings applied by the shared export pipeline. */
   pdfCustomization?: {
-    paperSize?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal';
+    paperSize?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Custom';
+    orientation?: ReportOrientation;
     isTallyLayout?: boolean;
     useTallyFormat?: boolean;
     marginTop?: number; marginBottom?: number; marginLeft?: number; marginRight?: number;
     showHeader?: boolean; showFooter?: boolean; showPageNumber?: boolean;
     pageNumberFormat?: 'Page X of Y' | 'X / Y' | 'Page X';
     customHeaderText?: string; customFooterText?: string; confidentialityNotice?: string;
-    schoolName?: string; address?: string; phone?: string; email?: string;
+    schoolName?: string; logoUrl?: string; showLogo?: boolean; address?: string; phone?: string; email?: string;
     headerBgColor?: string; headerTextColor?: string; headerAccentColor?: string;
     showReportingPeriod?: boolean; showGeneratedDate?: boolean;
     fontSize?: number; headerFontSize?: number; rowHeight?: number;
+    fontFamily?: 'helvetica' | 'times' | 'courier' | 'gurmukhi';
+    fontWeight?: 'normal' | 'bold';
+    fontColor?: string;
+    scaleMode?: 'fit_width' | 'fit_page' | 'custom';
+    scalePercent?: number;
+    customWidthMm?: number;
+    customHeightMm?: number;
+    textWrap?: boolean;
+    hideEmptyColumns?: boolean;
+    repeatHeaders?: boolean;
+    qrCodeEnabled?: boolean;
+    watermarkOpacity?: number;
+    stampText?: string;
+    stampPosition?: 'bottom-right' | 'bottom-left' | 'top-right';
+    manualPageBreaks?: number[];
+    printAreaMode?: 'all' | 'range';
+    printPageRange?: string;
     tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableBorderColor?: string;
     tableBorderWidth?: number; zebraStriping?: boolean; zebraColor?: string;
     showGrandTotals?: boolean; totalsBgColor?: string; totalsTextColor?: string;
     hideZeroBalance?: boolean;
+    footerTextColor?: string;
     reportTitle?: string; reportSubtitle?: string;
   };
   excelCustomization?: {

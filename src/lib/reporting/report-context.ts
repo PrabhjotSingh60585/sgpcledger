@@ -3,10 +3,21 @@ import { useData } from '@/context/data-context';
 import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
 import { UniversalReportPayload, ReportColumn } from './report-types';
 import { downloadPdfReport } from './pdf-report-builder';
+import { applyPdfReportLayout } from './pdf-report-layout';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 import { downloadExcelReport } from './excel-report-builder';
 import { useToast } from '@/hooks/use-toast';
 import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
-import { getReportTemplate } from '@/lib/report-designer/template-store';
+import {
+  getReportTemplate,
+  mergeReportTemplateOverride,
+  type ReportTemplatePatch,
+} from '@/lib/report-designer/template-store';
+import type { ReportCustomizationTemplate } from '@/lib/report-designer/template-types';
+import {
+  openPdfDesignerWorkspace,
+  openExcelWorkspaceDialog,
+} from '@/lib/desktop-document-workspace';
 
 
 function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): UniversalReportPayload['tableData'] {
@@ -46,22 +57,32 @@ function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']
   return hasNumericColumn ? totals : undefined;
 }
 
+export interface ReportExportOptions {
+  /** In-memory formatting override for "Apply Once" without modifying saved templates. */
+  templateOverride?: ReportCustomizationTemplate | ReportTemplatePatch;
+  /** Opens inside Desktop 5.0 Advanced PDF/Excel Workspace instead of immediate download. */
+  openInWorkspace?: boolean;
+}
+
 export interface ReportContextState {
   branchIdentity: {
     name: string;
     address?: string;
     code?: string;
   };
+  effectiveBranchId: string;
   exportPdf: (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
-    }
+    },
+    options?: ReportExportOptions
   ) => Promise<void>;
   exportExcel: (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
-    }
-  ) => void;
+    },
+    options?: ReportExportOptions
+  ) => Promise<void>;
 }
 
 /**
@@ -85,10 +106,16 @@ export function useReportContext(): ReportContextState {
     (metadata.reportTemplateId ? getReportDefinition(metadata.reportTemplateId) : undefined) ||
     findReportDefinitionByTitle(metadata.title);
 
+  const isFullTemplate = (
+    val: ReportCustomizationTemplate | ReportTemplatePatch | undefined
+  ): val is ReportCustomizationTemplate =>
+    Boolean(val && 'reportId' in val && 'pdf' in val && 'excel' in val && 'version' in val);
+
   const exportPdf = async (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
-    }
+    },
+    options?: ReportExportOptions
   ) => {
     try {
       const fullMetadata: UniversalReportPayload['metadata'] = {
@@ -99,101 +126,33 @@ export function useReportContext(): ReportContextState {
         ...payload.metadata,
       };
 
-      let finalTableData = { ...payload.tableData };
-      let finalOrientation = payload.orientation;
-
-      // Check if custom template exists for this report
+      const source: UniversalReportPayload = { ...payload, metadata: fullMetadata };
       const reportDef = resolveTemplateDefinition(fullMetadata);
-      if (reportDef) {
+      let template: ReportCustomizationTemplate | undefined;
+      if (isFullTemplate(options?.templateOverride)) {
+        template = options.templateOverride;
+      } else if (reportDef) {
         try {
-          const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
-          if (tpl) {
-            if (tpl.hideZeroBalance) {
-              finalTableData = filterZeroBalanceRows(finalTableData);
-              finalTableData.totalsRow = undefined;
-            }
-            // Apply customized watermark if present
-            if (tpl.pdf.watermarkText && !fullMetadata.watermarkText) {
-              fullMetadata.watermarkText = tpl.pdf.watermarkText;
-            }
-
-            // Apply customized signatories if present
-            if (tpl.pdf.signatories && tpl.pdf.signatories.length > 0 && !fullMetadata.signatories) {
-              fullMetadata.signatories = tpl.pdf.signatories.map((s) => ({
-                title: s.title,
-                name: s.name,
-                designation: s.designation,
-              }));
-            }
-
-            // Apply page setup and table styling to the shared exporter (not only the sample designer export).
-            if (tpl.pdf.orientation && tpl.pdf.orientation !== 'auto') {
-              finalOrientation = tpl.pdf.orientation;
-            }
-            fullMetadata.pdfCustomization = {
-              paperSize: tpl.pdf.paperSize,
-              marginTop: tpl.pdf.marginTop, marginBottom: tpl.pdf.marginBottom,
-              marginLeft: tpl.pdf.marginLeft, marginRight: tpl.pdf.marginRight,
-              showHeader: tpl.pdf.showHeader, showFooter: tpl.pdf.showFooter,
-              showPageNumber: tpl.pdf.showPageNumber, pageNumberFormat: tpl.pdf.pageNumberFormat,
-              customHeaderText: tpl.pdf.customHeaderText, customFooterText: tpl.pdf.customFooterText,
-              confidentialityNotice: tpl.pdf.confidentialityNotice,
-              schoolName: tpl.pdf.schoolName, address: tpl.pdf.address, phone: tpl.pdf.phone, email: tpl.pdf.email,
-              headerBgColor: tpl.pdf.headerBgColor, headerTextColor: tpl.pdf.headerTextColor, headerAccentColor: tpl.pdf.headerAccentColor,
-              showReportingPeriod: tpl.pdf.showReportingPeriod, showGeneratedDate: tpl.pdf.showGeneratedDate,
-              fontSize: tpl.pdf.fontSize, headerFontSize: tpl.pdf.headerFontSize, rowHeight: tpl.pdf.rowHeight,
-              tableHeaderBgColor: tpl.pdf.tableHeaderBgColor, tableHeaderTextColor: tpl.pdf.tableHeaderTextColor,
-              tableBorderColor: tpl.pdf.tableBorderColor, tableBorderWidth: tpl.pdf.tableBorderWidth,
-              zebraStriping: tpl.pdf.zebraStriping, zebraColor: tpl.pdf.zebraColor,
-              showGrandTotals: tpl.pdf.showGrandTotals, totalsBgColor: tpl.pdf.totalsBgColor,
-              totalsTextColor: tpl.pdf.totalsTextColor,
-              hideZeroBalance: tpl.hideZeroBalance,
-              reportTitle: tpl.pdf.reportTitle,
-              reportSubtitle: tpl.pdf.reportSubtitle,
-            };
-            if (typeof tpl.pdf.reportTitle === 'string') fullMetadata.title = tpl.pdf.reportTitle;
-            if (typeof tpl.pdf.reportSubtitle === 'string') fullMetadata.subtitle = tpl.pdf.reportSubtitle;
-
-            // Apply customized columns
-            const activePdfCols = [...tpl.pdf.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
-            if (activePdfCols.length > 0 && finalTableData.columns) {
-              const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
-              const mappedCols: ReportColumn[] = [];
-
-              activePdfCols.forEach((ac) => {
-                const orig = origColMap.get(ac.id);
-                if (orig) {
-                  mappedCols.push({
-                    ...orig,
-                    header: ac.customHeader || orig.header,
-                    align: ac.align || orig.align,
-                    width: ac.width || orig.width,
-                  });
-                }
-              });
-
-              if (mappedCols.length > 0) {
-                finalTableData.columns = mappedCols;
-              }
-            }
-          }
-        } catch (tplErr) {
-          console.warn('Could not load custom template for PDF export:', tplErr);
+          const base = await getReportTemplate(reportDef.id, effectiveBranchId);
+          template = mergeReportTemplateOverride(base, options?.templateOverride);
+        } catch (error) {
+          console.warn('Could not load custom template for PDF export:', error);
         }
       }
-
-      if (fullMetadata.pdfCustomization?.showGrandTotals === false) {
-        finalTableData.totalsRow = undefined;
-      } else if (fullMetadata.pdfCustomization?.showGrandTotals === true && !finalTableData.totalsRow) {
-        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
+      const pdfSettings = template?.pdf || options?.templateOverride?.pdf;
+      const hideZeroBalance = template?.hideZeroBalance ?? options?.templateOverride?.hideZeroBalance;
+      if (options?.openInWorkspace ?? isElectronDesktopRuntime()) {
+        openPdfDesignerWorkspace({
+          title: fullMetadata.title,
+          reportId: reportDef?.id || fullMetadata.reportTemplateId,
+          branchId: effectiveBranchId,
+          payload: template ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
+          template,
+        });
+        return;
       }
-
-      await downloadPdfReport({
-        ...payload,
-        tableData: finalTableData,
-        orientation: finalOrientation,
-        metadata: fullMetadata,
-      });
+      const finalPayload = applyPdfReportLayout(source, pdfSettings, hideZeroBalance);
+      await downloadPdfReport(finalPayload);
 
       toast({
         title: 'PDF Export Complete 🟢',
@@ -212,7 +171,8 @@ export function useReportContext(): ReportContextState {
   const exportExcel = async (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
-    }
+    },
+    options?: ReportExportOptions
   ) => {
     try {
       const fullMetadata: UniversalReportPayload['metadata'] = {
@@ -224,48 +184,59 @@ export function useReportContext(): ReportContextState {
       };
 
       let finalTableData = { ...payload.tableData };
+      let resolvedTemplate: ReportCustomizationTemplate | undefined;
 
       const reportDef = resolveTemplateDefinition(fullMetadata);
-      if (reportDef) {
+      if (isFullTemplate(options?.templateOverride)) {
+        resolvedTemplate = options.templateOverride;
+      } else if (reportDef) {
         try {
-          const tpl = await getReportTemplate(reportDef.id, effectiveBranchId);
-          if (tpl) {
-            if (tpl.hideZeroBalance) {
-              finalTableData = filterZeroBalanceRows(finalTableData);
-              finalTableData.totalsRow = undefined;
-            }
-            fullMetadata.excelCustomization = {
-              sheetName: tpl.excel.sheetName, freezePanes: tpl.excel.freezePanes,
-              enableFilters: tpl.excel.enableFilters, showTotalsRow: tpl.excel.showTotalsRow,
-              includeSummarySheet: tpl.excel.includeSummarySheet, headerBgColor: tpl.excel.headerBgColor,
-              headerTextColor: tpl.excel.headerTextColor, workbookTitle: tpl.excel.workbookTitle,
-              workbookAuthor: tpl.excel.workbookAuthor, printOrientation: tpl.excel.printOrientation,
-              paperSize: tpl.excel.paperSize,
-            };
-            const activeXlCols = [...tpl.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
-            if (activeXlCols.length > 0 && finalTableData.columns) {
-              const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
-              const mappedCols: ReportColumn[] = [];
-
-              activeXlCols.forEach((ac) => {
-                const orig = origColMap.get(ac.id);
-                if (orig) {
-                  mappedCols.push({
-                    ...orig,
-                    header: ac.customHeader || orig.header,
-                    align: ac.align || orig.align,
-                    width: ac.width || orig.width,
-                  });
-                }
-              });
-
-              if (mappedCols.length > 0) {
-                finalTableData.columns = mappedCols;
-              }
-            }
-          }
+          const baseTpl = await getReportTemplate(reportDef.id, effectiveBranchId);
+          resolvedTemplate = mergeReportTemplateOverride(baseTpl, options?.templateOverride);
         } catch (tplErr) {
           console.warn('Could not load custom template for Excel export:', tplErr);
+        }
+      }
+
+      if (resolvedTemplate) {
+        if (resolvedTemplate.hideZeroBalance) {
+          finalTableData = filterZeroBalanceRows(finalTableData);
+          finalTableData.totalsRow = undefined;
+        }
+        fullMetadata.excelCustomization = {
+          sheetName: resolvedTemplate.excel.sheetName, freezePanes: resolvedTemplate.excel.freezePanes,
+          enableFilters: resolvedTemplate.excel.enableFilters, showTotalsRow: resolvedTemplate.excel.showTotalsRow,
+          includeSummarySheet: resolvedTemplate.excel.includeSummarySheet, headerBgColor: resolvedTemplate.excel.headerBgColor,
+          headerTextColor: resolvedTemplate.excel.headerTextColor, workbookTitle: resolvedTemplate.excel.workbookTitle,
+          workbookAuthor: resolvedTemplate.excel.workbookAuthor, printOrientation: resolvedTemplate.excel.printOrientation,
+          paperSize: resolvedTemplate.excel.paperSize,
+        };
+        const activeXlCols = [...resolvedTemplate.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
+        if (activeXlCols.length > 0 && finalTableData.columns) {
+          const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
+          const mappedCols: ReportColumn[] = [];
+
+          activeXlCols.forEach((ac) => {
+            const orig = origColMap.get(ac.id);
+            if (orig) {
+              mappedCols.push({
+                ...orig,
+                header: ac.customHeader || orig.header,
+                align: ac.align || orig.align,
+                width: ac.width || orig.width,
+              });
+            }
+          });
+
+          if (mappedCols.length > 0) {
+            const originalIdIndexes = new Map(finalTableData.columns.map((column, index) => [column.id, index]));
+            const projectRow = (row: UniversalReportPayload['tableData']['rows'][number]) => Array.isArray(row)
+              ? mappedCols.map((column) => row[originalIdIndexes.get(column.id)!])
+              : row;
+            finalTableData.rows = finalTableData.rows.map(projectRow);
+            if (finalTableData.totalsRow) finalTableData.totalsRow = projectRow(finalTableData.totalsRow);
+            finalTableData.columns = mappedCols;
+          }
         }
       }
 
@@ -275,11 +246,24 @@ export function useReportContext(): ReportContextState {
         finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
-      downloadExcelReport({
+      const finalPayload: UniversalReportPayload = {
         ...payload,
         tableData: finalTableData,
         metadata: fullMetadata,
-      });
+      };
+
+      if (options?.openInWorkspace ?? isElectronDesktopRuntime()) {
+        openExcelWorkspaceDialog({
+          title: fullMetadata.title,
+          fileName: `${payload.filename || fullMetadata.title}.xlsx`,
+          reportId: reportDef?.id || fullMetadata.reportTemplateId,
+          branchId: effectiveBranchId,
+          reportPayload: finalPayload,
+        });
+        return;
+      }
+
+      downloadExcelReport(finalPayload);
 
       toast({
         title: 'Excel Export Complete 🟢',
@@ -297,6 +281,7 @@ export function useReportContext(): ReportContextState {
 
   return {
     branchIdentity,
+    effectiveBranchId,
     exportPdf,
     exportExcel,
   };

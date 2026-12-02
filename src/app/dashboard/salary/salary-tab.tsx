@@ -718,6 +718,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         employeeId: data.employeeId, month: data.month, year: data.year, totalDays: data.totalDays,
         cl: data.cl, ml: data.ml, lwp: data.lwp, breakDays: data.breakDays || 0,
         baseAmount: data.basicSalary, basicSalary: roundValue(totals.proratedBasic), grossSalary: totals.totalEarnings, netSalary: roundValue(totals.netSalary), payableDays: totals.payableDays,
+        calculationRoundingDecimals: isManualEdit ? null : isRoundingOn ? 0 : 2,
         status, createdBy: existingSalaryInfo ? salaries.find(s => s.id === existingSalaryInfo.id)?.createdBy : user.uid, branchId,
         earnings: totals.calculatedEarnings as any, deductions: totals.calculatedDeductions as any,
         tdsDeduction: roundValue(

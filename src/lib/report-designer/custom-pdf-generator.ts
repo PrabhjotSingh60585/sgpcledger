@@ -94,7 +94,11 @@ export async function generateCustomPdf(
   }
 
   // Paper Format
-  const formatSize = (pdfConfig.paperSize || 'A4').toLowerCase() as any;
+  const customDimension = (mm: number | undefined, fallback: number) =>
+    Math.min(1000, Math.max(50, Number(mm) || fallback)) * 72 / 25.4;
+  const formatSize = pdfConfig.paperSize === 'Custom'
+    ? [customDimension(pdfConfig.customWidthMm, 210), customDimension(pdfConfig.customHeightMm, 297)]
+    : (pdfConfig.paperSize || 'A4').toLowerCase();
 
   const doc = new jsPDF({
     orientation,

@@ -210,6 +210,21 @@ service cloud.firestore {
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
     // System settings are readable by authenticated clients. Admin owns permission
     // governance; Super Admin cannot edit role/branch permission controls.
+    function isReportLayoutSetting(settingId) {
+      return settingId.matches('report_(tpl|default_layout)_.*');
+    }
+
+    function canReadReportLayout(branchId) {
+      return isActiveUser() && hasCompletedTwoFactor() &&
+        (branchId == 'global' || canAccessBranch(branchId) || isSuperAdmin() || isHeadOffice() || isExecutive());
+    }
+
+    function canWriteReportTemplate(branchId) {
+      return canReadReportLayout(branchId) &&
+        (isAdmin() || isSuperAdmin() || isHeadOffice() || isExecutive() ||
+          (branchId != 'global' && (isBranch() || isPrincipal()) && canAccessBranch(branchId)));
+    }
+
     match /system_settings/{settingId} {
       // Branch customization is intentionally excluded from the broad legacy
       // system-settings grants and receives dedicated branch-scoped permissions below.
@@ -222,7 +237,8 @@ service cloud.firestore {
                 currentProfile().data.get('branchId', '')
               ]))) ||
         (!(settingId in ['user_permission_overrides', 'branch_permission_boundaries']) &&
-          !settingId.matches('school_customization_.*')) ||
+          !settingId.matches('school_customization_.*') && !isReportLayoutSetting(settingId)) ||
+        (isReportLayoutSetting(settingId) && canReadReportLayout(resource.data.get('branchId', ''))) ||
         (settingId in ['user_permission_overrides', 'branch_permission_boundaries'] &&
           (isAdmin() || isBranch() || isExecutive()))
       );
@@ -232,6 +248,9 @@ service cloud.firestore {
             ((isBranch() || currentProfile().data.get('role', '') == 'principal') && request.resource.data.get('branchId', '') in [
               request.auth.uid, currentProfile().data.get('branchId', '')
             ])))
+        : isReportLayoutSetting(settingId)
+        ? (settingId == 'report_tpl_' + request.resource.data.get('branchId', '') + '_' +
+          request.resource.data.get('reportId', '') && canWriteReportTemplate(request.resource.data.get('branchId', '')))
         : (isSignedIn() &&
           settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries' &&
@@ -243,6 +262,11 @@ service cloud.firestore {
             ((isBranch() || currentProfile().data.get('role', '') == 'principal') && request.resource.data.get('branchId', '') in [
               request.auth.uid, currentProfile().data.get('branchId', '')
             ])))
+        : isReportLayoutSetting(settingId)
+        ? (settingId == 'report_tpl_' + resource.data.get('branchId', '') + '_' + resource.data.get('reportId', '') &&
+          request.resource.data.get('branchId', '') == resource.data.get('branchId', '') &&
+          request.resource.data.get('reportId', '') == resource.data.get('reportId', '') &&
+          canWriteReportTemplate(resource.data.get('branchId', '')))
         : (settingId == 'super_admin_config'
           ? (isSuperAdmin() &&
             request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}) &&
@@ -252,6 +276,8 @@ service cloud.firestore {
             settingId != 'branch_permission_boundaries'));
       allow delete: if settingId.matches('school_customization_.*')
         ? (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation())
+        : isReportLayoutSetting(settingId)
+        ? (settingId.matches('report_tpl_.*') && canWriteReportTemplate(resource.data.get('branchId', '')))
         : (isSuperAdmin() &&
           settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries' &&
@@ -261,7 +287,7 @@ service cloud.firestore {
         allow read: if isSignedIn();
         allow write: if isSignedIn() && settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries' && settingId != 'super_admin_config' &&
-          !settingId.matches('school_customization_.*');
+          !settingId.matches('school_customization_.*') && !isReportLayoutSetting(settingId);
       }
     }
 
@@ -1195,6 +1221,32 @@ service cloud.firestore {
       allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
       allow create: if canManageAcademicBranch(request.resource.data.branchId);
       allow update, delete: if false;
+    }
+    match /examination_textbooks/{id} {
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_blueprints/{id} {
+      allow read, list: if hasCompletedTwoFactor() && canManageAcademicBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if canManageAcademicBranch(resource.data.branchId);
+    }
+    match /examination_conduct_logs/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update, delete: if false;
+    }
+    match /examination_incidents/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create: if canManageAcademicBranch(request.resource.data.branchId);
+      allow update: if canManageAcademicBranch(resource.data.branchId);
+      allow delete: if false;
+    }
+    match /accounting_audit_observations/{id} {
+      allow read, list: if isSignedIn() && canReadBranch(resource.data.branchId);
+      allow create, update: if false; // Server-authoritative via /api/accounting/audit
+      allow delete: if false;
     }
 
     // --- Server-only Gmail financial and correspondence records ---

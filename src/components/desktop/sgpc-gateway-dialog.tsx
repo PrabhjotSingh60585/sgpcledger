@@ -19,6 +19,7 @@ import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-servi
 import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
 import { getUnifiedReportCatalog } from '@/lib/reporting/unified-report-catalog';
 import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
+import { getStoredJournalVouchers } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
@@ -62,7 +63,6 @@ export function SgpcGatewayDialog({
     currentUserRole,
     currentUser,
     currentUserProfile,
-
   } = useData();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -88,6 +88,7 @@ export function SgpcGatewayDialog({
   useEffect(() => { setLimit(60); setSelectedIndex(0); }, [query, category, from, to, status]);
 
   const unifiedReports = useMemo(() => getUnifiedReportCatalog(), []);
+  const journalVouchers = useMemo(() => getStoredJournalVouchers(), [open]);
 
   const results = useMemo<GatewayResultEntry[]>(() => {
     const q = query.trim().toLowerCase();
@@ -304,7 +305,7 @@ export function SgpcGatewayDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type code (DB, GL, TS, FC, SC, IR, VL), English/ਪੰਜਾਬੀ name, register, report, or receipt #..."
+              placeholder="Go To / Search anything... (slides, tabs, reports, ledgers, vouchers, staff, students)"
               className="pl-9 h-9 text-xs bg-white border-[#D5DFE9] text-[#172B45]"
             />
           </div>

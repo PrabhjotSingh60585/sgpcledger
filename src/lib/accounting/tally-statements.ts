@@ -428,3 +428,96 @@ export function buildTallyBalanceSheet(trialBalance: TallyTrialBalance): TallyBa
     balanced: Math.abs(difference) < 0.05,
   };
 }
+
+export type TallyBookRegisterKind =
+  | 'day_book'
+  | 'cash_book'
+  | 'bank_book'
+  | 'journal_register'
+  | 'receipt_register'
+  | 'payment_register'
+  | 'contra_register'
+  | 'group_summary';
+
+export interface TallyBookRegisterRow {
+  voucherId: string;
+  date: string;
+  voucherType: string;
+  particulars: string;
+  accountGroup: string;
+  debit: number;
+  credit: number;
+  narration: string;
+}
+
+export function buildTallyBookRegister(params: {
+  kind: TallyBookRegisterKind;
+  accounts: AccountHead[];
+  journals: StatementJournal[];
+}): TallyBookRegisterRow[] {
+  const accountMap = new Map(params.accounts.map((a) => [a.id, a]));
+
+  if (params.kind === 'group_summary') {
+    const groups = new Map<string, { debit: number; credit: number; count: number }>();
+    for (const j of params.journals) {
+      for (const line of j.lines || []) {
+        const acc = accountMap.get(line.accountId);
+        const grp = acc?.subCategory || acc?.category || 'Ungrouped';
+        const cur = groups.get(grp) || { debit: 0, credit: 0, count: 0 };
+        cur.debit += Number(line.debit || 0);
+        cur.credit += Number(line.credit || 0);
+        cur.count++;
+        groups.set(grp, cur);
+      }
+    }
+    return [...groups.entries()].map(([grp, agg], i) => ({
+      voucherId: `GRP-${i + 1}`,
+      date: 'Active FY',
+      voucherType: 'Group Summary',
+      particulars: grp,
+      accountGroup: `${agg.count} postings`,
+      debit: Math.round(agg.debit * 100) / 100,
+      credit: Math.round(agg.credit * 100) / 100,
+      narration: `Net ${(agg.debit - agg.credit).toFixed(2)}`,
+    }));
+  }
+
+  const rows: TallyBookRegisterRow[] = [];
+  for (const j of params.journals) {
+    const lines = j.lines || [];
+    const totalDr = lines.reduce((s, l) => s + Number(l.debit || 0), 0);
+    const totalCr = lines.reduce((s, l) => s + Number(l.credit || 0), 0);
+    const accNames = lines.map((l) => accountMap.get(l.accountId)?.name || l.accountId);
+    const accSubs = lines.map((l) => String(accountMap.get(l.accountId)?.subCategory || '').toLowerCase());
+    const hasCash = accNames.some((n) => n.toLowerCase().includes('cash')) || accSubs.some((s) => s.includes('cash'));
+    const hasBank = accNames.some((n) => n.toLowerCase().includes('bank')) || accSubs.some((s) => s.includes('bank'));
+
+    const inferredType =
+      hasCash && hasBank
+        ? 'Contra'
+        : lines.some((l) => Number(l.credit || 0) > 0 && accountMap.get(l.accountId)?.category === 'Income')
+          ? 'Receipt'
+          : lines.some((l) => Number(l.debit || 0) > 0 && accountMap.get(l.accountId)?.category === 'Expense')
+            ? 'Payment'
+            : 'Journal';
+
+    if (params.kind === 'cash_book' && !hasCash) continue;
+    if (params.kind === 'bank_book' && !hasBank) continue;
+    if (params.kind === 'contra_register' && inferredType !== 'Contra') continue;
+    if (params.kind === 'receipt_register' && inferredType !== 'Receipt') continue;
+    if (params.kind === 'payment_register' && inferredType !== 'Payment') continue;
+    if (params.kind === 'journal_register' && inferredType !== 'Journal') continue;
+
+    rows.push({
+      voucherId: j.id,
+      date: j.accountingDate || '',
+      voucherType: inferredType,
+      particulars: accNames.slice(0, 2).join(' / ') || 'Journal Entry',
+      accountGroup: lines[0] ? String(accountMap.get(lines[0].accountId)?.category || 'General') : 'General',
+      debit: Math.round(totalDr * 100) / 100,
+      credit: Math.round(totalCr * 100) / 100,
+      narration: j.narration || '',
+    });
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+}

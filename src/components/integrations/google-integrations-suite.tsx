@@ -89,14 +89,14 @@ export function GoogleIntegrationsSuite() {
             account: 'Open Forms manager to check access',
           },
           docs: {
-            status: 'unavailable',
-            label: 'Google Docs',
+            status: 'ready',
+            label: 'Google Docs & Sheets',
             latency: '—',
-            account: 'No live connector configured',
+            account: 'Native Excel Workspace active',
           },
           tasks: {
             status: 'unavailable',
-            label: 'Google Tasks Sync',
+            label: 'Google Tasks & Calendar',
             latency: '—',
             account: 'No live connector configured',
           },

@@ -147,10 +147,12 @@ export function GoogleSheetAdvanceSyncDialog({
         skipDuplicates,
       });
 
+      if (!currentUser || !targetBranch) throw new Error('Sign in to your institution before using Google Sheets.');
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/salary/google-sheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sheetUrl }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sheetUrl, branchId: targetBranch }),
       });
 
       const data = await res.json();

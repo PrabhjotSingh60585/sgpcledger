@@ -21,8 +21,11 @@ export type DesktopCategoryId =
   | 'fees'
   | 'people'
   | 'resources'
+  | 'purchase'
   | 'transport'
+  | 'students'
   | 'academics'
+  | 'examination'
   | 'governance'
   | 'reports'
   | 'system';
@@ -65,6 +68,10 @@ export type FunctionKeyCode =
   | 'F11'
   | 'F12'
   | 'Ctrl+S'
+  | 'Ctrl+F'
+  | 'Ctrl+P'
+  | 'Ctrl+E'
+  | 'Ctrl+Shift+X'
   | 'Esc';
 
 export interface FunctionKeyAction {
@@ -103,10 +110,13 @@ export const DESKTOP_CATEGORIES: DesktopCategoryDef[] = [
   { id: 'integration', label: 'Tally & Sync', punjabiLabel: 'ਟੈਲੀ ਸਿੰਕ', altIndex: 4, keyGuideLetter: 'I', allowedPortals: ACCOUNTING_PORTALS },
   { id: 'fees', label: 'Fees', punjabiLabel: 'ਫ਼ੀਸ', altIndex: 5, keyGuideLetter: 'E', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
   { id: 'people', label: 'Salary & HR', punjabiLabel: 'ਤਨਖ਼ਾਹ', altIndex: 6, keyGuideLetter: 'Y', allowedPortals: OPERATIONAL_PORTALS },
-  { id: 'resources', label: 'Inventory & Bills', punjabiLabel: 'ਭੰਡਾਰ', altIndex: 7, keyGuideLetter: 'N', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
+  { id: 'resources', label: 'Inventory', punjabiLabel: 'ਭੰਡਾਰ', altIndex: 7, keyGuideLetter: 'N', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
+  { id: 'purchase', label: 'Purchase', punjabiLabel: 'ਖ਼ਰੀਦ', keyGuideLetter: 'C', allowedPortals: ACCOUNTING_PORTALS },
   { id: 'transport', label: 'Transport', punjabiLabel: 'ਆਵਾਜਾਈ', altIndex: 8, keyGuideLetter: 'T', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'] },
+  { id: 'students', label: 'Students', punjabiLabel: 'ਵਿਦਿਆਰਥੀ', keyGuideLetter: 'U', allowedPortals: OPERATIONAL_PORTALS },
   { id: 'academics', label: 'Academics', punjabiLabel: 'ਅਕਾਦਮਿਕ', keyGuideLetter: 'A', allowedPortals: [...OPERATIONAL_PORTALS, 'student'] },
-  { id: 'governance', label: 'Governance', punjabiLabel: 'ਪ੍ਰਬੰਧ', keyGuideLetter: 'G', allowedPortals: ['principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'branch', 'developer'] },
+  { id: 'examination', label: 'Examination', punjabiLabel: 'ਪ੍ਰੀਖਿਆਵਾਂ', keyGuideLetter: 'X', allowedPortals: [...OPERATIONAL_PORTALS, 'student'] },
+  { id: 'governance', label: 'Governance', punjabiLabel: 'ਪ੍ਰਬੰਧ', keyGuideLetter: 'G', allowedPortals: ['principal', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'developer'] },
   { id: 'reports', label: 'Reports', punjabiLabel: 'ਰਿਪੋਰਟਾਂ', altIndex: 9, keyGuideLetter: 'R', allowedPortals: OPERATIONAL_PORTALS },
   { id: 'system', label: 'System', punjabiLabel: 'ਸਿਸਟਮ', altIndex: 0, keyGuideLetter: 'S' },
 ];
@@ -163,8 +173,8 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'IR', label: 'Inventory 18 Registers', punjabiLabel: 'ਭੰਡਾਰ ੧੮ ਰਜਿਸਟਰ', module: 'Inventory 3.0', category: 'resources', path: '/dashboard/inventory?tab=digital-registers', shortcut: 'Alt+7', altIndex: 7, keyGuideKey: 'R', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'register' },
   { code: 'FA', label: 'Fixed Assets & Depreciation', punjabiLabel: 'ਸਥਿਰ ਜਾਇਦਾਦ', module: 'Inventory 3.0', category: 'resources', path: '/dashboard/inventory?tab=fixed-assets', keyGuideKey: 'F', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
   { code: 'SK', label: 'Central Stock & Store', punjabiLabel: 'ਕੇਂਦਰੀ ਸਟਾਕ', module: 'Inventory 3.0', category: 'resources', path: '/dashboard/inventory?tab=central-stock', keyGuideKey: 'S', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'tab' },
-  { code: 'BM', label: 'Bill & Purchase Desk', punjabiLabel: 'ਬਿੱਲ ਅਤੇ ਖਰੀਦ', module: 'Purchase', category: 'resources', path: '/dashboard/bill-management', keyGuideKey: 'B', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
-  { code: 'PT', label: 'Vendors & Parties', punjabiLabel: 'ਵਿਕਰੇਤਾ', module: 'Parties', category: 'resources', path: '/dashboard/parties', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'BM', label: 'Bill & Purchase Desk', punjabiLabel: 'ਬਿੱਲ ਅਤੇ ਖਰੀਦ', module: 'Purchase', category: 'purchase', path: '/dashboard/bill-management', keyGuideKey: 'B', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
+  { code: 'PT', label: 'Vendors & Parties', punjabiLabel: 'ਵਿਕਰੇਤਾ', module: 'Parties', category: 'purchase', path: '/dashboard/parties', keyGuideKey: 'P', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'navigate' },
 
   // TRANSPORT (Alt -> T)
   { code: 'VL', label: 'Vehicle Logbook & 13 Registers', punjabiLabel: 'ਵਾਹਨ ਲਾਗ ਬੁੱਕ', module: 'Transport 3.0', category: 'transport', path: '/dashboard/fleet?tab=logbook_registers', shortcut: 'Alt+8', altIndex: 8, keyGuideKey: 'L', allowedPortals: [...ACCOUNTING_PORTALS, 'staff'], handlerType: 'register' },
@@ -172,9 +182,9 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'VF', label: 'Vehicle Fleet Roster', punjabiLabel: 'ਵਾਹਨ ਸੂਚੀ', module: 'Transport 3.0', category: 'transport', path: '/dashboard/fleet?tab=vehicles', keyGuideKey: 'V', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
   { code: 'TF', label: 'Transport Finance & Fuel', punjabiLabel: 'ਆਵਾਜਾਈ ਵਿੱਤ', module: 'Transport 3.0', category: 'transport', path: '/dashboard/fleet?tab=finance_viability', keyGuideKey: 'F', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'tab' },
 
-  // ACADEMICS (Alt -> A)
-  { code: 'EX', label: 'Examinations', punjabiLabel: 'ਪ੍ਰੀਖਿਆਵਾਂ', module: 'Examinations', category: 'academics', path: '/dashboard/examinations', keyGuideKey: 'E', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
-  { code: 'ST', label: 'Student Management', punjabiLabel: 'ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ', module: 'Students', category: 'academics', path: '/dashboard/student-management', keyGuideKey: 'S', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
+  // STUDENTS & EXAMINATION (Alt -> U / Alt -> X) & ACADEMICS (Alt -> A)
+  { code: 'EX', label: 'Examinations & Paper Studio', punjabiLabel: 'ਪ੍ਰੀਖਿਆਵਾਂ', module: 'Examinations', category: 'examination', path: '/dashboard/examinations', keyGuideKey: 'E', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
+  { code: 'ST', label: 'Student Management', punjabiLabel: 'ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ', module: 'Students', category: 'students', path: '/dashboard/student-management', keyGuideKey: 'S', allowedPortals: OPERATIONAL_PORTALS, handlerType: 'navigate' },
   { code: 'AC', label: 'Academics Command', punjabiLabel: 'ਅਕਾਦਮਿਕ', module: 'Academics', category: 'academics', path: '/dashboard/academics', keyGuideKey: 'C', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
   { code: 'TTB', label: 'Timetable', punjabiLabel: 'ਸਮਾਂ-ਸਾਰਣੀ', module: 'Academics', category: 'academics', path: '/dashboard/timetable', keyGuideKey: 'T', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
   { code: 'CT', label: 'Certificates', punjabiLabel: 'ਸਰਟੀਫਿਕੇਟ', module: 'Academics', category: 'academics', path: '/dashboard/certificates', keyGuideKey: 'F', allowedPortals: [...OPERATIONAL_PORTALS, 'student'], handlerType: 'navigate' },
@@ -196,6 +206,7 @@ const CORE_GATEWAY_COMMANDS: GatewayCommand[] = [
   { code: 'SRPT', label: 'Salary Audit Report', punjabiLabel: 'ਤਨਖ਼ਾਹ ਆਡਿਟ ਰਿਪੋਰਟ', module: 'Reports', category: 'reports', path: '/dashboard/reports/salary-audit', keyGuideKey: 'S', allowedPortals: ACCOUNTING_PORTALS, handlerType: 'report' },
 
   // SYSTEM (Alt -> S)
+  { code: 'OS', label: 'Desktop OS 5.0 Command Hub', punjabiLabel: 'ਡੈਸਕਟਾਪ OS 5.0', module: 'System', category: 'system', path: '/dashboard/desktop-os', shortcut: 'Ctrl+Shift+A', keyGuideKey: 'O', handlerType: 'navigate' },
   { code: 'DS', label: 'Settings & Customization', punjabiLabel: 'ਸੈਟਿੰਗਾਂ', module: 'System', category: 'system', path: '/dashboard/settings', shortcut: 'Alt+0', altIndex: 0, keyGuideKey: 'P', handlerType: 'navigate' },
   { code: 'UM', label: 'User Management', punjabiLabel: 'ਵਰਤੋਂਕਾਰ ਪ੍ਰਬੰਧਨ', module: 'System', category: 'system', path: '/dashboard/user-management', keyGuideKey: 'U', allowedPortals: ['branch', 'auditor', 'secretary_education'], handlerType: 'navigate' },
   { code: 'MN', label: 'User Operations Manual', punjabiLabel: 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ', module: 'System', category: 'system', path: '/dashboard/user-manual', keyGuideKey: 'M', handlerType: 'navigate' },
@@ -398,7 +409,7 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
       { key: 'F5', label: 'Refresh', actionId: 'refresh', eventName: 'sgpc-fk-refresh' },
       { key: 'F6', label: 'Preparation', actionId: 'op6', eventName: 'sgpc-fk-calculate', targetPath: '/dashboard/budgets?tab=preparation' },
       { key: 'F7', label: 'Utilisation', actionId: 'op7', eventName: 'sgpc-fk-compare', targetPath: '/dashboard/budgets?tab=utilisation' },
-      { key: 'F8', label: 'PDF Preview', actionId: 'op8', eventName: 'sgpc-fk-preview', targetPath: '/dashboard/budgets?tab=preview' },
+      { key: 'F8', label: 'Budget PDF', actionId: 'op8', eventName: 'sgpc-fk-preview', targetPath: '/dashboard/budgets?tab=preview' },
       { key: 'F9', label: 'Audit Review', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/budgets?tab=audit' },
       ...commonTail,
     ];
@@ -415,6 +426,36 @@ export function getContextualFunctionKeys(pathname: string): FunctionKeyAction[]
       { key: 'F8', label: 'Setup', actionId: 'op8', eventName: 'sgpc-fk-ledger', targetPath: '/dashboard/fee-management?tab=setup' },
       { key: 'F9', label: 'Verify Payments', actionId: 'op9', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/fee-management?tab=verification' },
       ...commonTail,
+    ];
+  }
+  if (basePath.startsWith('/dashboard/examinations')) {
+    return [
+      { key: 'F1', label: 'Help', actionId: 'help', eventName: 'sgpc-fk-help' },
+      { key: 'F3', label: 'New Paper', actionId: 'new', eventName: 'sgpc-fk-new', targetPath: '/dashboard/examinations?tab=paper_studio' },
+      { key: 'F2', label: 'Edit', actionId: 'edit', eventName: 'sgpc-fk-edit' },
+      { key: 'F7', label: 'Verify', actionId: 'validate', eventName: 'sgpc-fk-verify', targetPath: '/dashboard/examinations?tab=evaluation' },
+      { key: 'F9', label: 'Paper Preview', actionId: 'preview', eventName: 'sgpc-fk-preview' },
+      { key: 'Ctrl+P', label: 'Print', actionId: 'print', eventName: 'sgpc-fk-print' },
+    ];
+  }
+  if (basePath.startsWith('/dashboard/reports')) {
+    return [
+      { key: 'F1', label: 'Help', actionId: 'help', eventName: 'sgpc-fk-help' },
+      { key: 'Ctrl+F', label: 'Find', actionId: 'search', eventName: 'sgpc-fk-find' },
+      { key: 'F9', label: 'Report Preview', actionId: 'preview', eventName: 'sgpc-fk-preview' },
+      { key: 'Ctrl+E', label: 'PDF', actionId: 'export', eventName: 'sgpc-fk-export' },
+      { key: 'Ctrl+Shift+X', label: 'Excel', actionId: 'export_excel', eventName: 'sgpc-fk-excel' },
+      { key: 'Ctrl+P', label: 'Print', actionId: 'print', eventName: 'sgpc-fk-print' },
+    ];
+  }
+  if (basePath === '/dashboard') {
+    return [
+      { key: 'F1', label: 'Help', actionId: 'help', eventName: 'sgpc-fk-help' },
+      { key: 'F2', label: 'Edit', actionId: 'edit', eventName: 'sgpc-fk-edit' },
+      { key: 'Ctrl+F', label: 'Find', actionId: 'search', eventName: 'sgpc-fk-find' },
+      { key: 'F5', label: 'Refresh', actionId: 'refresh', eventName: 'sgpc-fk-refresh' },
+      { key: 'Ctrl+P', label: 'Print', actionId: 'print', eventName: 'sgpc-fk-print' },
+      { key: 'Ctrl+E', label: 'Export', actionId: 'export', eventName: 'sgpc-fk-export' },
     ];
   }
   return [

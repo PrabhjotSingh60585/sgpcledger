@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     '*': [
       'node_modules/@types/**',
       'assets/**',
+      'dist/**',
+      'public/assets/**',
       'scripts/**',
       'docs/**',
       'extracted_budget_2026_27/**',

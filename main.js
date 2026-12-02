@@ -29,7 +29,7 @@ const http = require('http');
 const https = require('https');
 const net = require('net');
 const fs = require('fs');
-const { spawn, exec } = require('child_process');
+const { spawn, exec, execFile } = require('child_process');
 const crypto = require('crypto');
 
 let biometricDirectManager = null;
@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.01-D48';
+const CURRENT_BUILD_NUMBER = '2026.12.01-D500';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 const APPROVED_EXTERNAL_HOSTS = new Set([
   'sgpcledger.org', 'www.sgpcledger.org',
@@ -1237,6 +1237,26 @@ function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000, onProgress = n
  * Returns `{ source, manifest }` from the first reachable source, or null.
  */
 async function fetchCloudManifest() {
+  // Desktop 4.1: Check the official SGPC Ledger Release Manager endpoint first
+  try {
+    const apiBuf = await httpsGetBuffer('https://sgpcledger.org/api/desktop-releases', 2, 5000);
+    const parsedApi = JSON.parse(apiBuf.toString('utf8'));
+    if (parsedApi && parsedApi.activeRelease && parsedApi.activeRelease.version) {
+      const rel = parsedApi.activeRelease;
+      return {
+        source: 'https://sgpcledger.org/api/desktop-releases',
+        manifest: {
+          version: rel.version,
+          releaseName: `SGPC Ledger Desktop ${rel.version}`,
+          releaseDate: rel.releaseDate || '',
+          releaseNotes: rel.releaseNotes || '',
+          minimumSupportedVersion: rel.minimumSupportedVersion || '4.0.0',
+          downloadPageUrl: 'https://sgpcledger.org/download',
+        },
+      };
+    }
+  } catch (_) {}
+
   for (const url of getOtaManifestUrls()) {
     try {
       const buf = await httpsGetBuffer(url, 3, 5000);
@@ -1501,48 +1521,33 @@ function emitOtaEvent(channel, payload) {
 
 function promptCloudOtaUpdate(info) {
   latestOtaInfo = info;
+  const payload = {
+    ...info,
+    downloadPageUrl: info.downloadPageUrl || 'https://sgpcledger.org/download',
+  };
   if (mainWindow && !mainWindow.isDestroyed() && isPrimaryUrlLoaded) {
-    emitOtaEvent('ota:update-available', info);
+    emitOtaEvent('ota:update-available', payload);
     return;
   }
   const featureList = info.features && info.features.length
-    ? `\n\nNew in this release:\n\u2022 ${info.features.join('\n\u2022 ')}`
+    ? `\n\nHighlights:\n\u2022 ${info.features.join('\n\u2022 ')}`
     : '';
   const res = dialog.showMessageBoxSync(mainWindow, {
-    type: 'question',
-    title: 'Cloud OTA Update Available',
-    message: `SGPC Ledger v${info.cloudVersion} is available!`,
+    type: 'info',
+    title: 'New Desktop Update Available',
+    message: `SGPC Ledger Desktop ${info.cloudVersion} is available!`,
     detail:
       `Installed version: v${info.localVersion}\n` +
-      `Cloud version: v${info.cloudVersion}\n` +
-      (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
+      `Latest version: v${info.cloudVersion}\n` +
+      (info.releaseDate ? `Published: ${info.releaseDate}\n` : '') +
       featureList +
-      '\n\nDownload SGPC Ledger Update.exe (~80 MB) from the SGPC cloud now?',
+      '\n\nClick Download Update to open the official SGPC Ledger download page.',
     buttons: ['Download Update', 'Remind Me Later'],
     defaultId: 0,
     cancelId: 1,
   });
-  if (res === 0) {
-    downloadAndApplyCloudOtaPatch(info, { deferInstall: true }).then((readyPath) => {
-      if (!readyPath) return;
-      const installChoice = dialog.showMessageBoxSync(mainWindow, {
-        type: 'info',
-        title: 'Update Ready to Install',
-        message: `SGPC Ledger v${info.cloudVersion} is downloaded (100%) and verified.`,
-        detail: 'Click Install Now to update immediately, or Install Later to apply it later.',
-        buttons: ['Install Now', 'Install Later'],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (installChoice === 0) {
-        launchUpdaterAndQuit(readyPath);
-      }
-    }).catch((err) => {
-      dialog.showErrorBox(
-        'Cloud OTA Update Failed',
-        `Could not download or apply the update:\n${err.message}`
-      );
-    });
+  if (res === 0 && shell) {
+    shell.openExternal('https://sgpcledger.org/download');
   }
 }
 
@@ -3189,6 +3194,7 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
           copies: options.copies || 1,
           pageSize: options.pageSize || 'A4',
           landscape: options.landscape || false,
+          margins: options.margins?.marginType === 'none' ? { marginType: 'none' } : undefined,
         },
         (success, failureReason) => {
           resolve({ success, failureReason: failureReason || null });
@@ -3272,6 +3278,63 @@ ipcMain.handle('file:preview-read', async (event, filePath) => {
   } catch (err) {
     return { success: false, error: err && err.message ? err.message : 'Preview read failed' };
   }
+});
+
+function findMicrosoftExcel() {
+  const officeFolders = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+  const standard = officeFolders.flatMap((folder) => [
+    path.join(folder, 'Microsoft Office', 'root', 'Office16', 'EXCEL.EXE'),
+    path.join(folder, 'Microsoft Office', 'Office16', 'EXCEL.EXE'),
+  ]).find((candidate) => fs.existsSync(candidate));
+  if (standard) return Promise.resolve(standard);
+  return new Promise((resolve) => {
+    const key = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\excel.exe';
+    const reg = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+    execFile(reg, ['query', key, '/ve'], { windowsHide: true, timeout: 5000 }, (_error, stdout) => {
+      const candidate = /^\s*\(Default\)\s+REG_SZ\s+(.+?\.exe)\s*$/im.exec(stdout || '')?.[1];
+      resolve(candidate && path.isAbsolute(candidate) && fs.existsSync(candidate) ? candidate : null);
+    });
+  });
+}
+
+ipcMain.handle('file:open-workbook-in-excel', async (event, options) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win || process.platform !== 'win32') return { success: false, error: 'Microsoft Excel is unavailable.' };
+  const { bytes, fileName } = options || {};
+  if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes.length > 20 * 1024 * 1024 ||
+      Buffer.from(bytes.subarray(0, 4)).readUInt32LE() !== 0x04034b50) {
+    return { success: false, error: 'An XLSX workbook of up to 20 MB is required.' };
+  }
+  try {
+    const executable = await findMicrosoftExcel();
+    if (!executable) return { success: false, error: 'Microsoft Excel is not installed.' };
+    const name = String(fileName || 'Ledger Workbook').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\.[^.]+$/, '').slice(0, 90);
+    const choice = await dialog.showSaveDialog(win, {
+      title: 'Save an Excel copy to open in Microsoft Excel',
+      defaultPath: path.join(desktopConfig.downloadFolder, `${name || 'Ledger Workbook'}.xlsx`),
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
+    });
+    if (choice.canceled || !choice.filePath) return { success: false, canceled: true };
+    if (path.extname(choice.filePath).toLowerCase() !== '.xlsx') return { success: false, error: 'Choose an .xlsx file.' };
+    await fs.promises.writeFile(choice.filePath, bytes);
+    await new Promise((resolve, reject) => {
+      const child = spawn(executable, [choice.filePath], { detached: true, stdio: 'ignore' });
+      child.once('error', reject);
+      child.once('spawn', () => {
+        child.unref();
+        resolve();
+      });
+    });
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Could not save the workbook or start Microsoft Excel.' };
+  }
+});
+
+ipcMain.handle('file:open-google-spreadsheet', async (event, id) => {
+  if (!getDesktopIpcWindow(event) || typeof id !== 'string' || !/^[\w-]{10,160}$/.test(id)) return { success: false };
+  await shell.openExternal(`https://docs.google.com/spreadsheets/d/${id}/edit`);
+  return { success: true };
 });
 
 // Native Windows WIA 2.0 / TWAIN Scanner Services
@@ -3523,15 +3586,31 @@ ipcMain.handle('desktop:google-api-request', async (_event, request = {}) => {
   }
 });
 
+ipcMain.handle('desktop:open-download-page', async () => {
+  const target = 'https://sgpcledger.org/download';
+  await shell.openExternal(target);
+  return { success: true, url: target };
+});
+
 ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
   const port = process.env.PORT || 34567;
   const cleanRoute = String(routePath || '/dashboard').startsWith('/') ? String(routePath || '/dashboard') : '/dashboard';
   if (!cleanRoute.startsWith('/dashboard') && cleanRoute !== '/desktop-launcher' && !cleanRoute.startsWith('/login')) {
     return { success: false, error: 'Disallowed workspace route' };
   }
+  let displayBounds = null;
+  try {
+    const displays = screen?.getAllDisplays?.() || [];
+    if (displays.length > 1) {
+      displayBounds = displays[1].workArea;
+    }
+  } catch (_) {}
+
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: displayBounds ? Math.min(1360, displayBounds.width - 40) : 1280,
+    height: displayBounds ? Math.min(860, displayBounds.height - 40) : 820,
+    x: displayBounds ? displayBounds.x + 20 : undefined,
+    y: displayBounds ? displayBounds.y + 20 : undefined,
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#071426',
@@ -3550,6 +3629,28 @@ ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
   secondaryWindows.add(win);
   win.on('closed', () => secondaryWindows.delete(win));
   await win.loadURL(`http://127.0.0.1:${port}${cleanRoute}`);
+  return { success: true, windowId: win.id };
+});
+
+ipcMain.handle('desktop:list-windows', async () => {
+  const list = [];
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    list.push({ id: mainWindow.id, title: mainWindow.getTitle(), isMain: true, focused: mainWindow.isFocused() });
+  }
+  for (const w of secondaryWindows) {
+    if (w && !w.isDestroyed()) {
+      list.push({ id: w.id, title: w.getTitle(), isMain: false, focused: w.isFocused() });
+    }
+  }
+  return list;
+});
+
+ipcMain.handle('desktop:focus-window', async (_event, windowId) => {
+  const all = [mainWindow, ...secondaryWindows].filter((w) => w && !w.isDestroyed());
+  const target = all.find((w) => w.id === Number(windowId));
+  if (!target) return { success: false };
+  if (target.isMinimized()) target.restore();
+  target.focus();
   return { success: true };
 });
 

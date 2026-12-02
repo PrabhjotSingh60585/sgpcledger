@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '4.0.4';
-export const CURRENT_BUILD_NUMBER = '2026.11.30-D44';
+export const CURRENT_APP_VERSION = '5.0.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.01-D500';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,10 +71,114 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'SGPC Ledger Desktop 4.0.4 — Tally Import & Sync, Spreadsheet Workspace',
-    punjabiTitle: 'SGPC Ledger Desktop 4.0.4',
-    releaseDate: '2026-11-30',
-    commitRef: '6074bdf8',
+    releaseName: 'SGPC Ledger Desktop 5.0.0 — Institutional Operating System',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.0.0 — ਸੰਸਥਾਗਤ ਆਪਰੇਟਿੰਗ ਸਿਸਟਮ',
+    releaseDate: '2026-12-01',
+    commitRef: 'desktop-5.0.0',
+    channel: 'desktop-stable',
+    summary:
+      'Desktop 5.0.0 transforms SGPC Ledger into a complete Institutional Operating System featuring Intelligent Workspace Profiles, Encrypted Local-First IndexedDB Vault, SGPC Copilot, Continuous Audit Intelligence, Accounting 5.0 (12 Connectors + 3-Way Recon + Audit Centre), Report Centre 5.0 (17 Tally Books/Statements + Direct Export), Examination Centre 5.0 (Textbook OCR + Live A4 Paper Studio), Device Control Centre, Workflow Automation Studio, and Disaster Recovery.',
+    highlights: [
+      {
+        id: 'd50-os',
+        category: 'Feature',
+        title: 'SGPC Copilot, Workspace Manager & Encrypted Local Vault',
+        description: '7 role workspaces, IndexedDB AES-GCM local storage (72h offline TTL), Task Inbox, Device Centre & Disaster Recovery.',
+        scopes: ['Desktop'],
+        shortcutHint: 'Ctrl+Shift+A',
+        actionHref: '/dashboard/desktop-os',
+      },
+      {
+        id: 'd50-acc-rep',
+        category: 'Feature',
+        title: 'Accounting 5.0 & Report Centre 5.0 (Tally-Style Books)',
+        description: '12 ERP/Tally connectors, 3-way reconciliation, Audit Centre 5.0, 17 new Tally financial books/statements & direct PDF/Excel export.',
+        scopes: ['Desktop', 'Web', 'Auditor', 'Principal'],
+        actionHref: '/dashboard/reports',
+      },
+      {
+        id: 'd50-exam5',
+        category: 'Feature',
+        title: 'Examination Centre 5.0 & Live A4 Paper Studio',
+        description: 'Multi-page PDF + Tesseract OCR textbooks, AI question correction, identical A4 preview/PDF export & conduct custody.',
+        scopes: ['Desktop', 'Web', 'Principal', 'Staff'],
+        actionHref: '/dashboard/examinations',
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Operating SGPC Ledger Desktop 5.0',
+        steps: [
+          'Press Ctrl+Shift+A to open SGPC Copilot or click Copilot / Workspace in the Action Toolbar.',
+          'Press Ctrl+Shift+W to switch between Accountant, Cashier, HR, Exam In-Charge, Principal, Auditor, and Executive workspaces.',
+          'Press Ctrl+/ for KeyGuide 5.0 3-level shortcuts and conflict detection.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
+      { keys: 'Ctrl+Shift+W', description: 'Open Intelligent Workspace Manager' },
+      { keys: 'Ctrl+Shift+B', description: 'Open Backup & Disaster Recovery' },
+      { keys: 'Ctrl+Shift+R', description: 'Open Report Centre 5.0' },
+    ],
+  },
+  {
+    version: '4.1.0',
+    buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.1.0 — Complete Desktop Transformation & Examination Centre 5.0',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.1.0 — ਸੰਪੂਰਨ ਡੈਸਕਟਾਪ ਅਤੇ ਪ੍ਰੀਖਿਆ ਕੇਂਦਰ 5.0',
+    releaseDate: '2026-12-01',
+    commitRef: 'desktop-4.1.0',
+    channel: 'desktop-stable',
+    summary:
+      'Desktop 4.1.0 introduces the Action Toolbar, side-by-side Split-Screen Workspaces, SGPC KeyGuide 4.1 (3-level shortcuts with custom bindings & conflict detection), Multi-Window/Multi-Monitor Electron IPC, Desktop Functionality Registry, and Examination Centre 5.0 with Textbook OCR/AI extraction and Live A4 Paper Studio.',
+    highlights: [
+      {
+        id: 'd41-keyguide',
+        category: 'Feature',
+        title: 'SGPC KeyGuide 4.1 (3-Level Shortcuts & Conflict Editor)',
+        description: 'Global, Module, and Contextual shortcuts with live search, custom key bindings, and conflict detection (Ctrl+/).',
+        scopes: ['Desktop'],
+        shortcutHint: 'Ctrl+/',
+      },
+      {
+        id: 'd41-split',
+        category: 'Desktop Improvement',
+        title: 'Action Toolbar, Split-Screen Workspaces & Multi-Monitor Windows',
+        description: 'Work on two ERP modules side-by-side in Split View or pop out any tab onto a secondary monitor.',
+        scopes: ['Desktop'],
+      },
+      {
+        id: 'd41-exam5',
+        category: 'Feature',
+        title: 'Examination Centre 5.0 & Live A4 Paper Studio',
+        description: 'PDF/OCR Textbook Library, AI Question Extraction & Correction, 3-panel Live A4 Preview matching exported PDF, Blueprint validation, Synchronized Answer Keys, Moderation & Conduct.',
+        scopes: ['Desktop', 'Web', 'Principal', 'Staff'],
+        actionHref: '/dashboard/examinations',
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Using SGPC KeyGuide 4.1 & Split View',
+        steps: [
+          'Press Alt to open the quick KeyGuide overlay or Ctrl+/ to customize shortcuts and check conflicts.',
+          'Click Split View in the Action Toolbar or right-click any workspace tab to open two modules side by side.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+/', description: 'Open SGPC KeyGuide 4.1 Shortcut Manager' },
+      { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
+      { keys: 'Alt+1..9', description: 'Switch Examination Centre 5.0 Workspaces' },
+    ],
+  },
+  {
+    version: '4.0.4',
+    buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 4.0.4 — Tally Import & Sync Slide',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 4.0.4 — ਟੈਲੀ ਇੰਪੋਰਟ ਅਤੇ ਸਿੰਕ ਸਲਾਈਡ',
+    releaseDate: '2026-11-29',
+    commitRef: '37199c5d',
     channel: 'desktop-stable',
     summary: 'Dedicated Tally Import & Sync and Accounting Integration slides, updated desktop navigation and reports, universal authorised record search, and editable spreadsheet copies.',
     highlights: [

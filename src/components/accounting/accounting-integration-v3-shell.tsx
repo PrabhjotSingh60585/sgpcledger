@@ -26,6 +26,9 @@ import { TallyMasterImportWorkspace } from './tally-master-import-workspace';
 import { TallyTransactionImportWorkspace } from './tally-transaction-import-workspace';
 import { TallyAccountMappingCentreV3 } from './tally-account-mapping-centre-v3';
 import { TallyLiveSyncPanel } from './tally-live-sync-panel';
+import { AccountingConnectors5Panel } from './acc5/accounting-connectors-5';
+import { ThreeWayReconciliation5Panel } from './acc5/three-way-reconciliation-5';
+import { AuditCentre5Panel } from './acc5/audit-centre-5';
 import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import {
   evaluateAccountingWorkflowStages,
@@ -76,10 +79,45 @@ function ScopedAccountingIntegrationV3Shell() {
 
   useEffect(() => {
     const tabParam = searchParams?.get('tab');
-    if (tabParam && ['live-sync', 'master-import', 'transaction-import', 'account-mapping', 'reconciliation', 'history-export'].includes(tabParam)) {
+    if (
+      tabParam &&
+      [
+        'live-sync',
+        'connectors-5',
+        'master-import',
+        'transaction-import',
+        'account-mapping',
+        'reconciliation',
+        'three-way-recon',
+        'audit-centre-5',
+        'history-export',
+      ].includes(tabParam)
+    ) {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'c') {
+        e.preventDefault();
+        setActiveTab('connectors-5');
+      } else if (k === 'm') {
+        e.preventDefault();
+        setActiveTab('account-mapping');
+      } else if (k === 'b') {
+        e.preventDefault();
+        setActiveTab('three-way-recon');
+      } else if (k === 'a') {
+        e.preventDefault();
+        setActiveTab('audit-centre-5');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useDesktopCommandHandlers({
     op6: () => setActiveTab('transaction-import'),
@@ -291,17 +329,26 @@ function ScopedAccountingIntegrationV3Shell() {
           <TabsTrigger value="live-sync" className="text-xs font-semibold">
             <Zap className="h-3.5 w-3.5 mr-1.5 text-amber-600" /> Tally Live Sync 4.0
           </TabsTrigger>
+          <TabsTrigger value="connectors-5" className="text-xs font-semibold" title="Alt+C">
+            <LayoutGrid className="h-3.5 w-3.5 mr-1.5 text-[#102D50]" /> Connectors 5.0
+          </TabsTrigger>
           <TabsTrigger value="master-import" className="text-xs">
             <Layers className="h-3.5 w-3.5 mr-1.5" /> Master Merge
           </TabsTrigger>
           <TabsTrigger value="transaction-import" className="text-xs">
             <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Transaction Import
           </TabsTrigger>
-          <TabsTrigger value="account-mapping" className="text-xs">
+          <TabsTrigger value="account-mapping" className="text-xs" title="Alt+M">
             <GitMerge className="h-3.5 w-3.5 mr-1.5" /> Account Mapping
           </TabsTrigger>
           <TabsTrigger value="reconciliation" className="text-xs">
             <Scale className="h-3.5 w-3.5 mr-1.5" /> Financial Verification
+          </TabsTrigger>
+          <TabsTrigger value="three-way-recon" className="text-xs font-semibold" title="Alt+B">
+            <GitMerge className="h-3.5 w-3.5 mr-1.5 text-emerald-700" /> 3-Way Recon &amp; Links
+          </TabsTrigger>
+          <TabsTrigger value="audit-centre-5" className="text-xs font-semibold" title="Alt+A">
+            <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-[#102D50]" /> Audit Centre 5.0
           </TabsTrigger>
           <TabsTrigger value="history-export" className="text-xs">
             <History className="h-3.5 w-3.5 mr-1.5" /> Import History &amp; Exports ({importRegister.length})
@@ -474,6 +521,18 @@ function ScopedAccountingIntegrationV3Shell() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="connectors-5">
+          <AccountingConnectors5Panel />
+        </TabsContent>
+
+        <TabsContent value="three-way-recon">
+          <ThreeWayReconciliation5Panel />
+        </TabsContent>
+
+        <TabsContent value="audit-centre-5">
+          <AuditCentre5Panel />
         </TabsContent>
       </Tabs>
     </div>

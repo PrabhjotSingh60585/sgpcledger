@@ -20,6 +20,7 @@ interface SgpcKeyGuideProps {
   onSelectCommand: (cmd: GatewayCommand) => void;
   onStepBack: () => void;
   onClose: () => void;
+  onOpenManager?: () => void;
 }
 
 export function SgpcKeyGuideOverlay({
@@ -32,6 +33,7 @@ export function SgpcKeyGuideOverlay({
   onSelectCommand,
   onStepBack,
   onClose,
+  onOpenManager,
 }: SgpcKeyGuideProps) {
   if (!open) return null;
 
@@ -62,6 +64,18 @@ export function SgpcKeyGuideOverlay({
             </span>
           </div>
           <div className="flex items-center gap-2 text-[11px] text-slate-300">
+            {onOpenManager && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenManager();
+                }}
+                className="px-2 py-0.5 rounded bg-[#D4A843]/20 text-[#F8D26A] hover:bg-[#D4A843]/30 font-mono"
+              >
+                Ctrl+/ Shortcut Editor
+              </button>
+            )}
             {level === 2 && (
               <button
                 type="button"

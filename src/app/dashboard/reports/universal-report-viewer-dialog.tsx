@@ -240,21 +240,44 @@ export function UniversalReportViewerDialog({
                 variant="outline"
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
-                onClick={handleExportExcel}
+                onClick={() => {
+                  if (!report || !reportData) return;
+                  void exportExcel({
+                    filename: `${report.id}_${selectedFy}`,
+                    metadata: { title: report.title, reportTemplateId: report.id, sessionOrPeriod: selectedFy },
+                    tableData: {
+                      columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
+                      rows: filteredRows,
+                      totalsRow: reportData.totals,
+                    },
+                  }, { openInWorkspace: true });
+                }}
                 disabled={!hasRows}
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                Excel
+                Excel Workspace
               </Button>
               <Button
                 variant="default"
                 size="sm"
                 className="rounded-xl font-bold text-xs gap-1.5 shadow-md"
-                onClick={handleExportPdf}
+                onClick={() => {
+                  if (!report || !reportData) return;
+                  void exportPdf({
+                    filename: `${report.id}_${selectedFy}`,
+                    metadata: { title: report.title, reportTemplateId: report.id, sessionOrPeriod: selectedFy },
+                    tableData: {
+                      columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
+                      rows: filteredRows,
+                      totalsRow: reportData.totals,
+                    },
+                    orientation: (report.fields || []).length > 6 ? 'landscape' : 'portrait',
+                  }, { openInWorkspace: true });
+                }}
                 disabled={isExporting || !hasRows}
               >
                 <FileText className="h-3.5 w-3.5" />
-                {isExporting ? 'Generating...' : 'PDF'}
+                {isExporting ? 'Generating...' : 'PDF Designer'}
               </Button>
             </div>
           </div>

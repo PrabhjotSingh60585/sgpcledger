@@ -293,6 +293,12 @@ export default function HomePage() {
               </Button>
             </Link>
 
+            <Link href="/download" className="hidden lg:inline-flex">
+              <Button size="sm" variant="outline" className="h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold gap-1.5 px-3">
+                Desktop App
+              </Button>
+            </Link>
+
             <Link href={user ? '/dashboard' : '/login'}>
               <Button size="sm" className="h-9 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-slate-950 dark:text-white font-black text-xs gap-1.5 px-3 sm:px-4 shadow-md shadow-amber-500/20">
                 {user ? 'Dashboard' : 'Sign In'}

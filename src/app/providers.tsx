@@ -42,10 +42,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <ServiceWorkerRegister />
           <FirebaseClientProvider>
             {children}
+            <InAppDownloaderPreviewDialog />
           </FirebaseClientProvider>
           <Toaster />
           <UniversalLetterPopupDialog />
-          {pathname !== '/dashboard' && !pathname?.startsWith('/dashboard/') && <InAppDownloaderPreviewDialog />}
           <OtaUpdateDialog />
         </NetworkStatusProvider>
       </LanguageProvider>

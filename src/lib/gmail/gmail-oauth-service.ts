@@ -23,9 +23,11 @@ export const GMAIL_SCOPES = {
   COMMUNICATION_SEND: 'https://www.googleapis.com/auth/gmail.send',
   USER_EMAIL: 'https://www.googleapis.com/auth/userinfo.email',
   USER_PROFILE: 'https://www.googleapis.com/auth/userinfo.profile',
-  // Drive storage reuses the same Gmail OAuth consent — no separate setup needed.
+  // Drive, Sheets and Calendar reuse the same Google OAuth consent — no separate setup needed.
   DRIVE_READONLY: 'https://www.googleapis.com/auth/drive.readonly',
   DRIVE_FILE: 'https://www.googleapis.com/auth/drive.file',
+  SPREADSHEETS: 'https://www.googleapis.com/auth/spreadsheets',
+  SPREADSHEETS_READONLY: 'https://www.googleapis.com/auth/spreadsheets.readonly',
   // Calendar access for holiday sync and academic calendar reminders
   CALENDAR_READONLY: 'https://www.googleapis.com/auth/calendar.readonly',
   CALENDAR_EVENTS: 'https://www.googleapis.com/auth/calendar.events',
@@ -118,10 +120,11 @@ export function generateAuthUrl(params: {
   // Determine minimal scopes for the specified purpose
   const scopes = [GMAIL_SCOPES.USER_EMAIL, GMAIL_SCOPES.USER_PROFILE];
 
-  // Drive and Calendar reuses the same Google OAuth consent — always included so no separate setup is needed.
+  // Drive, Sheets and Calendar reuse the same Google OAuth consent — always included so no separate setup is needed.
   scopes.push(
     GMAIL_SCOPES.DRIVE_READONLY,
     GMAIL_SCOPES.DRIVE_FILE,
+    GMAIL_SCOPES.SPREADSHEETS,
     GMAIL_SCOPES.CALENDAR_READONLY,
     GMAIL_SCOPES.CALENDAR_EVENTS
   );

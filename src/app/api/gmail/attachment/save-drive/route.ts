@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getValidAccessToken } from '@/lib/gmail/gmail-oauth-service';
 import { google } from 'googleapis';
 import { getAdminRequestContext } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { uploadFileToDrive, ensureDriveFolder, APP_DRIVE_FOLDER } from '@/lib/google-drive';
 
 export const runtime = 'nodejs';
@@ -10,6 +11,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
     const authContext = await getAdminRequestContext(request);
+    if (!authContext) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
     const body = await request.json();
     const { connectionId, messageId, attachmentId, filename, mimeType, category, notes } = body;
 
@@ -20,7 +24,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Get access token for Gmail & Drive
+    // 1. Verify institutional ownership of connectionId, then get access token for Gmail & Drive
+    const adminDb = getAdminDb();
+    const callerBranch = String(authContext.profile?.branchId || authContext.profile?.branchCode || '').trim().toLowerCase();
+    const isCentralRole = ['superadmin', 'developer', 'admin', 'auditor', 'secretary_education', 'assistant_director'].includes(
+      String(authContext.profile?.role || '').toLowerCase()
+    );
+    if (adminDb && callerBranch && !isCentralRole) {
+      const connSnap = await adminDb.collection('gmail_connections').doc(String(connectionId)).get();
+      const connBranch = String(connSnap.data()?.branchId || '').trim().toLowerCase();
+      if (connBranch && connBranch !== callerBranch) {
+        return NextResponse.json({ success: false, error: 'Cross-institution Gmail Drive access denied.' }, { status: 403 });
+      }
+    }
     const tokenRes = await getValidAccessToken(connectionId);
     if (!tokenRes.accessToken) {
       return NextResponse.json(

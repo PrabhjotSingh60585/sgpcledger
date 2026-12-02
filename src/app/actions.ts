@@ -1015,6 +1015,7 @@ export async function exportApprovedSalaryToGoogleSheetsAction(params: {
         const sheetData = await createRes.json();
         const spreadsheetId = sheetData.spreadsheetId;
         const spreadsheetUrl = sheetData.spreadsheetUrl;
+        const firstSheetTitle = sheetData?.sheets?.[0]?.properties?.title || 'Sheet1';
         
         // 2. Format values
         const values = [
@@ -1022,8 +1023,8 @@ export async function exportApprovedSalaryToGoogleSheetsAction(params: {
             ...rows
         ];
         
-        // 3. Append / Write values to Sheet1!A1
-        const writeUrl = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/Sheet1!A1:append?valueInputOption=USER_ENTERED`;
+        // 3. Append / Write values dynamically to the first sheet tab
+        const writeUrl = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(firstSheetTitle)}!A1:append?valueInputOption=USER_ENTERED`;
         const writeRes = await fetch(writeUrl, {
             method: 'POST',
             headers: {

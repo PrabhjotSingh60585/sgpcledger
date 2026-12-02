@@ -1010,6 +1010,7 @@ export type Salary = {
   payableDays: number;
   baseAmount: number;
   basicSalary: number;
+  calculationRoundingDecimals?: 0 | 2 | null;
   hra: number;
   da: number;
   medicalAllowance: number;

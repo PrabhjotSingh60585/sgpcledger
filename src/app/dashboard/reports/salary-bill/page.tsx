@@ -31,6 +31,8 @@ import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
+import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
 
 export const dynamic = 'force-dynamic';
 
@@ -1715,6 +1717,22 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         const totalRowIdx = dataRows.length + 3;
         const ws = XLSX.utils.aoa_to_sheet(allSheetRows);
+        // Attach live Excel formulas for Revised Basic and Grand Total SUMs
+        const dataStartRow = 3;
+        const dataEndRow = dataRows.length + 2;
+        for (let r = dataStartRow; r <= dataEndRow; r++) {
+            if (ws[`G${r}`]) ws[`G${r}`].f = `E${r}+F${r}`;
+        }
+        if (dataRows.length > 0) {
+            const numericColIndices = [4, 5, 6, 8, ...visibleComponents.map((_, idx) => 9 + idx), 9 + visibleComponents.length];
+            for (const cIdx of numericColIndices) {
+                const colLet = XLSX.utils.encode_col(cIdx);
+                const addr = `${colLet}${totalRowIdx}`;
+                if (ws[addr]) {
+                    ws[addr].f = `ROUND(SUM(${colLet}${dataStartRow}:${colLet}${dataEndRow}),0)`;
+                }
+            }
+        }
         ws['!merges'] = [
             { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
             { s: { r: 0, c: 4 }, e: { r: 0, c: 8 } },
@@ -1862,7 +1880,18 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             XLSX.utils.book_append_sheet(wb, wsVan, "Van_Fleet_Salary_Sheet");
         }
 
-        XLSX.writeFile(wb, `SalaryBill_${docState}_${currentReportPeriod.replace(/ /g, '_')}.xlsx`);
+        const exportFilename = `SalaryBill_${docState}_${currentReportPeriod.replace(/ /g, '_')}.xlsx`;
+        if (isElectronDesktopRuntime()) {
+            openExcelWorkspaceDialog({
+                title: `Salary Bill (${docState}) — ${currentReportPeriod}`,
+                fileName: exportFilename,
+                branchId: currentBranchId || currentUserProfile?.branchId || 'central',
+                workbook: wb,
+            });
+            return;
+        }
+
+        XLSX.writeFile(wb, exportFilename);
         toast({
             title: `Salary Bill Excel Exported (${docState})`,
             description: `Consolidated salary spreadsheet [${docState}] downloaded successfully with formulas.`
