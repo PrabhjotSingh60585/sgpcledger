@@ -419,6 +419,10 @@ export function DesktopPropertiesDialog({
                     <strong className="capitalize text-slate-900">{installState?.channel || 'stable'}</strong>
                   </div>
                   <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Verified publisher</span>
+                    <strong className="text-slate-900">{installState?.publisher || 'Prabhjot Singh'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                     <span className="text-slate-500 block">Signature status</span>
                     <strong className="text-slate-900">{installState?.signedStatus || 'Pending verification'}</strong>
                   </div>

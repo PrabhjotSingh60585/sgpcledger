@@ -37,8 +37,12 @@ function copyFolderSync(from, to) {
   });
 }
 
+const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const manifestOnly = process.argv.includes('--manifest-only');
+
 // 1. Run Next.js production build to compile latest code changes
 const skipBuild = process.argv.includes('--skip-next-build');
+if (!manifestOnly) {
 if (!skipBuild) {
   console.log('Executing Next.js production build from the canonical root source...');
   execSync('cmd.exe /c "npm run build"', { cwd: rootDir, stdio: 'inherit' });
@@ -54,7 +58,7 @@ require('./copy-assets.js');
 if (fs.existsSync(stagingDir)) {
   try {
     fs.rmSync(stagingDir, { recursive: true, force: true });
-  } catch (_) {}
+  } catch (_) { }
 }
 fs.mkdirSync(stagingDir, { recursive: true });
 
@@ -146,13 +150,12 @@ if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
   fs.copyFileSync(directServer, nestedServer);
 }
 
-// Write clean staging package.json
-const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+// Skip duplicating rootPkg definition since it is parsed above
 let installedElectronVer = '45.2.3';
 try {
   const electronPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules', 'electron', 'package.json'), 'utf8'));
   if (electronPkg && electronPkg.version) installedElectronVer = String(electronPkg.version);
-} catch (_) {}
+} catch (_) { }
 
 // Copy version.json & files-manifest.json if present so fresh desktop installs carry exact release version
 for (const metaFile of ['version.json', 'files-manifest.json']) {
@@ -170,12 +173,29 @@ const stagingPkg = {
   version: rootPkg.version,
   description: 'SGPC Institutional Ledger ERP - Official Desktop Suite',
   author: 'Prabhjot Singh',
-  publisher: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
+  publisher: 'Prabhjot Singh',
   main: 'main.js',
   devDependencies: {
     electron: installedElectronVer,
   },
 };
+
+// Prepare WiX MSI license.rtf and logo bitmaps (banner/dialog) + stage MSI project hook
+const { prepareMsiAssets } = require('./desktop/prepare-msi-assets');
+prepareMsiAssets();
+const stagingDesktopScriptsDir = path.join(stagingDir, 'scripts', 'desktop');
+if (!fs.existsSync(stagingDesktopScriptsDir)) fs.mkdirSync(stagingDesktopScriptsDir, { recursive: true });
+for (const scriptFile of ['prepare-msi-assets.js', 'msi-project-created.js']) {
+  const srcHook = path.join(rootDir, 'scripts', 'desktop', scriptFile);
+  if (fs.existsSync(srcHook)) {
+    fs.copyFileSync(srcHook, path.join(stagingDesktopScriptsDir, scriptFile));
+  }
+}
+const stagingLicenseTxt = path.join(stagingDir, 'build', 'license.txt');
+if (fs.existsSync(path.join(rootDir, 'build', 'license.txt'))) {
+  if (!fs.existsSync(path.dirname(stagingLicenseTxt))) fs.mkdirSync(path.dirname(stagingLicenseTxt), { recursive: true });
+  fs.copyFileSync(path.join(rootDir, 'build', 'license.txt'), stagingLicenseTxt);
+}
 fs.writeFileSync(
   path.join(stagingDir, 'package.json'),
   JSON.stringify(stagingPkg, null, 2),
@@ -212,14 +232,16 @@ const builderConfig = {
     'public/**/*',
     'build/**/*',
     'bin/**/*',
+    '!scripts/**/*',
     '!local_biometric_db.json',
     '!biometric.config.json',
   ],
+  msiProjectCreated: './scripts/desktop/msi-project-created.js',
   win: {
     target: [
       { target: 'msi', arch: ['x64'] }
     ],
-    icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
+    icon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
     artifactName: 'SGPC-Ledger-${version}-${arch}.msi',
     signExecutable: Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK),
     forceCodeSigning: process.env.REQUIRE_CODE_SIGN === '1',
@@ -281,11 +303,10 @@ for (const existingName of fs.readdirSync(assetsDir)) {
     try {
       fs.unlinkSync(path.join(assetsDir, existingName));
       console.log(`Removed legacy EXE artifact from assets/: ${existingName}`);
-    } catch (_) {}
+    } catch (_) { }
   }
 }
 
-const msiFileName = `SGPC-Ledger-${rootPkg.version}-x64.msi`;
 if (fs.existsSync(outputDir)) {
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
@@ -294,9 +315,16 @@ if (fs.existsSync(outputDir)) {
       const destPath = path.join(assetsDir, file);
       fs.copyFileSync(srcPath, destPath);
       console.log(`Copied native MSI ${file} to assets/ directory.`);
+    } else if (/^(AutoInstall\.exe|SGPC Ledger Setup.*\.exe.*|latest\.yml)$/i.test(file)) {
+      try { fs.unlinkSync(path.join(outputDir, file)); } catch (_) {}
     }
   }
 }
+} else {
+  console.log('Manifest-only mode specified: skipping Next.js & Electron packaging...');
+}
+
+const msiFileName = `SGPC-Ledger-${rootPkg.version}-x64.msi`;
 
 // 7. Authenticode-sign executables, DLLs & native MSI package
 console.log('Signing generated MSI and application binaries...');
@@ -338,7 +366,7 @@ if (fs.existsSync(finalMsiPath)) {
     releaseDate: new Date().toISOString(),
     releaseNotes: `SGPC Ledger Desktop ${rootPkg.version} Native MSI release — preserves all Firebase auth, 2FA, Tally Live Sync, biometric hardware bridge, offline AES-GCM vault, and institutional data.`,
     minimumSupportedVersion: '5.0.0',
-    publisher: 'Shiromani Gurdwara Parbandhak Committee',
+    publisher: 'Prabhjot Singh',
   };
 
   // Sign update-manifest.json deterministically using release private key when configured;
@@ -393,15 +421,15 @@ if (fs.existsSync(finalMsiPath)) {
   fs.writeFileSync(
     path.join(assetsDir, 'RELEASE_NOTES.md'),
     `# SGPC Ledger Desktop ${rootPkg.version} (Native Windows MSI)\n\n` +
-      `- Package: \`${msiFileName}\` (${sizeMB} MB)\n` +
-      `- UpgradeCode: \`{E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77}\`\n` +
-      `- SHA-256: \`${sha256}\`\n\n` +
-      `## Installation & Silent Deployment\n` +
-      `\`\`\`powershell\n` +
-      `msiexec /i "${msiFileName}"\n` +
-      `msiexec /i "${msiFileName}" /qn /norestart\n` +
-      `msiexec /i "${msiFileName}" /L*v "%TEMP%\\SGPCLedger.log"\n` +
-      `\`\`\`\n`,
+    `- Package: \`${msiFileName}\` (${sizeMB} MB)\n` +
+    `- UpgradeCode: \`{E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77}\`\n` +
+    `- SHA-256: \`${sha256}\`\n\n` +
+    `## Installation & Silent Deployment\n` +
+    `\`\`\`powershell\n` +
+    `msiexec /i "${msiFileName}"\n` +
+    `msiexec /i "${msiFileName}" /qn /norestart\n` +
+    `msiexec /i "${msiFileName}" /L*v "%TEMP%\\SGPCLedger.log"\n` +
+    `\`\`\`\n`,
     'utf8'
   );
 
@@ -434,7 +462,7 @@ if (fs.existsSync(finalMsiPath)) {
       delete syncedVj.zipSha512;
       delete syncedVj.updaterSizeBytes;
       fs.writeFileSync(versionJsonPath, JSON.stringify(syncedVj, null, 2), 'utf8');
-    } catch (_) {}
+    } catch (_) { }
   }
 }
 
@@ -444,6 +472,6 @@ try {
   if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
   const otaStaging = path.join(rootDir, 'dist', 'ota-staging');
   if (fs.existsSync(otaStaging)) fs.rmSync(otaStaging, { recursive: true, force: true });
-} catch (_) {}
+} catch (_) { }
 
 console.log('=== NATIVE MSI BUILD & SIGNED MANIFEST GENERATION COMPLETE ===');

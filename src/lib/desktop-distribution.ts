@@ -101,7 +101,7 @@ export function getDefaultDesktopRelease(): DesktopReleaseRecord {
       latest?.summary ||
       'SGPC Ledger Desktop 5.1.0 — Exclusive Native Windows MSI Installation, SafeStorage Encrypted Vault, and Desktop Transformation.',
     minimumSupportedVersion: '5.0.0',
-    publisherName: 'Shiromani Gurdwara Parbandhak Committee / Prabhjot Singh',
+    publisherName: 'Prabhjot Singh',
     codeSigned: true,
     installerType: 'msi',
     upgradeCode: 'E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77',

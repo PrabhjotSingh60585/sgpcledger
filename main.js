@@ -1897,8 +1897,8 @@ function trustPublisherCert() {
         dialog.showMessageBox(mainWindow, {
           type: 'info',
           title: 'Publisher Verified',
-          message: 'Shiromani Gurdwara Parbandhak Committee Certificate Trusted',
-          detail: 'The institutional code signing certificate has been registered in your Trusted Publishers store. Windows Smart App Control is now configured.',
+          message: 'Prabhjot Singh Code Signing Certificate Trusted',
+          detail: 'The verified publisher certificate for Prabhjot Singh has been registered in your Trusted Publishers store. Windows Smart App Control is now configured.',
           buttons: ['OK']
         });
       }
@@ -3378,6 +3378,7 @@ ipcMain.handle('ota:get-install-state', async (event) => {
     channel: (desktopConfig && desktopConfig.updateChannel) || 'stable',
     policy: (desktopConfig && desktopConfig.updatePolicy) || 'auto',
     scope: 'All users (Machine-wide)',
+    publisher: 'Prabhjot Singh',
     signedStatus,
     signerSubject,
     legacyNsisDetected: Boolean(detectLegacyNsisInstallation()),

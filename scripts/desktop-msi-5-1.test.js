@@ -164,4 +164,45 @@ test('4. Download page, OTA API routes & Desktop Properties Settings use Native 
   assert.ok(workflowSrc.includes('SGPC-Ledger-*-x64.msi'));
   assert.ok(workflowSrc.includes('update-manifest.json'));
   assert.equal(dist.getDefaultDesktopRelease().installerType, 'msi');
+  assert.equal(dist.getDefaultDesktopRelease().publisherName, 'Prabhjot Singh');
+});
+
+test('5. Customized WiX MSI includes Agreement RTF, Feature Tree Details, Crest Logo BMPs & Verified Publisher Prabhjot Singh', () => {
+  const { prepareMsiAssets } = require('./desktop/prepare-msi-assets');
+  const { enhanceWixProjectXml } = require('./desktop/msi-project-created');
+
+  const assets = prepareMsiAssets();
+  assert.ok(fs.existsSync(assets.licenseRtf), 'license.rtf must be generated');
+  assert.ok(fs.existsSync(assets.bannerPath), 'wix-banner.bmp must be generated');
+  assert.ok(fs.existsSync(assets.dialogPath), 'wix-dialog.bmp must be generated');
+
+  const rtf = fs.readFileSync(assets.licenseRtf, 'utf8');
+  assert.ok(rtf.includes('Prabhjot Singh'), 'EULA RTF must include Verified Publisher Prabhjot Singh');
+  assert.ok(rtf.includes('END USER LICENSE AGREEMENT'));
+
+  const sampleWxs = `<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Product Id="*" Name="SGPC Ledger" UpgradeCode="E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77" Version="5.1.0" Manufacturer="Old">
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run"/>
+    <UIRef Id="WixUI_InstallDir"/><UI><Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallScopeDlg" Order="2">1</Publish></UI>
+    <Directory Id="TARGETDIR" Name="SourceDir"><Directory Id="ProgramFiles64Folder"><Directory Id="APPLICATIONFOLDER" Name="SGPC Ledger"/></Directory></Directory>
+    <Feature Id="ProductFeature" Absent="disallow"><ComponentGroupRef Id="ProductComponents"/></Feature>
+    <ComponentGroup Id="ProductComponents" Directory="APPLICATIONFOLDER"/>
+  </Product>
+</Wix>`;
+
+  const enhanced = enhanceWixProjectXml(sampleWxs);
+  assert.ok(enhanced.includes('Manufacturer="Prabhjot Singh"'));
+  assert.ok(enhanced.includes('Id="ARPPUBLISHER" Value="Prabhjot Singh"'));
+  assert.ok(enhanced.includes('WixUILicenseRtf'));
+  assert.ok(enhanced.includes('WixUIBannerBmp'));
+  assert.ok(enhanced.includes('WixUIDialogBmp'));
+  assert.ok(enhanced.includes('WixUI_FeatureTree'));
+  assert.ok(enhanced.includes('TallyLiveSyncFeature'));
+  assert.ok(enhanced.includes('BiometricBridgeFeature'));
+  assert.ok(enhanced.includes('OfflineVaultFeature'));
+  assert.ok(enhanced.includes('Animated Startup Splash'));
+
+  const signPs1 = fs.readFileSync(path.join(ROOT, 'scripts/sign-executables.ps1'), 'utf8');
+  assert.ok(signPs1.includes('CN=Prabhjot Singh'));
 });

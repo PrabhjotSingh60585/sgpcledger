@@ -7,53 +7,59 @@ Write-Host "   SGPC LEDGER AUTHENTICODE CODE SIGNING & SAC RESOLVER   " -Foregro
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # 1. Locate or create Code Signing Certificate
-$certSubject = "CN=Shiromani Gurdwara Parbandhak Committee, O=Shiromani Gurdwara Parbandhak Committee, OU=SGPC IT Division, C=IN"
-$cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -like "*Shiromani Gurdwara Parbandhak Committee*" } | Select-Object -First 1
+$certSubject = "CN=Prabhjot Singh, O=Prabhjot Singh, OU=SGPC Ledger Desktop, C=IN"
+$cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -like "*CN=Prabhjot Singh*" } | Select-Object -First 1
 
 if (-not $cert) {
-    Write-Host "[1/5] Generating Institutional Code Signing Certificate..." -ForegroundColor Yellow
+    Write-Host "[1/5] Generating Verified Publisher Certificate (Prabhjot Singh)..." -ForegroundColor Yellow
     $cert = New-SelfSignedCertificate `
         -Subject $certSubject `
         -CertStoreLocation Cert:\CurrentUser\My `
         -Type CodeSigningCert `
         -KeyUsage DigitalSignature `
-        -FriendlyName "Shiromani Gurdwara Parbandhak Committee - Ledger ERP" `
+        -FriendlyName "Prabhjot Singh - SGPC Ledger Verified Publisher" `
         -NotAfter (Get-Date).AddYears(10)
     Write-Host "Generated certificate: $($cert.Thumbprint)" -ForegroundColor Green
 } else {
     Write-Host "[1/5] Using existing Code Signing Certificate: $($cert.Thumbprint)" -ForegroundColor Green
 }
 
-# 2. Add certificate to Trusted Publisher and Root stores (CurrentUser and LocalMachine)
-Write-Host "[2/5] Registering Certificate in Trusted Root & Trusted Publisher stores..." -ForegroundColor Yellow
+# 2. Add certificate to Trusted Publisher and Root stores without blocking headless builds on hidden UI prompts
+Write-Host "[2/5] Registering Certificate in Trusted Publisher stores..." -ForegroundColor Yellow
 try {
-    $userRoot = New-Object System.Security.Cryptography.X509Certificates.X509Store("Root", "CurrentUser")
-    $userRoot.Open("ReadWrite")
-    $userRoot.Add($cert)
-    $userRoot.Close()
-
     $userPub = New-Object System.Security.Cryptography.X509Certificates.X509Store("TrustedPublisher", "CurrentUser")
     $userPub.Open("ReadWrite")
-    $userPub.Add($cert)
+    if (-not ($userPub.Certificates | Where-Object { $_.Thumbprint -eq $cert.Thumbprint })) {
+        $userPub.Add($cert)
+    }
     $userPub.Close()
-    Write-Host "Successfully registered in CurrentUser stores." -ForegroundColor Green
+    Write-Host "Successfully registered in CurrentUser\TrustedPublisher store." -ForegroundColor Green
 } catch {
-    Write-Warning "Notice adding to CurrentUser stores: $_"
+    Write-Warning "Notice adding to CurrentUser\TrustedPublisher store: $_"
 }
 
-try {
-    $lmRoot = New-Object System.Security.Cryptography.X509Certificates.X509Store("Root", "LocalMachine")
-    $lmRoot.Open("ReadWrite")
-    $lmRoot.Add($cert)
-    $lmRoot.Close()
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+    try {
+        $lmRoot = New-Object System.Security.Cryptography.X509Certificates.X509Store("Root", "LocalMachine")
+        $lmRoot.Open("ReadWrite")
+        if (-not ($lmRoot.Certificates | Where-Object { $_.Thumbprint -eq $cert.Thumbprint })) {
+            $lmRoot.Add($cert)
+        }
+        $lmRoot.Close()
 
-    $lmPub = New-Object System.Security.Cryptography.X509Certificates.X509Store("TrustedPublisher", "LocalMachine")
-    $lmPub.Open("ReadWrite")
-    $lmPub.Add($cert)
-    $lmPub.Close()
-    Write-Host "Successfully registered in LocalMachine stores." -ForegroundColor Green
-} catch {
-    # Non-elevated fallback, CurrentUser is sufficient
+        $lmPub = New-Object System.Security.Cryptography.X509Certificates.X509Store("TrustedPublisher", "LocalMachine")
+        $lmPub.Open("ReadWrite")
+        if (-not ($lmPub.Certificates | Where-Object { $_.Thumbprint -eq $cert.Thumbprint })) {
+            $lmPub.Add($cert)
+        }
+        $lmPub.Close()
+        Write-Host "Successfully registered in LocalMachine Root & TrustedPublisher stores." -ForegroundColor Green
+    } catch {
+        Write-Warning "Notice adding to LocalMachine stores: $_"
+    }
+} else {
+    Write-Host "Skipping LocalMachine Root auto-import (not elevated); Install-Auto.bat / TrustedPublisher CER handles local machine trust." -ForegroundColor DarkGray
 }
 
 # 3. Export Public Certificate (.cer)
@@ -100,7 +106,7 @@ cd /d "%~dp0"
 echo [1/4] Unblocking downloaded files to prevent SmartScreen warnings...
 powershell -NoProfile -Command "Get-ChildItem -Path '%~dp0' -Recurse -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue"
 
-echo [2/4] Registering SGPC Institutional Certificate into Trusted Root & Publisher...
+echo [2/4] Registering Verified Publisher Certificate (Prabhjot Singh) into Trusted Root & Publisher...
 if exist "%~dp0SGPC_Ledger_Publisher.cer" (
     certutil -addstore -f "Root" "%~dp0SGPC_Ledger_Publisher.cer" >nul 2>&1
     certutil -addstore -f "TrustedPublisher" "%~dp0SGPC_Ledger_Publisher.cer" >nul 2>&1

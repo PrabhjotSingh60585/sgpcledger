@@ -172,8 +172,8 @@ export default function DownloadDesktopPage() {
                 <span className="font-semibold">Native Windows Installer (.msi) · x64</span>
               </div>
               <div className="flex items-center justify-between rounded-xl border p-3">
-                <span className="text-muted-foreground">Publisher</span>
-                <span className="font-semibold text-right">{release?.publisherName || 'SGPC / Prabhjot Singh'}</span>
+                <span className="text-muted-foreground">Verified Publisher</span>
+                <span className="font-semibold text-right">{release?.publisherName || 'Prabhjot Singh'}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl border p-3">
                 <span className="text-muted-foreground">Code Signing</span>
