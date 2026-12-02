@@ -47,11 +47,25 @@ targetDirs.forEach((dir) => {
   // injected by the runtime environment, not embedded in distributable artifacts.
   // This also avoids copying the same potentially large config files repeatedly.
 
-  // 3. Ensure complete Next.js server runtime files (e.g. cpu-profile, get-network-host) exist in standalone
-  const nextDistSrc = path.join(rootDir, 'node_modules', 'next', 'dist');
-  const nextDistDest = path.join(dir, 'node_modules', 'next', 'dist');
-  if (fs.existsSync(nextDistSrc) && fs.existsSync(path.join(dir, 'node_modules', 'next'))) {
+  // 3. Ensure complete Next.js server runtime files (package.json, dist, and direct dependencies) exist in standalone
+  const nextRootSrc = path.join(rootDir, 'node_modules', 'next');
+  const nextRootDest = path.join(dir, 'node_modules', 'next');
+  const nextDistSrc = path.join(nextRootSrc, 'dist');
+  const nextDistDest = path.join(nextRootDest, 'dist');
+  if (fs.existsSync(nextDistSrc) && fs.existsSync(path.join(dir, 'node_modules'))) {
+    if (!fs.existsSync(nextRootDest)) fs.mkdirSync(nextRootDest, { recursive: true });
+    const nextPkgSrc = path.join(nextRootSrc, 'package.json');
+    if (fs.existsSync(nextPkgSrc)) {
+      fs.copyFileSync(nextPkgSrc, path.join(nextRootDest, 'package.json'));
+    }
     copyFolderSync(nextDistSrc, nextDistDest);
+    for (const dep of ['@next/env', '@swc/helpers', 'caniuse-lite', 'postcss', 'styled-jsx']) {
+      const depSrc = path.join(rootDir, 'node_modules', dep);
+      const depDest = path.join(dir, 'node_modules', dep);
+      if (fs.existsSync(depSrc)) {
+        copyFolderSync(depSrc, depDest);
+      }
+    }
   }
 
   // 5. Copy biometric configurations and local database

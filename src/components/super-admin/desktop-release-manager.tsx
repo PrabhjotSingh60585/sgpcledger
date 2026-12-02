@@ -2,11 +2,14 @@
 
 import * as React from 'react';
 import { getAuth } from 'firebase/auth';
+import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import {
   CheckCircle2,
   CloudUpload,
   ExternalLink,
+  FileUp,
   History,
+  Loader2,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -26,8 +29,12 @@ export function DesktopReleaseManager() {
   const [history, setHistory] = React.useState<DesktopReleaseRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState(0);
+  const [uploadedFileName, setUploadedFileName] = React.useState('');
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [form, setForm] = React.useState({
     version: CURRENT_APP_VERSION,
@@ -77,6 +84,81 @@ export function DesktopReleaseManager() {
     () => normalizeGoogleDriveLinks(form.googleDriveUrl),
     [form.googleDriveUrl]
   );
+
+  const handleInstallerUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+    setNotice('');
+    if (!/\.(exe|msi|zip)$/i.test(file.name)) {
+      setError('Select a valid Windows installer (.exe, .msi) or portable archive (.zip).');
+      return;
+    }
+    const user = getAuth().currentUser;
+    if (!user) {
+      setError('Developer authentication required before uploading an installer.');
+      return;
+    }
+
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadedFileName(file.name);
+    try {
+      const sizeMb = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+      let sha256Hex = '';
+      try {
+        const buffer = await file.arrayBuffer();
+        const digest = await crypto.subtle.digest('SHA-256', buffer);
+        sha256Hex = Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      } catch {
+        sha256Hex = '';
+      }
+
+      const targetVersion = (form.version || CURRENT_APP_VERSION).trim() || CURRENT_APP_VERSION;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const objectRef = storageRef(getStorage(), `desktop-releases/${targetVersion}/${Date.now()}-${safeName}`);
+      const task = uploadBytesResumable(objectRef, file, {
+        contentType: file.type || 'application/octet-stream',
+      });
+
+      const downloadUrl = await new Promise<string>((resolve, reject) => {
+        task.on(
+          'state_changed',
+          (snapshot) => {
+            if (snapshot.totalBytes > 0) {
+              setUploadProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
+            }
+          },
+          (uploadErr) => reject(uploadErr),
+          async () => {
+            try {
+              resolve(await getDownloadURL(task.snapshot.ref));
+            } catch (urlErr) {
+              reject(urlErr);
+            }
+          }
+        );
+      });
+
+      setForm((prev) => ({
+        ...prev,
+        version: targetVersion,
+        googleDriveUrl: downloadUrl,
+        installerSize: sizeMb,
+        sha256Checksum: sha256Hex || prev.sha256Checksum,
+        releaseDate: new Date().toISOString().slice(0, 10),
+      }));
+      setUploadProgress(100);
+      setNotice(
+        `Uploaded ${file.name} (${sizeMb}${sha256Hex ? `, SHA-256: ${sha256Hex.slice(0, 12)}…` : ''}). Click "Publish Release" below to make it live.`
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Installer upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,6 +257,64 @@ export function DesktopReleaseManager() {
         )}
 
         <form onSubmit={handlePublish} className="grid gap-3 md:grid-cols-2">
+          <div className="md:col-span-2 rounded-xl border border-dashed border-[#102D50]/35 bg-slate-50 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-[#102D50]">
+                  Upload Latest Installer (.exe / .msi / .zip)
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Uploads directly to Firebase Storage and auto-fills the download URL, file size, and SHA-256 hash.
+                </p>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".exe,.msi,.zip"
+                className="hidden"
+                onChange={(e) => {
+                  const chosen = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  void handleInstallerUpload(chosen);
+                }}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={uploading || busy}
+                onClick={() => fileInputRef.current?.click()}
+                className="border-[#102D50]/30 bg-white font-semibold text-[#102D50] hover:bg-slate-100"
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Uploading {uploadProgress}%…
+                  </>
+                ) : (
+                  <>
+                    <FileUp className="mr-1.5 h-3.5 w-3.5" />
+                    Select Installer File
+                  </>
+                )}
+              </Button>
+            </div>
+            {(uploading || uploadedFileName) && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-slate-700">
+                  <span className="truncate">{uploadedFileName}</span>
+                  <span className="font-mono">{uploadProgress}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full bg-[#102D50] transition-all"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <label className="space-y-1 text-xs font-semibold">
             Latest Version (SemVer)
             <Input
