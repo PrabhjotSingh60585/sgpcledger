@@ -31,6 +31,10 @@ import {
   dispatchDocumentCommand,
   type ActiveDocumentWorkspaceState,
 } from '@/lib/desktop-document-workspace';
+import { purgeOfflineVault } from '@/lib/offline/desktop-local-db-5';
+import { DesktopPropertiesDialog } from './desktop-properties-dialog';
+import { DESKTOP_PREFS_UPDATED_EVENT, useDesktopRuntime } from './desktop-runtime-provider';
+import { revalidateWorkspacesForContext } from '@/lib/desktop-workspace-store';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -159,6 +163,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
+  const desktopRuntime = useDesktopRuntime();
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
   const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
   const [gatewayOpen, setGatewayOpen] = useState(false);
@@ -211,6 +216,31 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.desktopDensity = prefs.rowDensity || 'comfortable';
     document.documentElement.dataset.desktopReducedMotion = prefs.reducedMotion ? '1' : '0';
   }, [prefs.rowDensity, prefs.reducedMotion]);
+
+  // Revalidate open workspaces & split view whenever portal, branch, or financial year changes
+  useEffect(() => {
+    const branchScope = String(currentBranchId || 'default');
+    const fyScope = String(selectedFinancialYear || '2026-27');
+    setOpenTabs((prev) => {
+      const descriptors = prev.map((t, i) => ({
+        key: `${portalId}|${branchScope}|${fyScope}|${t.path}`,
+        portalId,
+        branchId: branchScope,
+        financialYear: fyScope,
+        path: t.path,
+        label: t.label,
+        pinned: Boolean(t.pinned),
+        lastAccessedAt: Date.now() - i,
+      }));
+      const { authorizedTabs, removedCount } = revalidateWorkspacesForContext(descriptors, {
+        portalId,
+        branchId: branchScope,
+        financialYear: fyScope,
+      });
+      if (removedCount === 0) return prev;
+      return authorizedTabs.map((t) => ({ path: t.path, label: t.label, pinned: t.pinned }));
+    });
+  }, [portalId, currentBranchId, selectedFinancialYear]);
 
   useEffect(() => {
     const onDirty = () => setDirtyTick((t) => t + 1);
@@ -294,6 +324,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       }
       const next = { ...prev, ...patch };
       saveDesktopPreferences(next, userId);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(DESKTOP_PREFS_UPDATED_EVENT));
+      }
       return next;
     });
   };
@@ -741,6 +774,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       if (!ok) return;
     }
     clearActiveOfflineSession();
+    await purgeOfflineVault({ userId: userId || undefined }).catch(() => {});
     try {
       await auth?.signOut();
     } catch { }
@@ -960,6 +994,17 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             </button>
           );
         })}
+        <button
+          type="button"
+          title="Desktop Properties & Settings (F12)"
+          aria-label="Desktop Properties and Settings"
+          data-desktop-settings
+          onClick={() => setPrefsOpen(true)}
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-white/20 bg-white/5 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]"
+        >
+          <Settings className="h-3.5 w-3.5 text-[#D4A843]" />
+          <span className="hidden lg:inline">Settings</span>
+        </button>
         <button
           type="button"
           title="More desktop commands"
@@ -1424,9 +1469,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
+              title="SGPC Ledger Desktop 5.1 (upgraded from Desktop 5.0)"
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> Desktop 5.0
+              <RefreshCw className="h-3 w-3" /> Desktop 5.1
             </button>
           </div>
         </footer>
@@ -1535,109 +1581,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         onSelectFeature={(feat) => navigateTo(feat.route, feat.code)}
       />
 
-      <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black">Desktop 5.0 Layout, Density &amp; Theme Studio</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 text-xs">
-            <div className="space-y-1.5">
-              <div className="font-semibold">Navigation Layout</div>
-              <div className="grid grid-cols-2 gap-2">
-                {(['upper', 'focus'] as DesktopLayoutMode[]).map((mode) => (
-                  <Button
-                    key={mode}
-                    size="sm"
-                    variant={(prefs.layoutMode === 'focus') === (mode === 'focus') ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ layoutMode: mode })}
-                  >
-                    {mode === 'focus' ? 'Focus Mode' : 'Command Header'}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Function-Key Shortcut Bar</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['lower', 'upper', 'hidden'] as DesktopShortcutBarPosition[]).map((pos) => (
-                  <Button
-                    key={pos}
-                    size="sm"
-                    variant={prefs.shortcutBarPosition === pos ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ shortcutBarPosition: pos })}
-                  >
-                    {pos}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Table Row Density</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['comfortable', 'compact', 'dense'] as DesktopRowDensity[]).map((den) => (
-                  <Button
-                    key={den}
-                    size="sm"
-                    variant={prefs.rowDensity === den ? 'default' : 'outline'}
-                    className="capitalize text-xs"
-                    onClick={() => updatePrefs({ rowDensity: den })}
-                  >
-                    {den}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold">Theme Preset (All 6 Themes)</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['navy', 'light', 'dark', 'slate', 'heritage', 'system'] as DesktopThemePreset[]).map(
-                  (theme) => (
-                    <Button
-                      key={theme}
-                      size="sm"
-                      variant={prefs.theme === theme ? 'default' : 'outline'}
-                      className="capitalize text-xs"
-                      onClick={() => updatePrefs({ theme })}
-                    >
-                      {theme}
-                    </Button>
-                  )
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t">
-              <Button
-                type="button"
-                size="sm"
-                variant={prefs.reducedMotion ? 'default' : 'outline'}
-                onClick={() => updatePrefs({ reducedMotion: !prefs.reducedMotion })}
-                className="text-xs"
-              >
-                Reduced Motion: {prefs.reducedMotion ? 'ON' : 'OFF'}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={autoLaunchEnabled ? 'default' : 'outline'}
-                onClick={async () => {
-                  const next = !autoLaunchEnabled;
-                  setAutoLaunchEnabled(next);
-                  await (window as any).electronAPI?.setAutoLaunch?.(next);
-                }}
-                className="text-xs"
-              >
-                Start w/ Windows: {autoLaunchEnabled ? 'ON' : 'OFF'}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DesktopPropertiesDialog
+        open={prefsOpen}
+        onOpenChange={setPrefsOpen}
+        prefs={prefs}
+        autoLaunchEnabled={autoLaunchEnabled}
+        highContrast={desktopRuntime.highContrast}
+        onToggleHighContrast={(enabled) => desktopRuntime.setHighContrast(enabled)}
+        onApplyPrefs={async (next, nextAutoLaunch) => {
+          updatePrefs(next);
+          if (nextAutoLaunch !== autoLaunchEnabled) {
+            setAutoLaunchEnabled(nextAutoLaunch);
+            await (window as any).electronAPI?.setAutoLaunch?.(nextAutoLaunch);
+          }
+          toast({ title: 'Desktop Properties Applied', description: 'Personal desktop settings updated cleanly.' });
+        }}
+        onOpenKeyGuideManager={() => {
+          setPrefsOpen(false);
+          setKeyGuideManagerOpen(true);
+        }}
+        onOpenDiagnostics={() => {
+          setPrefsOpen(false);
+          setDiagnosticsOpen(true);
+        }}
+      />
 
       <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
       <AboutDesktopDialog

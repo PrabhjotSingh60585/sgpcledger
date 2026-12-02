@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { Suspense } from 'react';
 import type { PdfSettings, Salary, Employee } from '@/lib/types';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { maskAccountNumber } from '@/lib/security/masking';
 
 export const dynamic = 'force-dynamic';
 
@@ -190,11 +191,6 @@ function ApprovedSalaryReportContent() {
     const [isFullscreen, setIsFullscreen] = React.useState(false);
 
     const handleSaveToDrive = async () => {
-        const accessToken = currentUserProfile?.gmailAccessToken;
-        if (!accessToken) {
-            toast({ variant: 'destructive', title: 'Google Drive Auth Required', description: 'Please connect your Google Account in BRS/Receipts settings first.' });
-            return;
-        }
         if (filteredSalaries.length === 0) return;
 
         setIsSavingToDrive(true);
@@ -255,11 +251,20 @@ function ApprovedSalaryReportContent() {
             const pdfBase64 = doc.output('datauristring').split(',')[1];
             const fileName = `bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}.pdf`;
 
-            const res = await uploadApprovedSalaryToDriveAction({ accessToken, fileName, fileBase64: pdfBase64 });
-            if (res.success) {
+            const idToken = currentUser ? await currentUser.getIdToken() : '';
+            const proxyRes = await fetch('/api/google-drive/proxy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+                },
+                body: JSON.stringify({ action: 'save-pdf-base64', fileName, fileBase64: pdfBase64 }),
+            });
+            const res = await proxyRes.json();
+            if (proxyRes.ok && res.success) {
                 toast({ title: 'Saved to Drive', description: `Uploaded successfully as: ${fileName}` });
             } else {
-                throw new Error(res.error || 'Upload error');
+                throw new Error(res.error || 'Connect your institutional Google Account in Integrations first.');
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Drive Save Failed', description: err.message });
@@ -269,11 +274,6 @@ function ApprovedSalaryReportContent() {
     };
 
     const handleExportToSheets = async () => {
-        const accessToken = currentUserProfile?.gmailAccessToken;
-        if (!accessToken) {
-            toast({ variant: 'destructive', title: 'Google Sheets Auth Required', description: 'Please connect your Google Account in BRS/Receipts settings first.' });
-            return;
-        }
         if (filteredSalaries.length === 0) return;
 
         setIsExportingToSheets(true);
@@ -299,12 +299,21 @@ function ApprovedSalaryReportContent() {
                 `=SUM(F2:F${totalRowIdx - 1})`
             ]);
 
-            const res = await exportApprovedSalaryToGoogleSheetsAction({ accessToken, title, headers, rows });
-            if (res.success && res.spreadsheetUrl) {
+            const idToken = currentUser ? await currentUser.getIdToken() : '';
+            const proxyRes = await fetch('/api/google-drive/proxy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+                },
+                body: JSON.stringify({ action: 'export-sheets', title, headers, rows }),
+            });
+            const res = await proxyRes.json();
+            if (proxyRes.ok && res.success && res.spreadsheetUrl) {
                 toast({ title: 'Exported to Sheets', description: 'Redirecting to your Google Sheet...' });
                 window.open(res.spreadsheetUrl, '_blank');
             } else {
-                throw new Error(res.error || 'Sheets export error');
+                throw new Error(res.error || 'Connect your institutional Google Account in Integrations first.');
             }
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Sheets Export Failed', description: err.message });
@@ -576,7 +585,8 @@ function ApprovedSalaryReportContent() {
                                                     <div className="text-[10px] font-bold text-muted-foreground uppercase print:text-black">{employee?.designation}</div>
                                                 </TableCell>
                                                 <TableCell className="font-mono font-bold text-slate-600 print:text-black">
-                                                    {employee?.accountNumber || 'N/A'}
+                                                    <span className="print:hidden">{maskAccountNumber(employee?.accountNumber)}</span>
+                                                    <span className="hidden print:inline">{employee?.accountNumber || 'N/A'}</span>
                                                 </TableCell>
                                                 <TableCell className="font-mono text-xs uppercase print:text-black">
                                                     {employee?.ifscCode || 'N/A'}

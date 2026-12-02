@@ -63,7 +63,7 @@ test('2. Continuous Audit Intelligence flags duplicate bills and >= ₹5,000 mis
 });
 
 test('3. Desktop 5.0 manifest, Copilot API & Encrypted Local Vault exist cleanly', () => {
-  assert.equal(manifest.CURRENT_APP_VERSION, '5.0.0');
+  assert.ok(['5.0.0', '5.1.0'].includes(manifest.CURRENT_APP_VERSION));
   const copilotSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/desktop-copilot/route.ts'), 'utf8');
   assert.ok(copilotSrc.includes('advisoryOnly: true'));
   const vaultSrc = fs.readFileSync(path.join(ROOT, 'src/lib/offline/desktop-local-db-5.ts'), 'utf8');

@@ -22,6 +22,9 @@ import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { getStoredJournalVouchers } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { maskAccountNumber } from '@/lib/security/masking';
+
+type GatewayFilterScope = 'all' | 'commands' | 'vouchers' | 'staff' | 'reports' | 'recent' | 'pinned';
 
 interface GatewayResultEntry {
   id: string;
@@ -32,8 +35,19 @@ interface GatewayResultEntry {
   path: string;
   shortcut?: string;
   kind: 'command' | 'register' | 'report' | 'record';
+  recordCategory?: 'voucher' | 'staff' | 'student' | 'account';
   baseCommand?: GatewayCommand;
 }
+
+const FILTER_TABS: Array<{ id: GatewayFilterScope; label: string }> = [
+  { id: 'all', label: 'All results' },
+  { id: 'commands', label: 'Commands' },
+  { id: 'vouchers', label: 'Vouchers' },
+  { id: 'staff', label: 'Staff' },
+  { id: 'reports', label: 'Reports' },
+  { id: 'recent', label: 'Recent' },
+  { id: 'pinned', label: 'Pinned' },
+];
 
 interface SgpcGatewayDialogProps {
   open: boolean;
@@ -64,7 +78,14 @@ export function SgpcGatewayDialog({
     expenses = [],
   } = useData();
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [filterScope, setFilterScope] = useState<GatewayFilterScope>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 110);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const portalId: PortalId | 'unknown' = resolvePortalIdSafe(
     currentUserRole,
@@ -75,12 +96,12 @@ export function SgpcGatewayDialog({
   const journalVouchers = useMemo(() => getStoredJournalVouchers(), [open]);
 
   const results = useMemo<GatewayResultEntry[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     const entries: GatewayResultEntry[] = [];
 
     // 1. Authorized Core & Module Commands
     const desktop = isElectronDesktopRuntime();
-    const cmds = searchGatewayCommands(query, portalId).filter((command) =>
+    const cmds = searchGatewayCommands(debouncedQuery, portalId).filter((command) =>
       desktop ? isDesktopCommandVisible(command.path) : command.code !== 'PL'
     );
     for (const c of cmds) {
@@ -89,7 +110,7 @@ export function SgpcGatewayDialog({
         code: c.code,
         label: c.label,
         punjabiLabel: c.punjabiLabel,
-        subtitle: c.module,
+        subtitle: `Command · ${c.module}`,
         path: c.path,
         shortcut: c.shortcut,
         kind: 'command',
@@ -98,51 +119,54 @@ export function SgpcGatewayDialog({
     }
 
     const canOperational = portalId !== 'unknown' && portalId !== 'developer' && portalId !== 'student';
+    const allowDeepCategories = q.length >= 2 || filterScope === 'vouchers' || filterScope === 'staff' || filterScope === 'reports';
 
     // 2. Inventory 18 Registers & Transport 13 Registers (only when query present or authorized)
-    if (canOperational && q.length >= 2) {
+    if (canOperational && allowDeepCategories) {
       const canUse = (code: string) => SGPC_GATEWAY_COMMANDS.some((command) => command.code === code && isCommandAuthorizedForPortal(command, portalId));
-      for (const reg of canUse('IR') ? INVENTORY_18_REGISTERS : []) {
-        const code = `IR${reg.number}`;
-        if (
-          reg.title.toLowerCase().includes(q) ||
-          reg.punjabiTitle.toLowerCase().includes(q) ||
-          code.toLowerCase().includes(q) || `inv${reg.number}`.includes(q) ||
-          'inventory'.includes(q) ||
-          'register'.includes(q)
-        ) {
-          entries.push({
-            id: `invreg:${reg.id}`,
-            code,
-            label: `${reg.number}. ${reg.title}`,
-            punjabiLabel: reg.punjabiTitle,
-            subtitle: 'Inventory 18 Registers',
-            path: `/dashboard/inventory?tab=digital-registers&register=${reg.id}`,
-            shortcut: gatewayShortcut(code),
-            kind: 'register',
-          });
+      if (q.length >= 2) {
+        for (const reg of canUse('IR') ? INVENTORY_18_REGISTERS : []) {
+          const code = `IR${reg.number}`;
+          if (
+            reg.title.toLowerCase().includes(q) ||
+            reg.punjabiTitle.toLowerCase().includes(q) ||
+            code.toLowerCase().includes(q) || `inv${reg.number}`.includes(q) ||
+            'inventory'.includes(q) ||
+            'register'.includes(q)
+          ) {
+            entries.push({
+              id: `invreg:${reg.id}`,
+              code,
+              label: `${reg.number}. ${reg.title}`,
+              punjabiLabel: reg.punjabiTitle,
+              subtitle: 'Inventory 18 Registers',
+              path: `/dashboard/inventory?tab=digital-registers&register=${reg.id}`,
+              shortcut: gatewayShortcut(code),
+              kind: 'register',
+            });
+          }
         }
-      }
 
-      for (const reg of canUse('VL') ? TRANSPORT_13_REGISTERS : []) {
-        const code = `TR${reg.number}`;
-        if (
-          reg.title.toLowerCase().includes(q) ||
-          reg.punjabiTitle.toLowerCase().includes(q) ||
-          code.toLowerCase().includes(q) ||
-          'transport'.includes(q) ||
-          'logbook'.includes(q)
-        ) {
-          entries.push({
-            id: `trreg:${reg.id}`,
-            code,
-            label: `${reg.number}. ${reg.title}`,
-            punjabiLabel: reg.punjabiTitle,
-            subtitle: 'Transport 13 Registers',
-            path: `/dashboard/fleet?tab=logbook_registers&register=${reg.id}`,
-            shortcut: gatewayShortcut(code),
-            kind: 'register',
-          });
+        for (const reg of canUse('VL') ? TRANSPORT_13_REGISTERS : []) {
+          const code = `TR${reg.number}`;
+          if (
+            reg.title.toLowerCase().includes(q) ||
+            reg.punjabiTitle.toLowerCase().includes(q) ||
+            code.toLowerCase().includes(q) ||
+            'transport'.includes(q) ||
+            'logbook'.includes(q)
+          ) {
+            entries.push({
+              id: `trreg:${reg.id}`,
+              code,
+              label: `${reg.number}. ${reg.title}`,
+              punjabiLabel: reg.punjabiTitle,
+              subtitle: 'Transport 13 Registers',
+              path: `/dashboard/fleet?tab=logbook_registers&register=${reg.id}`,
+              shortcut: gatewayShortcut(code),
+              kind: 'register',
+            });
+          }
         }
       }
 
@@ -153,6 +177,7 @@ export function SgpcGatewayDialog({
           continue;
         }
         if (
+          !q ||
           code.toLowerCase().includes(q) || rpt.title.toLowerCase().includes(q) ||
           (rpt.punjabiTitle && rpt.punjabiTitle.toLowerCase().includes(q)) ||
           rpt.category.toLowerCase().includes(q)
@@ -170,35 +195,38 @@ export function SgpcGatewayDialog({
         }
       }
 
-      // 4. Authorized Record, Ledger Account, Voucher & Student Search (strictly within user's authorized branch dataset)
-      if (q.length >= 2) {
+      // 4. Authorized Record, Ledger Account, Voucher & Student Search (strictly within user's authorized branch dataset & masked identifiers)
+      if (allowDeepCategories) {
         let recHits = 0;
-        for (const acc of accounts) {
-          const accCode = String(acc.code || '');
-          const accName = String(acc.name || '');
-          const accPa = String(acc.punjabiName || '');
-          if (
-            accCode.toLowerCase().includes(q) ||
-            accName.toLowerCase().includes(q) ||
-            accPa.toLowerCase().includes(q)
-          ) {
-            entries.push({
-              id: `acc:${acc.id}`,
-              code: accCode || 'ACC',
-              label: `${accCode ? `${accCode} · ` : ''}${accName}`,
-              punjabiLabel: accPa || undefined,
-              subtitle: `Ledger Account · ${acc.category}`,
-              path: `/dashboard/accounts?tab=general_ledger&accountId=${encodeURIComponent(acc.id)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 4) break;
+        if (q.length >= 2) {
+          for (const acc of accounts) {
+            const accCode = String(acc.code || '');
+            const accName = String(acc.name || '');
+            const accPa = String(acc.punjabiName || '');
+            if (
+              accCode.toLowerCase().includes(q) ||
+              accName.toLowerCase().includes(q) ||
+              accPa.toLowerCase().includes(q)
+            ) {
+              entries.push({
+                id: `acc:${acc.id}`,
+                code: accCode || 'ACC',
+                label: `${accCode ? `${accCode} · ` : ''}${accName}`,
+                punjabiLabel: accPa || undefined,
+                subtitle: `Ledger Account · ${acc.category}`,
+                path: `/dashboard/accounts?tab=general_ledger&accountId=${encodeURIComponent(acc.id)}`,
+                kind: 'record',
+                recordCategory: 'account',
+              });
+              recHits++;
+              if (recHits >= 4) break;
+            }
           }
         }
         for (const jv of journalVouchers) {
           const vNo = String(jv.voucherNumber || jv.referenceNumber || jv.id || '');
           const narration = String(jv.narration || '');
-          if (vNo.toLowerCase().includes(q) || narration.toLowerCase().includes(q)) {
+          if (!q || vNo.toLowerCase().includes(q) || narration.toLowerCase().includes(q)) {
             entries.push({
               id: `jv:${jv.id}`,
               code: 'JV',
@@ -206,15 +234,16 @@ export function SgpcGatewayDialog({
               subtitle: `Journal Voucher · Rs ${Number(jv.totalDebit || 0).toLocaleString('en-IN')}`,
               path: `/dashboard/accounts?tab=vouchers&search=${encodeURIComponent(vNo)}`,
               kind: 'record',
+              recordCategory: 'voucher',
             });
             recHits++;
-            if (recHits >= 8) break;
+            if (recHits >= 10) break;
           }
         }
         for (const exp of expenses) {
           const desc = String((exp as any).description || (exp as any).accountHead || '');
           const vNo = String((exp as any).voucherNo || (exp as any).referenceNumber || exp.id || '');
-          if (vNo.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) {
+          if (!q || vNo.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) {
             entries.push({
               id: `exp:${exp.id}`,
               code: 'EXP',
@@ -222,84 +251,105 @@ export function SgpcGatewayDialog({
               subtitle: `Voucher / Expense · Rs ${Number((exp as any).amount || 0).toLocaleString('en-IN')}`,
               path: `/dashboard/accounts?tab=day_book&search=${encodeURIComponent(desc || vNo)}`,
               kind: 'record',
+              recordCategory: 'voucher',
             });
             recHits++;
-            if (recHits >= 11) break;
+            if (recHits >= 16) break;
           }
         }
-        for (const stu of students) {
-          const stuName = String(stu.name || '');
-          const admNo = String(stu.admissionNo || stu.id || '');
-          const classLabel = [stu.className, stu.section].filter(Boolean).join(' ');
-          if (stuName.toLowerCase().includes(q) || admNo.toLowerCase().includes(q)) {
-            entries.push({
-              id: `stu:${stu.id}`,
-              code: 'STU',
-              label: `${stuName}${admNo ? ` (${admNo})` : ''}`,
-              subtitle: `Student Record${classLabel ? ` · ${classLabel}` : ''}`,
-              path: `/dashboard/student-management?search=${encodeURIComponent(admNo || stuName)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 15) break;
+        if (q.length >= 2) {
+          for (const stu of students) {
+            const stuName = String(stu.name || '');
+            const admNo = String(stu.admissionNo || stu.id || '');
+            const classLabel = [stu.className, stu.section].filter(Boolean).join(' ');
+            if (stuName.toLowerCase().includes(q) || admNo.toLowerCase().includes(q)) {
+              entries.push({
+                id: `stu:${stu.id}`,
+                code: 'STU',
+                label: `${stuName}${admNo ? ` (${admNo})` : ''}`,
+                subtitle: `Student Record${classLabel ? ` · ${classLabel}` : ''}`,
+                path: `/dashboard/student-management?search=${encodeURIComponent(admNo || stuName)}`,
+                kind: 'record',
+                recordCategory: 'student',
+              });
+              recHits++;
+              if (recHits >= 20) break;
+            }
           }
-        }
-        for (const r of studentReceipts) {
-          const recNo = String(r.receiptNumber || r.id || '');
-          const name = String(r.studentName || '');
-          if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
-            entries.push({
-              id: `rcpt:${r.id}`,
-              code: 'REC',
-              label: `Receipt #${recNo} — ${name || 'Student'}`,
-              subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
-              path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 19) break;
+          for (const r of studentReceipts) {
+            const recNo = String(r.receiptNumber || r.id || '');
+            const name = String(r.studentName || '');
+            if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
+              entries.push({
+                id: `rcpt:${r.id}`,
+                code: 'REC',
+                label: `Receipt #${recNo} — ${name || 'Student'}`,
+                subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
+                path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
+                kind: 'record',
+                recordCategory: 'voucher',
+              });
+              recHits++;
+              if (recHits >= 24) break;
+            }
           }
-        }
-        for (const b of bills) {
-          const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
-          const vendor = String((b as any).vendorName || (b as any).partyName || '');
-          if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
-            entries.push({
-              id: `bill:${b.id}`,
-              code: 'BIL',
-              label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
-              subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
-              path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
-              kind: 'record',
-            });
-            recHits++;
-            if (recHits >= 23) break;
+          for (const b of bills) {
+            const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
+            const vendor = String((b as any).vendorName || (b as any).partyName || '');
+            if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
+              entries.push({
+                id: `bill:${b.id}`,
+                code: 'BIL',
+                label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
+                subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
+                path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
+                kind: 'record',
+                recordCategory: 'voucher',
+              });
+              recHits++;
+              if (recHits >= 28) break;
+            }
           }
         }
         for (const emp of employees) {
           const empName = String(emp.name || '');
           const empCode = String(emp.employeeId || emp.id || '');
-          if (empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
+          if (!q || empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
+            const maskedAc = (emp as any).accountNumber ? ` · A/C ${maskAccountNumber((emp as any).accountNumber)}` : '';
             entries.push({
               id: `emp:${emp.id}`,
               code: 'EMP',
               label: `${empName} (${empCode})`,
-              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}`,
+              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}${maskedAc}`,
               path: `/dashboard/staff?search=${encodeURIComponent(empName)}`,
               kind: 'record',
+              recordCategory: 'staff',
             });
             recHits++;
-            if (recHits >= 27) break;
+            if (recHits >= 34) break;
           }
         }
       }
     }
 
+    const pinnedSet = new Set(pinnedCodes);
+    const recentOrder = new Map(recentCodes.map((c, i) => [c, i]));
+
+    // Apply Visual 02 FILTER RESULTS scope
+    const filteredEntries = entries.filter((entry) => {
+      if (filterScope === 'all') return true;
+      if (filterScope === 'commands') return entry.kind === 'command' || entry.kind === 'register';
+      if (filterScope === 'vouchers') return entry.recordCategory === 'voucher' || entry.recordCategory === 'account';
+      if (filterScope === 'staff') return entry.recordCategory === 'staff';
+      if (filterScope === 'reports') return entry.kind === 'report';
+      if (filterScope === 'recent') return recentOrder.has(entry.code);
+      if (filterScope === 'pinned') return pinnedSet.has(entry.code);
+      return true;
+    });
+
     // Prioritize pinned & recent commands when query is empty
     if (!q) {
-      const pinnedSet = new Set(pinnedCodes);
-      const recentOrder = new Map(recentCodes.map((c, i) => [c, i]));
-      entries.sort((a, b) => {
+      filteredEntries.sort((a, b) => {
         const aPin = pinnedSet.has(a.code) ? 0 : 1;
         const bPin = pinnedSet.has(b.code) ? 0 : 1;
         if (aPin !== bPin) return aPin - bPin;
@@ -307,15 +357,16 @@ export function SgpcGatewayDialog({
         const bRec = recentOrder.get(b.code) ?? 999;
         return aRec - bRec;
       });
+    } else {
+      filteredEntries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
     }
 
-    if (q) entries.sort((a, b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
-    return entries.slice(0, 60);
-  }, [query, portalId, pinnedCodes, recentCodes, unifiedReports, accounts, journalVouchers, expenses, students, studentReceipts, bills, employees]);
+    return filteredEntries.slice(0, 60);
+  }, [debouncedQuery, filterScope, portalId, pinnedCodes, recentCodes, unifiedReports, accounts, journalVouchers, expenses, students, studentReceipts, bills, employees]);
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query, open]);
+  }, [debouncedQuery, filterScope, open]);
 
   const execute = (entry: GatewayResultEntry) => {
     onOpenChange(false);
@@ -354,11 +405,11 @@ export function SgpcGatewayDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
-        <DialogHeader className="px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
+        <DialogHeader className="sgpc-desktop-dialog-header px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
           <DialogTitle className="text-sm font-bold flex items-center justify-between">
             <span className="flex items-center gap-2">
               <Command className="h-4 w-4 text-[#D4A843]" />
-              SGPC Gateway 3.0 — Modules, Registers, Reports &amp; Records
+              SGPC Gateway 5.1 — Commands, Vouchers, Staff &amp; Reports
             </span>
             <Badge className="bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40 text-[10px] font-mono">
               Ctrl + K · Esc
@@ -415,7 +466,32 @@ export function SgpcGatewayDialog({
           )}
         </div>
 
-        <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
+        <div className="grid grid-cols-1 sm:grid-cols-12 max-h-96 bg-white">
+          <aside
+            aria-label="Gateway result filters"
+            className="sm:col-span-3 border-b sm:border-b-0 sm:border-r border-slate-200 bg-slate-50 p-2 space-y-0.5 overflow-y-auto"
+          >
+            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800">
+              FILTER RESULTS
+            </div>
+            {FILTER_TABS.map((tab) => {
+              const active = filterScope === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterScope(tab.id)}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-[2px] text-xs font-medium transition-colors ${
+                    active ? 'bg-[#0A1D37] text-white font-bold' : 'text-slate-700 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </aside>
+
+          <div className="sm:col-span-9 max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
           {results.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
               No matching authorized command, register, report, or record found.
@@ -501,6 +577,7 @@ export function SgpcGatewayDialog({
               );
             })
           )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

@@ -438,6 +438,27 @@ export function DesktopPortalLauncher() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Startup Phase Health Readiness Strip (Foundation 05) */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <Badge
+                variant="outline"
+                className={cn(
+                  'gap-1',
+                  statusData.localEngineRunning
+                    ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                    : 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                )}
+              >
+                {statusData.localEngineRunning ? '1. Engine Healthy' : '1. Engine Pending'}
+              </Badge>
+              <Badge variant="outline" className="border-[#D4A843]/40 bg-white/5 text-[#F8D26A]">
+                2. Version v{statusData.version}
+              </Badge>
+              <Badge variant="outline" className="border-sky-400/40 bg-sky-500/10 text-sky-200">
+                3. Auth &amp; 2FA Enforced
+              </Badge>
+            </div>
+
             {statusData.otaAvailable && (
               <Button
                 type="button"

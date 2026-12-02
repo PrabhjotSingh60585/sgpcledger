@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@/firebase';
 import { clearActiveOfflineSession, getActiveOfflineSession } from '@/lib/offline-auth';
 import { clearSession2FaVerified } from '@/lib/two-factor-session';
+import { purgeOfflineVault } from '@/lib/offline/desktop-local-db-5';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -54,6 +55,7 @@ export function InactivityGuard() {
 
     clearActiveOfflineSession();
     clearSession2FaVerified(user?.uid, user?.email);
+    await purgeOfflineVault({ userId: user?.uid || offlineSession?.uid }).catch(() => {});
     // Only the session-scoped verification marker is cleared here. Wiping the whole
     // sessionStorage also destroyed unrelated slide state and offline/2FA markers, which made
     // the next slide open look like a fresh, unauthenticated session.

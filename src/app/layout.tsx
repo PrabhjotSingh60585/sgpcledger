@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 // local font fallback
 import './globals.css';
 import './responsive-layout.css';
+import '../styles/desktop-tokens.css';
 import { cn } from '@/lib/utils';
 import { Providers } from './providers';
 import { SpeedInsights } from '@vercel/speed-insights/next';

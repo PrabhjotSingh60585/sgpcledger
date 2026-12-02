@@ -42,6 +42,8 @@ import {
 } from '@/lib/desktop-audit-intelligence-5';
 import {
   listEncryptedLocalSnapshots,
+  listEncryptedOfflineDrafts,
+  purgeOfflineVault,
   saveEncryptedLocalSnapshot,
 } from '@/lib/offline/desktop-local-db-5';
 import { loadDesktopPreferences, saveDesktopPreferences } from '@/lib/desktop-preferences';
@@ -80,6 +82,7 @@ export function DesktopOs5Hub() {
 
   // Local Encrypted Vault & Electron Backups
   const [vaultRecords, setVaultRecords] = React.useState<any[]>([]);
+  const [vaultDrafts, setVaultDrafts] = React.useState<any[]>([]);
   const [electronBackups, setElectronBackups] = React.useState<any[]>([]);
   const [devices, setDevices] = React.useState<{ printers: any[]; scanners: any[]; tallyStatus: string; biometricQueue: any }>({
     printers: [],
@@ -91,8 +94,12 @@ export function DesktopOs5Hub() {
 
   const refreshLocalState = React.useCallback(async () => {
     try {
-      const snaps = await listEncryptedLocalSnapshots(branchId);
+      const [snaps, drafts] = await Promise.all([
+        listEncryptedLocalSnapshots(branchId, uid),
+        listEncryptedOfflineDrafts(branchId, uid),
+      ]);
       setVaultRecords(snaps);
+      setVaultDrafts(drafts);
     } catch {}
     const api = (window as any).electronAPI;
     if (api?.listLocalBackups) {
@@ -226,7 +233,8 @@ export function DesktopOs5Hub() {
         accounts: (data.accounts || []).slice(0, 500),
         vouchers: (data.vouchers || []).slice(0, 500),
       },
-      (data.accounts || []).length + (data.vouchers || []).length
+      (data.accounts || []).length + (data.vouchers || []).length,
+      uid
     );
     const api = (window as any).electronAPI;
     if (api?.createEncryptedBackup) {
@@ -636,13 +644,25 @@ export function DesktopOs5Hub() {
                   <Lock className="h-4 w-4 text-primary" /> Encrypted Local Vault &amp; Disaster Recovery
                 </CardTitle>
                 <CardDescription>
-                  IndexedDB AES-GCM cache ({vaultRecords.length} store(s)) &amp; Electron encrypted checkpoints ({electronBackups.length}).
+                  OS/WebCrypto non-extractable AES-GCM vault ({vaultRecords.length} snapshots · {vaultDrafts.length} encrypted drafts) &amp; Electron checkpoints ({electronBackups.length}).
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
-                <Button onClick={() => void handleSyncVault()}>
-                  <Database className="mr-1.5 h-4 w-4" /> Create Encrypted Snapshot &amp; Backup
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => void handleSyncVault()}>
+                    <Database className="mr-1.5 h-4 w-4" /> Create Encrypted Snapshot &amp; Backup
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      await purgeOfflineVault({ branchId, userId: uid });
+                      await refreshLocalState();
+                      toast({ title: 'Local Vault Purged', description: 'Cleared encrypted snapshots, offline drafts, and scoped keys for this user/branch.' });
+                    }}
+                  >
+                    Purge Session Vault
+                  </Button>
+                </div>
                 <div className="space-y-1.5">
                   {vaultRecords.map((r) => (
                     <div key={r.key} className="rounded-lg border p-2.5 flex justify-between">

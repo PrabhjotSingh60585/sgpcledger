@@ -1,0 +1,122 @@
+/*
+ * SGPC Ledger Desktop 5.1 — Scoped Desktop Presentation Tokens
+ * Strictly scoped under `html[data-sgpc-desktop="1"]` so browser/mobile layouts
+ * never inherit desktop compaction or radius overrides.
+ */
+
+html[data-sgpc-desktop="1"] {
+  --desktop-radius-panel: 3px;
+  --desktop-radius-control: 2px;
+  --desktop-control-height: 32px;
+  --desktop-row-height: 32px;
+  --desktop-font-size: 13px;
+  --desktop-shell-bg: #F3F6FA;
+  --desktop-panel-bg: #FFFFFF;
+  --desktop-selected-tab: #0A1D37;
+  --desktop-border: #CBD5E1;
+  --desktop-focused-cell: #0E7490;
+  --desktop-text: #0F172A;
+  --desktop-muted-text: #475569;
+  --desktop-warning: #B45309;
+  --desktop-error: #B91C1C;
+  --desktop-success: #047857;
+  font-family: 'Inter', 'Noto Sans Gurmukhi', 'Raavi', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="dense"],
+html[data-sgpc-desktop="1"][data-sgpc-density="compact"] {
+  --desktop-control-height: 28px;
+  --desktop-row-height: 28px;
+  --desktop-font-size: 12px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="standard"] {
+  --desktop-control-height: 34px;
+  --desktop-row-height: 34px;
+  --desktop-font-size: 13px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-density="comfortable"] {
+  --desktop-control-height: 40px;
+  --desktop-row-height: 40px;
+  --desktop-font-size: 14px;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-contrast="high"] {
+  --desktop-border: #0F172A;
+  --desktop-focused-cell: #D4A843;
+  --desktop-text: #000000;
+  --desktop-muted-text: #1E293B;
+}
+
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *,
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::before,
+html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Compact desktop primitive styling applied ONLY inside trusted Electron desktop mode */
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
+  border-radius: var(--desktop-radius-panel) !important;
+  border-color: var(--desktop-border);
+  box-shadow: 0 12px 32px rgba(7, 20, 38, 0.28);
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog-header {
+  background: #0A1D37;
+  color: #FFFFFF;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(212, 168, 67, 0.35);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog-header h2 {
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-sheet {
+  border-radius: 0px !important;
+  border-color: var(--desktop-border);
+  padding: 12px 14px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-list {
+  border-radius: var(--desktop-radius-control);
+  background: #E2E8F0;
+  padding: 2px;
+  gap: 2px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger {
+  border-radius: var(--desktop-radius-control);
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
+  border-radius: var(--desktop-radius-panel);
+  border-color: var(--desktop-border);
+  padding: 8px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-panel {
+  border-radius: var(--desktop-radius-panel);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-currency-cell {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Visible Windows-grade keyboard focus outline inside desktop mode */
+html[data-sgpc-desktop="1"] :focus-visible {
+  outline: 2px solid var(--desktop-focused-cell);
+  outline-offset: 1px;
+}

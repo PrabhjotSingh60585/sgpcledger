@@ -20,6 +20,7 @@ const {
   Tray = electronModule?.Tray,
   Notification = electronModule?.Notification,
   screen = electronModule?.screen,
+  safeStorage = electronModule?.safeStorage,
   shell = electronModule?.shell || (function () { try { return require('electron/common')?.shell; } catch (_) { return null; } })(),
   session = electronModule?.session,
   ipcMain = electronModule?.ipcMain,
@@ -53,7 +54,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.01-D500';
+const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -2905,13 +2906,15 @@ function createWindow() {
   const port = isDev ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 34567;
   process.env.PORT = String(port);
 
-  // 1. Create main window with deep navy backdrop matching Desktop 3.2 identity
-  const workArea = screen && screen.getPrimaryDisplay ? screen.getPrimaryDisplay().workAreaSize : { width: 1366, height: 850 };
+  const primaryArea = screen && screen.getPrimaryDisplay ? screen.getPrimaryDisplay().workArea : { x: 0, y: 0, width: 1366, height: 850 };
+  const clampedBounds = clampWindowBoundsToDisplays(desktopConfig.windowBounds, primaryArea);
   mainWindow = new BrowserWindow({
-    width: workArea.width,
-    height: workArea.height,
-    minWidth: Math.min(800, workArea.width),
-    minHeight: Math.min(600, workArea.height),
+    width: clampedBounds.width,
+    height: clampedBounds.height,
+    x: clampedBounds.x,
+    y: clampedBounds.y,
+    minWidth: Math.min(800, primaryArea.width),
+    minHeight: Math.min(600, primaryArea.height),
     show: false,
     backgroundColor: '#071426',
     title: `SGPC Ledger v${getLocalAppVersion()} — Institutional Resource Planning`,
@@ -2925,6 +2928,15 @@ function createWindow() {
       allowRunningInsecureContent: false,
     },
   });
+  const persistBounds = () => {
+    try {
+      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || mainWindow.isMinimized()) return;
+      const b = mainWindow.getBounds();
+      desktopConfig = saveDesktopConfig({ windowBounds: b });
+    } catch (_) { }
+  };
+  mainWindow.on('resized', persistBounds);
+  mainWindow.on('moved', persistBounds);
 
   // Security guard: allow only local ERP engine navigation or strict approved HTTPS external launch
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -3472,18 +3484,136 @@ ipcMain.handle('biometric:enqueue-punch', async (event, punch) => {
 });
 
 // ---------------------------------------------------------------------------
-// Desktop 3.2 Native Services, Security, Encrypted Backup & Tally Bridge IPC
+// Desktop 5.1 Native Services, OS-Protected Keys, Window Bounds & IPC Security
 // ---------------------------------------------------------------------------
-function getBackupEncryptionKey() {
-  const userDataDir = app.getPath('userData');
-  const keyFile = path.join(userDataDir, '.sgpc-backup.key');
-  if (fs.existsSync(keyFile)) {
-    return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
+function clampWindowBoundsToDisplays(savedBounds, fallbackArea) {
+  const safeArea = fallbackArea || (screen && screen.getPrimaryDisplay ? screen.getPrimaryDisplay().workArea : { x: 0, y: 0, width: 1366, height: 850 });
+  if (!savedBounds || typeof savedBounds !== 'object' || !Number.isFinite(savedBounds.width) || !Number.isFinite(savedBounds.height)) {
+    return { x: safeArea.x, y: safeArea.y, width: safeArea.width, height: safeArea.height };
   }
+  const displays = (screen && typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : []) || [];
+  let targetArea = safeArea;
+  if (displays.length > 0 && typeof screen.getDisplayMatching === 'function' && Number.isFinite(savedBounds.x) && Number.isFinite(savedBounds.y)) {
+    const matched = screen.getDisplayMatching({
+      x: Math.round(savedBounds.x),
+      y: Math.round(savedBounds.y),
+      width: Math.max(400, Math.round(savedBounds.width)),
+      height: Math.max(300, Math.round(savedBounds.height)),
+    });
+    if (matched && matched.workArea) targetArea = matched.workArea;
+  }
+  const width = Math.max(Math.min(800, targetArea.width), Math.min(Math.round(savedBounds.width), targetArea.width));
+  const height = Math.max(Math.min(600, targetArea.height), Math.min(Math.round(savedBounds.height), targetArea.height));
+  const rawX = Number.isFinite(savedBounds.x) ? Math.round(savedBounds.x) : targetArea.x;
+  const rawY = Number.isFinite(savedBounds.y) ? Math.round(savedBounds.y) : targetArea.y;
+  const x = Math.max(targetArea.x, Math.min(rawX, targetArea.x + targetArea.width - width));
+  const y = Math.max(targetArea.y, Math.min(rawY, targetArea.y + targetArea.height - height));
+  return { x, y, width, height };
+}
+
+function getProtectedKey(fileBaseName) {
+  const userDataDir = app.getPath('userData');
+  const encFile = path.join(userDataDir, `${fileBaseName}.enc`);
+  const legacyFile = path.join(userDataDir, fileBaseName);
+  const canUseSafeStorage = Boolean(safeStorage && typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable());
+
+  if (canUseSafeStorage && fs.existsSync(encFile)) {
+    try {
+      const cipherBuf = fs.readFileSync(encFile);
+      const hex = safeStorage.decryptString(cipherBuf).trim();
+      const decoded = Buffer.from(hex, 'hex');
+      if (decoded.length === 32) return decoded;
+    } catch (err) {
+      console.warn(`[SGPC Security] Failed decrypting ${fileBaseName}:`, err?.message);
+      throw new Error('OS credential storage could not decrypt local key.');
+    }
+  }
+
+  // Upgrade any pre-5.1 plaintext backup key smoothly under OS credential encryption
+  if (fs.existsSync(legacyFile)) {
+    const legacyHex = fs.readFileSync(legacyFile, 'utf8').trim();
+    const decoded = Buffer.from(legacyHex, 'hex');
+    if (decoded.length === 32) {
+      if (canUseSafeStorage) {
+        fs.writeFileSync(encFile, safeStorage.encryptString(legacyHex));
+        try { fs.unlinkSync(legacyFile); } catch (_) { }
+      }
+      return decoded;
+    }
+  }
+
+  if (!canUseSafeStorage) {
+    throw new Error('OS protected key storage (safeStorage) is unavailable.');
+  }
+
   const key = crypto.randomBytes(32);
-  fs.writeFileSync(keyFile, key.toString('hex'), 'utf8');
+  fs.writeFileSync(encFile, safeStorage.encryptString(key.toString('hex')));
   return key;
 }
+
+function getBackupEncryptionKey() {
+  return getProtectedKey('.sgpc-backup.key');
+}
+
+ipcMain.handle('desktop:get-vault-key', async (event, opts = {}) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win) {
+    return { ok: false, error: 'Unauthorized IPC caller for vault key.' };
+  }
+  const branchId = String(opts?.branchId || '').trim().slice(0, 128);
+  const userId = String(opts?.userId || '').trim().slice(0, 128);
+  if (!branchId || !userId) {
+    return { ok: false, error: 'Authenticated userId and branchId are required for local vault key.' };
+  }
+  try {
+    const masterKey = getProtectedKey('.sgpc-vault-master.key');
+    const scopedKey = crypto
+      .createHmac('sha256', masterKey)
+      .update(`sgpc-vault-5.1:${userId}:${branchId}`)
+      .digest();
+    return {
+      ok: true,
+      alg: 'AES-GCM-256',
+      protectedBy: 'safeStorage',
+      keyBase64: scopedKey.toString('base64'),
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'OS vault key unavailable.' };
+  }
+});
+
+ipcMain.handle('desktop:get-window-state', async (event) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win) return null;
+  return {
+    isMaximized: win.isMaximized(),
+    isMinimized: win.isMinimized(),
+    isFullScreen: win.isFullScreen(),
+    bounds: win.getBounds(),
+  };
+});
+
+ipcMain.handle('desktop:window-minimize', async (event) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win) return { success: false };
+  win.minimize();
+  return { success: true };
+});
+
+ipcMain.handle('desktop:window-maximize', async (event) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win) return { success: false };
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+  return { success: true, isMaximized: win.isMaximized() };
+});
+
+ipcMain.handle('desktop:window-close', async (event) => {
+  const win = getDesktopIpcWindow(event);
+  if (!win) return { success: false };
+  win.close();
+  return { success: true };
+});
 
 ipcMain.handle('desktop:get-info', async () => {
   let releaseDate = new Date().toISOString().slice(0, 10);
@@ -3534,25 +3664,38 @@ ipcMain.handle('desktop:open-download-page', async () => {
   return { success: true, url: target };
 });
 
-ipcMain.handle('desktop:open-workspace-window', async (_event, routePath) => {
+ipcMain.handle('desktop:open-workspace-window', async (event, routePath) => {
+  if (!getDesktopIpcWindow(event)) {
+    return { success: false, error: 'Unauthorized workspace window request' };
+  }
   const port = process.env.PORT || 34567;
   const cleanRoute = String(routePath || '/dashboard').startsWith('/') ? String(routePath || '/dashboard') : '/dashboard';
   if (!cleanRoute.startsWith('/dashboard') && cleanRoute !== '/desktop-launcher' && !cleanRoute.startsWith('/login')) {
     return { success: false, error: 'Disallowed workspace route' };
   }
-  let displayBounds = null;
+  const primaryArea = screen?.getPrimaryDisplay?.()?.workArea || { x: 0, y: 0, width: 1366, height: 850 };
+  let targetArea = primaryArea;
   try {
     const displays = screen?.getAllDisplays?.() || [];
-    if (displays.length > 1) {
-      displayBounds = displays[1].workArea;
+    if (displays.length > 1 && displays[1]?.workArea) {
+      targetArea = displays[1].workArea;
     }
   } catch (_) {}
+  const clamped = clampWindowBoundsToDisplays(
+    {
+      x: targetArea.x + 20,
+      y: targetArea.y + 20,
+      width: Math.min(1360, targetArea.width - 40),
+      height: Math.min(860, targetArea.height - 40),
+    },
+    targetArea
+  );
 
   const win = new BrowserWindow({
-    width: displayBounds ? Math.min(1360, displayBounds.width - 40) : 1280,
-    height: displayBounds ? Math.min(860, displayBounds.height - 40) : 820,
-    x: displayBounds ? displayBounds.x + 20 : undefined,
-    y: displayBounds ? displayBounds.y + 20 : undefined,
+    width: clamped.width,
+    height: clamped.height,
+    x: clamped.x,
+    y: clamped.y,
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#071426',

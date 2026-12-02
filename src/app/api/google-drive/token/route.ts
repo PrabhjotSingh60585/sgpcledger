@@ -2,11 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getBranchGmailConnections, getValidAccessToken } from '@/lib/gmail/gmail-oauth-service';
-import { getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * Resolves Google Drive connection status for the authenticated user's branch.
+ * Security hardening (Desktop 5.1 P0):
+ *  - Never falls back to shared environment/system OAuth tokens.
+ *  - Never returns raw Google OAuth access tokens to the general renderer;
+ *    client uploads/listings use `/api/google-drive/proxy` server-side.
+ */
 export async function GET(request: NextRequest) {
   try {
     const authContext = await getAdminRequestContext(request);
@@ -19,9 +25,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Institutional branch scope is required.' }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
-
-    // 1. Check caller's own branch-level Gmail/Drive/Sheets connections first (supports automatic refresh_token renewal)
     const connections = await getBranchGmailConnections(branchId);
     if (connections.length > 0) {
       for (const conn of connections) {
@@ -30,7 +33,7 @@ export async function GET(request: NextRequest) {
         if (tokenRes.accessToken) {
           return NextResponse.json({
             success: true,
-            accessToken: tokenRes.accessToken,
+            connected: true,
             email: conn.email,
             scopes: conn.scopes || [],
             source: 'branch_connection',
@@ -39,7 +42,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. Fallback to caller's own user profile token only if valid/non-empty
+    const adminDb = getAdminDb();
     if (adminDb && userId) {
       const userDoc = await adminDb.collection('users').doc(userId).get();
       if (userDoc.exists) {
@@ -47,37 +50,31 @@ export async function GET(request: NextRequest) {
         if (data?.gmailAccessToken) {
           return NextResponse.json({
             success: true,
-            accessToken: data.gmailAccessToken,
+            connected: true,
             email: data.gmailEmail || authContext.authEmail || 'Connected Google Account',
+            scopes: Array.isArray(data.gmailScopes) ? data.gmailScopes : [],
             source: 'user_profile',
           });
         }
       }
     }
 
-    // 3. Check system runtime OAuth credentials
-    const creds = await getActiveSmtpCredentialsAsync();
-    if (creds.hasOAuthToken && creds.oauthEmail) {
-      const sysToken = process.env.GMAIL_ACCESS_TOKEN || '';
-      if (sysToken) {
-        return NextResponse.json({
-          success: true,
-          accessToken: sysToken,
-          email: creds.oauthEmail,
-          source: 'system_oauth',
-        });
-      }
-    }
-
-    return NextResponse.json({
-      success: false,
-      error: 'No active Google account connection found.',
-    }, { status: 404 });
+    return NextResponse.json(
+      {
+        success: false,
+        connected: false,
+        error: 'No active branch or user Google account connection found.',
+      },
+      { status: 404 }
+    );
   } catch (err: any) {
     console.error('[API /api/google-drive/token GET] Error:', err);
-    return NextResponse.json({
-      success: false,
-      error: err?.message || 'Failed to resolve Google Drive token.',
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        success: false,
+        error: err?.message || 'Failed to resolve Google Drive connection.',
+      },
+      { status: 500 }
+    );
   }
 }

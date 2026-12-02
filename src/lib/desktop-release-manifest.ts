@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '5.0.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.01-D500';
+export const CURRENT_APP_VERSION = '5.1.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,59 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger Desktop 5.1.0 — Complete Native Desktop Transformation',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.1.0 — ਸੰਪੂਰਨ ਨੇਟਿਵ ਡੈਸਕਟਾਪ ਪਰਿਵਰਤਨ',
+    releaseDate: '2026-12-02',
+    commitRef: 'desktop-5.1.0',
+    channel: 'desktop-stable',
+    summary:
+      'Desktop 5.1.0 introduces scoped native presentation primitives, OS safeStorage / non-extractable WebCrypto encryption across offline snapshots and drafts, server-side Google Drive & Sheets proxy operations, AST-verified 2,044-surface parity registry, Desktop Window Manager, Desktop Properties dialog, and Gateway 5.1 result filtering with account masking.',
+    highlights: [
+      {
+        id: 'd51-security',
+        category: 'Security',
+        title: 'OS safeStorage Vault & Server-Side Google Drive Proxy',
+        description: 'Eliminates predictable local key derivation, unencrypted fallbacks, and client OAuth token exposure; enforces full logout vault purge.',
+        scopes: ['Desktop', 'Web'],
+        actionHref: '/dashboard/desktop-os?tab=backup',
+      },
+      {
+        id: 'd51-primitives',
+        category: 'Desktop Improvement',
+        title: 'Desktop 5.1 UI Framework, Gateway Filters & Properties Window',
+        description: 'Scoped compact visual tokens (2–4px radii, tabular currency), TanStack DesktopDataGrid, Managed Windows, and 7-category Properties studio.',
+        scopes: ['Desktop'],
+        shortcutHint: 'F12 / Ctrl+K',
+        actionHref: '/dashboard',
+      },
+      {
+        id: 'd51-parity',
+        category: 'Feature',
+        title: '100% AST Surface Inventory & Version Alignment',
+        description: 'Zero unclassified desktop surfaces across 1,165 files and unified 5.1.0 version reporting across launcher, API, and installer.',
+        scopes: ['Desktop', 'Developer'],
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Working in SGPC Ledger Desktop 5.1',
+        steps: [
+          'Press F12 or click Settings in Row 1 to configure Density, Theme, High Contrast, and Hardware Connectors inside Desktop Properties.',
+          'Press Ctrl+K to search using Gateway 5.1 filter tabs (Commands, Vouchers, Staff, Reports, Recent, Pinned) with masked sensitive numbers.',
+          'All offline vault snapshots and drafts use OS-protected / non-extractable encryption and automatically purge on logout.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+K', description: 'Open SGPC Gateway 5.1 with Scoped Filters' },
+      { keys: 'F12', description: 'Open Desktop Properties Studio' },
+      { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
+      { keys: 'Ctrl+Shift+L', description: 'Lock Active Desktop Session' },
+    ],
+  },
+  {
+    version: '5.0.0',
+    buildNumber: '2026.12.01-D500',
     releaseName: 'SGPC Ledger Desktop 5.0.0 — Institutional Operating System',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.0.0 — ਸੰਸਥਾਗਤ ਆਪਰੇਟਿੰਗ ਸਿਸਟਮ',
     releaseDate: '2026-12-01',

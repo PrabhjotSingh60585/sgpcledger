@@ -14,6 +14,8 @@ import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register'
 import { UniversalLetterPopupDialog } from '@/components/ui/universal-letter-popup-dialog';
 import { InAppDownloaderPreviewDialog } from '@/components/system/in-app-downloader-preview';
 import { OtaUpdateDialog } from '@/components/system/ota-update-dialog';
+import { DesktopRuntimeProvider } from '@/components/desktop/desktop-runtime-provider';
+import { DesktopWindowManagerProvider } from '@/components/desktop/desktop-window-manager';
 
 function DesktopEntryRedirect() {
   const pathname = usePathname();
@@ -36,16 +38,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <LanguageProvider>
         <NetworkStatusProvider>
-          <DesktopEntryRedirect />
-          <NetworkWarningBanner />
-          <ServiceWorkerRegister />
-          <FirebaseClientProvider>
-            {children}
-            <InAppDownloaderPreviewDialog />
-          </FirebaseClientProvider>
-          <Toaster />
-          <UniversalLetterPopupDialog />
-          <OtaUpdateDialog />
+          <DesktopRuntimeProvider>
+            <DesktopWindowManagerProvider>
+              <DesktopEntryRedirect />
+              <NetworkWarningBanner />
+              <ServiceWorkerRegister />
+              <FirebaseClientProvider>
+                {children}
+                <InAppDownloaderPreviewDialog />
+              </FirebaseClientProvider>
+              <Toaster />
+              <UniversalLetterPopupDialog />
+              <OtaUpdateDialog />
+            </DesktopWindowManagerProvider>
+          </DesktopRuntimeProvider>
         </NetworkStatusProvider>
       </LanguageProvider>
     </ThemeProvider>

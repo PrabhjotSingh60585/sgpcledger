@@ -21,6 +21,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   chooseDownloadFolder: () => ipcRenderer.invoke('desktop:choose-download-folder'),
   showNotification: (payload) => ipcRenderer.invoke('desktop:notify', payload),
   setAppLocked: (locked) => ipcRenderer.invoke('desktop:set-locked', Boolean(locked)),
+  getLocalVaultKey: (opts) => ipcRenderer.invoke('desktop:get-vault-key', opts || {}),
+  getWindowState: () => ipcRenderer.invoke('desktop:get-window-state'),
+  minimizeWindow: () => ipcRenderer.invoke('desktop:window-minimize'),
+  maximizeRestoreWindow: () => ipcRenderer.invoke('desktop:window-maximize'),
+  closeWindow: () => ipcRenderer.invoke('desktop:window-close'),
 
   // Encrypted Local Backups
   createEncryptedBackup: (payload) => ipcRenderer.invoke('desktop:backup-create', payload),

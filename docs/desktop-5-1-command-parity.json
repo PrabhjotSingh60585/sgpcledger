@@ -1,0 +1,2581 @@
+{
+  "schemaVersion": "5.1.0",
+  "generatedAt": "2026-12-02T13:10:57.423Z",
+  "totalCommands": 134,
+  "deletedCommands": 0,
+  "unmappedCommands": 0,
+  "commands": [
+    {
+      "original_command_id": "HM",
+      "new_command_id": "HM",
+      "label": "Executive Dashboard",
+      "punjabiLabel": "ਮੁੱਖ ਡੈਸ਼ਬੋਰਡ",
+      "category": "home",
+      "module": "Home",
+      "path": "/dashboard",
+      "shortcut": "Alt+1",
+      "keyGuideLetter": "D",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "PF",
+      "new_command_id": "PF",
+      "label": "My Profile & Dossier",
+      "punjabiLabel": "ਮੇਰੀ ਪ੍ਰੋਫਾਈਲ",
+      "category": "home",
+      "module": "Home",
+      "path": "/dashboard/profile",
+      "shortcut": "Ctrl+K → PF → Enter",
+      "keyGuideLetter": "P",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "PL",
+      "new_command_id": "PL",
+      "label": "Desktop Portal Launcher",
+      "punjabiLabel": "ਪੋਰਟਲ ਲਾਂਚਰ",
+      "category": "home",
+      "module": "Home",
+      "path": "/desktop-launcher",
+      "shortcut": "Ctrl+K → PL → Enter",
+      "keyGuideLetter": "L",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DB",
+      "new_command_id": "DB",
+      "label": "Day Book",
+      "punjabiLabel": "ਰੋਜ਼ਨਾਮਚਾ",
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts?tab=day_book",
+      "shortcut": "Alt+2",
+      "keyGuideLetter": "D",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "GL",
+      "new_command_id": "GL",
+      "label": "General Ledger",
+      "punjabiLabel": "ਆਮ ਖਾਤਾ",
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts?tab=general_ledger",
+      "shortcut": "Ctrl+K → GL → Enter",
+      "keyGuideLetter": "L",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AO",
+      "new_command_id": "AO",
+      "label": "Accounts Overview",
+      "punjabiLabel": "ਖਾਤਾ ਸੰਖੇਪ",
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts?tab=dashboard",
+      "shortcut": "Ctrl+K → AO → Enter",
+      "keyGuideLetter": "O",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "JV",
+      "new_command_id": "JV",
+      "label": "Journal Vouchers",
+      "punjabiLabel": "ਜਰਨਲ ਵਾਊਚਰ",
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts?tab=vouchers",
+      "shortcut": "Ctrl+K → JV → Enter",
+      "keyGuideLetter": "V",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "CA",
+      "new_command_id": "CA",
+      "label": "Chart of Accounts",
+      "punjabiLabel": "ਖਾਤਾ ਸੂਚੀ",
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts?tab=chart_of_accounts",
+      "shortcut": "Ctrl+K → CA → Enter",
+      "keyGuideLetter": "C",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BR",
+      "new_command_id": "BR",
+      "label": "Bank Reconciliation (BRS)",
+      "punjabiLabel": "ਬੈਂਕ ਮਿਲਾਨ",
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/brs",
+      "shortcut": "Ctrl+K → BR → Enter",
+      "keyGuideLetter": "B",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BK",
+      "new_command_id": "BK",
+      "label": "Bank Accounts & Statement",
+      "punjabiLabel": "ਬੈਂਕ ਡੈਸਕ",
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/banking",
+      "shortcut": "Ctrl+K → BK → Enter",
+      "keyGuideLetter": "K",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AD",
+      "new_command_id": "AD",
+      "label": "Advance Center",
+      "punjabiLabel": "ਪੇਸ਼ਗੀ ਕੇਂਦਰ",
+      "category": "finance",
+      "module": "Advances",
+      "path": "/dashboard/advances",
+      "shortcut": "Ctrl+K → AD → Enter",
+      "keyGuideLetter": "A",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "CQ",
+      "new_command_id": "CQ",
+      "label": "Cheque Register",
+      "punjabiLabel": "ਚੈੱਕ ਰਜਿਸਟਰ",
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/cheque-register",
+      "shortcut": "Ctrl+K → CQ → Enter",
+      "keyGuideLetter": "Q",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BP",
+      "new_command_id": "BP",
+      "label": "Budget Management 3.0",
+      "punjabiLabel": "ਬਜਟ ਪ੍ਰਬੰਧਨ",
+      "category": "planning",
+      "module": "Budget 3.0",
+      "path": "/dashboard/budgets",
+      "shortcut": "Alt+3",
+      "keyGuideLetter": "B",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BV",
+      "new_command_id": "BV",
+      "label": "Budget PDF Preview",
+      "punjabiLabel": "ਬਜਟ ਪੀ.ਡੀ.ਐੱਫ",
+      "category": "planning",
+      "module": "Budget 3.0",
+      "path": "/dashboard/budgets?tab=preview",
+      "shortcut": "Ctrl+K → BV → Enter",
+      "keyGuideLetter": "P",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BRV",
+      "new_command_id": "BRV",
+      "label": "Budget Revisions & Supplementary",
+      "punjabiLabel": "ਬਜਟ ਸੋਧ",
+      "category": "planning",
+      "module": "Budget 3.0",
+      "path": "/dashboard/budgets?tab=revisions",
+      "shortcut": "Ctrl+K → BRV → Enter",
+      "keyGuideLetter": "R",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "GR",
+      "new_command_id": "GR",
+      "label": "Grant Management 3.0",
+      "punjabiLabel": "ਗ੍ਰਾਂਟ ਪ੍ਰਬੰਧਨ",
+      "category": "planning",
+      "module": "Grant 3.0",
+      "path": "/dashboard/grant",
+      "shortcut": "Ctrl+K → GR → Enter",
+      "keyGuideLetter": "G",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "GUC",
+      "new_command_id": "GUC",
+      "label": "Grant Utilisation Certificates",
+      "punjabiLabel": "ਗ੍ਰਾਂਟ UC ਸੈਂਟਰ",
+      "category": "planning",
+      "module": "Grant 3.0",
+      "path": "/dashboard/grant?tab=utilisation",
+      "shortcut": "Ctrl+K → GUC → Enter",
+      "keyGuideLetter": "U",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DN",
+      "new_command_id": "DN",
+      "label": "Donations & Offerings",
+      "punjabiLabel": "ਦਾਨ",
+      "category": "planning",
+      "module": "Donations",
+      "path": "/dashboard/donations",
+      "shortcut": "Ctrl+K → DN → Enter",
+      "keyGuideLetter": "D",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TIS",
+      "new_command_id": "TIS",
+      "label": "Tally Import & Sync",
+      "punjabiLabel": "ਟੈਲੀ ਇੰਪੋਰਟ ਤੇ ਸਿੰਕ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally",
+      "shortcut": "Ctrl+K → TIS → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TS",
+      "new_command_id": "TS",
+      "label": "Tally Live Sync 4.0",
+      "punjabiLabel": "ਟੈਲੀ ਲਾਈਵ ਸਿੰਕ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally&tab=live-sync",
+      "shortcut": "Alt+4",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TM",
+      "new_command_id": "TM",
+      "label": "Tally Master Import",
+      "punjabiLabel": "ਟੈਲੀ ਮਾਸਟਰ ਇੰਪੋਰਟ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally&tab=master-import",
+      "shortcut": "Ctrl+K → TM → Enter",
+      "keyGuideLetter": "M",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TT",
+      "new_command_id": "TT",
+      "label": "Tally Transaction Import",
+      "punjabiLabel": "ਟੈਲੀ ਵਾਊਚਰ ਇੰਪੋਰਟ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally&tab=transaction-import",
+      "shortcut": "Ctrl+K → TT → Enter",
+      "keyGuideLetter": "T",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AMP",
+      "new_command_id": "AMP",
+      "label": "Tally Account Mapping",
+      "punjabiLabel": "ਟੈਲੀ ਖਾਤਾ ਮਿਲਾਨ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally&tab=account-mapping",
+      "shortcut": "Ctrl+K → AMP → Enter",
+      "keyGuideLetter": "P",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FV",
+      "new_command_id": "FV",
+      "label": "Financial Verification",
+      "punjabiLabel": "ਵਿੱਤੀ ਤਸਦੀਕ",
+      "category": "integration",
+      "module": "Integration",
+      "path": "/dashboard/accounting-integration?workspace=tally&tab=reconciliation",
+      "shortcut": "Ctrl+K → FV → Enter",
+      "keyGuideLetter": "V",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FC",
+      "new_command_id": "FC",
+      "label": "Fee Counter & Collection",
+      "punjabiLabel": "ਫ਼ੀਸ ਕਾਊਂਟਰ",
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=collect",
+      "shortcut": "Alt+5",
+      "keyGuideLetter": "C",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FD",
+      "new_command_id": "FD",
+      "label": "Fee Dashboard & Setup",
+      "punjabiLabel": "ਫ਼ੀਸ ਡੈਸ਼ਬੋਰਡ",
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=fee_dashboard",
+      "shortcut": "Ctrl+K → FD → Enter",
+      "keyGuideLetter": "D",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FS",
+      "new_command_id": "FS",
+      "label": "Counter Settlement & Cash Custody",
+      "punjabiLabel": "ਕਾਊਂਟਰ ਸੈਟਲਮੈਂਟ",
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=settlement",
+      "shortcut": "Ctrl+K → FS → Enter",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FR",
+      "new_command_id": "FR",
+      "label": "Fee Reconciliation & Reports",
+      "punjabiLabel": "ਫ਼ੀਸ ਰਿਪੋਰਟਾਂ",
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=reports",
+      "shortcut": "Ctrl+K → FR → Enter",
+      "keyGuideLetter": "R",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SC",
+      "new_command_id": "SC",
+      "label": "Salary Calculator & Desk",
+      "punjabiLabel": "ਤਨਖ਼ਾਹ ਕੈਲਕੁਲੇਟਰ",
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary?tab=process",
+      "shortcut": "Alt+6",
+      "keyGuideLetter": "C",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SS",
+      "new_command_id": "SS",
+      "label": "Split Salary & Bank Pay",
+      "punjabiLabel": "ਸਪਲਿਟ ਤਨਖ਼ਾਹ",
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary?tab=disbursement",
+      "shortcut": "Ctrl+K → SS → Enter",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SA",
+      "new_command_id": "SA",
+      "label": "Salary Audit & Glance",
+      "punjabiLabel": "ਤਨਖ਼ਾਹ ਆਡਿਟ",
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary?tab=audit",
+      "shortcut": "Ctrl+K → SA → Enter",
+      "keyGuideLetter": "V",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AM",
+      "new_command_id": "AM",
+      "label": "Attendance & Biometric Matrix",
+      "punjabiLabel": "ਹਾਜ਼ਰੀ ਮੈਟ੍ਰਿਕਸ",
+      "category": "people",
+      "module": "Attendance",
+      "path": "/dashboard/attendance",
+      "shortcut": "Ctrl+K → AM → Enter",
+      "keyGuideLetter": "A",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "LV",
+      "new_command_id": "LV",
+      "label": "Leave Hub",
+      "punjabiLabel": "ਛੁੱਟੀ ਕੇਂਦਰ",
+      "category": "people",
+      "module": "Leaves",
+      "path": "/dashboard/leaves",
+      "shortcut": "Ctrl+K → LV → Enter",
+      "keyGuideLetter": "L",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SF",
+      "new_command_id": "SF",
+      "label": "Staff Directory",
+      "punjabiLabel": "ਅਮਲਾ ਪ੍ਰਬੰਧਨ",
+      "category": "people",
+      "module": "Staff",
+      "path": "/dashboard/staff",
+      "shortcut": "Ctrl+K → SF → Enter",
+      "keyGuideLetter": "M",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "HR",
+      "new_command_id": "HR",
+      "label": "HR Command Centre",
+      "punjabiLabel": "ਐਚਆਰ ਕੇਂਦਰ",
+      "category": "people",
+      "module": "HR",
+      "path": "/dashboard/hr-command-centre",
+      "shortcut": "Ctrl+K → HR → Enter",
+      "keyGuideLetter": "H",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "IR",
+      "new_command_id": "IR",
+      "label": "Inventory 18 Registers",
+      "punjabiLabel": "ਭੰਡਾਰ ੧੮ ਰਜਿਸਟਰ",
+      "category": "resources",
+      "module": "Inventory 3.0",
+      "path": "/dashboard/inventory?tab=digital-registers",
+      "shortcut": "Alt+7",
+      "keyGuideLetter": "R",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FA",
+      "new_command_id": "FA",
+      "label": "Fixed Assets & Depreciation",
+      "punjabiLabel": "ਸਥਿਰ ਜਾਇਦਾਦ",
+      "category": "resources",
+      "module": "Inventory 3.0",
+      "path": "/dashboard/inventory?tab=fixed-assets",
+      "shortcut": "Ctrl+K → FA → Enter",
+      "keyGuideLetter": "F",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SK",
+      "new_command_id": "SK",
+      "label": "Central Stock & Store",
+      "punjabiLabel": "ਕੇਂਦਰੀ ਸਟਾਕ",
+      "category": "resources",
+      "module": "Inventory 3.0",
+      "path": "/dashboard/inventory?tab=central-stock",
+      "shortcut": "Ctrl+K → SK → Enter",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BM",
+      "new_command_id": "BM",
+      "label": "Bill & Purchase Desk",
+      "punjabiLabel": "ਬਿੱਲ ਅਤੇ ਖਰੀਦ",
+      "category": "purchase",
+      "module": "Purchase",
+      "path": "/dashboard/bill-management",
+      "shortcut": "Ctrl+K → BM → Enter",
+      "keyGuideLetter": "B",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "PT",
+      "new_command_id": "PT",
+      "label": "Vendors & Parties",
+      "punjabiLabel": "ਵਿਕਰੇਤਾ",
+      "category": "purchase",
+      "module": "Parties",
+      "path": "/dashboard/parties",
+      "shortcut": "Ctrl+K → PT → Enter",
+      "keyGuideLetter": "P",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "VL",
+      "new_command_id": "VL",
+      "label": "Vehicle Logbook & 13 Registers",
+      "punjabiLabel": "ਵਾਹਨ ਲਾਗ ਬੁੱਕ",
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet?tab=logbook_registers",
+      "shortcut": "Alt+8",
+      "keyGuideLetter": "L",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TR",
+      "new_command_id": "TR",
+      "label": "Transport Routes & Fares",
+      "punjabiLabel": "ਆਵਾਜਾਈ ਰੂਟ",
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet?tab=routes",
+      "shortcut": "Ctrl+K → TR → Enter",
+      "keyGuideLetter": "R",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "VF",
+      "new_command_id": "VF",
+      "label": "Vehicle Fleet Roster",
+      "punjabiLabel": "ਵਾਹਨ ਸੂਚੀ",
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet?tab=vehicles",
+      "shortcut": "Ctrl+K → VF → Enter",
+      "keyGuideLetter": "V",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TF",
+      "new_command_id": "TF",
+      "label": "Transport Finance & Fuel",
+      "punjabiLabel": "ਆਵਾਜਾਈ ਵਿੱਤ",
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet?tab=finance_viability",
+      "shortcut": "Ctrl+K → TF → Enter",
+      "keyGuideLetter": "F",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "EX",
+      "new_command_id": "EX",
+      "label": "Examinations & Paper Studio",
+      "punjabiLabel": "ਪ੍ਰੀਖਿਆਵਾਂ",
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations",
+      "shortcut": "Ctrl+K → EX → Enter",
+      "keyGuideLetter": "E",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ST",
+      "new_command_id": "ST",
+      "label": "Student Management",
+      "punjabiLabel": "ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ",
+      "category": "students",
+      "module": "Students",
+      "path": "/dashboard/student-management",
+      "shortcut": "Ctrl+K → ST → Enter",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AC",
+      "new_command_id": "AC",
+      "label": "Academics Command",
+      "punjabiLabel": "ਅਕਾਦਮਿਕ",
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/academics",
+      "shortcut": "Ctrl+K → AC → Enter",
+      "keyGuideLetter": "C",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TTB",
+      "new_command_id": "TTB",
+      "label": "Timetable",
+      "punjabiLabel": "ਸਮਾਂ-ਸਾਰਣੀ",
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/timetable",
+      "shortcut": "Ctrl+K → TTB → Enter",
+      "keyGuideLetter": "T",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "CT",
+      "new_command_id": "CT",
+      "label": "Certificates",
+      "punjabiLabel": "ਸਰਟੀਫਿਕੇਟ",
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/certificates",
+      "shortcut": "Ctrl+K → CT → Enter",
+      "keyGuideLetter": "F",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SP",
+      "new_command_id": "SP",
+      "label": "Student Portal Home",
+      "punjabiLabel": "ਵਿਦਿਆਰਥੀ ਪੋਰਟਲ",
+      "category": "academics",
+      "module": "Student",
+      "path": "/dashboard/student",
+      "shortcut": "Ctrl+K → SP → Enter",
+      "keyGuideLetter": "H",
+      "allowedPortals": [
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AP",
+      "new_command_id": "AP",
+      "label": "Approvals & Workflows",
+      "punjabiLabel": "ਮਨਜ਼ੂਰੀਆਂ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/workflows",
+      "shortcut": "Ctrl+K → AP → Enter",
+      "keyGuideLetter": "A",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DP",
+      "new_command_id": "DP",
+      "label": "Dispatch Archive & DAK",
+      "punjabiLabel": "ਡਿਸਪੈਚ",
+      "category": "governance",
+      "module": "Administration",
+      "path": "/dashboard/dispatch",
+      "shortcut": "Ctrl+K → DP → Enter",
+      "keyGuideLetter": "K",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "PR",
+      "new_command_id": "PR",
+      "label": "Principal Portal",
+      "punjabiLabel": "ਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/principal",
+      "shortcut": "Ctrl+K → PR → Enter",
+      "keyGuideLetter": "P",
+      "allowedPortals": [
+        "principal",
+        "auditor",
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "HO",
+      "new_command_id": "HO",
+      "label": "Head Office Secretariat",
+      "punjabiLabel": "ਮੁੱਖ ਦਫ਼ਤਰ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/head-office",
+      "shortcut": "Ctrl+K → HO → Enter",
+      "keyGuideLetter": "H",
+      "allowedPortals": [
+        "head_office",
+        "secretary_education",
+        "auditor"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AU",
+      "new_command_id": "AU",
+      "label": "Auditor Portal",
+      "punjabiLabel": "ਆਡਿਟ ਪੋਰਟਲ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/auditor",
+      "shortcut": "Ctrl+K → AU → Enter",
+      "keyGuideLetter": "U",
+      "allowedPortals": [
+        "auditor",
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ES",
+      "new_command_id": "ES",
+      "label": "Secretary Education",
+      "punjabiLabel": "ਸਕੱਤਰ ਸਿੱਖਿਆ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/executive",
+      "shortcut": "Ctrl+K → ES → Enter",
+      "keyGuideLetter": "E",
+      "allowedPortals": [
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ADR",
+      "new_command_id": "ADR",
+      "label": "Assistant Director",
+      "punjabiLabel": "ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ",
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/assistant-director",
+      "shortcut": "Ctrl+K → ADR → Enter",
+      "keyGuideLetter": "D",
+      "allowedPortals": [
+        "assistant_director",
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DEV",
+      "new_command_id": "DEV",
+      "label": "Developer Security Console",
+      "punjabiLabel": "ਡਿਵੈਲਪਰ ਕੰਸੋਲ",
+      "category": "governance",
+      "module": "Developer",
+      "path": "/dashboard/super-admin",
+      "shortcut": "Ctrl+K → DEV → Enter",
+      "keyGuideLetter": "X",
+      "allowedPortals": [
+        "developer"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "RC",
+      "new_command_id": "RC",
+      "label": "Central Report Centre",
+      "punjabiLabel": "ਰਿਪੋਰਟ ਕੇਂਦਰ",
+      "category": "reports",
+      "module": "Reports",
+      "path": "/dashboard/reports",
+      "shortcut": "Alt+9",
+      "keyGuideLetter": "C",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "TRPT",
+      "new_command_id": "TRPT",
+      "label": "Tally Reconciliation Reports",
+      "punjabiLabel": "ਟੈਲੀ ਰਿਪੋਰਟਾਂ",
+      "category": "reports",
+      "module": "Reports",
+      "path": "/dashboard/reports/tally",
+      "shortcut": "Ctrl+K → TRPT → Enter",
+      "keyGuideLetter": "T",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SRPT",
+      "new_command_id": "SRPT",
+      "label": "Salary Audit Report",
+      "punjabiLabel": "ਤਨਖ਼ਾਹ ਆਡਿਟ ਰਿਪੋਰਟ",
+      "category": "reports",
+      "module": "Reports",
+      "path": "/dashboard/reports/salary-audit",
+      "shortcut": "Ctrl+K → SRPT → Enter",
+      "keyGuideLetter": "S",
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "OS",
+      "new_command_id": "OS",
+      "label": "Desktop OS 5.0 Command Hub",
+      "punjabiLabel": "ਡੈਸਕਟਾਪ OS 5.0",
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/desktop-os",
+      "shortcut": "Ctrl+Shift+A",
+      "keyGuideLetter": "O",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DS",
+      "new_command_id": "DS",
+      "label": "Settings & Customization",
+      "punjabiLabel": "ਸੈਟਿੰਗਾਂ",
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/settings",
+      "shortcut": "Alt+0",
+      "keyGuideLetter": "P",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "UM",
+      "new_command_id": "UM",
+      "label": "User Management",
+      "punjabiLabel": "ਵਰਤੋਂਕਾਰ ਪ੍ਰਬੰਧਨ",
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/user-management",
+      "shortcut": "Ctrl+K → UM → Enter",
+      "keyGuideLetter": "U",
+      "allowedPortals": [
+        "branch",
+        "auditor",
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "MN",
+      "new_command_id": "MN",
+      "label": "User Operations Manual",
+      "punjabiLabel": "ਯੂਜ਼ਰ ਮੈਨੂਅਲ",
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/user-manual",
+      "shortcut": "Ctrl+K → MN → Enter",
+      "keyGuideLetter": "M",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "HP",
+      "new_command_id": "HP",
+      "label": "Help Desk & Support",
+      "punjabiLabel": "ਸਹਾਇਤਾ ਡੈਸਕ",
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/help",
+      "shortcut": "Ctrl+K → HP → Enter",
+      "keyGuideLetter": "K",
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "EXP",
+      "new_command_id": "EXP",
+      "label": "Expenses & Outflows",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/expenses",
+      "shortcut": "Ctrl+K → EXP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "RCP",
+      "new_command_id": "RCP",
+      "label": "Receipts Register",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/receipt",
+      "shortcut": "Ctrl+K → RCP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BKS",
+      "new_command_id": "BKS",
+      "label": "Bank Statements",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/bank-statement",
+      "shortcut": "Ctrl+K → BKS → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BKI",
+      "new_command_id": "BKI",
+      "label": "Bank Statement Import",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/bank-statement-import",
+      "shortcut": "Ctrl+K → BKI → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "MBD",
+      "new_command_id": "MBD",
+      "label": "My Bank Details",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Banking",
+      "path": "/dashboard/my-bank-details",
+      "shortcut": "Ctrl+K → MBD → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "AGM",
+      "new_command_id": "AGM",
+      "label": "Central Grant Audit",
+      "punjabiLabel": null,
+      "category": "planning",
+      "module": "Grant 3.0",
+      "path": "/dashboard/admin-grant-management",
+      "shortcut": "Ctrl+K → AGM → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BAP",
+      "new_command_id": "BAP",
+      "label": "Bills Approval Desk",
+      "punjabiLabel": null,
+      "category": "resources",
+      "module": "Bills",
+      "path": "/dashboard/bills-approval",
+      "shortcut": "Ctrl+K → BAP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "STK",
+      "new_command_id": "STK",
+      "label": "Stock Register",
+      "punjabiLabel": null,
+      "category": "resources",
+      "module": "Inventory",
+      "path": "/dashboard/stock",
+      "shortcut": "Ctrl+K → STK → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "STR",
+      "new_command_id": "STR",
+      "label": "Central Store",
+      "punjabiLabel": null,
+      "category": "resources",
+      "module": "Inventory",
+      "path": "/dashboard/store",
+      "shortcut": "Ctrl+K → STR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ASM",
+      "new_command_id": "ASM",
+      "label": "Admin Stock Audit",
+      "punjabiLabel": null,
+      "category": "resources",
+      "module": "Inventory",
+      "path": "/dashboard/admin-stock-management",
+      "shortcut": "Ctrl+K → ASM → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BKP",
+      "new_command_id": "BKP",
+      "label": "Bus Pass Desk",
+      "punjabiLabel": null,
+      "category": "transport",
+      "module": "Transport",
+      "path": "/dashboard/bus-pass",
+      "shortcut": "Ctrl+K → BKP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ACR",
+      "new_command_id": "ACR",
+      "label": "Annual Confidential Reports (ACR)",
+      "punjabiLabel": null,
+      "category": "people",
+      "module": "HR",
+      "path": "/dashboard/acr",
+      "shortcut": "Ctrl+K → ACR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SFD",
+      "new_command_id": "SFD",
+      "label": "Staff Documents",
+      "punjabiLabel": null,
+      "category": "people",
+      "module": "HR",
+      "path": "/dashboard/staff-documents",
+      "shortcut": "Ctrl+K → SFD → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ACP",
+      "new_command_id": "ACP",
+      "label": "Academic Planner",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/academic-planner",
+      "shortcut": "Ctrl+K → ACP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "CLM",
+      "new_command_id": "CLM",
+      "label": "Class Management",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/class-management",
+      "shortcut": "Ctrl+K → CLM → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "DDR",
+      "new_command_id": "DDR",
+      "label": "Digital Diary",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/digital-diary",
+      "shortcut": "Ctrl+K → DDR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "ELR",
+      "new_command_id": "ELR",
+      "label": "E-Learning",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/e-learning",
+      "shortcut": "Ctrl+K → ELR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "LVC",
+      "new_command_id": "LVC",
+      "label": "Live Classes",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/live-classes",
+      "shortcut": "Ctrl+K → LVC → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "LIB",
+      "new_command_id": "LIB",
+      "label": "Library Management",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/library",
+      "shortcut": "Ctrl+K → LIB → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "IDC",
+      "new_command_id": "IDC",
+      "label": "ID Cards",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/id-cards",
+      "shortcut": "Ctrl+K → IDC → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SRK",
+      "new_command_id": "SRK",
+      "label": "Student Ranking",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/student-ranking",
+      "shortcut": "Ctrl+K → SRK → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "UDS",
+      "new_command_id": "UDS",
+      "label": "UDISE Preparation",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/udise-preparation",
+      "shortcut": "Ctrl+K → UDS → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SCP",
+      "new_command_id": "SCP",
+      "label": "School Programs",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/school-programs",
+      "shortcut": "Ctrl+K → SCP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SCI",
+      "new_command_id": "SCI",
+      "label": "School Inquiries",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/school-inquiries",
+      "shortcut": "Ctrl+K → SCI → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "APR",
+      "new_command_id": "APR",
+      "label": "Approvals Queue",
+      "punjabiLabel": null,
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/approvals",
+      "shortcut": "Ctrl+K → APR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "IOP",
+      "new_command_id": "IOP",
+      "label": "Institutional Operations",
+      "punjabiLabel": null,
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/institutional-operations",
+      "shortcut": "Ctrl+K → IOP → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SCD",
+      "new_command_id": "SCD",
+      "label": "Schools Directory",
+      "punjabiLabel": null,
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/schools-directory",
+      "shortcut": "Ctrl+K → SCD → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SRA",
+      "new_command_id": "SRA",
+      "label": "Sarai Management",
+      "punjabiLabel": null,
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/sarai",
+      "shortcut": "Ctrl+K → SRA → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "auditor",
+        "secretary_education",
+        "head_office"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "RCPN",
+      "new_command_id": "RCPN",
+      "label": "Reception Desk",
+      "punjabiLabel": null,
+      "category": "governance",
+      "module": "Governance",
+      "path": "/dashboard/reception",
+      "shortcut": "Ctrl+K → RCPN → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "COM",
+      "new_command_id": "COM",
+      "label": "Communication",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/communication",
+      "shortcut": "Ctrl+K → COM → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "MSG",
+      "new_command_id": "MSG",
+      "label": "Messaging",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/messaging",
+      "shortcut": "Ctrl+K → MSG → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FBK",
+      "new_command_id": "FBK",
+      "label": "Feedback & Grievance",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/feedback",
+      "shortcut": "Ctrl+K → FBK → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SRV",
+      "new_command_id": "SRV",
+      "label": "Surveys",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/surveys",
+      "shortcut": "Ctrl+K → SRV → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": "all-operational",
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "GDR",
+      "new_command_id": "GDR",
+      "label": "Google Drive",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/google-drive",
+      "shortcut": "Ctrl+K → GDR → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "GGI",
+      "new_command_id": "GGI",
+      "label": "Google Integrations",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/google-integrations",
+      "shortcut": "Ctrl+K → GGI → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SCC",
+      "new_command_id": "SCC",
+      "label": "School Customization",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/school-customization",
+      "shortcut": "Ctrl+K → SCC → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "BTM",
+      "new_command_id": "BTM",
+      "label": "Batch Modules",
+      "punjabiLabel": null,
+      "category": "system",
+      "module": "System",
+      "path": "/dashboard/batch-modules",
+      "shortcut": "Ctrl+K → BTM → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "auditor",
+        "secretary_education",
+        "developer"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "FMC",
+      "new_command_id": "FMC",
+      "label": "Financial Management Centre",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounting-integration",
+      "shortcut": "Ctrl+K → FMC → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL1",
+      "new_command_id": "SL1",
+      "label": "Accounts Management",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts",
+      "shortcut": "Ctrl+K → SL1 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL1F1",
+      "new_command_id": "SL1F1",
+      "label": "Journal & Payment Vouchers",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts/journal-vouchers",
+      "shortcut": "Ctrl+K → SL1F1 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL1F2",
+      "new_command_id": "SL1F2",
+      "label": "Day Book Ledger",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts/day-book",
+      "shortcut": "Ctrl+K → SL1F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL1F4",
+      "new_command_id": "SL1F4",
+      "label": "Chart of Accounts",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts/chart-of-accounts",
+      "shortcut": "Ctrl+K → SL1F4 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL1F5",
+      "new_command_id": "SL1F5",
+      "label": "Trial Balance & Financial Statements",
+      "punjabiLabel": null,
+      "category": "finance",
+      "module": "Accounting",
+      "path": "/dashboard/accounts/reports",
+      "shortcut": "Ctrl+K → SL1F5 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL2",
+      "new_command_id": "SL2",
+      "label": "Fee Management",
+      "punjabiLabel": null,
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management",
+      "shortcut": "Ctrl+K → SL2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL2F2",
+      "new_command_id": "SL2F2",
+      "label": "Fee Structures & Slabs",
+      "punjabiLabel": null,
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=structures",
+      "shortcut": "Ctrl+K → SL2F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL2F3",
+      "new_command_id": "SL2F3",
+      "label": "Student Dues & Arrears",
+      "punjabiLabel": null,
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=dues",
+      "shortcut": "Ctrl+K → SL2F3 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL2F4",
+      "new_command_id": "SL2F4",
+      "label": "Concessions & Waivers",
+      "punjabiLabel": null,
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=discounts",
+      "shortcut": "Ctrl+K → SL2F4 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL2F5",
+      "new_command_id": "SL2F5",
+      "label": "Fee Bank Reconciliations",
+      "punjabiLabel": null,
+      "category": "fees",
+      "module": "Fee Hub",
+      "path": "/dashboard/fee-management?tab=bank-reconciliation",
+      "shortcut": "Ctrl+K → SL2F5 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL3",
+      "new_command_id": "SL3",
+      "label": "Staff & Salary Matrix",
+      "punjabiLabel": null,
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary",
+      "shortcut": "Ctrl+K → SL3 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL3F2",
+      "new_command_id": "SL3F2",
+      "label": "Staff Attendance & Muster Roll",
+      "punjabiLabel": null,
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary?tab=attendance",
+      "shortcut": "Ctrl+K → SL3F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL3F3",
+      "new_command_id": "SL3F3",
+      "label": "Salary Drafts & Proposals",
+      "punjabiLabel": null,
+      "category": "people",
+      "module": "Salary Desk",
+      "path": "/dashboard/salary?tab=drafts",
+      "shortcut": "Ctrl+K → SL3F3 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL6",
+      "new_command_id": "SL6",
+      "label": "Inventory & Store Depot",
+      "punjabiLabel": null,
+      "category": "resources",
+      "module": "Inventory 3.0",
+      "path": "/dashboard/inventory",
+      "shortcut": "Ctrl+K → SL6 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL8",
+      "new_command_id": "SL8",
+      "label": "Fleet & Vehicle Transport",
+      "punjabiLabel": null,
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet",
+      "shortcut": "Ctrl+K → SL8 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL8F2",
+      "new_command_id": "SL8F2",
+      "label": "Fuel Logs & Meter Readings",
+      "punjabiLabel": null,
+      "category": "transport",
+      "module": "Transport 3.0",
+      "path": "/dashboard/fleet?tab=fuel",
+      "shortcut": "Ctrl+K → SL8F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "staff"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL12F2",
+      "new_command_id": "SL12F2",
+      "label": "Teacher's Substitution",
+      "punjabiLabel": null,
+      "category": "academics",
+      "module": "Academics",
+      "path": "/dashboard/timetable?tab=substitution",
+      "shortcut": "Ctrl+K → SL12F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F1",
+      "new_command_id": "SL13F1",
+      "label": "Examination Dashboard",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=overview",
+      "shortcut": "Ctrl+K → SL13F1 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F2",
+      "new_command_id": "SL13F2",
+      "label": "Examination Planning & Configuration",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=planning",
+      "shortcut": "Ctrl+K → SL13F2 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F3",
+      "new_command_id": "SL13F3",
+      "label": "Marks Entry & Assessment",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=marks",
+      "shortcut": "Ctrl+K → SL13F3 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F4",
+      "new_command_id": "SL13F4",
+      "label": "Result Processing & Publication",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=results",
+      "shortcut": "Ctrl+K → SL13F4 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F5",
+      "new_command_id": "SL13F5",
+      "label": "Report Card Centre",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=cards",
+      "shortcut": "Ctrl+K → SL13F5 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F6",
+      "new_command_id": "SL13F6",
+      "label": "Performance Analytics",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=analytics",
+      "shortcut": "Ctrl+K → SL13F6 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F7",
+      "new_command_id": "SL13F7",
+      "label": "Examination Timetable",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=timetable",
+      "shortcut": "Ctrl+K → SL13F7 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F8",
+      "new_command_id": "SL13F8",
+      "label": "Invigilation & Seating",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=duty",
+      "shortcut": "Ctrl+K → SL13F8 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F9",
+      "new_command_id": "SL13F9",
+      "label": "Question Bank & Paper Designer",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=papers",
+      "shortcut": "Ctrl+K → SL13F9 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F10",
+      "new_command_id": "SL13F10",
+      "label": "QR Admit Cards",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=admit",
+      "shortcut": "Ctrl+K → SL13F10 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F11",
+      "new_command_id": "SL13F11",
+      "label": "Student Promotion",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=promotion",
+      "shortcut": "Ctrl+K → SL13F11 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F12",
+      "new_command_id": "SL13F12",
+      "label": "Student Academic History",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=history",
+      "shortcut": "Ctrl+K → SL13F12 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    },
+    {
+      "original_command_id": "SL13F13",
+      "new_command_id": "SL13F13",
+      "label": "Examination Archive & Audit",
+      "punjabiLabel": null,
+      "category": "examination",
+      "module": "Examinations",
+      "path": "/dashboard/examinations?tab=archive",
+      "shortcut": "Ctrl+K → SL13F13 → Enter",
+      "keyGuideLetter": null,
+      "allowedPortals": [
+        "branch",
+        "principal",
+        "auditor",
+        "secretary_education",
+        "assistant_director",
+        "head_office",
+        "staff",
+        "student"
+      ],
+      "status": "preserved"
+    }
+  ]
+}

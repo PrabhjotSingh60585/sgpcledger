@@ -29,12 +29,7 @@ import {
   APP_DRIVE_FOLDER,
   type DriveFile,
   type DriveQuota,
-  deleteDriveFile,
-  ensureDriveFolder,
   formatDriveSize,
-  getDriveQuota,
-  listDriveFiles,
-  uploadFileToDrive,
 } from '@/lib/google-drive';
 
 const ACCEPTED_TYPES = '.pdf,.json,.csv,.xlsx,.xls,.doc,.docx,.jpg,.jpeg,.png,.zip';
@@ -48,49 +43,12 @@ function fileIcon(mimeType: string) {
 }
 
 export function GoogleDriveHub() {
-  const { currentUserProfile, currentUser, currentBranchId, disconnectGmail } = useData();
+  const { currentUser, disconnectGmail } = useData();
   const { toast } = useToast();
 
   const [authOpen, setAuthOpen] = React.useState(false);
-  const [resolvedToken, setResolvedToken] = React.useState<string>(currentUserProfile?.gmailAccessToken || '');
-  const [resolvedEmail, setResolvedEmail] = React.useState<string>(currentUserProfile?.gmailEmail || '');
-  const [tokenResolving, setTokenResolving] = React.useState(false);
-
-  // Auto-resolve Google Drive access token from Profile, Branch Gmail Connection or System OAuth
-  React.useEffect(() => {
-    let isCancelled = false;
-    async function loadToken() {
-      // If already present in profile, use it
-      if (currentUserProfile?.gmailAccessToken) {
-        setResolvedToken(currentUserProfile.gmailAccessToken);
-        setResolvedEmail(currentUserProfile.gmailEmail || 'Connected Google Account');
-        return;
-      }
-      // Otherwise fetch from the centralized /api/google-drive/token endpoint
-      try {
-        setTokenResolving(true);
-        const token = currentUser ? await currentUser.getIdToken() : '';
-        const res = await fetch('/api/google-drive/token', {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const data = await res.json();
-        if (!isCancelled && data.success && data.accessToken) {
-          setResolvedToken(data.accessToken);
-          setResolvedEmail(data.email || 'Connected Google Account');
-        }
-      } catch (err) {
-        console.warn('Could not auto-resolve Google Drive token from Gmail integration:', err);
-      } finally {
-        if (!isCancelled) setTokenResolving(false);
-      }
-    }
-    loadToken();
-    return () => { isCancelled = true; };
-  }, [currentUserProfile?.gmailAccessToken, currentUserProfile?.gmailEmail, currentUser]);
-
-  const accessToken = resolvedToken;
-  const connectedEmail = resolvedEmail;
-  const isConnected = Boolean(accessToken);
+  const [resolvedEmail, setResolvedEmail] = React.useState<string>('');
+  const [isConnected, setIsConnected] = React.useState<boolean>(false);
 
   const [folder, setFolder] = React.useState<{ id: string; name: string; webViewLink?: string } | null>(null);
   const [files, setFiles] = React.useState<DriveFile[]>([]);
@@ -102,56 +60,66 @@ export function GoogleDriveHub() {
   const [error, setError] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
+  const connectedEmail = resolvedEmail;
+
   const refresh = React.useCallback(
     async (searchTerm: string = '') => {
-      if (!accessToken) return;
+      if (!currentUser) return;
       setIsLoading(true);
       setError(null);
       try {
-        const targetFolder = await ensureDriveFolder(accessToken, APP_DRIVE_FOLDER);
-        setFolder(targetFolder);
-        const [storedFiles, storage] = await Promise.all([
-          listDriveFiles(accessToken, targetFolder.id, searchTerm),
-          getDriveQuota(accessToken).catch(() => null),
-        ]);
-        setFiles(storedFiles);
-        if (storage) setQuota(storage);
+        const token = await currentUser.getIdToken();
+        const params = searchTerm.trim() ? `?search=${encodeURIComponent(searchTerm.trim())}` : '';
+        const res = await fetch(`/api/google-drive/proxy${params}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const json = await res.json();
+        if (!res.ok || !json.connected) {
+          setIsConnected(false);
+          setResolvedEmail('');
+          setFolder(null);
+          setFiles([]);
+          setQuota(null);
+          return;
+        }
+        setIsConnected(true);
+        setResolvedEmail(json.email || 'Connected Google Account');
+        setFolder(json.folder || null);
+        setFiles(Array.isArray(json.files) ? json.files : []);
+        if (json.quota) setQuota(json.quota);
       } catch (e: any) {
         setError(e?.message || 'Could not reach Google Drive.');
       } finally {
         setIsLoading(false);
       }
     },
-    [accessToken]
+    [currentUser]
   );
 
   React.useEffect(() => {
-    if (isConnected) void refresh();
-  }, [isConnected, refresh]);
+    void refresh();
+  }, [refresh]);
 
   const handleUpload = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
+    if (!fileList || fileList.length === 0 || !currentUser) return;
     const selected = Array.from(fileList);
     setUploadQueue(selected.map((file) => file.name));
-    let uploaded = 0;
     try {
-      let targetFolderId = folder?.id;
-      if (!targetFolderId) {
-        const targetFolder = await ensureDriveFolder(accessToken, APP_DRIVE_FOLDER);
-        setFolder(targetFolder);
-        targetFolderId = targetFolder.id;
-      }
-      for (const file of selected) {
-        await uploadFileToDrive(accessToken, {
-          file,
-          fileName: file.name,
-          folderId: targetFolderId,
-        });
-        uploaded += 1;
+      const token = await currentUser.getIdToken();
+      const formData = new FormData();
+      selected.forEach((file) => formData.append('file', file));
+      const res = await fetch('/api/google-drive/proxy', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Could not upload to Google Drive.');
       }
       toast({
         title: 'Stored in Google Drive',
-        description: `${uploaded} file(s) saved to “${APP_DRIVE_FOLDER}” using ${connectedEmail || 'your Google account'}.`,
+        description: `${selected.length} file(s) saved to “${APP_DRIVE_FOLDER}” using ${connectedEmail || 'your Google account'}.`,
       });
       await refresh(search);
     } catch (e: any) {
@@ -163,10 +131,16 @@ export function GoogleDriveHub() {
   };
 
   const handleDelete = async (file: DriveFile) => {
-    if (!window.confirm(`Delete “${file.name}” from Google Drive?`)) return;
+    if (!currentUser || !window.confirm(`Delete “${file.name}” from Google Drive?`)) return;
     setDeletingId(file.id);
     try {
-      await deleteDriveFile(accessToken, file.id);
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`/api/google-drive/proxy?fileId=${encodeURIComponent(file.id)}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Delete failed.');
       setFiles((prev) => prev.filter((item) => item.id !== file.id));
       toast({ title: 'File deleted', description: `${file.name} was removed from Drive.` });
     } catch (e: any) {
@@ -178,6 +152,8 @@ export function GoogleDriveHub() {
 
   const handleDisconnect = async () => {
     await disconnectGmail();
+    setIsConnected(false);
+    setResolvedEmail('');
     setFolder(null);
     setFiles([]);
     setQuota(null);

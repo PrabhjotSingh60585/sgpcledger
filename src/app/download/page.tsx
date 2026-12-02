@@ -79,10 +79,10 @@ export default function DownloadDesktopPage() {
                 SGPC Ledger Desktop
               </h1>
               <p className="max-w-xl text-sm text-slate-200">
-                Professional institutional ERP for Windows 10 &amp; Windows 11 with offline-first ledger &amp; examination workspaces, SGPC KeyGuide 4.1, Tally Live Sync, and Biometric hardware bridge.
+                Professional institutional ERP for Windows 10 &amp; Windows 11 with offline-first ledger &amp; examination workspaces, SGPC KeyGuide 5.1, Tally Live Sync, and Biometric hardware bridge.
               </p>
               <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
-                <span>Release Date: <b className="text-white">{release?.releaseDate || '2026-12-01'}</b></span>
+                <span>Release Date: <b className="text-white">{release?.releaseDate || '2026-12-02'}</b></span>
                 <span>Installer Size: <b className="text-white">{release?.installerSize || '—'}</b></span>
                 <span>Min Supported: <b className="text-white">v{release?.minimumSupportedVersion || '4.0.0'}</b></span>
               </div>
