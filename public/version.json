@@ -2,7 +2,7 @@
   "version": "5.1.0",
   "buildNumber": "2026.12.02-D510",
   "releaseName": "SGPC Ledger Desktop 5.1.0 — Native Windows MSI",
-  "releaseDate": "2026-12-02T15:40:39.802Z",
+  "releaseDate": "2026-12-02T16:28:01.191Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
@@ -28,13 +28,14 @@
   "type": "msi",
   "filesManifestUrl": "https://www.sgpcledger.org/api/ota/files-manifest",
   "manifestUrl": "https://www.sgpcledger.org/update-manifest.json",
-  "sha256": "d7b821e69c8d81af22adefa6d955a3236684ecfbb8da086e86a0375c09eac15e",
-  "sha512": "N0r9L4qXAqwTGO+PWu7LfzR1fL97t2lDeG7Z9iyRflKGllV7m/80g652+lBDxBcQQD/u85CCw09qMMyzfnOA+g==",
-  "sizeBytes": 174792704,
+  "sha256": "f62834fef48fd857dd10b25a7e61db713963fb21cbe739b667b6b618d5e0519a",
+  "sha512": "IQUB50X6a33x/LmbssNvJocVTRgZde1ER+hPx9cmhHyUcxMSwB3hoRoK9NKG0u/AyELR1sA+uQqZWTVvNNHimA==",
+  "sizeBytes": 192045056,
   "installerType": "msi",
   "architecture": "x64",
   "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
   "fileName": "SGPC-Ledger-5.1.0-x64.msi",
   "downloadUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v5.1.0/SGPC-Ledger-5.1.0-x64.msi",
-  "minimumSupportedVersion": "5.0.0"
+  "minimumSupportedVersion": "5.0.0",
+  "publisher": "Prabhjot Singh"
 }

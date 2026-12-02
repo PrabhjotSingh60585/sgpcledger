@@ -157,12 +157,25 @@ try {
   if (electronPkg && electronPkg.version) installedElectronVer = String(electronPkg.version);
 } catch (_) { }
 
-// Copy version.json & files-manifest.json if present so fresh desktop installs carry exact release version
-for (const metaFile of ['version.json', 'files-manifest.json']) {
-  const metaSrc = path.join(rootDir, metaFile);
-  if (fs.existsSync(metaSrc)) {
-    fs.copyFileSync(metaSrc, path.join(stagingDir, metaFile));
+// Write freshly synced version.json (matching rootPkg.version) & files-manifest.json into stagingDir
+const publicVersionPath = path.join(rootDir, 'public', 'version.json');
+const rootVersionPath = path.join(rootDir, 'version.json');
+const versionSource = fs.existsSync(publicVersionPath) ? publicVersionPath : rootVersionPath;
+if (fs.existsSync(versionSource)) {
+  try {
+    const verData = JSON.parse(fs.readFileSync(versionSource, 'utf8'));
+    verData.version = rootPkg.version;
+    verData.releaseName = `SGPC Ledger Desktop ${rootPkg.version} — Native Windows MSI`;
+    verData.type = 'msi';
+    verData.installerType = 'msi';
+    fs.writeFileSync(path.join(stagingDir, 'version.json'), JSON.stringify(verData, null, 2), 'utf8');
+  } catch (_) {
+    fs.copyFileSync(versionSource, path.join(stagingDir, 'version.json'));
   }
+}
+const manifestSrc = path.join(rootDir, 'files-manifest.json');
+if (fs.existsSync(manifestSrc)) {
+  fs.copyFileSync(manifestSrc, path.join(stagingDir, 'files-manifest.json'));
 }
 
 const stagingPkg = {
@@ -433,36 +446,45 @@ if (fs.existsSync(finalMsiPath)) {
     'utf8'
   );
 
-  // Sync public/version.json strictly with the signed MSI release metadata
-  const versionJsonPath = path.join(rootDir, 'public', 'version.json');
-  if (fs.existsSync(versionJsonPath)) {
-    try {
-      const existingVj = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
-      const syncedVj = {
-        ...existingVj,
-        version: rootPkg.version,
-        buildNumber: manifestPayload.buildNumber,
-        releaseName: `SGPC Ledger Desktop ${rootPkg.version} — Native Windows MSI`,
-        releaseDate: manifestPayload.releaseDate,
-        type: 'msi',
-        installerType: 'msi',
-        architecture: 'x64',
-        upgradeCode: manifestPayload.upgradeCode,
-        fileName: msiFileName,
-        downloadUrl: manifestPayload.downloadUrl,
-        manifestUrl: 'https://www.sgpcledger.org/update-manifest.json',
-        sha256,
-        sha512,
-        sizeBytes,
-        minimumSupportedVersion: manifestPayload.minimumSupportedVersion,
-      };
-      delete syncedVj.updaterUrl;
-      delete syncedVj.patchUrl;
-      delete syncedVj.updaterSha512;
-      delete syncedVj.zipSha512;
-      delete syncedVj.updaterSizeBytes;
-      fs.writeFileSync(versionJsonPath, JSON.stringify(syncedVj, null, 2), 'utf8');
-    } catch (_) { }
+  // Sync both public/version.json and root version.json strictly with the signed MSI release metadata
+  const versionJsonTargets = [
+    path.join(rootDir, 'public', 'version.json'),
+    path.join(rootDir, 'version.json'),
+  ];
+  for (const versionJsonPath of versionJsonTargets) {
+    if (fs.existsSync(versionJsonPath) || versionJsonPath.endsWith('public\\version.json')) {
+      try {
+        const basePath = fs.existsSync(versionJsonPath) ? versionJsonPath : path.join(rootDir, 'public', 'version.json');
+        const existingVj = fs.existsSync(basePath) ? JSON.parse(fs.readFileSync(basePath, 'utf8')) : {};
+        const syncedVj = {
+          ...existingVj,
+          version: rootPkg.version,
+          buildNumber: manifestPayload.buildNumber,
+          releaseName: `SGPC Ledger Desktop ${rootPkg.version} — Native Windows MSI`,
+          releaseDate: manifestPayload.releaseDate,
+          architect: 'Prabhjot Singh',
+          credit: 'Developed by Prabhjot Singh',
+          publisher: 'Prabhjot Singh',
+          type: 'msi',
+          installerType: 'msi',
+          architecture: 'x64',
+          upgradeCode: manifestPayload.upgradeCode,
+          fileName: msiFileName,
+          downloadUrl: manifestPayload.downloadUrl,
+          manifestUrl: 'https://www.sgpcledger.org/update-manifest.json',
+          sha256,
+          sha512,
+          sizeBytes,
+          minimumSupportedVersion: manifestPayload.minimumSupportedVersion,
+        };
+        delete syncedVj.updaterUrl;
+        delete syncedVj.patchUrl;
+        delete syncedVj.updaterSha512;
+        delete syncedVj.zipSha512;
+        delete syncedVj.updaterSizeBytes;
+        fs.writeFileSync(versionJsonPath, JSON.stringify(syncedVj, null, 2), 'utf8');
+      } catch (_) { }
+    }
   }
 }
 

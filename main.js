@@ -1083,6 +1083,7 @@ function getOtaFilesManifestUrls() {
  * the application directory), falling back to the developer info version.
  */
 function getLocalAppVersion() {
+  const pkgVer = getPackageJsonVersion();
   const candidates = [
     path.join(__dirname, 'version.json'),
     path.join(getAppTargetDirectory(), 'version.json'),
@@ -1091,11 +1092,14 @@ function getLocalAppVersion() {
     try {
       if (fs.existsSync(candidate)) {
         const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
-        if (parsed && parsed.version) return String(parsed.version);
+        if (parsed && parsed.version) {
+          const jsonVer = String(parsed.version);
+          return isNewerVersion(pkgVer, jsonVer) ? pkgVer : jsonVer;
+        }
       }
     } catch (_) { }
   }
-  return String(DEVELOPER_INFO.version || '1.0.0');
+  return String(pkgVer || DEVELOPER_INFO.version || '5.1.0');
 }
 
 /**
@@ -3152,10 +3156,26 @@ function createWindow() {
     }
   });
 
-  // 6. Seamless Offline Failover: if disconnected, immediately route to local Desktop Portal Launcher
+  // 6. Seamless Offline Failover with retry circuit-breaker so failed local server never loops forever
+  let didFailLoadRetries = 0;
+  mainWindow.webContents.on('did-finish-load', () => {
+    const loadedUrl = mainWindow?.webContents?.getURL?.() || '';
+    if (loadedUrl.startsWith(`http://127.0.0.1:${port}`) || loadedUrl.startsWith(`http://localhost:${port}`)) {
+      didFailLoadRetries = 0;
+    }
+  });
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
+    if (errorCode === -3) return; // Ignore benign aborted navigations
     console.warn(`[SGPC Desktop] Load notice for ${validatedURL}: [${errorCode}] ${errorDescription}`);
     const localUrl = `http://127.0.0.1:${port}/desktop-launcher`;
+    didFailLoadRetries += 1;
+    if (didFailLoadRetries > 5) {
+      const recoveryHtml = encodeURIComponent(
+        `<!doctype html><html><body style="font-family:Segoe UI,sans-serif;background:#071426;color:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="max-width:520px;padding:28px;border:1px solid #d4a843;border-radius:12px;background:#0b203b"><h2 style="margin:0 0 8px;color:#f8d26a">SGPC Ledger Desktop v${getLocalAppVersion()}</h2><p style="font-size:14px;line-height:1.5;color:#cbd5e1">Local engine on port ${port} failed to start (${errorCode}: ${String(errorDescription || '').replace(/</g, '&lt;')}).</p><button onclick="location.href='${localUrl}'" style="margin-top:12px;padding:8px 16px;background:#d4a843;color:#071426;border:none;border-radius:6px;font-weight:700;cursor:pointer">Retry Local Engine</button></div></body></html>`
+      );
+      mainWindow.loadURL(`data:text/html;charset=utf-8,${recoveryHtml}`);
+      return;
+    }
     if (validatedURL && validatedURL.includes('127.0.0.1')) {
       setTimeout(() => {
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -4159,7 +4179,24 @@ ipcMain.on('splash:diagnostics', async () => {
   });
 });
 
-// App lifecycle
+// App lifecycle (enforce single instance so rapid relaunches never fight over port 34567)
+if (app && typeof app.requestSingleInstanceLock === 'function' && process.env.ELECTRON_RUN_AS_NODE !== '1') {
+  const gotSingleInstanceLock = app.requestSingleInstanceLock();
+  if (!gotSingleInstanceLock) {
+    app.quit();
+  } else {
+    app.on('second-instance', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      } else if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.focus();
+      }
+    });
+  }
+}
+
 app.on('ready', () => {
   createWindow();
   // Silent cloud OTA check: fetches version.json from the SGPC cloud release
