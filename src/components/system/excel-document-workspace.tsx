@@ -19,7 +19,7 @@ import {
 import {
   cellAt, cellsInRect, cellValidationOptions, columnName, getAddress, inRect, MAX_COLS, MAX_ROWS,
   parseClipboard, parseRange, rangeAddress, selectionRect, sheetIsProtected, sheetPrintTable,
-  validateCellInput, workbookClipboardText,
+  validateCellInput, visibleMergedCells, workbookClipboardText,
   type Point, type Rect,
 } from '@/lib/spreadsheet/excel-workspace-grid';
 import { WorkbookChart, type WorkbookChartData } from './excel-workspace-chart';
@@ -115,6 +115,7 @@ export function ExcelDocumentWorkspace({
   const dragAnchor = useRef<Point | undefined>(undefined);
 
   const sheet = sheetId === undefined ? undefined : session?.book.getWorksheet(sheetId);
+  const merges = useMemo(() => sheet?.model.merges ?? [], [sheet]);
   const blockEdits = useMemo(() => {
     if (!payload.editableCells) return undefined;
     return new Set((sheet ? payload.editableCells[sheet.name] ?? [] : []).map((value) => value.toUpperCase()));
@@ -618,6 +619,7 @@ export function ExcelDocumentWorkspace({
   const rowNumbers = axisWindow(rowStart, ROWS_PER_VIEW, frozenRows, MAX_ROWS)
     .filter((row) => !sheet.findRow(row)?.hidden && (!filter || !query || row <= frozenRows || matchingRows.has(row)));
   const columnNumbers = axisWindow(colStart, COLS_PER_VIEW, frozenCols, MAX_COLS).filter((column) => !sheet.getColumn(column).hidden);
+  const mergedCells = visibleMergedCells(merges, rowNumbers, columnNumbers);
   const widths = columnNumbers.map((column) => Math.max(72, Math.min(320, Math.round((sheet.getColumn(column).width || 14) * 7 + 12))));
   const lefts = widths.map((_, index) => HEADER_WIDTH + widths.slice(0, index).reduce((total, width) => total + width, 0));
   const choices = cellValidationOptions(sheet, selected?.dataValidation, results);
@@ -819,7 +821,9 @@ export function ExcelDocumentWorkspace({
                 <tr key={row} className="h-[26px]" style={row <= frozenRows ? { position: 'sticky', top: (rowNumbers.filter((item) => item < row).length + 1) * ROW_HEIGHT, zIndex: 20 } : undefined}>
                   <th scope="row" className={`sticky left-0 z-10 border-b border-r border-slate-300 text-center font-medium ${row >= rect.start.row && row <= rect.end.row ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}>{row}</th>
                   {columnNumbers.map((col, index) => {
-                    const point = { row, col };
+                    const merged = mergedCells.get(row)?.get(col);
+                    if (merged === null) return null;
+                    const point = merged?.master ?? { row, col };
                     const cell = cellAt(sheet, point);
                     const value = cell ? displayCell(cell, results) : '';
                     const isActive = samePoint(cursor, point);
@@ -828,7 +832,7 @@ export function ExcelDocumentWorkspace({
                     const hasError = !!actual && typeof actual === 'object' && 'error' in actual;
                     const highlighted = highlights[sheet.id]?.some((rule) => inRect(rule.ref, point) && (rule.kind === 'errors' ? hasError : typeof actual === 'number' && actual < 0));
                     const style: React.CSSProperties = {
-                      maxWidth: widths[index], fontWeight: cell?.font?.bold ? 700 : undefined, fontFamily: cell?.font?.name, fontSize: cell?.font?.size ? `${cell.font.size}pt` : undefined,
+                      maxWidth: merged ? widths.slice(index, index + merged.colSpan).reduce((sum, width) => sum + width, 0) : widths[index], fontWeight: cell?.font?.bold ? 700 : undefined, fontFamily: cell?.font?.name, fontSize: cell?.font?.size ? `${cell.font.size}pt` : undefined,
                       color: cell?.font?.color?.argb ? `#${cell.font.color.argb.slice(-6)}` : undefined,
                       backgroundColor: isSelected ? undefined : highlighted ? '#fee2e2' : cell?.fill?.type === 'pattern' && cell.fill.fgColor?.argb ? `#${cell.fill.fgColor.argb.slice(-6)}` : undefined,
                       textAlign: ((cell?.alignment?.horizontal as string) === 'general' ? undefined : cell?.alignment?.horizontal as React.CSSProperties['textAlign']) ?? (typeof actual === 'number' ? 'right' : 'left'),
@@ -836,10 +840,10 @@ export function ExcelDocumentWorkspace({
                       borderRightColor: cell?.border?.right?.color?.argb ? `#${cell.border.right.color.argb.slice(-6)}` : undefined,
                       borderBottomColor: cell?.border?.bottom?.color?.argb ? `#${cell.border.bottom.color.argb.slice(-6)}` : undefined,
                       borderLeftColor: cell?.border?.left?.color?.argb ? `#${cell.border.left.color.argb.slice(-6)}` : undefined,
-                      ...(col <= frozenCols ? { position: 'sticky', left: lefts[index], zIndex: 5 } : {}),
+                      ...(columnNumbers[index + (merged?.colSpan ?? 1) - 1] <= frozenCols ? { position: 'sticky', left: lefts[index], zIndex: 5 } : {}),
                     };
                     return (
-                      <td key={col} role="gridcell" aria-selected={isSelected} aria-rowindex={row} aria-colindex={col} data-cell={getAddress(point)} title={value || getAddress(point)}
+                      <td key={col} role="gridcell" aria-selected={isSelected} aria-rowindex={row} aria-colindex={col} rowSpan={merged?.rowSpan} colSpan={merged?.colSpan} data-cell={getAddress(point)} title={value || getAddress(point)}
                         className={`select-none truncate border-b border-r border-slate-200 px-1.5 ${cell?.border?.top ? 'border-t' : ''} ${cell?.border?.left ? 'border-l' : ''} ${isActive ? 'bg-emerald-50 ring-2 ring-inset ring-emerald-600' : isSelected ? 'bg-emerald-50' : 'bg-white'} ${hasError ? 'text-red-800' : 'text-slate-900'}`}
                         style={style}
                         onPointerDown={(event) => {
@@ -849,7 +853,7 @@ export function ExcelDocumentWorkspace({
                         }}
                         onPointerEnter={(event) => { if (dragAnchor.current && event.buttons === 1) setCursor(point); }}
                         onDoubleClick={() => { formulaRef.current?.focus(); formulaRef.current?.select(); }}
-                      >{cell?.isMerged && cell.master.address !== cell.address ? '' : value}</td>
+                      >{value}</td>
                     );
                   })}
                 </tr>

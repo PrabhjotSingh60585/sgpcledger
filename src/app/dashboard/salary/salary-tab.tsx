@@ -40,7 +40,6 @@ import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { AdvancedSalaryCalculatorDialog } from '@/components/salary/advanced-salary-calculator-dialog';
 import { SplitSalaryDialog } from '@/components/salary/split-salary-dialog';
@@ -58,6 +57,9 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
+
+const salarySetupControl = 'h-10 w-full min-w-0 rounded-lg border-slate-300 bg-white text-sm text-slate-900';
+const salarySetupLabel = 'text-sm font-medium text-slate-700';
 
 const earningComponentSchema = z.object({
   id: z.string(),
@@ -126,6 +128,7 @@ const salaryFormSchema = z.object({
 type SalaryFormValues = z.infer<typeof salaryFormSchema>;
 
 export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salaryToEditId: string | null, setSalaryToEditId: (id: string | null) => void }) {
+  const setupId = React.useId();
   const { user } = useUser();
   const firestore = useFirestore();
   const searchParams = useSearchParams();
@@ -776,110 +779,127 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       <Form {...form}>
         <form onSubmit={(e) => { e.preventDefault(); saveSalary('draft') }} className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 text-slate-900">
             <div className="lg:col-span-2 space-y-6">
-                <Card className="rounded-3xl md:rounded-[2.5rem] border-none shadow-xl overflow-hidden text-slate-900">
-                    <CardHeader className="bg-primary/5 border-b py-4 md:py-6 text-slate-900">
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-slate-900">
-                            <CardTitle className="text-lg md:text-xl font-black text-slate-900">Audit Configuration</CardTitle>
-                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                {false && <GoogleSheetSalarySyncDialog
-                                    onSyncSuccess={(m, y) => {
-                                        setValue('month', m);
-                                        setValue('year', y);
-                                    }}
-                                    trigger={
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-9 px-3 rounded-xl border-emerald-400/80 bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-950 font-black text-[11px] flex items-center gap-1.5 shadow-sm"
-                                        >
-                                            <div className="h-4 w-4 rounded bg-emerald-600 text-white flex items-center justify-center font-bold text-[9px]">
-                                                田
-                                            </div>
-                                            <span>Google Sheet Sync</span>
-                                        </Button>
-                                    }
-                                />}
-                                <ImportSalaryDialog
-                                    buttonSize="sm"
-                                    buttonVariant="outline"
-                                    className="h-9 font-black text-[11px]"
-                                    onImportSuccess={(m, y) => {
-                                        setValue('month', m);
-                                        setValue('year', y);
-                                    }}
-                                />
-                                <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
-                                    <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({length: 12}, (_, i) => (<SelectItem key={i+1} value={String(i+1)} className="font-bold">{format(new Date(2000, i, 1), 'MMMM')}</SelectItem>))}
-                                    </SelectContent>
-                                </Select>
-                                <Select value={String(selectedYear)} onValueChange={(v) => setValue('year', parseInt(v))}>
-                                    <SelectTrigger className="h-9 flex-1 sm:w-24 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({ length: Math.max(6, selectedYear - 2024 + 2) }, (_, i) => 2024 + i).map(y => <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                <Card className="overflow-hidden rounded-2xl border-slate-200 bg-white text-slate-900 shadow-sm">
+                    <CardHeader className="flex flex-col gap-3 space-y-0 border-b border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between md:px-6">
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg font-semibold text-slate-900">{existingSalaryInfo ? 'Edit salary' : 'Create salary'}</CardTitle>
+                            <CardDescription className="text-slate-600">Choose the pay period and staff member to calculate salary.</CardDescription>
                         </div>
+                        <ImportSalaryDialog
+                            buttonSize="sm"
+                            buttonVariant="outline"
+                            className="h-9 shrink-0 self-start rounded-lg border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 sm:self-auto"
+                            onImportSuccess={(month, year) => {
+                                setValue('month', month);
+                                setValue('year', year);
+                            }}
+                        />
                     </CardHeader>
-                    <CardContent className="p-4 md:p-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6 text-slate-900">
-                        <div className="grid gap-2 text-slate-900"><Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Department Scope</Label>
-                            <Select value={groupFilter} onValueChange={setGroupFilter}>
-                              <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900">
-                                <SelectValue placeholder="All Groups" />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                <SelectItem value="all" className="font-bold italic text-primary">Institutional View</SelectItem>
-                                <SelectItem value="unassigned" className="font-bold">Unassigned</SelectItem>
-                                {(employeeGroups || []).sort((a,b)=>(a.srNo||0)-(b.srNo||0)).map(g => (<SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>))}
-                            </SelectContent></Select>
-                        </div>
-                        <div className="grid gap-2 text-slate-900">
-                            <Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Contract Type</Label>
-                            <Select value={contractTypeFilter} onValueChange={setContractTypeFilter}>
-                                <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue placeholder="All Contract Types" /></SelectTrigger>
-                                <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                    <SelectItem value="all" className="font-bold italic text-primary">All Contract Types</SelectItem>
-                                    {contractTypeOptions.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <FormField control={form.control} name="employeeId" render={({ field }) => (
-                            <FormItem className="text-slate-900">
-                                <div className="flex items-center justify-between gap-3 mb-1">
-                                    <FormLabel className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Member*</FormLabel>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        <Lock className={cn("h-3 w-3", isEmployeeLocked ? "text-amber-600" : "text-muted-foreground")} />
-                                        <Label htmlFor="lock-salary-employee" className="text-[9px] font-black uppercase tracking-wide cursor-pointer">Lock Employee</Label>
-                                        <Switch id="lock-salary-employee" checked={isEmployeeLocked} onCheckedChange={setIsEmployeeLocked} disabled={!field.value} className="scale-75 origin-right" />
-                                    </div>
-                                </div>
-                                <Input value={staffSearchQuery} onChange={(event) => setStaffSearchQuery(event.target.value)} placeholder="Search staff by name, designation or serial number..." disabled={isEmployeeLocked} className="mb-2 h-10 rounded-xl md:rounded-2xl bg-muted/50 border-none font-medium shadow-inner text-slate-900" />
-                                <div className="flex gap-2">
-                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('prev')} disabled={isEmployeeLocked}><ChevronLeft className="h-5 w-5" /></Button>
-                                    <Select onValueChange={handleEmployeeChange} value={field.value} disabled={isEmployeeLocked}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900 flex-1">
-                                                <SelectValue placeholder="Select staff" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                            {employeesLoading ? <SelectItem value="loading" disabled>Loading...</SelectItem> : searchedEmployees?.map(emp => (
-                                                <SelectItem key={emp.id} value={emp.id} className="font-bold">{emp.srNo}. {emp.name}</SelectItem>
+                    <CardContent className="space-y-5 p-4 md:p-6">
+                        <fieldset className="min-w-0 rounded-xl border border-slate-200 px-3 pb-3 sm:px-4">
+                            <legend className="px-1 text-sm font-semibold text-slate-900">Pay period</legend>
+                            <div className="grid grid-cols-2 gap-3 pt-1">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={`${setupId}-month`} className={salarySetupLabel}>Month</Label>
+                                    <Select value={String(selectedMonth)} onValueChange={(value) => setValue('month', Number(value))}>
+                                        <SelectTrigger id={`${setupId}-month`} className={salarySetupControl}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {Array.from({ length: 12 }, (_, index) => (
+                                                <SelectItem key={index + 1} value={String(index + 1)}>{format(new Date(2000, index, 1), 'MMMM')}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('next')} disabled={isEmployeeLocked}><ChevronRight className="h-5 w-5" /></Button>
                                 </div>
-                                <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/5 px-3 py-2">
-                                    <Label className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Contract Type</Label>
-                                    <Badge variant="outline" className="border-primary/20 bg-white font-bold text-primary">{selectedEmployee?.contractType || 'Not specified'}</Badge>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={`${setupId}-year`} className={salarySetupLabel}>Year</Label>
+                                    <Select value={String(selectedYear)} onValueChange={(value) => setValue('year', Number(value))}>
+                                        <SelectTrigger id={`${setupId}-year`} className={salarySetupControl}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {selectedYear < 2024 && <SelectItem value={String(selectedYear)}>{selectedYear}</SelectItem>}
+                                            {Array.from({ length: Math.max(6, selectedYear - 2024 + 2) }, (_, index) => 2024 + index).map((year) => (
+                                                <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
+                            </div>
+                        </fieldset>
+                        <fieldset className="min-w-0 rounded-xl border border-slate-200 px-3 pb-3 sm:px-4">
+                            <legend className="px-1 text-sm font-semibold text-slate-900">Staff selection</legend>
+                            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={`${setupId}-department`} className={salarySetupLabel}>Department</Label>
+                                    <Select value={groupFilter} onValueChange={setGroupFilter}>
+                                        <SelectTrigger id={`${setupId}-department`} className={salarySetupControl}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All departments</SelectItem>
+                                            <SelectItem value="unassigned">Unassigned</SelectItem>
+                                            {[...(employeeGroups || [])].sort((a, b) => (a.srNo || 0) - (b.srNo || 0)).map((group) => (
+                                                <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor={`${setupId}-contract`} className={salarySetupLabel}>Contract type</Label>
+                                    <Select value={contractTypeFilter} onValueChange={setContractTypeFilter}>
+                                        <SelectTrigger id={`${setupId}-contract`} className={salarySetupControl}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All contract types</SelectItem>
+                                            {contractTypeOptions.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-1.5 sm:col-span-2">
+                                    <Label htmlFor={`${setupId}-search`} className={salarySetupLabel}>Search staff</Label>
+                                    <Input
+                                        id={`${setupId}-search`}
+                                        type="search"
+                                        value={staffSearchQuery}
+                                        onChange={(event) => setStaffSearchQuery(event.target.value)}
+                                        placeholder="Name, designation or serial number"
+                                        disabled={isEmployeeLocked}
+                                        className={salarySetupControl}
+                                    />
+                                </div>
+                                <FormField control={form.control} name="employeeId" render={({ field }) => (
+                                    <FormItem className="min-w-0 sm:col-span-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <FormLabel className={salarySetupLabel}>Staff member <span aria-hidden="true">*</span></FormLabel>
+                                            <div className="flex items-center gap-2">
+                                                <Label htmlFor={`${setupId}-lock`} className="cursor-pointer text-xs text-slate-600">Lock selection</Label>
+                                                <Switch id={`${setupId}-lock`} checked={isEmployeeLocked} onCheckedChange={setIsEmployeeLocked} disabled={!field.value} />
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <Button type="button" variant="outline" size="icon" aria-label="Previous staff member" className="shrink-0 rounded-lg" onClick={() => cycleEmployee('prev')} disabled={isEmployeeLocked || employeesLoading || !filteredEmployees.length}>
+                                                <ChevronLeft aria-hidden="true" className="size-4" />
+                                            </Button>
+                                            <Select onValueChange={handleEmployeeChange} value={field.value} disabled={isEmployeeLocked || employeesLoading}>
+                                                <FormControl>
+                                                    <SelectTrigger aria-required="true" className={`${salarySetupControl} flex-1 [&>span]:truncate`}>
+                                                        <SelectValue placeholder={employeesLoading ? 'Loading staff…' : 'Select staff'}>{selectedEmployee?.name}</SelectValue>
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {searchedEmployees.map((employee) => (
+                                                        <SelectItem key={employee.id} value={employee.id}>{employee.srNo ? `${employee.srNo}. ` : ''}{employee.name}</SelectItem>
+                                                    ))}
+                                                    {!searchedEmployees.length && <p className="px-3 py-2 text-sm text-slate-600">No staff match the current filters.</p>}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button type="button" variant="outline" size="icon" aria-label="Next staff member" className="shrink-0 rounded-lg" onClick={() => cycleEmployee('next')} disabled={isEmployeeLocked || employeesLoading || !filteredEmployees.length}>
+                                                <ChevronRight aria-hidden="true" className="size-4" />
+                                            </Button>
+                                        </div>
+                                        {selectedEmployee?.contractType && (
+                                            <p className="text-xs text-slate-600">Staff contract type: {selectedEmployee.contractType}</p>
+                                        )}
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+                            </div>
+                        </fieldset>
                     </CardContent>
                 </Card>
 

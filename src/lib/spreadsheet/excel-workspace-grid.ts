@@ -56,6 +56,26 @@ export function cellAt(sheet: ExcelJS.Worksheet, point: Point) {
   return sheet.findRow(point.row)?.findCell(point.col);
 }
 
+export function visibleMergedCells(merges: string[], rows: number[], columns: number[]) {
+  const cells = new Map<number, Map<number, { master: Point; rowSpan: number; colSpan: number } | null>>();
+  for (const address of merges) {
+    const range = parseRange(address);
+    if (!range) continue;
+    const visibleRows = rows.filter((row) => row >= range.start.row && row <= range.end.row);
+    const visibleColumns = columns.filter((col) => col >= range.start.col && col <= range.end.col);
+    for (const row of visibleRows) {
+      const cellsInRow = cells.get(row) ?? new Map();
+      cells.set(row, cellsInRow);
+      for (const col of visibleColumns) {
+        cellsInRow.set(col, row === visibleRows[0] && col === visibleColumns[0]
+          ? { master: range.start, rowSpan: visibleRows.length, colSpan: visibleColumns.length }
+          : null);
+      }
+    }
+  }
+  return cells;
+}
+
 export function cellValidationOptions(sheet: ExcelJS.Worksheet, rule: ExcelJS.DataValidation | undefined, results: CalculationResults) {
   if (rule?.type !== 'list') return undefined;
   const source = String(rule.formulae?.[0] ?? '');
@@ -178,7 +198,7 @@ export function sheetPrintTable(sheet: ExcelJS.Worksheet, results: CalculationRe
     if (sheet.findRow(row)?.hidden) continue;
     rows.push(columns.map(({ col }) => {
       const cell = cellAt(sheet, { row, col });
-      return cell ? displayCell(cell, results) : '';
+      return cell && (!cell.isMerged || cell.master.address === cell.address) ? displayCell(cell, results) : '';
     }));
   }
   if (!rows.length) throw new Error('The print area has no visible rows.');

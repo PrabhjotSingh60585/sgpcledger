@@ -17,7 +17,8 @@ function copyFolderSync(from, to) {
   }
   fs.readdirSync(from).forEach((element) => {
     const lower = element.toLowerCase();
-    if (lower === '.env' || lower.startsWith('.env.') || lower === 'local_biometric_db.json' || lower === 'desktop-config.json') {
+    if (lower === '.env' || lower.startsWith('.env.') || lower === 'local_biometric_db.json' || lower === 'desktop-config.json' ||
+      lower === 'serviceaccountkey.json' || /-firebase-adminsdk-.*\.json$/.test(lower)) {
       return;
     }
     // Skip embedded OTA zip archives / installers / build outputs when assembling desktop runtime directories
@@ -56,9 +57,7 @@ require('./copy-assets.js');
 
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
-  try {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
-  } catch (_) { }
+  fs.rmSync(stagingDir, { recursive: true, force: true });
 }
 fs.mkdirSync(stagingDir, { recursive: true });
 

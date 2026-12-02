@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import type { Employee, Salary } from './types';
 
 export const DRAFT_WORKBOOK_SHEET = 'Salary Draft Inputs';
+export const DRAFT_WORKBOOK_DETAILS_SHEET = 'School Details';
 export const DRAFT_WORKBOOK_HEADERS = [
   'Salary ID', 'Employee ID', 'Employee', 'Period', 'ERP version', 'Basic basis', 'Calculation days',
   'Break days', 'LWP days', 'Payable days', 'Gross salary', 'Total deductions', 'Net salary', 'Description',
@@ -76,7 +77,7 @@ export function draftRowValues(row: DraftWorkbookRow) {
     row.payable, row.gross, row.deductions, row.net, row.description];
 }
 
-export function buildSalaryDraftWorkbook(rows: DraftWorkbookRow[]) {
+export function buildSalaryDraftWorkbook(rows: DraftWorkbookRow[], schoolName?: string) {
   const sheet = XLSX.utils.aoa_to_sheet([[...DRAFT_WORKBOOK_HEADERS], ...rows.map(draftRowValues)]);
   const editable: string[] = [];
   rows.forEach((row, index) => {
@@ -90,5 +91,14 @@ export function buildSalaryDraftWorkbook(rows: DraftWorkbookRow[]) {
   sheet['!cols'] = DRAFT_WORKBOOK_HEADERS.map((header, index) => ({ wch: index < 2 || index === 4 ? 26 : header.length + 4 }));
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, DRAFT_WORKBOOK_SHEET);
+  if (schoolName) {
+    const details = XLSX.utils.aoa_to_sheet([
+      ['School / Institution', schoolName],
+      ['Payroll Periods', [...new Set(rows.map((row) => row.period))].sort().join(', ')],
+      ['Draft Records', rows.length],
+    ]);
+    details['!cols'] = [{ wch: 22 }, { wch: Math.min(72, Math.max(28, schoolName.length + 4)) }];
+    XLSX.utils.book_append_sheet(workbook, details, DRAFT_WORKBOOK_DETAILS_SHEET);
+  }
   return { workbook, editableCells: { [DRAFT_WORKBOOK_SHEET]: editable } };
 }

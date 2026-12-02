@@ -1,7 +1,6 @@
 import * as XLSX from 'xlsx';
 import {
   UniversalReportPayload,
-  ReportColumn,
   ExcelSheetDefinition,
 } from './report-types';
 import { REPORT_THEME } from './report-styles';
@@ -15,19 +14,22 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
   const { metadata, tableData, additionalSheets } = payload;
   const custom = metadata.excelCustomization;
   const wb = XLSX.utils.book_new();
+  const sheetMetadata = {
+    'School Name': metadata.branchName || 'SGPC Central Directorate',
+    'School Code': metadata.branchCode || '',
+    'School Address': metadata.branchAddress || '',
+    'Reporting Period': metadata.sessionOrPeriod || metadata.dateRange || 'All Periods',
+    'Status': metadata.status || 'Verified',
+    'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),
+    'Document Ref': metadata.documentRef || '',
+  };
 
   // 1. Build Primary Worksheet
   const primarySheet = createWorksheet({
     name: custom?.sheetName || metadata.title,
     title: metadata.title,
     subtitle: metadata.subtitle,
-    metadata: {
-      'School Name': metadata.branchName || 'SGPC Central Directorate',
-      'Reporting Period': metadata.sessionOrPeriod || 'All Periods',
-      'Status': metadata.status || 'Verified',
-      'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),
-      'Document Ref': metadata.documentRef || 'SGPC-DOC',
-    },
+    metadata: sheetMetadata,
     columns: tableData.columns,
     rows: tableData.rows,
     totalsRow: custom?.showTotalsRow === false ? undefined : tableData.totalsRow,
@@ -41,15 +43,15 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
 
   // 2. Build Additional Sheets if provided (e.g. Summary, Reconciliation, Transactions)
   if (custom?.includeSummarySheet && (!additionalSheets || additionalSheets.length === 0)) {
-    const summary = createWorksheet({ name: 'Summary', title: `${metadata.title} Summary`, metadata: { 'School Name': metadata.branchName || '', 'Reporting Period': metadata.sessionOrPeriod || '', 'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN') }, columns: tableData.columns, rows: tableData.rows, totalsRow: tableData.totalsRow, kpis: metadata.kpis, freezeHeader: custom.freezePanes, enableFilters: custom.enableFilters });
-    XLSX.utils.book_append_sheet(wb, summary, sanitizeSheetName('Summary'));
+    const summary = createWorksheet({ name: 'Summary', title: `${metadata.title} Summary`, metadata: sheetMetadata, columns: tableData.columns, rows: tableData.rows, totalsRow: tableData.totalsRow, kpis: metadata.kpis, freezeHeader: custom.freezePanes, enableFilters: custom.enableFilters });
+    XLSX.utils.book_append_sheet(wb, summary, 'Summary', true);
   }
 
   if (additionalSheets && additionalSheets.length > 0) {
     additionalSheets.forEach((sheetDef, idx) => {
-      const sheet = createWorksheet(sheetDef);
+      const sheet = createWorksheet({ ...sheetDef, metadata: { ...sheetMetadata, ...sheetDef.metadata } });
       const safeName = sanitizeSheetName(sheetDef.name || `Sheet_${idx + 2}`);
-      XLSX.utils.book_append_sheet(wb, sheet, safeName);
+      XLSX.utils.book_append_sheet(wb, sheet, safeName, true);
     });
   }
 
@@ -60,7 +62,7 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
  * Creates a fully formatted worksheet with metadata banners, typed data cells, and grand totals
  */
 function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
-  const { title, metadata, columns, rows, totalsRow, kpis, enableFilters } = sheetDef;
+  const { name, title, subtitle, metadata, columns, rows, totalsRow, kpis, enableFilters } = sheetDef;
 
   const aoaData: any[][] = [];
 
@@ -72,7 +74,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       : 'SGPC Institutional Reporting Desk',
   ]);
   aoaData.push([
-    `REPORT: ${(title || 'STATEMENT').toUpperCase()}${
+    `REPORT: ${(title || name).toUpperCase()}${
       metadata?.['Reporting Period'] ? `  |  PERIOD: ${metadata['Reporting Period']}` : ''
     }${metadata?.['Status'] ? `  |  STATUS: [${metadata['Status'].toUpperCase()}]` : ''}`,
   ]);
@@ -81,6 +83,11 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       rows.length
     }  |  Official Certified Institutional Statement`,
   ]);
+  if (subtitle) aoaData.push([subtitle]);
+  for (const key of ['School Code', 'School Address', 'Document Ref']) {
+    if (metadata?.[key]) aoaData.push([`${key}: ${metadata[key]}`]);
+  }
+  const bannerRows = aoaData.length;
   aoaData.push([]); // Empty spacer row
 
   // 2. Optional KPI Summary Row
@@ -129,18 +136,20 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   });
 
   // 5. Totals Row
-  if (totalsRow || (title && title === metadata?.['Report Title'] && false)) {
+  if (totalsRow) {
     const totalRowValues: any[] = [];
     const isArrayTotals = Array.isArray(totalsRow);
     const totalsObj = isArrayTotals ? null : (totalsRow as Record<string, any>);
 
     columns.forEach((col, cIdx) => {
-      if (cIdx === 0 && (!totalsObj || !totalsObj[col.id])) {
-        totalRowValues.push({ t: 's', v: 'GRAND TOTAL' });
+      const val = isArrayTotals ? totalsRow[cIdx] : totalsObj?.[col.id];
+      if (cIdx === 0 && (val === undefined || val === null || val === '')) {
+        const hasLabel = (Array.isArray(totalsRow) ? totalsRow : Object.values(totalsRow))
+          .some((value) => typeof value === 'string' && /total/i.test(value));
+        totalRowValues.push(hasLabel ? '' : 'GRAND TOTAL');
         return;
       }
 
-      let val = isArrayTotals ? (totalsRow as any[])[cIdx] : totalsObj?.[col.id];
       if (val === undefined || val === null || val === '') {
         // Auto-sum numeric column if not explicitly supplied
         if (col.type === 'currency' || col.type === 'number') {
@@ -148,10 +157,12 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
             const v = Array.isArray(r) ? r[cIdx] : r[col.id];
             return acc + parseNumericValue(v);
           }, 0);
-          totalRowValues.push({ t: 'n', v: Math.round(sum) });
+          totalRowValues.push({ t: 'n', v: Number(sum.toFixed(10)) });
         } else {
           totalRowValues.push('');
         }
+      } else if (typeof val === 'string' && /total/i.test(val)) {
+        totalRowValues.push(val);
       } else if (col.type === 'currency' || col.type === 'number') {
         totalRowValues.push({ t: 'n', v: parseNumericValue(val) });
       } else {
@@ -164,6 +175,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
 
   // Generate Worksheet
   const ws = XLSX.utils.aoa_to_sheet(aoaData);
+  mergeWorksheetHeadings(ws, bannerRows, columns.length);
 
   // 6. Dynamic Auto Column Widths
   const colWidths = columns.map((col, cIdx) => {
@@ -184,27 +196,23 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   ws['!cols'] = colWidths;
 
   // 7. Auto-filter on Header Row
-  if (enableFilters !== false) {
-    const lastColLetter = getExcelColName(columns.length - 1);
+  if (enableFilters !== false && columns.length > 0) {
+    const lastColLetter = XLSX.utils.encode_col(columns.length - 1);
     const startRow = headerRowIndex + 1; // 1-based index in Excel
-    const endRow = aoaData.length;
+    const endRow = startRow + rows.length;
     ws['!autofilter'] = { ref: `A${startRow}:${lastColLetter}${endRow}` };
   }
 
   return ws;
 }
 
-/**
- * Converts 0-based column index to Excel column name (0 -> A, 25 -> Z, 26 -> AA)
- */
-function getExcelColName(index: number): string {
-  let temp = index;
-  let letter = '';
-  while (temp >= 0) {
-    letter = String.fromCharCode((temp % 26) + 65) + letter;
-    temp = Math.floor(temp / 26) - 1;
-  }
-  return letter;
+/** Merge consecutive title rows across the data columns without covering data. */
+export function mergeWorksheetHeadings(sheet: XLSX.WorkSheet, rowCount: number, columnCount: number): void {
+  if (columnCount < 2) return;
+  sheet['!merges'] = [
+    ...(sheet['!merges'] || []),
+    ...Array.from({ length: rowCount }, (_, row) => ({ s: { r: row, c: 0 }, e: { r: row, c: columnCount - 1 } })),
+  ];
 }
 
 /**

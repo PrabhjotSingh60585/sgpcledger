@@ -6,7 +6,8 @@
 
 html[data-sgpc-desktop="1"] {
   --desktop-radius-panel: 3px;
-  --desktop-radius-control: 2px;
+  --desktop-radius-dialog: 14px;
+  --desktop-radius-tab: 8px;
   --desktop-control-height: 32px;
   --desktop-row-height: 32px;
   --desktop-font-size: 13px;
@@ -59,11 +60,9 @@ html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::after {
 
 /* Compact desktop primitive styling applied ONLY inside trusted Electron desktop mode */
 html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
-  border-radius: var(--desktop-radius-panel) !important;
+  border-radius: var(--desktop-radius-dialog) !important;
   border-color: var(--desktop-border);
   box-shadow: 0 12px 32px rgba(7, 20, 38, 0.28);
-  padding: 0 !important;
-  overflow: hidden;
 }
 
 html[data-sgpc-desktop="1"] .sgpc-desktop-dialog-header {
@@ -86,17 +85,41 @@ html[data-sgpc-desktop="1"] .sgpc-desktop-sheet {
 }
 
 html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-list {
-  border-radius: var(--desktop-radius-control);
+  border-radius: calc(var(--desktop-radius-tab) + 4px);
   background: #E2E8F0;
-  padding: 2px;
-  gap: 2px;
+  color: var(--desktop-muted-text);
+  padding: 4px;
+  gap: 4px;
 }
 
-html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger {
-  border-radius: var(--desktop-radius-control);
-  min-height: 26px;
-  padding: 3px 10px;
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger[data-state="inactive"] {
+  color: var(--desktop-muted-text);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger,
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"] {
+  border-radius: var(--desktop-radius-tab);
+  min-height: calc(var(--desktop-control-height) - 4px);
+  padding: 4px 10px;
   font-size: 12px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger[data-state="active"],
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"][aria-selected="true"] {
+  background: var(--desktop-selected-tab);
+  border-color: transparent;
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.18);
+}
+
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] {
+  padding-block: 4px;
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-tabs-trigger:focus-visible,
+html[data-sgpc-desktop="1"] [role="tablist"][aria-label="Worksheets"] [role="tab"]:focus-visible {
+  outline-offset: -2px;
 }
 
 html[data-sgpc-desktop="1"] .sgpc-desktop-popover {

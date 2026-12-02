@@ -1,4 +1,6 @@
 import { format, isValid, parseISO } from 'date-fns';
+import { resolveBranchKeys } from '../branch-alias-resolver';
+import type { Branch, UserProfile } from '../types';
 
 const indianCurrencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -80,9 +82,9 @@ export function sanitizeReportFilename(name: string, extension: string = ''): st
 export function isRawIdentifier(val?: string | null): boolean {
   if (!val) return true;
   const s = val.trim();
-  if (['unknown', 'system', 'all', 'default', 'null', 'undefined'].includes(s.toLowerCase())) return true;
+  if (!s || ['unknown', 'system', 'all', 'default', 'null', 'undefined'].includes(s.toLowerCase())) return true;
   if (s.includes('@')) return true; // email
-  if (s.length >= 10 && /^[a-zA-Z0-9_-]+$/.test(s) && !s.includes(' ')) return true; // Firebase UID / raw ID
+  if (/^[a-zA-Z0-9]{20,}$/.test(s) && /\d/.test(s)) return true;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true; // UUID
   return false;
 }
@@ -91,59 +93,28 @@ export function isRawIdentifier(val?: string | null): boolean {
  * Resolves authenticated branch name from user profile, context, and available branch registries
  */
 export function resolveAuthenticatedBranchName(
-  profile?: any,
-  branches?: any[],
+  profile?: (Partial<UserProfile> & { branchAddress?: string; address?: string; code?: string }) | null,
+  branches?: (Partial<Branch> & { schoolName?: string; institutionName?: string; displayName?: string; address?: string })[],
   currentBranchId?: string | null,
-  fallback: string = 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA'
+  fallback = 'SGPC Central Directorate',
+  allUsers?: Partial<UserProfile>[],
 ): { name: string; address?: string; code?: string } {
-  // 1. Direct branchName on authenticated user profile
-  if (profile?.branchName && !isRawIdentifier(profile.branchName)) {
-    return {
-      name: profile.branchName.trim(),
-      address: profile.branchAddress || profile.address,
-      code: profile.branchCode || profile.code,
-    };
+  const target = currentBranchId || profile?.branchId || profile?.branchCode;
+  const keys = resolveBranchKeys(target, { branches, allUsers, currentUserProfile: profile });
+  const belongsToTarget = (...ids: (string | undefined)[]) => ids.some((id) => id && keys.has(id.trim().toLowerCase()));
+  const branch = target && branches?.find((entry) => belongsToTarget(entry.id, entry.branchId, entry.branchCode, entry.code, entry.contactEmail));
+  if (branch) {
+    const name = [branch.branchName, branch.name, branch.schoolName, branch.institutionName, branch.displayName]
+      .find((value) => !isRawIdentifier(value) && !belongsToTarget(value));
+    if (name) return { name: name.trim(), address: branch.address, code: branch.branchCode || branch.code };
   }
 
-  // 2. Check matched branch in branches collection
-  if (branches && branches.length > 0) {
-    const targetId = currentBranchId || profile?.branchId;
-    if (targetId) {
-      const matched = branches.find(
-        (b: any) =>
-          b.id === targetId ||
-          b.code === targetId ||
-          b.branchId === targetId ||
-          b.branchCode === targetId
-      );
-      if (matched) {
-        const name = matched.name || matched.branchName || matched.schoolName || matched.institutionName || matched.displayName;
-        if (name && !isRawIdentifier(name)) {
-          return {
-            name: name.trim(),
-            address: matched.address,
-            code: matched.code || matched.branchCode,
-          };
-        }
-      }
-    }
-  }
+  const branchUser = target && allUsers?.find((user) =>
+    [user.uid, user.id, user.email].some((value) => value?.trim().toLowerCase() === target.trim().toLowerCase()));
+  const source = branchUser || (!target || belongsToTarget(profile?.uid, profile?.id, profile?.email, profile?.branchId, profile?.branchCode) ? profile : null);
+  const name = [source?.branchName, source?.schoolName, source?.role === 'branch' ? source.displayName : undefined]
+    .find((value) => !isRawIdentifier(value) && !belongsToTarget(value));
+  if (name) return { name: name.trim(), address: source === profile ? profile?.branchAddress || profile?.address : undefined, code: source?.branchCode };
 
-  // 3. User display name if role is branch-centric
-  if (profile?.role === 'branch' && profile?.displayName && !isRawIdentifier(profile.displayName)) {
-    return { name: profile.displayName.trim() };
-  }
-
-  // 4. Check localStorage fallback (for browser offline scenarios)
-  if (typeof window !== 'undefined') {
-    try {
-      const stored = localStorage.getItem('sgpc_branch_name') || localStorage.getItem('selectedBranchName') || localStorage.getItem('branchName');
-      if (stored && !isRawIdentifier(stored)) {
-        return { name: stored.trim() };
-      }
-    } catch {}
-  }
-
-  const safeFallback = fallback && !isRawIdentifier(fallback) ? fallback : 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA';
-  return { name: safeFallback };
+  return { name: !isRawIdentifier(fallback) ? fallback : 'SGPC Central Directorate' };
 }

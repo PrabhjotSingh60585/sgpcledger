@@ -16,6 +16,7 @@ import { useFirestore } from '@/firebase/provider';
 import { doc, updateDoc } from 'firebase/firestore';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { openExcelWorkspaceDialog, openPdfDesignerWorkspace } from '@/lib/desktop-document-workspace';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -65,7 +66,6 @@ function ApprovedSalaryReportContent() {
     const router = useRouter();
     
     const userId = searchParams.get('userId');
-    const headerFromParams = searchParams.get('header') || 'Approved Bank Sheet';
     
     const today = new Date();
     const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -89,6 +89,10 @@ function ApprovedSalaryReportContent() {
     
     const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
     const isBranch = currentUserRole === 'branch';
+    const reportBranchId = isAdmin ? selectedUserIdForAdmin || userId : currentBranchId || currentUserProfile?.branchId;
+    const school = reportBranchId || !isAdmin
+        ? resolveAuthenticatedBranchName(currentUserProfile, branches, reportBranchId, 'School or Institution', allUsers)
+        : { name: 'All Branches' };
     const [deletingSalaryId, setDeletingSalaryId] = React.useState<string | null>(null);
 
     const canDeleteApprovedSalary = (salary: Salary) => {
@@ -200,7 +204,7 @@ function ApprovedSalaryReportContent() {
             
             doc.setFontSize(14);
             doc.setFont('helvetica', 'bold');
-            doc.text(headerFromParams.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+            doc.text(school.name.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
             doc.setFontSize(10);
             doc.setFont('helvetica', 'normal');
             doc.text(`APPROVED BANK SHEET FOR THE MONTH OF ${format(new Date(year, month - 1), 'MMMM yyyy').toUpperCase()}`, pageWidth / 2, 45, { align: 'center' });
@@ -242,8 +246,8 @@ function ApprovedSalaryReportContent() {
                 {
                     creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                     creatorEmail: currentUserProfile?.email || '',
-                    branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Central Accounts',
-                    institutionName: headerFromParams.toUpperCase(),
+                    branchName: school.name,
+                    institutionName: school.name.toUpperCase(),
                     approvalStatus: 'Approved'
                 }
             );
@@ -333,7 +337,7 @@ function ApprovedSalaryReportContent() {
         
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
-        doc.text(headerFromParams.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+        doc.text(school.name.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
         doc.text(`APPROVED BANK SHEET FOR THE MONTH OF ${format(new Date(year, month - 1), 'MMMM yyyy').toUpperCase()}`, pageWidth / 2, 45, { align: 'center' });
@@ -376,8 +380,8 @@ function ApprovedSalaryReportContent() {
             {
                 creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                 creatorEmail: currentUserProfile?.email || '',
-                branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Central Accounts',
-                institutionName: headerFromParams.toUpperCase(),
+                branchName: school.name,
+                institutionName: school.name.toUpperCase(),
                 approvalStatus: 'Approved'
             }
         );
@@ -419,10 +423,10 @@ function ApprovedSalaryReportContent() {
                             openExcelWorkspaceDialog({
                                 title: `Approved Salary Bank Sheet — ${period}`,
                                 fileName: `approved-bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}.xlsx`,
-                                branchId: currentUserProfile?.branchId || 'central',
+                                branchId: reportBranchId || 'central',
                                 reportPayload: {
                                     filename: `approved-bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}`,
-                                    metadata: { title: `Approved Bank Disbursement Sheet (${period})`, branchName: headerFromParams, status: 'Approved' },
+                                    metadata: { title: 'Approved Bank Disbursement Sheet', branchName: school.name, branchAddress: school.address, branchCode: school.code, sessionOrPeriod: period, status: 'Approved' },
                                     tableData: {
                                         columns: [
                                             { id: 'sr', header: 'Sr No', type: 'number', align: 'center' },
@@ -443,7 +447,7 @@ function ApprovedSalaryReportContent() {
                                                 net: Math.round(s.netSalary || 0),
                                             };
                                         }),
-                                        totalsRow: { sr: '', name: 'GRAND TOTAL', designation: '', account: '', ifsc: '', net: Math.round(grandTotal) },
+                                        totalsRow: { sr: '', name: 'GRAND TOTAL', designation: '', account: '', ifsc: '', net: grandTotal },
                                     },
                                 },
                             });
@@ -459,10 +463,10 @@ function ApprovedSalaryReportContent() {
                             const period = format(new Date(year, month - 1), 'MMMM yyyy');
                             openPdfDesignerWorkspace({
                                 title: `Approved Bank Sheet — ${period}`,
-                                branchId: currentUserProfile?.branchId || 'central',
+                                branchId: reportBranchId || 'central',
                                 payload: {
                                     filename: `bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}`,
-                                    metadata: { title: `Approved Bank Disbursement Sheet (${period})`, branchName: headerFromParams, status: 'Approved' },
+                                    metadata: { title: 'Approved Bank Disbursement Sheet', branchName: school.name, branchAddress: school.address, branchCode: school.code, sessionOrPeriod: period, status: 'Approved' },
                                     tableData: {
                                         columns: [
                                             { id: 'sr', header: '#', type: 'number', align: 'center' },

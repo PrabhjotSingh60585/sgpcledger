@@ -43,6 +43,8 @@ import { useReportContext } from '@/lib/reporting/report-context';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
+import { isCentralOversightUser } from '@/lib/branch-alias-resolver';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 interface UniversalReportViewerDialogProps {
   report: ReportDefinition | null;
@@ -60,13 +62,16 @@ export function UniversalReportViewerDialog({
   const contextData = useData();
   const { exportPdf, exportExcel } = useReportContext();
   const { toast } = useToast();
+  const canSelectBranch = isCentralOversightUser(contextData.currentUserRole, contextData.currentUserProfile);
 
   const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null) || '2026-2027';
-  const initialBranch = contextData.selectedUserIdForAdmin
-    ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchId
-      || contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchCode
-    : contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode;
-  const [selectedBranch, setSelectedBranch] = React.useState<string>(initialBranch || 'all-users');
+  const initialBranch = contextData.selectedUserIdForAdmin || contextData.currentBranchId || (canSelectBranch
+    ? null : contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode);
+  const [branchFilter, setSelectedBranch] = React.useState<string>(initialBranch || 'all-users');
+  const selectedBranch = canSelectBranch ? branchFilter : initialBranch || 'all-users';
+  const selectedSchool = selectedBranch === 'all-users' && canSelectBranch
+    ? 'All Branches'
+    : resolveAuthenticatedBranchName(contextData.currentUserProfile, contextData.branches, selectedBranch, 'School or Institution', contextData.allUsers).name;
   const [selectedFy, setSelectedFy] = React.useState<string>(defaultProfileFy);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [tableSearch, setTableSearch] = React.useState<string>('');
@@ -80,12 +85,8 @@ export function UniversalReportViewerDialog({
   }, [contextData.currentUserProfile, (contextData as any)?.selectedFinancialYear, selectedFy]);
 
   React.useEffect(() => {
-    if (!isOpen) return;
-    const selectedAdminUser = contextData.selectedUserIdForAdmin
-      ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)
-      : undefined;
-    setSelectedBranch(selectedAdminUser?.branchId || selectedAdminUser?.branchCode || contextData.currentBranchId || contextData.currentUserProfile?.branchId || contextData.currentUserProfile?.branchCode || 'all-users');
-  }, [isOpen, contextData.selectedUserIdForAdmin, contextData.allUsers, contextData.currentBranchId, contextData.currentUserProfile]);
+    if (isOpen) setSelectedBranch(initialBranch || 'all-users');
+  }, [isOpen, initialBranch]);
 
   // Reset filters when opening a new report
   React.useEffect(() => {
@@ -105,6 +106,7 @@ export function UniversalReportViewerDialog({
     if (!report) return null;
     return generateUniversalReportData(report.id, contextData, filterCriteria);
   }, [report, contextData, filterCriteria]);
+  const exportBranchId = selectedBranch === 'all-users' ? (canSelectBranch ? null : undefined) : selectedBranch;
 
   const filteredRows = React.useMemo(() => {
     if (!reportData?.rows) return [];
@@ -139,7 +141,7 @@ export function UniversalReportViewerDialog({
           totalsRow: reportData.totals,
         },
         orientation: (report.fields || []).length > 6 ? 'landscape' : 'portrait',
-      });
+      }, { branchId: exportBranchId });
       toast({
         title: 'PDF Export Ready',
         description: `${report.title} downloaded successfully.`,
@@ -156,10 +158,10 @@ export function UniversalReportViewerDialog({
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!report || !reportData) return;
     try {
-      exportExcel({
+      await exportExcel({
         filename: `${report.id}_${selectedFy}`,
         metadata: {
           title: report.title,
@@ -176,7 +178,7 @@ export function UniversalReportViewerDialog({
           rows: filteredRows,
           totalsRow: reportData.totals,
         },
-      });
+      }, { branchId: exportBranchId });
       toast({
         title: 'Excel Export Ready',
         description: `${report.title} exported with formulas and formatting.`,
@@ -250,7 +252,7 @@ export function UniversalReportViewerDialog({
                       rows: filteredRows,
                       totalsRow: reportData.totals,
                     },
-                  }, { openInWorkspace: true });
+                  }, { openInWorkspace: true, branchId: exportBranchId });
                 }}
                 disabled={!hasRows}
               >
@@ -272,7 +274,7 @@ export function UniversalReportViewerDialog({
                       totalsRow: reportData.totals,
                     },
                     orientation: (report.fields || []).length > 6 ? 'landscape' : 'portrait',
-                  }, { openInWorkspace: true });
+                  }, { openInWorkspace: true, branchId: exportBranchId });
                 }}
                 disabled={isExporting || !hasRows}
               >
@@ -286,17 +288,22 @@ export function UniversalReportViewerDialog({
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <div className="flex items-center gap-2">
               <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-              <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-                <SelectTrigger className="w-[180px] h-8 text-xs font-semibold rounded-lg bg-background border-muted">
-                  <SelectValue placeholder="Branch" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="all-users" className="font-bold text-primary">All Branches</SelectItem>
-                  {contextData.branches?.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {canSelectBranch ? (
+                <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+                  <SelectTrigger aria-label="Report school" className="w-[220px] h-8 text-xs font-semibold rounded-lg bg-background border-muted">
+                    <SelectValue placeholder="Branch" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all-users" className="font-bold text-primary">All Branches</SelectItem>
+                    {selectedBranch !== 'all-users' && !contextData.branches?.some((b) => b.id === selectedBranch) && (
+                      <SelectItem value={selectedBranch}>{selectedSchool}</SelectItem>
+                    )}
+                    {contextData.branches?.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>{b.branchName || b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : <span className="text-xs font-semibold">{selectedSchool}</span>}
             </div>
 
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs font-bold text-amber-900 dark:text-amber-300">

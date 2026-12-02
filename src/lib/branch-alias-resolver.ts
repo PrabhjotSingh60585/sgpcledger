@@ -92,14 +92,15 @@ export function resolveBranchKeys(
     }
 
     const matchedBranch = branches.find((b) => {
-      const candidates = [b.id, b.branchId, b.branchCode, (b as any).contactEmail];
-      return candidates.some((c) => c && String(c).trim().toLowerCase() === targetLower);
+      const candidates = [b.id, b.branchId, b.branchCode, b.code, b.contactEmail];
+      return candidates.some((c) => c && keys.has(c.trim().toLowerCase()));
     });
     if (matchedBranch) {
       addKey(matchedBranch.id);
       addKey(matchedBranch.branchId);
       addKey(matchedBranch.branchCode);
-      addKey((matchedBranch as any).contactEmail);
+      addKey(matchedBranch.code);
+      addKey(matchedBranch.contactEmail);
     }
 
     // Explicit legacy identifiers are reconciled only when the queried key

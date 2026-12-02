@@ -22,8 +22,8 @@ function loadTsModule(relPath) {
   const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', compiled);
   fn(
     (id) => {
-      if (id.startsWith('./') || id.startsWith('../')) {
-        const resolved = path.resolve(path.dirname(fullPath), id);
+      if (id.startsWith('./') || id.startsWith('../') || id.startsWith('@/')) {
+        const resolved = id.startsWith('@/') ? path.join(ROOT, 'src', id.slice(2)) : path.resolve(path.dirname(fullPath), id);
         if (fs.existsSync(resolved + '.ts')) return loadTsModule(path.relative(ROOT, resolved + '.ts'));
         if (fs.existsSync(resolved + '.tsx')) return loadTsModule(path.relative(ROOT, resolved + '.tsx'));
       }
@@ -55,6 +55,81 @@ test('1. Native MSI-only build config defines permanent UpgradeCode and removes 
   assert.ok(buildScript.includes('E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77'));
   assert.ok(!buildScript.includes("target: 'nsis'"), 'NSIS target must be completely removed');
   assert.ok(!buildScript.includes('SGPC Ledger Setup.${ext}'), 'Setup.exe artifact naming must be removed');
+});
+
+test('Selected school metadata and precise salary data survive the desktop workbook round trip', async () => {
+  const { resolveAuthenticatedBranchName } = loadTsModule('src/lib/reporting/report-formatters.ts');
+  const { buildExcelReport } = loadTsModule('src/lib/reporting/excel-report-builder.ts');
+  const { calculateWorkbook, loadWorkbook, exportWorkbook } = loadTsModule('src/lib/spreadsheet/excel-formula-engine.ts');
+  const { visibleMergedCells } = loadTsModule('src/lib/spreadsheet/excel-workspace-grid.ts');
+  const { buildSalaryDraftWorkbook } = loadTsModule('src/lib/salary-draft-workbook.ts');
+  const XLSX = require('xlsx');
+  const admin = { uid: 'admin', branchId: 'school-A', branchName: 'Central Office' };
+  const branches = [{ id: 'school-B', branchCode: 'B-02', branchName: 'Khalsa Public School, Amritsar' }];
+  const branchUsers = [{ uid: 'school-account', branchCode: 'B-02' }];
+  const school = resolveAuthenticatedBranchName(admin, branches, 'school-account', undefined, branchUsers);
+  assert.equal(school.name, 'Khalsa Public School, Amritsar');
+  assert.equal(resolveAuthenticatedBranchName(admin, branches, 'unrelated-school').name, 'SGPC Central Directorate');
+  const tableData = {
+    columns: [{ id: 'name', header: 'Employee' }, { id: 'account', header: 'Account', type: 'text' }, { id: 'net', header: 'Net Pay', type: 'currency' }],
+    rows: [['Test Employee', '000123', 1234.56]],
+    totalsRow: ['TOTAL'],
+  };
+  const workbook = buildExcelReport({
+    filename: 'Salary Bill',
+    metadata: { title: 'Salary Bill', branchName: school.name, branchCode: school.code, sessionOrPeriod: 'November 2026' },
+    tableData,
+    additionalSheets: [{ ...tableData, name: 'Bank Sheet' }],
+  });
+  const { book } = await loadWorkbook({ workbook }, () => assert.fail('Generated workbook already available'));
+  for (const sheet of book.worksheets) {
+    assert.equal(sheet.getCell('A2').value, `School: ${school.name}`);
+    assert.match(sheet.getCell('A3').value, /November 2026/);
+    assert.deepEqual(visibleMergedCells(sheet.model.merges, [2], [1, 2, 3]).get(2).get(1), {
+      master: { row: 2, col: 1 }, rowSpan: 1, colSpan: 3,
+    });
+  }
+  const saved = XLSX.read(await exportWorkbook(book, new Map()), { type: 'array' });
+  for (const name of saved.SheetNames) {
+    const sheet = saved.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    assert.ok(rows.some((row) => row[0] === 'Test Employee' && row[1] === '000123' && row[2] === 1234.56));
+    assert.ok(rows.some((row) => row[0] === 'TOTAL' && row[2] === 1234.56));
+  }
+
+  const draft = buildSalaryDraftWorkbook([{
+    id: 'salary-1', employeeId: 'employee-1', employee: 'Test Employee', period: '2026-11', version: '1',
+    basis: 30000, days: 30, breaks: 0, lwp: 1, payable: 29, gross: 29000, deductions: 0, net: 29000,
+    description: '', rule: { source: 'monthly', decimals: 2 },
+  }], school.name);
+  assert.equal(draft.workbook.Sheets['School Details'].B1.v, school.name);
+  assert.deepEqual(draft.editableCells, { 'Salary Draft Inputs': ['N2', 'I2'] });
+  const engine = require('@ironcalc/wasm');
+  const wasmPath = path.join(path.dirname(require.resolve('@ironcalc/wasm')), 'wasm_bg.wasm');
+  await engine.default({ module_or_path: fs.readFileSync(wasmPath) });
+  const { book: draftBook } = await loadWorkbook({ workbook: draft.workbook }, () => assert.fail('Draft workbook already available'));
+  draftBook.getWorksheet('Salary Draft Inputs').getCell('I2').value = 2;
+  const savedDraft = XLSX.read(await exportWorkbook(draftBook, calculateWorkbook(draftBook)), { type: 'array' });
+  assert.equal(savedDraft.Sheets['Salary Draft Inputs'].M2.v, 28000);
+  assert.equal(savedDraft.Sheets['Salary Draft Inputs'].M2.f, 'ROUND(K2-L2,2)');
+});
+
+test('Payroll variance report uses saved net pay and resolves legacy school codes', () => {
+  const { generateUniversalReportData } = loadTsModule('src/lib/reporting/universal-report-data-adapter.ts');
+  const report = generateUniversalReportData('salary_variance_calc', {
+    branches: [{ id: 'school-B', branchCode: 'B-02' }],
+    employees: [{ id: 'employee-1', branchId: 'school-B', name: 'Test Employee', designation: 'Teacher' }],
+    salaries: [
+      { employeeId: 'employee-1', branchId: 'b-02', basicSalary: 1500, netSalary: 0 },
+      { employeeId: 'employee-1', branchId: 'b-02', basicSalary: 1500, netSalary: 1240.56, isDisbursed: true },
+      { employeeId: 'employee-2', branchId: 'school-A', basicSalary: 2000 },
+      { employeeId: 'employee-3', basicSalary: 3000 },
+    ],
+  }, { branchId: 'school-B' });
+  assert.equal(report.rows.length, 2);
+  assert.equal(report.rows[0].employee_name, 'Test Employee');
+  assert.equal(report.rows[0].calculated_salary, 0);
+  assert.equal(report.rows[1].disbursed_salary, 1240.56);
 });
 
 test('2. MSI manifest signing, tamper rejection & downgrade/channel enforcement work accurately', () => {

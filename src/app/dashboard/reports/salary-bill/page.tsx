@@ -33,6 +33,8 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
+import { mergeWorksheetHeadings } from '@/lib/reporting/excel-report-builder';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +43,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
 });
+
+function getReportPayableDays(salary: Salary): number {
+    return Number(salary.payableDays ?? Math.max(0, (Number(salary.totalDays) || 30) - (Number(salary.lwp) || 0) - (Number(salary.breakDays) || 0)));
+}
 
 const getExpiryLabel = (emp: Employee) => {
     if (!emp) return 'REGULAR';
@@ -981,6 +987,10 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const getEmployeeInfo = (id: string): Employee => {
         return employees.find(e => e.id === id) || { name: 'Unknown', designation: 'N/A', contractType: 'N/A', srNo: 9999, id } as any;
     };
+    const reportBranchId = isAdmin ? selectedUserIdForAdmin : currentBranchId || currentUserProfile?.branchId;
+    const schoolName = reportBranchId || !isAdmin
+        ? resolveAuthenticatedBranchName(currentUserProfile, branches, reportBranchId, 'School or Institution', allUsers).name
+        : 'All Branches';
 
     const activeBranchKeys = React.useMemo(() => {
         if (isAdmin && !selectedUserIdForAdmin) return null;
@@ -1185,7 +1195,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         doc.setFontSize(14);
         doc.setFont(fontMain, 'bold');
-        doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
+        doc.text(schoolName.toUpperCase(), pageWidth / 2, 28, { align: 'center' });
 
         doc.setFontSize(11);
         if (docState === 'Draft') {
@@ -1241,12 +1251,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
             const revisedBase = baseAmount + incrementAmount;
 
-            const totalD = Number(s.totalDays) || 30;
-            const lwpD = Number(s.lwp || 0);
-            const computedPayableDays = (s.payableDays !== undefined && s.payableDays !== null && Number(s.payableDays) > 0)
-                ? Number(s.payableDays)
-                : Math.max(0, totalD - lwpD);
-
             const row: any[] = [
                 idx + 1,
                 (emp?.name || 'Staff').toUpperCase(),
@@ -1255,7 +1259,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 Math.round(baseAmount),
                 Math.round(incrementAmount),
                 Math.round(revisedBase),
-                computedPayableDays,
+                getReportPayableDays(s),
                 Math.round(s.basicSalary || 0),
                 ...visibleComponents.map(c => Math.round(c.getValue(s, emp))),
                 Math.round(Number(s.netSalary) || 0)
@@ -1371,8 +1375,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
-                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                branchName: schoolName,
+                institutionName: schoolName.toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved'
@@ -1459,7 +1463,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const pageHeight = doc.internal.pageSize.getHeight();
 
         // 1. Institution Main Title
-        const institutionName = (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase();
+        const institutionName = schoolName.toUpperCase();
         doc.setTextColor(15, 23, 42);
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
@@ -1592,8 +1596,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Transport Incharge',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
-                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                branchName: schoolName,
+                institutionName: schoolName.toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved' ? 'Principal / SGPC Directorate' : 'Transport Incharge (Draft Schedule)',
@@ -1634,12 +1638,6 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
             const revisedBase = baseAmount + inc;
 
-            const totalDaysVal = Number(s.totalDays) || 30;
-            const lwpVal = Number(s.lwp || 0);
-            const computedExcelPayableDays = (s.payableDays !== undefined && s.payableDays !== null && Number(s.payableDays) > 0)
-                ? Number(s.payableDays)
-                : Math.max(0, totalDaysVal - lwpVal);
-
             const row: any[] = [
                 i + 1,
                 (emp?.name || 'Staff').toUpperCase(),
@@ -1648,7 +1646,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 baseAmount,
                 inc,
                 revisedBase,
-                computedExcelPayableDays,
+                getReportPayableDays(s),
                 Math.round(s.basicSalary || 0),
                 ...visibleComponents.map(c => Math.round(c.getValue(s, emp))),
                 Math.round(s.netSalary || 0),
@@ -1695,10 +1693,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         const remittanceHeader = ['FUNDS TO SUBMIT (EPF / ESI / TDS)', 'AMOUNT (INR)'];
         const remittanceRow1 = ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf + reportTotals.epf / 24)];
-        const remittanceRow2 = ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi + reportTotals.tds)];
-        const remittanceRow3 = ['Total Compliance Fund', Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds)];
+        const remittanceRow2 = ['Total ESI Remittance', Math.round(reportTotals.esi)];
+        const remittanceRow3 = ['Total TDS Remittance', Math.round(reportTotals.tds)];
+        const remittanceTotal = ['Total Compliance Fund', Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds)];
+
+        const reportHeading = [[`School / Institution: ${schoolName}`], [`Period: ${currentReportPeriod}  |  Status: ${docState.toUpperCase()}`]];
+        const headerRow = reportHeading.length + 2;
 
         const allSheetRows = [
+            ...reportHeading,
             groupedHeader,
             headers,
             ...dataRows,
@@ -1712,14 +1715,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             remittanceHeader,
             remittanceRow1,
             remittanceRow2,
-            remittanceRow3
+            remittanceRow3,
+            remittanceTotal,
         ];
 
-        const totalRowIdx = dataRows.length + 3;
+        const totalRowIdx = headerRow + dataRows.length + 1;
         const ws = XLSX.utils.aoa_to_sheet(allSheetRows);
         // Attach live Excel formulas for Revised Basic and Grand Total SUMs
-        const dataStartRow = 3;
-        const dataEndRow = dataRows.length + 2;
+        const dataStartRow = headerRow + 1;
+        const dataEndRow = totalRowIdx - 1;
         for (let r = dataStartRow; r <= dataEndRow; r++) {
             if (ws[`G${r}`]) ws[`G${r}`].f = `E${r}+F${r}`;
         }
@@ -1733,14 +1737,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 }
             }
         }
+        const groupRow = reportHeading.length;
         ws['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
-            { s: { r: 0, c: 4 }, e: { r: 0, c: 8 } },
-            { s: { r: 0, c: 9 }, e: { r: 0, c: 10 } },
-            { s: { r: 0, c: 12 }, e: { r: 0, c: 13 } },
+            { s: { r: groupRow, c: 0 }, e: { r: groupRow, c: 3 } },
+            { s: { r: groupRow, c: 4 }, e: { r: groupRow, c: 8 } },
         ];
-        ws['!freeze'] = { xSplit: 4, ySplit: 2, topLeftCell: 'E3', activePane: 'bottomRight', state: 'frozen' };
-        ws['!autofilter'] = { ref: `A2:${showRemarks ? 'R' : 'Q'}${totalRowIdx - 1}` };
+        mergeWorksheetHeadings(ws, reportHeading.length, headers.length);
+        ws['!autofilter'] = { ref: `A${headerRow}:${XLSX.utils.encode_col(headers.length - 1)}${dataEndRow}` };
 
         // Adjust column widths for clean look
         ws['!cols'] = [
@@ -1753,12 +1756,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             { wch: 14 }, // REVISED
             { wch: 8 },  // DAYS
             { wch: 14 }, // PRORATED
-            { wch: 12 }, // EMP EPF
-            { wch: 12 }, // EMP ESI
-            { wch: 14 }, // GROSS
-            { wch: 12 }, // DED EPF
-            { wch: 14 }, // DED ESI/TDS
-            { wch: 15 }, // TOTAL DED
+            ...visibleComponents.map(({ label }) => ({ wch: Math.max(14, Math.min(35, label.length + 2)) })),
             { wch: 15 }, // NET PAY
             { wch: 14 }, // STATUS
             ...(showRemarks ? [{ wch: 30 }] : [])
@@ -1776,6 +1774,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         ];
 
         const vanDataRows: any[] = [];
+        const vanStartRow = reportHeading.length + 2;
         let vanSr = 1;
 
         filteredSalaries.forEach((s) => {
@@ -1801,7 +1800,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 });
 
             fleetList.forEach(v => {
-                const vanRowIndex = vanDataRows.length + 2;
+                const vanRowIndex = vanDataRows.length + vanStartRow;
                 const monthlyRent = Math.round(v.amount || 0);
                 const daysWorked = v.daysWorked || s.payableDays || s.totalDays || 30;
                 const totalDays = s.totalDays || 30;
@@ -1830,15 +1829,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         });
 
         if (vanDataRows.length > 0) {
-            const vanTotalRowIdx = vanDataRows.length + 2;
+            const vanTotalRowIdx = vanDataRows.length + vanStartRow;
             const vanTotalRow = [
                 'TOTAL', '', '', '',
-                { t: 'n', f: `SUM(E2:E${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[4]) || 0), 0) },
+                { t: 'n', f: `SUM(E${vanStartRow}:E${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[4]) || 0), 0) },
                 '', '',
-                { t: 'n', f: `SUM(H2:H${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[7]?.v ?? r[7]) || 0), 0) },
+                { t: 'n', f: `SUM(H${vanStartRow}:H${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[7]?.v ?? r[7]) || 0), 0) },
                 '',
-                { t: 'n', f: `SUM(J2:J${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[9]?.v ?? r[9]) || 0), 0) },
-                { t: 'n', f: `SUM(K2:K${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[10]?.v ?? r[10]) || 0), 0) },
+                { t: 'n', f: `SUM(J${vanStartRow}:J${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[9]?.v ?? r[9]) || 0), 0) },
+                { t: 'n', f: `SUM(K${vanStartRow}:K${vanTotalRowIdx - 1})`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[10]?.v ?? r[10]) || 0), 0) },
                 '', '', ''
             ];
 
@@ -1849,6 +1848,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const vanSummaryRow3 = ['Net Disbursable to Transporter', { t: 'n', f: `K${vanTotalRowIdx}`, v: vanDataRows.reduce((sum, r) => sum + (Number(r[10]?.v ?? r[10]) || 0), 0) }];
 
             const allVanSheetRows = [
+                ...reportHeading,
                 vanHeaders,
                 ...vanDataRows,
                 vanTotalRow,
@@ -1860,6 +1860,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             ];
 
             const wsVan = XLSX.utils.aoa_to_sheet(allVanSheetRows);
+            mergeWorksheetHeadings(wsVan, reportHeading.length, vanHeaders.length);
             wsVan['!cols'] = [
                 { wch: 6 },  // SR
                 { wch: 25 }, // CONTRACTOR NAME
@@ -1885,7 +1886,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             openExcelWorkspaceDialog({
                 title: `Salary Bill (${docState}) — ${currentReportPeriod}`,
                 fileName: exportFilename,
-                branchId: currentBranchId || currentUserProfile?.branchId || 'central',
+                branchId: reportBranchId || 'central',
                 workbook: wb,
             });
             return;

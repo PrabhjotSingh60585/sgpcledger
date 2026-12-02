@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingExcludes: {
     '*': [
+      '**/*-firebase-adminsdk-*.json',
+      '**/serviceAccountKey.json',
       'node_modules/@types/**',
       'assets/**',
       'public/assets/**',

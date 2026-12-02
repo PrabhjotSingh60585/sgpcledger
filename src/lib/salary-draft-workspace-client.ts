@@ -3,12 +3,14 @@
 import type { User } from 'firebase/auth';
 import * as XLSX from 'xlsx';
 import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
-import { buildSalaryDraftWorkbook, DRAFT_WORKBOOK_HEADERS, DRAFT_WORKBOOK_SHEET, type DraftWorkbookRow } from './salary-draft-workbook';
+import { buildSalaryDraftWorkbook, DRAFT_WORKBOOK_DETAILS_SHEET, DRAFT_WORKBOOK_HEADERS, DRAFT_WORKBOOK_SHEET, type DraftWorkbookRow } from './salary-draft-workbook';
 
 function readDraftCells(bytes: Uint8Array<ArrayBuffer>) {
   const workbook = XLSX.read(bytes, { type: 'array', cellFormula: true });
   const sheet = workbook.Sheets[DRAFT_WORKBOOK_SHEET];
-  if (workbook.SheetNames.length !== 1 || !sheet?.['!ref']) throw new Error('Open a workbook exported from Draft Inputs.');
+  if (workbook.SheetNames.some((name) => name !== DRAFT_WORKBOOK_SHEET && name !== DRAFT_WORKBOOK_DETAILS_SHEET) || !sheet?.['!ref']) {
+    throw new Error('Open a workbook exported from Draft Inputs.');
+  }
   const range = XLSX.utils.decode_range(sheet['!ref']);
   if (range.e.r > 150 || range.e.c > DRAFT_WORKBOOK_HEADERS.length - 1 || !range.e.r ||
       !DRAFT_WORKBOOK_HEADERS.every((header, column) => sheet[XLSX.utils.encode_cell({ r: 0, c: column })]?.v === header)) {
@@ -27,6 +29,7 @@ function readDraftCells(bytes: Uint8Array<ArrayBuffer>) {
 export async function openSalaryDraftWorkspace(
   user: User, ids: string[],
   onApprovalResult: (message: string, failed: boolean) => void,
+  schoolName?: string,
 ) {
   async function requestDrafts(body: unknown) {
     const token = await user.getIdToken();
@@ -40,7 +43,7 @@ export async function openSalaryDraftWorkspace(
   }
   if (ids.length > 150) throw new Error('Use the employee or month filters to select up to 150 draft records.');
   const { branchId, drafts } = await requestDrafts({ action: 'export', ids }) as { branchId: string; drafts: DraftWorkbookRow[] };
-  const { workbook, editableCells } = buildSalaryDraftWorkbook(drafts);
+  const { workbook, editableCells } = buildSalaryDraftWorkbook(drafts, schoolName);
   let awaitingApproval: string[] = [];
   let submitting = false;
   openExcelWorkspaceDialog({

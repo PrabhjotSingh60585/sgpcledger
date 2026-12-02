@@ -179,7 +179,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [appLocked, setAppLocked] = useState(false);
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false);
   const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
-  const [tabContextPath, setTabContextPath] = useState<string | null>(null);
+  const [tabContext, setTabContext] = useState<{ path: string; left: number; top: number } | null>(null);
   const [, setDirtyTick] = useState(0);
 
   // SGPC KeyGuide State (Alt tap -> Level 1 Categories -> Level 2 Modules)
@@ -1132,10 +1132,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
+      {/* Workspace navigation with pinning, drag-and-drop and tab actions */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <div className="flex items-center justify-between gap-1 px-2 h-8 bg-[#E6ECF4] border-b border-[#D5DFE9] shrink-0">
-          <div className="flex items-center gap-1 overflow-x-auto flex-1">
+        <nav aria-label="Open workspaces" className="shrink-0 border-b border-slate-200 bg-[#E6ECF4] px-2">
+          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
             {openTabs.map((tab) => {
               const active = tab.path === fullRoute;
               const dirty = isWorkspaceDirty(tab.path);
@@ -1160,43 +1160,59 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    setTabContextPath(tabContextPath === tab.path ? null : tab.path);
+                    const { left, bottom } = e.currentTarget.getBoundingClientRect();
+                    setTabContext(tabContext?.path === tab.path ? null : {
+                      path: tab.path,
+                      left: Math.max(4, Math.min(left, window.innerWidth - 184)),
+                      top: bottom + 4,
+                    });
                   }}
-                  onClick={() => navigateTo(tab.path)}
                   className={cn(
-                    'group relative flex items-center gap-1.5 px-2.5 h-7 rounded-t-[4px] text-xs border border-b-0 cursor-pointer shrink-0',
+                    'flex shrink-0 items-center rounded-[var(--desktop-radius-tab)] border text-xs transition-colors',
                     active
-                      ? 'bg-white border-[#D5DFE9] font-semibold text-[#102D50]'
-                      : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
+                      ? 'border-transparent bg-[var(--desktop-selected-tab)] font-semibold text-white shadow-sm'
+                      : 'border-slate-300 bg-white/55 text-slate-700 hover:bg-white'
                   )}
                 >
-                  {tab.pinned && <Pin className="h-3 w-3 text-[#D4A843]" />}
-                  <span className="truncate max-w-[150px]">{tab.label}</span>
-                  {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" />}
+                  <button
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    className="flex h-7 items-center gap-1.5 rounded-[var(--desktop-radius-tab)] px-2.5 text-left"
+                    onClick={() => {
+                      setTabContext(null);
+                      navigateTo(tab.path);
+                    }}
+                  >
+                    {tab.pinned && <Pin className={cn('h-3 w-3', active ? 'text-amber-300' : 'text-amber-700')} aria-label="Pinned" />}
+                    <span className="max-w-[150px] truncate" title={tab.label}>{tab.label}</span>
+                    {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" />}
+                  </button>
                   {!tab.pinned && openTabs.length > 1 && (
                     <button
                       type="button"
-                      onClick={(ev) => {
-                        ev.stopPropagation();
+                      aria-label={`Close ${tab.label}`}
+                      onClick={() => {
+                        setTabContext(null);
                         closeTabSafely(tab.path);
                       }}
-                      className="opacity-60 hover:opacity-100"
+                      className="mr-0.5 flex h-6 w-6 items-center justify-center rounded-md opacity-75 hover:bg-slate-400/20 hover:opacity-100"
                     >
-                      <X className="h-3 w-3" />
+                      <X aria-hidden="true" className="h-3 w-3" />
                     </button>
                   )}
 
-                  {tabContextPath === tab.path && (
+                  {tabContext?.path === tab.path && (
                     <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute left-0 top-7 z-40 w-44 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-[11px] text-slate-800"
+                      onKeyDown={(event) => { if (event.key === 'Escape') setTabContext(null); }}
+                      className="fixed z-40 w-44 rounded-lg border border-slate-200 bg-white py-1 text-[11px] text-slate-800 shadow-xl"
+                      style={{ top: tabContext.top, left: tabContext.left }}
                     >
                       <button
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           togglePinTab(tab.path);
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         {tab.pinned ? 'Unpin Tab' : 'Pin Tab'}
@@ -1208,7 +1224,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                           const next = openTabs.filter((t) => t.path === tab.path || t.pinned);
                           setOpenTabs(next);
                           updatePrefs({ savedTabs: next });
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         Close Other Tabs
@@ -1218,7 +1234,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           updatePrefs({ splitScreenPath: tab.path });
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         Open in Split View
@@ -1228,7 +1244,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
                           (window as any).electronAPI?.openWorkspaceWindow?.(tab.path);
-                          setTabContextPath(null);
+                          setTabContext(null);
                         }}
                       >
                         Open in New Window
@@ -1239,8 +1255,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </div>
-
-        </div>
+        </nav>
       )}
 
       {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}

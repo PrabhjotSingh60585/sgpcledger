@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useData } from '@/context/data-context';
 import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
+import { isCentralOversightUser } from '@/lib/branch-alias-resolver';
 import { UniversalReportPayload, ReportColumn } from './report-types';
 import { downloadPdfReport } from './pdf-report-builder';
 import { applyPdfReportLayout } from './pdf-report-layout';
@@ -58,6 +59,8 @@ function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']
 }
 
 export interface ReportExportOptions {
+  /** Branch filter from the report. Null represents the consolidated view. */
+  branchId?: string | null;
   /** In-memory formatting override for "Apply Once" without modifying saved templates. */
   templateOverride?: ReportCustomizationTemplate | ReportTemplatePatch;
   /** Opens inside Desktop 5.0 Advanced PDF/Excel Workspace instead of immediate download. */
@@ -90,17 +93,36 @@ export interface ReportContextState {
  * Automatically applies school customized report templates if configured in School Customization.
  */
 export function useReportContext(): ReportContextState {
-  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin, allUsers } = useData();
+  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin, allUsers, currentUserRole } = useData();
   const { toast } = useToast();
-
-  const branchIdentity = useMemo(() => {
-    return resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
-  }, [currentUserProfile, branches, currentBranchId]);
 
   const selectedAdminUser = selectedUserIdForAdmin
     ? allUsers?.find((user: any) => user.uid === selectedUserIdForAdmin)
     : undefined;
-  const effectiveBranchId = selectedAdminUser?.branchId || selectedAdminUser?.branchCode || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || 'global';
+  const scopedBranchId = selectedUserIdForAdmin || currentBranchId || (isCentralOversightUser(currentUserRole, currentUserProfile)
+    ? null : currentUserProfile?.branchId || currentUserProfile?.branchCode);
+  const branchIdentity = useMemo(() => resolveAuthenticatedBranchName(
+    scopedBranchId ? currentUserProfile : null, branches, scopedBranchId, undefined, allUsers,
+  ), [currentUserProfile, branches, scopedBranchId, allUsers]);
+  const effectiveBranchId = selectedAdminUser?.branchId || selectedAdminUser?.branchCode || scopedBranchId || 'global';
+
+  const getExportScope = (options?: ReportExportOptions) => {
+    if (options?.branchId === undefined) return { identity: branchIdentity, branchId: effectiveBranchId };
+    return {
+      identity: options.branchId
+        ? resolveAuthenticatedBranchName(currentUserProfile, branches, options.branchId, 'Selected Institution', allUsers)
+        : { name: 'All Branches' },
+      branchId: options.branchId || 'global',
+    };
+  };
+
+  const getExportMetadata = (identity: ReportContextState['branchIdentity'], metadata?: Partial<UniversalReportPayload['metadata']>): UniversalReportPayload['metadata'] => ({
+    ...metadata,
+    title: metadata?.title || 'Report',
+    branchName: metadata?.branchName?.trim() || identity.name,
+    branchAddress: metadata?.branchAddress || identity.address,
+    branchCode: metadata?.branchCode || identity.code,
+  });
 
   const resolveTemplateDefinition = (metadata: UniversalReportPayload['metadata']) =>
     (metadata.reportTemplateId ? getReportDefinition(metadata.reportTemplateId) : undefined) ||
@@ -118,13 +140,8 @@ export function useReportContext(): ReportContextState {
     options?: ReportExportOptions
   ) => {
     try {
-      const fullMetadata: UniversalReportPayload['metadata'] = {
-        title: payload.metadata?.title || 'Report',
-        branchName: branchIdentity.name,
-        branchAddress: branchIdentity.address,
-        branchCode: branchIdentity.code,
-        ...payload.metadata,
-      };
+      const { identity, branchId } = getExportScope(options);
+      const fullMetadata = getExportMetadata(identity, payload.metadata);
 
       const source: UniversalReportPayload = { ...payload, metadata: fullMetadata };
       const reportDef = resolveTemplateDefinition(fullMetadata);
@@ -133,7 +150,7 @@ export function useReportContext(): ReportContextState {
         template = options.templateOverride;
       } else if (reportDef) {
         try {
-          const base = await getReportTemplate(reportDef.id, effectiveBranchId);
+          const base = await getReportTemplate(reportDef.id, branchId);
           template = mergeReportTemplateOverride(base, options?.templateOverride);
         } catch (error) {
           console.warn('Could not load custom template for PDF export:', error);
@@ -145,7 +162,7 @@ export function useReportContext(): ReportContextState {
         openPdfDesignerWorkspace({
           title: fullMetadata.title,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
-          branchId: effectiveBranchId,
+          branchId,
           payload: template ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
           template,
         });
@@ -175,13 +192,8 @@ export function useReportContext(): ReportContextState {
     options?: ReportExportOptions
   ) => {
     try {
-      const fullMetadata: UniversalReportPayload['metadata'] = {
-        title: payload.metadata?.title || 'Report',
-        branchName: branchIdentity.name,
-        branchAddress: branchIdentity.address,
-        branchCode: branchIdentity.code,
-        ...payload.metadata,
-      };
+      const { identity, branchId } = getExportScope(options);
+      const fullMetadata = getExportMetadata(identity, payload.metadata);
 
       let finalTableData = { ...payload.tableData };
       let resolvedTemplate: ReportCustomizationTemplate | undefined;
@@ -191,7 +203,7 @@ export function useReportContext(): ReportContextState {
         resolvedTemplate = options.templateOverride;
       } else if (reportDef) {
         try {
-          const baseTpl = await getReportTemplate(reportDef.id, effectiveBranchId);
+          const baseTpl = await getReportTemplate(reportDef.id, branchId);
           resolvedTemplate = mergeReportTemplateOverride(baseTpl, options?.templateOverride);
         } catch (tplErr) {
           console.warn('Could not load custom template for Excel export:', tplErr);
@@ -257,7 +269,7 @@ export function useReportContext(): ReportContextState {
           title: fullMetadata.title,
           fileName: `${payload.filename || fullMetadata.title}.xlsx`,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
-          branchId: effectiveBranchId,
+          branchId,
           reportPayload: finalPayload,
         });
         return;

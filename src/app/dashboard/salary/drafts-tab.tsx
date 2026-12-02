@@ -51,6 +51,8 @@ import {
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
 import { openSalaryDraftWorkspace } from '@/lib/salary-draft-workspace-client';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
+import { mergeWorksheetHeadings } from '@/lib/reporting/excel-report-builder';
 
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
   const { salaries, employees, branches, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers, selectedUserIdForAdmin, currentBranchId } = useData();
@@ -71,6 +73,10 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [isExportingExcel, setIsExportingExcel] = React.useState(false);
   const [isOpeningDraftWorkbook, setIsOpeningDraftWorkbook] = React.useState(false);
   const isAdmin = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser);
+  const reportBranchId = isAdmin ? selectedUserIdForAdmin : currentBranchId || currentUserProfile?.branchId;
+  const schoolName = reportBranchId || !isAdmin
+    ? resolveAuthenticatedBranchName(currentUserProfile, branches, reportBranchId, 'School or Institution', allUsers).name
+    : 'All Branches';
 
   const today = new Date();
   const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -137,7 +143,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       title: 'Draft Salary Register',
       filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
       periodText,
-      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      branchName: schoolName,
       statusType: 'Draft',
     });
     toast({ title: 'Excel Exported', description: 'Draft salary spreadsheet downloaded successfully.' });
@@ -150,7 +156,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     try {
       await openSalaryDraftWorkspace(currentUser, draftInputIds, (description, failed) => {
         toast({ title: 'Salary draft submission', description, variant: failed ? 'destructive' : 'default' });
-      });
+      }, schoolName);
     } catch (error) {
       toast({ title: 'Could not open Draft Inputs', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     } finally {
@@ -168,7 +174,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       title: 'Preliminary Salary Bill (Draft Estimate)',
       filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
       periodText,
-      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      branchName: schoolName,
       statusType: 'Draft',
       pdfSettings: currentUserProfile?.salaryPdfSettings,
     });
@@ -261,7 +267,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         title: 'Preliminary Draft Salary Bill',
         filename: `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}`,
         periodText,
-        branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+        branchName: schoolName,
         statusType: 'Draft',
         includeQrCode: true,
         pdfSettings: currentUserProfile?.salaryPdfSettings,
@@ -303,7 +309,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: currentLayout.pageSize });
       const pageWidth = doc.internal.pageSize.getWidth();
       const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-      const branchName = (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase();
+      const branchName = schoolName.toUpperCase();
 
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
@@ -403,8 +409,8 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         {
           creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
           creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
-          institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+          branchName: schoolName,
+          institutionName: schoolName.toUpperCase(),
           approvalStatus: 'Draft',
           isApproved: false,
           signatoryAuthority: 'Institutional Attendance Desk',
@@ -483,7 +489,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           group,
           format(new Date(2000, s.month - 1, 1), 'MMMM'),
           s.year,
-          s.payableDays || s.totalDays || 0,
+          s.payableDays ?? Math.max(0, (s.totalDays ?? 0) - (s.lwp ?? 0) - (s.breakDays ?? 0)),
           Math.round(Number(s.basicSalary) || 0),
           employerEpf,
           employerEsi,
@@ -499,7 +505,9 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
       });
 
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const heading = [[`School / Institution: ${schoolName}`], [`Draft Salaries | ${format(new Date(year, startMonth - 1, 1), 'MMM yyyy')} to ${format(new Date(year, endMonth - 1, 1), 'MMM yyyy')}`]];
+      const ws = XLSX.utils.aoa_to_sheet([...heading, headers, ...rows]);
+      mergeWorksheetHeadings(ws, heading.length, headers.length);
 
       ws['!cols'] = [
         { wch: 6 }, { wch: 24 }, { wch: 20 }, { wch: 18 }, { wch: 12 }, { wch: 8 },

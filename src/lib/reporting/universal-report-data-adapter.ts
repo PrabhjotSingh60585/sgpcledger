@@ -11,6 +11,7 @@
  */
 
 import { ReportColumn } from './report-types';
+import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { getReportDefinition } from '@/lib/report-designer/report-registry';
 import {
   buildTallyBalanceSheet,
@@ -67,6 +68,7 @@ export function generateUniversalReportData(
   const effectiveBranchId = filters.branchId && filters.branchId !== 'all-users' && filters.branchId !== 'global'
     ? filters.branchId
     : null;
+  const branchKeys = resolveBranchKeys(effectiveBranchId, contextData);
 
   // Helper to filter items by branch
   const filterByBranch = <T extends Record<string, any>>(items: T[] | undefined): T[] => {
@@ -76,9 +78,8 @@ export function generateUniversalReportData(
       // A selected branch is a security boundary. Records without a verifiable
       // owner must never bleed into a branch-scoped report.
       const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId]
-        .map((value) => String(value ?? '').trim())
-        .filter(Boolean);
-      return ownershipKeys.length > 0 && ownershipKeys.includes(String(effectiveBranchId));
+        .map((value) => String(value ?? '').trim().toLowerCase());
+      return ownershipKeys.some((key) => branchKeys.has(key));
     });
   };
 
@@ -568,19 +569,22 @@ export function generateUniversalReportData(
     const leaves = filterItems(contextData.leaveRequests || []);
 
     if (reportId === 'salary_variance_calc') {
+      const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
       salaries.forEach((s) => {
-        const base = s.basicSalary || s.grossAmount || 0;
-        const payable = s.netAmount || base;
+        const employee = employeesById.get(s.employeeId);
+        const base = s.baseAmount ?? s.basicSalary ?? s.grossSalary ?? s.grossAmount ?? 0;
+        const payable = s.netPayable ?? s.netSalary ?? s.netAmount ?? base;
+        const disbursed = s.isDisbursed || s.status === 'disbursed' || s.isPaid;
         rows.push({
-          employee_code: s.employeeId || s.employeeCode || 'EMP',
-          employee_name: s.employeeName || 'Staff Member',
-          designation: s.designation || 'Lecturer / Official',
+          employee_code: employee?.employeeId || s.employeeCode || s.employeeId || '',
+          employee_name: employee?.name || s.employeeName || 'Staff Member',
+          designation: employee?.designation || s.designation || '',
           base_salary: base,
           attendance_payable: payable,
           calculated_salary: payable,
-          disbursed_salary: s.isPaid ? payable : 0,
-          variance: s.isPaid ? 0 : payable,
-          variance_reason: s.isPaid ? 'Normal Processing' : 'Pending Directorate Approval',
+          disbursed_salary: disbursed ? payable : 0,
+          variance: disbursed ? 0 : payable,
+          variance_reason: disbursed ? 'Disbursed' : 'Pending Disbursement',
         });
       });
     } else if (reportId === 'salary_biometric_missing') {
