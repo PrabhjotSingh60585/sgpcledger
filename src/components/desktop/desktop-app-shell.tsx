@@ -26,6 +26,11 @@ import {
   isWorkspaceDirty,
   runDefaultDomActionFallback,
 } from '@/lib/desktop-command-engine';
+import {
+  DOCUMENT_WORKSPACE_STATE_EVENT,
+  dispatchDocumentCommand,
+  type ActiveDocumentWorkspaceState,
+} from '@/lib/desktop-document-workspace';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -159,6 +164,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [workspaceCommandsOpen, setWorkspaceCommandsOpen] = useState(false);
   const [workspaceCommandsPanel, setWorkspaceCommandsPanel] = useState<'file' | 'navigate' | 'reports' | 'view' | 'tools' | 'help'>('file');
+  const [activeDocument, setActiveDocument] = useState<ActiveDocumentWorkspaceState>({ open: false, mode: null, title: '' });
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -208,8 +214,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onDirty = () => setDirtyTick((t) => t + 1);
+    const onDocState = (e: Event) => {
+      const detail = (e as CustomEvent<ActiveDocumentWorkspaceState>).detail;
+      if (detail) setActiveDocument(detail);
+    };
     window.addEventListener('sgpc:dirty-state-changed', onDirty);
-    return () => window.removeEventListener('sgpc:dirty-state-changed', onDirty);
+    window.addEventListener(DOCUMENT_WORKSPACE_STATE_EVENT, onDocState);
+    return () => {
+      window.removeEventListener('sgpc:dirty-state-changed', onDirty);
+      window.removeEventListener(DOCUMENT_WORKSPACE_STATE_EVENT, onDocState);
+    };
   }, []);
 
   // Load initial verified diagnostics + auto-launch setting
@@ -990,15 +1004,20 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         }}
       />
 
-      {/* Row 2: Active Slide Heading + Contextual Slide Functions */}
+      {/* Row 2: Active Slide Heading + Contextual Slide / Document Functions */}
       <div
         aria-label="Active workspace header and contextual functions"
         className="no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0 shrink-0">
           <h1 className="text-sm font-black tracking-tight text-[#102D50] truncate">
-            {resolveTabLabel(fullRoute)}
+            {activeDocument.open ? activeDocument.title : resolveTabLabel(fullRoute)}
           </h1>
+          {activeDocument.open && (
+            <Badge className="h-5 bg-[#D4A843]/20 text-[#102D50] border-[#D4A843]/50 text-[10px] font-bold uppercase">
+              {activeDocument.mode === 'excel' ? 'Excel 2.0' : 'PDF Designer'}
+            </Badge>
+          )}
           {prefs.layoutMode === 'focus' && (
             <Button
               type="button"
@@ -1013,7 +1032,37 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             </Button>
           )}
         </div>
-        {prefs.shortcutBarPosition !== 'hidden' && functionKeys.length > 0 && (
+        {activeDocument.open ? (
+          <div aria-label="Contextual document commands" className="flex items-center gap-1.5 overflow-x-auto shrink-0">
+            {[
+              { key: 'F2', label: 'Edit', cmd: 'edit' as const },
+              { key: 'Ctrl+S', label: 'Save', cmd: 'save' as const },
+              { key: 'Ctrl+Shift+S', label: 'Save As', cmd: 'save-as' as const },
+              ...(activeDocument.mode === 'excel'
+                ? [{ key: 'F9', label: 'Recalc', cmd: 'recalculate' as const }, { key: 'PDF', label: 'PDF Layout', cmd: 'switch-pdf' as const }]
+                : [{ key: 'Layout', label: 'PDF Layout', cmd: 'toggle-designer' as const }]),
+              { key: 'Ctrl+P', label: 'Print', cmd: 'print' as const },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => dispatchDocumentCommand(item.cmd)}
+                className="inline-flex items-center gap-1.5 h-7 rounded-md border border-[#C7D4E4] bg-white px-2 text-xs font-semibold text-[#102D50] shrink-0 transition-colors hover:border-[#9FB3CC] hover:bg-[#EAF1FA]"
+              >
+                <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[10px] font-black text-[#102D50]">{item.key}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => executeFunctionKey({ key: 'F1', label: 'Help', actionId: 'help' }, 'strip')}
+              className="inline-flex items-center gap-1.5 h-7 rounded-md border border-[#C7D4E4] bg-white px-2 text-xs font-semibold text-[#102D50] shrink-0 transition-colors hover:border-[#9FB3CC] hover:bg-[#EAF1FA]"
+            >
+              <span className="rounded bg-[#102D50]/10 px-1 py-0.5 font-mono text-[10px] font-black text-[#102D50]">F1</span>
+              <span>Help</span>
+            </button>
+          </div>
+        ) : prefs.shortcutBarPosition !== 'hidden' && functionKeys.length > 0 && (
           <div aria-label="Contextual function commands" className="flex items-center gap-1.5 overflow-x-auto shrink-0">
             {functionKeys.map((fk) => (
               <button

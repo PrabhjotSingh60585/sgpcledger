@@ -29,7 +29,7 @@ type SalaryComparison = Awaited<ReturnType<NonNullable<ExcelWorkspaceLaunchPaylo
 type Session = Awaited<ReturnType<typeof loadWorkbook>>;
 type Edit = { undo: () => void; redo: () => void; version: number };
 type Highlight = { ref: Rect; kind: 'errors' | 'negative' };
-type Panel = 'format' | 'data' | 'layout' | 'chart' | 'salary';
+type Panel = 'format' | 'data' | 'layout' | 'chart' | 'salary' | 'demo';
 
 interface Props {
   payload: ExcelWorkspaceLaunchPayload;
@@ -122,8 +122,8 @@ export function ExcelDocumentWorkspace({
   const rect = selectionRect(anchor, cursor);
   const selected = sheet && cellAt(sheet, cursor);
   const frozen = sheet?.views.find((view) => view.state === 'frozen');
-  const frozenRows = Math.min(10, frozen?.ySplit ?? 0);
-  const frozenCols = Math.min(8, frozen?.xSplit ?? 0);
+  const frozenRows = Math.min(10, (frozen as any)?.ySplit ?? 0);
+  const frozenCols = Math.min(8, (frozen as any)?.xSplit ?? 0);
   const dirty = version !== savedVersion;
   const filename = workbookFileName(payload.fileName ?? payload.sourceFile?.name ?? payload.title);
 
@@ -149,6 +149,14 @@ export function ExcelDocumentWorkspace({
 
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => { if (showFind) findRef.current?.focus(); }, [showFind]);
+
+  const [demoInputs, setDemoInputs] = useState({ basic: 25000, allowances: 5000, days: 30, lwp: 2, otherDed: 1500 });
+  const demoCalc = useMemo(() => {
+    const gross = demoInputs.basic + demoInputs.allowances;
+    const lwpDeduction = demoInputs.days > 0 ? Math.round(((gross / demoInputs.days) * demoInputs.lwp) * 100) / 100 : 0;
+    const net = Math.round((gross - lwpDeduction - demoInputs.otherDed) * 100) / 100;
+    return { gross, lwpDeduction, net };
+  }, [demoInputs]);
 
   function reportError(error: unknown) {
     setEditError(errorText(error));
@@ -626,8 +634,8 @@ export function ExcelDocumentWorkspace({
         <button type="button" className={TOOL} title="Paste from clipboard" aria-label="Paste from clipboard" disabled={busy || selectedReadOnly} onClick={() => void navigator.clipboard.readText().then(pasteText).catch(reportError)}><ClipboardPaste size={16} /></button>
         <button type="button" className={TOOL} onClick={fillDown} disabled={busy || rect.start.row === rect.end.row}>Fill down</button>
         <div className="mx-1 h-5 w-px shrink-0 bg-slate-300" />
-        {(['format', 'data', 'layout', 'chart'] as const).map((name) => (
-          <button key={name} type="button" className={`${TOOL} capitalize aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800`} aria-pressed={panel === name} onClick={() => setPanel(panel === name ? undefined : name)}>{name}</button>
+        {(['format', 'data', 'layout', 'chart', 'demo'] as const).map((name) => (
+          <button key={name} type="button" className={`${TOOL} capitalize aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800`} aria-pressed={panel === name} onClick={() => setPanel(panel === name ? undefined : name)}>{name === 'demo' ? 'Salary demo' : name}</button>
         ))}
         {payload.salaryActions && <>
           <input ref={salaryFileRef} type="file" accept=".xlsx" hidden onChange={(event) => {
@@ -705,6 +713,25 @@ export function ExcelDocumentWorkspace({
             <button key={type} type="button" className={`${TOOL} capitalize`} disabled={rect.end.col - rect.start.col !== 1 || rect.end.row - rect.start.row >= 100} onClick={() => setChart({ sheetId: sheet.id, range: rect, type })}><BarChart3 size={14} />{type}</button>
           ))}
           {chart && <button type="button" className={TOOL} onClick={() => setChart(undefined)}>Hide chart</button>}
+        </div>
+      )}
+      {panel === 'demo' && (
+        <div className="shrink-0 border-b border-amber-300/60 bg-amber-50/70 px-3 py-2.5 text-xs">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="font-bold text-[#102D50]">Live Salary Formula Demonstration (Illustrative Auto-Recalculation)</span>
+            <button type="button" className={TOOL} onClick={() => setDemoInputs({ basic: 25000, allowances: 5000, days: 30, lwp: 2, otherDed: 1500 })}>Reset example</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-9 items-end">
+            <label className="flex flex-col gap-0.5 text-[11px]">Basic salary (₹)<input type="number" className={FIELD} value={demoInputs.basic} onChange={(e) => setDemoInputs((d) => ({ ...d, basic: Number(e.target.value) || 0 }))} /></label>
+            <label className="flex flex-col gap-0.5 text-[11px]">Allowances (₹)<input type="number" className={FIELD} value={demoInputs.allowances} onChange={(e) => setDemoInputs((d) => ({ ...d, allowances: Number(e.target.value) || 0 }))} /></label>
+            <label className="flex flex-col gap-0.5 text-[11px]">Calc days<input type="number" min={1} className={FIELD} value={demoInputs.days} onChange={(e) => setDemoInputs((d) => ({ ...d, days: Math.max(1, Number(e.target.value) || 1) }))} /></label>
+            <label className="flex flex-col gap-0.5 text-[11px]">LWP days<input type="number" min={0} className={FIELD} value={demoInputs.lwp} onChange={(e) => setDemoInputs((d) => ({ ...d, lwp: Math.max(0, Number(e.target.value) || 0) }))} /></label>
+            <label className="flex flex-col gap-0.5 text-[11px]">Other deductions (₹)<input type="number" min={0} className={FIELD} value={demoInputs.otherDed} onChange={(e) => setDemoInputs((d) => ({ ...d, otherDed: Math.max(0, Number(e.target.value) || 0) }))} /></label>
+            <div className="rounded border bg-white px-2 py-1"><div className="text-[10px] text-slate-500">Gross salary</div><div className="font-bold">₹{demoCalc.gross.toLocaleString('en-IN')}</div></div>
+            <div className="rounded border bg-white px-2 py-1"><div className="text-[10px] text-slate-500">LWP deduction</div><div className="font-bold text-rose-700">₹{demoCalc.lwpDeduction.toLocaleString('en-IN')}</div></div>
+            <div className="rounded bg-[#102D50] px-2 py-1 text-white"><div className="text-[10px] text-[#F8D26A]">Calculated net</div><div className="text-sm font-black">₹{demoCalc.net.toLocaleString('en-IN')}</div></div>
+            <div className="rounded border bg-white px-2 py-1 font-mono text-[10px]" title="Equivalent Excel formula">=ROUND(B2+C2-((B2+C2)/D2)*E2-F2,2)</div>
+          </div>
         </div>
       )}
       {panel === 'salary' && comparison && (
@@ -804,7 +831,7 @@ export function ExcelDocumentWorkspace({
                       maxWidth: widths[index], fontWeight: cell?.font?.bold ? 700 : undefined, fontFamily: cell?.font?.name, fontSize: cell?.font?.size ? `${cell.font.size}pt` : undefined,
                       color: cell?.font?.color?.argb ? `#${cell.font.color.argb.slice(-6)}` : undefined,
                       backgroundColor: isSelected ? undefined : highlighted ? '#fee2e2' : cell?.fill?.type === 'pattern' && cell.fill.fgColor?.argb ? `#${cell.fill.fgColor.argb.slice(-6)}` : undefined,
-                      textAlign: (cell?.alignment?.horizontal === 'general' ? undefined : cell?.alignment?.horizontal as React.CSSProperties['textAlign']) ?? (typeof actual === 'number' ? 'right' : 'left'),
+                      textAlign: ((cell?.alignment?.horizontal as string) === 'general' ? undefined : cell?.alignment?.horizontal as React.CSSProperties['textAlign']) ?? (typeof actual === 'number' ? 'right' : 'left'),
                       borderTopColor: cell?.border?.top?.color?.argb ? `#${cell.border.top.color.argb.slice(-6)}` : undefined,
                       borderRightColor: cell?.border?.right?.color?.argb ? `#${cell.border.right.color.argb.slice(-6)}` : undefined,
                       borderBottomColor: cell?.border?.bottom?.color?.argb ? `#${cell.border.bottom.color.argb.slice(-6)}` : undefined,

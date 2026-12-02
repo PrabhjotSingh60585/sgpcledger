@@ -10,12 +10,36 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   try {
     const authContext = await getAdminRequestContext(request);
-    const userId = authContext?.uid;
-    const branchId = authContext?.profile?.branchId || authContext?.profile?.branchCode || 'central';
+    if (!authContext) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+    const userId = authContext.uid;
+    const branchId = authContext.profile?.branchId || authContext.profile?.branchCode || '';
+    if (!branchId) {
+      return NextResponse.json({ success: false, error: 'Institutional branch scope is required.' }, { status: 400 });
+    }
 
     const adminDb = getAdminDb();
 
-    // 1. Check user profile for gmailAccessToken
+    // 1. Check caller's own branch-level Gmail/Drive/Sheets connections first (supports automatic refresh_token renewal)
+    const connections = await getBranchGmailConnections(branchId);
+    if (connections.length > 0) {
+      for (const conn of connections) {
+        if (conn.branchId !== branchId) continue;
+        const tokenRes = await getValidAccessToken(conn.id);
+        if (tokenRes.accessToken) {
+          return NextResponse.json({
+            success: true,
+            accessToken: tokenRes.accessToken,
+            email: conn.email,
+            scopes: conn.scopes || [],
+            source: 'branch_connection',
+          });
+        }
+      }
+    }
+
+    // 2. Fallback to caller's own user profile token only if valid/non-empty
     if (adminDb && userId) {
       const userDoc = await adminDb.collection('users').doc(userId).get();
       if (userDoc.exists) {
@@ -24,39 +48,8 @@ export async function GET(request: NextRequest) {
           return NextResponse.json({
             success: true,
             accessToken: data.gmailAccessToken,
-            email: data.gmailEmail || authContext?.authEmail || 'Connected Google Account',
+            email: data.gmailEmail || authContext.authEmail || 'Connected Google Account',
             source: 'user_profile',
-          });
-        }
-      }
-    }
-
-    // 2. Check branch-level Gmail connections (gmail_connections)
-    let connections = await getBranchGmailConnections(branchId);
-    if (connections.length === 0 && branchId !== 'all-branches') {
-      // Fallback to all branches or central connections if the specific branch has none
-      connections = await getBranchGmailConnections('all-branches');
-      if (connections.length === 0) {
-        connections = await getBranchGmailConnections('central');
-      }
-      if (connections.length === 0 && adminDb) {
-        // Fallback: any active connection in the database
-        const snap = await adminDb.collection('gmail_connections').where('status', '==', 'Connected').limit(5).get();
-        if (!snap.empty) {
-          connections = snap.docs.map(doc => ({ ...(doc.data() as any), id: String(doc.data()?.id || doc.id) }));
-        }
-      }
-    }
-
-    if (connections.length > 0) {
-      for (const conn of connections) {
-        const tokenRes = await getValidAccessToken(conn.id);
-        if (tokenRes.accessToken) {
-          return NextResponse.json({
-            success: true,
-            accessToken: tokenRes.accessToken,
-            email: conn.email,
-            source: 'branch_connection',
           });
         }
       }

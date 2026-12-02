@@ -666,6 +666,14 @@ async function renderPdfReport(
 }
 
 /**
+ * Builds and returns raw PDF bytes for live interactive PDF preview & pdf-lib editing.
+ */
+export async function buildPdfReportBytes(payload: UniversalReportPayload): Promise<Uint8Array> {
+  const doc = await buildPdfReport(payload);
+  return new Uint8Array(doc.output('arraybuffer'));
+}
+
+/**
  * Convenience helper to build and immediately trigger download of PDF
  */
 export async function downloadPdfReport(payload: UniversalReportPayload): Promise<void> {

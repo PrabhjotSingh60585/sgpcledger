@@ -61,7 +61,7 @@ function importLegacy(workbook: ExcelJS.Workbook, source: WorkbookModel) {
       } else if (value instanceof Date || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
         cell.value = value;
       }
-      if (original.z) cell.numFmt = original.z;
+      if (original.z) cell.numFmt = String(original.z);
     }
     input['!cols']?.forEach((col, index) => {
       if (col?.wch) sheet.getColumn(index + 1).width = col.wch;

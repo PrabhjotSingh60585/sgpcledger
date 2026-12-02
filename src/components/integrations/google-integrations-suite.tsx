@@ -59,49 +59,55 @@ export function GoogleIntegrationsSuite() {
       try {
         const res = await fetch(`/api/gmail/accounts?branchId=${encodeURIComponent(branchId)}`);
         const data = await res.json();
-        const hasGmail = data?.accounts && data.accounts.length > 0;
-        const gmailAcc = hasGmail ? data.accounts[0].emailAddress : 'Not connected';
+        const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
+        const hasGmail = accounts.length > 0;
+        const gmailAcc = hasGmail ? accounts[0].emailAddress || accounts[0].email : 'Not connected';
+        const grantedScopes: string[] = accounts.flatMap((a: any) => Array.isArray(a.scopes) ? a.scopes : []);
+        const hasDrive = hasGmail && grantedScopes.some((s) => s.includes('drive'));
+        const hasForms = hasGmail && grantedScopes.some((s) => s.includes('forms'));
+        const hasDocs = hasGmail && grantedScopes.some((s) => s.includes('drive.file') || s.includes('documents'));
+        const hasTasks = hasGmail && grantedScopes.some((s) => s.includes('tasks') || s.includes('calendar'));
 
         setServiceStatus({
           gmail: {
             status: hasGmail ? 'connected' : 'ready',
             label: 'Gmail API',
-            latency: hasGmail ? '42ms' : 'Ready to connect',
+            latency: hasGmail ? 'Connected' : 'Not connected',
             account: gmailAcc,
           },
           drive: {
-            status: 'connected',
+            status: hasDrive ? 'connected' : 'ready',
             label: 'Google Drive Storage',
-            latency: '28ms',
-            account: 'SGPC Cloud Archive Active',
+            latency: hasDrive ? 'Scope active' : 'Reconnect for Drive',
+            account: hasDrive ? gmailAcc : 'Not connected',
           },
           forms: {
-            status: 'connected',
+            status: hasForms ? 'connected' : 'ready',
             label: 'Google Forms API',
-            latency: '35ms',
-            account: 'Google Forms Integration Active',
+            latency: hasForms ? 'Scope active' : 'Not connected',
+            account: hasForms ? gmailAcc : 'Optional integration',
           },
           docs: {
-            status: 'connected',
-            label: 'Google Docs & Notes',
-            latency: '19ms',
-            account: 'SGPC Official Letter Docs',
+            status: hasDocs ? 'connected' : 'ready',
+            label: 'Google Docs & Sheets',
+            latency: hasDocs ? 'Scope active' : 'Not connected',
+            account: hasDocs ? gmailAcc : 'Native Excel Workspace active',
           },
           tasks: {
-            status: 'connected',
-            label: 'Google Tasks Sync',
-            latency: '22ms',
-            account: 'Task Follow-ups Active',
+            status: hasTasks ? 'connected' : 'ready',
+            label: 'Google Tasks & Calendar',
+            latency: hasTasks ? 'Scope active' : 'Not connected',
+            account: hasTasks ? gmailAcc : 'Optional integration',
           },
         });
       } catch {
         setServiceStatus(prev => ({
           ...prev,
-          gmail: { status: 'ready', label: 'Gmail API', latency: 'Ready', account: 'OAuth Configured' },
-          drive: { status: 'connected', label: 'Google Drive Storage', latency: 'OK', account: 'Drive Storage' },
-          forms: { status: 'connected', label: 'Google Forms API', latency: 'OK', account: 'Google Forms' },
-          docs: { status: 'connected', label: 'Google Docs & Notes', latency: 'OK', account: 'Official Docs' },
-          tasks: { status: 'connected', label: 'Google Tasks Sync', latency: 'OK', account: 'Task Sync' },
+          gmail: { status: 'ready', label: 'Gmail API', latency: 'Unavailable', account: 'OAuth not connected' },
+          drive: { status: 'ready', label: 'Google Drive Storage', latency: 'Unavailable', account: 'Not connected' },
+          forms: { status: 'ready', label: 'Google Forms API', latency: 'Unavailable', account: 'Not connected' },
+          docs: { status: 'ready', label: 'Google Docs & Sheets', latency: 'Unavailable', account: 'Use Native Excel Workspace' },
+          tasks: { status: 'ready', label: 'Google Tasks & Calendar', latency: 'Unavailable', account: 'Not connected' },
         }));
       }
     };

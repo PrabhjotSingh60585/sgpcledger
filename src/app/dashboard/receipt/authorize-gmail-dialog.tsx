@@ -70,6 +70,7 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
     provider.addScope('https://www.googleapis.com/auth/calendar.events');
     provider.addScope('https://www.googleapis.com/auth/drive.readonly');
     provider.addScope('https://www.googleapis.com/auth/drive.file');
+    provider.addScope('https://www.googleapis.com/auth/spreadsheets');
     
     // Firebase Auth uses the Client ID configured in the Firebase Console.
     // Ensure that Client ID has the Gmail scopes enabled in the Google Cloud Console.

@@ -240,7 +240,7 @@ export function GoogleSheetSalarySyncDialog({
       const token = await currentUser.getIdToken();
       const res = await fetch('/api/salary/google-sheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: Bearer  },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sheetUrl: sheetUrl.trim(), branchId }),
       });
 

@@ -130,7 +130,7 @@ export async function POST(request: Request) {
         const pdf = { ...base.pdf, ...selectedPdf };
         if (!institutional && columns) {
           const overrides = new Map(columns.map((column) => [column.id, column]));
-          pdf.columns = base.pdf.columns.map((column) => ({ ...column, ...overrides.get(column.id) }));
+          pdf.columns = base.pdf.columns.map((column: any) => ({ ...column, ...overrides.get(column.id) }));
         }
         transaction.set(refs[index], {
           ...base, pdf, ...(patch.hideZeroBalance === undefined ? {} : { hideZeroBalance: patch.hideZeroBalance }),

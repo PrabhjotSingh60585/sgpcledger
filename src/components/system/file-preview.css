@@ -105,7 +105,7 @@
   }
 
   @page sgpc-file-preview {
-    size: A4;
-    margin: 8mm;
+    size: var(--sgpc-print-page-size, A4);
+    margin: var(--sgpc-print-margin, 8mm);
   }
 }

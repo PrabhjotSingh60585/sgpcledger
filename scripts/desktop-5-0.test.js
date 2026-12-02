@@ -97,3 +97,31 @@ test('4. Revised Desktop 5.0 UI Plan: Branch Governance exclusion, no standalone
   assert.ok(gatewaySrc.includes('Ledger Account ·'));
   assert.ok(gatewaySrc.includes('Student Record'));
 });
+
+test('5. Desktop 5.0 Advanced PDF & Excel Workspace, Salary Formula Demo, Row 2 Contextual Controls & Google Sheets OAuth Repair', () => {
+  const oauthSrc = fs.readFileSync(path.join(ROOT, 'src/lib/gmail/gmail-oauth-service.ts'), 'utf8');
+  assert.ok(oauthSrc.includes('https://www.googleapis.com/auth/spreadsheets'));
+
+  const authDialogSrc = fs.readFileSync(path.join(ROOT, 'src/app/dashboard/receipt/authorize-gmail-dialog.tsx'), 'utf8');
+  assert.ok(authDialogSrc.includes('https://www.googleapis.com/auth/spreadsheets'));
+
+  const driveTokenSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/google-drive/token/route.ts'), 'utf8');
+  assert.ok(driveTokenSrc.includes('Authentication required.'));
+  assert.ok(!driveTokenSrc.includes("getBranchGmailConnections('all-branches')"));
+
+  const saveDriveSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/gmail/attachment/save-drive/route.ts'), 'utf8');
+  assert.ok(saveDriveSrc.includes('if (!authContext)'));
+
+  const excelSrc = fs.readFileSync(path.join(ROOT, 'src/components/system/excel-document-workspace.tsx'), 'utf8');
+  assert.ok(excelSrc.includes('=ROUND(B2+C2-((B2+C2)/D2)*E2-F2,2)'));
+  assert.ok(excelSrc.includes('Reset example'));
+
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-app-shell.tsx'), 'utf8');
+  assert.ok(shellSrc.includes('DOCUMENT_WORKSPACE_STATE_EVENT'));
+  assert.ok(shellSrc.includes('dispatchDocumentCommand'));
+  assert.ok(shellSrc.includes('Contextual document commands'));
+
+  const viewerSrc = fs.readFileSync(path.join(ROOT, 'src/app/dashboard/reports/universal-report-viewer-dialog.tsx'), 'utf8');
+  assert.ok(viewerSrc.includes('Excel Workspace'));
+  assert.ok(viewerSrc.includes('PDF Designer'));
+});

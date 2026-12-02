@@ -561,7 +561,7 @@ export function ReportDesignerClient({
                     <th
                       key={col.id}
                       style={{
-                        textAlign: col.align || 'left',
+                        textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left',
                         width: `${((col.width || 10) / totalWeight) * 100}%`,
                       }}
                       className="border border-slate-400/60 p-2 font-bold whitespace-nowrap"
@@ -586,7 +586,7 @@ export function ReportDesignerClient({
                     {activeCols.map((col) => (
                       <td
                         key={col.id}
-                        style={{ textAlign: col.align || 'left' }}
+                        style={{ textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left' }}
                         className="border border-slate-200 p-2 text-slate-800 whitespace-nowrap font-medium"
                       >
                         {(col.numberFormat === 'currency_inr' || col.type === 'currency') && typeof row[col.id] === 'number'
@@ -603,7 +603,7 @@ export function ReportDesignerClient({
                       {reportDef.sampleData.slice(0, isFull ? 12 : 6).length + 2}
                     </td>
                     {activeCols.map((col, idx) => (
-                      <td key={col.id} style={{ textAlign: col.align || 'left' }} className="border border-slate-300 p-2 font-bold text-slate-900">
+                      <td key={col.id} style={{ textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left' }} className="border border-slate-300 p-2 font-bold text-slate-900">
                         {idx === 0
                           ? 'TOTAL'
                           : (col.numberFormat === 'currency_inr' || col.type === 'currency') && sampleTotals[col.id] !== undefined
@@ -764,7 +764,7 @@ export function ReportDesignerClient({
                     <th
                       key={col.id}
                       style={{
-                        textAlign: col.align || 'left',
+                        textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left',
                         width: `${((col.width || 10) / totalWeight) * 100}%`,
                         minWidth: col.type === 'currency' || col.numberFormat === 'currency_inr' ? '88px' : '60px',
                         borderColor: template.pdf.tableBorderColor || '#cbd5e1',
@@ -792,7 +792,7 @@ export function ReportDesignerClient({
                       <td
                         key={col.id}
                         style={{
-                          textAlign: col.align || 'left',
+                          textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left',
                           padding: `${Math.max(3, ((template.pdf.rowHeight || 16) - (template.pdf.fontSize || 9)) / 2)}px 8px`,
                           borderColor: template.pdf.tableBorderColor || '#e2e8f0',
                         }}
@@ -821,7 +821,7 @@ export function ReportDesignerClient({
                       <td
                         key={col.id}
                         style={{
-                          textAlign: col.align || 'left',
+                          textAlign: (col.align === 'justified' ? 'justify' : col.align) || 'left',
                           padding: '6px 8px',
                           borderColor: template.pdf.tableBorderColor || '#cbd5e1',
                         }}
