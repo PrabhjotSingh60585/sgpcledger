@@ -26,15 +26,15 @@ export interface VerifiedReportDefinition {
 }
 
 const SOURCE_ROUTES: Record<string, { route: string; tab: string }> = {
-  accounting: { route: '/dashboard/accounting', tab: 'integration' },
-  fee_management: { route: '/dashboard/fees', tab: 'reports' },
+  accounting: { route: '/dashboard/accounts', tab: 'integration' },
+  fee_management: { route: '/dashboard/fee-management', tab: 'reports' },
   banking: { route: '/dashboard/banking', tab: 'desk' },
   budget_management: { route: '/dashboard/budgets', tab: 'overview' },
   salary_payroll: { route: '/dashboard/salary', tab: 'audit' },
   staff_hr: { route: '/dashboard/staff', tab: 'directory' },
-  students_admissions: { route: '/dashboard/students', tab: 'overview' },
+  students_admissions: { route: '/dashboard/student-management', tab: 'overview' },
   academic_management: { route: '/dashboard/academics', tab: 'overview' },
-  purchase_expenses: { route: '/dashboard/purchase', tab: 'overview' },
+  purchase_expenses: { route: '/dashboard/bill-management', tab: 'overview' },
   admin_audit: { route: '/dashboard/auditor', tab: 'overview' },
 };
 
@@ -82,7 +82,7 @@ function toVerifiedDefinition(def: ReportDefinition): VerifiedReportDefinition {
     excelHandler: 'buildExcelReport',
     printHandler: 'window.print / buildPdfReport',
     previewHandler: 'UniversalReportViewerDialog',
-    requiredPermissions: ['reports.view'],
+    requiredPermissions: ['reports.view', `${def.moduleId}.view`],
     supportedFilters: ['branch', 'financialYear', ...(def.supportedFilters || [])],
     supportedFormats: def.supportedFormats || [],
     branchScoped: true,

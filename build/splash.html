@@ -104,11 +104,12 @@
       font-size: 10px;
       font-weight: 700;
       font-family: Consolas, monospace;
-      color: #cbd5e1;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--gold-bright);
+      background: rgba(212, 168, 67, 0.14);
+      border: 1px solid rgba(212, 168, 67, 0.42);
       padding: 4px 10px;
       border-radius: 8px;
+      letter-spacing: 0.3px;
     }
 
     .btn-ghost {
@@ -375,7 +376,7 @@
         <span id="sceneBadge">Scene 1 of 6 · Engine Initialization</span>
       </div>
       <div class="top-actions">
-        <span id="versionChip" class="version-chip">v3.2.0 · Build 2026.11.28-D32</span>
+        <span id="versionChip" class="version-chip">v5.1.0 · Build 2026.12.02-D510</span>
         <button id="btnFastMode" class="btn-ghost" type="button" title="Toggle reduced-motion visual effects">
           Fast Mode
         </button>
@@ -419,16 +420,16 @@
       <div>
         <h1 class="brand-title">SGPC LEDGER</h1>
         <div class="brand-subtitle">Institutional Resource Planning</div>
-        <div class="brand-edition">Professional Desktop Edition · Financial Accounting &amp; Institutional Management</div>
+        <div id="brandEdition" class="brand-edition">Desktop 5.0 · Institutional Operating System</div>
       </div>
 
       <div id="capabilitiesRow" class="capabilities-grid">
-        <span class="cap-chip" data-cap="0">Financial Accounting</span>
-        <span class="cap-chip" data-cap="1">Fee &amp; Payroll Management</span>
-        <span class="cap-chip" data-cap="2">Academic Management</span>
-        <span class="cap-chip" data-cap="3">Inventory &amp; Transport</span>
-        <span class="cap-chip" data-cap="4">Institutional Governance</span>
-        <span class="cap-chip" data-cap="5">Reporting &amp; Administration</span>
+        <span class="cap-chip" data-cap="0">Accounting 5.0 &amp; Tally</span>
+        <span class="cap-chip" data-cap="1">Report Centre 5.0</span>
+        <span class="cap-chip" data-cap="2">Exam Centre 5.0</span>
+        <span class="cap-chip" data-cap="3">Excel &amp; PDF Studio</span>
+        <span class="cap-chip" data-cap="4">Procurement &amp; SMIE</span>
+        <span class="cap-chip" data-cap="5">Encrypted Local Vault</span>
       </div>
 
       <div class="checks-row">
@@ -485,10 +486,12 @@
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search || '');
-      var ver = params.get('version') || '3.2.0';
-      var build = params.get('build') || '2026.11.28-D32';
+      var ver = params.get('version') || '5.1.0';
+      var build = params.get('build') || '2026.12.02-D510';
       var versionChip = document.getElementById('versionChip');
       if (versionChip) versionChip.textContent = 'v' + ver + ' · Build ' + build;
+      var brandEdition = document.getElementById('brandEdition');
+      if (brandEdition) brandEdition.textContent = 'Desktop v' + ver + ' · Institutional Operating System';
 
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       try {

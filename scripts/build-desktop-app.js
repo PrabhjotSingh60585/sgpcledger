@@ -52,16 +52,6 @@ if (!skipBuild) {
 console.log('Synchronizing standalone assets...');
 require('./copy-assets.js');
 
-// OTA generation is optional so an installer-only release does not rebuild the
-// ZIP payload or updater executable.
-if (!installerOnly) {
-  console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
-  const updaterArgs = ['--skip-next-build'];
-  if (skipSigning) updaterArgs.push('--skip-signing');
-  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}" ${updaterArgs.join(' ')}`, { stdio: 'inherit' });
-} else {
-  console.log('Installer-only mode: skipping OTA ZIP and updater generation.');
-}
 // 3. Prepare clean staging directory
 if (fs.existsSync(stagingDir)) {
   try {
@@ -310,33 +300,6 @@ if (fs.existsSync(outputDir)) {
   }
 }
 
-// Also copy direct standalone executable from win-unpacked and generate Portable ZIP
-const unpackedDir = path.join(outputDir, 'win-unpacked');
-if (!installerOnly && fs.existsSync(unpackedDir)) {
-  const unpackedExe = path.join(unpackedDir, 'SGPC Ledger.exe');
-  if (fs.existsSync(unpackedExe)) {
-    const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
-    fs.copyFileSync(unpackedExe, destDirectExe);
-    const stats = fs.statSync(destDirectExe);
-    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-    console.log(`Copied standalone executable SGPC Ledger.exe (${sizeMb} MB) to assets/ directory!`);
-  }
-
-  const portableZip = path.join(assetsDir, 'SGPC Ledger Portable.zip');
-  if (fs.existsSync(portableZip)) {
-    try { fs.unlinkSync(portableZip); } catch (_) {}
-  }
-  console.log('Generating SGPC Ledger Portable.zip from unpacked binaries...');
-  try {
-    const psZip = `powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${unpackedDir}', '${portableZip}', [System.IO.Compression.CompressionLevel]::Optimal, $false)"`;
-    execSync(psZip, { stdio: 'inherit' });
-    const stats = fs.statSync(portableZip);
-    const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-    console.log(`Successfully created SGPC Ledger Portable.zip (${sizeMb} MB) in assets/!`);
-  } catch (err) {
-    console.warn('Notice: Portable ZIP compression notice:', err.message);
-  }
-}
 // 7. Sign all executables and sync AutoInstall helper scripts
 console.log('Signing all generated binaries and synchronizing 1-Click AutoInstaller...');
 try {

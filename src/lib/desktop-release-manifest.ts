@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '5.0.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.01-D500';
+export const CURRENT_APP_VERSION = '5.1.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,58 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger 5.1.0 — Intelligent Procurement, Finance Integrity & Launcher Upgrade',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 5.1.0 — ਖਰੀਦ ਨਿਗਰਾਨੀ, ਵਿੱਤੀ ਸ਼ੁੱਧਤਾ ਅਤੇ ਡੈਸਕਟਾਪ ਲਾਂਚਰ',
+    releaseDate: '2026-12-02',
+    commitRef: 'desktop-5.1.0',
+    channel: 'desktop-stable',
+    summary:
+      'SGPC Ledger 5.1.0 introduces the SGPC Market Intelligence Engine (SMIE), Purchase Price Firewall, 3-Way Match & Risk Scanner, 4-Event Integer Paise Finance Integrity, Report Linkage Governance, Exam & Automation Studio 5.1, and the redesigned Desktop 5.1 Launcher & Splash with live version & OTA update status.',
+    highlights: [
+      {
+        id: 'd51-procurement',
+        category: 'Feature',
+        title: 'SGPC Market Intelligence Engine (SMIE) & Price Firewall',
+        description: 'Automatic spec extraction, median market rate verification, >20% overpricing blocks, 3-way match, and split-PO risk detection.',
+        scopes: ['Desktop', 'Web', 'Auditor', 'Principal'],
+        actionHref: '/dashboard/bill-management',
+      },
+      {
+        id: 'd51-finance',
+        category: 'Feature',
+        title: '4-Event Finance Integrity & Report Linkage Governance',
+        description: 'Integer paise arithmetic, atomic budget commitments, idempotent canonical journals, and verified module-scoped report routes.',
+        scopes: ['Desktop', 'Web', 'Auditor'],
+        actionHref: '/dashboard/reports',
+      },
+      {
+        id: 'd51-launcher',
+        category: 'Desktop Improvement',
+        title: 'Redesigned Desktop 5.1 Launcher & Splash Screen',
+        description: 'Live version & build banner, release highlights, one-click OTA update check (Ctrl+Shift+U), and Desktop 5.1 splash.',
+        scopes: ['Desktop'],
+        shortcutHint: 'Ctrl+Shift+U',
+        actionHref: '/desktop-launcher',
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Operating SGPC Ledger 5.1',
+        steps: [
+          'Launch SGPC Ledger to view the v5.1.0 splash and redesigned Portal Launcher with live update status.',
+          'Open Bill Management → Market Intelligence to verify market rates and run the Purchase Price Firewall.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+Shift+U', description: 'Check for SGPC Ledger Desktop Updates' },
+      { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
+      { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
+    ],
+  },
+  {
+    version: '5.0.0',
+    buildNumber: '2026.12.01-D500',
     releaseName: 'SGPC Ledger Desktop 5.0.0 — Institutional Operating System',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.0.0 — ਸੰਸਥਾਗਤ ਆਪਰੇਟਿੰਗ ਸਿਸਟਮ',
     releaseDate: '2026-12-01',

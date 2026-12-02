@@ -482,9 +482,7 @@ export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule 
   const isHighControl = HIGH_CONTROL_FUNCTION_IDS.has(funcId);
 
   let defaultPath: ApprovalPathType = 'staff_branch_approved';
-  if (isHighControl) {
-    defaultPath = 'staff_branch_admin_superadmin_finalized';
-  } else if (isFinancial) {
+  if (isHighControl || isFinancial) {
     defaultPath = 'staff_branch_admin_approved';
   }
 
@@ -494,22 +492,22 @@ export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule 
     functionId: funcId,
     approvalPath: defaultPath,
     requireAdminApproval: flags.requireAdminApproval,
-    requireSuperAdminFinalization: flags.requireSuperAdminFinalization,
+    requireSuperAdminFinalization: false,
     autoPropagateToConnectedModules: true,
     enabledStages: [...DEFAULT_ENABLED_STAGES],
     permissions: {
-      view: ['super-admin', 'admin', 'branch', 'staff'],
-      create: ['super-admin', 'admin', 'branch', 'staff'],
-      edit: ['super-admin', 'admin', 'branch', 'staff'],
-      submit: ['super-admin', 'admin', 'branch', 'staff'],
-      approve: isHighControl ? ['super-admin', 'admin'] : ['super-admin', 'admin', 'branch'],
-      reject: ['super-admin', 'admin', 'branch'],
-      return: ['super-admin', 'admin', 'branch'],
-      delete: ['super-admin', 'admin'],
-      finalize: isHighControl ? ['super-admin'] : ['super-admin', 'admin'],
-      reopen: ['super-admin'],
-      export: ['super-admin', 'admin', 'branch', 'staff'],
-      print: ['super-admin', 'admin', 'branch', 'staff'],
+      view: ['admin', 'branch', 'staff'],
+      create: ['admin', 'branch', 'staff'],
+      edit: ['admin', 'branch', 'staff'],
+      submit: ['admin', 'branch', 'staff'],
+      approve: isHighControl ? ['admin'] : ['admin', 'branch'],
+      reject: ['admin', 'branch'],
+      return: ['admin', 'branch'],
+      delete: ['admin'],
+      finalize: ['admin'],
+      reopen: ['admin'],
+      export: ['admin', 'branch', 'staff'],
+      print: ['admin', 'branch', 'staff'],
     },
     updatedAt: new Date().toISOString(),
     updatedBy: 'system',

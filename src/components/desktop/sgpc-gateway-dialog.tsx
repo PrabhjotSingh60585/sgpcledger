@@ -63,6 +63,12 @@ export function SgpcGatewayDialog({
     currentUserRole,
     currentUser,
     currentUserProfile,
+    bills = [],
+    studentReceipts = [],
+    employees = [],
+    students = [],
+    accounts = [],
+    expenses = [],
   } = useData();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -195,6 +201,129 @@ export function SgpcGatewayDialog({
         for(const cell of searchPreviewSheet(currentUser?.uid,terms)) entries.push({
           id:cell.id,label:cell.label,code:'XLS',kind:'record',subtitle:cell.cell,path:'',openCell:cell.open,
         });
+      }
+      // 4. Authorized Record, Ledger Account, Voucher & Student Search (strictly within user's authorized branch dataset)
+      if (q.length >= 2) {
+        let recHits = 0;
+        for (const acc of accounts) {
+          const accCode = String(acc.code || '');
+          const accName = String(acc.name || '');
+          const accPa = String(acc.punjabiName || '');
+          if (
+            accCode.toLowerCase().includes(q) ||
+            accName.toLowerCase().includes(q) ||
+            accPa.toLowerCase().includes(q)
+          ) {
+            entries.push({
+              id: `acc:${acc.id}`,
+              code: accCode || 'ACC',
+              label: `${accCode ? `${accCode} · ` : ''}${accName}`,
+              punjabiLabel: accPa || undefined,
+              subtitle: `Ledger Account · ${acc.category}`,
+              path: `/dashboard/accounts?tab=general_ledger&accountId=${encodeURIComponent(acc.id)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 4) break;
+          }
+        }
+        for (const jv of journalVouchers) {
+          const vNo = String(jv.voucherNumber || jv.referenceNumber || jv.id || '');
+          const narration = String(jv.narration || '');
+          if (vNo.toLowerCase().includes(q) || narration.toLowerCase().includes(q)) {
+            entries.push({
+              id: `jv:${jv.id}`,
+              code: 'JV',
+              label: `Voucher #${vNo}${narration ? ` — ${narration.slice(0, 48)}` : ''}`,
+              subtitle: `Journal Voucher · Rs ${Number(jv.totalDebit || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/accounts?tab=vouchers&search=${encodeURIComponent(vNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 8) break;
+          }
+        }
+        for (const exp of expenses) {
+          const desc = String((exp as any).description || (exp as any).accountHead || '');
+          const vNo = String((exp as any).voucherNo || (exp as any).referenceNumber || exp.id || '');
+          if (vNo.toLowerCase().includes(q) || desc.toLowerCase().includes(q)) {
+            entries.push({
+              id: `exp:${exp.id}`,
+              code: 'EXP',
+              label: `Voucher ${vNo ? `#${vNo}` : ''} — ${desc || 'Expense'}`,
+              subtitle: `Voucher / Expense · Rs ${Number((exp as any).amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/accounts?tab=day_book&search=${encodeURIComponent(desc || vNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 11) break;
+          }
+        }
+        for (const stu of students) {
+          const stuName = String(stu.name || '');
+          const admNo = String(stu.admissionNo || stu.id || '');
+          const classLabel = [stu.className, stu.section].filter(Boolean).join(' ');
+          if (stuName.toLowerCase().includes(q) || admNo.toLowerCase().includes(q)) {
+            entries.push({
+              id: `stu:${stu.id}`,
+              code: 'STU',
+              label: `${stuName}${admNo ? ` (${admNo})` : ''}`,
+              subtitle: `Student Record${classLabel ? ` · ${classLabel}` : ''}`,
+              path: `/dashboard/student-management?search=${encodeURIComponent(admNo || stuName)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 15) break;
+          }
+        }
+        for (const r of studentReceipts) {
+          const recNo = String(r.receiptNumber || r.id || '');
+          const name = String(r.studentName || '');
+          if (recNo.toLowerCase().includes(q) || name.toLowerCase().includes(q)) {
+            entries.push({
+              id: `rcpt:${r.id}`,
+              code: 'REC',
+              label: `Receipt #${recNo} — ${name || 'Student'}`,
+              subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 19) break;
+          }
+        }
+        for (const b of bills) {
+          const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
+          const vendor = String((b as any).vendorName || (b as any).partyName || '');
+          if (billNo.toLowerCase().includes(q) || vendor.toLowerCase().includes(q)) {
+            entries.push({
+              id: `bill:${b.id}`,
+              code: 'BIL',
+              label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
+              subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
+              path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 23) break;
+          }
+        }
+        for (const emp of employees) {
+          const empName = String(emp.name || '');
+          const empCode = String(emp.employeeId || emp.id || '');
+          if (empName.toLowerCase().includes(q) || empCode.toLowerCase().includes(q)) {
+            entries.push({
+              id: `emp:${emp.id}`,
+              code: 'EMP',
+              label: `${empName} (${empCode})`,
+              subtitle: `Staff Dossier · ${emp.designation || 'Employee'}`,
+              path: `/dashboard/staff?search=${encodeURIComponent(empName)}`,
+              kind: 'record',
+            });
+            recHits++;
+            if (recHits >= 27) break;
+          }
+        }
       }
       const hits = records.flatMap(record => {
         if (category && record.source.category !== category || from && (!record.date || record.date < from) ||

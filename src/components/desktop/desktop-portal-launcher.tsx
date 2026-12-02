@@ -145,13 +145,16 @@ export function DesktopPortalLauncher() {
     tallyConnected: boolean;
     version: string;
     otaAvailable: boolean;
+    otaVersion: string;
   }>({
     internetReachable: false,
     localEngineRunning: true,
     tallyConnected: false,
     version: CURRENT_APP_VERSION,
     otaAvailable: false,
+    otaVersion: '',
   });
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const isLightTheme = prefs.theme === 'light';
   const latestRelease = getLatestRelease();
@@ -177,6 +180,7 @@ export function DesktopPortalLauncher() {
       let tallyConnected = false;
       let version = CURRENT_APP_VERSION;
       let otaAvailable = false;
+      let otaVersion = '';
 
       if (api?.runDiagnostics) {
         try {
@@ -191,10 +195,13 @@ export function DesktopPortalLauncher() {
         try {
           const ota = await api.checkOta();
           otaAvailable = Boolean(ota?.available);
+          if (ota?.version || ota?.latestVersion) {
+            otaVersion = String(ota.version || ota.latestVersion);
+          }
         } catch { }
       }
       if (!cancelled) {
-        setStatusData({ internetReachable, localEngineRunning, tallyConnected, version, otaAvailable });
+        setStatusData({ internetReachable, localEngineRunning, tallyConnected, version, otaAvailable, otaVersion });
       }
     }
     verifyEnvironment();
@@ -272,6 +279,25 @@ export function DesktopPortalLauncher() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  const handleCheckUpdates = async () => {
+    const api = (window as any).electronAPI;
+    setCheckingUpdate(true);
+    try {
+      if (api?.checkOtaInteractive) {
+        await api.checkOtaInteractive();
+      } else if (api?.checkOta) {
+        const ota = await api.checkOta();
+        setStatusData((prev) => ({
+          ...prev,
+          otaAvailable: Boolean(ota?.available),
+          otaVersion: ota?.version || ota?.latestVersion ? String(ota.version || ota.latestVersion) : prev.otaVersion,
+        }));
+      }
+    } catch { } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const hasActiveSession = Boolean(user || getActiveOfflineSession());
 
@@ -424,6 +450,91 @@ export function DesktopPortalLauncher() {
 
       {/* Main Launcher Workspace */}
       <main className="desktop-portal-content relative z-10 flex-1 max-w-7xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
+        {/* Version & Live Update Banner */}
+        <section
+          aria-label="Desktop Version and Release Status"
+          className={cn(
+            'rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm',
+            isLightTheme
+              ? 'bg-gradient-to-r from-slate-50 via-white to-amber-50/60 border-slate-200 text-slate-900'
+              : 'bg-gradient-to-r from-[#0B203B]/95 via-[#102D50]/90 to-[#0C2442]/95 border-[#D4A843]/35 text-white'
+          )}
+        >
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[11px] px-2.5 py-0.5">
+                v{statusData.version}
+              </Badge>
+              <span className={cn('text-[11px] font-mono font-semibold', isLightTheme ? 'text-slate-500' : 'text-[#F8D26A]')}>
+                Build {latestRelease.buildNumber}
+              </span>
+              <span className={cn('text-[11px] font-semibold', isLightTheme ? 'text-slate-400' : 'text-slate-400')}>·</span>
+              <span className={cn('text-xs font-bold truncate', isLightTheme ? 'text-slate-800' : 'text-slate-100')}>
+                {latestRelease.releaseName}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {latestRelease.highlights.slice(0, 3).map((item) => (
+                <span
+                  key={item.id}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold',
+                    isLightTheme
+                      ? 'bg-white border-slate-200 text-slate-700'
+                      : 'bg-[#071426]/80 border-white/12 text-slate-200'
+                  )}
+                >
+                  <Sparkles className="h-3 w-3 text-[#D4A843]" />
+                  {item.title}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold',
+                statusData.otaAvailable
+                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                  : isLightTheme
+                    ? 'border-slate-200 bg-white text-slate-600'
+                    : 'border-white/10 bg-[#071426]/70 text-slate-300'
+              )}
+            >
+              <CheckCircle2 className={cn('h-3.5 w-3.5', statusData.otaAvailable ? 'text-emerald-400' : 'text-sky-400')} />
+              <span>
+                {statusData.otaAvailable
+                  ? `Update ready${statusData.otaVersion ? `: v${statusData.otaVersion}` : ''}`
+                  : `Running latest v${statusData.version}`}
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={statusData.otaAvailable ? 'default' : 'outline'}
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdates()}
+              className={cn(
+                'h-8 text-xs font-bold gap-1.5',
+                statusData.otaAvailable
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : isLightTheme
+                    ? 'border-slate-300 text-slate-800'
+                    : 'border-[#D4A843]/40 bg-[#D4A843]/15 text-[#F8D26A] hover:bg-[#D4A843]/25'
+              )}
+              title="Check for Desktop Updates (Ctrl+Shift+U)"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {checkingUpdate
+                ? 'Checking…'
+                : statusData.otaAvailable
+                  ? `Install Update${statusData.otaVersion ? ` v${statusData.otaVersion}` : ''}`
+                  : 'Check for Updates'}
+            </Button>
+          </div>
+        </section>
+
         {/* Heading & Verified Active Session Prompt */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
@@ -570,8 +681,8 @@ export function DesktopPortalLauncher() {
                     <Badge className="bg-emerald-500 text-slate-950 font-black text-[9px]">NEW</Badge>
                   )}
                 </div>
-                <p className={cn('text-xs mt-0.5', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  See what’s new in 4.0, including slide shortcuts, File Preview and the branch dashboard.
+                <p className={cn('text-xs mt-0.5 line-clamp-2', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
+                  {latestRelease.summary}
                 </p>
               </div>
             </div>

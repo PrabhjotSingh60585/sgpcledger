@@ -93,7 +93,7 @@ function commandToFeature(cmd: GatewayCommand): DesktopFeature {
     slideId: cmd.path.split('?')[0],
     tabId: extractTabId(cmd.path),
     allowedPortals: cmd.allowedPortals,
-    requiredPermissions: [],
+    requiredPermissions: [`${cmd.category}.view`],
     shortcut: cmd.shortcut,
     searchKeywords: [
       cmd.code,
@@ -103,7 +103,11 @@ function commandToFeature(cmd: GatewayCommand): DesktopFeature {
       ...(cmd.keywords || []),
     ],
     workspaceMode: 'tab',
-    requiresOnline: false,
+    requiresOnline: !(
+      cmd.path === '/dashboard' ||
+      cmd.path.startsWith('/dashboard/profile') ||
+      cmd.path.startsWith('/dashboard/user-manual')
+    ),
     module: cmd.module,
     implementationStatus: 'complete',
     location: `src/app${cmd.path.split('?')[0]}/page.tsx`,
