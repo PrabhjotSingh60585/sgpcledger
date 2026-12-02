@@ -12,6 +12,7 @@
 
 import { ReportColumn } from './report-types';
 import { getReportDefinition } from '@/lib/report-designer/report-registry';
+import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import {
   buildTallyBalanceSheet,
   buildTallyBookRegister,
@@ -67,19 +68,36 @@ export function generateUniversalReportData(
   const effectiveBranchId = filters.branchId && filters.branchId !== 'all-users' && filters.branchId !== 'global'
     ? filters.branchId
     : null;
+  const branchKeys = effectiveBranchId
+    ? resolveBranchKeys(effectiveBranchId, { branches: contextData?.branches })
+    : null;
 
-  // Helper to filter items by branch
+  const activeUserBranchId = String(
+    contextData?.currentBranchId || contextData?.currentUserProfile?.branchId || ''
+  ).trim().toLowerCase();
+  const isOwnScopedBranch = Boolean(effectiveBranchId && activeUserBranchId && branchKeys?.has(activeUserBranchId));
+
+  // Helper to filter items by branch (supports branchId, branchCode, schoolId, userId, and branch aliases)
   const filterByBranch = <T extends Record<string, any>>(items: T[] | undefined): T[] => {
     if (!Array.isArray(items)) return [];
-    if (!effectiveBranchId) return items;
+    if (!branchKeys || branchKeys.size === 0) return items;
     return items.filter((item) => {
-      // A selected branch is a security boundary. Records without a verifiable
-      // owner must never bleed into a branch-scoped report.
-      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId]
-        .map((value) => String(value ?? '').trim())
+      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId, item.schoolCode, item.userId]
+        .map((value) => String(value ?? '').trim().toLowerCase())
         .filter(Boolean);
-      return ownershipKeys.length > 0 && ownershipKeys.includes(String(effectiveBranchId));
+      if (ownershipKeys.length === 0) {
+        return isOwnScopedBranch;
+      }
+      return ownershipKeys.some((key) => branchKeys.has(key));
     });
+  };
+
+  const normalizeFyToken = (raw: unknown): string => {
+    const str = String(raw ?? '').trim();
+    if (!str) return '';
+    const longMatch = str.match(/^(\d{4})-(\d{4})$/);
+    if (longMatch) return `${longMatch[1]}-${longMatch[2].slice(-2)}`;
+    return str.toLowerCase();
   };
 
   const matchesCommonFilters = (item: Record<string, any>): boolean => {
@@ -89,9 +107,10 @@ export function generateUniversalReportData(
       if (itemStatus !== normalizedStatus) return false;
     }
 
-    const fy = String(filters.financialYear || '').trim();
-    if (fy) {
-      const itemFy = String(item.financialYear ?? item.fy ?? item.session ?? '').trim();
+    const rawFy = String(filters.financialYear || '').trim();
+    if (rawFy && !['all', 'all-years', 'all_years'].includes(rawFy.toLowerCase())) {
+      const fy = normalizeFyToken(rawFy);
+      const itemFy = normalizeFyToken(item.financialYear ?? item.fiscalYear ?? item.fy ?? item.session ?? item.academicYear);
       if (itemFy && itemFy !== fy) return false;
     }
 
@@ -280,7 +299,15 @@ export function generateUniversalReportData(
     } else if (reportId === 'acc_trial_balance_tally') {
       const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
       const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
-      tb.rows.forEach((r) => rows.push(r));
+      tb.rows.forEach((r: any) =>
+        rows.push({
+          ...r,
+          group: r.group || r.subCategory || r.category || 'General',
+          debit: r.debit ?? r.debitTotal ?? 0,
+          credit: r.credit ?? r.creditTotal ?? 0,
+          closingBalance: r.closingBalance ?? r.currentBalance ?? r.closing ?? 0,
+        })
+      );
     } else if (reportId === 'acc_balance_sheet_tally') {
       const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
       const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
@@ -927,11 +954,23 @@ export function generateUniversalReportData(
     // not implemented and should be hidden from the production catalog.
   }
 
+  // Auto-derive columns if a report definition omitted fields but rows were generated
+  const resolvedColumns: ReportColumn[] =
+    columns.length > 0 || rows.length === 0
+      ? columns
+      : Object.keys(rows[0]).map((key) => ({
+          id: key,
+          header: key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim(),
+          type: typeof rows[0][key] === 'number' ? 'currency' : 'text',
+          align: typeof rows[0][key] === 'number' ? 'right' : 'left',
+          width: 16,
+        }));
+
   // Calculate totals row for currency and number columns
   const totals: Record<string, number | string> = {};
-  if (rows.length > 0 && columns.length > 0) {
-    totals[columns[0].id] = 'GRAND TOTAL';
-    columns.forEach((col) => {
+  if (rows.length > 0 && resolvedColumns.length > 0) {
+    totals[resolvedColumns[0].id] = 'GRAND TOTAL';
+    resolvedColumns.forEach((col) => {
       if (col.type === 'currency' || col.type === 'number') {
         const sum = rows.reduce((acc, row) => {
           const val = Number(row[col.id]);
@@ -946,7 +985,7 @@ export function generateUniversalReportData(
     reportId,
     title,
     subtitle,
-    columns,
+    columns: resolvedColumns,
     rows,
     totals: Object.keys(totals).length > 1 ? totals : undefined,
     hasAuthenticData: rows.length > 0,

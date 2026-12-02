@@ -195,7 +195,7 @@ const ReportCard = ({
 
 export default function ReportsPage() {
   const contextData = useData();
-  const { exportPdf, exportExcel } = useReportContext();
+  const { exportPdf, exportExcel, branchIdentity } = useReportContext();
   const { toast } = useToast();
   const {
     currentUser,
@@ -320,9 +320,7 @@ export default function ReportsPage() {
   const selectedAdminBranchId = selectedUser?.branchId || selectedUser?.branchCode;
   const effectiveBranchId = selectedAdminBranchId || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.branchCode || '';
 
-  const reportHeader = selectedUser
-    ? `${selectedUser.displayName || selectedUser.email}'s Report`
-    : currentUser?.displayName || 'SGPC Directorate Report';
+  const reportHeader = branchIdentity.name;
 
   const handleOpenViewer = (reportDef: ReportDefinition) => {
     setViewerReport(reportDef);
@@ -349,6 +347,10 @@ export default function ReportsPage() {
           title: reportDef.title,
           subtitle: reportDef.description,
           branchName: reportHeader,
+          branchAddress: branchIdentity.address,
+          branchCode: branchIdentity.code,
+          branchPhone: branchIdentity.phone,
+          branchEmail: branchIdentity.email,
           sessionOrPeriod: selectedFinancialYear,
           reportTemplateId: reportDef.id,
           category: reportDef.category,

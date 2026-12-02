@@ -115,43 +115,59 @@ export function useFinancialYear() {
   return context;
 }
 
-export function FinancialYearSelector() {
-  const { selectedFinancialYear, setSelectedFinancialYear, financialYearStartDate, financialYearEndDate } = useFinancialYear();
+export function FinancialYearSelector({
+  compact = false,
+  showDateRange = false,
+}: {
+  compact?: boolean;
+  showDateRange?: boolean;
+} = {}) {
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
   const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
   const options = ['ALL', ...Array.from({ length: 15 }, (_, index) => {
     const start = currentStart - index;
     return `${start}-${start + 1}`;
   })];
 
-  const bounds = selectedFinancialYear !== 'ALL' ? getFinancialYearBounds(selectedFinancialYear) : null;
+  const bounds = showDateRange && selectedFinancialYear !== 'ALL' ? getFinancialYearBounds(selectedFinancialYear) : null;
   const dateRangeLabel = bounds ? `${bounds.start} to ${bounds.end}` : 'All Dates (Full Range)';
 
   return (
-    <div className="no-print flex items-center gap-2 rounded-xl border bg-card/80 px-3 py-1.5 shadow-sm">
-      <CalendarRange className="h-4 w-4 shrink-0 text-primary" />
+    <div
+      className={
+        compact
+          ? 'no-print inline-flex items-center gap-1.5'
+          : 'no-print flex items-center gap-2 rounded-xl border bg-card/80 px-2.5 py-1 shadow-sm'
+      }
+    >
+      <CalendarRange className="h-3.5 w-3.5 shrink-0 text-primary" />
       <div className="flex flex-col text-left">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <span className="hidden text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:inline">FY:</span>
           <Select value={selectedFinancialYear} onValueChange={setSelectedFinancialYear}>
-            <SelectTrigger className="h-7 w-[138px] border-0 bg-transparent p-0 text-xs font-bold text-slate-900 dark:text-slate-100 shadow-none focus:ring-0">
+            <SelectTrigger
+              className={
+                compact
+                  ? 'h-6 w-[108px] border-0 bg-transparent p-0 text-xs font-bold text-slate-900 dark:text-slate-100 shadow-none focus:ring-0'
+                  : 'h-7 w-[118px] border-0 bg-transparent p-0 text-xs font-bold text-slate-900 dark:text-slate-100 shadow-none focus:ring-0'
+              }
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">
-              {options.map((year) => {
-                const b = year !== 'ALL' ? getFinancialYearBounds(year) : null;
-                return (
-                  <SelectItem key={year} value={year} className="text-xs">
-                    <span className="font-bold">{year === 'ALL' ? 'All financial years' : `FY ${year.slice(0, 4)}-${year.slice(-2)}`}</span>
-                    {b && <span className="ml-2 font-mono text-[10px] text-muted-foreground">({b.start} to {b.end})</span>}
-                  </SelectItem>
-                );
-              })}
+              {options.map((year) => (
+                <SelectItem key={year} value={year} className="text-xs">
+                  <span className="font-bold">{year === 'ALL' ? 'All financial years' : `FY ${year.slice(0, 4)}-${year.slice(-2)}`}</span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
-        <span className="text-[10px] font-mono font-medium text-slate-500 hidden sm:inline" title="Active Financial Year Date Bounds">
-          {dateRangeLabel}
-        </span>
+        {showDateRange && (
+          <span className="text-[10px] font-mono font-medium text-slate-500 hidden sm:inline" title="Active Financial Year Date Bounds">
+            {dateRangeLabel}
+          </span>
+        )}
       </div>
     </div>
   );

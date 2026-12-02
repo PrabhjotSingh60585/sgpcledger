@@ -41,6 +41,7 @@ import { ReportDefinition } from '@/lib/report-designer/template-types';
 import { generateUniversalReportData, ReportFilterCriteria } from '@/lib/reporting/universal-report-data-adapter';
 import { useReportContext } from '@/lib/reporting/report-context';
 import { useData } from '@/context/data-context';
+import { getCurrentFinancialYear, useFinancialYear } from '@/context/financial-year-context';
 import { useToast } from '@/hooks/use-toast';
 import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
 
@@ -58,10 +59,11 @@ export function UniversalReportViewerDialog({
   onOpenDesigner,
 }: UniversalReportViewerDialogProps) {
   const contextData = useData();
+  const { selectedFinancialYear } = useFinancialYear();
   const { exportPdf, exportExcel } = useReportContext();
   const { toast } = useToast();
 
-  const defaultProfileFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null) || '2026-2027';
+  const defaultProfileFy = selectedFinancialYear || contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || '2026-27';
   const initialBranch = contextData.selectedUserIdForAdmin
     ? contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchId
       || contextData.allUsers?.find((user) => user.uid === contextData.selectedUserIdForAdmin)?.branchCode
@@ -72,12 +74,18 @@ export function UniversalReportViewerDialog({
   const [tableSearch, setTableSearch] = React.useState<string>('');
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
 
+  const fyOptions = React.useMemo(() => {
+    const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
+    return ['ALL', ...Array.from({ length: 10 }, (_, idx) => {
+      const start = currentStart - idx;
+      return `${start}-${String(start + 1).slice(-2)}`;
+    })];
+  }, []);
+
   React.useEffect(() => {
-    const profFy = contextData.currentUserProfile?.defaultFinancialYear || (contextData.currentUserProfile as any)?.financialYear || ((contextData as any)?.selectedFinancialYear !== 'ALL' ? (contextData as any)?.selectedFinancialYear : null);
-    if (profFy && profFy !== selectedFy) {
-      setSelectedFy(profFy);
-    }
-  }, [contextData.currentUserProfile, (contextData as any)?.selectedFinancialYear, selectedFy]);
+    if (!isOpen) return;
+    setSelectedFy(selectedFinancialYear || contextData.currentUserProfile?.defaultFinancialYear || '2026-27');
+  }, [isOpen, selectedFinancialYear, contextData.currentUserProfile]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -299,10 +307,20 @@ export function UniversalReportViewerDialog({
               </Select>
             </div>
 
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs font-bold text-amber-900 dark:text-amber-300">
+            <div className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              <span>FY {selectedFy}</span>
-              <span className="text-[10px] text-amber-700/80 dark:text-amber-400 font-semibold">(Auto Profile)</span>
+              <Select value={selectedFy} onValueChange={setSelectedFy}>
+                <SelectTrigger className="w-[155px] h-8 text-xs font-bold rounded-lg bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-300">
+                  <SelectValue placeholder="Financial Year" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {fyOptions.map((fy) => (
+                    <SelectItem key={fy} value={fy} className="text-xs font-semibold">
+                      {fy === 'ALL' ? 'All Financial Years' : `FY ${fy}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="relative flex-1 min-w-[200px]">
@@ -331,6 +349,22 @@ export function UniversalReportViewerDialog({
                 <p className="text-xs text-muted-foreground">
                   {reportData.state === 'not-implemented' ? 'This report is not available in the production registry.' : 'No live records matched the selected institution, financial year, and filters.'}
                 </p>
+                {reportData.state !== 'not-implemented' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 rounded-xl text-xs font-bold"
+                    onClick={() => {
+                      setSelectedBranch('all-users');
+                      setSelectedFy('ALL');
+                      setStatusFilter('all');
+                      setTableSearch('');
+                    }}
+                  >
+                    Show All Branches &amp; All Years
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
