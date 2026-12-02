@@ -4,7 +4,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/layout/sidebar';
-import { InAppDownloaderPreviewDialog } from '@/components/system/in-app-downloader-preview';
 import { DataProvider, useData } from '@/context/data-context';
 import { FinancialYearProvider, FinancialYearSelector } from '@/context/financial-year-context';
 import { useUser, useAuth } from '@/firebase';
@@ -422,7 +421,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       </div>
     ) : (
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
-        {!session2FaChallengeOpen && <InAppDownloaderPreviewDialog />}
         {!isElectronDesktopRuntime() && <KeyboardShortcuts />}
         {isElectronDesktopRuntime() ? (
           <>

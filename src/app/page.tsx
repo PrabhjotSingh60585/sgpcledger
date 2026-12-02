@@ -10,6 +10,7 @@ import { Logo } from '@/components/icons/logo';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { SchoolsDirectorySection } from '@/components/home/schools-directory-section';
 import { WhatsNewModal } from '@/components/system/whats-new-modal';
+import { CURRENT_APP_VERSION } from '@/lib/desktop-release-manifest';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1847,7 +1848,7 @@ export default function HomePage() {
               </span>
               <span>•</span>
               <span className="text-amber-800 dark:text-amber-400 font-black">
-                SGPC Ledger Desktop 4.0.4
+                SGPC Ledger Desktop {CURRENT_APP_VERSION}
               </span>
             </div>
           </div>

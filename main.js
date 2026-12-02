@@ -2321,7 +2321,11 @@ function ensureStandaloneAssets() {
 
   const copyFolderRecursiveSync = (source, target) => {
     if (!fs.existsSync(source)) return;
-    if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
+    try {
+      if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
+    } catch (_) {
+      return;
+    }
     const items = fs.readdirSync(source);
     for (const item of items) {
       const lower = item.toLowerCase();
@@ -2372,7 +2376,11 @@ function ensureStandaloneAssets() {
 function startLocalStandaloneEngine(port) {
   if (isLocalServerRunning) return;
 
-  ensureStandaloneAssets();
+  try {
+    ensureStandaloneAssets();
+  } catch (assetErr) {
+    console.warn('[SGPC Desktop] Standalone asset sync notice:', assetErr && assetErr.message);
+  }
 
   const candidates = [
     path.join(__dirname, '.next', 'standalone', 'server.js'),

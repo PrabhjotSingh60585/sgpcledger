@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/icons/logo';
 import { cn } from '@/lib/utils';
+import { CURRENT_APP_VERSION } from '@/lib/desktop-release-manifest';
 import { ROLE_PORTAL_DETAILS, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
@@ -181,7 +182,7 @@ export default function LoginLandingPage() {
               Technical Support
             </a>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-              SGPC Ledger Desktop 4.0.4
+              SGPC Ledger Desktop {CURRENT_APP_VERSION}
             </div>
           </div>
         </div>

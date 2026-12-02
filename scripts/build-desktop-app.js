@@ -157,12 +157,26 @@ try {
   if (electronPkg && electronPkg.version) installedElectronVer = String(electronPkg.version);
 } catch (_) {}
 
-// Copy version.json & files-manifest.json if present so fresh desktop installs carry exact release version
-for (const metaFile of ['version.json', 'files-manifest.json']) {
-  const metaSrc = path.join(rootDir, metaFile);
-  if (fs.existsSync(metaSrc)) {
-    fs.copyFileSync(metaSrc, path.join(stagingDir, metaFile));
+// Copy version.json & files-manifest.json if present, keeping version/buildNumber locked to package.json
+const versionSrc = path.join(rootDir, 'version.json');
+if (fs.existsSync(versionSrc)) {
+  try {
+    const verData = JSON.parse(fs.readFileSync(versionSrc, 'utf8'));
+    verData.version = rootPkg.version;
+    verData.releaseName = `SGPC Ledger Desktop ${rootPkg.version}`;
+    const mainJsText = fs.readFileSync(path.join(rootDir, 'main.js'), 'utf8');
+    const buildMatch = mainJsText.match(/CURRENT_BUILD_NUMBER\s*=\s*['"]([^'"]+)['"]/);
+    if (buildMatch && buildMatch[1]) {
+      verData.buildNumber = buildMatch[1];
+    }
+    fs.writeFileSync(path.join(stagingDir, 'version.json'), JSON.stringify(verData, null, 2), 'utf8');
+  } catch (_) {
+    fs.copyFileSync(versionSrc, path.join(stagingDir, 'version.json'));
   }
+}
+const manifestSrc = path.join(rootDir, 'files-manifest.json');
+if (fs.existsSync(manifestSrc)) {
+  fs.copyFileSync(manifestSrc, path.join(stagingDir, 'files-manifest.json'));
 }
 
 const stagingPkg = {

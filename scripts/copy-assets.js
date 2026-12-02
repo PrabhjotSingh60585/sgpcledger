@@ -47,6 +47,13 @@ targetDirs.forEach((dir) => {
   // injected by the runtime environment, not embedded in distributable artifacts.
   // This also avoids copying the same potentially large config files repeatedly.
 
+  // 3. Ensure complete Next.js server runtime files (e.g. cpu-profile, get-network-host) exist in standalone
+  const nextDistSrc = path.join(rootDir, 'node_modules', 'next', 'dist');
+  const nextDistDest = path.join(dir, 'node_modules', 'next', 'dist');
+  if (fs.existsSync(nextDistSrc) && fs.existsSync(path.join(dir, 'node_modules', 'next'))) {
+    copyFolderSync(nextDistSrc, nextDistDest);
+  }
+
   // 5. Copy biometric configurations and local database
   const bioConfig = path.join(rootDir, 'biometric.config.json');
   if (fs.existsSync(bioConfig)) {
