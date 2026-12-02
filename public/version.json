@@ -1,8 +1,8 @@
 {
   "version": "5.1.0",
   "buildNumber": "2026.12.02-D510",
-  "releaseName": "SGPC Ledger Desktop 5.1.0 — Complete Native Desktop Transformation",
-  "releaseDate": "2026-12-02T13:00:00.000Z",
+  "releaseName": "SGPC Ledger Desktop 5.1.0 — Native Windows MSI",
+  "releaseDate": "2026-12-02T14:28:19.683Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
@@ -25,14 +25,16 @@
     "Native Tally Live Sync 4.0 (127.0.0.1:9000) with idempotent posting & read-back verification",
     "Inventory 3.0 (18 registers), Transport 3.0 (13 registers), Budget 3.0 & Grant 3.0"
   ],
-  "type": "updater_exe",
+  "type": "msi",
   "filesManifestUrl": "https://www.sgpcledger.org/api/ota/files-manifest",
-  "updaterUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
-  "patchUrl": "https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe",
-  "manifestUrl": "https://www.sgpcledger.org/version.json",
-  "sha256": "334906e6775830e5d26943de3a4b96beff1a2afe89694e7ab1e885cceb4db99d",
-  "sha512": "rYgpUIdsi45X6IwkN4kGZobKwCLGeEJ4t9RbeI4ObcVri0HzIDI3hMza0tsQqoSVwWhhAlDb+aDfspwwHx58pg==",
-  "updaterSha512": "rYgpUIdsi45X6IwkN4kGZobKwCLGeEJ4t9RbeI4ObcVri0HzIDI3hMza0tsQqoSVwWhhAlDb+aDfspwwHx58pg==",
-  "sizeBytes": 208410360,
-  "updaterSizeBytes": 208410360
+  "manifestUrl": "https://www.sgpcledger.org/update-manifest.json",
+  "sha256": "38b5b4283a7501de19d756dba199ed9b4f89eacb28ee3d93dc2e1e4cac7f08d7",
+  "sha512": "jeLccn1oCUdydAQ9y0PsLJ909E+NUjOAM0pyfKXGAex1nrfuLjZvfyaGJr/ZDwMbK3EZZ+liGn3PyfcXFASXKQ==",
+  "sizeBytes": 174915584,
+  "installerType": "msi",
+  "architecture": "x64",
+  "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
+  "fileName": "SGPC-Ledger-5.1.0-x64.msi",
+  "downloadUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v5.1.0/SGPC-Ledger-5.1.0-x64.msi",
+  "minimumSupportedVersion": "5.0.0"
 }

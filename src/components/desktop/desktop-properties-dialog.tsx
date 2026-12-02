@@ -53,11 +53,11 @@ const CATEGORIES: Array<{ id: PropertiesCategoryId; label: string; pa: string; i
   { id: 'files', label: 'Save location', pa: 'ਫਾਈਲ ਟਿਕਾਣਾ', icon: FolderOpen },
   { id: 'connections', label: 'Tally & Cloud', pa: 'ਟੈਲੀ ਅਤੇ ਕਲਾਉਡ', icon: PlugZap },
   { id: 'devices', label: 'Biometric devices', pa: 'ਬਾਇਓਮੈਟ੍ਰਿਕ', icon: MonitorSmartphone },
-  { id: 'advanced', label: 'Advanced & Updates', pa: 'ਐਡਵਾਂਸਡ', icon: Sliders },
+  { id: 'advanced', label: 'Installation & Updates', pa: 'ਇੰਸਟਾਲੇਸ਼ਨ ਅਤੇ ਅੱਪਡੇਟ', icon: Sliders },
 ];
 
 /**
- * Structured Desktop 5.1 Properties Window (Visual 07 & Module 29).
+ * Structured Desktop 5.1 Properties Window (Visual 07 & Module 29 + MSI Section 11).
  * Groups personal preferences cleanly with explicit Apply / Cancel and
  * separates local UI preferences from server-validated institutional configuration.
  */
@@ -80,6 +80,8 @@ export function DesktopPropertiesDialog({
   const [downloadFolder, setDownloadFolder] = React.useState<string>('Configured by Desktop');
   const [printers, setPrinters] = React.useState<any[]>([]);
   const [tallyCheck, setTallyCheck] = React.useState<string>('Not checked');
+  const [installState, setInstallState] = React.useState<any>(null);
+  const [installNotice, setInstallNotice] = React.useState<string>('');
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
@@ -87,6 +89,7 @@ export function DesktopPropertiesDialog({
     setDraft(prefs);
     setDraftAutoLaunch(autoLaunchEnabled);
     setDraftContrast(highContrast);
+    setInstallNotice('');
     const api = (window as any).electronAPI;
     api?.getDownloadFolder?.().then((f: string) => {
       if (f) setDownloadFolder(f);
@@ -94,6 +97,9 @@ export function DesktopPropertiesDialog({
     api?.getPrinters?.().then((res: any) => {
       const list = Array.isArray(res) ? res : res?.printers || [];
       setPrinters(list);
+    }).catch(() => {});
+    api?.getMsiInstallState?.().then((st: any) => {
+      if (st) setInstallState(st);
     }).catch(() => {});
   }, [open, prefs, autoLaunchEnabled, highContrast]);
 
@@ -388,8 +394,132 @@ export function DesktopPropertiesDialog({
             {category === 'advanced' && (
               <div className="space-y-3">
                 <div className="font-bold text-slate-900 border-b border-slate-200 pb-1.5">
-                  Startup, Encrypted Vault &amp; Update Channel
+                  Installation &amp; Updates (Native Windows Installer)
                 </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Current version</span>
+                    <strong className="text-slate-900">{installState?.version || '5.1.0'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Installation engine</span>
+                    <strong className="text-slate-900">{installState?.engine || 'Windows Installer'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Package type / Arch</span>
+                    <strong className="text-slate-900">{installState?.packageType || 'Native MSI'} · {installState?.architecture || 'x64'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Installation scope</span>
+                    <strong className="text-slate-900">{installState?.scope || 'All users'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Update channel</span>
+                    <strong className="capitalize text-slate-900">{installState?.channel || 'stable'}</strong>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500 block">Signature status</span>
+                    <strong className="text-slate-900">{installState?.signedStatus || 'Pending verification'}</strong>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() => (window as any).electronAPI?.checkOtaInteractive?.()}
+                  >
+                    Check for Updates
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={async () => {
+                      const res = await (window as any).electronAPI?.repairMsiInstallation?.();
+                      setInstallNotice(res?.message || 'MSI Repair requested.');
+                    }}
+                  >
+                    Repair Installation
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={async () => {
+                      const res = await (window as any).electronAPI?.verifyMsiIntegrity?.();
+                      setInstallNotice(res?.valid ? `Integrity Verified (${res.signedStatus || 'OK'})` : (res?.error || 'Verification notice'));
+                    }}
+                  >
+                    Verify Integrity
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={async () => {
+                      const res = await (window as any).electronAPI?.openMsiLogs?.();
+                      if (!res?.success) setInstallNotice(res?.error || 'No installation log found.');
+                    }}
+                  >
+                    Installation Logs
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={async () => {
+                      const res = await (window as any).electronAPI?.createEncryptedBackup?.({ createdAt: new Date().toISOString(), source: 'InstallationCentre' });
+                      setInstallNotice(res?.success ? `Encrypted backup created (${res.fileName})` : (res?.error || 'Backup skipped'));
+                    }}
+                  >
+                    Backup Data
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() => (window as any).electronAPI?.openDownloadPage?.()}
+                  >
+                    Download Latest MSI
+                  </Button>
+                </div>
+
+                <div className="flex items-center justify-between rounded border border-slate-200 px-3 py-2">
+                  <span>Release Channel</span>
+                  <div className="flex gap-1">
+                    {(['stable', 'testing'] as const).map((ch) => (
+                      <Button
+                        key={ch}
+                        type="button"
+                        size="sm"
+                        variant={(installState?.channel || 'stable') === ch ? 'default' : 'outline'}
+                        className="h-6 text-[11px] capitalize"
+                        onClick={async () => {
+                          const res = await (window as any).electronAPI?.setMsiUpdatePolicy?.({ channel: ch, policy: installState?.policy || 'auto' });
+                          if (res?.success) setInstallState((prev: any) => ({ ...prev, channel: ch }));
+                        }}
+                      >
+                        {ch}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {installNotice && (
+                  <div className="rounded border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] text-sky-900">
+                    {installNotice}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between rounded border border-slate-200 px-3 py-2">
                   <span>Start SGPC Ledger automatically with Windows</span>
                   <Button

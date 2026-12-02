@@ -21,7 +21,7 @@ function copyFolderSync(from, to) {
       return;
     }
     // Skip embedded OTA zip archives / installers / build outputs when assembling desktop runtime directories
-    if (lower === 'sgpc-ledger-ota-update.zip' || (lower.endsWith('.exe') && (from.includes('public') || from.includes('assets')))) {
+    if (lower === 'sgpc-ledger-ota-update.zip' || ((lower.endsWith('.exe') || lower.endsWith('.msi')) && (from.includes('public') || from.includes('assets')))) {
       return;
     }
     if (path.resolve(from) === path.resolve(standaloneDir) && (lower === 'dist' || lower === 'assets' || lower === 'docs')) {
@@ -217,28 +217,19 @@ const builderConfig = {
   ],
   win: {
     target: [
-      { target: 'nsis', arch: ['x64'] }
+      { target: 'msi', arch: ['x64'] }
     ],
     icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
-    artifactName: 'SGPC Ledger Setup.${ext}',
+    artifactName: 'SGPC-Ledger-${version}-${arch}.msi',
     signExecutable: Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK),
     forceCodeSigning: process.env.REQUIRE_CODE_SIGN === '1',
   },
-  nsis: {
+  msi: {
     oneClick: false,
     perMachine: true,
-    allowElevation: true,
-    allowToChangeInstallationDirectory: true,
-    packElevateHelper: false,
-    include: path.join(rootDir, 'build', 'installer.nsh'),
-    license: path.join(rootDir, 'build', 'license.txt'),
-    installerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
-    uninstallerIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
-    installerHeaderIcon: path.join(rootDir, 'build', 'sgpc-ledger.ico'),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: 'SGPC Ledger',
-    uninstallDisplayName: 'SGPC Ledger Desktop ERP',
+    upgradeCode: 'E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77',
     runAfterFinish: true,
   },
   publish: null,
@@ -246,12 +237,12 @@ const builderConfig = {
 
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
 
-// 5. Run electron-builder directly from stagingDir
+// 5. Run electron-builder for native MSI exclusively (WiX Toolset)
 const hasSigningCert = Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK);
 console.log(
   hasSigningCert
-    ? 'Invoking electron-builder to generate Authenticode-signed Windows NSIS installer...'
-    : 'Invoking electron-builder to generate Windows NSIS installer (unsigned; set WIN_CSC_LINK/CSC_LINK for Authenticode signing)...'
+    ? 'Invoking electron-builder to generate Authenticode-signed native Windows MSI...'
+    : 'Invoking electron-builder to generate native Windows MSI via WiX Toolset (signing afterwards)...'
 );
 try {
   const builderCli = path.join(rootDir, 'node_modules', 'electron-builder', 'cli.js');
@@ -264,41 +255,51 @@ try {
     builderEnv.WIN_CSC_LINK = '';
     builderEnv.CSC_LINK = '';
   }
-  execSync(`node "${builderCli}" --win --x64 --publish never --project "${stagingDir}" --config "${builderConfigFile}"`, {
+  execSync(`node "${builderCli}" --win msi --x64 --publish never --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
     env: builderEnv,
   });
-  console.log('Desktop installer packaged successfully!');
+  console.log('Native MSI installer packaged successfully!');
 } catch (err) {
-  console.error('electron-builder execution failed:', err);
+  console.error('electron-builder MSI execution failed:', err);
   process.exit(1);
 }
 
-// 6. Copy NSIS installer artifact to assets/ and compute SHA-256 checksum
+// 6. Purge legacy EXE installers from assets/ and copy native MSI + artifacts
 if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
+for (const existingName of fs.readdirSync(assetsDir)) {
+  if (
+    /^SGPC Ledger Setup.*\.exe$/i.test(existingName) ||
+    existingName.toLowerCase() === 'sgpc ledger update.exe' ||
+    existingName.toLowerCase() === 'autoinstall.exe' ||
+    existingName.toLowerCase().endsWith('.blockmap')
+  ) {
+    try {
+      fs.unlinkSync(path.join(assetsDir, existingName));
+      console.log(`Removed legacy EXE artifact from assets/: ${existingName}`);
+    } catch (_) {}
+  }
+}
+
+const msiFileName = `SGPC-Ledger-${rootPkg.version}-x64.msi`;
 if (fs.existsSync(outputDir)) {
-  const crypto = require('crypto');
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
-    if (file.endsWith('.exe')) {
+    if (file.toLowerCase().endsWith('.msi')) {
       const srcPath = path.join(outputDir, file);
       const destPath = path.join(assetsDir, file);
       fs.copyFileSync(srcPath, destPath);
-      const stats = fs.statSync(destPath);
-      const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
-      const sha256 = crypto.createHash('sha256').update(fs.readFileSync(destPath)).digest('hex');
-      console.log(`Copied ${file} (${sizeMb} MB) to assets/ directory!`);
-      console.log(`SHA-256 Checksum (${file}): ${sha256}`);
+      console.log(`Copied native MSI ${file} to assets/ directory.`);
     }
   }
 }
 
-// 7. Sign all executables and sync AutoInstall helper scripts
-console.log('Signing all generated binaries and synchronizing 1-Click AutoInstaller...');
+// 7. Authenticode-sign executables, DLLs & native MSI package
+console.log('Signing generated MSI and application binaries...');
 try {
   const signScript = path.join(__dirname, 'sign-executables.ps1');
   if (fs.existsSync(signScript)) {
@@ -308,7 +309,136 @@ try {
   console.warn('Notice: Code signing completed with notice:', err.message);
 }
 
-// 8. Clean up intermediate staging caches to conserve disk space
+// 8. Compute post-signing SHA-256/SHA-512 checksums and generate signed update-manifest.json
+const finalMsiPath = path.join(assetsDir, msiFileName);
+if (fs.existsSync(finalMsiPath)) {
+  const crypto = require('crypto');
+  const msiBuf = fs.readFileSync(finalMsiPath);
+  const sha256 = crypto.createHash('sha256').update(msiBuf).digest('hex');
+  const sha512 = crypto.createHash('sha512').update(msiBuf).digest('base64');
+  const sizeBytes = msiBuf.length;
+  const sizeMB = (sizeBytes / (1024 * 1024)).toFixed(2);
+  console.log(`Post-signing MSI: ${msiFileName} (${sizeMB} MB, ${sizeBytes} bytes)`);
+  console.log(`SHA-256: ${sha256}`);
+
+  const manifestPayload = {
+    version: rootPkg.version,
+    buildNumber: '2026.12.02-D510',
+    platform: 'win32',
+    architecture: 'x64',
+    installerType: 'msi',
+    channel: 'stable',
+    mandatory: false,
+    upgradeCode: 'E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77',
+    fileName: msiFileName,
+    downloadUrl: `https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v${rootPkg.version}/${msiFileName}`,
+    sha256,
+    sha512,
+    sizeBytes,
+    releaseDate: new Date().toISOString(),
+    releaseNotes: `SGPC Ledger Desktop ${rootPkg.version} Native MSI release — preserves all Firebase auth, 2FA, Tally Live Sync, biometric hardware bridge, offline AES-GCM vault, and institutional data.`,
+    minimumSupportedVersion: '5.0.0',
+    publisher: 'Shiromani Gurdwara Parbandhak Committee',
+  };
+
+  // Sign update-manifest.json deterministically using release private key when configured;
+  // publish public verification key inside build/ota-manifest-public.pem (never commit private keys).
+  let privPem = process.env.RELEASE_MANIFEST_PRIVATE_KEY || '';
+  const localDevKeyPath = path.join(process.env.LOCALAPPDATA || require('os').tmpdir(), 'sgpc-ledger-signing', 'ota-manifest-private.pem');
+  const publicKeyPath = path.join(rootDir, 'build', 'ota-manifest-public.pem');
+  if (!privPem) {
+    if (fs.existsSync(localDevKeyPath)) {
+      privPem = fs.readFileSync(localDevKeyPath, 'utf8');
+    } else {
+      const pair = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      });
+      privPem = pair.privateKey;
+      fs.mkdirSync(path.dirname(localDevKeyPath), { recursive: true });
+      fs.writeFileSync(localDevKeyPath, pair.privateKey, 'utf8');
+      fs.writeFileSync(publicKeyPath, pair.publicKey, 'utf8');
+    }
+  }
+  if (!fs.existsSync(publicKeyPath) && privPem) {
+    const pubObj = crypto.createPublicKey(privPem);
+    fs.writeFileSync(publicKeyPath, pubObj.export({ type: 'spki', format: 'pem' }), 'utf8');
+  }
+
+  const canonical = JSON.stringify({
+    version: manifestPayload.version,
+    platform: manifestPayload.platform,
+    architecture: manifestPayload.architecture,
+    installerType: manifestPayload.installerType,
+    channel: manifestPayload.channel,
+    mandatory: manifestPayload.mandatory,
+    upgradeCode: manifestPayload.upgradeCode,
+    fileName: manifestPayload.fileName,
+    downloadUrl: manifestPayload.downloadUrl,
+    sha256: manifestPayload.sha256,
+    minimumSupportedVersion: manifestPayload.minimumSupportedVersion,
+  });
+  const sigBase64 = privPem ? crypto.sign('sha256', Buffer.from(canonical, 'utf8'), privPem).toString('base64') : '';
+  const signedManifest = {
+    ...manifestPayload,
+    signatureAlgorithm: 'RSA-SHA256',
+    manifestSignature: sigBase64,
+  };
+
+  fs.writeFileSync(path.join(assetsDir, 'update-manifest.json'), JSON.stringify(signedManifest, null, 2), 'utf8');
+  fs.writeFileSync(path.join(assetsDir, 'update-manifest.json.sig'), sigBase64, 'utf8');
+  fs.writeFileSync(path.join(rootDir, 'public', 'update-manifest.json'), JSON.stringify(signedManifest, null, 2), 'utf8');
+  fs.writeFileSync(path.join(assetsDir, 'SHA256SUMS.txt'), `${sha256}  ${msiFileName}\n`, 'utf8');
+  fs.writeFileSync(
+    path.join(assetsDir, 'RELEASE_NOTES.md'),
+    `# SGPC Ledger Desktop ${rootPkg.version} (Native Windows MSI)\n\n` +
+      `- Package: \`${msiFileName}\` (${sizeMB} MB)\n` +
+      `- UpgradeCode: \`{E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77}\`\n` +
+      `- SHA-256: \`${sha256}\`\n\n` +
+      `## Installation & Silent Deployment\n` +
+      `\`\`\`powershell\n` +
+      `msiexec /i "${msiFileName}"\n` +
+      `msiexec /i "${msiFileName}" /qn /norestart\n` +
+      `msiexec /i "${msiFileName}" /L*v "%TEMP%\\SGPCLedger.log"\n` +
+      `\`\`\`\n`,
+    'utf8'
+  );
+
+  // Sync public/version.json strictly with the signed MSI release metadata
+  const versionJsonPath = path.join(rootDir, 'public', 'version.json');
+  if (fs.existsSync(versionJsonPath)) {
+    try {
+      const existingVj = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
+      const syncedVj = {
+        ...existingVj,
+        version: rootPkg.version,
+        buildNumber: manifestPayload.buildNumber,
+        releaseName: `SGPC Ledger Desktop ${rootPkg.version} — Native Windows MSI`,
+        releaseDate: manifestPayload.releaseDate,
+        type: 'msi',
+        installerType: 'msi',
+        architecture: 'x64',
+        upgradeCode: manifestPayload.upgradeCode,
+        fileName: msiFileName,
+        downloadUrl: manifestPayload.downloadUrl,
+        manifestUrl: 'https://www.sgpcledger.org/update-manifest.json',
+        sha256,
+        sha512,
+        sizeBytes,
+        minimumSupportedVersion: manifestPayload.minimumSupportedVersion,
+      };
+      delete syncedVj.updaterUrl;
+      delete syncedVj.patchUrl;
+      delete syncedVj.updaterSha512;
+      delete syncedVj.zipSha512;
+      delete syncedVj.updaterSizeBytes;
+      fs.writeFileSync(versionJsonPath, JSON.stringify(syncedVj, null, 2), 'utf8');
+    } catch (_) {}
+  }
+}
+
+// 9. Clean up intermediate staging caches to conserve disk space
 console.log('Cleaning intermediate staging directories...');
 try {
   if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -316,4 +446,4 @@ try {
   if (fs.existsSync(otaStaging)) fs.rmSync(otaStaging, { recursive: true, force: true });
 } catch (_) {}
 
-console.log('=== DESKTOP EXE & RAPID UPDATER BUILD COMPLETE ===');
+console.log('=== NATIVE MSI BUILD & SIGNED MANIFEST GENERATION COMPLETE ===');

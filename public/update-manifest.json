@@ -1,0 +1,21 @@
+{
+  "version": "5.1.0",
+  "buildNumber": "2026.12.02-D510",
+  "platform": "win32",
+  "architecture": "x64",
+  "installerType": "msi",
+  "channel": "stable",
+  "mandatory": false,
+  "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
+  "fileName": "SGPC-Ledger-5.1.0-x64.msi",
+  "downloadUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v5.1.0/SGPC-Ledger-5.1.0-x64.msi",
+  "sha256": "38b5b4283a7501de19d756dba199ed9b4f89eacb28ee3d93dc2e1e4cac7f08d7",
+  "sha512": "jeLccn1oCUdydAQ9y0PsLJ909E+NUjOAM0pyfKXGAex1nrfuLjZvfyaGJr/ZDwMbK3EZZ+liGn3PyfcXFASXKQ==",
+  "sizeBytes": 174915584,
+  "releaseDate": "2026-12-02T14:28:19.683Z",
+  "releaseNotes": "SGPC Ledger Desktop 5.1.0 Native MSI release — preserves all Firebase auth, 2FA, Tally Live Sync, biometric hardware bridge, offline AES-GCM vault, and institutional data.",
+  "minimumSupportedVersion": "5.0.0",
+  "publisher": "Shiromani Gurdwara Parbandhak Committee",
+  "signatureAlgorithm": "RSA-SHA256",
+  "manifestSignature": "OLIVt0IzIVP1zONPph6l0nAizDMT4zytoh7Gr9CI8uME1kPuKgg0spMyrdXeWqT5IrWQra/YU4yARnZ/vT3tVVJPrOCSoFScfIF221rns//716i3Dcr89Gj2Iq8Y03ViewU9PNZCsQoRFFWlydL1PYRuPBeOYLbSi8PPTqvLOO6JeIKOLRsp7PpwIEVJ2TD6tXtOWJb6JivhJZ/0jI5v5CVf1BKDe73G0xk0bRj+PZvmYSulXby6zrbdUS+pinYz8Sb5gUpIzLLJ5clvfTlFqlU2LRn5uoxBUHkdgbwVHm/xpyq8CUMrjz85Qyz9K1XTPKaZGGJHBqTh0t/Cujcbvw=="
+}

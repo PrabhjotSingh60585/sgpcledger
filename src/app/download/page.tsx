@@ -11,6 +11,7 @@ import {
   Monitor,
   ShieldCheck,
   Sparkles,
+  Terminal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,27 +21,45 @@ import { CURRENT_APP_VERSION, RELEASE_MANIFEST } from '@/lib/desktop-release-man
 
 export default function DownloadDesktopPage() {
   const [release, setRelease] = React.useState<DesktopReleaseRecord | null>(null);
+  const [msiManifest, setMsiManifest] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [copiedSha, setCopiedSha] = React.useState(false);
 
   React.useEffect(() => {
-    fetch('/api/desktop-releases', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.activeRelease) setRelease(d.activeRelease);
+    Promise.all([
+      fetch('/api/desktop-releases', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      fetch('/api/ota/version', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+    ])
+      .then(([relData, msiData]) => {
+        if (relData?.activeRelease) setRelease(relData.activeRelease);
+        if (msiData && msiData.version) setMsiManifest(msiData);
       })
-      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const version = release?.version || CURRENT_APP_VERSION;
-  const primaryDownload = release?.confirmDownloadUrl || release?.directDownloadUrl || '';
-  const altDownload = release?.alternateUrl || release?.googleDriveUrl || '';
+  const version = release?.version || msiManifest?.version || CURRENT_APP_VERSION;
+  const msiFileName = `SGPC-Ledger-${version}-x64.msi`;
+  const checksum = release?.sha256Checksum || msiManifest?.sha256 || '';
+  const sizeLabel =
+    release?.installerSize && release.installerSize !== 'Pending Developer Upload'
+      ? release.installerSize
+      : msiManifest?.sizeBytes
+      ? `${(Number(msiManifest.sizeBytes) / (1024 * 1024)).toFixed(2)} MB`
+      : 'Native MSI (~210 MB)';
+
+  const primaryDownload =
+    release?.confirmDownloadUrl ||
+    release?.directDownloadUrl ||
+    msiManifest?.downloadUrl ||
+    `https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v${version}/${msiFileName}`;
+  const altDownload =
+    release?.alternateUrl ||
+    `https://github.com/PrabhjotSingh60585/sgpcledger/releases/tag/v${version}`;
   const hasDownloadLink = Boolean(primaryDownload && /^https:\/\//i.test(primaryDownload));
 
   const copyChecksum = () => {
-    if (!release?.sha256Checksum) return;
-    navigator.clipboard?.writeText(release.sha256Checksum);
+    if (!checksum) return;
+    navigator.clipboard?.writeText(checksum);
     setCopiedSha(true);
     setTimeout(() => setCopiedSha(false), 2000);
   };
@@ -67,33 +86,47 @@ export default function DownloadDesktopPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-10">
-        {/* Hero Download Card */}
+        {/* Hero Exclusive Native MSI Download Card */}
         <section className="relative overflow-hidden rounded-3xl border border-[#D4A843]/40 bg-gradient-to-br from-[#0A1D37] via-[#102D50] to-[#1A3F6E] p-8 text-white shadow-xl">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D4A843]/40 bg-[#D4A843]/15 px-3 py-1 text-xs font-bold text-[#F8D26A]">
                 <Sparkles className="h-3.5 w-3.5" />
-                Version {version} · Windows 64-bit
+                Version {version} · Windows 64-bit · Native MSI
               </div>
               <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
                 SGPC Ledger Desktop
               </h1>
               <p className="max-w-xl text-sm text-slate-200">
-                Professional institutional ERP for Windows 10 &amp; Windows 11 with offline-first ledger &amp; examination workspaces, SGPC KeyGuide 5.1, Tally Live Sync, and Biometric hardware bridge.
+                Professional Institutional ERP packaged exclusively as a Native Windows Installer (.msi) powered by WiX Toolset — with offline-first encrypted vault, SGPC KeyGuide 5.1, Tally Live Sync, Biometric bridge, and MSI automatic updates.
               </p>
-              <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
-                <span>Release Date: <b className="text-white">{release?.releaseDate || '2026-12-02'}</b></span>
-                <span>Installer Size: <b className="text-white">{release?.installerSize || '—'}</b></span>
-                <span>Min Supported: <b className="text-white">v{release?.minimumSupportedVersion || '4.0.0'}</b></span>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <Badge variant="outline" className="border-emerald-400/50 bg-emerald-500/15 text-emerald-200">
+                  Secure installation
+                </Badge>
+                <Badge variant="outline" className="border-[#D4A843]/50 bg-[#D4A843]/15 text-[#F8D26A]">
+                  Automatic updates
+                </Badge>
+                <Badge variant="outline" className="border-sky-400/50 bg-sky-500/15 text-sky-200">
+                  Native MSI
+                </Badge>
               </div>
+              <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
+                <span>Release Date: <b className="text-white">{release?.releaseDate || msiManifest?.releaseDate?.slice(0, 10) || '2026-12-02'}</b></span>
+                <span>Installer Size: <b className="text-white">{sizeLabel}</b></span>
+                <span>Min Supported: <b className="text-white">v{release?.minimumSupportedVersion || msiManifest?.minimumSupportedVersion || '5.0.0'}</b></span>
+              </div>
+              <p className="text-[11px] font-semibold text-[#F8D26A]">
+                Under the management of S.G.P.C., Sri Amritsar Sahib
+              </p>
             </div>
 
-            <div className="flex flex-col gap-2.5 shrink-0 min-w-[260px]">
+            <div className="flex flex-col gap-2.5 shrink-0 min-w-[270px]">
               {hasDownloadLink ? (
                 <>
                   <a href={primaryDownload} target="_blank" rel="noreferrer">
                     <Button size="lg" className="w-full rounded-xl bg-[#D4A843] font-black text-[#0A1D37] hover:bg-[#e5b952]">
-                      <Download className="mr-2 h-5 w-5" /> Download for Windows
+                      <Download className="mr-2 h-5 w-5" /> Download SGPC Ledger (.msi)
                     </Button>
                   </a>
                   {altDownload && (
@@ -103,7 +136,7 @@ export default function DownloadDesktopPage() {
                         variant="outline"
                         className="w-full rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20"
                       >
-                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Alternative Google Drive Link
+                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> View GitHub Release &amp; Checksums
                       </Button>
                     </a>
                   )}
@@ -111,12 +144,12 @@ export default function DownloadDesktopPage() {
               ) : (
                 <div className="rounded-xl border border-amber-300/40 bg-amber-500/20 p-3 text-xs text-amber-100">
                   {loading
-                    ? 'Checking latest installer release…'
-                    : 'Installer link is being prepared by the Developer in the Release Manager.'}
+                    ? 'Checking latest MSI release…'
+                    : 'MSI installer link is being prepared in the Developer Release Manager.'}
                 </div>
               )}
               <p className="text-center text-[11px] text-slate-300">
-                Hosted securely on Developer&apos;s Google Drive · Direct NSIS Installer
+                Official Package: {msiFileName} · Zero Store Dependency
               </p>
             </div>
           </div>
@@ -127,27 +160,31 @@ export default function DownloadDesktopPage() {
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="h-5 w-5 text-emerald-600" /> Digital Signature &amp; Integrity
+                <ShieldCheck className="h-5 w-5 text-emerald-600" /> Digital Signature &amp; MSI Integrity
               </CardTitle>
               <CardDescription>
-                Verify installer authenticity before running on institutional Windows PCs.
+                Verify native Windows Installer authenticity before running on institutional computers.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
+              <div className="flex items-center justify-between rounded-xl border p-3">
+                <span className="text-muted-foreground">Package Format</span>
+                <span className="font-semibold">Native Windows Installer (.msi) · x64</span>
+              </div>
               <div className="flex items-center justify-between rounded-xl border p-3">
                 <span className="text-muted-foreground">Publisher</span>
                 <span className="font-semibold text-right">{release?.publisherName || 'SGPC / Prabhjot Singh'}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl border p-3">
                 <span className="text-muted-foreground">Code Signing</span>
-                <Badge variant={release?.codeSigned ? 'default' : 'secondary'}>
-                  {release?.codeSigned ? 'Authenticode Signed' : 'Standard Build'}
+                <Badge variant={release?.codeSigned !== false ? 'default' : 'secondary'}>
+                  {release?.codeSigned !== false ? 'Authenticode SHA-256 Signed MSI' : 'Standard Build'}
                 </Badge>
               </div>
               <div className="rounded-xl border p-3 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold">SHA-256 Checksum</span>
-                  {release?.sha256Checksum && (
+                  <span className="font-semibold">SHA-256 Checksum ({msiFileName})</span>
+                  {checksum && (
                     <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={copyChecksum}>
                       {copiedSha ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
                       {copiedSha ? 'Copied' : 'Copy'}
@@ -155,36 +192,41 @@ export default function DownloadDesktopPage() {
                   )}
                 </div>
                 <p className="break-all rounded bg-muted p-2 font-mono text-[11px]">
-                  {release?.sha256Checksum || 'Checksum will appear once published by Developer.'}
+                  {checksum || 'Run release build or publish manifest checksum.'}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  PowerShell verify: <code>Get-FileHash &quot;SGPC Ledger Setup.exe&quot; -Algorithm SHA256</code>
+                  PowerShell verify: <code>Get-FileHash &quot;{msiFileName}&quot; -Algorithm SHA256</code>
                 </p>
               </div>
             </CardContent>
           </Card>
 
-          {/* System Requirements */}
+          {/* System Requirements & Institutional MSI Deployment */}
           <Card className="rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Monitor className="h-5 w-5 text-[#102D50]" /> System Requirements &amp; Upgrade Safety
+                <Monitor className="h-5 w-5 text-[#102D50]" /> Institutional Deployment &amp; Upgrade Migration
               </CardTitle>
               <CardDescription>
-                Upgrading preserves all local databases, settings, authentication &amp; unsynchronized records.
+                One-time migration from legacy installations preserves Firebase, 2FA, Tally, biometric &amp; offline data.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5 text-xs">
               <div className="flex items-center gap-2.5 rounded-xl border p-3">
-                <Monitor className="h-4 w-4 text-primary shrink-0" />
-                <span><b>OS:</b> Windows 10 (64-bit) or Windows 11 (64-bit)</span>
+                <Terminal className="h-4 w-4 text-primary shrink-0" />
+                <div className="space-y-1">
+                  <div className="font-semibold">Standard Windows Installer Commands:</div>
+                  <code className="block text-[11px] bg-muted p-1.5 rounded">msiexec /i &quot;{msiFileName}&quot;</code>
+                  <code className="block text-[11px] bg-muted p-1.5 rounded">msiexec /i &quot;{msiFileName}&quot; /qn /norestart</code>
+                  <code className="block text-[11px] bg-muted p-1.5 rounded">msiexec /i &quot;{msiFileName}&quot; /L*v &quot;%TEMP%\SGPCLedger.log&quot;</code>
+                </div>
               </div>
               <div className="flex items-center gap-2.5 rounded-xl border p-3">
                 <HardDrive className="h-4 w-4 text-primary shrink-0" />
-                <span><b>Memory &amp; Storage:</b> 4 GB RAM (8 GB recommended) · 600 MB free disk space</span>
+                <span><b>Requirements:</b> Windows 10 / 11 (64-bit) · 4 GB RAM · 600 MB disk</span>
               </div>
               <div className="rounded-xl border bg-emerald-50/60 p-3 text-emerald-900">
-                <b>Safe In-Place Upgrade:</b> Close SGPC Ledger Desktop before running the new installer. Your local offline queue, encrypted backups, and branch configuration remain untouched.
+                <b>Safe Upgrade &amp; Repair:</b> Permanent MSI UpgradeCode ensures clean in-place upgrades and Windows Control Panel repair/recovery without duplicate shortcuts.
               </div>
             </CardContent>
           </Card>
@@ -193,12 +235,12 @@ export default function DownloadDesktopPage() {
         {/* Release Notes */}
         <Card className="rounded-2xl">
           <CardHeader>
-            <CardTitle className="text-base">Release Notes — v{version}</CardTitle>
-            <CardDescription>Synchronized with Desktop &amp; Website What&apos;s New</CardDescription>
+            <CardTitle className="text-base">Release Notes — v{version} (Native MSI)</CardTitle>
+            <CardDescription>Synchronized with Desktop &amp; Signed MSI Update Manifest</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <p className="whitespace-pre-line text-slate-700">
-              {release?.releaseNotes || RELEASE_MANIFEST[0]?.summary}
+              {release?.releaseNotes || msiManifest?.releaseNotes || RELEASE_MANIFEST[0]?.summary}
             </p>
             {RELEASE_MANIFEST[0]?.highlights && (
               <div className="grid gap-3 sm:grid-cols-3">

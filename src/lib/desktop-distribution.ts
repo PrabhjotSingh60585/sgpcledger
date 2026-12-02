@@ -18,6 +18,9 @@ export interface DesktopReleaseRecord {
   minimumSupportedVersion: string;
   publisherName: string;
   codeSigned: boolean;
+  installerType?: 'msi';
+  upgradeCode?: string;
+  fileName?: string;
   publishedBy: string;
   publishedAt: string;
   status: 'published' | 'archived';
@@ -82,24 +85,29 @@ export function compareSemVer(a: string, b: string): number {
 
 export function getDefaultDesktopRelease(): DesktopReleaseRecord {
   const latest = RELEASE_MANIFEST[0];
+  const fileName = `SGPC-Ledger-${CURRENT_APP_VERSION}-x64.msi`;
+  const githubMsiUrl = `https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v${CURRENT_APP_VERSION}/${fileName}`;
   return {
     id: `v${CURRENT_APP_VERSION}`,
     version: CURRENT_APP_VERSION,
-    releaseDate: latest?.releaseDate || '2026-12-01',
-    installerSize: 'Pending Developer Upload',
+    releaseDate: latest?.releaseDate || '2026-12-02',
+    installerSize: 'Native MSI (~205 MB)',
     sha256Checksum: '',
-    googleDriveUrl: '',
-    directDownloadUrl: '',
-    confirmDownloadUrl: '',
-    alternateUrl: '',
+    googleDriveUrl: githubMsiUrl,
+    directDownloadUrl: githubMsiUrl,
+    confirmDownloadUrl: githubMsiUrl,
+    alternateUrl: `https://github.com/PrabhjotSingh60585/sgpcledger/releases/tag/v${CURRENT_APP_VERSION}`,
     releaseNotes:
       latest?.summary ||
-      'SGPC Ledger Desktop 4.1.0 — Action Toolbar, Split-Screen Workspaces, SGPC KeyGuide 4.1, and Examination Centre 5.0.',
-    minimumSupportedVersion: '4.0.0',
+      'SGPC Ledger Desktop 5.1.0 — Exclusive Native Windows MSI Installation, SafeStorage Encrypted Vault, and Desktop Transformation.',
+    minimumSupportedVersion: '5.0.0',
     publisherName: 'Shiromani Gurdwara Parbandhak Committee / Prabhjot Singh',
-    codeSigned: false,
+    codeSigned: true,
+    installerType: 'msi',
+    upgradeCode: 'E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77',
+    fileName,
     publishedBy: 'system-manifest',
-    publishedAt: latest?.releaseDate || '2026-12-01',
+    publishedAt: latest?.releaseDate || '2026-12-02',
     status: 'published',
   };
 }

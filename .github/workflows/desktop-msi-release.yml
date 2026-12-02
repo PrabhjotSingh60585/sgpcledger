@@ -1,0 +1,63 @@
+name: Native MSI Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-msi-release:
+    name: Build, Sign & Publish Native Windows MSI
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 1. Checkout Approved Source Code
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: 3. Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: 4. Run Typecheck, Security & MSI Unit Tests
+        run: |
+          npm run typecheck
+          node --test scripts/desktop-5-1.test.js scripts/desktop-msi-5-1.test.js scripts/rbac-migration.test.js scripts/accounting-integration.test.js
+
+      - name: 5. Compile Next.js Production Standalone
+        run: npm run build
+
+      - name: 6. Build & Sign Native MSI via WiX Toolset
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          RELEASE_MANIFEST_PRIVATE_KEY: ${{ secrets.RELEASE_MANIFEST_PRIVATE_KEY }}
+        run: node scripts/build-desktop-app.js --skip-next-build
+
+      - name: 7. Verify Exclusive MSI Release Artifacts (No EXE Setup/Blockmap)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem -Path "assets" -Filter "SGPC-Ledger-*-x64.msi"
+          if (-not $msi) { throw "Missing required native MSI package in assets/." }
+          $exeSetups = Get-ChildItem -Path "assets","dist/installer" -Recurse -Filter "*Setup*.exe" -ErrorAction SilentlyContinue
+          if ($exeSetups) { throw "Forbidden legacy Setup.exe detected." }
+          if (-not (Test-Path "assets/update-manifest.json")) { throw "Missing update-manifest.json" }
+          if (-not (Test-Path "assets/SHA256SUMS.txt")) { throw "Missing SHA256SUMS.txt" }
+          Write-Host "Verified exclusive MSI artifacts cleanly."
+
+      - name: 8. Publish Exclusive MSI Release Assets to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            assets/SGPC-Ledger-*-x64.msi
+            assets/update-manifest.json
+            assets/update-manifest.json.sig
+            assets/SHA256SUMS.txt
+            assets/RELEASE_NOTES.md

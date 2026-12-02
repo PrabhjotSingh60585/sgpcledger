@@ -140,10 +140,10 @@ export function DesktopReleaseManager() {
           <div>
             <CardTitle className="flex items-center gap-2 text-lg">
               <CloudUpload className="h-5 w-5 text-[#102D50]" />
-              Developer Portal — Desktop Release Manager
+              Developer Portal — Desktop MSI Release Manager
             </CardTitle>
             <CardDescription>
-              Publish signed Windows installer releases hosted on Google Drive. Syncs live to sgpcledger.org/download and desktop update notifications.
+              Publish signed native Windows MSI packages (GitHub Releases or Google Drive). Syncs live to sgpcledger.org/download and MSI auto-update notifications.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">

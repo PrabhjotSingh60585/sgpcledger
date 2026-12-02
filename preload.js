@@ -52,12 +52,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
   scanDocument: (options) => ipcRenderer.invoke('scanner:scan', options),
   kickCashDrawer: (printerName) => ipcRenderer.invoke('cash-drawer:kick', printerName),
 
-  // Cloud OTA Updates
+  // Cloud Native MSI Updates & Installation Management
   checkOta: () => ipcRenderer.invoke('ota:check'),
   checkOtaInteractive: () => ipcRenderer.invoke('ota:check-cloud'),
   startOtaDownload: (info) => ipcRenderer.invoke('ota:start-download', info),
   installOtaNow: () => ipcRenderer.invoke('ota:install-now'),
   installOtaLater: () => ipcRenderer.invoke('ota:install-later'),
+  downloadMsiUpdate: (info) => ipcRenderer.invoke('ota:start-download', info),
+  installMsiUpgrade: () => ipcRenderer.invoke('ota:install-now'),
+  installMsiOnExit: () => ipcRenderer.invoke('ota:install-on-exit'),
+  getMsiInstallState: () => ipcRenderer.invoke('ota:get-install-state'),
+  setMsiUpdatePolicy: (opts) => ipcRenderer.invoke('ota:set-policy', opts || {}),
+  repairMsiInstallation: () => ipcRenderer.invoke('ota:repair'),
+  verifyMsiIntegrity: () => ipcRenderer.invoke('ota:verify-integrity'),
+  openMsiLogs: () => ipcRenderer.invoke('ota:open-logs'),
   onOtaAvailable: (callback) => {
     const handler = (_event, info) => callback(info);
     ipcRenderer.on('ota:update-available', handler);

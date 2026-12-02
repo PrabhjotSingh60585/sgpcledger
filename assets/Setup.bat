@@ -37,13 +37,23 @@ netsh advfirewall firewall delete rule name="SGPC Ledger Local Port 34567" >nul 
 netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=in action=allow protocol=TCP localport=34567 enable=yes profile=any >nul 2>&1
 netsh advfirewall firewall add rule name="SGPC Ledger Local Port 34567" dir=out action=allow protocol=TCP localport=34567 enable=yes profile=any >nul 2>&1
 
-echo [4/4] Installing SGPC Ledger automatically...
-if exist "%~dp0SGPC Ledger Setup.exe" (
-    start "" /wait "%~dp0SGPC Ledger Setup.exe" /S
-    echo Installation finished!
-) else if exist "%~dp0..\dist\installer\SGPC Ledger Setup.exe" (
-    start "" /wait "%~dp0..\dist\installer\SGPC Ledger Setup.exe" /S
-    echo Installation finished!
+echo [4/4] Migrating legacy EXE install (if any) and launching native MSI...
+for /f "tokens=*" %%M in ('dir /b "%~dp0SGPC-Ledger-*.msi" 2^>nul') do set "MSI_FILE=%~dp0%%M"
+if not defined MSI_FILE (
+    for /f "tokens=*" %%M in ('dir /b "%~dp0..\dist\installer\SGPC-Ledger-*.msi" 2^>nul') do set "MSI_FILE=%~dp0..\dist\installer\%%M"
+)
+if exist "%LocalAppData%\Programs\sgpc-ledger\Uninstall SGPC Ledger.exe" (
+    echo Migrating previous NSIS EXE installation while preserving user data...
+    start "" /wait "%LocalAppData%\Programs\sgpc-ledger\Uninstall SGPC Ledger.exe" /S
+)
+if exist "%ProgramFiles%\SGPC Ledger\Uninstall SGPC Ledger.exe" (
+    start "" /wait "%ProgramFiles%\SGPC Ledger\Uninstall SGPC Ledger.exe" /S
+)
+if defined MSI_FILE (
+    msiexec /i "%MSI_FILE%" /L*v "%TEMP%\SGPCLedger.log"
+    echo MSI Installation finished!
+) else (
+    echo ERROR: No SGPC-Ledger MSI installer found.
 )
 
 echo.

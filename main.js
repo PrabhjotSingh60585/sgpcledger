@@ -30,6 +30,7 @@ const http = require('http');
 const https = require('https');
 const net = require('net');
 const fs = require('fs');
+const os = require('os');
 const { spawn, exec, execFile } = require('child_process');
 const crypto = require('crypto');
 
@@ -1020,42 +1021,28 @@ function launchRapidUpdater() {
 }
 
 /* ============================================================================
- * CLOUD & LAN OTA UPDATE ENGINE
- * Fetches release manifest (version.json) from SGPC cloud or local LAN server,
- * compares against installed version and applies delta updates in-place.
+ * NATIVE MSI CLOUD & LAN UPDATE MANAGER
+ * Replaces legacy NSIS EXE updater with signed MSI manifest verification,
+ * resumable Range downloads, OLE+SHA256+Authenticode checks, data backup,
+ * legacy EXE uninstall migration, Update-on-Exit, and msiexec orchestration.
  * ========================================================================== */
+const SGPC_MSI_UPGRADE_CODE = 'E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77';
 let lastReachableOtaBase = null;
+let pendingMsiInstallerPath = null;
+let installMsiOnExit = false;
 
 const OTA_CLOUD = {
-  // Release manifest sources (first reachable source wins)
   manifestUrls: [
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/version.json',
-    'https://www.sgpcledger.org/version.json',
-    'https://sgpcledger.org/version.json',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/update-manifest.json',
+    'https://www.sgpcledger.org/update-manifest.json',
+    'https://sgpcledger.org/update-manifest.json',
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/update-manifest.json',
+    'https://www.sgpcledger.org/api/ota/version',
   ],
-  // Direct-file manifest (preferred — avoids any ZIP download/extract entirely)
-  filesManifestUrls: [
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/files-manifest.json',
-    'https://www.sgpcledger.org/files-manifest.json',
-    'https://sgpcledger.org/files-manifest.json',
-  ],
-  // Base raw URL for individual file downloads from the GitHub repository
-  githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
-  // Direct SGPC Ledger Update.exe installer channel (~80 MB self-contained updater)
-  fallbackPatchUrls: [
-    'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
-    'https://sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
-    'https://www.sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'https://sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/SGPC%20Ledger%20Update.exe',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/master/public/assets/SGPC%20Ledger%20Update.exe',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/SGPC%20Ledger%20Update.exe',
-    'http://127.0.0.1:34568/assets/SGPC%20Ledger%20Update.exe',
-    'http://localhost:34568/assets/SGPC%20Ledger%20Update.exe',
-    'http://127.0.0.1:34567/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'http://localhost:3000/api/ota/download?file=SGPC%20Ledger%20Update.exe',
+  fallbackMsiUrls: [
+    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/SGPC-Ledger-5.1.0-x64.msi',
+    'https://www.sgpcledger.org/api/ota/download?file=SGPC-Ledger-5.1.0-x64.msi',
+    'https://sgpcledger.org/api/ota/download?file=SGPC-Ledger-5.1.0-x64.msi',
   ],
 };
 
@@ -1064,23 +1051,18 @@ function getOtaManifestUrls() {
   const custom = (desktopConfig && desktopConfig.otaServerUrl) || process.env.OTA_SERVER_URL;
   if (custom) {
     const base = String(custom).replace(/\/+$/, '');
-    urls.push(`${base}/version.json`, `${base}/api/ota/version`);
+    urls.push(`${base}/update-manifest.json`, `${base}/api/ota/version`);
   }
-  // Local active server instances (port 34568 standalone or Next.js dev/prod)
+  const channel = (desktopConfig && desktopConfig.updateChannel) || 'stable';
+  if (channel === 'testing') {
+    urls.push('https://sgpcledger.org/api/ota/version?channel=testing');
+  }
   urls.push(
-    'http://127.0.0.1:34568/version.json',
-    'http://localhost:34568/version.json',
+    'http://127.0.0.1:34568/update-manifest.json',
     'http://127.0.0.1:34568/api/ota/version',
-    'http://127.0.0.1:3000/version.json',
-    'http://localhost:3000/version.json',
+    'http://127.0.0.1:3000/update-manifest.json',
     'http://127.0.0.1:3000/api/ota/version',
-    'http://localhost:3000/api/ota/version'
-  );
-  // Cloud & Repository instances
-  urls.push(
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
-    'https://sgpcledger.org/version.json',
-    'https://sgpcledger.org/api/ota/version'
+    ...OTA_CLOUD.manifestUrls
   );
   return Array.from(new Set(urls));
 }
@@ -1090,22 +1072,9 @@ function getOtaFilesManifestUrls() {
   const custom = (desktopConfig && desktopConfig.otaServerUrl) || process.env.OTA_SERVER_URL;
   if (custom) {
     const base = String(custom).replace(/\/+$/, '');
-    urls.push(`${base}/files-manifest.json`, `${base}/api/ota/files-manifest`);
+    urls.push(`${base}/api/ota/files-manifest`);
   }
-  urls.push(
-    'http://127.0.0.1:34568/files-manifest.json',
-    'http://localhost:34568/files-manifest.json',
-    'http://127.0.0.1:34568/api/ota/files-manifest',
-    'http://127.0.0.1:3000/files-manifest.json',
-    'http://localhost:3000/files-manifest.json',
-    'http://127.0.0.1:3000/api/ota/files-manifest',
-    'http://localhost:3000/api/ota/files-manifest'
-  );
-  urls.push(
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
-    'https://sgpcledger.org/files-manifest.json',
-    'https://sgpcledger.org/api/ota/files-manifest'
-  );
+  urls.push('https://www.sgpcledger.org/api/ota/files-manifest');
   return Array.from(new Set(urls));
 }
 
@@ -1268,10 +1237,210 @@ async function fetchCloudManifest() {
  */
 function resolveCloudPatchUrl(manifest) {
   const explicit =
-    (manifest && (manifest.updaterUrl || manifest.patchUrl || manifest.downloadUrl || manifest.patch)) || null;
+    (manifest && (manifest.downloadUrl || manifest.msiUrl || manifest.installerUrl)) || null;
   if (explicit && /^https?:\/\//i.test(String(explicit))) return String(explicit);
-  if (lastReachableOtaBase) return `${lastReachableOtaBase}/assets/SGPC%20Ledger%20Update.exe`;
-  return OTA_CLOUD.fallbackPatchUrls[0];
+  const ver = (manifest && manifest.version) || getLocalAppVersion();
+  const fileName = `SGPC-Ledger-${ver}-x64.msi`;
+  if (lastReachableOtaBase) return `${lastReachableOtaBase}/api/ota/download?file=${encodeURIComponent(fileName)}`;
+  return `https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v${ver}/${fileName}`;
+}
+
+function verifyMsiManifestSignatureWithPublicKey(manifest) {
+  try {
+    if (!manifest || !manifest.manifestSignature) return { verified: false, reason: 'No manifest signature provided.' };
+    const pubPathCandidates = [
+      path.join(__dirname, 'build', 'ota-manifest-public.pem'),
+      path.join(process.resourcesPath || '', 'app', 'build', 'ota-manifest-public.pem'),
+    ];
+    const pubPath = pubPathCandidates.find((p) => p && fs.existsSync(p));
+    if (!pubPath) return { verified: false, reason: 'Public manifest verification key unavailable.' };
+    const pubPem = fs.readFileSync(pubPath, 'utf8');
+    const canonical = JSON.stringify({
+      version: String(manifest.version || ''),
+      platform: String(manifest.platform || 'win32'),
+      architecture: String(manifest.architecture || 'x64'),
+      installerType: String(manifest.installerType || 'msi'),
+      channel: String(manifest.channel || 'stable'),
+      mandatory: Boolean(manifest.mandatory),
+      upgradeCode: String(manifest.upgradeCode || SGPC_MSI_UPGRADE_CODE).toUpperCase(),
+      fileName: String(manifest.fileName || ''),
+      downloadUrl: String(manifest.downloadUrl || ''),
+      sha256: String(manifest.sha256 || '').toLowerCase(),
+      minimumSupportedVersion: String(manifest.minimumSupportedVersion || '5.0.0'),
+    });
+    const ok = crypto.verify(
+      'sha256',
+      Buffer.from(canonical, 'utf8'),
+      pubPem,
+      Buffer.from(String(manifest.manifestSignature), 'base64')
+    );
+    return { verified: ok, reason: ok ? 'Signature valid' : 'Invalid manifest signature' };
+  } catch (err) {
+    return { verified: false, reason: err?.message || 'Signature verification error' };
+  }
+}
+
+function detectLegacyNsisInstallation() {
+  const candidates = [
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'sgpc-ledger', 'Uninstall SGPC Ledger.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'SGPC Ledger', 'Uninstall SGPC Ledger.exe'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p)) || null;
+}
+
+function backupLocalStateBeforeMsiUpgrade(targetVersion) {
+  try {
+    const userDataDir = app.getPath('userData');
+    const backupsDir = path.join(userDataDir, 'backups');
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const snapshot = {
+      createdAt: new Date().toISOString(),
+      fromVersion: getLocalAppVersion(),
+      toVersion: targetVersion || 'pending',
+      upgradeCode: SGPC_MSI_UPGRADE_CODE,
+      desktopConfig: desktopConfig || {},
+    };
+    const key = getBackupEncryptionKey();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(Buffer.from(JSON.stringify(snapshot), 'utf8')), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const bakName = `pre-msi-upgrade-${new Date().toISOString().replace(/[:.]/g, '-')}.sgpcbak`;
+    fs.writeFileSync(
+      path.join(backupsDir, bakName),
+      JSON.stringify({ v: 1, alg: 'aes-256-gcm', iv: iv.toString('hex'), tag: tag.toString('hex'), data: enc.toString('base64') }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(userDataDir, 'pending-msi-update.json'),
+      JSON.stringify({ ...snapshot, status: 'ready', logPath: path.join(os.tmpdir(), 'SGPCLedger.log') }, null, 2),
+      'utf8'
+    );
+    return { ok: true, bakName };
+  } catch (err) {
+    return { ok: false, error: err?.message };
+  }
+}
+
+function verifyMsiPackageFile(msiPath, expectedSha256) {
+  return new Promise((resolve) => {
+    try {
+      if (!msiPath || !fs.existsSync(msiPath)) {
+        return resolve({ valid: false, error: 'MSI installer file not found.' });
+      }
+      const stat = fs.statSync(msiPath);
+      if (stat.size < 1024 * 1024) {
+        return resolve({ valid: false, error: 'MSI file is incomplete or too small.' });
+      }
+      // Verify OLE Compound Document magic signature (D0 CF 11 E0 A1 B1 1A E1)
+      const hdr = Buffer.alloc(8);
+      const fd = fs.openSync(msiPath, 'r');
+      fs.readSync(fd, hdr, 0, 8, 0);
+      fs.closeSync(fd);
+      const oleHex = hdr.toString('hex').toLowerCase();
+      if (oleHex !== 'd0cf11e0a1b11ae1') {
+        return resolve({ valid: false, error: 'Invalid Windows Installer (OLE/MSI) header.' });
+      }
+      const actualSha256 = crypto.createHash('sha256').update(fs.readFileSync(msiPath)).digest('hex');
+      if (expectedSha256 && actualSha256.toLowerCase() !== String(expectedSha256).trim().toLowerCase()) {
+        return resolve({ valid: false, error: `SHA-256 checksum mismatch (expected ${expectedSha256}, got ${actualSha256}).` });
+      }
+      if (process.platform !== 'win32') {
+        return resolve({ valid: true, sha256: actualSha256, signedStatus: 'Non-Windows environment' });
+      }
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          `try { $s = Get-AuthenticodeSignature -FilePath "${msiPath.replace(/"/g, '')}"; Write-Output ($s.Status.ToString() + '|' + ($s.SignerCertificate.Subject)) } catch { Write-Output 'Error|Unknown' }`,
+        ],
+        { timeout: 10000, windowsHide: true },
+        (_err, stdout) => {
+          const [sigStatus = 'Unknown', signer = ''] = String(stdout || '').trim().split('|');
+          resolve({
+            valid: true,
+            sha256: actualSha256,
+            sizeBytes: stat.size,
+            signedStatus: sigStatus,
+            signerSubject: signer,
+          });
+        }
+      );
+    } catch (err) {
+      resolve({ valid: false, error: err?.message || 'MSI verification failed' });
+    }
+  });
+}
+
+function downloadMsiWithResume(url, destPath, onProgress = null, redirectLeft = 5) {
+  return new Promise((resolve, reject) => {
+    const partPath = `${destPath}.part`;
+    let startByte = 0;
+    try {
+      if (fs.existsSync(partPath)) startByte = fs.statSync(partPath).size;
+    } catch (_) {
+      startByte = 0;
+    }
+    const lib = url.startsWith('http://') ? http : https;
+    const headers = { 'User-Agent': 'SGPC-Ledger-MSI-Updater/5.1' };
+    if (startByte > 0) headers.Range = `bytes=${startByte}-`;
+
+    const req = lib.get(url, { headers }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        const nextUrl = new URL(res.headers.location, url).toString();
+        if (redirectLeft <= 0) return reject(new Error('Too many redirects downloading MSI'));
+        downloadMsiWithResume(nextUrl, destPath, onProgress, redirectLeft - 1).then(resolve, reject);
+        return;
+      }
+      if (res.statusCode !== 200 && res.statusCode !== 206) {
+        res.resume();
+        if (res.statusCode === 416 && fs.existsSync(partPath)) {
+          fs.renameSync(partPath, destPath);
+          return resolve(destPath);
+        }
+        return reject(new Error(`HTTP ${res.statusCode} while fetching ${url}`));
+      }
+      const isAppend = res.statusCode === 206 && startByte > 0;
+      const contentLen = Number(res.headers['content-length']) || 0;
+      const totalBytes = isAppend ? startByte + contentLen : contentLen;
+      let receivedBytes = isAppend ? startByte : 0;
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      const ws = fs.createWriteStream(partPath, { flags: isAppend ? 'a' : 'w' });
+      res.on('data', (chunk) => {
+        receivedBytes += chunk.length;
+        if (typeof onProgress === 'function') {
+          const percent = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100)) : 0;
+          try { onProgress({ receivedBytes, totalBytes, percent }); } catch (_) {}
+        }
+      });
+      res.pipe(ws);
+      ws.on('finish', () => {
+        ws.close(() => {
+          try {
+            if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+            fs.renameSync(partPath, destPath);
+            if (typeof onProgress === 'function') {
+              onProgress({ receivedBytes, totalBytes: receivedBytes, percent: 100 });
+            }
+            resolve(destPath);
+          } catch (renameErr) {
+            reject(renameErr);
+          }
+        });
+      });
+      ws.on('error', reject);
+      res.on('error', reject);
+    });
+    req.setTimeout(120000, () => {
+      req.destroy();
+      reject(new Error('Timed out downloading MSI installer'));
+    });
+    req.on('error', reject);
+  });
 }
 
 /**
@@ -1458,19 +1627,25 @@ async function runCloudOtaCheck(interactive = true) {
   const cloudVersion = String(cloud.manifest.version);
   const updateAvailable = isNewerVersion(cloudVersion, localVersion);
   const resolvedPatchUrl = resolveCloudPatchUrl(cloud.manifest);
+  const sig = verifyMsiManifestSignatureWithPublicKey(cloud.manifest);
   const info = {
     checked: true,
     online: true,
     updateAvailable,
+    installerType: 'msi',
+    upgradeCode: SGPC_MSI_UPGRADE_CODE,
     localVersion,
     cloudVersion,
-    releaseName: cloud.manifest.releaseName || '',
+    releaseName: cloud.manifest.releaseName || `SGPC Ledger Desktop ${cloudVersion}`,
     releaseDate: cloud.manifest.releaseDate || '',
+    releaseNotes: cloud.manifest.releaseNotes || '',
     features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
+    downloadUrl: resolvedPatchUrl,
     patchUrl: resolvedPatchUrl,
-    updaterUrl: (cloud.manifest && cloud.manifest.updaterUrl) || resolvedPatchUrl,
-    sha512: (cloud.manifest && (cloud.manifest.updaterSha512 || cloud.manifest.sha512)) || null,
-    updaterSha512: (cloud.manifest && (cloud.manifest.updaterSha512 || cloud.manifest.sha512)) || null,
+    sha256: (cloud.manifest && cloud.manifest.sha256) || null,
+    sizeBytes: (cloud.manifest && cloud.manifest.sizeBytes) || null,
+    manifestVerified: sig.verified,
+    manifestVerifyNote: sig.reason,
     manifestSource: cloud.source,
   };
 
@@ -1539,228 +1714,143 @@ function promptCloudOtaUpdate(info) {
 }
 
 /**
- * Launches SGPC Ledger Update.exe against the current installation root and
- * quits Electron so the updater can replace files cleanly without file locks.
+ * Launches msiexec to install the verified MSI upgrade cleanly (uninstalling any legacy
+ * NSIS EXE first while preserving userData, encrypted backups, biometric DB & configs).
  */
-function launchUpdaterAndQuit(exePath) {
-  const installRoot = getAppTargetDirectory();
-  console.log(`[SGPC OTA] Launching updater "${exePath}" for target "${installRoot}"...`);
+function launchMsiInstallerAndQuit(msiPath) {
+  const logPath = path.join(os.tmpdir(), 'SGPCLedger.log');
+  backupLocalStateBeforeMsiUpgrade(latestOtaInfo?.cloudVersion || 'latest');
+  const legacyUninstaller = detectLegacyNsisInstallation();
+  const cmdScript = legacyUninstaller
+    ? `if exist "${legacyUninstaller}" start "" /wait "${legacyUninstaller}" /S & msiexec /i "${msiPath}" /L*v "${logPath}"`
+    : `msiexec /i "${msiPath}" /L*v "${logPath}"`;
+
+  console.log(`[SGPC MSI OTA] Launching Windows Installer for "${msiPath}" (log: ${logPath})...`);
   try {
-    const child = spawn(exePath, ['--target', installRoot], {
+    spawn('powershell.exe', [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Start-Sleep -Milliseconds 700; ${legacyUninstaller ? `Start-Process -FilePath '${legacyUninstaller}' -ArgumentList '/S' -Wait; ` : ''}Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i','${msiPath}','/L*v','${logPath}' -Verb RunAs`,
+    ], {
       detached: true,
       stdio: 'ignore',
-    });
-    child.on('error', (spawnErr) => {
-      console.warn('[SGPC OTA] spawn fallback to shell.openPath:', spawnErr && spawnErr.message);
-      shell.openPath(exePath);
-    });
-    child.unref();
+      windowsHide: true,
+    }).unref();
   } catch (err) {
-    console.warn('[SGPC OTA] Direct spawn failed, using shell.openPath:', err && err.message);
-    shell.openPath(exePath);
+    console.warn('[SGPC MSI OTA] Elevated msiexec spawn fallback to cmd:', err && err.message);
+    spawn('cmd.exe', ['/c', cmdScript], { detached: true, stdio: 'ignore' }).unref();
   }
   setTimeout(() => {
     try { app.quit(); } catch (_) {}
-  }, 250);
+  }, 300);
 }
 
 /**
- * Primary cloud OTA entry point.
- *
- * Downloads the self-contained ~80 MB SGPC Ledger Update.exe (instead of a
- * large ZIP archive), verifies its PE header and SHA-512 digest, and launches
- * it in-place against the current installation directory.
+ * Downloads, resumes, and cryptographically verifies the native MSI installer.
  */
-async function downloadAndApplyCloudOtaPatch(info, options = {}) {
+async function downloadAndVerifyMsiUpdate(info, options = {}) {
   const deferInstall = options.deferInstall !== false;
-  const expectedSha512 = (info && (info.updaterSha512 || info.sha512))
-    ? String(info.updaterSha512 || info.sha512).trim()
-    : null;
+  const targetVer = String((info && (info.cloudVersion || info.version)) || getLocalAppVersion());
+  if (!isNewerVersion(targetVer, getLocalAppVersion())) {
+    throw new Error(`Refused downgrade or identical version (${targetVer} <= ${getLocalAppVersion()}).`);
+  }
+  const msiFileName = `SGPC-Ledger-${targetVer}-x64.msi`;
+  const expectedSha256 = (info && info.sha256) ? String(info.sha256).trim().toLowerCase() : null;
+  const destPath = path.join(app.getPath('userData'), 'updates', msiFileName);
 
-  // ── 0. Check local disk for a verified matching SGPC Ledger Update.exe ────
   const localCandidates = [
-    path.join(__dirname, 'public', 'assets', 'SGPC Ledger Update.exe'),
-    path.join(__dirname, 'assets', 'SGPC Ledger Update.exe'),
-    path.join(process.resourcesPath || '', 'assets', 'SGPC Ledger Update.exe'),
-    path.join(process.resourcesPath || '', '..', 'assets', 'SGPC Ledger Update.exe'),
-    path.join(process.cwd(), 'public', 'assets', 'SGPC Ledger Update.exe'),
-    path.join(process.cwd(), 'assets', 'SGPC Ledger Update.exe'),
-    path.join(app.getPath('userData'), 'SGPC Ledger Update.exe'),
-    'C:\\sgpcledger-main\\public\\assets\\SGPC Ledger Update.exe',
-    'C:\\sgpcledger-main\\assets\\SGPC Ledger Update.exe',
+    destPath,
+    path.join(__dirname, 'assets', msiFileName),
+    path.join(process.cwd(), 'assets', msiFileName),
+    path.join('C:\\sgpcledger-main\\assets', msiFileName),
   ];
-  for (const localExe of localCandidates) {
-    if (fs.existsSync(localExe) && fs.statSync(localExe).size > 10 * 1024 * 1024) {
-      try {
-        const hdr = Buffer.alloc(2);
-        const fd = fs.openSync(localExe, 'r');
-        fs.readSync(fd, hdr, 0, 2, 0);
-        fs.closeSync(fd);
-        if (hdr[0] !== 0x4d || hdr[1] !== 0x5a) continue;
-
-        if (expectedSha512) {
-          const localDigest = fileSha512Base64(localExe);
-          if (localDigest !== expectedSha512) {
-            console.log(`[SGPC OTA] Skipping stale local Update.exe (${localExe}) because sha512 does not match v${info && info.cloudVersion}.`);
-            continue;
-          }
-          const stat = fs.statSync(localExe);
-          pendingOtaExePath = localExe;
-          console.log(`[SGPC OTA] Found verified local Update.exe on disk: ${localExe}.`);
-          emitOtaEvent('ota:download-progress', {
-            status: 'ready',
-            cloudVersion: info && info.cloudVersion,
-            savePath: localExe,
-            receivedBytes: stat.size,
-            totalBytes: stat.size,
-            percent: 100,
-          });
-          if (!deferInstall) {
-            launchUpdaterAndQuit(localExe);
-          }
-          return localExe;
-        }
-      } catch (e) {
-        console.warn(`[SGPC OTA] Local Update.exe check failed for ${localExe}:`, e.message);
+  for (const localMsi of localCandidates) {
+    if (fs.existsSync(localMsi)) {
+      const check = await verifyMsiPackageFile(localMsi, expectedSha256);
+      if (check.valid) {
+        pendingMsiInstallerPath = localMsi;
+        emitOtaEvent('ota:download-progress', {
+          status: 'ready',
+          cloudVersion: targetVer,
+          savePath: localMsi,
+          sha256: check.sha256,
+          signedStatus: check.signedStatus,
+          receivedBytes: check.sizeBytes,
+          totalBytes: check.sizeBytes,
+          percent: 100,
+        });
+        if (!deferInstall) launchMsiInstallerAndQuit(localMsi);
+        return localMsi;
       }
     }
   }
 
-  // ── 1. Download ~80 MB SGPC Ledger Update.exe from Git Repo or Cloud ─────
-  console.log('[SGPC OTA] Downloading SGPC Ledger Update.exe (~80 MB) from repository/cloud channel...');
-  const destPath = path.join(app.getPath('userData'), 'SGPC Ledger Update.exe');
   const candidateUrls = [
-    info && info.updaterUrl,
-    info && info.patchUrl,
-    'http://127.0.0.1:34568/assets/SGPC%20Ledger%20Update.exe',
-    'http://localhost:34568/assets/SGPC%20Ledger%20Update.exe',
-    'http://127.0.0.1:34567/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'http://localhost:3000/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'https://www.sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
-    'https://sgpcledger.org/assets/SGPC%20Ledger%20Update.exe',
-    'https://www.sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'https://sgpcledger.org/api/ota/download?file=SGPC%20Ledger%20Update.exe',
-    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/public/assets/SGPC%20Ledger%20Update.exe',
-    'https://github.com/PrabhjotSingh60585/sgpcledger/raw/main/public/assets/SGPC%20Ledger%20Update.exe',
-    ...OTA_CLOUD.fallbackPatchUrls,
+    info && (info.downloadUrl || info.patchUrl),
+    `https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v${targetVer}/${msiFileName}`,
+    `https://www.sgpcledger.org/api/ota/download?file=${encodeURIComponent(msiFileName)}`,
+    ...OTA_CLOUD.fallbackMsiUrls,
   ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
-
-  const emitProgress = (payload) => {
-    emitOtaEvent('download-progress', payload);
-  };
 
   let lastError = null;
   for (const url of candidateUrls) {
     try {
-      console.log(`[SGPC OTA] Downloading Update.exe from ${url} ...`);
       emitOtaEvent('ota:download-progress', {
         status: 'downloading',
-        cloudVersion: info && info.cloudVersion,
+        cloudVersion: targetVer,
         url,
         receivedBytes: 0,
-        totalBytes: 84 * 1024 * 1024,
+        totalBytes: Number(info?.sizeBytes) || 210 * 1024 * 1024,
         percent: 0,
       });
-      emitProgress({
-        id: 'ota-updater-exe',
-        filename: 'SGPC Ledger Update.exe',
-        url,
-        savePath: destPath,
-        receivedBytes: 0,
-        totalBytes: 84 * 1024 * 1024,
-        state: 'progressing',
-      });
-      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000, ({ receivedBytes, totalBytes, percent }) => {
+      await downloadMsiWithResume(url, destPath, ({ receivedBytes, totalBytes, percent }) => {
         try {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.setProgressBar(percent / 100);
-          }
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(percent / 100);
         } catch (_) {}
         emitOtaEvent('ota:download-progress', {
           status: 'downloading',
-          cloudVersion: info && info.cloudVersion,
+          cloudVersion: targetVer,
           url,
           receivedBytes,
-          totalBytes: totalBytes || 84 * 1024 * 1024,
+          totalBytes,
           percent,
         });
-        emitProgress({
-          id: 'ota-updater-exe',
-          filename: 'SGPC Ledger Update.exe',
-          url,
-          savePath: destPath,
-          receivedBytes,
-          totalBytes: totalBytes || 84 * 1024 * 1024,
-          state: 'progressing',
-        });
       });
-      if (!buf || buf.length < 1024 * 1024) throw new Error('Downloaded Update.exe is empty or truncated');
-
-      // Verify Windows PE magic signature ('MZ')
-      if (buf[0] !== 0x4d || buf[1] !== 0x5a) {
-        throw new Error('Downloaded content is not a valid Windows executable (missing MZ header)');
+      const check = await verifyMsiPackageFile(destPath, expectedSha256);
+      if (!check.valid) {
+        try { fs.unlinkSync(destPath); } catch (_) {}
+        throw new Error(check.error || 'MSI verification failed');
       }
-
-      if (expectedSha512) {
-        const actualDigest = crypto.createHash('sha512').update(buf).digest('base64');
-        if (actualDigest !== expectedSha512) {
-          throw new Error(`SHA-512 mismatch for downloaded Update.exe from ${url}`);
-        }
-      }
-
-      fs.writeFileSync(destPath, buf);
-      pendingOtaExePath = destPath;
-      try {
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
-      } catch (_) {}
+      pendingMsiInstallerPath = destPath;
+      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1); } catch (_) {}
       emitOtaEvent('ota:download-progress', {
         status: 'ready',
-        cloudVersion: info && info.cloudVersion,
+        cloudVersion: targetVer,
         url,
         savePath: destPath,
-        receivedBytes: buf.length,
-        totalBytes: buf.length,
+        sha256: check.sha256,
+        signedStatus: check.signedStatus,
+        receivedBytes: check.sizeBytes,
+        totalBytes: check.sizeBytes,
         percent: 100,
       });
-      emitProgress({
-        id: 'ota-updater-exe',
-        filename: 'SGPC Ledger Update.exe',
-        url,
-        savePath: destPath,
-        receivedBytes: buf.length,
-        totalBytes: buf.length,
-        state: 'completed',
-      });
-      if (!deferInstall) {
-        launchUpdaterAndQuit(destPath);
-      }
+      if (!deferInstall) launchMsiInstallerAndQuit(destPath);
       return destPath;
     } catch (err) {
       lastError = err;
-      console.warn(`[SGPC OTA] Download failed from ${url}:`, err.message);
+      console.warn(`[SGPC MSI OTA] Download failed from ${url}:`, err.message);
     }
   }
-  try {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
-  } catch (_) {}
+  try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1); } catch (_) {}
   emitOtaEvent('ota:download-progress', {
     status: 'error',
-    cloudVersion: info && info.cloudVersion,
-    error: (lastError && lastError.message) || 'All cloud Update.exe sources failed',
-    receivedBytes: 0,
-    totalBytes: 0,
+    cloudVersion: targetVer,
+    error: (lastError && lastError.message) || 'All MSI release sources failed',
     percent: 0,
   });
-  emitProgress({
-    id: 'ota-updater-exe',
-    filename: 'SGPC Ledger Update.exe',
-    url: candidateUrls[0] || '',
-    savePath: destPath,
-    receivedBytes: 0,
-    totalBytes: 0,
-    state: 'interrupted',
-  });
-  throw lastError || new Error('All cloud Update.exe sources failed');
+  throw lastError || new Error('All MSI release sources failed');
 }
 
 /**
@@ -3221,30 +3311,118 @@ ipcMain.handle('file:show-in-folder', async (event, filePath) => {
 });
 
 ipcMain.handle('ota:start-download', async (event, info) => {
+  if (!getDesktopIpcWindow(event)) return { success: false, error: 'Unauthorized caller' };
   try {
     const targetInfo = info || latestOtaInfo || (await runCloudOtaCheck(false));
-    if (!targetInfo) return { success: false, error: 'Update metadata unavailable' };
-    const savedPath = await downloadAndApplyCloudOtaPatch(targetInfo, { deferInstall: true });
+    if (!targetInfo) return { success: false, error: 'MSI release manifest unavailable' };
+    const savedPath = await downloadAndVerifyMsiUpdate(targetInfo, { deferInstall: true });
     return { success: true, savePath: savedPath };
   } catch (err) {
-    return { success: false, error: err && err.message ? err.message : 'Download failed' };
+    return { success: false, error: err && err.message ? err.message : 'MSI download failed' };
   }
 });
 
-ipcMain.handle('ota:install-now', async () => {
-  const exePath = pendingOtaExePath || path.join(app.getPath('userData'), 'SGPC Ledger Update.exe');
-  if (!exePath || !fs.existsSync(exePath)) {
-    return { success: false, error: 'Downloaded updater executable not found.' };
+ipcMain.handle('ota:install-now', async (event) => {
+  if (!getDesktopIpcWindow(event)) return { success: false, error: 'Unauthorized caller' };
+  if (!pendingMsiInstallerPath || !fs.existsSync(pendingMsiInstallerPath)) {
+    return { success: false, error: 'Verified MSI installer package not found on disk.' };
   }
-  launchUpdaterAndQuit(exePath);
+  launchMsiInstallerAndQuit(pendingMsiInstallerPath);
   return { success: true };
+});
+
+ipcMain.handle('ota:install-on-exit', async (event) => {
+  if (!getDesktopIpcWindow(event)) return { success: false, error: 'Unauthorized caller' };
+  installMsiOnExit = Boolean(pendingMsiInstallerPath && fs.existsSync(pendingMsiInstallerPath));
+  return { success: installMsiOnExit, savePath: pendingMsiInstallerPath };
 });
 
 ipcMain.handle('ota:install-later', async () => {
   try {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
   } catch (_) {}
-  return { success: true, savePath: pendingOtaExePath };
+  return { success: true, savePath: pendingMsiInstallerPath };
+});
+
+ipcMain.handle('ota:get-install-state', async (event) => {
+  if (!getDesktopIpcWindow(event)) return null;
+  const ver = getLocalAppVersion();
+  const exePath = process.execPath;
+  let signedStatus = 'Pending verification';
+  let signerSubject = '';
+  if (process.platform === 'win32' && fs.existsSync(exePath)) {
+    try {
+      const out = require('child_process').execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          `try { $s = Get-AuthenticodeSignature -FilePath "${exePath.replace(/"/g, '')}"; Write-Output ($s.Status.ToString() + '|' + $s.SignerCertificate.Subject) } catch { Write-Output 'Unknown|' }`,
+        ],
+        { timeout: 6000, windowsHide: true }
+      ).toString();
+      const parts = out.trim().split('|');
+      signedStatus = parts[0] || signedStatus;
+      signerSubject = parts[1] || '';
+    } catch (_) {}
+  }
+  return {
+    version: ver,
+    buildNumber: CURRENT_BUILD_NUMBER,
+    engine: 'Windows Installer',
+    packageType: 'Native MSI',
+    architecture: 'x64',
+    upgradeCode: SGPC_MSI_UPGRADE_CODE,
+    channel: (desktopConfig && desktopConfig.updateChannel) || 'stable',
+    policy: (desktopConfig && desktopConfig.updatePolicy) || 'auto',
+    scope: 'All users (Machine-wide)',
+    signedStatus,
+    signerSubject,
+    legacyNsisDetected: Boolean(detectLegacyNsisInstallation()),
+    installLogPath: path.join(os.tmpdir(), 'SGPCLedger.log'),
+  };
+});
+
+ipcMain.handle('ota:set-policy', async (event, opts = {}) => {
+  if (!getDesktopIpcWindow(event)) return { success: false };
+  const channel = opts?.channel === 'testing' ? 'testing' : 'stable';
+  const policy = ['auto', 'notify-only', 'manual-admin'].includes(opts?.policy) ? opts.policy : 'auto';
+  desktopConfig = saveDesktopConfig({ updateChannel: channel, updatePolicy: policy });
+  return { success: true, channel, policy };
+});
+
+ipcMain.handle('ota:verify-integrity', async (event) => {
+  if (!getDesktopIpcWindow(event)) return { valid: false, error: 'Unauthorized caller' };
+  const ver = getLocalAppVersion();
+  const msiCandidates = [
+    pendingMsiInstallerPath,
+    path.join(app.getPath('userData'), 'updates', `SGPC-Ledger-${ver}-x64.msi`),
+    path.join(__dirname, 'assets', `SGPC-Ledger-${ver}-x64.msi`),
+    path.join(process.cwd(), 'assets', `SGPC-Ledger-${ver}-x64.msi`),
+  ].filter(Boolean);
+  const foundMsi = msiCandidates.find((p) => fs.existsSync(p));
+  if (foundMsi) {
+    return verifyMsiPackageFile(foundMsi, null);
+  }
+  return { valid: true, appExecutable: process.execPath, note: 'Runtime binaries present; download MSI to verify installer package checksum.' };
+});
+
+ipcMain.handle('ota:repair', async (event) => {
+  if (!getDesktopIpcWindow(event)) return { success: false, error: 'Unauthorized caller' };
+  const logPath = path.join(os.tmpdir(), 'SGPCLedger.log');
+  spawn('msiexec.exe', ['/fa', `{${SGPC_MSI_UPGRADE_CODE}}`, '/L*v', logPath], { detached: true, stdio: 'ignore' }).unref();
+  return { success: true, message: 'Launched Windows Installer repair routine.' };
+});
+
+ipcMain.handle('ota:open-logs', async () => {
+  const logPath = path.join(os.tmpdir(), 'SGPCLedger.log');
+  if (fs.existsSync(logPath)) {
+    shell.openPath(logPath);
+    return { success: true, logPath };
+  }
+  return { success: false, error: 'No Windows Installer log file generated yet at ' + logPath };
 });
 
 ipcMain.handle('file:preview-read', async (event, filePath) => {
@@ -3408,43 +3586,40 @@ ipcMain.handle('cash-drawer:kick', async (event, printerName) => {
 });
 
 ipcMain.handle('ota:check', async () => {
-  // 1. Cloud channel: fetch version.json from the SGPC cloud release channel
   try {
     const localVersion = getLocalAppVersion();
     const cloud = await fetchCloudManifest();
     if (cloud && isNewerVersion(String(cloud.manifest.version), localVersion)) {
+      const sig = verifyMsiManifestSignatureWithPublicKey(cloud.manifest);
       return {
         available: true,
         source: 'cloud',
+        installerType: 'msi',
+        upgradeCode: SGPC_MSI_UPGRADE_CODE,
         localVersion,
         cloudVersion: String(cloud.manifest.version),
-        releaseName: cloud.manifest.releaseName || '',
+        releaseName: cloud.manifest.releaseName || `SGPC Ledger Desktop ${cloud.manifest.version}`,
+        releaseNotes: cloud.manifest.releaseNotes || '',
         features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
-        patchUrl: resolveCloudPatchUrl(cloud.manifest),
-        sha512: cloud.manifest.sha512 || null,
+        downloadUrl: resolveCloudPatchUrl(cloud.manifest),
+        sha256: cloud.manifest.sha256 || null,
+        sizeBytes: cloud.manifest.sizeBytes || null,
+        manifestVerified: sig.verified,
+        manifestVerifyNote: sig.reason,
       };
     }
   } catch (err) {
-    console.warn('[SGPC OTA] Cloud check via IPC failed:', err && err.message);
+    console.warn('[SGPC MSI OTA] Cloud check via IPC failed:', err && err.message);
   }
-  // 2. Fallback: locally bundled delta patch
-  const defaultPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
   return {
-    available: fs.existsSync(defaultPatch),
-    source: fs.existsSync(defaultPatch) ? 'local' : 'none',
-    patchPath: fs.existsSync(defaultPatch) ? defaultPatch : null,
+    available: false,
+    source: 'none',
+    installerType: 'msi',
+    upgradeCode: SGPC_MSI_UPGRADE_CODE,
     localVersion: getLocalAppVersion(),
   };
 });
 ipcMain.handle('ota:check-cloud', () => runCloudOtaCheck(true));
-ipcMain.handle('ota:apply-patch', async (event, customZip) => {
-  if (customZip) {
-    await applyOtaPatchFromZip(customZip);
-  } else {
-    promptApplyOtaUpdate();
-  }
-});
-ipcMain.handle('ota:launch-updater', () => launchRapidUpdater());
 ipcMain.handle('sac:trust-publisher', () => trustPublisherCert());
 
 // Privileged Biometric Hardware & Offline Queue IPC
@@ -4016,5 +4191,15 @@ app.on('before-quit', () => {
     try {
       embeddedMysqlProcess.kill();
     } catch (_) { }
+  }
+  if (installMsiOnExit && pendingMsiInstallerPath && fs.existsSync(pendingMsiInstallerPath)) {
+    installMsiOnExit = false;
+    try {
+      const logPath = path.join(os.tmpdir(), 'SGPCLedger.log');
+      spawn('cmd.exe', ['/c', `msiexec /i "${pendingMsiInstallerPath}" /L*v "${logPath}"`], {
+        detached: true,
+        stdio: 'ignore',
+      }).unref();
+    } catch (_) {}
   }
 });

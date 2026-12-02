@@ -34,6 +34,7 @@ __pycache__/
 .env.local
 .env.*.local
 *.pem
+!build/ota-manifest-public.pem
 *.keystore
 *.jks
 *.p12
@@ -45,9 +46,12 @@ studio-*.json
 
 # Binary executables and large installers (>100MB rejected by GitHub)
 *.exe
+*.msi
 assets/*.exe
+assets/*.msi
 assets/*.zip
 public/assets/*.exe
+public/assets/*.msi
 !public/assets/SGPC Ledger Update.exe
 public/assets/*.zip
 Api_Realtime.com/Application/bin/
