@@ -984,9 +984,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">Go To / Search anything...</span>
           <Kbd className="h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66]">Ctrl+K</Kbd>
         </button>
-        <div className="shrink-0 rounded-md border border-white/15 bg-white/95 px-2 text-[#173B66]" data-fy-selector>
-          <FinancialYearSelector />
-        </div>
       </nav>
 
       <DesktopWorkspaceCommands
@@ -1255,48 +1252,48 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {prefs.layoutMode !== 'focus' && (
         <div
           aria-label="Desktop utility bar"
-          className="no-print flex items-center justify-between gap-2 px-2.5 h-8 bg-[#E6ECF4] border-t border-[#D5DFE9] text-[11px] text-[#172B45] overflow-x-auto shrink-0"
+          className="no-print flex items-center justify-between gap-3 px-4 min-h-14 py-2 bg-[#E6ECF4] border-t border-[#D5DFE9] text-sm text-[#172B45] overflow-x-auto shrink-0"
         >
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => openCommandPanel('file')}
               title="File commands & workspace export"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-[#102D50]" /> File
+              <FolderOpen className="h-4 w-4 text-[#102D50]" /> File
             </button>
             <button
               type="button"
               onClick={() => openCommandPanel('view')}
               title="View, Focus Mode & Density options"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <LayoutTemplate className="h-3.5 w-3.5 text-[#102D50]" /> View
+              <LayoutTemplate className="h-4 w-4 text-[#102D50]" /> View
             </button>
             <button
               type="button"
               onClick={() => openCommandPanel('tools')}
               title="Explorer, Cloud Diagnostics & Tools"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <Wrench className="h-3.5 w-3.5 text-[#102D50]" /> Tools
+              <Wrench className="h-4 w-4 text-[#102D50]" /> Tools
             </button>
             <button
               type="button"
               onClick={() => setPrefsOpen(true)}
               title="Desktop Layout, Density & Theme Settings (F12)"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <Settings className="h-3.5 w-3.5 text-[#102D50]" /> Settings
+              <Settings className="h-4 w-4 text-[#102D50]" /> Settings
             </button>
             <button
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=backup', 'OS')}
               title="Encrypted Local Backup & Snapshot Vault (Ctrl+Shift+B)"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <DatabaseBackup className="h-3.5 w-3.5 text-[#102D50]" /> Backup
+              <DatabaseBackup className="h-4 w-4 text-[#102D50]" /> Backup
             </button>
             <button
               type="button"
@@ -1308,25 +1305,25 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 });
               }}
               title="Sync & Refresh (F5)"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#102D50]" /> Sync
+              <RefreshCw className="h-4 w-4 text-[#102D50]" /> Sync
             </button>
             <button
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=devices', 'OS')}
               title="Biometric, Tally & Device Centre"
-              className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold hover:bg-white"
             >
-              <MonitorSmartphone className="h-3.5 w-3.5 text-[#102D50]" /> Devices
+              <MonitorSmartphone className="h-4 w-4 text-[#102D50]" /> Devices
             </button>
             <button
               type="button"
               onClick={() => setKeyGuideManagerOpen(true)}
               title="SGPC KeyGuide — 3-Level Shortcuts & Conflict Editor (Ctrl+/)"
-              className="inline-flex items-center gap-1 rounded border border-[#D4A843]/60 bg-[#FAF6EE] px-2 py-0.5 font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#D4A843]/60 bg-[#FAF6EE] px-3.5 text-sm font-semibold text-[#102D50] hover:bg-[#F5E6C4]"
             >
-              <Keyboard className="h-3.5 w-3.5 text-[#B4851E]" /> KeyGuide
+              <Keyboard className="h-4 w-4 text-[#B4851E]" /> KeyGuide
             </button>
             <button
               type="button"
@@ -1339,16 +1336,23 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               }
               title="Toggle Split-Screen Side-by-Side Workspace"
               className={cn(
-                'inline-flex items-center gap-1 rounded border px-2 py-0.5 font-semibold transition-colors',
+                'inline-flex h-10 items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors',
                 prefs.splitScreenPath
                   ? 'border-[#102D50] bg-[#102D50] text-white'
                   : 'border-[#C7D4E4] bg-white text-[#102D50] hover:bg-slate-50'
               )}
             >
-              <Columns2 className="h-3.5 w-3.5" /> Split View
+              <Columns2 className="h-4 w-4" /> Split View
             </button>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              data-fy-selector
+              title="Switch Active Financial Year (F3)"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border-2 border-[#102D50]/30 bg-white px-3 py-1 text-sm font-semibold text-[#173B66] shadow-sm"
+            >
+              <FinancialYearSelector />
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -1357,27 +1361,27 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 else setAboutOpen(true);
               }}
               title="Check for Desktop Updates (Ctrl+Shift+U)"
-              className="inline-flex items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 py-0.5 font-semibold text-[#102D50] hover:bg-slate-50"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#C7D4E4] bg-white px-3.5 text-sm font-semibold text-[#102D50] hover:bg-slate-50"
             >
-              <DownloadCloud className="h-3.5 w-3.5 text-[#102D50]" /> Updates
+              <DownloadCloud className="h-4 w-4 text-[#102D50]" /> Updates
             </button>
             <button
               type="button"
               onClick={() => navigateTo('/dashboard/desktop-os?tab=copilot', 'OS')}
               title="SGPC Copilot — Institutional Assistant (Ctrl+Shift+A)"
-              className="inline-flex items-center gap-1 rounded border border-[#102D50]/30 bg-[#102D50] px-2 py-0.5 font-semibold text-white hover:bg-[#173B66]"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#102D50]/30 bg-[#102D50] px-3.5 text-sm font-semibold text-white hover:bg-[#173B66]"
             >
-              <Bot className="h-3.5 w-3.5 text-[#F8D26A]" /> Copilot
+              <Bot className="h-4 w-4 text-[#F8D26A]" /> Copilot
             </button>
           </div>
         </div>
       )}
 
-      {/* Status Bar (~26px target) with Independently Verified Sync Indicators */}
+      {/* Status Bar (~32px) with Independently Verified Sync Indicators */}
       {prefs.showStatusBar && (
         <footer
           className={cn(
-            'flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
+            'flex items-center justify-between px-4 h-8 text-xs border-t shrink-0',
             themeTokens.statusBg
           )}
         >
@@ -1412,7 +1416,17 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             <span className="hidden md:inline">Portal: {portalId}</span>
-            <span>FY {selectedFinancialYear || '2026-27'}</span>
+            <button
+              type="button"
+              onClick={() => {
+                const fyTrigger = document.querySelector<HTMLElement>('[aria-label="Desktop utility bar"] [data-fy-selector] [role="combobox"], [data-fy-selector] [role="combobox"]');
+                fyTrigger?.click();
+              }}
+              title="Change Financial Year (F3)"
+              className="rounded bg-[#D4A843]/20 px-1.5 py-0.5 font-mono font-bold text-[#F8D26A] hover:bg-[#D4A843]/30"
+            >
+              FY {selectedFinancialYear || '2026-27'}
+            </button>
             <button
               type="button"
               onClick={() => setAppLocked(true)}
