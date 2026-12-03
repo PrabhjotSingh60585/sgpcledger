@@ -39,6 +39,10 @@
 - **Full Baseline Test Run Observation (`npm run test`, 35 suites)**:
   - **262 passed, 24 failed** out of 287 assertions. Existing pre-stabilization failures remain open for Batch 2/3 remediation in `scripts/admin-dashboard-navigation.test.js` (2), `scripts/attendance-log-import.test.js` (1), `scripts/budget-workflow-reorganisation.test.js` (3), `scripts/purchase-management-redesign.test.js` (4), `scripts/responsive-ui-plan.test.js` (2), `scripts/salary-desk-3.test.js` (1), `scripts/tally-budget-control-plan.test.js` (5), and `scripts/unified-financial-management.test.js` (6).
 
+- **Batch 3 Remediations (`FIN-01` & Remaining API Audit)**:
+  - Audited remaining 25 API routes: confirmed `forms/google/*` (`authorizeGmailBranch`), `pos/*` (`authenticatePosRequest`), and `biometric/sync` (`authenticateBiometricRequest`) enforce route-level auth; hardened `src/app/api/banking/dynamic-qr/route.ts` and `src/app/api/v1/payments/route.ts` to enforce server-side `validatePublicFeePayment` for student payments and `getRequestPrincipal` for unlinked branch QR creation.
+  - Triaged `npm run test` baseline failures: confirmed `unified-financial-management.test.js` (`2..7`) fails because `DEFAULT_ACCOUNTS` in `src/lib/accounts-store.ts` was intentionally cleared to `[]` to eliminate demo data, and `admin-dashboard-navigation.test.js` checks a pre-Desktop-5.0 regex; retained without modifying assertions (`Section B.5`).
+
 ## 3. Open Blockers / Pending Phases
 
 - **P0-005 (`payment-security.test.js` & `staff-login-and-2fa-eligibility.test.js`)**: Both suites passed locally (`21/21` and `14/14`), including with blank `FIREBASE_*` env vars, though `razorpay_config` logs `PERMISSION_DENIED` fallback notices. Exact CI job log recovery from GitHub Actions run `46933265513/job/143649840700` requires authenticated `gh` / GitHub token inspection (`BLOCKED` in offline shell).

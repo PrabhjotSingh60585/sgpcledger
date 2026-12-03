@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { resolveTrustBankConfig, generateDynamicUpiQrDataUrl } from '@/lib/dynamic-upi-qr';
+import { validatePublicFeePayment } from '@/lib/payments/server-fee-validation';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,11 +44,40 @@ export async function POST(request: Request) {
       );
     }
 
-    const roundedAmount = Math.round(parsedAmount * 100) / 100;
+    let roundedAmount = Math.round(parsedAmount * 100) / 100;
+    let authoritativeStudentName = studentName;
+    let authoritativeAdmissionNo = admissionNo;
+    let authoritativeBranchId = branchId;
+    let authoritativeFeeHeads = feeHeads;
+
+    const db = getAdminDb();
+    if (studentId) {
+      if (!db) {
+        return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 503 });
+      }
+      const validation = await validatePublicFeePayment(db, {
+        studentId,
+        amount: parsedAmount,
+        branchId,
+      });
+      if (!validation.ok) {
+        return NextResponse.json({ success: false, error: validation.error }, { status: validation.status });
+      }
+      roundedAmount = validation.amountPaise / 100;
+      authoritativeStudentName = validation.studentName;
+      authoritativeAdmissionNo = validation.admissionNo;
+      authoritativeBranchId = validation.branchId;
+      authoritativeFeeHeads = validation.feeHeads;
+    } else {
+      const principal = await getRequestPrincipal(request);
+      if (!principal || !principal.isManagement) {
+        return NextResponse.json({ success: false, error: 'Unauthorized: studentId or authenticated branch management session required.' }, { status: 401 });
+      }
+    }
     const amountPaise = Math.round(roundedAmount * 100);
 
     // 2. Resolve Trust Bank Account & Verified VPA
-    const trustConfig = await resolveTrustBankConfig(branchId);
+    const trustConfig = await resolveTrustBankConfig(authoritativeBranchId);
     if (!trustConfig.vpa) {
       return NextResponse.json(
         {
@@ -57,7 +88,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getAdminDb();
     const now = new Date();
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString(); // 15-minute validity window

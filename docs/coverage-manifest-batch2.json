@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-03T14:42:04.826Z",
+  "generatedAt": "2026-12-03T14:51:32.801Z",
   "counts": {
     "pages": 141,
     "apiRoutes": 169,
-    "unguardedApiRoutes": 25,
+    "unguardedApiRoutes": 23,
     "ipcHandlers": 62
   },
   "unguardedApiRoutes": [
@@ -33,14 +33,6 @@
     {
       "path": "src/app/api/auth/regenerate-signup-code/route.ts",
       "methods": [],
-      "authStatus": "UNCLASSIFIED_UNGUARDED"
-    },
-    {
-      "path": "src/app/api/banking/dynamic-qr/route.ts",
-      "methods": [
-        "GET",
-        "POST"
-      ],
       "authStatus": "UNCLASSIFIED_UNGUARDED"
     },
     {
@@ -176,14 +168,6 @@
       "path": "src/app/api/v1/payments/[id]/route.ts",
       "methods": [
         "GET"
-      ],
-      "authStatus": "UNCLASSIFIED_UNGUARDED"
-    },
-    {
-      "path": "src/app/api/v1/payments/route.ts",
-      "methods": [
-        "GET",
-        "POST"
       ],
       "authStatus": "UNCLASSIFIED_UNGUARDED"
     },
@@ -652,7 +636,7 @@
         "GET",
         "POST"
       ],
-      "authStatus": "UNCLASSIFIED_UNGUARDED"
+      "authStatus": "AUTH_CONTEXT"
     },
     {
       "path": "src/app/api/banking/sgpc-gateway/route.ts",
@@ -1447,7 +1431,7 @@
         "GET",
         "POST"
       ],
-      "authStatus": "UNCLASSIFIED_UNGUARDED"
+      "authStatus": "AUTH_CONTEXT"
     },
     {
       "path": "src/app/api/verify/route.ts",

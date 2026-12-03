@@ -135,4 +135,9 @@ test('Batch 2 API Auth Hardening: Previously unguarded admin, SMTP, dispatch, D1
 
   const dbSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/super-admin/database/route.ts'), 'utf8');
   assert.ok(!dbSrc.includes("searchParams.get('requesterRole')"), 'Must never trust query-param requesterRole');
+
+  const qrSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/banking/dynamic-qr/route.ts'), 'utf8');
+  const v1PaySrc = fs.readFileSync(path.join(ROOT, 'src/app/api/v1/payments/route.ts'), 'utf8');
+  assert.ok(qrSrc.includes('validatePublicFeePayment'), 'dynamic-qr must validate student fee amount server-side');
+  assert.ok(v1PaySrc.includes('validatePublicFeePayment'), 'v1/payments must validate student fee amount server-side');
 });

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import QRCode from 'qrcode';
 import { resolveTrustBankConfig } from '@/lib/dynamic-upi-qr';
+import { validatePublicFeePayment } from '@/lib/payments/server-fee-validation';
+import { getRequestPrincipal } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,9 +47,32 @@ export async function POST(request: Request) {
     const branchId = metadata.branchId || '';
 
     const db = getAdminDb();
+    let finalStudentName = studentName;
+    let finalAdmissionNo = admissionNo;
+    let finalBranchId = branchId;
+    if (studentId) {
+      if (!db) {
+        return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 503 });
+      }
+      const validation = await validatePublicFeePayment(db, { studentId, amount: numAmount, branchId });
+      if (!validation.ok) {
+        return NextResponse.json({ success: false, error: validation.error }, { status: validation.status });
+      }
+      finalPaise = validation.amountPaise;
+      numAmount = finalPaise / 100;
+      finalStudentName = validation.studentName;
+      finalAdmissionNo = validation.admissionNo;
+      finalBranchId = validation.branchId;
+    } else {
+      const principal = await getRequestPrincipal(request);
+      if (!principal || !principal.isManagement) {
+        return NextResponse.json({ success: false, error: 'Unauthorized: Valid studentId or authenticated management session required.' }, { status: 401 });
+      }
+    }
+
     let trustConfig;
     try {
-      trustConfig = await resolveTrustBankConfig(branchId);
+      trustConfig = await resolveTrustBankConfig(finalBranchId);
     } catch (error: any) {
       return NextResponse.json({
         success: false,
