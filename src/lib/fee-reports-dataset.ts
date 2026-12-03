@@ -4,7 +4,7 @@ import { downloadExcelReport } from '@/lib/reporting/excel-report-builder';
 import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting/report-types';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { calculateStudentFeeSummary, isCountableReceipt, resolveStudentFeePosition, resolveStudentFeeStructure, type StudentFeeAccountingSummary } from '@/lib/fee-calculation';
-import { buildFeeTotalsById, computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';
+import { buildFeeTotalsById, computeFeeColumnTotals, deriveFeeReportStats, isFeeCountColumn, isFeeMoneyColumn, remapReportRowsToColumns, toFeeNumber } from '@/lib/fee-report-totals';
 import { formatInstitutionDate, getReportFinancialYearRange, parseReportRecordDate } from '@/lib/reporting/report-record-period';
 import { openPdfDesignerWorkspace } from '@/lib/desktop-document-workspace';
 import { buildPdfReportBytes, downloadPdfReport } from '@/lib/reporting/pdf-report-builder';
@@ -1228,9 +1228,13 @@ export async function exportReportToPdf(
           title: sig.title, name: sig.name, designation: sig.designation,
         }));
         const configuredColumns = [...pdf.columns].filter((column) => column.visible).sort((a, b) => a.order - b.order);
-        if (configuredColumns.length && payload.tableData.columns.length && reportData.reportId !== 'student-register') {
+        const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
+        // Fee reports are generated per report shape while a saved template may
+        // belong to a differently shaped report. Applying that template would
+        // hide or relabel real columns, so overrides only apply on a 1:1 match.
+        const templateMatchesReportShape = allConfiguredColumns.length === payload.tableData.columns.length;
+        if (configuredColumns.length && payload.tableData.columns.length && reportData.reportId !== 'student-register' && templateMatchesReportShape) {
           const sourceColumns = payload.tableData.columns;
-          const allConfiguredColumns = [...pdf.columns].sort((a, b) => a.order - b.order);
           const mappedColumns: ReportColumn[] = [];
           for (const column of configuredColumns) {
             const exact = sourceColumns.find((source) => source.id === column.id);
@@ -1247,6 +1251,9 @@ export async function exportReportToPdf(
             }
           }
           if (mappedColumns.length) {
+            // Rows are positional arrays, so they must be re-indexed with the
+            // columns; otherwise every value shifts under the wrong header.
+            payload.tableData.rows = remapReportRowsToColumns(sourceColumns, mappedColumns, payload.tableData.rows);
             payload.tableData.columns = mappedColumns;
             if (new Set(mappedColumns.map(({ id }) => id)).size < sourceColumns.length) {
               payload.metadata.status = payload.metadata.status === 'Incomplete report' ? 'Incomplete partial extract' : 'Partial extract';

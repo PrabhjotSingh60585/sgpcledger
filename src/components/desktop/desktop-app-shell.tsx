@@ -946,7 +946,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     >
       <nav
         aria-label="Desktop categories"
-        className={cn('no-print flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
+        className={cn('no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-hidden border-b px-2 py-1', themeTokens.ribbonBg)}
       >
         {authorizedCategories.map((category) => {
           const categoryPathMap: Record<string, string> = {
@@ -990,7 +990,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               )}
             >
               <span className="rounded bg-black/15 px-1 font-mono text-[10px]">{category.keyGuideLetter}</span>
-              {isPunjabi ? category.punjabiLabel : category.label}
+              <span className="hidden truncate xl:inline">{isPunjabi ? category.punjabiLabel : category.label}</span>
             </button>
           );
         })}
@@ -1029,9 +1029,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">Go To / Search anything...</span>
           <Kbd className="h-4 border-[#BDCDDE] bg-[#EDF3FA] text-[10px] text-[#173B66]">Ctrl+K</Kbd>
         </button>
-        <div className="shrink-0 rounded-md border border-white/15 bg-white/95 px-2 text-[#173B66]" data-fy-selector>
-          <FinancialYearSelector />
-        </div>
       </nav>
 
       <DesktopWorkspaceCommands
@@ -1472,7 +1469,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             <span className="hidden md:inline">Portal: {portalId}</span>
-            <span>FY {selectedFinancialYear || '2026-27'}</span>
+            <span className="flex items-center gap-1" data-fy-selector>
+              <FinancialYearSelector compact />
+            </span>
             <button
               type="button"
               onClick={() => setAppLocked(true)}

@@ -693,6 +693,37 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
                 </div>
               </div>
 
+              {/* Daily closing KPI pie charts: collection modes, cash movement
+                  and document audit share, computed from today's records. */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <ClosingDonut
+                  title="Fee Collection Mix"
+                  total={feeSummary.cashAmount + feeSummary.chequeAmount + feeSummary.onlineAmount}
+                  segments={[
+                    { label: 'Cash', value: feeSummary.cashAmount, color: '#10b981' },
+                    { label: 'Cheque / Bank', value: feeSummary.chequeAmount, color: '#3b82f6' },
+                    { label: 'Online / UPI', value: feeSummary.onlineAmount, color: '#f59e0b' },
+                  ]}
+                />
+                <ClosingDonut
+                  title="Cash Movement"
+                  total={openingCash + cashReceivedToday + cashPaidToday}
+                  segments={[
+                    { label: 'Opening Cash', value: openingCash, color: '#64748b' },
+                    { label: 'Received Today', value: cashReceivedToday, color: '#10b981' },
+                    { label: 'Paid Today', value: cashPaidToday, color: '#f43f5e' },
+                  ]}
+                />
+                <ClosingDonut
+                  title="Voucher & Document Audit"
+                  total={Math.max(1, vouchersGeneratedCount)}
+                  segments={[
+                    { label: 'With Verified Proofs', value: Math.max(0, vouchersGeneratedCount - missingSupportingDocsCount), color: '#10b981' },
+                    { label: 'Missing Documents', value: missingSupportingDocsCount, color: '#f43f5e' },
+                  ]}
+                />
+              </div>
+
               <div className="space-y-2">
                 <Label className="text-xs font-black uppercase text-muted-foreground">Accountant / Cashier Notes &amp; Observations</Label>
                 <Textarea
@@ -797,5 +828,53 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         </DialogContent>
       </Dialog>
     </Dialog>
+  );
+}
+
+/** Compact donut chart for the daily closing KPI strip (no extra dependency). */
+function ClosingDonut({
+  title,
+  total,
+  segments,
+}: {
+  title: string;
+  total: number;
+  segments: Array<{ label: string; value: number; color: string }>;
+}) {
+  const safeTotal = Math.max(1, total || 0);
+  const stops: string[] = [];
+  let cursor = 0;
+  segments.forEach((segment) => {
+    const share = (Math.max(0, segment.value || 0) / safeTotal) * 100;
+    stops.push(`${segment.color} ${cursor}% ${cursor + share}%`);
+    cursor += share;
+  });
+  if (cursor < 100) stops.push(`#e2e8f0 ${cursor}% 100%`);
+
+  return (
+    <Card className="rounded-2xl border-none shadow-md bg-white dark:bg-slate-900">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex items-center gap-4">
+        <div
+          className="relative h-24 w-24 shrink-0 rounded-full"
+          style={{ background: `conic-gradient(${stops.join(', ')})` }}
+          role="img"
+          aria-label={`${title} composition`}
+        >
+          <div className="absolute inset-[24%] rounded-full bg-white dark:bg-slate-900" />
+        </div>
+        <ul className="space-y-1 text-[11px] font-semibold min-w-0">
+          {segments.map((segment) => (
+            <li key={segment.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: segment.color }} />
+              <span className="text-slate-600 dark:text-slate-300 truncate">{segment.label}</span>
+              <span className="font-mono text-slate-900 dark:text-slate-100">{INR(segment.value || 0)}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

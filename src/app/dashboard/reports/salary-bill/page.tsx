@@ -411,13 +411,27 @@ const EditableSalaryRow = ({
                 existingDed.push({ id: 'tds-194c', name: 'Fleet TDS (194C)', value: tdsVal, calculationType: 'Fixed', isAttendanceBased: false, isCustom: true, isApplicable: true });
             }
             updated.deductions = existingDed;
-        } else if (field === 'baseAmount' || field === 'payableDays') {
-            const days = field === 'payableDays' ? Math.round(Number(value) || 0) : (updated.payableDays || 0);
+        } else if (field === 'baseAmount' || field === 'payableDays' || field === 'lwp' || field === 'breakDays') {
             const totalD = updated.totalDays || 30;
             const bAmt = field === 'baseAmount' ? Math.round(Number(value) || 0) : baseAmount;
             const rBase = bAmt + incrementAmount;
+
+            if (field === 'baseAmount') updated.baseAmount = bAmt;
+            if (field === 'payableDays') updated.payableDays = Math.round(Number(value) || 0);
+            if (field === 'lwp') updated.lwp = Math.max(0, Math.min(totalD, Math.round(Number(value) || 0)));
+            if (field === 'breakDays') updated.breakDays = Math.max(0, Math.min(totalD, Math.round(Number(value) || 0)));
+
+            // Payable days are derived from unpaid (LWP) and break days so the
+            // basic and prorated salary always follow the attendance.
+            const lwpDays = Math.max(0, Math.min(totalD, Math.round(Number(updated.lwp) || 0)));
+            const breakDays = Math.max(0, Math.min(totalD - lwpDays, Math.round(Number(updated.breakDays) || 0)));
+            const days = field === 'payableDays'
+                ? Math.round(Number(value) || 0)
+                : Math.max(0, totalD - lwpDays - breakDays);
+            updated.lwp = lwpDays;
+            updated.breakDays = breakDays;
+            updated.payableDays = days;
             const newBasic = Math.round(rBase * (days / totalD));
-            updated[field as 'baseAmount' | 'payableDays'] = Math.round(Number(value) || 0);
             updated.basicSalary = newBasic;
 
             if (isVanContractor) {
@@ -507,6 +521,14 @@ const EditableSalaryRow = ({
 
     const empEpf = (localSalary.deductions || []).find(x => x.name.toLowerCase() === 'epf')?.value || 0;
     const empEsi = (localSalary.deductions || []).find(x => x.name.toLowerCase() === 'esi')?.value || 0;
+
+    // Attendance-driven proration: unpaid (LWP) and break days reduce the
+    // payable days, and the basic / prorated salary follow those days.
+    const totalDaysForSalary = Math.max(1, Math.round(Number(localSalary.totalDays) || 30));
+    const lwpDays = Math.max(0, Math.min(totalDaysForSalary, Math.round(Number(localSalary.lwp) || 0)));
+    const breakDaysCount = Math.max(0, Math.min(totalDaysForSalary - lwpDays, Math.round(Number(localSalary.breakDays) || 0)));
+    const payableDaysCount = Math.max(0, totalDaysForSalary - lwpDays - breakDaysCount);
+    const proratedBasicSalary = Math.round((baseAmount + incrementAmount) * (payableDaysCount / totalDaysForSalary));
     const totalRowDeductions = isVanContractor ? vanTdsDeduction : Math.round(empEpf + empEsi);
     const vanCount = vanBreakdownList.length;
     const isRowApproved = isApproved || localSalary.status === 'approved' || (localSalary.status as string) === 'disbursed';
@@ -552,11 +574,11 @@ const EditableSalaryRow = ({
                         <TableCell className="text-right pr-3 font-bold text-[10px] text-slate-900 tabular-nums">
                             {currencyFormatter.format(revisedBase)}
                         </TableCell>
-                        <TableCell className="text-center font-bold text-[10px] text-slate-800 tabular-nums">
-                            {localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))}
-                        </TableCell>
+                        <TableCell className="text-center font-bold text-[10px] text-rose-600 tabular-nums">{lwpDays}</TableCell>
+                        <TableCell className="text-center font-bold text-[10px] text-amber-600 tabular-nums">{breakDaysCount}</TableCell>
+                        <TableCell className="text-center font-black text-[10px] text-slate-900 tabular-nums">{payableDaysCount}</TableCell>
                         <TableCell className="text-right pr-3 font-bold text-[10px] text-primary bg-primary/5 tabular-nums">
-                            {currencyFormatter.format(Math.round(Number(localSalary.basicSalary) || 0))}
+                            {currencyFormatter.format(Math.round(proratedBasicSalary))}
                         </TableCell>
                         {visibleComponents.map(col => {
                             const val = col.getValue(localSalary, emp);
@@ -603,14 +625,21 @@ const EditableSalaryRow = ({
                         <TableCell className="text-center">
                             <Input
                                 type="number"
-                                value={localSalary.payableDays !== undefined && localSalary.payableDays !== null ? localSalary.payableDays : Math.max(0, (localSalary.totalDays || 30) - Number(localSalary.lwp || 0))}
-                                onChange={e => handleUpdateField('payableDays', e.target.value)}
-                                className={inputClasses}
+                                value={localSalary.lwp ?? 0}
+                                onChange={e => handleUpdateField('lwp', e.target.value)}
+                                className={cn(inputClasses, "text-rose-600")}
                             />
                         </TableCell>
                         <TableCell className="text-center">
-                            <Input type="number" value={localSalary.basicSalary} onChange={e => handleUpdateField('basicSalary', e.target.value)} className={cn(inputClasses, "bg-primary/5 text-primary")} />
+                            <Input
+                                type="number"
+                                value={localSalary.breakDays ?? 0}
+                                onChange={e => handleUpdateField('breakDays', e.target.value)}
+                                className={cn(inputClasses, "text-amber-600")}
+                            />
                         </TableCell>
+                        <TableCell className="text-center font-black text-[10px] text-slate-900 tabular-nums bg-slate-50">{payableDaysCount}</TableCell>
+                        <TableCell className="text-right pr-3 font-black text-[10px] text-primary bg-primary/5 tabular-nums">{currencyFormatter.format(Math.round(proratedBasicSalary))}</TableCell>
                         {visibleComponents.map(col => {
                             if (col.id === 'employer_epf') {
                                 return (
@@ -706,7 +735,7 @@ const EditableSalaryRow = ({
             </TableRow>
             {isVanContractor && isFleetExpanded && (
                 <TableRow className="bg-indigo-50/50 border-b border-indigo-200">
-                    <TableCell colSpan={showRemarks ? 13 : 12} className="p-4">
+                    <TableCell colSpan={11 + visibleComponents.length + (showRemarks ? 1 : 0)} className="p-4">
                         <div className="rounded-2xl bg-white border border-indigo-200 p-4 shadow-md space-y-3">
                             <div className="flex items-center justify-between flex-wrap gap-2">
                                 <div className="flex items-center gap-2">
@@ -810,7 +839,9 @@ const LivePreviewTable = React.memo(({
                         <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]">Basic</TableHead>
                         <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[85px]">Increment</TableHead>
                         <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[90px]">New Basic</TableHead>
-                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-16">Days</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-14">LWP</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-14">Break</TableHead>
+                        <TableHead className="text-white text-[9px] font-black uppercase text-center w-16">Payable Days</TableHead>
                         <TableHead className="text-white text-[9px] font-black uppercase text-right pr-3 min-w-[95px] bg-primary/20">Prorated</TableHead>
                         {visibleComponents.map(col => (
                             <TableHead
@@ -1153,6 +1184,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         try {
             await updateDoc(doc(db, 'salaries', id), {
                 baseAmount: Math.round(Number(updated.baseAmount) || 0),
+                lwp: Math.round(Number(updated.lwp) || 0),
+                breakDays: Math.round(Number(updated.breakDays) || 0),
                 payableDays: updated.payableDays,
                 basicSalary: Math.round(Number(updated.basicSalary) || 0),
                 earnings: updated.earnings,

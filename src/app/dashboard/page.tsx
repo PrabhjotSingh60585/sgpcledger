@@ -15,6 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw, ShieldCheck, Sparkles, Headphones } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuarter, min, max, isValid, parseISO } from 'date-fns';
 import { Input } from '@/components/ui/input';
@@ -42,7 +43,7 @@ export default function DashboardPage() {
   const searchParams = useSearchParams();
   const { isPunjabi } = useLanguage();
   const data = useData();
-  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, allUsers = [], branches = [], advances, expenses, salaries, isLoading, isSuperAdmin } = data;
+  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, allUsers = [], branches = [], advances, expenses, salaries, studentReceipts = [], isLoading, isSuperAdmin } = data;
   const branchAccounts = React.useMemo(() => {
     const merged = new Map<string, any>();
     (branches || []).forEach((branch: any) => {
@@ -463,6 +464,12 @@ export default function DashboardPage() {
         </div>
         <OverviewCards startDate={startDate} endDate={endDate} />
         <DesktopLiveAnalytics startDate={startDate} endDate={endDate} />
+        <DashboardFlowCharts
+          receipts={studentReceipts || []}
+          expenses={expenses || []}
+          startDate={startDate}
+          endDate={endDate}
+        />
       </div>
       </>
       )}
@@ -539,5 +546,122 @@ export default function DashboardPage() {
       <WhatsNewModal open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
       <AdminFeaturesFooter />
     </Tabs>
+  );
+}
+
+/** Fee collection & expense composition pies for the dashboard (no extra deps). */
+function DashboardFlowCharts({
+  receipts,
+  expenses,
+  startDate,
+  endDate,
+}: {
+  receipts: any[];
+  expenses: any[];
+  startDate: string;
+  endDate: string;
+}) {
+  const { receiptMix, expenseMix } = React.useMemo(() => {
+    const within = (value: string) => {
+      const day = String(value || '').slice(0, 10);
+      if (!day) return false;
+      if (startDate && day < startDate) return false;
+      if (endDate && day > endDate) return false;
+      return true;
+    };
+    let cash = 0;
+    let bank = 0;
+    let online = 0;
+    (receipts || []).forEach((receipt: any) => {
+      if (!within(receipt.date || receipt.receiptDate || receipt.paymentDate)) return;
+      const amount = Number(receipt.amount) || 0;
+      const mode = String(receipt.paymentMode || receipt.mode || '').toLowerCase();
+      if (mode.includes('cash')) cash += amount;
+      else if (/cheque|bank|neft|dd|draft/.test(mode)) bank += amount;
+      else online += amount;
+    });
+    let expenseCash = 0;
+    let expenseBank = 0;
+    (expenses || []).forEach((expense: any) => {
+      if (!within(expense.date)) return;
+      const amount = Number(expense.amount) || 0;
+      if (String(expense.paymentMode || 'cash').toLowerCase().includes('cash')) expenseCash += amount;
+      else expenseBank += amount;
+    });
+    return {
+      receiptMix: [
+        { label: 'Cash', value: cash, color: '#10b981' },
+        { label: 'Cheque / Bank', value: bank, color: '#3b82f6' },
+        { label: 'Online / UPI', value: online, color: '#f59e0b' },
+      ],
+      expenseMix: [
+        { label: 'Cash Expenses', value: expenseCash, color: '#f43f5e' },
+        { label: 'Bank Expenses', value: expenseBank, color: '#8b5cf6' },
+      ],
+    };
+  }, [receipts, expenses, startDate, endDate]);
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+      <FlowPie
+        title="Fee Collection Mix"
+        total={receiptMix.reduce((sum, item) => sum + item.value, 0)}
+        segments={receiptMix}
+      />
+      <FlowPie
+        title="Expense Payment Mix"
+        total={expenseMix.reduce((sum, item) => sum + item.value, 0)}
+        segments={expenseMix}
+      />
+    </div>
+  );
+}
+
+function FlowPie({
+  title,
+  total,
+  segments,
+}: {
+  title: string;
+  total: number;
+  segments: Array<{ label: string; value: number; color: string }>;
+}) {
+  const safeTotal = Math.max(1, total || 0);
+  const stops: string[] = [];
+  let cursor = 0;
+  segments.forEach((segment) => {
+    const share = (Math.max(0, segment.value || 0) / safeTotal) * 100;
+    stops.push(`${segment.color} ${cursor}% ${cursor + share}%`);
+    cursor += share;
+  });
+  if (cursor < 100) stops.push(`#e2e8f0 ${cursor}% 100%`);
+
+  return (
+    <Card className="border-none shadow-md bg-white dark:bg-slate-900">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex items-center gap-4">
+        <div
+          className="relative h-24 w-24 shrink-0 rounded-full"
+          style={{ background: `conic-gradient(${stops.join(', ')})` }}
+          role="img"
+          aria-label={title}
+        >
+          <div className="absolute inset-[24%] rounded-full bg-white dark:bg-slate-900" />
+        </div>
+        <ul className="space-y-1 text-[11px] font-semibold min-w-0">
+          {segments.map((segment) => (
+            <li key={segment.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: segment.color }} />
+              <span className="text-slate-600 dark:text-slate-300 truncate">{segment.label}</span>
+              <span className="font-mono text-slate-900 dark:text-slate-100">
+                ₹{(segment.value || 0).toLocaleString('en-IN')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

@@ -115,7 +115,7 @@ export function useFinancialYear() {
   return context;
 }
 
-export function FinancialYearSelector() {
+export function FinancialYearSelector({ compact = false }: { compact?: boolean } = {}) {
   const { selectedFinancialYear, setSelectedFinancialYear, financialYearStartDate, financialYearEndDate } = useFinancialYear();
   const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
   const options = ['ALL', ...Array.from({ length: 15 }, (_, index) => {
@@ -127,8 +127,8 @@ export function FinancialYearSelector() {
   const dateRangeLabel = bounds ? `${bounds.start} to ${bounds.end}` : 'All Dates (Full Range)';
 
   return (
-    <div className="no-print flex items-center gap-2 rounded-xl border bg-card/80 px-3 py-1.5 shadow-sm">
-      <CalendarRange className="h-4 w-4 shrink-0 text-primary" />
+    <div className={compact ? 'no-print flex items-center gap-1' : 'no-print flex items-center gap-2 rounded-xl border bg-card/80 px-3 py-1.5 shadow-sm'}>
+      <CalendarRange className={compact ? 'hidden h-3.5 w-3.5 shrink-0 text-primary' : 'h-4 w-4 shrink-0 text-primary'} />
       <div className="flex flex-col text-left">
         <div className="flex items-center gap-1.5">
           <span className="hidden text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:inline">FY:</span>
@@ -149,9 +149,11 @@ export function FinancialYearSelector() {
             </SelectContent>
           </Select>
         </div>
-        <span className="text-[10px] font-mono font-medium text-slate-500 hidden sm:inline" title="Active Financial Year Date Bounds">
-          {dateRangeLabel}
-        </span>
+        {!compact && (
+          <span className="text-[10px] font-mono font-medium text-slate-500 hidden sm:inline" title="Active Financial Year Date Bounds">
+            {dateRangeLabel}
+          </span>
+        )}
       </div>
     </div>
   );

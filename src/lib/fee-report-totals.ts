@@ -69,6 +69,26 @@ export function isFeeCountColumn(header: string): boolean {
   return /ਗਿਣਤੀ|ਸੰਖਿਆ|^ਵਿਦਿਆਰਥੀ$|^ਕੁੱਲ ਵਿਦਿਆਰਥੀ$|^ਵਿਦਿਆਰਥੀਆਂ ਦੀ ਗਿਣਤੀ$/.test(h);
 }
 
+/**
+ * Re-indexes positional report rows so every cell stays under its own column
+ * after a saved template hides, renames or reorders columns. Keyed rows are
+ * returned untouched because they already carry their column id.
+ */
+export function remapReportRowsToColumns<T extends { id: string }>(
+  sourceColumns: T[],
+  targetColumns: T[],
+  rows: Array<Record<string, any> | any[]>,
+): Array<Record<string, any> | any[]> {
+  const indexById = new Map(sourceColumns.map((column, index) => [column.id, index]));
+  return rows.map((row) => {
+    if (!Array.isArray(row)) return row;
+    return targetColumns.map((column) => {
+      const index = indexById.get(column.id);
+      return index === undefined ? '' : row[index] ?? '';
+    });
+  });
+}
+
 export interface FeeColumnTotals {
   /** Per-column totals aligned with the headers; 0 for non-money columns. */
   columnTotals: number[];
