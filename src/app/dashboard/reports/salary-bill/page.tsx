@@ -921,7 +921,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 setBoxSize(currentUserProfile.salaryPdfSettings.salaryBoxSize);
             }
         }
-    }, [currentUserProfile]);
+    }, [currentUserProfile?.salaryPdfSettings]);
 
     const handleApplyPdfSettings = async () => {
         try {
@@ -945,10 +945,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
     React.useEffect(() => {
         const targetYear = startMonth <= 3 ? profileFyStartYear + 1 : profileFyStartYear;
-        if (year !== targetYear) {
-            setYear(targetYear);
-        }
-    }, [profileFyStartYear, startMonth, year]);
+        setYear(targetYear);
+    }, [profileFyStartYear, startMonth]);
 
     const [componentOrder, setComponentOrder] = React.useState<string[]>(() => {
         if (typeof window !== 'undefined') {

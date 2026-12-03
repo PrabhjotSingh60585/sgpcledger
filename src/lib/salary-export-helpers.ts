@@ -340,14 +340,19 @@ export function getDynamicStructureColumns(salaries: Salary[], rows: ProcessedSa
     });
   }
 
-  // Other Custom Earnings: check if at least one employee has applied
-  const standardEarningKeys = ['basic salary', 'basic', 'hra', 'da', 'medical allowance', 'medical', 'transport', 'conveyance', 'employer epf', 'employer esi'];
+  // Other Custom Earnings: include every distinct earning head with a non-zero value
+  const exactHandledEarningKeys = new Set([
+    'basic salary', 'basic', 'hra', 'da', 'medical allowance', 'medical',
+    'transport', 'transport allowance', 'conveyance', 'conveyance allowance',
+    'employer epf', 'employer esi',
+  ]);
   const customEarningNames = new Set<string>();
   salaries.forEach(s => {
     (s.earnings || []).forEach(e => {
       const n = (e.name || '').trim();
       const nLower = n.toLowerCase();
-      if (e.value && Number(e.value) > 0 && !standardEarningKeys.some(k => nLower.includes(k))) {
+      const amount = Number(e.value ?? (e as any).amount ?? 0);
+      if (n && amount > 0 && !exactHandledEarningKeys.has(nLower)) {
         customEarningNames.add(n);
       }
     });
@@ -360,10 +365,19 @@ export function getDynamicStructureColumns(salaries: Salary[], rows: ProcessedSa
       category: 'allowance',
       getValue: (s) => {
         const item = (s.earnings || []).find(e => (e.name || '').trim().toLowerCase() === name.toLowerCase());
-        return Math.round(Number(item?.value) || 0);
+        return Math.round(Number(item?.value ?? (item as any)?.amount ?? 0));
       },
     });
   });
+  if (customEarningNames.size === 0 && rows.some(r => r.otherEarnings > 0)) {
+    activeCols.push({
+      id: 'otherEarnings',
+      header: 'Other Allowances (₹)',
+      shortHeader: 'OTHER+',
+      category: 'allowance',
+      getValue: (_, r) => r.otherEarnings,
+    });
+  }
 
   // Employer Share: EPF & ESI
   if (rows.some(r => r.employerEpf > 0)) {
@@ -451,14 +465,18 @@ export function getDynamicStructureColumns(salaries: Salary[], rows: ProcessedSa
     });
   }
 
-  // Other Custom Deductions
-  const standardDeductionKeys = ['epf', 'esi', 'tds', 'professional tax', 'recovery', 'advance'];
+  // Other Custom Deductions: include every distinct deduction head with a non-zero value
+  const exactHandledDeductionKeys = new Set([
+    'epf', 'epf deduction', 'pf', 'esi', 'esi deduction', 'tds',
+    'professional tax', 'prof tax', 'p-tax', 'recovery', 'advance', 'advance deduction',
+  ]);
   const customDeductionNames = new Set<string>();
   salaries.forEach(s => {
     (s.deductions || []).forEach(d => {
       const n = (d.name || '').trim();
       const nLower = n.toLowerCase();
-      if (d.value && Number(d.value) > 0 && !standardDeductionKeys.some(k => nLower.includes(k))) {
+      const amount = Number(d.value ?? (d as any).amount ?? 0);
+      if (n && amount > 0 && !exactHandledDeductionKeys.has(nLower)) {
         customDeductionNames.add(n);
       }
     });
@@ -471,10 +489,19 @@ export function getDynamicStructureColumns(salaries: Salary[], rows: ProcessedSa
       category: 'deduction',
       getValue: (s) => {
         const item = (s.deductions || []).find(d => (d.name || '').trim().toLowerCase() === name.toLowerCase());
-        return Math.round(Number(item?.value) || 0);
+        return Math.round(Number(item?.value ?? (item as any)?.amount ?? 0));
       },
     });
   });
+  if (customDeductionNames.size === 0 && salaries.some(s => Number(s.otherDeductions) > 0)) {
+    activeCols.push({
+      id: 'otherDeductions',
+      header: 'Other Deductions (₹)',
+      shortHeader: 'OTHER-',
+      category: 'deduction',
+      getValue: (s) => Math.round(Number(s.otherDeductions) || 0),
+    });
+  }
 
   return activeCols;
 }

@@ -26,6 +26,7 @@ import { Trash2, Send, PauseCircle, Undo, AlertCircle, CheckCircle2, QrCode, Fil
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr, exportSingleSalaryToPdf } from '@/lib/salary-export-helpers';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -695,7 +696,7 @@ const SalaryTable = ({
 
 
 export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab: string) => void; }) {
-  const { salaries, employees, currentUser, currentUserProfile, currentUserRole, deleteSalary, updateSalaryStatus } = useData();
+  const { salaries, employees, branches, currentBranchId, currentUser, currentUserProfile, currentUserRole, deleteSalary, updateSalaryStatus } = useData();
   const { toast } = useToast();
   const [postJournalDialogOpen, setPostJournalDialogOpen] = React.useState(false);
 
@@ -752,7 +753,8 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
     const year = approvedSalaries[0]?.year || new Date().getFullYear();
     const month = approvedSalaries[0]?.month || new Date().getMonth() + 1;
     const periodText = `${format(new Date(year, month - 1, 1), 'MMMM yyyy')}`;
-    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Payroll Desk';
+    const schoolDetails = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId);
+    const branchName = schoolDetails.name;
 
     if (formatType === 'excel') {
       exportSalariesToExcel(approvedSalaries, employees, (salaries as any)?.employeeGroups || [], {
@@ -760,6 +762,10 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
         filename: `Approved_Salaries_${year}_M${month}`,
         periodText,
         branchName,
+        branchAddress: schoolDetails.address,
+        branchCode: schoolDetails.code,
+        branchPhone: schoolDetails.phone,
+        branchEmail: schoolDetails.email,
         statusType: 'Approved',
       });
       toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });

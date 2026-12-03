@@ -25,6 +25,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuChe
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 import { sendSalaryRejectionNotificationAction } from '@/app/actions';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
@@ -155,7 +156,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
       return;
     }
     const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk';
+    const branchName = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId).name;
 
     if (formatType === 'excel') {
       exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
@@ -184,7 +185,7 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
       return;
     }
     const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk';
+    const branchName = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId).name;
 
     if (formatType === 'excel') {
       exportSalariesToExcel(submittedSalaries, employees, employeeGroups, {
