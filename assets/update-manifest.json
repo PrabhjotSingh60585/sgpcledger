@@ -9,13 +9,13 @@
   "upgradeCode": "E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77",
   "fileName": "SGPC-Ledger-5.1.0-x64.msi",
   "downloadUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/download/v5.1.0/SGPC-Ledger-5.1.0-x64.msi",
-  "sha256": "e6fdecc78378f1cedd7608ef73dff3509221ace5655573b6461e0f1a5e776486",
-  "sha512": "mBDFHsRwwNCi75SY4Kq6CvzIdck/cFO3OOgM+3jT+VbW28jijyQuuRrpudkjXSK2JQdpUQJ6IrQPudEom0zQWQ==",
-  "sizeBytes": 192086016,
-  "releaseDate": "2026-12-03T16:43:46.232Z",
+  "sha256": "226eb5919e20ad0101fd98adc86beb444284b4d908b8eb6f9c94824c77a16447",
+  "sha512": "p6L1yNMEa3f7QXd9ixIU2nqYf7IfA/NwIJmWZuGNmjcelgE+jw+8JnCr1/DeXXItMxsdqS0KJM2cBsdp7mmPGA==",
+  "sizeBytes": 192077824,
+  "releaseDate": "2026-12-03T17:26:09.025Z",
   "releaseNotes": "SGPC Ledger Desktop 5.1.0 Native MSI release — preserves all Firebase auth, 2FA, Tally Live Sync, biometric hardware bridge, offline AES-GCM vault, and institutional data.",
   "minimumSupportedVersion": "5.0.0",
   "publisher": "Prabhjot Singh",
   "signatureAlgorithm": "RSA-SHA256",
-  "manifestSignature": "bnQOQyE+Gcw4Dp1K+NyzqVl4YpnvK7r3JXFUqa8tcfFxh2rcjY1+thJVriFelTPMswKCIVVxhANJsHiTntK02ysnEVqb3899yGo8PuXLtR0tiAtpmsiFGmwl2rjfGxQGTB0bMZbi9230461/hvdAe7gSxl7vacCBoRJkdi9AfkhwY+5RnXuo5rW1e5hmLKfiUtZQxPZK+AXwJXSTtcJqapQM7ej+BRzP7ZitwZpFhRttzLEaHyj57rpHSV2oyTRlUgueVeBsEDJl+o53Hco18mOFQAAE5x+ltkvfKW0lFc98OoI1jwP8GP+w8yHKClUnMV4geOXoHjmP+MTmcpwpnQ=="
+  "manifestSignature": "h7EcluIjUj//K4VluX9/vsLJnpwYzDJPpZCetARSn9AxHjw4tD0nGr7Oi0x4w7tbIxgoCOsQC4a+ia8CzIpP0fh7TAcM14CgJUh49lM09MtR6zbkWxIXTZFEnxBkskQ+x2XMn4Ej2ZvyJYZOYxwi7xzXVP5vLf9H8Mp/ybVLU3aMfDEAUkk+k5GtUmN1mu3bHhtH6y0VGK94KzVx7uEAylWVetthIPLyJwxfKTY9dqtSSwsDeZgvkKfgI3AHrXVMEa1kNifWPTYvBFOTvPhmVM5Xn11UrYRZaHJaiPvgaDcXd8+gyUkb5YnNuKw17xnxXNzCd0tWQZfcJQdvq27wOg=="
 }
