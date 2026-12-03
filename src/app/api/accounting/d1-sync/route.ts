@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function GET(req: NextRequest) {
-  const branchId = req.nextUrl.searchParams.get('branchId') || 'DEFAULT';
+  const ctx = await getAdminRequestContext(req);
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const branchId = req.nextUrl.searchParams.get('branchId') || ctx.profile.branchId || 'DEFAULT';
   const financialYear = req.nextUrl.searchParams.get('financialYear') || '2026-27';
 
   const configured = Boolean(
@@ -23,6 +28,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isAdmin && !ctx.isBranch && !ctx.isExecutive && !ctx.isPrincipal)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: ctx ? 403 : 401 });
+    }
     const body = await req.json();
     const vouchers = Array.isArray(body?.vouchers) ? body.vouchers : [];
     const configured = Boolean(

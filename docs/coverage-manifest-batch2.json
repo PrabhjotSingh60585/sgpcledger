@@ -1,0 +1,1925 @@
+{
+  "generatedAt": "2026-12-03T14:42:04.826Z",
+  "counts": {
+    "pages": 141,
+    "apiRoutes": 169,
+    "unguardedApiRoutes": 25,
+    "ipcHandlers": 62
+  },
+  "unguardedApiRoutes": [
+    {
+      "path": "src/app/api/attendance/biometric/sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/portal-signup/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/principal-signup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/regenerate-signup-code/route.ts",
+      "methods": [],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/banking/dynamic-qr/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/realtime-bridge-installer/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/realtime-fkweb/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/colleges-directory/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/accounts/public/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/health/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/order/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/health/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/ota/files-manifest/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/devices/[deviceId]/route.ts",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/devices/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/sessions/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/transactions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/razorpay/order/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/razorpay/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/user-manual/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/v1/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/v1/payments/[id]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/v1/payments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/verify/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    }
+  ],
+  "apiRoutes": [
+    {
+      "path": "src/app/api/academics/exam-ai/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/exam-papers/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/exam-publication/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/academics/files/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/holiday-notify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/performance/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/records/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/templates/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/theme/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/academics/workflow/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/audit/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/automation/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/cash-bank-deposits/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/chart-of-accounts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/connectors/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/d1-sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/engine/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/journal-date-adoption/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/ledger/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/manual-journal/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/mapping-projection/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/mappings/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/payroll-accrual/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/period-analysis/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/periods/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/post/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/replay/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/rules/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/tally-account-mappings/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/tally-erp-reconciliation/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/tally-reconciliation/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/tally-staging/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/accounting/vendor-bill/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/admin/branches-and-workflows/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/app-version/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/approval-requests/action/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/approval-requests/resubmit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/approval-requests/submit-advance/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/approval-requests/submit-salary/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/attendance/biometric/sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/attendance/biometric/upload/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/attendance/matrix-correction/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/auth/2fa/complete/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/auth/2fa/totp/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/auth/branch-lookup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/auth/branch-team-members/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/auth/create-user/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/auth/delete-user/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/auth/map-staff-account/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/auth/otp_fallback/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/auth/otp/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/auth/portal-signup/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/principal-signup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/regenerate-signup-code/route.ts",
+      "methods": [],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/auth/staff-account-status/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/auth/staff-lookup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/auth/staff-repair/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/auth/staff-signup-codes/regenerate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/auth/staff-signup/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/auth/student-access/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "WEBHOOK_HMAC"
+    },
+    {
+      "path": "src/app/api/auth/verify-users/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/banking/dynamic-qr/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/banking/sgpc-gateway/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/banking/sync/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/banking/upi-ownership/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/bill-ocr/extract/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/bill-verification/verify-qr/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/biometric/api-key/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/bridge-kit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/commands/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/config/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/logs/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/network-info/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/realtime-bridge-installer/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/realtime-fkweb/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/server-api-test/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/sql-webhook/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/biometric/sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/biometric/test/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/branch/daily-closing/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/branch/principal-invite/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/budgets/replacement-approval/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/colleges-directory/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/communication/dispatch/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/communication/letterhead/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/communication/notify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/communication/workflow/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/coupi/accounts/public/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/accounts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/coupi/bank-webhook/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/coupi/config/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/coupi/health/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/order/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/coupi/webhook/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "WEBHOOK_HMAC"
+    },
+    {
+      "path": "src/app/api/desktop-copilot/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/desktop-releases/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/documents/audit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/documents/google-sheets/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/documents/report-layout/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/email/dispatch/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/executive/attendance/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/feedback/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/fees/cash-in-hand/ocr/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/fees/cash-in-hand/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/fees/reconciliation-reports/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/create/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/response-state/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/responses/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/sync/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/update/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/forms/google/verify-response/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/accounts/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/archive/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/attachment/save-drive/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/bank-sync/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/bank-transactions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/dak/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/diagnostics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/messages/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/oauth/callback/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/gmail/oauth/url/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/gmail/send/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/google-drive/proxy/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/google-drive/token/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/health/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/institutional-operations/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/mobile/v1/identity/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/mobile/v1/snapshot/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/ota/check/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/ota/download/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/ota/files-manifest/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/ota/version/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "PUBLIC_OR_BOOTSTRAP"
+    },
+    {
+      "path": "src/app/api/pos/devices/[deviceId]/route.ts",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/devices/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/management/devices/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/pos/sessions/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/pos/transactions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/razorpay/config/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/razorpay/order/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/razorpay/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/requisition-ocr/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/salary/approved-records/delete/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/salary/draft-workbook/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/salary/google-sheet/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/scan-bill/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/school-inquiries/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/school-programs/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/schools-directory/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/search/access/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/security/login-event/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/settings/smtp/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/setup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "WEBHOOK_HMAC"
+    },
+    {
+      "path": "src/app/api/staff/profile-update-request/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/staff/save/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/staff/update/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/super-admin/database/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/super-admin/smtp-root-control/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "CUSTOM_TOKEN_OR_HEADER"
+    },
+    {
+      "path": "src/app/api/super-admin/workflow-smtp/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/tally/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/user-manual/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/user-permissions/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/v1/admin/observers/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/v1/admin/upi-accounts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    },
+    {
+      "path": "src/app/api/v1/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/v1/payments/[id]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/v1/payments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/verify/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authStatus": "UNCLASSIFIED_UNGUARDED"
+    },
+    {
+      "path": "src/app/api/workflow-submissions/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "authStatus": "AUTH_CONTEXT"
+    }
+  ],
+  "pages": [
+    "src/app/__excel_qa/page.tsx",
+    "src/app/college-enquiry/page.tsx",
+    "src/app/dashboard/academic-planner/page.tsx",
+    "src/app/dashboard/academics/page.tsx",
+    "src/app/dashboard/accounting-integration/page.tsx",
+    "src/app/dashboard/accounts/chart-of-accounts/page.tsx",
+    "src/app/dashboard/accounts/day-book-old/page.tsx",
+    "src/app/dashboard/accounts/day-book/page.tsx",
+    "src/app/dashboard/accounts/excel-ledger/page.tsx",
+    "src/app/dashboard/accounts/income-expenditure/page.tsx",
+    "src/app/dashboard/accounts/journal-vouchers/page.tsx",
+    "src/app/dashboard/accounts/page.tsx",
+    "src/app/dashboard/accounts/reconciliation/page.tsx",
+    "src/app/dashboard/accounts/reports/page.tsx",
+    "src/app/dashboard/accounts/tally-integration/page.tsx",
+    "src/app/dashboard/acr/page.tsx",
+    "src/app/dashboard/admin-grant-management/page.tsx",
+    "src/app/dashboard/admin-stock-management/page.tsx",
+    "src/app/dashboard/advances/page.tsx",
+    "src/app/dashboard/approvals/page.tsx",
+    "src/app/dashboard/assistant-director/page.tsx",
+    "src/app/dashboard/attendance/page.tsx",
+    "src/app/dashboard/auditor/page.tsx",
+    "src/app/dashboard/bank-statement-import/page.tsx",
+    "src/app/dashboard/bank-statement/page.tsx",
+    "src/app/dashboard/banking/page.tsx",
+    "src/app/dashboard/batch-modules/page.tsx",
+    "src/app/dashboard/bill-management/page.tsx",
+    "src/app/dashboard/bills-approval/page.tsx",
+    "src/app/dashboard/brs/page.tsx",
+    "src/app/dashboard/budgets/page.tsx",
+    "src/app/dashboard/bus-pass/page.tsx",
+    "src/app/dashboard/certificates/page.tsx",
+    "src/app/dashboard/cheque-register/page.tsx",
+    "src/app/dashboard/class-management/page.tsx",
+    "src/app/dashboard/communication/page.tsx",
+    "src/app/dashboard/demo-setup/page.tsx",
+    "src/app/dashboard/desktop-os/page.tsx",
+    "src/app/dashboard/digital-diary/page.tsx",
+    "src/app/dashboard/dispatch/page.tsx",
+    "src/app/dashboard/donations/page.tsx",
+    "src/app/dashboard/e-learning/page.tsx",
+    "src/app/dashboard/examinations/page.tsx",
+    "src/app/dashboard/executive/page.tsx",
+    "src/app/dashboard/expenses/page.tsx",
+    "src/app/dashboard/fee-management/page.tsx",
+    "src/app/dashboard/feedback/page.tsx",
+    "src/app/dashboard/fleet/page.tsx",
+    "src/app/dashboard/google-drive/page.tsx",
+    "src/app/dashboard/google-integrations/page.tsx",
+    "src/app/dashboard/grant/page.tsx",
+    "src/app/dashboard/head-office/page.tsx",
+    "src/app/dashboard/help/page.tsx",
+    "src/app/dashboard/hr-command-centre/page.tsx",
+    "src/app/dashboard/id-cards/page.tsx",
+    "src/app/dashboard/institutional-operations/page.tsx",
+    "src/app/dashboard/inventory/page.tsx",
+    "src/app/dashboard/leaves/page.tsx",
+    "src/app/dashboard/library/page.tsx",
+    "src/app/dashboard/live-classes/page.tsx",
+    "src/app/dashboard/messaging/page.tsx",
+    "src/app/dashboard/my-bank-details/page.tsx",
+    "src/app/dashboard/page.tsx",
+    "src/app/dashboard/parties/page.tsx",
+    "src/app/dashboard/principal/page.tsx",
+    "src/app/dashboard/profile/page.tsx",
+    "src/app/dashboard/receipt/page.tsx",
+    "src/app/dashboard/reception/page.tsx",
+    "src/app/dashboard/reports/advance-summary/page.tsx",
+    "src/app/dashboard/reports/approved-salary/page.tsx",
+    "src/app/dashboard/reports/attendance-sheet/page.tsx",
+    "src/app/dashboard/reports/bills/page.tsx",
+    "src/app/dashboard/reports/budget-summary/page.tsx",
+    "src/app/dashboard/reports/class-fee-summary/page.tsx",
+    "src/app/dashboard/reports/employee-accounts/page.tsx",
+    "src/app/dashboard/reports/employee-list/page.tsx",
+    "src/app/dashboard/reports/increments/page.tsx",
+    "src/app/dashboard/reports/internal-audit-hub/page.tsx",
+    "src/app/dashboard/reports/leave-data/page.tsx",
+    "src/app/dashboard/reports/ledger/page.tsx",
+    "src/app/dashboard/reports/monthly-summary/page.tsx",
+    "src/app/dashboard/reports/opening-balances/page.tsx",
+    "src/app/dashboard/reports/outstanding-advances/page.tsx",
+    "src/app/dashboard/reports/page.tsx",
+    "src/app/dashboard/reports/pending-payments/page.tsx",
+    "src/app/dashboard/reports/pending-salaries/page.tsx",
+    "src/app/dashboard/reports/salary-audit/page.tsx",
+    "src/app/dashboard/reports/salary-bill/page.tsx",
+    "src/app/dashboard/reports/tally/page.tsx",
+    "src/app/dashboard/reports/tax-compliance/page.tsx",
+    "src/app/dashboard/reports/variance-forecast/page.tsx",
+    "src/app/dashboard/salary/page.tsx",
+    "src/app/dashboard/salary/salary-bill/page.tsx",
+    "src/app/dashboard/sarai/page.tsx",
+    "src/app/dashboard/school-customization/page.tsx",
+    "src/app/dashboard/school-inquiries/page.tsx",
+    "src/app/dashboard/school-programs/[module]/page.tsx",
+    "src/app/dashboard/school-programs/page.tsx",
+    "src/app/dashboard/schools-directory/page.tsx",
+    "src/app/dashboard/settings/page.tsx",
+    "src/app/dashboard/staff-documents/page.tsx",
+    "src/app/dashboard/staff/page.tsx",
+    "src/app/dashboard/stock/category/page.tsx",
+    "src/app/dashboard/stock/page.tsx",
+    "src/app/dashboard/store/page.tsx",
+    "src/app/dashboard/student-management/page.tsx",
+    "src/app/dashboard/student-ranking/page.tsx",
+    "src/app/dashboard/student/page.tsx",
+    "src/app/dashboard/super-admin/page.tsx",
+    "src/app/dashboard/surveys/page.tsx",
+    "src/app/dashboard/tally-import-sync/page.tsx",
+    "src/app/dashboard/timetable/page.tsx",
+    "src/app/dashboard/udise-preparation/page.tsx",
+    "src/app/dashboard/user-management/page.tsx",
+    "src/app/dashboard/user-management/permissions/[userId]/page.tsx",
+    "src/app/dashboard/user-manual/page.tsx",
+    "src/app/dashboard/workflows/page.tsx",
+    "src/app/desktop-launcher/page.tsx",
+    "src/app/download/page.tsx",
+    "src/app/google-sign-in-mock/page.tsx",
+    "src/app/login/[role]/page.tsx",
+    "src/app/login/admin/page.tsx",
+    "src/app/login/assistant-director/page.tsx",
+    "src/app/login/branch/page.tsx",
+    "src/app/login/executive/page.tsx",
+    "src/app/login/head-office/page.tsx",
+    "src/app/login/page.tsx",
+    "src/app/login/principal/page.tsx",
+    "src/app/login/principal/register/page.tsx",
+    "src/app/login/staff/page.tsx",
+    "src/app/login/student/page.tsx",
+    "src/app/login/super-admin/page.tsx",
+    "src/app/page.tsx",
+    "src/app/pay/[studentId]/page.tsx",
+    "src/app/pay/page.tsx",
+    "src/app/privacy/page.tsx",
+    "src/app/school-enquiry/page.tsx",
+    "src/app/setup/page.tsx",
+    "src/app/signup/page.tsx",
+    "src/app/terms/page.tsx",
+    "src/app/verify/page.tsx"
+  ],
+  "ipcHandlers": [
+    {
+      "kind": "handle",
+      "channel": "desktop:main-menu-list",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:main-menu-run",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:get-download-folder",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:choose-download-folder",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "printer:list",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "printer:print",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "file:show-in-folder",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:start-download",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:install-now",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:install-on-exit",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:install-later",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:get-install-state",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:set-policy",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:verify-integrity",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:repair",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:open-logs",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "file:preview-read",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "file:open-workbook-in-excel",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "file:open-google-spreadsheet",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "scanner:list",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "scanner:scan",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "cash-drawer:kick",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:check",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "ota:check-cloud",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "sac:trust-publisher",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "biometric:test-tcp",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "biometric:pull-tcp",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "biometric:queue-status",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "biometric:flush-queue",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "biometric:enqueue-punch",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:get-vault-key",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:get-window-state",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:window-minimize",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:window-maximize",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:window-close",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:get-info",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:diagnostics",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:open-public-website",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:open-download-page",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:open-workspace-window",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:list-windows",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:focus-window",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:toggle-fullscreen",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:set-fullscreen",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:set-zoom",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:get-auto-launch",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:set-auto-launch",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:notify",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:set-locked",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "printer:print-to-pdf",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:backup-create",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:backup-list",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "desktop:backup-restore",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:ping",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:get-companies",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:fetch-masters",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:fetch-vouchers",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:push-voucher",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "handle",
+      "channel": "tally:verify-voucher",
+      "hasSenderGuard": false
+    },
+    {
+      "kind": "on",
+      "channel": "splash:retry",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "on",
+      "channel": "splash:skip-effects",
+      "hasSenderGuard": true
+    },
+    {
+      "kind": "on",
+      "channel": "splash:diagnostics",
+      "hasSenderGuard": true
+    }
+  ]
+}

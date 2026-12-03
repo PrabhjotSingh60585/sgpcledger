@@ -1,51 +1,24 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
-const AUTHORIZED_SUPER_ADMIN_EMAILS = [
-  'prabhjotsinghmusic@gmail.com',
-  'prabhjotsinghmsuic@gmail.com',
-  'prabhjotsinghmusis@gmail.com',
-  'babaajapalsingh@gmail.com',
-  'sgpcledger@gmail.com',
-];
-
-const AUTHORIZED_SUPER_ADMIN_UIDS = [
-  '8zH7VYp5CzOTFTowKJiwcPf9f023',
-  'qfNmMOdLBFcvGv5whZusePkRSpF2',
-  'prabhjotsinghmusic-superadmin',
-  'c5krDomKW1eoQac5ErLAoz0WJzn1',
-  // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account and has been removed.
-];
-
-function isAuthorizedOwner(email?: string, uid?: string, role?: string): boolean {
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const cleanUid = (uid || '').trim();
-  const cleanRole = (role || '').trim().toLowerCase();
-
-  return (
-    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
-    AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid) ||
-    cleanRole === 'superadmin' ||
-    cleanRole === 'super-admin'
-  );
-}
-
 export async function GET(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Database Console requires verified Root Developer / Super Administrator authentication.' },
+        { status: ctx ? 403 : 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const collectionName = searchParams.get('collection') || 'users';
     const limitNum = Math.min(Number(searchParams.get('limit')) || 60, 200);
-    const requesterEmail = searchParams.get('requesterEmail') || '';
-    const requesterUid = searchParams.get('requesterUid') || '';
-    const requesterRole = searchParams.get('requesterRole') || '';
-
-    if (!isAuthorizedOwner(requesterEmail, requesterUid, requesterRole)) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Database Console is restricted to Root Super Administrator.' },
-        { status: 403 }
-      );
+    if (['student_portal_secrets', 'student_portal_challenges', 'twoFactorSecrets', 'otp_challenges'].includes(collectionName)) {
+      return NextResponse.json({ success: false, error: 'Access to credential/OTP collections is prohibited.' }, { status: 403 });
     }
 
     const adminDb = getAdminDb();
@@ -73,6 +46,14 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Action restricted to verified Root Developer / Super Administrator.' },
+        { status: ctx ? 403 : 401 }
+      );
+    }
+
     const rawText = await req.text().catch(() => '');
     let body: any = {};
     try {
@@ -83,13 +64,9 @@ export async function POST(req: Request) {
       } catch (_) {}
     }
 
-    const { action, collection: collectionName, docId, data, requesterEmail, requesterUid, requesterRole } = body;
-
-    if (!isAuthorizedOwner(requesterEmail, requesterUid, requesterRole)) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Action restricted to Root Super Administrator.' },
-        { status: 403 }
-      );
+    const { action, collection: collectionName, docId, data } = body;
+    if (['student_portal_secrets', 'student_portal_challenges', 'twoFactorSecrets', 'otp_challenges'].includes(String(collectionName || ''))) {
+      return NextResponse.json({ success: false, error: 'Mutations to credential/OTP collections are prohibited.' }, { status: 403 });
     }
 
     const adminDb = getAdminDb();

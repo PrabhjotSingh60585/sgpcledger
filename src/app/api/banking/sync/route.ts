@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeBankSync, evaluateFreshness, calculateInternalLedger } from '@/lib/bank-sync-service';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isAdmin && !ctx.isBranch && !ctx.isExecutive && !ctx.isPrincipal)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: ctx ? 403 : 401 });
+    }
     const body = await req.json();
     const {
       bankAccountId,

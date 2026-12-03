@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAdminRequestContext } from '@/lib/api-auth';
 import {
   getWorkflowSmtpSettings,
   saveWorkflowSmtpSettings,
@@ -12,6 +13,13 @@ import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp
 
 export async function GET(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper && !ctx.isAdmin)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Workflow SMTP settings require authenticated admin access.' },
+        { status: ctx ? 403 : 401 }
+      );
+    }
     const settings = await getWorkflowSmtpSettings();
     const logs = await getRecentWorkflowEmailLogs(60);
 
@@ -33,6 +41,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Workflow SMTP mutation requires verified Developer / Super Admin.' },
+        { status: ctx ? 403 : 401 }
+      );
+    }
     const body = await req.json();
     const { action, payload } = body;
 

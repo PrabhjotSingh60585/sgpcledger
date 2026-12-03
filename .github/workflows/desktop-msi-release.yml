@@ -27,8 +27,10 @@ jobs:
 
       - name: 4. Run Typecheck, Security & MSI Unit Tests
         run: |
+          npm run audit:gate
           npm run typecheck
-          node --test scripts/desktop-5-1.test.js scripts/desktop-msi-5-1.test.js scripts/rbac-migration.test.js scripts/accounting-integration.test.js
+          npm run test:rules
+          node --test scripts/launch-stabilization-p0.test.js scripts/payment-security.test.js scripts/staff-login-and-2fa-eligibility.test.js scripts/desktop-5-1.test.js scripts/desktop-msi-5-1.test.js scripts/rbac-migration.test.js scripts/accounting-integration.test.js
 
       - name: 5. Compile Next.js Production Standalone
         run: npm run build

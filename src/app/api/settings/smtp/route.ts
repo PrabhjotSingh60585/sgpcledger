@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAdminRequestContext } from '@/lib/api-auth';
 import {
   setRuntimeSmtpConfig,
   setRuntimeGmailOAuth,
@@ -15,8 +16,12 @@ import { getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper && !ctx.isAdmin)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: ctx ? 403 : 401 });
+    }
     const creds = await getActiveSmtpCredentialsAsync();
     const authType = creds.hasOAuthToken ? 'oauth' : creds.isConfigured ? 'smtp' : 'none';
     return NextResponse.json({
@@ -53,6 +58,16 @@ function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
 
 export async function POST(req: Request) {
   try {
+    const ctx = await getAdminRequestContext(req);
+    if (!ctx || (!ctx.isSuperAdmin && !ctx.isDeveloper)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and email tests are restricted exclusively to verified Super Administrator.',
+        },
+        { status: ctx ? 403 : 401 }
+      );
+    }
     const body = await req.json();
     const {
       action,
@@ -63,21 +78,7 @@ export async function POST(req: Request) {
       accessToken,
       email,
       toEmail,
-      requesterEmail,
-      requesterRole,
     } = body;
-
-    // Strict Super Admin Access Control for Setup & Testing
-    const effectiveEmail = requesterEmail || email || gmailUser;
-    if (effectiveEmail && !isAuthorizedSuperAdmin(effectiveEmail, requesterRole)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Access Denied: SMTP setup and email tests are restricted exclusively to Super Administrator.',
-        },
-        { status: 403 }
-      );
-    }
 
     // Test Email Dispatch action
     if (action === 'test' || action === 'dispatch_test') {

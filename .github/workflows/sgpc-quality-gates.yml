@@ -29,8 +29,14 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Dependency audit gate
+        run: npm run audit:gate
       - name: TypeScript typecheck
         run: npm run typecheck
+      - name: P0 launch stabilization security tests
+        run: node --test scripts/launch-stabilization-p0.test.js scripts/payment-security.test.js scripts/staff-login-and-2fa-eligibility.test.js scripts/workflow-permissions.test.js scripts/approval-policy.test.mjs
+      - name: Firestore rules structural check
+        run: npm run test:rules
       - name: RBAC migration regression tests
         run: npm run test:rbac
       - name: Accounting integration regression tests

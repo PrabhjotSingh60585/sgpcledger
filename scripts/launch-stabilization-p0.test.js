@@ -111,3 +111,28 @@ test('P0-014, P1-011 & P0-016: audit-gate fails closed, BrowserWindows sandboxed
   const nextConfig = fs.readFileSync(path.join(ROOT, 'next.config.ts'), 'utf8');
   assert.ok(nextConfig.includes('ignoreBuildErrors: false'));
 });
+
+test('Batch 2 API Auth Hardening: Previously unguarded admin, SMTP, dispatch, D1, banking, and observer endpoints require verified tokens', () => {
+  const mustRequireAuth = [
+    'src/app/api/super-admin/database/route.ts',
+    'src/app/api/super-admin/workflow-smtp/route.ts',
+    'src/app/api/settings/smtp/route.ts',
+    'src/app/api/email/dispatch/route.ts',
+    'src/app/api/communication/notify/route.ts',
+    'src/app/api/accounting/d1-sync/route.ts',
+    'src/app/api/banking/sync/route.ts',
+    'src/app/api/v1/admin/observers/route.ts',
+    'src/app/api/v1/admin/upi-accounts/route.ts',
+  ];
+
+  for (const rel of mustRequireAuth) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(
+      src.includes('getAdminRequestContext') || src.includes('getRequestPrincipal'),
+      `${rel} must enforce verified Firebase token authentication`
+    );
+  }
+
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'src/app/api/super-admin/database/route.ts'), 'utf8');
+  assert.ok(!dbSrc.includes("searchParams.get('requesterRole')"), 'Must never trust query-param requesterRole');
+});

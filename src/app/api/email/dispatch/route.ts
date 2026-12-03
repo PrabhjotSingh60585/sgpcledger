@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestPrincipal } from '@/lib/api-auth';
 import {
   dispatchRealLiveEmail,
   buildSalaryRejectionEmailHtml,
@@ -32,6 +33,10 @@ import {
 
 export async function POST(req: Request) {
   try {
+    const principal = await getRequestPrincipal(req);
+    if (!principal) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Authenticated session required.' }, { status: 401 });
+    }
     const body = await req.json();
     const { action, params } = body;
 
