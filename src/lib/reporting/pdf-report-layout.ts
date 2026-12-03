@@ -1,5 +1,4 @@
 import type { PdfCustomSettings } from '@/lib/report-designer/template-types';
-import { parseNumericValue } from './report-formatters';
 import type { ReportTableData, UniversalReportPayload } from './report-types';
 
 type Row = ReportTableData['rows'][number];
@@ -33,7 +32,7 @@ export function applyPdfReportLayout(
   const balanceColumns = sourceColumns.filter(({ column }) =>
     /balance|outstanding|availablefunds|closingfunds/i.test(`${column.id} ${column.header}`.replace(/[ _-]/g, '')),
   );
-  const rows = hideZeroBalance && balanceColumns.length
+  const rows = !source.snapshot && hideZeroBalance && balanceColumns.length
     ? tableData.rows.filter((row) => !balanceColumns.every(({ column, index }) => zeroOrBlank(readCell(row, column.id, index))))
     : tableData.rows;
   let visibleColumns = sourceColumns;
@@ -41,20 +40,23 @@ export function applyPdfReportLayout(
     const origins = new Map(sourceColumns.map((entry) => [entry.column.id, entry]));
     const matching = [...columnSettings].sort((a, b) => a.order - b.order).flatMap((setting) => {
       const origin = origins.get(setting.id);
-      if (!origin || !setting.visible) return [];
+      if (!origin || (!source.snapshot && !setting.visible)) return [];
       return [{
         index: origin.index,
         column: {
           ...origin.column,
-          header: setting.customHeader || origin.column.header,
+          header: (!source.snapshot && setting.customHeader) || origin.column.header,
           align: setting.align ?? origin.column.align,
           width: setting.width || origin.column.width,
         },
       }];
     });
-    if (matching.length) visibleColumns = matching;
+    if (source.snapshot) {
+      const styles = new Map(matching.map((entry) => [entry.column.id, entry]));
+      visibleColumns = sourceColumns.map((entry) => styles.get(entry.column.id) ?? entry);
+    } else if (matching.length) visibleColumns = matching;
   }
-  if (pdfCustomization.hideEmptyColumns) {
+  if (!source.snapshot && pdfCustomization.hideEmptyColumns) {
     const occupied = visibleColumns.filter(({ column, index }) =>
       rows.some((row) => !empty(readCell(row, column.id, index))) ||
       (tableData.totalsRow && !empty(readCell(tableData.totalsRow, column.id, index))),
@@ -66,17 +68,11 @@ export function applyPdfReportLayout(
     ? visibleColumns.map(({ index }) => row[index])
     : row;
   let totalsRow = tableData.totalsRow ? project(tableData.totalsRow) : undefined;
-  if (pdfCustomization.showGrandTotals === false) {
+  if (!source.snapshot && (pdfCustomization.showGrandTotals === false || rows.length !== tableData.rows.length)) {
     totalsRow = undefined;
-  } else if (pdfCustomization.showGrandTotals === true && !totalsRow && tableData.rows.length) {
-    const numericColumns = visibleColumns.filter(({ column }) => column.type === 'currency' || column.type === 'number');
-    if (numericColumns.length) {
-      totalsRow = Object.fromEntries(numericColumns.map(({ column, index }) => [
-        column.id,
-        tableData.rows.reduce((total, row) => total + parseNumericValue(readCell(row, column.id, index)), 0),
-      ]));
-    }
   }
+  const title = settings?.reportTitle?.trim() || source.metadata.title;
+  const editedTitle = Boolean(source.snapshot && title !== source.metadata.title);
 
   return {
     ...source,
@@ -84,11 +80,12 @@ export function applyPdfReportLayout(
     tableData: { ...tableData, rows: rows.map(project), columns: visibleColumns.map(({ column }) => column), totalsRow },
     metadata: {
       ...source.metadata,
-      title: settings?.reportTitle?.trim() || source.metadata.title,
+      title,
       subtitle: settings?.reportSubtitle?.trim() || source.metadata.subtitle,
-      watermarkText: settings?.watermarkText ?? source.metadata.watermarkText,
+      watermarkText: editedTitle ? 'EDITED COPY' : settings?.watermarkText ?? source.metadata.watermarkText,
+      status: editedTitle ? 'Edited copy' : source.metadata.status,
       signatories: signatories?.map(({ title, name, designation }) => ({ title, name, designation })) ?? source.metadata.signatories,
-      pdfCustomization,
+      pdfCustomization: source.snapshot ? { ...pdfCustomization, textWrap: true, showGrandTotals: true } : pdfCustomization,
     },
   };
 }

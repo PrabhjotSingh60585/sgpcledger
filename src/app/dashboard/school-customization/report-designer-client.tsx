@@ -15,8 +15,6 @@ import {
 import {
   REPORT_MODULES,
   REPORT_REGISTRY,
-  getReportsByModule,
-  getReportDefinition,
   createDefaultTemplateForReport,
 } from '@/lib/report-designer/report-registry';
 import {
@@ -85,6 +83,7 @@ interface ReportDesignerClientProps {
     headerAccentColor?: string;
   };
   initialReportId?: string;
+  allowedReportIds?: readonly string[];
 }
 
 export function ReportDesignerClient({
@@ -92,11 +91,11 @@ export function ReportDesignerClient({
   canEdit,
   schoolIdentity,
   initialReportId,
+  allowedReportIds,
 }: ReportDesignerClientProps) {
   const { toast } = useToast();
 
   // Selection states
-  const [selectedModule, setSelectedModule] = React.useState<ReportModuleId>('accounting');
   const [selectedReportId, setSelectedReportId] = React.useState<string>(initialReportId || 'accounting_general_ledger');
   const [activeFormatTab, setActiveFormatTab] = React.useState<'branding' | 'pdf' | 'excel' | 'layout' | 'signatories'>('branding');
   const [previewMode, setPreviewMode] = React.useState<'pdf' | 'excel'>('pdf');
@@ -106,8 +105,6 @@ export function ReportDesignerClient({
   React.useEffect(() => {
     if (initialReportId) {
       setSelectedReportId(initialReportId);
-      const def = getReportDefinition(initialReportId);
-      if (def?.moduleId) setSelectedModule(def.moduleId);
     }
   }, [initialReportId]);
 
@@ -118,25 +115,29 @@ export function ReportDesignerClient({
   const [isSaving, setIsSaving] = React.useState<boolean>(false);
   const [isDirty, setIsDirty] = React.useState<boolean>(false);
 
-  // Available reports for current module
-  const availableReports = React.useMemo(() => {
-    return getReportsByModule(selectedModule);
-  }, [selectedModule]);
+  const selectableReports = React.useMemo(() => allowedReportIds
+    ? REPORT_REGISTRY.filter((definition) => allowedReportIds.includes(definition.id))
+    : REPORT_REGISTRY, [allowedReportIds]);
+  const selectedDefinition = selectableReports.find((definition) => definition.id === selectedReportId) ?? selectableReports[0];
+  const selectedModule = selectedDefinition?.moduleId;
+  const availableReports = selectableReports.filter((definition) => definition.moduleId === selectedModule);
 
   // Load report definition & active template
   React.useEffect(() => {
     let cancelled = false;
     async function loadTemplate() {
       setIsLoading(true);
-      const def = getReportDefinition(selectedReportId);
+      const def = selectedDefinition;
       if (!def) {
+        setTemplate(null);
+        setReportDef(null);
         setIsLoading(false);
         return;
       }
       setReportDef(def);
 
       try {
-        const loaded = await getReportTemplate(selectedReportId, branchId);
+        const loaded = await getReportTemplate(def.id, branchId);
         if (!cancelled) {
           // Sync school identity from settings whenever available
           if (schoolIdentity?.schoolName) {
@@ -168,7 +169,7 @@ export function ReportDesignerClient({
     return () => {
       cancelled = true;
     };
-  }, [selectedReportId, branchId, schoolIdentity]);
+  }, [selectedDefinition, branchId, schoolIdentity]);
 
   // Sync latest school settings into current report template
   const handleSyncSchoolSettings = () => {
@@ -200,11 +201,8 @@ export function ReportDesignerClient({
 
   // Handle module switch
   const handleModuleChange = (mod: ReportModuleId) => {
-    setSelectedModule(mod);
-    const reportsInMod = getReportsByModule(mod);
-    if (reportsInMod.length > 0) {
-      setSelectedReportId(reportsInMod[0].id);
-    }
+    const first = selectableReports.find((definition) => definition.moduleId === mod);
+    if (first) setSelectedReportId(first.id);
   };
 
   // Reordering columns
@@ -314,11 +312,11 @@ export function ReportDesignerClient({
 
   // Reset to factory defaults
   const handleResetToDefault = async () => {
-    if (!selectedReportId) return;
+    if (!selectedDefinition) return;
     if (confirm('Are you sure you want to restore the factory default settings for this report? All custom column names, ordering, and styling will be reset.')) {
       setIsLoading(true);
       try {
-        const resetTpl = await resetReportTemplateToDefault(selectedReportId, branchId);
+        const resetTpl = await resetReportTemplateToDefault(selectedDefinition.id, branchId);
         setTemplate(resetTpl);
         setIsDirty(false);
         toast({
@@ -348,10 +346,12 @@ export function ReportDesignerClient({
       await downloadCustomPdfFile(template, reportDef, reportDef.sampleData, {
         schoolName: schoolIdentity?.schoolName || template.pdf.schoolName,
         branchName: schoolIdentity?.schoolName || template.pdf.schoolName,
+        filename: `${reportDef.id}_sample`,
+        sample: true,
       });
       toast({
-        title: 'Sample PDF Exported 🟢',
-        description: `Verified ${template.pdf.paperSize} (${template.pdf.orientation}) document generated.`,
+        title: 'Sample PDF download started',
+        description: `${template.pdf.paperSize} (${template.pdf.orientation}) with sample data.`,
       });
     } catch (err: any) {
       toast({
@@ -369,10 +369,11 @@ export function ReportDesignerClient({
       downloadCustomExcelFile(template, reportDef, reportDef.sampleData, {
         schoolName: schoolIdentity?.schoolName || template.pdf.schoolName,
         branchName: schoolIdentity?.schoolName || template.pdf.schoolName,
+        filename: `${reportDef.id}_sample`,
+        sample: true,
       });
       toast({
-        title: 'Sample Excel Exported 🟢',
-        description: `Structured workbook with formulas and filters downloaded.`,
+        title: 'Sample workbook download started',
       });
     } catch (err: any) {
       toast({
@@ -423,7 +424,8 @@ export function ReportDesignerClient({
             description: `Successfully restored ${res.importedCount} customized report configurations.`,
           });
           // Reload current
-          const loaded = await getReportTemplate(selectedReportId, branchId);
+          if (!selectedDefinition) return;
+          const loaded = await getReportTemplate(selectedDefinition.id, branchId);
           setTemplate(loaded);
         } else {
           toast({
@@ -486,7 +488,9 @@ export function ReportDesignerClient({
     setIsDirty(true);
   };
 
-  if (isLoading || !template || !reportDef) {
+  if (!selectedDefinition) return <p className="py-8 text-center text-sm text-muted-foreground">No available templates.</p>;
+
+  if (isLoading || !template || reportDef?.id !== selectedDefinition.id) {
     return (
       <div className="flex h-64 items-center justify-center rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
         <div className="space-y-3">
@@ -966,7 +970,7 @@ export function ReportDesignerClient({
                 <SelectValue placeholder="Choose Module" />
               </SelectTrigger>
               <SelectContent>
-                {REPORT_MODULES.map((mod) => (
+                {REPORT_MODULES.filter((mod) => selectableReports.some((definition) => definition.moduleId === mod.id)).map((mod) => (
                   <SelectItem key={mod.id} value={mod.id}>
                     <div className="flex items-center justify-between w-full">
                       <span className="font-medium">{mod.name}</span>
@@ -987,7 +991,7 @@ export function ReportDesignerClient({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Select value={selectedReportId} onValueChange={setSelectedReportId}>
+            <Select value={selectedDefinition.id} onValueChange={setSelectedReportId}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Choose Report" />
               </SelectTrigger>

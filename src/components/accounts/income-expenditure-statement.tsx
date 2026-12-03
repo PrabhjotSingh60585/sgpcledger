@@ -448,11 +448,6 @@ export function IncomeExpenditureStatement() {
       };
 
       await exportExcel(payload);
-
-      toast({
-        title: 'Excel Export Complete 🟢',
-        description: 'Comprehensive Profit & Loss workbook with multi-sheet audit details downloaded.',
-      });
     } catch (err: any) {
       toast({
         title: 'Export Failed',
@@ -515,11 +510,6 @@ export function IncomeExpenditureStatement() {
       };
 
       await exportPdf(payload);
-
-      toast({
-        title: 'PDF Export Complete 🟢',
-        description: 'Official SGPC Profit & Loss statement saved with institutional headers and signatures.',
-      });
     } catch (err: any) {
       toast({
         title: 'Export Failed',

@@ -122,6 +122,7 @@ test('5. Desktop 5.0 Advanced PDF & Excel Workspace, Salary Formula Demo, Row 2 
   assert.ok(shellSrc.includes('Contextual document commands'));
 
   const viewerSrc = fs.readFileSync(path.join(ROOT, 'src/app/dashboard/reports/universal-report-viewer-dialog.tsx'), 'utf8');
-  assert.ok(viewerSrc.includes('Excel Workspace'));
-  assert.ok(viewerSrc.includes('PDF Designer'));
+  assert.ok(viewerSrc.includes('Excel workspace'));
+  assert.ok(viewerSrc.includes('PDF preview'));
+  assert.ok(viewerSrc.includes('openInWorkspace: true'));
 });

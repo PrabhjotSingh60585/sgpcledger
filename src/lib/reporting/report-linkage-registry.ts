@@ -1,7 +1,21 @@
 import { ADDITIONAL_REPORT_DEFINITIONS } from '@/lib/report-designer/additional-report-definitions';
-import { ReportDefinition } from '@/lib/report-designer/template-types';
+import type { ReportDefinition } from '@/lib/report-designer/template-types';
+import { isUniversalReportId, UNIVERSAL_REPORT_PROVIDERS, type UniversalReportId } from './universal-report-providers';
 
 export type ReportLifecycleStatus = 'active' | 'unverified' | 'deprecated' | 'disabled';
+
+export interface ReportSourcePermission {
+  slideId: string;
+  featureId?: string;
+}
+
+interface OperationalReportSource {
+  route: string;
+  tab: string;
+  component: string;
+  file: string;
+  permission: ReportSourcePermission;
+}
 
 export interface VerifiedReportDefinition {
   id: string;
@@ -10,7 +24,10 @@ export interface VerifiedReportDefinition {
   sourceRoute: string;
   sourceTab: string;
   sourceFunctionId: string;
+  sourceFile: string;
+  sourcePermission?: ReportSourcePermission;
   dataProviderId: string;
+  sourceCollections: readonly string[];
   templateId: string;
   renderingEngine: 'universal-report-engine' | 'dedicated-generator';
   pdfHandler: string;
@@ -23,81 +40,110 @@ export interface VerifiedReportDefinition {
   branchScoped: boolean;
   supportsConsolidation: boolean;
   status: ReportLifecycleStatus;
+  reason: string;
+  replacementId?: string;
 }
 
-const SOURCE_ROUTES: Record<string, { route: string; tab: string }> = {
-  accounting: { route: '/dashboard/accounting', tab: 'integration' },
-  fee_management: { route: '/dashboard/fees', tab: 'reports' },
-  banking: { route: '/dashboard/banking', tab: 'desk' },
-  budget_management: { route: '/dashboard/budgets', tab: 'overview' },
-  salary_payroll: { route: '/dashboard/salary', tab: 'audit' },
-  staff_hr: { route: '/dashboard/staff', tab: 'directory' },
-  students_admissions: { route: '/dashboard/students', tab: 'overview' },
-  academic_management: { route: '/dashboard/academics', tab: 'overview' },
-  purchase_expenses: { route: '/dashboard/purchase', tab: 'overview' },
-  admin_audit: { route: '/dashboard/auditor', tab: 'overview' },
+export const UNIVERSAL_REPORT_SOURCES: Readonly<Partial<Record<UniversalReportId, OperationalReportSource>>> = {
+  salary_biometric_missing: {
+    route: '/dashboard/salary', tab: 'attendance', component: 'SalaryManagementPage',
+    file: 'src/app/dashboard/salary/page.tsx', permission: { slideId: 'salary', featureId: 'attendance' },
+  },
+  purchase_three_way_match: {
+    route: '/dashboard/bill-management', tab: 'purchase-workflow', component: 'BillManagementClient',
+    file: 'src/app/dashboard/bill-management/bill-management-client.tsx', permission: { slideId: 'procurement', featureId: 'purchase_orders' },
+  },
+  bank_unmatched_transactions: {
+    route: '/dashboard/accounts', tab: 'brs', component: 'AccountsHubPage',
+    file: 'src/app/dashboard/accounts/page.tsx', permission: { slideId: 'accounts', featureId: 'reports' },
+  },
+  stock_reorder_exceptions: {
+    route: '/dashboard/inventory', tab: 'central-stock', component: 'InventoryClient',
+    file: 'src/app/dashboard/inventory/inventory-client.tsx', permission: { slideId: 'inventory', featureId: 'stock_items' },
+  },
+  staff_document_expiry: {
+    route: '/dashboard/staff-documents', tab: 'verification', component: 'StaffManagementHub',
+    file: 'src/components/staff/staff-management-hub.tsx', permission: { slideId: 'salary' },
+  },
 };
 
-const DISABLED_UNTIL_VERIFIED = new Set([
-  'exec_institutional_performance',
-  'exec_fee_recovery_comparison',
-  'exec_branch_salary_expenditure',
-  'exec_budget_utilization_ranking',
-  'exec_sgpc_compliance_scorecard',
-  'acad_learning_outcomes',
-  'acad_question_bank_coverage',
-  'purchase_ocr_discrepancy',
-  'salary_unmapped_biometric',
-  'sec_permission_violations',
-]);
+const DEDICATED_REPLACEMENTS: Readonly<Record<string, string>> = {
+  acc_tally_recon: 'official_tally_reconciliation',
+  acc_day_book: 'official_day_book',
+  acc_journal_register: 'official_journal_vouchers',
+  acc_group_summary: 'official_account_group_summary',
+  acc_trial_balance_tally: 'official_trial_balance',
+  acc_balance_sheet_tally: 'official_balance_sheet',
+  acc_income_expenditure_tally: 'official_income_expenditure',
+  acc_cheque_register: 'official_cheque_register',
+  acc_period_closing_audit: 'official_period_closing',
+  budget_sanctioned_vs_actual: 'bud_3_head_utilisation',
+  budget_vs_commitments: 'bud_3_head_utilisation',
+  advance_utilization_aging: 'orig_outstanding_advances',
+};
 
-// Only report IDs with an explicit adapter branch are production-active. A
-// category-level handler is not sufficient evidence for a report contract.
-const EXPLICIT_PROVIDER_IDS = new Set([
-  'acc_tally_recon', 'acc_unmapped_ledgers', 'acc_duplicate_vouchers', 'acc_missing_journal_register', 'acc_unbalanced_entries', 'acc_mapping_coverage', 'acc_posted_vs_unposted', 'acc_integration_health',
-  'acc_day_book', 'acc_cash_book', 'acc_bank_book', 'acc_journal_register', 'acc_receipt_register', 'acc_payment_register', 'acc_contra_register', 'acc_group_summary',
-  'acc_trial_balance_tally', 'acc_balance_sheet_tally', 'acc_income_expenditure_tally', 'acc_cash_flow_statement', 'acc_receivables_ageing', 'acc_payables_ageing', 'acc_cheque_register', 'acc_period_closing_audit', 'acc_reversal_register',
-  'fee_demand_vs_collection', 'fee_aging_outstanding', 'fee_bank_credit_recon', 'fee_overrides_adjustments', 'fee_receivable_movement',
-  'budget_sanctioned_vs_actual', 'budget_vs_commitments', 'advance_utilization_aging', 'grant_receipt_vs_utilization',
-  'salary_variance_calc', 'salary_biometric_missing', 'salary_leave_deductions', 'staff_document_expiry',
-  'purchase_three_way_match', 'stock_reorder_exceptions', 'acad_syllabus_completion', 'acad_subject_pass_pct', 'acad_student_of_month',
-  'student_strength_movement', 'student_document_completeness', 'student_attendance_risk', 'bank_unmatched_transactions', 'bank_account_compliance',
-  'admin_dispatch_delivery', 'sec_passkey_usage_audit', 'sec_2fa_compliance',
-]);
+const PROVIDER_REPAIR_REASONS: Readonly<Record<string, string>> = {
+  fee_demand_vs_collection: 'Demand and concessions require approved student-level fee assessments. The previous provider used a fallback amount and a fixed concession percentage.',
+  fee_aging_outstanding: 'Ageing requires unpaid charge records with actual due dates and reconciled receipts. The previous provider split overdue amounts by fixed percentages.',
+  fee_receivable_movement: 'Opening and closing receivables require a source-reconciled ledger roll-forward. The previous provider used fixed figures.',
+  acad_syllabus_completion: 'Requires recorded curriculum plans and dated progress records. The previous provider used fixed chapter counts.',
+  acad_subject_pass_pct: 'Requires published, institution-scoped examination results and a defined denominator. The previous provider used sample counts.',
+  acad_student_of_month: 'Requires actual recorded awards and nominations. The previous provider had no authoritative awards source.',
+  acc_integration_health: 'Requires real integration events and reconciliation exceptions. The previous provider emitted fixed grades and exception counts.',
+  salary_variance_calc: 'Requires independently reconciled biometric attendance and disbursements linked to payroll records. The separate Salary Audit page retains its month comparison.',
+};
 
-function toVerifiedDefinition(def: ReportDefinition): VerifiedReportDefinition {
-  const source = SOURCE_ROUTES[def.moduleId] || { route: '/dashboard', tab: 'overview' };
-  const hasProvider = EXPLICIT_PROVIDER_IDS.has(def.id) && !DISABLED_UNTIL_VERIFIED.has(def.id);
+function toVerifiedDefinition(definition: ReportDefinition): VerifiedReportDefinition {
+  const provider = isUniversalReportId(definition.id) ? UNIVERSAL_REPORT_PROVIDERS[definition.id] : undefined;
+  const source = isUniversalReportId(definition.id) ? UNIVERSAL_REPORT_SOURCES[definition.id] : undefined;
+  const replacementId = DEDICATED_REPLACEMENTS[definition.id];
+  const active = Boolean(provider && source);
+  const status = active ? 'active' : replacementId ? 'deprecated' : 'disabled';
   return {
-    id: def.id,
-    title: def.title,
-    moduleId: def.moduleId,
-    sourceRoute: source.route,
-    sourceTab: source.tab,
-    sourceFunctionId: `${def.moduleId}.reports.${def.id}`,
-    dataProviderId: hasProvider ? `universal-report.${def.moduleId}` : '',
-    templateId: def.id,
+    id: definition.id,
+    title: definition.title,
+    moduleId: definition.moduleId,
+    sourceRoute: source?.route || '',
+    sourceTab: source?.tab || '',
+    sourceFunctionId: source?.component || '',
+    sourceFile: source?.file || '',
+    sourcePermission: source?.permission,
+    dataProviderId: active ? definition.id : '',
+    sourceCollections: provider?.dataKeys || [],
+    templateId: definition.id,
     renderingEngine: 'universal-report-engine',
-    pdfHandler: 'buildPdfReport',
-    excelHandler: 'buildExcelReport',
-    printHandler: 'window.print / buildPdfReport',
-    previewHandler: 'UniversalReportViewerDialog',
-    requiredPermissions: ['reports.view'],
-    supportedFilters: ['branch', 'financialYear', ...(def.supportedFilters || [])],
-    supportedFormats: def.supportedFormats || [],
+    pdfHandler: active ? 'buildPdfReport' : '',
+    excelHandler: active ? 'buildExcelReport' : '',
+    printHandler: active ? 'InAppDownloaderPreview.printPreview' : '',
+    previewHandler: active ? 'UniversalReportViewerDialog' : '',
+    requiredPermissions: source ? ['report:read', `${source.permission.slideId}:read`] : [],
+    supportedFilters: provider ? ['branch', ...(provider.period === 'financial-year' ? ['financialYear'] : []), 'search'] : [],
+    supportedFormats: active ? definition.supportedFormats : [],
     branchScoped: true,
-    supportsConsolidation: def.moduleId === 'admin_audit' || def.id.startsWith('exec_'),
-    status: hasProvider ? 'active' : 'disabled',
+    supportsConsolidation: provider?.supportsConsolidation || false,
+    status,
+    reason: active
+      ? 'Connected to an explicit institutional provider and operational source. Release certification requires artifact reconciliation and independent review.'
+      : replacementId
+        ? `Superseded by the operational report ${replacementId}.`
+        : PROVIDER_REPAIR_REASONS[definition.id] || 'No source-reconciled institutional provider is registered for this report definition.',
+    replacementId,
   };
 }
 
 export const REPORT_LINKAGE_REGISTRY: Readonly<Record<string, VerifiedReportDefinition>> =
-  Object.fromEntries(ADDITIONAL_REPORT_DEFINITIONS.map((def) => [def.id, toVerifiedDefinition(def)]));
+  Object.fromEntries(ADDITIONAL_REPORT_DEFINITIONS.map((definition) => [definition.id, toVerifiedDefinition(definition)]));
 
 export function getReportLinkage(reportId: string): VerifiedReportDefinition | undefined {
-  return REPORT_LINKAGE_REGISTRY[reportId];
+  return Object.hasOwn(REPORT_LINKAGE_REGISTRY, reportId) ? REPORT_LINKAGE_REGISTRY[reportId] : undefined;
 }
 
 export function getActiveReportLinkages(): VerifiedReportDefinition[] {
   return Object.values(REPORT_LINKAGE_REGISTRY).filter((report) => report.status === 'active');
+}
+
+export function getReportSourceHref(reportId: string): string | undefined {
+  const report = getReportLinkage(reportId);
+  if (report?.status !== 'active') return;
+  return report.sourceTab ? `${report.sourceRoute}?tab=${encodeURIComponent(report.sourceTab)}` : report.sourceRoute;
 }

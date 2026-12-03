@@ -93,7 +93,6 @@ import { useDesktopCommandHandlers } from '@/lib/desktop-command-engine';
 import { BudgetBuilderGrid } from './budget-builder-grid';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
-import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
 import { InstitutionalBudgetControlCentre } from '@/components/budgets/institutional-budget-control-centre';
 import { FinanceDataIntegrationBanner } from '@/components/budgets/finance-data-integration-banner';
 import { OfficialBudgetProformaPreparation } from '@/components/budgets/official-budget-proforma-preparation';
@@ -1253,7 +1252,6 @@ export function BudgetsClient() {
                 isSaving={isSaving}
                 profile={currentUserProfile}
               />
-              <SgpcOfficialBudgetSchedule2026 />
             </div>
           )}
 
@@ -1271,7 +1269,9 @@ export function BudgetsClient() {
 
         {/* TAB 3: AUTHORITATIVE BUDGET PREVIEW */}
         <TabsContent value="preview" className="m-0">
-          <BudgetReportView budget={activeBudget} />
+          {budgets.length ? <BudgetReportView budget={activeBudget} /> : (
+            <p role="status" className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">No recorded budget is available for preview.</p>
+          )}
         </TabsContent>
 
         {/* TAB 4: APPROVED BUDGET REGISTER */}

@@ -26,6 +26,10 @@ export function formatReportCurrency(amount: unknown, showSymbol: boolean = true
   return formatted;
 }
 
+export function formatReportPercentage(value: number): string {
+  return `${value.toFixed(2)}%`;
+}
+
 /**
  * Parses numeric values safely from strings, numbers, or currency representations
  */

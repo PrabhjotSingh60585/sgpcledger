@@ -224,7 +224,6 @@ export default function TaxComplianceReportsPage() {
     };
 
     await exportExcel(payload);
-    toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in standard Excel.' });
   };
 
   // Export to PDF using Universal Standard
@@ -317,7 +316,6 @@ export default function TaxComplianceReportsPage() {
       };
 
       await exportPdf(payload);
-      toast({ title: 'Export Successful', description: 'Tax & Compliance Register downloaded in official PDF.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
     }

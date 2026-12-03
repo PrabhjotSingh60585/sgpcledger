@@ -125,7 +125,7 @@ export function buildFeeTotalsById(
   if (recoveryIdx >= 0) {
     const derived = deriveFeeReportStats(headers, totals);
     if (derived.totalDemand && derived.totalDemand > 0 && derived.totalCollected !== undefined) {
-      const pct = Math.round(Math.min(100, (derived.totalCollected / derived.totalDemand) * 100));
+      const pct = Math.round((derived.totalCollected / derived.totalDemand) * 100);
       result[columns[recoveryIdx].id] = `${pct}%`;
     }
   }

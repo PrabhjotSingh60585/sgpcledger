@@ -28,7 +28,7 @@ export const defaultShortcutConfig: ShortcutConfigItem[] = [
     { key: 'y', modifier: 'cmd_ctrl', path: '/dashboard/workflows', label: 'Approvals & Workflows' },
     { key: 'u', modifier: 'cmd_ctrl', path: '/dashboard/user-management', label: 'User Management' },
     { key: 'r', modifier: 'cmd_ctrl', path: '/dashboard/reports', label: 'Audit Reports' },
-    { key: 'j', modifier: 'cmd_ctrl', path: '/dashboard/reports/internal-audit-hub', label: 'Internal Audit Hub' },
+    { key: 'j', modifier: 'cmd_ctrl', path: '/dashboard/auditor', label: 'Auditor Desk' },
     { key: ',', modifier: 'cmd_ctrl', path: '/dashboard/settings', label: 'Settings' },
     { key: 'h', modifier: 'cmd_ctrl', path: '/dashboard/help', label: 'Help Desk & Manual' },
     { key: 'm', modifier: 'cmd_ctrl', action: 'toggleSidebar', label: 'Toggle Sidebar' },

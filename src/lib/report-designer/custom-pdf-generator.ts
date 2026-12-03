@@ -38,6 +38,7 @@ export interface CustomPdfExportOptions {
   reportingPeriod?: string;
   logoDataUrl?: string;
   filename?: string;
+  sample?: boolean;
 }
 
 function hexToRgb(hex: string, fallback: [number, number, number] = [30, 58, 138]): [number, number, number] {
@@ -107,7 +108,8 @@ export async function generateCustomPdf(
   });
 
   const hasGurmukhi = await ensureGurmukhiPdfFonts(doc);
-  const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : 'helvetica';
+  const baseFont = hasGurmukhi && doc.getFontList().Raavi ? 'Raavi'
+    : hasGurmukhi && /[\u0A00-\u0A7F]/.test(JSON.stringify(data)) ? getGurmukhiFontName(doc) : 'helvetica';
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -379,13 +381,14 @@ export async function generateCustomPdf(
     doc.setPage(p);
 
     // Watermark
-    if (pdfConfig.watermarkText) {
+    const watermark = options.sample ? 'SAMPLE DATA' : pdfConfig.watermarkText;
+    if (watermark) {
       doc.saveGraphicsState();
       doc.setTextColor(203, 213, 225);
       doc.setFont(baseFont, 'bold');
       doc.setFontSize(42);
       // Angle diagonally across center
-      doc.text(pdfConfig.watermarkText.replace(/₹/g, 'Rs.'), pageWidth / 2, pageHeight / 2, {
+      doc.text(watermark.replace(/₹/g, 'Rs.'), pageWidth / 2, pageHeight / 2, {
         align: 'center',
         angle: 35,
       });

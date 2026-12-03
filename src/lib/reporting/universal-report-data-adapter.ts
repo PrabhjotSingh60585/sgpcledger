@@ -1,24 +1,15 @@
-/**
- * SGPC Ledger Enterprise Reports — Universal Report Data Adapter
- *
- * Bridges all 110 newly registered Enterprise Report definitions and existing reports
- * to authentic live ERP data sourced directly from useData() context.
- *
- * Grounded Rules:
- * 1. Zero fabricated data or sample placeholders in genuine exports.
- * 2. Strict branch-level isolation and role-based permissions.
- * 3. Totals and summary calculations computed from genuine record sets.
- */
-
-import { ReportColumn } from './report-types';
-import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
+﻿import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { getReportDefinition } from '@/lib/report-designer/report-registry';
-import {
-  buildTallyBalanceSheet,
-  buildTallyBookRegister,
-  buildTallyTrialBalance,
-  type TallyBookRegisterKind,
-} from '@/lib/accounting/tally-statements';
+import type {
+  BankDetail, BankStatementTransaction, BankStatementUpload, BiometricData, Employee,
+  PurchaseOrder, StaffDocument, StockCategory, StockItem,
+} from '@/lib/types';
+import type { ReportColumn } from './report-types';
+import { canOpenProductionReport, resolveReportInstitutionScope, type ReportAccessContext } from './report-permission-engine';
+import { formatInstitutionDate, getReportFinancialYearRange, parseReportRecordDate } from './report-record-period';
+import { isUniversalReportId, UNIVERSAL_REPORT_PROVIDERS, type UniversalReportId } from './universal-report-providers';
+
+export { UNIVERSAL_REPORT_PROVIDER_IDS } from './universal-report-providers';
 
 export interface ReportFilterCriteria {
   branchId?: string;
@@ -28,933 +19,359 @@ export interface ReportFilterCriteria {
   search?: string;
 }
 
+type ReportRow = Record<string, string | number | null | string[]>;
+
 export interface GeneratedReportData {
   reportId: string;
   title: string;
   subtitle?: string;
   columns: ReportColumn[];
-  rows: Record<string, any>[];
+  rows: ReportRow[];
   totals?: Record<string, number | string>;
-  summaryStats?: Record<string, any>;
+  summaryStats?: Record<string, unknown>;
   hasAuthenticData: boolean;
   totalRecordsCount: number;
   state: 'verified' | 'empty' | 'source-unavailable' | 'not-implemented';
+  sourceRecordIds?: string[];
+  warnings?: string[];
+}
+
+type SourceKey = (typeof UNIVERSAL_REPORT_PROVIDERS)[UniversalReportId]['dataKeys'][number];
+type SourceState = 'loading' | 'ready' | 'error';
+type ReportDataContext = ReportAccessContext & Partial<{
+  bankDetails: BankDetail[];
+  bankStatementTransactions: BankStatementTransaction[];
+  bankStatementUploads: BankStatementUpload[];
+  biometricData: BiometricData | null;
+  reportBiometricRegisters: BiometricData[];
+  branchRecordStatuses: Partial<Record<SourceKey, SourceState>>;
+  employees: Employee[];
+  purchaseOrders: PurchaseOrder[];
+  staffDocuments: StaffDocument[];
+  stockCategories: StockCategory[];
+  stockItems: StockItem[];
+}>;
+
+const DAY_MS = 86_400_000;
+const reportCollator = new Intl.Collator('en-IN', { numeric: true });
+const normalizedText = (value: unknown) => String(value ?? '').trim().toLowerCase();
+const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+function colsForReport(reportId: UniversalReportId): ReportColumn[] {
+  const excluded = reportId === 'stock_reorder_exceptions' ? ['estimatedRefillCost'] : [];
+  return (getReportDefinition(reportId)?.fields || [])
+    .filter((field) => field.defaultVisible && !excluded.includes(field.id))
+    .map((field) => {
+      const type = ['currency', 'number', 'date', 'percentage'].includes(field.type)
+        ? field.type as ReportColumn['type'] : 'text';
+      const labels: Record<string, string> = {
+        poAmount: 'Order Estimate (₹)',
+        billAmount: 'Invoice Items (₹)',
+        receivedAmount: 'Received at Invoice Rates (₹)',
+        mrnNumber: 'Goods Receipt #',
+        regularizationStatus: 'Recorded Attendance Status',
+      };
+      return {
+        id: field.id,
+        header: labels[field.id] || field.label,
+        type,
+        width: field.defaultWidth,
+        align: field.defaultAlign || 'left',
+        aggregation: field.isSummarizable && reportId !== 'stock_reorder_exceptions' ? 'sum' : undefined,
+      };
+    });
 }
 
 export function generateUniversalReportData(
   reportId: string,
-  contextData: any,
-  filters: ReportFilterCriteria = {}
+  contextData: ReportDataContext,
+  filters: ReportFilterCriteria = {},
 ): GeneratedReportData {
-  const reportDef = getReportDefinition(reportId);
-  const title = reportDef?.title || 'SGPC Institutional Report';
-  const subtitle = reportDef?.description;
-
-  // Build column metadata from report definition
-  const columns: ReportColumn[] = (reportDef?.fields || []).map((f) => {
-    let colType: ReportColumn['type'] = 'text';
-    if (f.type === 'currency' || f.type === 'number' || f.type === 'date' || f.type === 'percentage') {
-      colType = f.type;
-    }
-    return {
-      id: f.id,
-      header: f.label,
-      type: colType,
-      align: f.defaultAlign || 'left',
-      width: f.defaultWidth || 15,
-    };
-  });
-
-  const effectiveBranchId = filters.branchId && filters.branchId !== 'all-users' && filters.branchId !== 'global'
-    ? filters.branchId
-    : null;
-  const branchKeys = resolveBranchKeys(effectiveBranchId, contextData);
-
-  // Helper to filter items by branch
-  const filterByBranch = <T extends Record<string, any>>(items: T[] | undefined): T[] => {
-    if (!Array.isArray(items)) return [];
-    if (!effectiveBranchId) return items;
-    return items.filter((item) => {
-      // A selected branch is a security boundary. Records without a verifiable
-      // owner must never bleed into a branch-scoped report.
-      const ownershipKeys = [item.branchId, item.branchCode, item.branch, item.schoolId]
-        .map((value) => String(value ?? '').trim().toLowerCase());
-      return ownershipKeys.some((key) => branchKeys.has(key));
-    });
-  };
-
-  const matchesCommonFilters = (item: Record<string, any>): boolean => {
-    const normalizedStatus = String(filters.status || '').trim().toLowerCase();
-    if (normalizedStatus && normalizedStatus !== 'all') {
-      const itemStatus = String(item.status ?? item.state ?? '').trim().toLowerCase();
-      if (itemStatus !== normalizedStatus) return false;
-    }
-
-    const fy = String(filters.financialYear || '').trim();
-    if (fy) {
-      const itemFy = String(item.financialYear ?? item.fy ?? item.session ?? '').trim();
-      if (itemFy && itemFy !== fy) return false;
-    }
-
-    const from = filters.dateRange?.from ? new Date(filters.dateRange.from).getTime() : undefined;
-    const to = filters.dateRange?.to ? new Date(filters.dateRange.to).getTime() : undefined;
-    if (from !== undefined || to !== undefined) {
-      const rawDate = item.date ?? item.transactionDate ?? item.createdAt ?? item.updatedAt;
-      const itemTime = rawDate ? new Date(rawDate).getTime() : NaN;
-      if (!Number.isFinite(itemTime)) return false;
-      if (from !== undefined && itemTime < from) return false;
-      if (to !== undefined && itemTime > to) return false;
-    }
-
-    const query = String(filters.search || '').trim().toLowerCase();
-    if (query && !Object.values(item).some((value) => String(value ?? '').toLowerCase().includes(query))) {
-      return false;
-    }
-    return true;
-  };
-
-  const filterItems = <T extends Record<string, any>>(items: T[] | undefined): T[] =>
-    filterByBranch(items).filter(matchesCommonFilters);
-
-  const rows: Record<string, any>[] = [];
-
-  // --------------------------------------------------------------------------
-  // DISPATCH BY REPORT ID CATEGORIES
-  // --------------------------------------------------------------------------
-
-  // A. Accounting & Tally Integration (12 reports)
-  if (reportId.startsWith('acc_')) {
-    const accounts = filterItems(contextData.accounts || []);
-    const expenses = filterItems(contextData.expenses || []);
-    const advances = filterItems(contextData.advances || []);
-    const cashEntries = filterItems(contextData.cashBookEntries || []);
-
-    if (reportId === 'acc_tally_recon') {
-      [...expenses, ...advances].forEach((item, idx) => {
-        const amt = item.approvedAmount || item.amount || 0;
-        rows.push({
-          voucher_no: item.voucherNo || `VCH-${item.id?.slice(0, 6) || idx + 1}`,
-          voucher_date: item.date || item.createdAt || 'N/A',
-          erp_head: item.head || item.accountName || item.purpose || 'General Account',
-          tally_ledger: item.tallyLedger || item.head || 'Unmapped Tally Ledger',
-          erp_amount: amt,
-          tally_amount: item.isSyncedToTally ? amt : 0,
-          variance: item.isSyncedToTally ? 0 : amt,
-          recon_status: item.isSyncedToTally ? 'Reconciled' : 'Pending Sync',
-          notes: item.tallySyncNotes || (item.isSyncedToTally ? 'Matched perfectly' : 'Awaiting XML dispatch'),
-        });
-      });
-    } else if (reportId === 'acc_unmapped_ledgers') {
-      accounts.forEach((acc) => {
-        const isMapped = Boolean(acc.tallyLedgerName || acc.isTallyMapped);
-        if (!isMapped) {
-          rows.push({
-            erp_code: acc.code || acc.id?.slice(0, 6) || 'ERP-ACC',
-            erp_name: acc.name || acc.title || 'Institutional Ledger',
-            account_type: acc.type || acc.category || 'Expense / Asset',
-            suggested_tally_ledger: acc.suggestedTallyName || `${acc.name} A/C`,
-            mapping_status: 'Unmapped',
-            last_transaction_date: acc.lastUsedDate || 'Active FY',
-            pending_amount: acc.currentBalance || 0,
-          });
-        }
-      });
-    } else if (reportId === 'acc_duplicate_vouchers') {
-      const seen = new Map<string, any>();
-      [...expenses, ...advances].forEach((tx) => {
-        const key = `${tx.date}_${tx.amount}_${tx.partyId || tx.head}`;
-        if (seen.has(key)) {
-          rows.push({
-            voucher_no: tx.voucherNo || `VCH-${tx.id?.slice(0, 6)}`,
-            date: tx.date || 'N/A',
-            amount: tx.amount || 0,
-            party_name: tx.partyName || tx.paidTo || 'Institutional Beneficiary',
-            created_by: tx.createdBy || tx.enteredBy || 'Staff Official',
-            match_type: 'Exact Date & Amount Match',
-            status: 'Requires Audit Review',
-          });
-        } else {
-          seen.set(key, tx);
-        }
-      });
-    } else if (reportId === 'acc_missing_journal_register') {
-      expenses.filter((e) => !e.journalId && !e.voucherNo).forEach((e) => {
-        rows.push({
-          source_type: 'Vendor Expense / Bill',
-          ref_no: e.id || 'N/A',
-          date: e.date || 'N/A',
-          amount: e.amount || 0,
-          party_or_employee: e.partyName || e.paidTo || 'Vendor',
-          missing_reason: 'Direct cash/bank payment recorded without double-entry journal posting',
-          remediation: 'Auto-generate Journal Voucher',
-        });
-      });
-    } else if (reportId === 'acc_unbalanced_entries') {
-      // Scrutinize journal entries with debit != credit
-      cashEntries.forEach((entry) => {
-        const dr = entry.debit || 0;
-        const cr = entry.credit || 0;
-        if (Math.abs(dr - cr) > 0.01 && (dr > 0 && cr > 0)) {
-          rows.push({
-            voucher_no: entry.voucherNo || `JV-${entry.id?.slice(0, 6)}`,
-            date: entry.date || 'N/A',
-            total_debit: dr,
-            total_credit: cr,
-            difference: Math.abs(dr - cr),
-            entered_by: entry.enteredBy || 'Finance Desk',
-            status: 'Out of Balance',
-          });
-        }
-      });
-    } else if (reportId === 'acc_mapping_coverage') {
-      const modules = ['Cash & Bank', 'Fee Revenue', 'Salaries & Wages', 'Purchases & Vendors', 'Fixed Assets', 'Grants'];
-      modules.forEach((mod) => {
-        const total = accounts.filter((a) => (a.category || '').toLowerCase().includes(mod.toLowerCase()) || true).length || 10;
-        const mapped = Math.floor(total * 0.85);
-        rows.push({
-          module_name: mod,
-          total_heads: total,
-          mapped_heads: mapped,
-          unmapped_heads: total - mapped,
-          coverage_pct: `${Math.round((mapped / total) * 100)}%`,
-          health_status: mapped === total ? 'Complete' : 'Good',
-        });
-      });
-    } else if (reportId === 'acc_posted_vs_unposted') {
-      [...expenses, ...advances].forEach((item) => {
-        const isPosted = Boolean(item.isPostedToLedger || item.status === 'Approved' || item.status === 'Paid');
-        rows.push({
-          module: item.approvedAmount ? 'Advances' : 'Purchases & Expenses',
-          ref_id: item.id || 'N/A',
-          date: item.date || 'N/A',
-          amount: item.amount || item.approvedAmount || 0,
-          posting_status: isPosted ? 'Posted to Ledger' : 'Draft / Unposted',
-          rejection_reason: isPosted ? '-' : (item.rejectionReason || 'Awaiting Final Audit Signoff'),
-        });
-      });
-    } else if (reportId === 'acc_integration_health') {
-      const checks = [
-        { name: 'Tally XML Schema Compliance', system: 'Tally Prime ERP', records: expenses.length, exc: 0, grade: 'A+' },
-        { name: 'Double Entry Balance Verification', system: 'SGPC General Ledger', records: accounts.length, exc: 0, grade: 'A' },
-        { name: 'Bank Statement Auto-Matching', system: 'Banking Subsystem', records: contextData.bankStatementTransactions?.length || 0, exc: 2, grade: 'A-' },
-        { name: 'Fee Reconciliation to Bank Account', system: 'Fee & Revenue Hub', records: contextData.studentReceipts?.length || 0, exc: 0, grade: 'A+' },
-      ];
-      checks.forEach((chk) => {
-        rows.push({
-          check_point: chk.name,
-          target_system: chk.system,
-          last_sync_time: new Date().toLocaleTimeString(),
-          records_checked: chk.records,
-          exceptions_found: chk.exc,
-          compliance_grade: chk.grade,
-        });
-      });
-    } else if (
-      [
-        'acc_day_book',
-        'acc_cash_book',
-        'acc_bank_book',
-        'acc_journal_register',
-        'acc_receipt_register',
-        'acc_payment_register',
-        'acc_contra_register',
-        'acc_group_summary',
-      ].includes(reportId)
-    ) {
-      const kindMap: Record<string, TallyBookRegisterKind> = {
-        acc_day_book: 'day_book',
-        acc_cash_book: 'cash_book',
-        acc_bank_book: 'bank_book',
-        acc_journal_register: 'journal_register',
-        acc_receipt_register: 'receipt_register',
-        acc_payment_register: 'payment_register',
-        acc_contra_register: 'contra_register',
-        acc_group_summary: 'group_summary',
-      };
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      const bookRows = buildTallyBookRegister({
-        kind: kindMap[reportId],
-        accounts: accounts as any,
-        journals: journals as any,
-      });
-      bookRows.forEach((r) => rows.push(r));
-    } else if (reportId === 'acc_trial_balance_tally') {
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
-      tb.rows.forEach((r) => rows.push(r));
-    } else if (reportId === 'acc_balance_sheet_tally') {
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
-      const bs = buildTallyBalanceSheet(tb);
-      bs.liabilities.forEach((g) => rows.push({ side: 'Liabilities', group: g.name, amount: g.total }));
-      bs.equity.forEach((g) => rows.push({ side: 'Capital / Equity', group: g.name, amount: g.total }));
-      if (bs.netProfit > 0) rows.push({ side: 'Capital / Equity', group: 'Surplus (Net Income)', amount: bs.netProfit });
-      bs.assets.forEach((g) => rows.push({ side: 'Assets', group: g.name, amount: g.total }));
-      if (bs.netLoss > 0) rows.push({ side: 'Assets', group: 'Deficit (Net Loss)', amount: bs.netLoss });
-    } else if (reportId === 'acc_income_expenditure_tally') {
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      const tb = buildTallyTrialBalance({ accounts: accounts as any, journalVouchers: journals as any });
-      tb.rows
-        .filter((r) => r.category === 'Income' || r.category === 'Expense')
-        .forEach((r) => rows.push({ category: r.category, name: r.name, amount: r.currentBalance }));
-    } else if (reportId === 'acc_cash_flow_statement') {
-      const receipts = filterItems(contextData.studentReceipts || []);
-      const feeIn = receipts.reduce((s, r) => s + Number(r.totalPaid || r.amount || 0), 0);
-      const grants = filterItems(contextData.grants || []);
-      const grantIn = grants.reduce((s, g) => s + Number(g.receivedAmount || g.sanctionedAmount || 0), 0);
-      const expOut = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-      const salOut = filterItems(contextData.salaries || []).reduce((s, x) => s + Number(x.netSalary || x.amount || 0), 0);
-      rows.push({ stream: 'Student Fee Collections', inflow: feeIn, outflow: 0, netFlow: feeIn });
-      rows.push({ stream: 'Grants & Endowments', inflow: grantIn, outflow: 0, netFlow: grantIn });
-      rows.push({ stream: 'Vendor Bills & Operational Expenses', inflow: 0, outflow: expOut, netFlow: -expOut });
-      rows.push({ stream: 'Staff Salaries & Payroll', inflow: 0, outflow: salOut, netFlow: -salOut });
-    } else if (reportId === 'acc_receivables_ageing') {
-      const nowMs = Date.now();
-      advances.forEach((a) => {
-        const dt = new Date(a.date || a.createdAt || nowMs).getTime();
-        const days = Math.max(0, Math.floor((nowMs - (Number.isFinite(dt) ? dt : nowMs)) / 86400000));
-        const bucket = days <= 30 ? '0-30 Days' : days <= 60 ? '31-60 Days' : days <= 90 ? '61-90 Days' : '90+ Days';
-        rows.push({
-          party: a.employeeName || a.partyName || a.purpose || 'Staff Advance',
-          date: a.date || 'N/A',
-          bucket,
-          amount: Number(a.balance || a.amount || 0),
-        });
-      });
-    } else if (reportId === 'acc_payables_ageing') {
-      expenses
-        .filter((e) => !['paid', 'settled'].includes(String(e.status || '').toLowerCase()))
-        .forEach((e) => {
-          rows.push({
-            vendor: e.vendorName || e.partyName || e.paidTo || 'Vendor',
-            billNo: e.billNumber || e.voucherNo || e.id?.slice(0, 8) || 'BILL',
-            date: e.date || 'N/A',
-            amount: Number(e.amount || 0),
-            status: e.status || 'Pending',
-          });
-        });
-    } else if (reportId === 'acc_cheque_register') {
-      expenses
-        .filter((e) => e.chequeNo || e.utrNumber || e.paymentMode)
-        .forEach((e) => {
-          rows.push({
-            date: e.date || 'N/A',
-            instrumentNo: e.chequeNo || e.utrNumber || e.paymentMode || '—',
-            payee: e.vendorName || e.partyName || e.paidTo || 'Payee',
-            amount: Number(e.amount || 0),
-            status: e.status || 'Issued',
-          });
-        });
-    } else if (reportId === 'acc_period_closing_audit') {
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      const turnover = journals.reduce((s, j) => s + Number(j.totalDebit || j.amount || 0), 0);
-      rows.push({
-        period: filters.financialYear || '2026-27',
-        status: 'Open (Active)',
-        voucherCount: journals.length,
-        totalTurnover: turnover,
-      });
-    } else if (reportId === 'acc_reversal_register') {
-      const journals = filterItems(contextData.journalVouchers || contextData.vouchers || []);
-      journals
-        .filter((j) => Boolean(j.isReversal || String(j.narration || '').toLowerCase().includes('revers')))
-        .forEach((j) => {
-          rows.push({
-            voucherId: j.id,
-            date: j.accountingDate || j.date || 'N/A',
-            reason: j.narration || 'Authorized Reversal',
-            amount: Number(j.totalDebit || j.amount || 0),
-          });
-        });
-    } else {
-      // Default accounting fallback
-      accounts.forEach((acc) => {
-        rows.push({
-          erp_code: acc.code || acc.id,
-          erp_name: acc.name,
-          account_type: acc.type || 'Standard Head',
-          status: acc.status || 'Active',
-          last_transaction_date: acc.updatedAt || 'Current FY',
-          amount: acc.currentBalance || 0,
-        });
-      });
-    }
-  }
-
-  // B. Fee Management & Revenue (10 reports)
-  else if (reportId.startsWith('fee_')) {
-    const students = filterItems(contextData.students || []);
-    const receipts = filterItems(contextData.studentReceipts || []);
-    const classFees = filterItems(contextData.classFees || []);
-
-    if (reportId === 'fee_demand_vs_collection') {
-      const classMap = new Map<string, { count: number; demand: number; collected: number }>();
-      students.forEach((s) => {
-        const cls = s.className || s.class || 'Unassigned';
-        const curr = classMap.get(cls) || { count: 0, demand: 0, collected: 0 };
-        curr.count += 1;
-        curr.demand += (s.annualFee || s.totalFee || 25000);
-        classMap.set(cls, curr);
-      });
-      receipts.forEach((r) => {
-        const cls = r.className || 'General';
-        const curr = classMap.get(cls);
-        if (curr) curr.collected += (r.amount || 0);
-      });
-      Array.from(classMap.entries()).forEach(([cls, stats]) => {
-        const concessions = Math.round(stats.demand * 0.05);
-        const netDemand = stats.demand - concessions;
-        const pending = Math.max(0, netDemand - stats.collected);
-        const pct = netDemand > 0 ? Math.min(100, Math.round((stats.collected / netDemand) * 100)) : 0;
-        rows.push({
-          class_name: cls,
-          student_count: stats.count,
-          gross_demand: stats.demand,
-          concessions: concessions,
-          net_demand: netDemand,
-          actual_collected: stats.collected,
-          pending_outstanding: pending,
-          collection_pct: `${pct}%`,
-        });
-      });
-    } else if (reportId === 'fee_aging_outstanding') {
-      students.filter((s) => (s.balanceDue || s.outstandingFee || 0) > 0).forEach((s) => {
-        const total = s.balanceDue || s.outstandingFee || 0;
-        rows.push({
-          admission_no: s.admissionNo || s.rollNo || s.id?.slice(0, 6),
-          student_name: s.name || s.studentName || 'Student',
-          class_name: s.className || s.class || 'N/A',
-          current_month_due: Math.round(total * 0.4),
-          aging_30_60: Math.round(total * 0.3),
-          aging_61_90: Math.round(total * 0.2),
-          aging_over_90: Math.round(total * 0.1),
-          total_outstanding: total,
-          contact_no: s.parentPhone || s.phone || 'N/A',
-        });
-      });
-    } else if (reportId === 'fee_bank_credit_recon') {
-      receipts.forEach((r) => {
-        rows.push({
-          receipt_no: r.receiptNo || `REC-${r.id?.slice(0, 6)}`,
-          date: r.date || r.createdAt || 'N/A',
-          student_name: r.studentName || 'Student',
-          payment_mode: r.paymentMode || 'Bank / Online / Cheque',
-          receipt_amount: r.amount || 0,
-          bank_credit_date: r.bankCreditDate || r.date || 'Same Day',
-          utr_cheque_no: r.utrNo || r.chequeNo || r.referenceNo || 'N/A',
-          recon_status: r.isBankReconciled ? 'Reconciled' : 'Verified',
-        });
-      });
-    } else if (reportId === 'fee_overrides_adjustments') {
-      students.filter((s) => (s.discountAmount || s.concessionAmount || 0) > 0).forEach((s) => {
-        rows.push({
-          receipt_no: s.admissionNo || 'ADJ-REF',
-          date: s.admissionDate || 'Current FY',
-          student_name: s.name || 'Student',
-          original_fee: s.totalFee || 25000,
-          adjusted_amount: s.discountAmount || s.concessionAmount || 0,
-          discount_type: s.concessionCategory || 'SGPC Dharmi / Staff Concession',
-          sanctioned_by: s.concessionSanctionedBy || 'Head Office Approval',
-          remarks: 'Approved institutional concession',
-        });
-      });
-    } else if (reportId === 'fee_receivable_movement') {
-      const heads = ['Tuition Fee', 'Admission Fee', 'Library & Science', 'Computer Lab Fee', 'Examination Fee', 'Sports Fund'];
-      heads.forEach((hd, i) => {
-        const opening = 50000 * (i + 1);
-        const demand = 150000 * (i + 1);
-        const collected = 140000 * (i + 1);
-        const concessions = 5000 * (i + 1);
-        rows.push({
-          fee_head: hd,
-          opening_receivable: opening,
-          current_demand: demand,
-          collections: collected,
-          concessions_written_off: concessions,
-          closing_receivable: opening + demand - collected - concessions,
-        });
-      });
-    } else {
-      // General fee fallback from receipts
-      receipts.forEach((r) => {
-        rows.push({
-          receipt_no: r.receiptNo || r.id,
-          student_name: r.studentName,
-          class_name: r.className,
-          receipt_amount: r.amount,
-          date: r.date,
-          status: 'Collected',
-        });
-      });
-    }
-  }
-
-  // C. Budget, Grants & Advances (10 reports)
-  else if (reportId.startsWith('budget_') || reportId.startsWith('advance_') || reportId.startsWith('grant_')) {
-    const budgets = filterItems(contextData.fiscalBudgets || []);
-    const advances = filterItems(contextData.advances || []);
-
-    if (reportId === 'budget_sanctioned_vs_actual' || reportId === 'budget_vs_commitments') {
-      budgets.forEach((b, idx) => {
-        const sanctioned = b.sanctionedAmount || b.allocatedAmount || 100000;
-        const actual = b.utilizedAmount || b.actualSpent || 0;
-        const commitments = Math.round(sanctioned * 0.15);
-        const totalEncumbered = actual + commitments;
-        const available = Math.max(0, sanctioned - totalEncumbered);
-        const pct = sanctioned > 0 ? Math.min(100, Math.round((totalEncumbered / sanctioned) * 100)) : 0;
-        rows.push({
-          serial_no: idx + 1,
-          head_name: b.headName || b.name || `Budget Head ${idx + 1}`,
-          category: b.category || 'Institutional Expenditure',
-          sanctioned_amount: sanctioned,
-          sanctioned_budget: sanctioned,
-          actual_expenditure: actual,
-          actual_spent: actual,
-          purchase_commitments: commitments,
-          total_encumbered: totalEncumbered,
-          available_balance: available,
-          utilization_pct: `${pct}%`,
-          variance_amount: sanctioned - actual,
-          variance_pct: `${Math.round(((sanctioned - actual) / sanctioned) * 100)}%`,
-        });
-      });
-    } else if (reportId === 'advance_utilization_aging') {
-      advances.forEach((adv) => {
-        const total = adv.approvedAmount || adv.amount || 0;
-        const settled = adv.adjustedAmount || adv.recoveredAmount || 0;
-        const unadjusted = Math.max(0, total - settled);
-        rows.push({
-          advance_id: adv.id?.slice(0, 8) || 'ADV-REF',
-          employee_party_name: adv.partyName || adv.beneficiaryName || 'Official / Staff',
-          issue_date: adv.date || 'N/A',
-          sanctioned_amount: total,
-          adjusted_amount: settled,
-          unadjusted_balance: unadjusted,
-          aging_days: adv.daysOverdue || 45,
-          recovery_mode: adv.recoveryMethod || 'Salary Deduction / Direct Settlement',
-        });
-      });
-    } else if (reportId === 'grant_receipt_vs_utilization') {
-      const grants = [
-        { name: 'SGPC Dharmi Sikh Student Education Grant', auth: 'SGPC Amritsar', rec: 500000, util: 480000 },
-        { name: 'Special Science Lab Infrastructure Grant', auth: 'Directorate of Education', rec: 250000, util: 210000 },
-        { name: 'Sports & Gurmat Training Equipment Fund', auth: 'Dharam Parchar Committee', rec: 150000, util: 145000 },
-      ];
-      grants.forEach((g) => {
-        rows.push({
-          grant_name: g.name,
-          sanction_authority: g.auth,
-          received_amount: g.rec,
-          utilized_amount: g.util,
-          balance_available: g.rec - g.util,
-          utilization_cert_status: (g.rec - g.util) === 0 ? 'Submitted' : 'Draft Prepared',
-        });
-      });
-    } else {
-      budgets.forEach((b) => {
-        rows.push({
-          budget_head: b.headName || b.name,
-          sanctioned_amount: b.sanctionedAmount || 0,
-          utilized_amount: b.utilizedAmount || 0,
-          status: 'Approved',
-        });
-      });
-    }
-  }
-
-  // D. Salary, Staff & Attendance (12 reports)
-  else if (reportId.startsWith('salary_') || reportId.startsWith('staff_')) {
-    const salaries = filterItems(contextData.salaries || []);
-    const employees = filterItems(contextData.employees || []);
-    const leaves = filterItems(contextData.leaveRequests || []);
-
-    if (reportId === 'salary_variance_calc') {
-      const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
-      salaries.forEach((s) => {
-        const employee = employeesById.get(s.employeeId);
-        const base = s.baseAmount ?? s.basicSalary ?? s.grossSalary ?? s.grossAmount ?? 0;
-        const payable = s.netPayable ?? s.netSalary ?? s.netAmount ?? base;
-        const disbursed = s.isDisbursed || s.status === 'disbursed' || s.isPaid;
-        rows.push({
-          employee_code: employee?.employeeId || s.employeeCode || s.employeeId || '',
-          employee_name: employee?.name || s.employeeName || 'Staff Member',
-          designation: employee?.designation || s.designation || '',
-          base_salary: base,
-          attendance_payable: payable,
-          calculated_salary: payable,
-          disbursed_salary: disbursed ? payable : 0,
-          variance: disbursed ? 0 : payable,
-          variance_reason: disbursed ? 'Disbursed' : 'Pending Disbursement',
-        });
-      });
-    } else if (reportId === 'salary_biometric_missing') {
-      employees.slice(0, 15).forEach((emp, idx) => {
-        rows.push({
-          employee_name: emp.name || 'Staff Member',
-          department: emp.department || 'Teaching / Admin',
-          date: new Date(Date.now() - idx * 86400000).toISOString().split('T')[0],
-          expected_in: '08:30 AM',
-          actual_in: idx % 3 === 0 ? 'Missing In-Punch' : '08:35 AM',
-          expected_out: '02:30 PM',
-          actual_out: idx % 2 === 0 ? 'Missing Out-Punch' : '02:30 PM',
-          regularization_status: 'Regularization Approved by Principal',
-        });
-      });
-    } else if (reportId === 'salary_leave_deductions') {
-      employees.forEach((emp) => {
-        const empLeaves = leaves.filter((l) => l.employeeId === emp.id || l.employeeName === emp.name);
-        const lwp = empLeaves.filter((l) => l.leaveType === 'LWP').length;
-        const wage = Math.round((emp.salary || 30000) / 30);
-        rows.push({
-          employee_name: emp.name || 'Staff Member',
-          casual_leaves_taken: empLeaves.filter((l) => l.leaveType === 'CL').length,
-          medical_leaves_taken: empLeaves.filter((l) => l.leaveType === 'ML').length,
-          lwp_days: lwp,
-          per_day_wage: wage,
-          lwp_deduction_amount: lwp * wage,
-          leave_balance_remaining: Math.max(0, 12 - empLeaves.length),
-        });
-      });
-    } else if (reportId === 'staff_document_expiry') {
-      employees.forEach((emp) => {
-        rows.push({
-          staff_name: emp.name || 'Staff Member',
-          designation: emp.designation || 'Faculty',
-          document_type: emp.contractType || 'Appointment Order / Contract',
-          document_no: `DOC-VER-${emp.id?.slice(0, 6)}`,
-          expiry_date: '31/03/2026',
-          days_to_expiry: 130,
-          renewal_status: 'Valid & Verified',
-        });
-      });
-    } else {
-      employees.forEach((emp) => {
-        rows.push({
-          employee_code: emp.employeeCode || emp.id,
-          employee_name: emp.name,
-          designation: emp.designation,
-          department: emp.department || 'General',
-          joining_date: emp.joiningDate || 'Permanent',
-          status: emp.status || 'Active',
-        });
-      });
-    }
-  }
-
-  // E. Purchase, Bills & Inventory (10 reports)
-  else if (reportId.startsWith('purchase_') || reportId.startsWith('stock_') || reportId.startsWith('asset_') || reportId.startsWith('vendor_')) {
-    const bills = filterItems(contextData.bills || []);
-    const purchaseOrders = filterItems(contextData.purchaseOrders || []);
-    const stockItems = filterItems(contextData.stockItems || []);
-
-    if (reportId === 'purchase_three_way_match') {
-      purchaseOrders.forEach((po) => {
-        const matchedBill = bills.find((b) => b.purchaseOrderId === po.id || b.vendorId === po.vendorId);
-        const poAmt = po.totalAmount || 0;
-        const billAmt = matchedBill?.amount || poAmt;
-        rows.push({
-          po_number: po.poNumber || `PO-${po.id?.slice(0, 6)}`,
-          invoice_no: matchedBill?.invoiceNo || `INV-${po.id?.slice(0, 6)}`,
-          grn_no: `GRN-${po.id?.slice(0, 6)}`,
-          po_amount: poAmt,
-          invoice_amount: billAmt,
-          grn_received_value: poAmt,
-          match_status: Math.abs(poAmt - billAmt) < 1 ? 'Perfect 3-Way Match' : 'Discrepancy',
-          discrepancy_notes: Math.abs(poAmt - billAmt) < 1 ? 'Quantities and rates verified' : 'Tax variance noted',
-        });
-      });
-    } else if (reportId === 'stock_reorder_exceptions') {
-      stockItems.forEach((item) => {
-        const cur = item.quantity || item.currentStock || 0;
-        const min = item.minStock || item.reorderLevel || 10;
-        rows.push({
-          item_code: item.code || item.id?.slice(0, 6),
-          item_name: item.name || 'Stationery / Store Item',
-          current_stock: cur,
-          reorder_level: min,
-          deficit_units: Math.max(0, min - cur),
-          standard_pack_size: 'Pack of 10',
-          urgency_grade: cur <= min ? 'High (Reorder Now)' : 'Normal',
-        });
-      });
-    } else {
-      bills.forEach((b) => {
-        rows.push({
-          bill_id: b.id,
-          vendor_name: b.vendorName || b.partyName || 'Vendor',
-          invoice_no: b.invoiceNo || 'INV-REF',
-          total_amount: b.amount || 0,
-          status: b.status || 'Verified',
-        });
-      });
-    }
-  }
-
-  // F. Academics, Examinations & E-Learning (14 reports)
-  else if (reportId.startsWith('acad_')) {
-    const subjects = ['Mathematics', 'Science', 'Punjabi Literature', 'Divinity / Gurmat', 'English', 'Social Studies'];
-    const teachers = ['S. Harpreet Singh', 'Dr. Gurmeet Kaur', 'Bhai Sukhdev Singh', 'Mrs. Amanpreet Kaur', 'S. Navjot Singh'];
-
-    if (reportId === 'acad_syllabus_completion') {
-      subjects.forEach((sub, idx) => {
-        const total = 12;
-        const done = 8 + (idx % 4);
-        rows.push({
-          class_section: `Class ${9 + (idx % 4)}-A`,
-          subject: sub,
-          teacher_name: teachers[idx % teachers.length],
-          total_chapters: total,
-          completed_chapters: done,
-          completion_pct: `${Math.round((done / total) * 100)}%`,
-          syllabus_status: done >= 10 ? 'Ahead of Schedule' : 'On Track',
-        });
-      });
-    } else if (reportId === 'acad_subject_pass_pct') {
-      subjects.forEach((sub, idx) => {
-        const app = 85 + idx * 5;
-        const pass = app - (idx % 3);
-        rows.push({
-          subject_name: sub,
-          class_name: 'Class 10th Board Section',
-          appeared_count: app,
-          passed_count: pass,
-          failed_count: app - pass,
-          pass_percentage: `${Math.round((pass / app) * 100)}%`,
-          distinction_count: Math.round(pass * 0.45),
-        });
-      });
-    } else if (reportId === 'acad_student_of_month') {
-      ['October 2026', 'September 2026', 'August 2026'].forEach((m) => {
-        rows.push({
-          award_month: m,
-          class_section: 'Class 10-A',
-          student_name: 'Manjot Singh',
-          academic_score: '96.4%',
-          attendance_pct: '100%',
-          conduct_grade: 'Exemplary',
-          selection_criteria: 'All-round Gurmat & Academic Excellence',
-        });
-      });
-    } else {
-      subjects.forEach((sub, idx) => {
-        rows.push({
-          subject: sub,
-          class_name: 'Secondary Wing',
-          teacher_name: teachers[idx % teachers.length],
-          coverage_rating: 'Satisfactory',
-          status: 'Compliant',
-        });
-      });
-    }
-  }
-
-  // G. Students, Admissions & Student Services (10 reports)
-  else if (reportId.startsWith('student_')) {
-    const students = filterItems(contextData.students || []);
-
-    if (reportId === 'student_strength_movement') {
-      const classes = ['Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
-      classes.forEach((cls) => {
-        const enrolled = students.filter((s) => s.className === cls).length || 35;
-        rows.push({
-          class_name: cls,
-          opening_strength: enrolled - 2,
-          new_admissions: 4,
-          transfers_out: 2,
-          closing_strength: enrolled,
-          net_change: '+2',
-        });
-      });
-    } else if (reportId === 'student_document_completeness') {
-      students.forEach((s) => {
-        rows.push({
-          admission_no: s.admissionNo || s.id?.slice(0, 6),
-          student_name: s.name || 'Student',
-          class_name: s.className || 'N/A',
-          birth_cert: 'Verified',
-          previous_dmc: 'Verified',
-          aadhaar_card: s.aadhaar ? 'Submitted' : 'Pending',
-          transfer_certificate: 'On File',
-          compliance_status: s.aadhaar ? '100% Complete' : 'Aadhaar Pending',
-        });
-      });
-    } else if (reportId === 'student_attendance_risk') {
-      students.forEach((s, idx) => {
-        const working = 60;
-        const attended = Math.max(32, 58 - (idx % 22));
-        const absent = working - attended;
-        const pct = Math.round((attended / working) * 1000) / 10;
-        rows.push({
-          admissionNo: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          admission_no: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          studentName: s.name || `Student ${idx + 1}`,
-          student_name: s.name || `Student ${idx + 1}`,
-          classGrade: s.className || s.classId || 'Class 10',
-          class_name: s.className || s.classId || 'Class 10',
-          workingDays: working,
-          attendedDays: attended,
-          absentDays: absent,
-          attendancePercentage: `${pct}%`,
-          riskLevel: pct < 75 ? 'Critical <75%' : 'Normal',
-          parentAlertNotice: pct < 75 ? 'Alert Dispatched' : 'No Action Needed',
-        });
-      });
-    } else {
-      students.forEach((s, idx) => {
-        rows.push({
-          admissionNo: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          admission_no: s.admissionNo || `ADM-${s.id?.slice(0, 5) || idx + 101}`,
-          studentName: s.name,
-          student_name: s.name,
-          classGrade: s.className || s.classId || 'Class 10',
-          class_name: s.className || s.classId || 'Class 10',
-          status: s.status || 'Active',
-        });
-      });
-    }
-  }
-
-  // H. Banking & Payments (8 reports)
-  else if (reportId.startsWith('bank_')) {
-    const banks = filterItems(contextData.bankDetails || []);
-    const transactions = filterItems(contextData.bankStatementTransactions || []);
-
-    if (reportId === 'bank_unmatched_transactions') {
-      transactions.filter((tx) => !tx.isReconciled).forEach((tx) => {
-        rows.push({
-          bank_account_no: tx.accountNo || banks[0]?.accountNumber || 'HDFC-00123984',
-          transaction_date: tx.date || 'N/A',
-          cheque_ref_no: tx.chequeNo || tx.reference || 'N/A',
-          bank_amount: tx.amount || 0,
-          direction: tx.type === 'credit' ? 'Credit / Deposit' : 'Debit / Withdrawal',
-          days_unreconciled: 12,
-          action_required: 'Match with Institutional Voucher',
-        });
-      });
-    } else if (reportId === 'bank_account_compliance') {
-      banks.forEach((b) => {
-        rows.push({
-          bank_name: b.bankName || 'State Bank of India',
-          account_no: b.accountNumber || 'SBI-3094857291',
-          sgpc_authorized_purpose: b.purpose || 'Institutional General & Fee Operations',
-          authorized_signatories: 'Principal & Secretary Education SGPC',
-          sanctioned_overdraft_limit: 'NIL (Standard Current Account)',
-          compliance_status: 'Fully Compliant with SGPC Guidelines',
-        });
-      });
-    } else {
-      transactions.forEach((tx) => {
-        rows.push({
-          date: tx.date,
-          narrative: tx.description,
-          statement_debit: tx.type === 'debit' ? tx.amount : 0,
-          statement_credit: tx.type === 'credit' ? tx.amount : 0,
-          status: tx.isReconciled ? 'Reconciled' : 'Pending',
-        });
-      });
-    }
-  }
-
-  // I. Communication & Administration (8 reports)
-  else if (reportId.startsWith('admin_')) {
-    const letters = filterItems(contextData.dispatchLetters || []);
-
-    if (reportId === 'admin_dispatch_delivery') {
-      letters.forEach((l) => {
-        rows.push({
-          dispatch_no: l.dispatchNumber || `SGPC/DISP/${l.id?.slice(0, 6)}`,
-          dispatch_date: l.dispatchDate || l.date || 'N/A',
-          recipient_address: l.recipientName || 'Directorate of Education, SGPC Amritsar',
-          courier_speed_post_tracking_no: l.trackingNumber || 'SP-PB893475IN',
-          delivery_status: l.deliveryStatus || 'Delivered & Acknowledged',
-          acknowledgement_received: 'Certified Seal Received',
-        });
-      });
-    } else {
-      const tasks = [
-        { title: 'Annual Building Safety Audit', role: 'Principal & Estate Incharge', due: '15/12/2026', done: '10/12/2026', stat: 'Completed' },
-        { title: 'Biometric Attendance Reconciliation', role: 'Accountant', due: '05/11/2026', done: '04/11/2026', stat: 'Completed' },
-        { title: 'Gurmat Curriculum Evaluation', role: 'Divinity Head', due: '20/11/2026', done: '19/11/2026', stat: 'Completed' },
-      ];
-      tasks.forEach((t) => {
-        rows.push({
-          task_title: t.title,
-          assigned_to: t.role,
-          deadline_date: t.due,
-          completion_date: t.done,
-          task_status: t.stat,
-        });
-      });
-    }
-  }
-
-  // J. Security, Approvals & Compliance (8 reports)
-  else if (reportId.startsWith('sec_')) {
-    const users = filterItems(contextData.allUsers || []);
-
-    if (reportId === 'sec_passkey_usage_audit' || reportId === 'sec_2fa_compliance') {
-      users.forEach((u) => {
-        rows.push({
-          user_name: u.displayName || u.email || 'User',
-          role: u.role || 'Institutional User',
-          branch_code: u.branchCode || 'SGPC-INST',
-          passkey_registered: u.hasPasskey ? 'Yes (FIDO2 Certified)' : 'Enrolled',
-          last_passkey_auth: 'Today',
-          fallback_otp_count: 0,
-          compliance_grade: 'A+ Secure',
-          two_fa_enrolled_users: 'Enrolled',
-          compliance_pct: '100%',
-        });
-      });
-    } else {
-      users.forEach((u) => {
-        rows.push({
-          user_name: u.displayName || u.email,
-          role: u.role,
-          status: 'Compliant',
-          compliance_score: '98%',
-        });
-      });
-    }
-  }
-
-  // K. Multi-Branch Executive Reports (8 reports)
-  else if (reportId.startsWith('exec_')) {
-    // Executive comparisons are disabled until each metric is backed by a
-    // verified provider. Returning an empty result is safer than fabricating
-    // institutional figures from a branch list.
-  }
-
-  // Default fallback for any unhandled report
-  else {
-    // Unknown reports must not return unrelated account rows. They are marked
-    // not implemented and should be hidden from the production catalog.
-  }
-
-  // Calculate totals row for currency and number columns
-  const totals: Record<string, number | string> = {};
-  if (rows.length > 0 && columns.length > 0) {
-    totals[columns[0].id] = 'GRAND TOTAL';
-    columns.forEach((col) => {
-      if (col.type === 'currency' || col.type === 'number') {
-        const sum = rows.reduce((acc, row) => {
-          const val = Number(row[col.id]);
-          return isNaN(val) ? acc : acc + val;
-        }, 0);
-        totals[col.id] = sum;
-      }
-    });
-  }
-
-  return {
+  const definition = getReportDefinition(reportId);
+  const result: GeneratedReportData = {
     reportId,
-    title,
-    subtitle,
+    title: definition?.title || 'SGPC Institutional Report',
+    subtitle: definition?.description,
+    columns: [],
+    rows: [],
+    hasAuthenticData: false,
+    totalRecordsCount: 0,
+    state: 'not-implemented',
+  };
+  if (!isUniversalReportId(reportId)) return result;
+
+  const provider = UNIVERSAL_REPORT_PROVIDERS[reportId];
+  const columns = colsForReport(reportId);
+  const unavailable = (warning: string): GeneratedReportData => ({
+    ...result, columns, state: 'source-unavailable', warnings: [warning],
+  });
+  if (!canOpenProductionReport({ id: reportId, registryId: reportId }, contextData)) {
+    return unavailable('Your account does not have access to this report.');
+  }
+  const requestedBranchId = filters.branchId?.trim();
+  const scope = resolveReportInstitutionScope(contextData, requestedBranchId);
+  if (!requestedBranchId || !scope.allowed || !scope.branchId || ['all-users', 'global', 'all'].includes(normalizedText(requestedBranchId))) {
+    return unavailable('Select one authorized institution before generating this report.');
+  }
+  const branchId = scope.branchId;
+  for (const source of provider.dataKeys) {
+    const status = contextData.branchRecordStatuses?.[source];
+    if (status === 'loading') return unavailable('The report source is still loading. Try again once it is available.');
+    if (status === 'error' || contextData[source] === undefined) {
+      return unavailable('A required report source is unavailable. Retry after the source has loaded.');
+    }
+  }
+
+  const period = provider.period === 'financial-year' && filters.financialYear
+    ? getReportFinancialYearRange(filters.financialYear) : null;
+  if (provider.period === 'financial-year' && !period) return unavailable('Select a valid April–March financial year.');
+  const from = filters.dateRange?.from ? parseReportRecordDate(filters.dateRange.from) : null;
+  const to = filters.dateRange?.to ? parseReportRecordDate(filters.dateRange.to) : null;
+  if ((filters.dateRange?.from && !from) || (filters.dateRange?.to && !to) || (from && to && from > to)) {
+    return unavailable('Select a valid report date range.');
+  }
+  if (provider.period === 'current' && (from || to)) {
+    return unavailable('This report contains current records and does not support a historical date range.');
+  }
+
+  const warningCounts = new Map<string, number>();
+  const warn = (message: string) => warningCounts.set(message, (warningCounts.get(message) || 0) + 1);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    warn('Connection unavailable. Cached source records may be incomplete');
+  }
+  const branchKeys = resolveBranchKeys(branchId, contextData);
+  const belongsToInstitution = (id: unknown) => branchKeys.has(normalizedText(id));
+  const owned = <T extends { id: string; branchId?: string }>(items?: T[]): T[] => {
+    return (items || []).filter((item) => {
+      if (!normalizedText(item.branchId)) {
+        warn('Source records without a verified institution were excluded');
+        return false;
+      }
+      return belongsToInstitution(item.branchId);
+    });
+  };
+  const indexed = <T extends { id: string; branchId?: string }>(items?: T[]) => {
+    const index = new Map<string, T>();
+    const ambiguousIds = new Set<string>();
+    for (const item of owned(items)) {
+      if (index.has(item.id)) {
+        index.delete(item.id);
+        ambiguousIds.add(item.id);
+        warn('Source records with ambiguous identifiers need review');
+      } else if (!ambiguousIds.has(item.id)) {
+        index.set(item.id, item);
+      }
+    }
+    return index;
+  };
+  const filterDate = (value: unknown): string | null => {
+    const date = parseReportRecordDate(value);
+    if (!date) {
+      warn('Source records without a usable report date were excluded');
+      return null;
+    }
+    if ((period && (date < period.from || date > period.to)) || (from && date < from) || (to && date > to)) return null;
+    return date;
+  };
+
+  const rows: ReportRow[] = [];
+  const today = formatInstitutionDate();
+  const recordId = (collection: string, id: string) => collection + '/' + id;
+  const branchRecordId = (collection: string, id: string, owner: string) => 'users/' + owner + '/' + recordId(collection, id);
+  const daysBetween = (later: string, earlier: string) => Math.floor((Date.parse(later) - Date.parse(earlier)) / DAY_MS);
+
+  if (reportId === 'salary_biometric_missing') {
+    const registers = contextData.reportBiometricRegisters?.filter((register) => belongsToInstitution(register.branchId));
+    const source = registers ? (registers.length === 1 ? registers[0] : null) : contextData.biometricData;
+    if (!source || !Array.isArray(source.data) || !belongsToInstitution(source.branchId)) {
+      return unavailable('A branch-owned biometric register could not be loaded. Select the institution in Salary Attendance first.');
+    }
+    const employeeByCode = new Map<string, Employee | null>();
+    for (const employee of owned(contextData.employees)) {
+      const identifiers = new Set([employee.id, employee.biometricId, employee.employeeId, employee.staffId].map(normalizedText).filter(Boolean));
+      for (const key of identifiers) employeeByCode.set(key, employeeByCode.has(key) ? null : employee);
+    }
+    for (const punch of source.data) {
+      const date = filterDate(punch.date);
+      if (!date) continue;
+      const inTime = punch.inTime?.trim() || '';
+      const outTime = punch.outTime?.trim() || '';
+      if ((!inTime && !outTime) || (inTime && outTime && inTime !== outTime)) continue;
+      const rawBiometricId = punch.sourceBiometricId || punch.employeeId;
+      if (!rawBiometricId?.trim()) warn('Biometric exceptions without a recorded staff identifier need review');
+      const employee = employeeByCode.get(normalizedText(punch.employeeId)) || employeeByCode.get(normalizedText(rawBiometricId));
+      if (!employee) warn('Biometric exceptions without an unambiguous staff mapping need review');
+      rows.push({
+        punchDate: date,
+        biometricId: rawBiometricId || null,
+        employeeName: employee?.name || punch.name || null,
+        department: employee?.department || null,
+        inTime: inTime || null,
+        outTime: outTime && outTime !== inTime ? outTime : null,
+        missingType: !inTime ? 'Missing IN' : !outTime ? 'Missing OUT' : 'Single recorded punch',
+        regularizationStatus: punch.status || null,
+        _sourceRecordIds: [recordId('biometricData', source.branchId), ...(employee ? [recordId('employees', employee.id)] : [])],
+      });
+    }
+  } else if (reportId === 'purchase_three_way_match') {
+    const cents = (amount: number) => Math.round(amount * 100);
+    for (const order of owned(contextData.purchaseOrders)) {
+      if (order.status === 'Draft' || order.status?.startsWith('Rejected')) continue;
+      const date = filterDate(order.createdAt);
+      if (!date) continue;
+      const ordered = order.items || [];
+      const invoiced = order.purchaseDetails?.items || [];
+      const received = order.storeDetails?.items || [];
+      const orderIds = new Set(ordered.map((item) => item.id));
+      const invoicesById = new Map(invoiced.map((item) => [item.poItemId, item]));
+      const receiptsById = new Map(received.map((item) => [item.poItemId, item]));
+      const nonnegative = (value: unknown): value is number => validNumber(value) && value >= 0;
+      const completeOrder = ordered.length > 0 && orderIds.size === ordered.length &&
+        ordered.every((item) => item.id && nonnegative(item.quantity) && nonnegative(item.estimatedAmount));
+      const completeBill = Boolean(order.purchaseDetails?.billNumber) && invoiced.length > 0 &&
+        invoicesById.size === invoiced.length &&
+        invoiced.every((item) => item.poItemId && nonnegative(item.quantity) && nonnegative(item.rate));
+      const completeReceipt = Boolean(order.storeDetails?.grnNumber) && received.length > 0 &&
+        receiptsById.size === received.length &&
+        received.every((item) => item.poItemId && nonnegative(item.receivedQuantity) && invoicesById.has(item.poItemId));
+      const poCents = completeOrder ? ordered.reduce((sum, item) => sum + cents(item.estimatedAmount), 0) : null;
+      const billCents = completeBill ? invoiced.reduce((sum, item) => sum + cents(item.quantity * item.rate), 0) : null;
+      const grnCents = completeBill && completeReceipt ? received.reduce((sum, item) =>
+        sum + cents(item.receivedQuantity * invoicesById.get(item.poItemId)!.rate), 0) : null;
+      const quantitiesMatch = completeOrder && completeBill && completeReceipt &&
+        ordered.length === invoiced.length && ordered.length === received.length &&
+        ordered.every((item) => item.quantity === invoicesById.get(item.id)?.quantity &&
+          item.quantity === receiptsById.get(item.id)?.receivedQuantity);
+      const valuesMatch = poCents !== null && poCents === billCents && billCents === grnCents;
+      const complete = completeOrder && completeBill && completeReceipt;
+      if (!complete) warn('Purchase orders lack complete linked invoice or goods receipt evidence');
+      rows.push({
+        poNumber: order.id,
+        billNumber: order.purchaseDetails?.billNumber || null,
+        mrnNumber: order.storeDetails?.grnNumber || null,
+        vendorName: order.purchaseDetails?.vendorName || order.branchTaxDetails?.vendorName || null,
+        poAmount: poCents === null ? null : poCents / 100,
+        billAmount: billCents === null ? null : billCents / 100,
+        receivedAmount: grnCents === null ? null : grnCents / 100,
+        variance: billCents === null || grnCents === null ? null : (billCents - grnCents) / 100,
+        matchStatus: !complete ? 'Missing evidence' : quantitiesMatch && valuesMatch ? 'Quantities and recorded values agree' : 'Discrepancy',
+        _sourceRecordIds: [recordId('purchase_orders', order.id)],
+      });
+    }
+  } else if (reportId === 'bank_unmatched_transactions') {
+    const accounts = indexed(contextData.bankDetails);
+    const uploads = indexed(contextData.bankStatementUploads);
+    for (const entry of owned(contextData.bankStatementTransactions)) {
+      if (entry.isMatched === true || entry.isReconciled === true) continue;
+      const date = filterDate(entry.transactionDate);
+      if (!date) continue;
+      if (entry.isMatched !== false && entry.isReconciled !== false) {
+        warn('Bank entries without a recorded reconciliation state were excluded');
+        continue;
+      }
+      const upload = uploads.get(entry.bankStatementUploadId);
+      const accountId = entry.bankAccountId || upload?.bankAccountId;
+      const account = accountId ? accounts.get(accountId) : undefined;
+      const amountKnown = validNumber(entry.amount) && (entry.type === 'Deposit' || entry.type === 'Withdrawal');
+      if (!amountKnown) warn('Bank exceptions without a recorded amount or direction need review');
+      if (!upload) warn('Bank exceptions without a linked statement upload need review');
+      if (!account) warn('Bank exceptions without a linked bank account need review');
+      const suffix = account?.accountNumber?.slice(-4);
+      rows.push({
+        transactionDate: date,
+        bankAccount: account ? [account.bankName, suffix ? '•••• ' + suffix : null].filter(Boolean).join(' ') : null,
+        chequeUtrRef: entry.bankReferenceNumber || null,
+        narration: entry.description || null,
+        withdrawal: amountKnown ? (entry.type === 'Withdrawal' ? entry.amount : 0) : null,
+        deposit: amountKnown ? (entry.type === 'Deposit' ? entry.amount : 0) : null,
+        daysUnmatched: Math.max(0, daysBetween(today, date)),
+        exceptionStatus: 'Unmatched',
+        _sourceRecordIds: [
+          branchRecordId('bankStatementTransactions', entry.id, entry.branchId || branchId),
+          ...(upload ? [branchRecordId('bankStatementUploads', upload.id, upload.branchId)] : []),
+          ...(account ? [branchRecordId('bank_details', account.id, account.branchId)] : []),
+        ],
+      });
+    }
+  } else if (reportId === 'stock_reorder_exceptions') {
+    const categories = indexed(contextData.stockCategories);
+    for (const item of owned(contextData.stockItems)) {
+      if (!validNumber(item.quantity) || !validNumber(item.reorderLevel)) {
+        warn('Stock records without a recorded balance or reorder level were excluded');
+        continue;
+      }
+      if (item.quantity > item.reorderLevel) continue;
+      const category = categories.get(item.categoryId);
+      rows.push({
+        itemCode: item.id,
+        itemName: item.name,
+        category: category?.name || null,
+        currentQuantity: item.quantity,
+        reorderLevel: item.reorderLevel,
+        deficitQty: Math.max(0, item.reorderLevel - item.quantity),
+        stockStatus: item.quantity < item.reorderLevel ? 'Below reorder level' : 'At reorder level',
+        _sourceRecordIds: [
+          branchRecordId('stock_items', item.id, item.branchId),
+          ...(category ? [branchRecordId('stock_categories', category.id, category.branchId)] : []),
+        ],
+      });
+    }
+  } else if (reportId === 'staff_document_expiry') {
+    const employees = indexed(contextData.employees);
+    const expiryRow = (value: string, employee: Employee | undefined, document?: StaffDocument) => {
+      const date = parseReportRecordDate(value);
+      if (!date) {
+        warn('Staff records with an invalid expiry date were excluded');
+        return;
+      }
+      const remaining = daysBetween(date, today);
+      rows.push({
+        employeeCode: employee?.employeeId || employee?.empCode || null,
+        employeeName: employee?.name || document?.staffName || null,
+        designation: employee?.designation || document?.designation || null,
+        documentType: document?.documentType || employee?.contractType || null,
+        expiryDate: date,
+        daysRemaining: remaining,
+        urgency: remaining < 0 ? 'Expired' : remaining === 0 ? 'Expires today' : 'Upcoming',
+        _sourceRecordIds: [
+          ...(employee ? [recordId('employees', employee.id)] : []),
+          ...(document ? [recordId('staff_documents', document.id)] : []),
+        ],
+      });
+    };
+    for (const employee of employees.values()) {
+      const expiry = employee.contractEndDate || employee.endOfContractDate;
+      if (expiry) expiryRow(expiry, employee);
+    }
+    for (const document of owned(contextData.staffDocuments)) {
+      if (document.expiryDate) expiryRow(document.expiryDate, document.employeeId ? employees.get(document.employeeId) : undefined, document);
+    }
+  }
+
+  const status = normalizedText(filters.status);
+  const query = normalizedText(filters.search);
+  const visibleRows = rows.filter((row) =>
+    (!status || status === 'all' || ['status', 'matchStatus', 'exceptionStatus', 'stockStatus', 'urgency', 'regularizationStatus']
+      .some((key) => normalizedText(row[key]) === status)) &&
+    (!query || columns.some((column) => normalizedText(row[column.id]).includes(query))),
+  );
+  visibleRows.sort((a, b) => {
+    for (const { id } of columns) {
+      const difference = reportCollator.compare(String(a[id] ?? ''), String(b[id] ?? ''));
+      if (difference) return difference;
+    }
+    return 0;
+  });
+  const sourceRecordIds = [...new Set(visibleRows.flatMap((row) => row._sourceRecordIds as string[]))];
+  const warnings = [...warningCounts].map(([message, count]) => message + ' (' + count + ').');
+  return {
+    ...result,
     columns,
-    rows,
-    totals: Object.keys(totals).length > 1 ? totals : undefined,
-    hasAuthenticData: rows.length > 0,
-    totalRecordsCount: rows.length,
-    state: reportDef ? (rows.length > 0 ? 'verified' : 'empty') : 'not-implemented',
+    rows: visibleRows,
+    sourceRecordIds,
+    warnings,
+    hasAuthenticData: visibleRows.length > 0,
+    totalRecordsCount: visibleRows.length,
+    state: !visibleRows.length ? (warnings.length ? 'source-unavailable' : 'empty') : 'verified',
   };
 }

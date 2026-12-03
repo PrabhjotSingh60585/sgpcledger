@@ -18,8 +18,9 @@ import type {
 } from '@/lib/types';
 import { isCountableReceipt } from '@/lib/fee-calculation';
 import { normalizeReceiptDateKey } from '@/lib/fee-counter-receipt-summary';
-import { downloadPdfReport, downloadExcelReport } from '@/lib/reporting';
-import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting';
+import { downloadPdfReport } from '@/lib/reporting/pdf-report-builder';
+import { downloadExcelReport } from '@/lib/reporting/excel-report-builder';
+import type { ReportColumn, ReportKpi, UniversalReportPayload } from '@/lib/reporting/report-types';
 import { findReportDefinitionByTitle } from '@/lib/report-designer/report-registry';
 import { getReportTemplate } from '@/lib/report-designer/template-store';
 import { isFeeCountColumn, isFeeMoneyColumn, toFeeNumber } from '@/lib/fee-report-totals';

@@ -209,7 +209,6 @@ function LedgerReportContent() {
       };
 
       await exportExcel(payload);
-      toast({ title: 'Excel Downloaded', description: 'Party-wise ledger exported to formatted Excel.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
     }
@@ -271,7 +270,6 @@ function LedgerReportContent() {
       };
 
       await exportPdf(payload);
-      toast({ title: 'PDF Downloaded', description: 'Party-wise ledger exported to official PDF.' });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });
     }

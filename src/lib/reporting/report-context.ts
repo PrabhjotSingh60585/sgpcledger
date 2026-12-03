@@ -1,12 +1,12 @@
-import { useMemo } from 'react';
+'use client';
+
+import { useMemo, useRef } from 'react';
 import { useData } from '@/context/data-context';
 import { resolveAuthenticatedBranchName, parseNumericValue } from './report-formatters';
 import { isCentralOversightUser } from '@/lib/branch-alias-resolver';
 import { UniversalReportPayload, ReportColumn } from './report-types';
-import { downloadPdfReport } from './pdf-report-builder';
 import { applyPdfReportLayout } from './pdf-report-layout';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
-import { downloadExcelReport } from './excel-report-builder';
 import { useToast } from '@/hooks/use-toast';
 import { findReportDefinitionByTitle, getReportDefinition } from '@/lib/report-designer/report-registry';
 import {
@@ -19,6 +19,7 @@ import {
   openPdfDesignerWorkspace,
   openExcelWorkspaceDialog,
 } from '@/lib/desktop-document-workspace';
+import { canOpenProductionReport, resolveReportInstitutionScope } from './report-permission-engine';
 
 
 function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): UniversalReportPayload['tableData'] {
@@ -42,21 +43,10 @@ function filterZeroBalanceRows(tableData: UniversalReportPayload['tableData']): 
   };
 }
 
-function buildConfiguredTotalsRow(tableData: UniversalReportPayload['tableData']): Record<string, number | string> | undefined {
-  if (!tableData.columns.length || !tableData.rows.length) return undefined;
-  const totals: Record<string, number | string> = {};
-  totals[tableData.columns[0].id] = 'GRAND TOTAL';
-  let hasNumericColumn = false;
-  tableData.columns.forEach((column, index) => {
-    if (column.type !== 'currency' && column.type !== 'number') return;
-    hasNumericColumn = true;
-    totals[column.id] = tableData.rows.reduce((sum, row) => {
-      const value = Array.isArray(row) ? row[index] : row[column.id];
-      return sum + parseNumericValue(value);
-    }, 0);
-  });
-  return hasNumericColumn ? totals : undefined;
-}
+export type ExportResult =
+  | { status: 'completed' | 'preview-opened'; snapshotId: string }
+  | { status: 'cancelled' }
+  | { status: 'failed'; error: string };
 
 export interface ReportExportOptions {
   /** Branch filter from the report. Null represents the consolidated view. */
@@ -65,6 +55,8 @@ export interface ReportExportOptions {
   templateOverride?: ReportCustomizationTemplate | ReportTemplatePatch;
   /** Opens inside Desktop 5.0 Advanced PDF/Excel Workspace instead of immediate download. */
   openInWorkspace?: boolean;
+  /** Authorize printing before handing a report to the document workspace. */
+  action?: 'read' | 'print';
 }
 
 export interface ReportContextState {
@@ -79,13 +71,13 @@ export interface ReportContextState {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
     },
     options?: ReportExportOptions
-  ) => Promise<void>;
+  ) => Promise<ExportResult>;
   exportExcel: (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
     },
     options?: ReportExportOptions
-  ) => Promise<void>;
+  ) => Promise<ExportResult>;
 }
 
 /**
@@ -93,7 +85,10 @@ export interface ReportContextState {
  * Automatically applies school customized report templates if configured in School Customization.
  */
 export function useReportContext(): ReportContextState {
-  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin, allUsers, currentUserRole } = useData();
+  const context = useData();
+  const { currentUserProfile, branches, currentBranchId, selectedUserIdForAdmin, allUsers, currentUserRole } = context;
+  const latestContext = useRef(context);
+  latestContext.current = context;
   const { toast } = useToast();
 
   const selectedAdminUser = selectedUserIdForAdmin
@@ -133,15 +128,37 @@ export function useReportContext(): ReportContextState {
   ): val is ReportCustomizationTemplate =>
     Boolean(val && 'reportId' in val && 'pdf' in val && 'excel' in val && 'version' in val);
 
+  const verifySnapshotScope = (payload: Pick<UniversalReportPayload, 'snapshot'>, options?: ReportExportOptions) => {
+    const { snapshot } = payload;
+    if (!snapshot) return;
+    const access = latestContext.current;
+    const scope = resolveReportInstitutionScope(access, options?.branchId, snapshot.institutionIds.length > 1);
+    if (!canOpenProductionReport({ id: snapshot.reportId }, access, options?.action) || !scope.allowed ||
+        scope.institutionIds.length !== snapshot.institutionIds.length ||
+        !scope.institutionIds.every((id) => snapshot.institutionIds.includes(id))) {
+      throw new Error('You no longer have access to the institutions in this report.');
+    }
+    if (snapshot.validationStatus !== 'passed') throw new Error('The report snapshot has invalid data.');
+  };
+
+  const exportFailure = (format: 'PDF' | 'Excel', error: unknown): ExportResult => {
+    const message = error instanceof Error ? error.message : `Could not generate the ${format} report.`;
+    toast({ variant: 'destructive', title: `${format} export failed`, description: message });
+    return { status: 'failed', error: message };
+  };
+
   const exportPdf = async (
     payload: Omit<UniversalReportPayload, 'metadata'> & {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
     },
     options?: ReportExportOptions
-  ) => {
+  ): Promise<ExportResult> => {
     try {
+      verifySnapshotScope(payload, options);
       const { identity, branchId } = getExportScope(options);
       const fullMetadata = getExportMetadata(identity, payload.metadata);
+      const snapshotId = payload.snapshot?.snapshotId || fullMetadata.documentRef || crypto.randomUUID();
+      fullMetadata.documentRef = snapshotId;
 
       const source: UniversalReportPayload = { ...payload, metadata: fullMetadata };
       const reportDef = resolveTemplateDefinition(fullMetadata);
@@ -159,29 +176,29 @@ export function useReportContext(): ReportContextState {
       const pdfSettings = template?.pdf || options?.templateOverride?.pdf;
       const hideZeroBalance = template?.hideZeroBalance ?? options?.templateOverride?.hideZeroBalance;
       if (options?.openInWorkspace ?? isElectronDesktopRuntime()) {
+        verifySnapshotScope(payload, options);
         openPdfDesignerWorkspace({
           title: fullMetadata.title,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
           branchId,
           payload: template ? source : applyPdfReportLayout(source, pdfSettings, hideZeroBalance),
           template,
+          canPrint: payload.snapshot ? canOpenProductionReport({ id: payload.snapshot.reportId }, latestContext.current, 'print') : undefined,
+          authorize: payload.snapshot ? (action) => verifySnapshotScope(payload, { ...options, action }) : undefined,
         });
-        return;
+        return { status: 'preview-opened', snapshotId };
       }
       const finalPayload = applyPdfReportLayout(source, pdfSettings, hideZeroBalance);
+      const { downloadPdfReport } = await import('./pdf-report-builder');
+      verifySnapshotScope(payload, options);
       await downloadPdfReport(finalPayload);
 
       toast({
-        title: 'PDF Export Complete 🟢',
-        description: `Downloaded official certified ${fullMetadata.title} statement.`,
+        title: 'PDF download started',
       });
-    } catch (err: any) {
-      console.error('PDF export error:', err);
-      toast({
-        variant: 'destructive',
-        title: 'PDF Export Failed',
-        description: err.message || 'Could not generate certified PDF report.',
-      });
+      return { status: 'completed', snapshotId };
+    } catch (error) {
+      return exportFailure('PDF', error);
     }
   };
 
@@ -190,10 +207,13 @@ export function useReportContext(): ReportContextState {
       metadata?: Partial<UniversalReportPayload['metadata']> & { title: string };
     },
     options?: ReportExportOptions
-  ) => {
+  ): Promise<ExportResult> => {
     try {
+      verifySnapshotScope(payload, options);
       const { identity, branchId } = getExportScope(options);
       const fullMetadata = getExportMetadata(identity, payload.metadata);
+      const snapshotId = payload.snapshot?.snapshotId || fullMetadata.documentRef || crypto.randomUUID();
+      fullMetadata.documentRef = snapshotId;
 
       let finalTableData = { ...payload.tableData };
       let resolvedTemplate: ReportCustomizationTemplate | undefined;
@@ -211,7 +231,7 @@ export function useReportContext(): ReportContextState {
       }
 
       if (resolvedTemplate) {
-        if (resolvedTemplate.hideZeroBalance) {
+        if (!payload.snapshot && resolvedTemplate.hideZeroBalance) {
           finalTableData = filterZeroBalanceRows(finalTableData);
           finalTableData.totalsRow = undefined;
         }
@@ -224,7 +244,16 @@ export function useReportContext(): ReportContextState {
           paperSize: resolvedTemplate.excel.paperSize,
         };
         const activeXlCols = [...resolvedTemplate.excel.columns].filter((c) => c.visible).sort((a, b) => a.order - b.order);
-        if (activeXlCols.length > 0 && finalTableData.columns) {
+        if (payload.snapshot) {
+          const configured = new Map(resolvedTemplate.excel.columns.map((column) => [column.id, column]));
+          finalTableData.columns = finalTableData.columns.map((column) => ({
+            ...column,
+            width: configured.get(column.id)?.width || column.width,
+            align: configured.get(column.id)?.align ?? column.align,
+          }));
+          fullMetadata.excelCustomization.showTotalsRow = true;
+          fullMetadata.excelCustomization.includeSummarySheet = false;
+        } else if (activeXlCols.length > 0 && finalTableData.columns) {
           const origColMap = new Map(finalTableData.columns.map((c) => [c.id, c]));
           const mappedCols: ReportColumn[] = [];
 
@@ -254,8 +283,6 @@ export function useReportContext(): ReportContextState {
 
       if (fullMetadata.excelCustomization?.showTotalsRow === false) {
         finalTableData.totalsRow = undefined;
-      } else if (fullMetadata.excelCustomization?.showTotalsRow === true && !finalTableData.totalsRow) {
-        finalTableData.totalsRow = buildConfiguredTotalsRow(finalTableData);
       }
 
       const finalPayload: UniversalReportPayload = {
@@ -265,29 +292,29 @@ export function useReportContext(): ReportContextState {
       };
 
       if (options?.openInWorkspace ?? isElectronDesktopRuntime()) {
+        verifySnapshotScope(payload, options);
         openExcelWorkspaceDialog({
           title: fullMetadata.title,
           fileName: `${payload.filename || fullMetadata.title}.xlsx`,
           reportId: reportDef?.id || fullMetadata.reportTemplateId,
           branchId,
           reportPayload: finalPayload,
+          canPrint: payload.snapshot ? canOpenProductionReport({ id: payload.snapshot.reportId }, latestContext.current, 'print') : undefined,
+          authorize: payload.snapshot ? (action) => verifySnapshotScope(payload, { ...options, action }) : undefined,
         });
-        return;
+        return { status: 'preview-opened', snapshotId };
       }
 
+      const { downloadExcelReport } = await import('./excel-report-builder');
+      verifySnapshotScope(payload, options);
       downloadExcelReport(finalPayload);
 
       toast({
-        title: 'Excel Export Complete 🟢',
-        description: `Downloaded structured ${fullMetadata.title} workbook with formulas and filters.`,
+        title: 'Excel download started',
       });
-    } catch (err: any) {
-      console.error('Excel export error:', err);
-      toast({
-        variant: 'destructive',
-        title: 'Excel Export Failed',
-        description: err.message || 'Could not generate structured Excel report.',
-      });
+      return { status: 'completed', snapshotId };
+    } catch (error) {
+      return exportFailure('Excel', error);
     }
   };
 

@@ -43,7 +43,9 @@ import {
 type PermissionSettingsStatus = 'loading' | 'ready' | 'error';
 type BranchRecordStatus = 'loading' | 'ready' | 'error';
 type BranchRecordStatuses = Record<
-  'advances' | 'expenses' | 'purchaseOrders' | 'salaries' | 'studentReceipts' | 'stockLedgerEntries' | 'fiscalBudgets',
+  'advances' | 'expenses' | 'purchaseOrders' | 'salaries' | 'studentReceipts' | 'stockLedgerEntries' | 'fiscalBudgets' |
+  'bankDetails' | 'bankStatementTransactions' | 'bankStatementUploads' | 'biometricData' | 'employees' |
+  'staffDocuments' | 'stockCategories' | 'stockItems',
   BranchRecordStatus
 >;
 
@@ -119,6 +121,7 @@ interface DataContextType {
   purchasePermissions: PurchasePermission[];
   keyboardShortcuts: ShortcutConfigItem[];
   biometricData: BiometricData | null;
+  reportBiometricRegisters: BiometricData[];
   holidays: HolidayData | null;
   bankStatementUploads: BankStatementUpload[];
   bankStatementTransactions: BankStatementTransaction[];
@@ -1017,12 +1020,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'bills');
     return branchRootId ? collection(db, 'users', branchRootId, 'bills') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice]));
-  const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => {
+  const { data: bankDetails, isLoading: isBankDetailsLoading, error: bankDetailsError } = useCollection<BankDetail>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return collectionGroup(db, 'bank_details');
     return branchRootId ? collection(db, 'users', branchRootId, 'bank_details') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: employeesData, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
+  const { data: employeesData, isLoading: isEmployeesLoading, error: employeesError } = useCollection<Employee>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'employees');
     if (branchRootId) {
@@ -1139,12 +1142,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ? query(collection(db, 'shifts'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'shifts'), where('branchId', '==', branchRootId));
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: stockItems } = useCollection<StockItem>(useMemoFirebase(() => {
+  const { data: stockItems, isLoading: isStockItemsLoading, error: stockItemsError } = useCollection<StockItem>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_items');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_items') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: stockCategories } = useCollection<StockCategory>(useMemoFirebase(() => {
+  const { data: stockCategories, isLoading: isStockCategoriesLoading, error: stockCategoriesError } = useCollection<StockCategory>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_categories');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_categories') : null;
@@ -1259,7 +1262,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       : query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId));
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role]));
   const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));
-  const { data: staffDocumentsData } = useCollection<StaffDocument>(useMemoFirebase(() => {
+  const { data: staffDocumentsData, isLoading: isStaffDocumentsLoading, error: staffDocumentsError } = useCollection<StaffDocument>(useMemoFirebase(() => {
     if (!db || isProfileLoading || !currentUserProfile) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'staff_documents');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
@@ -1443,12 +1446,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       ? query(collection(db, 'daily_closings'), where('branchId', 'in', scopedBranchIds))
       : query(collection(db, 'daily_closings'), where('branchId', '==', branchRootId));
   }, [db, branchRootId, scopedBranchIds, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => {
+  const { data: bankStatementUploads, isLoading: isBankStatementUploadsLoading, error: bankStatementUploadsError } = useCollection<BankStatementUpload>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementUploads');
     return branchRootId ? collection(db, 'users', branchRootId, 'bankStatementUploads') : null;
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
-  const { data: bankStatementTransactions } = useCollection<BankStatementTransaction>(useMemoFirebase(() => {
+  const { data: bankStatementTransactions, isLoading: isBankStatementTransactionsLoading, error: bankStatementTransactionsError } = useCollection<BankStatementTransaction>(useMemoFirebase(() => {
     if (!db || !user) return null;
     if ((isSuperAdmin || isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementTransactions');
     return branchRootId ? collection(db, 'users', branchRootId, 'bankStatementTransactions') : null;
@@ -1470,8 +1473,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
 
   const targetBiometricDocId = (isAdmin && !selectedUserIdForAdmin) ? null : branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || null;
-  const { data: scopedBiometricDoc } = useDoc<BiometricData>(useMemoFirebase(() => (db && targetBiometricDocId) ? doc(db, 'biometricData', targetBiometricDocId) : null, [db, targetBiometricDocId]));
-  const { data: allBiometricDocs } = useCollection<BiometricData>(useMemoFirebase(() => (db && isAdmin && !targetBiometricDocId) ? collection(db, 'biometricData') : null, [db, isAdmin, targetBiometricDocId]));
+  const { data: scopedBiometricDoc, isLoading: isScopedBiometricLoading, error: scopedBiometricError } = useDoc<BiometricData>(useMemoFirebase(() => (db && targetBiometricDocId) ? doc(db, 'biometricData', targetBiometricDocId) : null, [db, targetBiometricDocId]));
+  const { data: allBiometricDocs, isLoading: isAllBiometricLoading, error: allBiometricError } = useCollection<BiometricData>(useMemoFirebase(() => (db && isAdmin && !targetBiometricDocId) ? collection(db, 'biometricData') : null, [db, isAdmin, targetBiometricDocId]));
+  const reportBiometricRegisters = React.useMemo(() => (
+    targetBiometricDocId ? (scopedBiometricDoc ? [scopedBiometricDoc] : []) : allBiometricDocs || []
+  ), [targetBiometricDocId, scopedBiometricDoc, allBiometricDocs]);
+  const biometricReportStatus = targetBiometricDocId
+    ? collectionStatus(scopedBiometricDoc ? [scopedBiometricDoc] : null, isScopedBiometricLoading, scopedBiometricError)
+    : collectionStatus(allBiometricDocs, isAllBiometricLoading, allBiometricError);
 
   const biometricData: BiometricData | null = React.useMemo(() => {
     if (targetBiometricDocId && scopedBiometricDoc) return scopedBiometricDoc;
@@ -4320,6 +4329,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       studentReceipts: collectionStatus(studentReceipts, isStudentReceiptsLoading, studentReceiptsError),
       stockLedgerEntries: collectionStatus(stockLedgerEntries, isStockLedgerLoading, stockLedgerError),
       fiscalBudgets: collectionStatus(fiscalBudgets, isFiscalBudgetsLoading, fiscalBudgetsError),
+      bankDetails: collectionStatus(bankDetails, isBankDetailsLoading, bankDetailsError),
+      bankStatementTransactions: collectionStatus(bankStatementTransactions, isBankStatementTransactionsLoading, bankStatementTransactionsError),
+      bankStatementUploads: collectionStatus(bankStatementUploads, isBankStatementUploadsLoading, bankStatementUploadsError),
+      biometricData: biometricReportStatus,
+      employees: collectionStatus(employeesData, isEmployeesLoading, employeesError),
+      staffDocuments: collectionStatus(staffDocumentsData, isStaffDocumentsLoading, staffDocumentsError),
+      stockCategories: collectionStatus(stockCategories, isStockCategoriesLoading, stockCategoriesError),
+      stockItems: collectionStatus(stockItems, isStockItemsLoading, stockItemsError),
     },
     updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, isHeadOffice, permissionSettingsStatus, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers: filterAdminDemoRows(allUsers, excludeDemoRecordsFromAdmin), safeUsers: filterAdminDemoRows(safeUsers, excludeDemoRecordsFromAdmin), safeNonAdminUsers: filterAdminDemoRows(safeNonAdminUsers, excludeDemoRecordsFromAdmin), selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: filterAdminDemoRows(branches, excludeDemoRecordsFromAdmin), activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
@@ -4344,7 +4361,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     fixedAssets: filterAdminDemoRows(fixedAssets, excludeDemoRecordsFromAdmin),
     stationerySets: filterAdminDemoRows(stationerySets, excludeDemoRecordsFromAdmin), purchasePermissions: filterAdminDemoRows(purchasePermissions, excludeDemoRecordsFromAdmin),
     keyboardShortcuts,
-    biometricData: biometricData || null, holidays: holidays || null,
+    biometricData: biometricData || null, reportBiometricRegisters, holidays: holidays || null,
     bankStatementUploads: filterAdminDemoRows(bankStatementUploads, excludeDemoRecordsFromAdmin), bankStatementTransactions: filterAdminDemoRows(bankStatementTransactions, excludeDemoRecordsFromAdmin), cashBookEntries: filterAdminDemoRows(cashBookEntries, excludeDemoRecordsFromAdmin), reconciliationEntries: filterAdminDemoRows(reconciliationEntries, excludeDemoRecordsFromAdmin), reconciliationItems: filterAdminDemoRows(reconciliationItems, excludeDemoRecordsFromAdmin),
     notifications: filterAdminDemoRows(notifications, excludeDemoRecordsFromAdmin), cheques: filterAdminDemoRows(cheques, excludeDemoRecordsFromAdmin), leaveRequests: filterAdminDemoRows(leaveRequests, excludeDemoRecordsFromAdmin), staffProfileUpdateRequests: filterAdminDemoRows(staffProfileUpdateRequests, excludeDemoRecordsFromAdmin), dispatchLetters: filterAdminDemoRows(dispatchLetters, excludeDemoRecordsFromAdmin), receiptLetters: filterAdminDemoRows(receiptLetters, excludeDemoRecordsFromAdmin), communications: filterAdminDemoRows(communications, excludeDemoRecordsFromAdmin), staffDocuments: filterAdminDemoRows(staffDocuments, excludeDemoRecordsFromAdmin), students: filterAdminDemoRows(students, excludeDemoRecordsFromAdmin), classFees: filterAdminDemoRows(classFees, excludeDemoRecordsFromAdmin), feeStructures: filterAdminDemoRows(feeStructures, excludeDemoRecordsFromAdmin), feeDiscounts: filterAdminDemoRows(feeDiscounts, excludeDemoRecordsFromAdmin), studentReceipts: filterAdminDemoRows(studentReceipts, excludeDemoRecordsFromAdmin), dailyClosings: filterAdminDemoRows(dailyClosings, excludeDemoRecordsFromAdmin),
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
@@ -4366,6 +4383,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }), [
     advancesError, expensesError, salariesError, stockLedgerError, purchaseOrdersError, fiscalBudgetsError, studentReceiptsError,
     isAdvancesLoading, isExpensesLoading, isStockLedgerLoading, isPurchaseOrdersLoading, isFiscalBudgetsLoading, isStudentReceiptsLoading,
+    bankDetailsError, bankStatementTransactionsError, bankStatementUploadsError, employeesError, staffDocumentsError, stockCategoriesError, stockItemsError,
+    isBankDetailsLoading, isBankStatementTransactionsLoading, isBankStatementUploadsLoading, isStaffDocumentsLoading, isStockCategoriesLoading, isStockItemsLoading,
+    biometricReportStatus, reportBiometricRegisters, employeesData, staffDocumentsData,
     salariesData,
     updateUserProfile, user, currentUserProfile, currentUserRole, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, excludeDemoRecordsFromAdmin, permissionSettingsStatus, enabledFeatures, rolePermissions, branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches, activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
@@ -4435,6 +4455,14 @@ const defaultFallbackContext: DataContextType = {
     studentReceipts: 'loading',
     stockLedgerEntries: 'loading',
     fiscalBudgets: 'loading',
+    bankDetails: 'loading',
+    bankStatementTransactions: 'loading',
+    bankStatementUploads: 'loading',
+    biometricData: 'loading',
+    employees: 'loading',
+    staffDocuments: 'loading',
+    stockCategories: 'loading',
+    stockItems: 'loading',
   },
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
@@ -4536,6 +4564,7 @@ const defaultFallbackContext: DataContextType = {
   purchasePermissions: [],
   keyboardShortcuts: defaultShortcutConfig,
   biometricData: null,
+  reportBiometricRegisters: [],
   holidays: null,
   bankStatementUploads: [],
   bankStatementTransactions: [],

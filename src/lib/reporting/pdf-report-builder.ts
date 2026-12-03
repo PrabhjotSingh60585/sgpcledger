@@ -13,6 +13,7 @@ import { REPORT_THEME } from './report-styles';
 import {
   formatReportCurrency,
   formatReportDate,
+  formatReportPercentage,
   parseNumericValue,
   sanitizeReportFilename,
 } from './report-formatters';
@@ -25,9 +26,8 @@ import {
 function sanitizePdfText(value: unknown, allowGurmukhi: boolean): string {
   const str = String(value ?? '')
     .replace(/₹/g, 'Rs. ')
-    .replace(/[`'’]/g, '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '');
+    .replace(/[‘’]/g, "'")
+    .normalize('NFC');
 
   if (allowGurmukhi) {
     return str
@@ -142,10 +142,17 @@ async function renderPdfReport(
     putOnlyUsedFonts: true,
     compress: true,
   });
+  if (payload.snapshot) {
+    doc.setProperties({ title: metadata.title, subject: `Snapshot ${payload.snapshot.snapshotId} SHA-256 ${payload.snapshot.dataHash}` });
+  }
 
   const selectedFont = custom?.fontFamily;
-  const hasGurmukhi = (!selectedFont || selectedFont === 'gurmukhi') && await ensureGurmukhiPdfFonts(doc);
-  const baseFont = hasGurmukhi ? getGurmukhiFontName(doc) : selectedFont === 'gurmukhi' ? 'helvetica' : selectedFont || 'helvetica';
+  const hasPunjabi = [metadata, tableData].some((part) => /[\u0A00-\u0A7F]/.test(JSON.stringify(part)));
+  const hasGurmukhi = (hasPunjabi || selectedFont === 'gurmukhi') && await ensureGurmukhiPdfFonts(doc);
+  if (hasPunjabi && !hasGurmukhi) throw new Error('The Punjabi PDF font could not be loaded.');
+  const baseFont = hasGurmukhi
+    ? (doc.getFontList().Raavi ? 'Raavi' : getGurmukhiFontName(doc))
+    : !selectedFont || selectedFont === 'gurmukhi' ? 'helvetica' : selectedFont;
   const safePdfText = (value: unknown, allowGurmukhi = hasGurmukhi) => sanitizePdfText(value, allowGurmukhi);
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -169,7 +176,7 @@ async function renderPdfReport(
 
   // 1. Generate QR Code
   let qrDataUrl: string | null = null;
-  if (metadata.includeQrCode !== false && custom?.qrCodeEnabled !== false &&
+  if (!payload.snapshot && metadata.includeQrCode !== false && custom?.qrCodeEnabled !== false &&
       (!options.authorizedQrOnly || Boolean(metadata.qrPayload))) {
     try {
       const payloadString =
@@ -375,6 +382,15 @@ async function renderPdfReport(
       options.warnings?.push('The institution logo could not be rendered.');
     }
   }
+  if (payload.snapshot) {
+    doc.setFont(baseFont, 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    const summary = [metadata.sessionOrPeriod, metadata.dateRange, `${tableData.rows.length} records`].filter(Boolean).join(' | ');
+    const lines = doc.splitTextToSize(safePdfText(summary), printableWidth);
+    doc.text(lines, marginLeft, currentY + 9);
+    currentY += 11 + lines.length * 9;
+  }
   if (currentY + marginBottom + 20 > pageHeight) {
     options.warnings?.push('The header takes up the first page. The table continues on following pages.');
   }
@@ -394,12 +410,14 @@ async function renderPdfReport(
   const totalColumnWidthWeight = columnWidthWeights.reduce((sum, width) => sum + width, 0) || 1;
 
   const widthScale = custom?.scaleMode === 'custom' ? scale : 1;
+  const minColumnWidth = (column: ReportColumn) => column.type === 'currency' ? 68 : 44;
+  const wrapWideTable = Boolean(payload.snapshot && tableData.columns.reduce((width, column) => width + minColumnWidth(column), 0) > printableWidth);
   tableData.columns.forEach((col, idx) => {
     const align = col.align || (col.type === 'currency' || col.type === 'number' ? 'right' : 'left');
     const isCurrency = col.type === 'currency';
     columnStyles[idx] = {
       halign: align === 'justified' ? 'justify' : align,
-      cellWidth: Math.min(printableWidth, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight),
+      cellWidth: Math.min(printableWidth, Math.max(wrapWideTable ? minColumnWidth(col) : 0, (printableWidth * widthScale * columnWidthWeights[idx]) / totalColumnWidthWeight)),
       minCellWidth: isCurrency ? 68 : 22,
       overflow: custom?.textWrap === false ? 'ellipsize' : 'linebreak',
     };
@@ -422,6 +440,7 @@ async function renderPdfReport(
 
     return tableData.columns.map((col) => {
       const val = row[col.id];
+      if (payload.snapshot && val == null) return '';
       if (col.type === 'currency') {
         const num = parseNumericValue(val);
         return formatReportCurrency(num, true);
@@ -429,6 +448,7 @@ async function renderPdfReport(
       if (col.type === 'date') {
         return formatReportDate(val);
       }
+      if (payload.snapshot && col.type === 'percentage' && typeof val === 'number') return formatReportPercentage(val);
       return safePdfText(val !== null && val !== undefined ? String(val) : '-');
     });
   });
@@ -446,10 +466,10 @@ async function renderPdfReport(
           return safePdfText(cell !== null && cell !== undefined ? String(cell) : '');
         })
       : tableData.columns.map((col, idx) => {
-          if (idx === 0 && (!totalsObj || !totalsObj[col.id])) return 'GRAND TOTAL';
           const val = totalsObj?.[col.id];
-          if (val === undefined || val === null || val === '') return '';
+          if (val === undefined || val === null || val === '') return idx === 0 && !payload.snapshot ? 'GRAND TOTAL' : '';
           if (col.type === 'currency') return formatReportCurrency(parseNumericValue(val), true);
+          if (payload.snapshot && col.type === 'percentage' && typeof val === 'number') return formatReportPercentage(val);
           return safePdfText(val);
         });
 
@@ -507,7 +527,8 @@ async function renderPdfReport(
       : (custom?.zebraStriping === false ? {} : { fillColor: hexToRgb(custom?.zebraColor || '#f8fafc', REPORT_THEME.colors.rowAlternate) }),
     margin: { top: marginTop, left: marginLeft, right: marginRight, bottom: marginBottom },
     showHead: custom?.repeatHeaders === false ? 'firstPage' : 'everyPage',
-    horizontalPageBreak: widthScale > 1,
+    horizontalPageBreak: widthScale > 1 || wrapWideTable,
+    horizontalPageBreakRepeat: wrapWideTable ? 0 : undefined,
     rowPageBreak: 'avoid',
     didDrawCell: (data: any) => {
       const { x, y, width, height } = data.cell;
@@ -613,7 +634,7 @@ async function renderPdfReport(
     doc.setPage(pageNumber);
     // Watermark if status is Draft or Unverified
     const watermark =
-      safePdfText(metadata.watermarkText) ||
+      (payload.snapshot?.completeness === 'partial' ? 'INCOMPLETE REPORT' : '') || safePdfText(metadata.watermarkText) ||
       (metadata.status?.toLowerCase().includes('draft')
           ? 'DRAFT - PRELIMINARY ESTIMATE'
           : metadata.status?.toLowerCase().includes('pending')
@@ -654,7 +675,7 @@ async function renderPdfReport(
         doc.line(marginLeft, footerY - 10, pageWidth - marginRight, footerY - 10);
       }
       const dateFooter = custom?.showGeneratedDate === false ? '' : `Generated: ${dateStr}`;
-      const footerText = [custom?.customFooterText, custom?.confidentialityNotice,
+      const footerText = [payload.snapshot && `Snapshot ${payload.snapshot.snapshotId}`, custom?.customFooterText, custom?.confidentialityNotice,
           isTallyLayout ? 'SGPC Directorate of Education (TallyPrime Compatible Format)' : '', dateFooter].filter(Boolean).join(' | ');
       const footerWidth = Math.max(10, printableWidth - (showPages ? doc.getTextWidth(pages) + 8 : 0));
       if (footerText) doc.text(doc.splitTextToSize(safePdfText(footerText), footerWidth).slice(0, 1), marginLeft, footerY);

@@ -1,11 +1,12 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { createPreviewSheets, type PreviewSheet } from './spreadsheet-preview-data';
 
 export type PreviewKind = 'pdf' | 'image' | 'spreadsheet' | 'text' | 'unsupported';
 
 export type PreviewDocument =
   | { kind: 'pdf'; pdf: PDFDocumentProxy }
   | { kind: 'image'; url: string; width: number }
-  | { kind: 'spreadsheet'; sheets: Array<{ name: string; rows: string[][]; truncated: boolean }> }
+  | { kind: 'spreadsheet'; sheets: PreviewSheet[]; bytes: ArrayBuffer }
   | { kind: 'text'; text: string; truncated: boolean }
   | { kind: 'unsupported' };
 
@@ -14,8 +15,6 @@ const IMAGE_TYPES: Record<string, string> = {
   webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon',
   avif: 'image/avif', apng: 'image/apng',
 };
-const MAX_SHEET_ROWS = 500;
-const MAX_SHEET_COLUMNS = 100;
 const MAX_TEXT_LENGTH = 250_000;
 
 export function getPreviewKind(filename: string, mimeType: string): PreviewKind {
@@ -99,25 +98,8 @@ export async function readPreviewDocument(
     const xlsx = await import('xlsx');
     signal.throwIfAborted();
     const workbook = xlsx.read(bytes, { type: 'array', dense: true });
-    const sheets = workbook.SheetNames.map((name) => {
-      const sheet = workbook.Sheets[name];
-      const reference = sheet['!ref'];
-      if (!reference) return { name, rows: [], truncated: false };
-      const fullRange = xlsx.utils.decode_range(reference);
-      const range = {
-        s: fullRange.s,
-        e: {
-          r: Math.min(fullRange.e.r, fullRange.s.r + MAX_SHEET_ROWS - 1),
-          c: Math.min(fullRange.e.c, fullRange.s.c + MAX_SHEET_COLUMNS - 1),
-        },
-      };
-      return {
-        name,
-        rows: xlsx.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '', raw: false, range }),
-        truncated: fullRange.e.r > range.e.r || fullRange.e.c > range.e.c,
-      };
-    });
-    return { kind, sheets };
+    signal.throwIfAborted();
+    return { kind, sheets: createPreviewSheets(workbook, xlsx.utils), bytes };
   }
 
   if (kind === 'text') {

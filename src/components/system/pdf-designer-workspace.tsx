@@ -18,6 +18,7 @@ import {
 } from '@/lib/reporting/pdf-page-layout';
 import { sanitizeReportFilename } from '@/lib/reporting/report-formatters';
 import { drawPreviewPdfPage, readPreviewDocument } from './file-preview-document';
+import { labelPdfCopy, type PdfCopyLabel } from './pdf-copy-label';
 import { PdfField, pdfInput, PdfNumberField, PdfReportSettings } from './pdf-report-settings';
 import { printPdfWorkspacePages } from './pdf-workspace-print';
 
@@ -104,8 +105,9 @@ function getColumns(payload: PdfDesignerLaunchPayload, settings: Partial<PdfCust
   ].map((column, order) => ({ ...column, order }));
 }
 
-type BaseResult = { source: PdfPageSource; warnings: string[]; settings: WorkspaceValue['settings']; hideZeroBalance: boolean };
-type Preview = { base: BaseResult; edits: PdfPageEdit[]; pdf: PDFDocumentProxy; bytes: Uint8Array<ArrayBuffer>; pages: PdfPageLayout[] };
+type BaseResult = { source: PdfPageSource; warnings: string[]; settings: WorkspaceValue['settings']; hideZeroBalance: boolean; copyLabel?: PdfCopyLabel };
+type Preview = { base: BaseResult; edits: PdfPageEdit[]; pdf: PDFDocumentProxy; bytes: Uint8Array<ArrayBuffer>; pages: PdfPageLayout[]; copyLabel?: PdfCopyLabel };
+type RangePreview = Pick<Preview, 'pdf' | 'bytes' | 'copyLabel'> & { preview: Preview; range: string; numbers: number[] };
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -178,6 +180,8 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
   const dirty = formattingChanged(saved, value) || (saved.edits !== value.edits && Boolean(saved.edits.length || value.edits.length));
   const [base, setBase] = React.useState<BaseResult | null>(null);
   const [preview, setPreview] = React.useState<Preview | null>(null);
+  const [rangePreview, setRangePreview] = React.useState<RangePreview | null>(null);
+  const [rangeError, setRangeError] = React.useState('');
   const [renderError, setRenderError] = React.useState('');
   const [operationError, setOperationError] = React.useState('');
   const [message, setMessage] = React.useState('');
@@ -202,10 +206,15 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
   const displayedJob = React.useRef<AbortController | null>(null);
   const baseReady = base?.settings === value.settings && base.hideZeroBalance === value.hideZeroBalance;
   const ready = baseReady && preview?.base === base && preview.edits === value.edits;
-  const currentIndex = Math.max(0, preview?.pages.findIndex(({ id }) => id === pageId) ?? 0);
-  const currentPage = preview?.pages[currentIndex];
   const pageCount = preview?.pages.length || 0;
   const selectedRange = value.output.printAreaMode === 'range';
+  const output = selectedRange ? (rangePreview?.preview === preview && rangePreview.range === value.output.printPageRange ? rangePreview : null) : preview;
+  const outputReady = ready && Boolean(output);
+  const outputNumbers = output && 'numbers' in output ? output.numbers : null;
+  const requestedIndex = Math.max(0, preview?.pages.findIndex(({ id }) => id === pageId) ?? 0);
+  const currentIndex = outputNumbers && !outputNumbers.includes(requestedIndex + 1) ? outputNumbers[0] - 1 : requestedIndex;
+  const currentPage = preview?.pages[currentIndex];
+  const outputPage = outputNumbers ? outputNumbers.indexOf(currentIndex + 1) + 1 : currentIndex + 1;
   const columns = React.useMemo(() => getColumns(payload, value.settings), [payload, value.settings]);
 
   React.useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -229,8 +238,14 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
         try {
           const warnings: string[] = [];
           let bytes: Uint8Array<ArrayBuffer>;
+          let copyLabel: PdfCopyLabel | undefined;
           if (payload.payload) {
             const report = applyPdfReportLayout(payload.payload, value.settings, value.hideZeroBalance);
+            if (report.tableData.rows.length !== payload.payload.tableData.rows.length ||
+              report.tableData.columns.length !== payload.payload.tableData.columns.length ||
+              (!report.tableData.totalsRow && payload.payload.tableData.totalsRow)) copyLabel = 'Data extract';
+            else if (report.metadata.title !== payload.payload.metadata.title || report.metadata.status === 'Edited copy') copyLabel = 'Edited copy';
+            if (copyLabel) report.metadata = { ...report.metadata, includeQrCode: false, qrPayload: undefined, status: copyLabel };
             const pdf = await buildPdfReport(report, { authorizedQrOnly: true, warnings });
             bytes = new Uint8Array(pdf.output('arraybuffer'));
           } else {
@@ -239,7 +254,7 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
           }
           if (job.signal.aborted) return;
           const source = await readPdfPageSource('base', bytes);
-          if (!job.signal.aborted) setBase({ source, warnings, settings: value.settings, hideZeroBalance: value.hideZeroBalance });
+          if (!job.signal.aborted) setBase({ source, warnings, settings: value.settings, hideZeroBalance: value.hideZeroBalance, copyLabel });
         } catch (error) {
           if (!job.signal.aborted) setRenderError(errorMessage(error, 'The PDF could not be opened.'));
         }
@@ -255,12 +270,14 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
     void (async () => {
       try {
         const pages = applyPdfPageEdits(base.source, value.edits);
-        const bytes = value.edits.length ? await assemblePdfPages(new Map([...sources.current, ['base', base.source]]), pages) : base.source.bytes;
+        const copyLabel = value.edits.length ? 'Edited copy' : base.copyLabel;
+        const assembled = value.edits.length ? await assemblePdfPages(new Map([...sources.current, ['base', base.source]]), pages) : base.source.bytes;
+        const bytes = copyLabel ? await labelPdfCopy(assembled, copyLabel) : assembled;
         const document = await readPreviewDocument('pdf', 'preview.pdf', 'application/pdf', bytes.slice().buffer, job.signal);
         if (document.kind === 'pdf' && !job.signal.aborted) {
           displayedJob.current?.abort();
           displayedJob.current = job;
-          setPreview({ pdf: document.pdf, pages, bytes, base, edits: value.edits });
+          setPreview({ pdf: document.pdf, pages, bytes, base, edits: value.edits, copyLabel });
         }
       } catch (error) {
         if (!job.signal.aborted) setRenderError(errorMessage(error, 'The page layout could not be rendered.'));
@@ -268,6 +285,31 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
     })();
     return () => { if (displayedJob.current !== job) job.abort(); };
   }, [base, baseReady, value.edits]);
+
+  React.useEffect(() => {
+    setRangePreview(null);
+    setRangeError('');
+    if (!preview || !ready || !selectedRange) return;
+    const job = new AbortController();
+    const range = value.output.printPageRange;
+    void (async () => {
+      try {
+        const numbers = parsePdfPageRange(range, preview.pages.length);
+        if (numbers.length === preview.pages.length) {
+          setRangePreview({ preview, range, numbers, pdf: preview.pdf, bytes: preview.bytes, copyLabel: preview.copyLabel });
+          return;
+        }
+        const assembled = await assemblePdfPages(new Map([...sources.current, ['base', preview.base.source]]),
+          numbers.map((number) => preview.pages[number - 1]));
+        const bytes = await labelPdfCopy(assembled, 'Page extract');
+        const document = await readPreviewDocument('pdf', 'extract.pdf', 'application/pdf', bytes.slice().buffer, job.signal);
+        if (document.kind === 'pdf' && !job.signal.aborted) setRangePreview({ preview, range, numbers, pdf: document.pdf, bytes, copyLabel: 'Page extract' });
+      } catch (error) {
+        if (!job.signal.aborted) setRangeError(errorMessage(error, 'The extract could not be prepared.'));
+      }
+    })();
+    return () => job.abort();
+  }, [preview, ready, selectedRange, value.output.printPageRange]);
 
   const change = React.useCallback((update: (value: WorkspaceValue) => WorkspaceValue) => dispatch({ type: 'change', update }), []);
   const update = <Key extends keyof PdfCustomSettings>(key: Key, next: PdfCustomSettings[Key]) => change((previous) =>
@@ -291,11 +333,6 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
     const unmapped = value.settings.columns?.filter(({ id }) => !ids.has(id)) || [];
     update('columns', [...updated, ...unmapped.map((field, index) => ({ ...field, order: updated.length + index }))]);
   };
-  const getSelectedPages = React.useCallback(() => selectedRange
-    ? parsePdfPageRange(value.output.printPageRange, pageCount)
-    : Array.from({ length: pageCount }, (_, index) => index + 1),
-  [pageCount, selectedRange, value.output.printPageRange]);
-
   const run = React.useCallback(async (action: (signal: AbortSignal) => Promise<void>) => {
     if (operation.current || !active) return;
     const job = new AbortController();
@@ -313,26 +350,31 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
   }, [active]);
 
   const exportPdf = React.useCallback((split = false) => {
-    if (!preview || !ready || !base) return;
+    if (!output || !outputReady) return;
     void run(async (signal) => {
-      const numbers = getSelectedPages();
-      if (split && numbers.length >= preview.pages.length) throw new Error('Enter a page range smaller than the complete document.');
-      const bytes = numbers.length === preview.pages.length
-        ? preview.bytes
-        : await assemblePdfPages(new Map([...sources.current, ['base', base.source]]), numbers.map((number) => preview.pages[number - 1]));
-      signal.throwIfAborted();
+      if (split && output.copyLabel !== 'Page extract') throw new Error('Enter a page range smaller than the complete document.');
+      payload.authorize?.('read');
       await onAction?.('pdf_export');
       signal.throwIfAborted();
-      saveAs(new Blob([bytes], { type: 'application/pdf' }), sanitizeReportFilename(fileName + (split ? ' - Extract' : ''), 'pdf'));
-      if (!split && numbers.length === preview.pages.length) setSaved(value);
-      setMessage(split ? 'Selected pages exported.' : 'PDF exported.');
+      payload.authorize?.('read');
+      const suffix = output.copyLabel ? ` - ${output.copyLabel}` : '';
+      saveAs(new Blob([output.bytes], { type: 'application/pdf' }), sanitizeReportFilename(fileName + suffix, 'pdf'));
+      if (output.copyLabel !== 'Page extract') setSaved(value);
+      setMessage(output.copyLabel === 'Page extract' ? 'Page extract exported.' : 'PDF exported.');
     });
-  }, [base, fileName, getSelectedPages, onAction, preview, ready, run, value]);
+  }, [fileName, onAction, output, outputReady, payload, run, value]);
 
   const print = React.useCallback((direct = false) => {
-    if (!preview || !ready) return;
-    void run((signal) => printPdfWorkspacePages(preview.pdf, getSelectedPages(), direct, signal, () => onAction?.('pdf_print') ?? Promise.resolve()));
-  }, [getSelectedPages, onAction, preview, ready, run]);
+    if (!output || !outputReady || payload.canPrint === false) return;
+    const numbers = Array.from({ length: output.pdf.numPages }, (_, index) => index + 1);
+    void run(async (signal) => {
+      payload.authorize?.('print');
+      await printPdfWorkspacePages(output.pdf, numbers, direct, signal, async () => {
+        await onAction?.('pdf_print');
+        payload.authorize?.('print');
+      });
+    });
+  }, [onAction, output, outputReady, payload, run]);
 
   const { columns: _columns, reportTitle, reportSubtitle, signatories, stampText, manualPageBreaks, printAreaMode, printPageRange, ...sharedPdf } = value.changes.pdf || {};
   const reportOnlyFields = [value.changes.pdf?.columns, reportTitle, reportSubtitle, signatories, stampText, manualPageBreaks, printAreaMode, printPageRange];
@@ -382,16 +424,16 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
   }, [active, exportPdf, focusFind, focusSaveAs, print]);
 
   const find = () => {
-    if (!preview || !ready || !search.trim()) return;
+    if (!output || !outputReady || !search.trim()) return;
     void run(async (signal) => {
       const needle = search.trim().toLocaleLowerCase();
-      for (let offset = 1; offset <= pageCount; offset += 1) {
-        const index = (currentIndex + offset) % pageCount;
-        const page = await preview.pdf.getPage(index + 1);
+      for (let offset = 1; offset <= output.pdf.numPages; offset += 1) {
+        const index = (outputPage - 1 + offset) % output.pdf.numPages;
+        const page = await output.pdf.getPage(index + 1);
         const content = await page.getTextContent();
         signal.throwIfAborted();
         if (content.items.map((item) => 'str' in item ? item.str : '').join(' ').toLocaleLowerCase().includes(needle)) {
-          selectPage(index);
+          selectPage(outputNumbers ? outputNumbers[index] - 1 : index);
           setSearchStatus(`Found on page ${index + 1}.`);
           return;
         }
@@ -431,13 +473,13 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
 
   const [fitScale, setFitScale] = React.useState(1);
   React.useEffect(() => {
-    if (!preview || !ready) return;
+    if (!output || !outputReady) return;
     let valid = true;
-    void preview.pdf.getPage(currentIndex + 1).then((page) => {
+    void output.pdf.getPage(outputPage).then((page) => {
       if (valid) setFitScale(Math.min(1.5, displayWidth / page.getViewport({ scale: 1 }).width));
     }).catch(() => {});
     return () => { valid = false; };
-  }, [currentIndex, displayWidth, preview, ready]);
+  }, [displayWidth, output, outputPage, outputReady]);
   const hasTemplateChanges = Object.keys(value.changes).length > 0 && formattingChanged(savedLayout.current, value);
 
   return <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-slate-100 text-slate-900">
@@ -453,9 +495,9 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
         {[0.5, 0.75, 1, 1.25, 1.5, 2].map((zoom) => <option key={zoom} value={zoom}>{zoom * 100}%</option>)}
       </select>
       <div className="ml-auto flex items-center gap-1.5">
-        <button type="button" className={tool} disabled={!ready || busy} onClick={() => exportPdf()}><Download className="h-4 w-4" /><span>Export PDF</span></button>
-        <button type="button" className={`${tool} border-sky-600 bg-sky-700 hover:bg-sky-600`} disabled={!ready || busy}
-          onClick={() => print()}><Printer className="h-4 w-4" /><span>Print</span></button>
+        <button type="button" className={tool} disabled={!outputReady || busy} onClick={() => exportPdf()}><Download className="h-4 w-4" /><span>Export PDF</span></button>
+        {payload.canPrint !== false && <button type="button" className={`${tool} border-sky-600 bg-sky-700 hover:bg-sky-600`} disabled={!outputReady || busy}
+          onClick={() => print()}><Printer className="h-4 w-4" /><span>Print</span></button>}
         <button type="button" className={tool} aria-label="Toggle PDF controls" aria-pressed={panel} title="Toggle PDF controls" onClick={() => setPanel(!panel)}>
           <PanelRight className="h-4 w-4" />
         </button>
@@ -464,14 +506,14 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
     {showFind && <form className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5"
       onSubmit={(event) => { event.preventDefault(); find(); }}>
       <input aria-label="Find in PDF" ref={findInput} className={`${pdfInput} max-w-56`} value={search} onChange={(event) => setSearch(event.target.value)} />
-      <button type="submit" className={panelButton} disabled={!ready || busy || !search.trim()}>Find next</button>
+      <button type="submit" className={panelButton} disabled={!outputReady || busy || !search.trim()}>Find next</button>
       <span className="text-xs text-slate-600" aria-live="polite">{searchStatus}</span>
       <button type="button" className="ml-auto rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Close find" onClick={() => setShowFind(false)}><X className="h-4 w-4" /></button>
     </form>}
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <nav aria-label="PDF pages" className="w-[5.25rem] shrink-0 overflow-y-auto border-r border-slate-300 bg-slate-200/70 p-1.5 sm:w-[6.75rem] sm:p-2">
         {preview?.pages.map((page, index) => <button type="button" key={page.id} aria-current={currentIndex === index ? 'page' : undefined}
-          aria-label={`Page ${index + 1}`} disabled={!ready || busy} draggable={ready && !busy}
+          aria-label={`Page ${index + 1}`} disabled={!ready || busy || Boolean(outputNumbers && !outputNumbers.includes(index + 1))} draggable={ready && !busy && !outputNumbers}
           className={`mb-2 grid w-full justify-items-center gap-1 rounded border px-0.5 pb-1 pt-0.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700 ${currentIndex === index ? 'border-sky-600 bg-sky-100 text-sky-800' : 'border-transparent text-slate-700 hover:bg-white'}`}
           onClick={() => selectPage(index)}
           onDragStart={(event) => { setDraggedPage(page.id); event.dataTransfer.setData('text/plain', page.id); }}
@@ -483,9 +525,9 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
         </button>)}
       </nav>
       <main ref={paper} aria-label="Live PDF preview" className="flex min-w-0 flex-1 overflow-auto bg-slate-300/60 p-3">
-        {preview ? <div className={`m-auto ${ready ? '' : 'opacity-70'}`}><PageCanvas pdf={preview.pdf} pageNumber={currentIndex + 1} scale={scale ?? fitScale} /></div>
-          : <div className="m-auto flex max-w-sm items-center gap-2 rounded border border-slate-300 bg-white p-4 text-sm text-slate-700" role={renderError ? 'alert' : 'status'}>
-            {renderError || <><LoaderCircle className="h-4 w-4 animate-spin" /> Updating preview…</>}
+        {output ? <div className={`m-auto ${outputReady ? '' : 'opacity-70'}`}><PageCanvas pdf={output.pdf} pageNumber={outputPage} scale={scale ?? fitScale} /></div>
+          : <div className="m-auto flex max-w-sm items-center gap-2 rounded border border-slate-300 bg-white p-4 text-sm text-slate-700" role={rangeError || renderError ? 'alert' : 'status'}>
+            {rangeError || renderError || <><LoaderCircle className="h-4 w-4 animate-spin" /> Updating preview…</>}
           </div>}
       </main>
       {panel && <aside aria-label="PDF layout controls" className="absolute inset-y-0 right-0 z-10 flex w-[min(19.5rem,80%)] min-w-0 shrink-0 flex-col border-l border-slate-300 bg-slate-50 shadow-xl lg:static lg:w-[19.5rem] lg:shadow-none">
@@ -563,8 +605,8 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
               <PdfField label="Save as">
                 <input className={pdfInput} ref={nameInput} value={fileName} maxLength={160} onChange={(event) => setFileName(event.target.value)} />
               </PdfField>
-              <button type="submit" className={panelButton} disabled={!ready || busy}><Download className="h-3.5 w-3.5" /> Export PDF</button>
-              <button type="button" className={panelButton} disabled={!ready || busy || !selectedRange || pageCount < 2}
+              <button type="submit" className={panelButton} disabled={!outputReady || busy}><Download className="h-3.5 w-3.5" /> Export PDF</button>
+              <button type="button" className={panelButton} disabled={!outputReady || busy || output?.copyLabel !== 'Page extract'}
                 onClick={() => exportPdf(true)}><Scissors className="h-3.5 w-3.5" /> Split selected pages</button>
             </form>
             {value.edits.length > 0 && <p className="text-xs text-slate-600">Page editing produces a copy with flattened form fields. Digital signatures apply to the original PDF.</p>}
@@ -584,7 +626,8 @@ export function PdfDesignerWorkspace({ payload, active = true, onSaveTemplate, o
       </aside>}
     </div>
     <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2 border-t border-slate-300 bg-white px-3 py-1 text-xs text-slate-600">
-      <span>{pageCount ? `Page ${currentIndex + 1} of ${pageCount}` : 'PDF'}</span>
+      <span>{output ? `Page ${outputPage} of ${output.pdf.numPages}` : 'PDF'}</span>
+      {output?.copyLabel && <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-900">{output.copyLabel}</span>}
       {busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-label="Working" />}
       {ready && [...new Set(preview?.base.warnings)].map((warning) => <span className="text-amber-800" role="status" key={warning}>{warning}</span>)}
       {preview && !ready && !renderError && <span role="status">Updating preview…</span>}

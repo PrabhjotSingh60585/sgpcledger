@@ -2,47 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
+const { loadTs } = require('./report-centre-inventory');
 
 const ROOT = path.join(__dirname, '..');
 
-function loadTsModule(relPath) {
-  const fullPath = path.join(ROOT, relPath);
-  const source = fs.readFileSync(fullPath, 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-      esModuleInterop: true,
-    },
-  }).outputText;
+const linkage = loadTs('src/lib/reporting/report-linkage-registry.ts');
+const tallyStatements = loadTs('src/lib/accounting/tally-statements.ts');
+const { getUnifiedReportCatalog } = loadTs('src/lib/reporting/unified-report-catalog.ts');
 
-  const mod = { exports: {} };
-  const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', compiled);
-  fn(
-    (id) => {
-      if (id.startsWith('@/')) {
-        const target = path.join(ROOT, 'src', id.slice(2));
-        if (fs.existsSync(target + '.ts')) return loadTsModule(path.relative(ROOT, target + '.ts'));
-      }
-      if (id.startsWith('./') || id.startsWith('../')) {
-        const resolved = path.resolve(path.dirname(fullPath), id);
-        if (fs.existsSync(resolved + '.ts')) return loadTsModule(path.relative(ROOT, resolved + '.ts'));
-      }
-      return require(id);
-    },
-    mod,
-    mod.exports,
-    fullPath,
-    path.dirname(fullPath)
-  );
-  return mod.exports;
-}
-
-const linkage = loadTsModule('src/lib/reporting/report-linkage-registry.ts');
-const tallyStatements = loadTsModule('src/lib/accounting/tally-statements.ts');
-
-test('1. All 17 Tally-style accounting reports are active in REPORT_LINKAGE_REGISTRY with permanent template IDs', () => {
+test('1. All 17 legacy accounting reports retain template IDs and have a documented production disposition', () => {
   const requiredIds = [
     'acc_day_book', 'acc_cash_book', 'acc_bank_book', 'acc_journal_register',
     'acc_receipt_register', 'acc_payment_register', 'acc_contra_register', 'acc_group_summary',
@@ -50,13 +18,23 @@ test('1. All 17 Tally-style accounting reports are active in REPORT_LINKAGE_REGI
     'acc_cash_flow_statement', 'acc_receivables_ageing', 'acc_payables_ageing',
     'acc_cheque_register', 'acc_period_closing_audit', 'acc_reversal_register',
   ];
+  const catalog = new Map(getUnifiedReportCatalog().map((report) => [report.id, report]));
   for (const id of requiredIds) {
     const entry = linkage.getReportLinkage(id);
     assert.ok(entry, `Missing linkage for ${id}`);
-    assert.equal(entry.status, 'active');
     assert.equal(entry.templateId, id);
-    assert.equal(entry.pdfHandler, 'buildPdfReport');
-    assert.equal(entry.excelHandler, 'buildExcelReport');
+    assert.equal(catalog.has(id), false, `${id} cannot use unpopulated generic journal arrays`);
+    assert.ok(entry.reason);
+    if (entry.replacementId) {
+      assert.equal(entry.status, 'deprecated');
+      const dedicated = catalog.get(entry.replacementId);
+      assert.ok(dedicated?.href.startsWith('/dashboard/accounts'));
+      assert.equal(dedicated.isExisting, true);
+    } else {
+      assert.equal(entry.status, 'disabled');
+      assert.equal(entry.pdfHandler, '');
+      assert.equal(entry.excelHandler, '');
+    }
   }
 });
 

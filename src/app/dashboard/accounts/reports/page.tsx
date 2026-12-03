@@ -37,6 +37,7 @@ import { buildTallyBalanceSheet, buildTallyTrialBalance } from '@/lib/accounting
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useData } from '@/context/data-context';
@@ -50,7 +51,13 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+const ACCOUNT_STATEMENT_TABS = ['trial-balance', 'income-expenditure', 'balance-sheet', 'ledger-statement', 'group-summary', 'tally-ledger-balances', 'entry-reconciliation'];
+
 export default function AccountsReportsPage() {
+  return <React.Suspense><AccountsReportsContent /></React.Suspense>;
+}
+
+function AccountsReportsContent() {
   const { toast } = useToast();
   const { exportPdf, exportExcel } = useReportContext();
   const db = useFirestore();
@@ -68,7 +75,11 @@ export default function AccountsReportsPage() {
     const startYear = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
     return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
   })();
-  const [activeTab, setActiveTab] = useState('trial-balance');
+  const requestedTab = useSearchParams().get('tab');
+  const [activeTab, setActiveTab] = useState(() => requestedTab && ACCOUNT_STATEMENT_TABS.includes(requestedTab) ? requestedTab : 'trial-balance');
+  useEffect(() => {
+    if (requestedTab && ACCOUNT_STATEMENT_TABS.includes(requestedTab)) setActiveTab(requestedTab);
+  }, [requestedTab]);
   const reportFiscalYear = selectedFinancialYear;
   const [reportMonth, setReportMonth] = useState('ALL');
   const [reportFromDate, setReportFromDate] = useState('');
@@ -715,7 +726,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportExcel(payload);
-        toast({ title: 'Excel Downloaded', description: 'Trial Balance exported to formatted Excel.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
           { id: 'type', header: 'Classification', align: 'left' },
@@ -767,7 +777,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportExcel(payload);
-        toast({ title: 'Excel Downloaded', description: 'Balance Sheet exported to formatted Excel.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
           { id: 'date', header: 'Date', align: 'center', type: 'date' },
@@ -827,7 +836,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportExcel(payload);
-        toast({ title: 'Excel Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export Excel.', variant: 'destructive' });
@@ -941,7 +949,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportPdf(payload);
-        toast({ title: 'PDF Downloaded', description: 'Trial Balance exported to official PDF.' });
       } else if (activeTab === 'balance-sheet') {
         const columns: ReportColumn[] = [
           { id: 'type', header: 'Classification', align: 'left', width: 22 },
@@ -993,7 +1000,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportPdf(payload);
-        toast({ title: 'PDF Downloaded', description: 'Balance Sheet exported to official PDF.' });
       } else if (activeTab === 'ledger-statement' && selectedAccount) {
         const columns: ReportColumn[] = [
           { id: 'date', header: 'Date', align: 'center', type: 'date', width: 22 },
@@ -1053,7 +1059,6 @@ export default function AccountsReportsPage() {
         };
 
         await exportPdf(payload);
-        toast({ title: 'PDF Downloaded', description: `General Ledger for ${selectedAccount.name} exported.` });
       }
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message || 'Could not export PDF.', variant: 'destructive' });

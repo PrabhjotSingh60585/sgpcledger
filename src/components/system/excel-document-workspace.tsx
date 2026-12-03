@@ -23,6 +23,8 @@ import {
   type Point, type Rect,
 } from '@/lib/spreadsheet/excel-workspace-grid';
 import { WorkbookChart, type WorkbookChartData } from './excel-workspace-chart';
+import { SpreadsheetFilePreview } from './spreadsheet-file-preview';
+import { createPreviewSheets, type PreviewSheet } from './spreadsheet-preview-data';
 
 type WorkbookAction = 'excel_export' | 'excel_local_save' | 'excel_open_external';
 type SalaryComparison = Awaited<ReturnType<NonNullable<ExcelWorkspaceLaunchPayload['salaryActions']>['compare']>>;
@@ -76,7 +78,108 @@ function fileDownload(bytes: Uint8Array<ArrayBuffer>, name: string) {
   try { link.click(); } finally { window.setTimeout(() => URL.revokeObjectURL(url), 10_000); }
 }
 
-export function ExcelDocumentWorkspace({
+export function ExcelDocumentWorkspace(props: Props) {
+  return props.payload.reportPayload?.snapshot && !props.payload.editableCells
+    ? <SnapshotExcelWorkspace {...props} />
+    : <EditableExcelWorkspace {...props} />;
+}
+
+function SnapshotExcelWorkspace({ payload, active, onAction, onSaveLocal, onOpenExternal, onGoogleSheets }: Props) {
+  const report = payload.reportPayload!;
+  const filename = workbookFileName(payload.fileName ?? report.filename);
+  const [artifact, setArtifact] = useState<{ sheets: PreviewSheet[]; bytes: Uint8Array<ArrayBuffer> }>();
+  const [sheetIndex, setSheetIndex] = useState(0);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let current = true;
+    void import('xlsx').then((xlsx) => {
+      if (!current) return;
+      const workbook = buildExcelReport(report);
+      const bytes = new Uint8Array(xlsx.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+      setArtifact({ sheets: createPreviewSheets(workbook, xlsx.utils), bytes });
+    }).catch((failure) => { if (current) setError(errorText(failure)); });
+    return () => { current = false; };
+  }, [report]);
+
+  function print() {
+    if (payload.canPrint === false) return;
+    try {
+      payload.authorize?.('print');
+      openPdfDesignerWorkspace({
+        fromWorkbook: true, title: payload.title, reportId: payload.reportId, branchId: payload.branchId,
+        payload: report, canPrint: payload.canPrint, authorize: payload.authorize,
+      });
+    } catch (failure) { setError(errorText(failure)); }
+  }
+
+  async function save(kind: 'download' | 'local' | 'excel' | 'sheets') {
+    if (!artifact || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      payload.authorize?.('read');
+      if (kind === 'local' && onSaveLocal) {
+        await onAction?.('excel_local_save');
+        await onSaveLocal(artifact.bytes, filename);
+        setNotice('Workbook saved to the encrypted vault.');
+      } else if (kind === 'excel' && onOpenExternal) {
+        await onAction?.('excel_open_external');
+        await onOpenExternal(artifact.bytes, filename);
+        setNotice('Opened the report workbook in Excel.');
+      } else if (kind === 'sheets' && onGoogleSheets) {
+        await onAction?.('excel_export');
+        await onGoogleSheets(artifact.bytes, filename);
+        setNotice('Report workbook sent to Google Sheets.');
+      } else {
+        await onAction?.('excel_export');
+        fileDownload(artifact.bytes, filename);
+        setNotice('Workbook download started.');
+      }
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  const commandRef = useRef<(command: DocumentWorkspaceCommandName) => void>(() => {});
+  commandRef.current = (command) => {
+    if (command === 'save' || command === 'save-as') void save(command === 'save' ? 'local' : 'download');
+    if (command === 'print' || command === 'switch-pdf') print();
+    if (command === 'find') panel.current?.querySelector<HTMLInputElement>('input[aria-label="Search workbook"]')?.focus();
+  };
+  useEffect(() => {
+    if (active === false) return;
+    const onCommand = (event: Event) => commandRef.current((event as CustomEvent<{ command: DocumentWorkspaceCommandName }>).detail.command);
+    window.addEventListener(DOCUMENT_WORKSPACE_COMMAND_EVENT, onCommand);
+    return () => window.removeEventListener(DOCUMENT_WORKSPACE_COMMAND_EVENT, onCommand);
+  }, [active]);
+
+  return <div ref={panel} className="flex min-h-0 flex-1 flex-col bg-slate-50 text-slate-900">
+    <div className="flex flex-wrap items-center gap-1 border-b border-slate-300 bg-white px-3 py-1.5">
+      <span className="mr-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"><LockKeyhole size={14} /> Report snapshot · Read-only</span>
+      {payload.canPrint !== false && <button type="button" className={TOOL} disabled={!artifact || busy} onClick={print}><Printer size={15} /> Print report</button>}
+      <button type="button" className={TOOL} disabled={!artifact || busy} onClick={() => void save('download')}><Download size={15} /> Save XLSX</button>
+      {onSaveLocal && <button type="button" className={TOOL} disabled={!artifact || busy} onClick={() => void save('local')}><Save size={15} /> Save locally</button>}
+      {onOpenExternal && <button type="button" className={TOOL} disabled={!artifact || busy} onClick={() => void save('excel')}><ExternalLink size={15} /> Open in Excel</button>}
+      {onGoogleSheets && <button type="button" className={TOOL} disabled={!artifact || busy} onClick={() => void save('sheets')}><CloudUpload size={15} /> Google Sheets</button>}
+    </div>
+    {error && <p role="alert" className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
+    {notice && <p role="status" className="border-b border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">{notice}</p>}
+    {artifact ? <SpreadsheetFilePreview sheets={artifact.sheets} sheetIndex={sheetIndex} onSheetChange={setSheetIndex} disabled={busy} t={(english) => english} />
+      : !error && <p role="status" className="m-auto text-sm text-slate-600">Preparing report workbook…</p>}
+  </div>;
+}
+
+function EditableExcelWorkspace({
   payload, active = true, onDirtyChange, onAction, onSaveLocal, onOpenExternal, onGoogleSheets,
 }: Props) {
   const [session, setSession] = useState<Session>();
@@ -435,15 +538,16 @@ export function ExcelDocumentWorkspace({
   }
 
   function openPrint() {
-    if (!sheet) return;
+    if (!sheet || payload.canPrint === false) return;
     try {
       ensureAvailable();
+      payload.authorize?.('print');
       const pageSetup = sheet.pageSetup;
       const title = `${payload.title} · ${sheet.name}`;
       const scaleMode = pageSetup.fitToPage ? (pageSetup.fitToHeight === 1 ? 'fit_page' : 'fit_width') : 'custom';
       openPdfDesignerWorkspace({
         fromWorkbook: true,
-        title, reportId: payload.reportId, branchId: payload.branchId,
+        title, reportId: payload.reportId, branchId: payload.branchId, canPrint: payload.canPrint, authorize: payload.authorize,
         payload: {
           filename: filename.replace(/\.xlsx$/i, ''),
           orientation: pageSetup.orientation,
@@ -480,6 +584,7 @@ export function ExcelDocumentWorkspace({
   function save(kind: 'local' | 'export' | 'external' | 'cloud') {
     if (!session) return;
     void operation(async () => {
+      payload.authorize?.('read');
       const bytes = await exportWorkbook(session.book, results);
       if (kind === 'local' && onSaveLocal) {
         await onAction?.('excel_local_save');
@@ -650,7 +755,7 @@ export function ExcelDocumentWorkspace({
         </>}
         <span className="flex-1" />
         <button type="button" className={TOOL} title="Find in worksheet" aria-label="Find in worksheet" onClick={() => setShowFind(!showFind)}><Search size={16} /></button>
-        <button type="button" className={TOOL} title="Print worksheet" aria-label="Print worksheet" disabled={busy} onClick={openPrint}><Printer size={16} /></button>
+        {payload.canPrint !== false && <button type="button" className={TOOL} title="Print worksheet" aria-label="Print worksheet" disabled={busy} onClick={openPrint}><Printer size={16} /></button>}
         {onSaveLocal && <button type="button" className={TOOL} disabled={busy} onClick={() => save('local')}><Save size={15} />Save locally</button>}
         <button type="button" className={TOOL} disabled={busy} onClick={() => save('export')}><Download size={15} />Save XLSX</button>
         {onOpenExternal && <button type="button" className={TOOL} disabled={busy} onClick={() => save('external')}><ExternalLink size={15} />Open in Excel</button>}

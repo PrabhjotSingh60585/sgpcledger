@@ -109,11 +109,11 @@ export const INTELLIGENT_WORKSPACE_PROFILES: IntelligentWorkspaceProfile[] = [
     roleTitle: 'Auditor',
     description: 'Continuous financial verification, evidence audits, 3-way recon & objections.',
     defaultPrimaryRoute: '/dashboard/accounting-integration?workspace=tally&tab=audit-centre-5',
-    defaultSplitRoute: '/dashboard/reports/internal-audit-hub',
+    defaultSplitRoute: '/dashboard/auditor',
     tabs: [
       { path: '/dashboard/accounting-integration?workspace=tally&tab=audit-centre-5', label: 'Audit Centre 5.0' },
       { path: '/dashboard/accounting-integration?workspace=tally&tab=three-way-recon', label: '3-Way Recon' },
-      { path: '/dashboard/reports/internal-audit-hub', label: 'Internal Audit Hub' },
+      { path: '/dashboard/reports?category=Administration%20%26%20Governance', label: 'Audit Reports' },
       { path: '/dashboard/auditor', label: 'Auditor Desk' },
     ],
     allowedPortals: ['auditor', 'secretary_education', 'assistant_director', 'head_office'],

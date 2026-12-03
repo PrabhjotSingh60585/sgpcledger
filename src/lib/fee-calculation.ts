@@ -509,6 +509,7 @@ export function resolveStudentFeePosition({
   feeStructures = [],
   feeDiscounts = [],
   monthsElapsed,
+  asOfDate,
 }: {
   student: Student;
   studentReceipts?: StudentReceipt[];
@@ -516,6 +517,7 @@ export function resolveStudentFeePosition({
   feeStructures?: FeeStructure[];
   feeDiscounts?: FeeDiscount[];
   monthsElapsed?: number;
+  asOfDate?: Date;
 }): StudentFeePosition {
   const summary = calculateStudentFeeSummary({
     student,
@@ -523,6 +525,7 @@ export function resolveStudentFeePosition({
     feeStructures,
     feeDiscounts,
     monthsElapsed,
+    asOfDate,
   });
 
   const structure = resolveStudentFeeStructure(student, feeStructures);

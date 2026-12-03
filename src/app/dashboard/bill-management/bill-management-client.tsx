@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { useFirestore } from '@/firebase';
+import { useSearchParams } from 'next/navigation';
 import { applyDirectExpenseAction } from '@/lib/direct-expense-bulk-action';
 import type { Expense } from '@/lib/types';
 
@@ -79,6 +80,11 @@ export function BillManagementClient() {
   const canManageSignatureMatrix = can('canManageStaffProfiles');
   const canCreatePurchaseOrders = can('canCreatePurchaseOrders');
   const canOnboardVendors = can('canManageParties') || canCreatePurchaseOrders;
+  const requestedTab = useSearchParams().get('tab');
+  const [activeTab, setActiveTab] = React.useState('purchase-dashboard');
+  React.useEffect(() => {
+    if (requestedTab === 'purchase-workflow' && canAccessPurchaseWorkflow) setActiveTab(requestedTab);
+  }, [requestedTab, canAccessPurchaseWorkflow]);
 
   const dateInterval = React.useMemo(() => ({
     start: startOfDay(parseISO(startDate)),
@@ -464,7 +470,7 @@ export function BillManagementClient() {
       </div>
 
       {/* Refined Horizontal Pill-Tabs Container */}
-      <Tabs defaultValue="purchase-dashboard" className="w-full space-y-6">
+      <Tabs value={activeTab === 'purchase-workflow' && !canAccessPurchaseWorkflow ? 'purchase-dashboard' : activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
                 <TabsTrigger 

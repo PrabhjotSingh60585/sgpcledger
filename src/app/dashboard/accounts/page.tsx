@@ -489,7 +489,7 @@ export default function AccountsHubPage() {
       'dashboard', 'bank_accounts', 'day_book', 'vouchers', 'chart_of_accounts',
       'tally_reconciliation', 'financial_centre', 'reports_audit', 'income',
       'fee_integration', 'bills', 'advances', 'purchases', 'salary',
-      'general_ledger', 'audit', 'approvals',
+      'general_ledger', 'audit', 'approvals', 'brs', 'cheque_register', 'period_closing',
     ].includes(tabParam)) {
       setActiveTab(tabParam as AccountsActiveTab);
     }
@@ -1799,7 +1799,7 @@ export default function AccountsHubPage() {
               </div>
               <h4 className="text-sm font-black text-slate-900">Trial Balance</h4>
               <p className="text-xs text-slate-500 mt-1">Full debit/credit trial balance matching authentic Tally layout.</p>
-              <Link href="/dashboard/accounts/reports" className="mt-4 block">
+              <Link href="/dashboard/accounts/reports?tab=trial-balance" className="mt-4 block">
                 <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
                   Generate Trial Balance
                 </Button>
@@ -1831,7 +1831,7 @@ export default function AccountsHubPage() {
               </div>
               <h4 className="text-sm font-black text-slate-900">Balance Sheet</h4>
               <p className="text-xs text-slate-500 mt-1">Liabilities, Capital Fund, and Asset schedules.</p>
-              <Link href="/dashboard/accounts/reports" className="mt-4 block">
+              <Link href="/dashboard/accounts/reports?tab=balance-sheet" className="mt-4 block">
                 <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
                   Generate Balance Sheet
                 </Button>
@@ -1847,7 +1847,7 @@ export default function AccountsHubPage() {
               </div>
               <h4 className="text-sm font-black text-slate-900">General Ledger</h4>
               <p className="text-xs text-slate-500 mt-1">Account-wise running balance trail and voucher drill-down.</p>
-              <Link href="/dashboard/accounts/reports#ledger-statement" className="mt-4 block">
+              <Link href="/dashboard/accounts/reports?tab=ledger-statement" className="mt-4 block">
                 <Button size="sm" variant="outline" className="w-full text-xs font-bold rounded-xl">
                   Drill Down Ledger
                 </Button>

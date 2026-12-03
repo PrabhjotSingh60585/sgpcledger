@@ -35,6 +35,8 @@ export interface PdfDesignerLaunchPayload {
   subtitle?: string;
   reportId?: string;
   branchId?: string;
+  canPrint?: boolean;
+  authorize?: (action: 'read' | 'print') => void;
   payload?: UniversalReportPayload;
   template?: ReportCustomizationTemplate;
   pdfBytes?: Uint8Array;
@@ -48,6 +50,8 @@ export interface ExcelWorkspaceLaunchPayload {
   fileName?: string;
   reportId?: string;
   branchId?: string;
+  canPrint?: boolean;
+  authorize?: (action: 'read' | 'print') => void;
   workbook?: WorkbookModel;
   xlsxBytes?: Uint8Array;
   reportPayload?: UniversalReportPayload;

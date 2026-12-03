@@ -1,6 +1,6 @@
 import type {
   UserProfile,
-  GranularPermissionMap,
+  BranchPermissionBoundaries,
   ReadWriteEditPermissions,
   UserPermissionOverrides,
 } from './types';
@@ -45,7 +45,7 @@ export class PermissionResolver {
     action: PermissionAction = 'read',
     featureId?: string,
     context?: {
-      branchBoundaries?: GranularPermissionMap | null;
+      branchBoundaries?: BranchPermissionBoundaries | null;
       userPermissionOverrides?: UserPermissionOverrides | null;
     }
   ): boolean {
@@ -62,7 +62,7 @@ export class PermissionResolver {
     action: PermissionAction = 'read',
     featureId?: string,
     context?: {
-      branchBoundaries?: GranularPermissionMap | null;
+      branchBoundaries?: BranchPermissionBoundaries | null;
       userPermissionOverrides?: UserPermissionOverrides | null;
     }
   ): PermissionResolutionResult {

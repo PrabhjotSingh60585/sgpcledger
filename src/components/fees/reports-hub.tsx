@@ -328,11 +328,10 @@ export function ReportsHub({
     }
 
     const derived = deriveFeeReportStats(baseReportData.headers, filteredTotals);
-    const largestMoneyColumn = filteredTotals.columnTotals.reduce((max, value) => Math.max(max, value), 0);
-    const totalDemand = derived.totalDemand ?? largestMoneyColumn;
-    const totalCollected = derived.totalCollected ?? largestMoneyColumn;
+    const totalDemand = derived.totalDemand ?? 0;
+    const totalCollected = derived.totalCollected ?? 0;
     const totalOutstanding = derived.totalOutstanding ?? 0;
-    const recoveryRate = totalDemand > 0 ? Math.round(Math.min(100, (totalCollected / totalDemand) * 100)) : 0;
+    const recoveryRate = totalDemand > 0 ? Math.round((totalCollected / totalDemand) * 100) : 0;
 
     let totalStudents = rowStrengthSum !== null ? rowStrengthSum : sortedRows.length;
     if (rowStrengthSum === null) {
@@ -352,13 +351,19 @@ export function ReportsHub({
     };
   }, [activeFiltersCount, baseReportData.stats, baseReportData.headers, filteredTotals, sortedRows, strengthColIdx]);
 
-  // Live QR Code reflecting current filtered state
+  const canShowQr = baseReportData.sourceType === 'live' && !baseReportData.warnings?.length;
   React.useEffect(() => {
+    if (!canShowQr) {
+      setQrCodeDataUrl('');
+      return;
+    }
+    let current = true;
     const verifyPayload = `https://sgpc-ledger.web.app/verify?type=FEE_AUDIT&branch=${encodeURIComponent(branchName)}&report=${encodeURIComponent(baseReportData.title)}&demand=${effectiveStats.totalDemand}&collected=${effectiveStats.totalCollected}&date=${baseReportData.generatedDate}`;
     generateQrDataUrl(verifyPayload, 200).then((url) => {
-      setQrCodeDataUrl(url);
+      if (current) setQrCodeDataUrl(url);
     });
-  }, [branchName, baseReportData.title, baseReportData.generatedDate, effectiveStats.totalDemand, effectiveStats.totalCollected]);
+    return () => { current = false; };
+  }, [canShowQr, branchName, baseReportData.title, baseReportData.generatedDate, effectiveStats.totalDemand, effectiveStats.totalCollected]);
 
   // Dynamic Dropdown Option Lists extracted cleanly from live context + active rows
   const availableClasses = React.useMemo(() => {
@@ -552,7 +557,7 @@ export function ReportsHub({
     });
   };
 
-  const handleDownloadPdf = async () => {
+  const handleReportPdf = async (mode: 'download' | 'preview') => {
     const activeData: FeeReportData = {
       ...baseReportData,
       rows: sortedRows,
@@ -565,7 +570,8 @@ export function ReportsHub({
       selectedSession,
       undefined,
       currentBranchId || currentUserProfile?.branchId || 'global',
-      pdfSettings
+      pdfSettings,
+      mode,
     );
   };
 
@@ -629,8 +635,18 @@ export function ReportsHub({
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = () => handleReportPdf('download');
+
+  const handlePrint = async () => {
+    try {
+      await handleReportPdf('preview');
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Print preview failed',
+        description: error instanceof Error ? error.message : 'Could not generate the complete report for printing.',
+      });
+    }
   };
 
   const recoveryIndex = baseReportData.headers.findIndex((h) => /recovery\s*rate|percentage/i.test(h));
@@ -721,7 +737,7 @@ export function ReportsHub({
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Verification QR Widget */}
-          <Dialog open={isQrModalOpen} onOpenChange={setIsQrModalOpen}>
+          {canShowQr && <Dialog open={isQrModalOpen} onOpenChange={setIsQrModalOpen}>
             <DialogTrigger asChild>
               <button
                 type="button"
@@ -783,7 +799,7 @@ export function ReportsHub({
                 </div>
               </div>
             </DialogContent>
-          </Dialog>
+          </Dialog>}
 
           {/* Primary Export Actions */}
           <div className="flex flex-wrap items-center gap-2">
@@ -884,7 +900,7 @@ export function ReportsHub({
               variant="outline"
               onClick={handlePrint}
               className="h-10 px-3 rounded-xl font-bold text-xs border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 gap-1.5"
-              title="Print audited report table with signatory block"
+              title="Open the complete filtered report in print preview"
             >
               <Printer className="h-4 w-4" /> Print
             </Button>
@@ -1109,6 +1125,14 @@ export function ReportsHub({
                 <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 pt-0.5">
                   {filterSummaryText}
                 </p>
+              )}
+              {Boolean(baseReportData.warnings?.length) && (
+                <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  <strong>Incomplete report</strong>
+                  <ul className="mt-1 list-disc pl-4">
+                    {baseReportData.warnings?.map((warning) => <li key={warning}>{warning}</li>)}
+                  </ul>
+                </div>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">

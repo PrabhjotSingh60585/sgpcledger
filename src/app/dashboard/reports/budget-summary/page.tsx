@@ -2,51 +2,60 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Download, Loader2, Printer, FileSpreadsheet, ArrowLeft, Landmark, Layers } from 'lucide-react';
-import { format } from 'date-fns';
-import { useToast } from '@/hooks/use-toast';
+import { Loader2, FileSpreadsheet, ArrowLeft, Landmark } from 'lucide-react';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { fetchAllBudgets } from '@/lib/budget-storage';
-import { BudgetDocument } from '@/types/budget-builder';
-import { SEED_SGPC_BUDGET } from '@/app/dashboard/budgets/seed-sgpc-budget';
+import type { BudgetDocument } from '@/types/budget-builder';
 import { BudgetReportView } from '@/app/dashboard/budgets/budget-report-view';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLanguage } from '@/context/language-context';
+import { useFinancialYear } from '@/context/financial-year-context';
+import { resolveBranchKeys } from '@/lib/branch-alias-resolver';
+import { getReportInstitutionIds, resolveReportInstitutionScope } from '@/lib/reporting/report-permission-engine';
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SgpcOfficialBudgetSchedule2026 } from '@/app/dashboard/budgets/sgpc-official-budget-schedule-2026';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InstitutionalBudgetControlCentre } from '@/components/budgets/institutional-budget-control-centre';
 
 export const dynamic = 'force-dynamic';
 
 function BudgetSummaryReportContent() {
-  const { isPunjabi, t } = useLanguage();
-  const [budgets, setBudgets] = React.useState<BudgetDocument[]>([SEED_SGPC_BUDGET]);
-  const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>(SEED_SGPC_BUDGET.budgetId);
-  const [loading, setLoading] = React.useState(true);
-  const [activeReportTab, setActiveReportTab] = React.useState<'tally_control' | 'official_schedules' | 'dynamic_summary'>('tally_control');
+  const { isPunjabi } = useLanguage();
+  const context = useData();
+  const { selectedFinancialYear } = useFinancialYear();
+  const selectedScope = context.selectedUserIdForAdmin
+    ? resolveReportInstitutionScope(context, context.selectedUserIdForAdmin)
+    : undefined;
+  const institutionIds = selectedScope?.institutionIds || getReportInstitutionIds(context);
+  const aliases = [...new Set(institutionIds.flatMap((id) => [...resolveBranchKeys(id, context)]))];
+  const scopeKey = JSON.stringify(aliases.sort());
+  const requestKey = `${selectedFinancialYear}:${scopeKey}`;
+  const [result, setResult] = React.useState<{ key: string; budgets: BudgetDocument[]; error?: boolean }>();
+  const [selectedBudgetId, setSelectedBudgetId] = React.useState('');
+  const [activeReportTab, setActiveReportTab] = React.useState('tally_control');
 
   React.useEffect(() => {
-    fetchAllBudgets()
-      .then(list => {
-        if (list && list.length > 0) {
-          setBudgets(list);
-          if (!list.some(b => b.budgetId === selectedBudgetId)) {
-            setSelectedBudgetId(list[0].budgetId);
-          }
-        }
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    let cancelled = false;
+    const allowed = new Set<string>(JSON.parse(scopeKey));
+    if (!allowed.size) return;
+    void fetchAllBudgets().then((list) => {
+      if (cancelled) return;
+      const scopedBudgets = list.filter((budget) => {
+        const owner = String(budget.branchId || budget.institutionId || '').trim().toLowerCase();
+        return allowed.has(owner) && budget.status !== 'VOIDED' &&
+          (selectedFinancialYear === 'ALL' || budget.financialYear === selectedFinancialYear);
+      });
+      setResult({ key: requestKey, budgets: scopedBudgets });
+    }).catch(() => {
+      if (!cancelled) setResult({ key: requestKey, budgets: [], error: true });
+    });
+    return () => { cancelled = true; };
+  }, [requestKey, scopeKey, selectedFinancialYear]);
 
-  const activeBudget = React.useMemo(() => {
-    return budgets.find(b => b.budgetId === selectedBudgetId || b.id === selectedBudgetId) || budgets[0] || SEED_SGPC_BUDGET;
-  }, [budgets, selectedBudgetId]);
+  const budgets = result?.key === requestKey ? result.budgets : [];
+  const activeBudget = budgets.find((budget) => budget.id === selectedBudgetId) || budgets[0];
 
-  if (loading) {
+  if (aliases.length && result?.key !== requestKey) {
     return (
       <div className="flex h-[50vh] w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-brand-600 opacity-60" />
@@ -70,20 +79,16 @@ function BudgetSummaryReportContent() {
           <p className="text-xs text-muted-foreground mt-0.5">
             {isPunjabi
               ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਰੀਅਲ-ਟਾਈਮ ਫਾਈਨੈਂਸ਼ਲ ਕੰਟਰੋਲ, ਬੈਂਕ ਮੂਵਮੈਂਟ, ਐਡਵਾਂਸ ਡਿਊਲ-ਦਸਤਖ਼ਤੀ, ਅਤੇ ਅਧਿਕਾਰਤ ਬਜਟ ਸ਼ਡਿਊਲ।'
-              : 'Real-time TallyPrime budget control, bank movements, dual-signatory advance funding, and official SGPC budget schedules.'}
+              : 'Recorded institutional budgets and reports for the selected financial year.'}
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <Tabs value={activeReportTab} onValueChange={(val: any) => setActiveReportTab(val)}>
+          <Tabs value={activeReportTab} onValueChange={setActiveReportTab}>
             <TabsList className="bg-slate-100 dark:bg-slate-800">
               <TabsTrigger value="tally_control" className="text-xs gap-1.5 font-bold">
                 <Landmark className="w-3.5 h-3.5 text-emerald-600" />
                 {isPunjabi ? 'ਟੈਲੀ ਬਜਟ ਕੰਟਰੋਲ ਕੇਂਦਰ' : 'Tally Budget Control'}
-              </TabsTrigger>
-              <TabsTrigger value="official_schedules" className="text-xs gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-brand-600" />
-                {isPunjabi ? 'ਅਧਿਕਾਰਤ ਸ਼ਡਿਊਲ ੨੦੨੬-੨੭' : 'Official Schedules 2026-27'}
               </TabsTrigger>
               <TabsTrigger value="dynamic_summary" className="text-xs gap-1.5">
                 <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
@@ -92,14 +97,14 @@ function BudgetSummaryReportContent() {
             </TabsList>
           </Tabs>
 
-          {activeReportTab === 'dynamic_summary' && (
-            <Select value={selectedBudgetId} onValueChange={setSelectedBudgetId}>
+          {activeBudget && (
+            <Select value={activeBudget.id} onValueChange={setSelectedBudgetId}>
               <SelectTrigger className="w-[240px] h-9 text-xs">
                 <SelectValue placeholder="Select budget..." />
               </SelectTrigger>
               <SelectContent>
                 {budgets.map(b => (
-                  <SelectItem key={b.budgetId} value={b.budgetId} className="text-xs">
+                  <SelectItem key={b.id} value={b.id} className="text-xs">
                     {b.budgetName} ({b.financialYear})
                   </SelectItem>
                 ))}
@@ -109,12 +114,14 @@ function BudgetSummaryReportContent() {
         </div>
       </div>
 
-      {activeReportTab === 'tally_control' ? (
-        <InstitutionalBudgetControlCentre budget={activeBudget} />
-      ) : activeReportTab === 'official_schedules' ? (
-        <SgpcOfficialBudgetSchedule2026 />
+      {!activeBudget ? (
+        <p role="status" className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          {result?.key === requestKey && result.error ? 'Budget records could not be loaded.' : 'No recorded budgets are available for the selected institution and financial year.'}
+        </p>
+      ) : activeReportTab === 'tally_control' ? (
+        <InstitutionalBudgetControlCentre key={activeBudget.id} budget={activeBudget} branchId={activeBudget.branchId || activeBudget.institutionId} />
       ) : (
-        <BudgetReportView budget={activeBudget} />
+        <BudgetReportView key={activeBudget.id} budget={activeBudget} />
       )}
     </div>
   );

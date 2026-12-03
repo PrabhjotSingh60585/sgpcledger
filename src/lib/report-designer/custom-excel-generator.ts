@@ -17,6 +17,7 @@ export interface CustomExcelExportOptions {
   branchName?: string;
   reportingPeriod?: string;
   filename?: string;
+  sample?: boolean;
 }
 
 /**
@@ -58,11 +59,11 @@ export function generateCustomExcel(
   // Branch IDs are internal identifiers; exports must display the school name instead.
   const branchTitle = schoolTitle;
   const reportTitle = (template.pdf?.reportTitle || reportDef.title).toUpperCase();
-  const period = options.reportingPeriod || 'Session 2026-27';
+  const period = options.reportingPeriod || (options.sample ? 'Example period' : 'Reporting period unspecified');
 
   aoa.push([schoolTitle]);
   aoa.push([`School: ${schoolTitle}`]);
-  aoa.push([`Report: ${reportTitle}  |  Period: ${period}`]);
+  aoa.push([`${options.sample ? 'SAMPLE DATA  |  ' : ''}Report: ${reportTitle}  |  Period: ${period}`]);
   aoa.push([
     `Generated On: ${new Date().toLocaleString('en-IN')}  |  Records: ${exportData.length}  |  Template: ${template.name}`,
   ]);

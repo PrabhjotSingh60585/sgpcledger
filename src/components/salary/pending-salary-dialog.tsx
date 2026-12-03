@@ -337,11 +337,11 @@ export function PendingSalaryDialog({ trigger }: { trigger?: React.ReactNode }) 
           <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200">
             <div className="flex items-center gap-2 text-amber-800 text-xs font-semibold">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-              <span>Need to upload and reconcile an existing SGPC Audit or Pending Salary Excel?</span>
+              <span>Review the payroll records and their posting status.</span>
             </div>
             <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-amber-900 hover:bg-amber-100">
-              <Link href="/dashboard/reports/internal-audit-hub" onClick={() => setOpen(false)}>
-                Open Audit Hub <ExternalLink className="ml-1 h-3 w-3" />
+              <Link href="/dashboard/reports/salary-audit" onClick={() => setOpen(false)}>
+                Open Salary Audit <ExternalLink className="ml-1 h-3 w-3" />
               </Link>
             </Button>
           </div>

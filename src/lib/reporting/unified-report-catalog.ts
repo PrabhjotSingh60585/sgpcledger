@@ -33,9 +33,10 @@ import {
   Network,
   HelpCircle,
 } from 'lucide-react';
-import { ADDITIONAL_REPORT_DEFINITIONS } from '@/lib/report-designer/additional-report-definitions';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
 import { ENHANCED_FEE_REPORT_DEFINITIONS } from '@/lib/fee-receipt-reconciliation-engine';
+import { ADDITIONAL_REPORT_DEFINITIONS } from '@/lib/report-designer/additional-report-definitions';
+import { getActiveReportLinkages, getReportSourceHref, type ReportSourcePermission } from './report-linkage-registry';
 
 export const UNIFIED_REPORT_CATEGORIES = [
   'All Reports',
@@ -156,6 +157,8 @@ export interface UnifiedReportItem {
   description: string;
   format: string;
   href?: string;
+  sourceHref?: string;
+  sourcePermission?: ReportSourcePermission;
   registryId?: string;
   icon: React.ComponentType<{ className?: string }>;
   category: UnifiedReportCategory;
@@ -164,11 +167,7 @@ export interface UnifiedReportItem {
   adminOnly?: boolean;
 }
 
-/**
- * MANDATORY PRESERVED REPORTS:
- * Exact list of 24 original reports from yesterday's working version (Commit 1757b42c).
- * Every URL, title, description, format, and icon is preserved identically.
- */
+// Original catalog definitions stay inspectable for migration and audit.
 export const PRESERVED_ORIGINAL_REPORTS: UnifiedReportItem[] = [
   // 1. Staff & Attendance
   {
@@ -992,19 +991,112 @@ export function mapDefinitionToCategory(def: ReportDefinition): UnifiedReportCat
   return 'All Reports';
 }
 
-/**
- * Returns the unified catalog combining all preserved original reports with the 110 enterprise reports.
- * Guarantees zero duplicate entries by checking report title and ID uniqueness.
- */
+const DEDICATED_SOURCE_PERMISSIONS: Readonly<Partial<Record<UnifiedReportCategory, ReportSourcePermission>>> = {
+  'Accounting & Tally': { slideId: 'accounts', featureId: 'reports' },
+  'Fee Management': { slideId: 'fee', featureId: 'collection' },
+  'Banking & Payments': { slideId: 'accounts', featureId: 'reports' },
+  'Budget & Grants': { slideId: 'accounts', featureId: 'reports' },
+  'Advances & Expenses': { slideId: 'advances', featureId: 'recovery' },
+  'Salary & Payroll': { slideId: 'salary', featureId: 'audit' },
+  'Staff & Attendance': { slideId: 'salary', featureId: 'attendance' },
+  'Students & Admissions': { slideId: 'academics' },
+  'Academics & Teaching': { slideId: 'academics' },
+  'Purchase, Inventory & Assets': { slideId: 'procurement', featureId: 'bill_verification' },
+  'Administration & Governance': { slideId: 'report', featureId: 'governance_reports' },
+};
+
+const DEDICATED_SOURCE_LINKS: Readonly<Record<string, string>> = {
+  orig_attendance_sheet: '/dashboard/salary?tab=attendance',
+  orig_leave_data: '/dashboard/leaves',
+  orig_employee_accounts: '/dashboard/staff?tab=directory',
+  orig_employee_list: '/dashboard/staff?tab=directory',
+  orig_pending_salaries: '/dashboard/salary?tab=revisions_claims',
+  orig_salary_audit: '/dashboard/salary?tab=audit',
+  orig_salary_bill: '/dashboard/salary?tab=review',
+  orig_increments: '/dashboard/salary?tab=revisions_claims',
+  orig_opening_balances: '/dashboard/accounts?tab=bank_accounts',
+  orig_tally: '/dashboard/accounting-integration?workspace=tally',
+  orig_tax_compliance: '/dashboard/bill-management?tab=purchase-workflow',
+  orig_monthly_summary: '/dashboard/advances',
+  orig_beneficiary_ledger: '/dashboard/advances',
+  orig_outstanding_advances: '/dashboard/advances',
+  orig_pending_payments: '/dashboard/bill-management?tab=purchase-workflow',
+  orig_class_fee_summary: '/dashboard/fee-management?tab=reports',
+  orig_approved_salary_bank: '/dashboard/salary?tab=disbursement',
+  orig_budget_summary: '/dashboard/budgets?tab=overview',
+  orig_advance_summary: '/dashboard/budgets?tab=utilisation',
+  orig_bills: '/dashboard/bill-management?tab=purchase-workflow',
+};
+
+const DEDICATED_REPORT_REPAIRS: Readonly<Partial<Record<string, Partial<UnifiedReportItem>>>> = {
+  orig_ledger: { href: '/dashboard/accounts/reports?tab=ledger-statement', format: 'PDF / EXCEL', description: 'Account-wise journal and voucher history with a running balance.' },
+  orig_class_fee_summary: { format: 'PDF / EXCEL', description: 'Class and student fee reports, receipts, dues and reconciliation registers.' },
+  orig_budget_summary: { title: 'Institutional Budget Control Centre', format: 'LIVE / PDF / EXCEL', description: 'Institutional budget control, recorded budget summaries and reference schedules.' },
+  orig_sgpc_budget_proforma: { href: '/dashboard/budgets?tab=preview' },
+  bud_3_approved_register: { href: '/dashboard/budgets?tab=approved' },
+  bud_3_head_utilisation: { href: '/dashboard/budgets?tab=utilisation', format: 'LIVE REGISTER' },
+  bud_3_supplementary_register: { href: '/dashboard/budgets?tab=revisions', title: 'Budget Revision Register', format: 'LIVE REGISTER', description: 'Review supplementary requests and reappropriation decisions.' },
+  bud_3_approval_audit_trail: { href: '/dashboard/budgets?tab=audit', format: 'LIVE AUDIT', description: 'Review the budget approval sequence, audit controls and accounting links.' },
+  grant_3_sanction_register: { href: '/dashboard/grant?tab=sanctions', format: 'LIVE REGISTER' },
+  grant_3_receipt_register: { href: '/dashboard/grant?tab=receipts', title: 'Grant and Advance Receipts', format: 'LIVE REGISTER', description: 'Review recorded grant and advance receipts and their bank references.' },
+  grant_3_wise_expenditure: { href: '/dashboard/grant?tab=expenditure', title: 'Grant Expenditure and Commitments', format: 'LIVE REGISTER', description: 'Review bills, purchase commitments and expenditure for a selected grant.' },
+  grant_3_material_verification: { href: '/dashboard/grant?tab=verification', format: 'LIVE REGISTER' },
+  grant_3_utilisation_certificate: { href: '/dashboard/grant?tab=utilisation', format: 'PDF / LIVE REGISTER' },
+  grant_3_audit_trail: { href: '/dashboard/grant?tab=audit', title: 'Grant Finance Linkage', format: 'LIVE AUDIT', description: 'Review the grant financial linkage and reconciled records displayed by the Grant workspace.' },
+  grant_3_comparative_institutional: { format: 'LIVE REVIEW' },
+};
+
+export const MERGED_CATALOG_REPORTS: Readonly<Record<string, string>> = {
+  orig_fee_concessions: 'orig_class_fee_summary',
+  bud_3_quarterly_statement: 'orig_sgpc_budget_proforma',
+  bud_3_budget_vs_actual: 'bud_3_head_utilisation',
+  bud_3_reappropriation_register: 'bud_3_supplementary_register',
+  bud_3_outstanding_commitments: 'bud_3_head_utilisation',
+  bud_3_unspent_statement: 'bud_3_head_utilisation',
+  grant_3_advance_summary: 'grant_3_receipt_register',
+  grant_3_salary_statement: 'grant_3_wise_expenditure',
+};
+
+export const REMOVED_CATALOG_REPORT_IDS = new Set([
+  // Quarantined until every balance and period is tied to source records.
+  'audit_monthly_report',
+  'bud_3_comparative_institutional', 'bud_3_income_shortfall', 'bud_3_salary_analysis', 'bud_3_sgpc_assistance', 'bud_3_fy_closing',
+  'grant_3_instalment_release', 'grant_3_outstanding_assistance', 'grant_3_budget_reconciliation',
+  'grant_3_uc_supporting_vouchers', 'grant_3_unspent_statement', 'grant_3_refund_register', 'grant_3_expiry_report',
+  'grant_3_asset_register', 'grant_3_closing_statement',
+]);
+
+const ACCOUNTING_REPORTS: UnifiedReportItem[] = [
+  { id: 'official_day_book', title: 'Day Book', href: '/dashboard/accounts/day-book', description: 'Recorded receipts, payments, contra entries and journals.', format: 'LIVE / PDF / EXCEL', icon: BookOpen, category: 'Accounting & Tally', isExisting: true, sourcePermission: { slideId: 'accounts', featureId: 'day_book' } },
+  { id: 'official_journal_vouchers', title: 'Journal Vouchers', href: '/dashboard/accounts/journal-vouchers', description: 'Recorded double-entry vouchers and accounting evidence.', format: 'LIVE REGISTER', icon: Receipt, category: 'Accounting & Tally', isExisting: true, sourcePermission: { slideId: 'accounts', featureId: 'vouchers' } },
+  { id: 'official_trial_balance', title: 'Trial Balance', href: '/dashboard/accounts/reports?tab=trial-balance', description: 'Opening, transaction and closing balances by ledger.', format: 'PDF / EXCEL', icon: Scale, category: 'Accounting & Tally', isExisting: true },
+  { id: 'official_balance_sheet', title: 'Balance Sheet', href: '/dashboard/accounts/reports?tab=balance-sheet', description: 'Institutional assets, liabilities and capital balances.', format: 'PDF / EXCEL', icon: Landmark, category: 'Accounting & Tally', isExisting: true },
+  { id: 'official_income_expenditure', title: 'Income & Expenditure Statement', href: '/dashboard/accounts/income-expenditure', description: 'Ledger income, expenditure and surplus or deficit.', format: 'PDF / EXCEL', icon: TrendingUp, category: 'Accounting & Tally', isExisting: true },
+  { id: 'official_account_group_summary', title: 'Account Group Summary', href: '/dashboard/accounts/reports?tab=group-summary', description: 'Accounts and balances grouped under their recorded ledger classification.', format: 'LIVE REGISTER', icon: Layers, category: 'Accounting & Tally', isExisting: true },
+  { id: 'official_tally_reconciliation', title: 'Tally & ERP Entry Reconciliation', href: '/dashboard/accounts/reports?tab=entry-reconciliation', description: 'Compare recorded Tally, Day Book and journal entries.', format: 'LIVE AUDIT', icon: CheckCircle, category: 'Accounting & Tally', isExisting: true },
+  { id: 'official_cheque_register', title: 'Cheque Register', href: '/dashboard/accounts?tab=cheque_register', description: 'Review recorded bank cheques and clearing status.', format: 'LIVE REGISTER', icon: Landmark, category: 'Banking & Payments', isExisting: true },
+  { id: 'official_period_closing', title: 'Accounting Period Closing', href: '/dashboard/accounts?tab=period_closing', description: 'Accounting period lock and closing records.', format: 'LIVE REGISTER', icon: Lock, category: 'Accounting & Tally', isExisting: true },
+];
+
 export function getUnifiedReportCatalog(): UnifiedReportItem[] {
-  const catalog: UnifiedReportItem[] = [...PRESERVED_ORIGINAL_REPORTS];
-  const existingTitles = new Set(PRESERVED_ORIGINAL_REPORTS.map((r) => r.title.toLowerCase().trim()));
+  const catalog = [...PRESERVED_ORIGINAL_REPORTS, ...ACCOUNTING_REPORTS]
+    .filter((report) => !Object.hasOwn(MERGED_CATALOG_REPORTS, report.id) && !REMOVED_CATALOG_REPORT_IDS.has(report.id))
+    .map<UnifiedReportItem>((original) => {
+      const report = { ...original, ...DEDICATED_REPORT_REPAIRS[original.id] };
+      const sourcePermission = report.sourcePermission
+        || (report.id === 'orig_approved_salary_bank' ? { slideId: 'salary', featureId: 'audit' } : DEDICATED_SOURCE_PERMISSIONS[report.category]);
+      const sourceHref = DEDICATED_SOURCE_LINKS[report.id]
+        || (report.id.startsWith('fee_recon_') ? DEDICATED_SOURCE_LINKS.orig_class_fee_summary : report.href);
+      return { ...report, sourceHref, sourcePermission };
+    });
+  const existingTitles = new Set(catalog.map((r) => r.title.toLowerCase().trim()));
+  const existingIds = new Set(catalog.map((r) => r.id));
+  const activeLinkages = new Map(getActiveReportLinkages().map((report) => [report.id, report]));
 
   for (const def of ADDITIONAL_REPORT_DEFINITIONS) {
+    const linkage = activeLinkages.get(def.id);
     const trimmedTitle = def.title.toLowerCase().trim();
-    if (existingTitles.has(trimmedTitle)) {
-      continue; // Prevent duplicates of preserved reports
-    }
+    if (!linkage || existingTitles.has(trimmedTitle) || existingIds.has(def.id)) continue;
 
     const assignedCategory = mapDefinitionToCategory(def);
     const categoryMeta = CATEGORY_METADATA[assignedCategory] || CATEGORY_METADATA['All Reports'];
@@ -1019,10 +1111,14 @@ export function getUnifiedReportCatalog(): UnifiedReportItem[] {
       registryId: def.id,
       icon: categoryMeta.icon,
       category: assignedCategory,
-      badge: def.category || 'SGPC Official',
+      badge: def.category,
       isExisting: false,
       adminOnly: isAdminOnly,
+      sourceHref: getReportSourceHref(def.id),
+      sourcePermission: linkage.sourcePermission,
     });
+    existingTitles.add(trimmedTitle);
+    existingIds.add(def.id);
   }
 
   return catalog;

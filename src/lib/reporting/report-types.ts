@@ -3,6 +3,9 @@ export type ReportOrientation = 'portrait' | 'landscape' | 'auto';
 export type ReportAlignment = 'left' | 'center' | 'right' | 'justified';
 
 export type ReportDataType = 'text' | 'currency' | 'number' | 'date' | 'percentage';
+export type ReportAggregation = 'sum' | 'first' | 'last' | {
+  ratio: { numerator: string; denominator: string; scale?: number };
+};
 
 export interface ReportColumn {
   id: string;
@@ -10,6 +13,7 @@ export interface ReportColumn {
   width?: number; // Approximate width in characters (Excel) or points (PDF)
   align?: ReportAlignment;
   type?: ReportDataType;
+  aggregation?: ReportAggregation;
   colSpan?: number;
 }
 
@@ -119,4 +123,14 @@ export interface UniversalReportPayload {
   filename: string;
   orientation?: ReportOrientation;
   additionalSheets?: ExcelSheetDefinition[];
+  snapshot?: ReportSnapshotReference;
+}
+
+export interface ReportSnapshotReference {
+  snapshotId: string;
+  reportId: string;
+  institutionIds: readonly string[];
+  dataHash: string;
+  completeness: 'complete' | 'partial';
+  validationStatus: 'passed' | 'failed';
 }

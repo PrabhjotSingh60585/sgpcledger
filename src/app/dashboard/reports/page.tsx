@@ -48,6 +48,7 @@ import {
     MoreHorizontal
 } from "lucide-react";
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -56,8 +57,6 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { REPORT_REGISTRY, getReportDefinition } from '@/lib/report-designer/report-registry';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
-import { UniversalReportViewerDialog } from './universal-report-viewer-dialog';
-import { ReportDesignerClient } from '@/app/dashboard/school-customization/report-designer-client';
 import {
   UNIFIED_REPORT_CATEGORIES,
   UnifiedReportCategory,
@@ -65,10 +64,13 @@ import {
   UnifiedReportItem,
   getUnifiedReportCatalog,
 } from '@/lib/reporting/unified-report-catalog';
-import { getReportLinkage } from '@/lib/reporting/report-linkage-registry';
-import { generateUniversalReportData } from '@/lib/reporting/universal-report-data-adapter';
-import { useReportContext } from '@/lib/reporting/report-context';
-import { useToast } from '@/hooks/use-toast';
+import { getReportLinkage, getReportSourceHref } from '@/lib/reporting/report-linkage-registry';
+import { canOpenProductionReport, resolveReportInstitutionScope } from '@/lib/reporting/report-permission-engine';
+import type { ReportSnapshot } from '@/lib/reporting/report-snapshot';
+
+const UniversalReportViewerDialog = dynamic(() => import('./universal-report-viewer-dialog').then((module) => module.UniversalReportViewerDialog));
+const ReportDesignerClient = dynamic(() => import('@/app/dashboard/school-customization/report-designer-client').then((module) => module.ReportDesignerClient));
+type ReportAction = 'pdf' | 'excel' | 'print';
 
 interface ReportCardProps {
   report: UnifiedReportItem;
@@ -78,6 +80,8 @@ interface ReportCardProps {
   onDirectExport?: (reportDef: ReportDefinition, mode: 'pdf' | 'excel' | 'print') => void;
   onOpenDesigner?: (reportId: string) => void;
   canDesign?: boolean;
+  canPrint?: boolean;
+  lastGenerated?: string;
 }
 
 const ReportCard = ({
@@ -88,6 +92,8 @@ const ReportCard = ({
   onDirectExport,
   onOpenDesigner,
   canDesign,
+  canPrint,
+  lastGenerated,
 }: ReportCardProps) => {
   let reportHref = report.href || '#';
   if (report.href && report.href !== '#') {
@@ -98,14 +104,8 @@ const ReportCard = ({
     }
   }
 
-  const isLinkDisabled = !report.href && !report.registryId;
-  const canPreview = Boolean(report.registryId || report.href);
+  const sourceHref = report.sourceHref || getReportSourceHref(report.registryId || report.id) || report.href;
   const linkage = report.registryId ? getReportLinkage(report.registryId) : undefined;
-  const isVerified = report.isExisting || linkage?.status === 'active';
-  const verificationLabel = isVerified ? 'Verified source' : 'Verification required';
-  const verificationTone = isVerified
-    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-    : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
 
   const ActionButton = ({
     label,
@@ -130,7 +130,7 @@ const ReportCard = ({
     return <Button variant="ghost" size="sm" className={className} onClick={onClick} disabled={disabled}><Icon className="h-3.5 w-3.5" />{label}</Button>;
   };
 
-  const openViewer = report.registryId && onOpenViewer
+  const openViewer = !report.href && report.registryId && onOpenViewer
     ? () => {
         const definition = getReportDefinition(report.registryId!);
         if (definition) onOpenViewer(definition);
@@ -146,7 +146,11 @@ const ReportCard = ({
       : openViewer;
 
   return (
-    <Card className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 dark:border-slate-800">
+    <Card onDoubleClick={(event) => {
+      if ((event.target as HTMLElement).closest('a, button')) return;
+      if (openViewer) openViewer();
+      else if (report.href) event.currentTarget.querySelector<HTMLAnchorElement>('a[data-report-open]')?.click();
+    }} className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 dark:border-slate-800">
       <CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-start gap-3">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary">
@@ -163,30 +167,33 @@ const ReportCard = ({
 
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <Database className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="truncate">{linkage ? `${linkage.sourceRoute} · ${linkage.sourceTab}` : report.category}</span>
+          <span className="truncate">{linkage?.title && report.registryId ? getReportDefinition(report.registryId)?.moduleName || report.category : report.category}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={`h-6 gap-1 px-2 text-[10px] font-bold ${verificationTone}`}>
-            {isVerified ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-            {verificationLabel}
+          <Badge variant="outline" className="h-6 px-2 text-[10px] font-medium">
+            {report.href ? 'Module report' : 'Available'}
           </Badge>
-          <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{report.format}</span>
+          <span className="text-[10px] text-muted-foreground">{lastGenerated ? <time dateTime={lastGenerated}>{new Date(lastGenerated).toLocaleString()}</time> : 'No generation recorded'}</span>
         </div>
 
         <div className="flex items-center justify-start gap-0.5 sm:justify-end">
-          <ActionButton label="Preview" icon={Eye} href={!report.registryId && report.href ? reportHref : undefined} onClick={openViewer} disabled={!canPreview} />
-          <ActionButton label="PDF" icon={FileDown} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('pdf')} disabled={!report.registryId && !report.href} />
-          <ActionButton label="Excel" icon={FileSpreadsheet} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('excel')} disabled={Boolean(report.registryId ? !onDirectExport : !report.href || !report.format.toLowerCase().includes('excel'))} />
-          <ActionButton label="Print" icon={Printer} href={!report.registryId && report.href ? reportHref : undefined} onClick={directAction('print')} disabled={!report.registryId && !report.href} />
+          {report.href ? <Button variant="ghost" size="sm" asChild><Link href={reportHref} data-report-open><Eye className="mr-1.5 h-3.5 w-3.5" />Open</Link></Button> : (
+            <>
+              <ActionButton label="Open" icon={Eye} onClick={openViewer} disabled={!openViewer} />
+              <ActionButton label="PDF" icon={FileDown} onClick={directAction('pdf')} />
+              <ActionButton label="Excel" icon={FileSpreadsheet} onClick={directAction('excel')} />
+              {canPrint && <ActionButton label="Print" icon={Printer} onClick={directAction('print')} />}
+            </>
+          )}
           {canDesign && report.registryId && onOpenDesigner && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Customize template" onClick={() => onOpenDesigner(report.registryId!)}>
               <Sliders className="h-3.5 w-3.5" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Open source slide" disabled={isLinkDisabled} asChild={!isLinkDisabled}>
-            {isLinkDisabled ? <MoreHorizontal className="h-3.5 w-3.5" /> : <Link href={linkage?.sourceRoute ? `${linkage.sourceRoute}?tab=${encodeURIComponent(linkage.sourceTab)}` : reportHref} aria-label={`Open source slide for ${report.title}`}><ExternalLink className="h-3.5 w-3.5" /></Link>}
-          </Button>
+          {sourceHref && <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Open source module" asChild>
+            <Link href={sourceHref} aria-label={`Open source module for ${report.title}`}><ExternalLink className="h-3.5 w-3.5" /></Link>
+          </Button>}
         </div>
       </CardContent>
     </Card>
@@ -195,8 +202,6 @@ const ReportCard = ({
 
 export default function ReportsPage() {
   const contextData = useData();
-  const { exportPdf, exportExcel } = useReportContext();
-  const { toast } = useToast();
   const {
     currentUser,
     currentUserRole,
@@ -238,11 +243,8 @@ export default function ReportsPage() {
   const [selectedFinancialYear, setSelectedFinancialYear] = React.useState<string>(profileFy);
 
   React.useEffect(() => {
-    const profFy = currentUserProfile?.defaultFinancialYear || (currentUserProfile as any)?.financialYear;
-    if (profFy && profFy !== selectedFinancialYear) {
-      setSelectedFinancialYear(profFy);
-    }
-  }, [currentUserProfile, selectedFinancialYear]);
+    setSelectedFinancialYear(profileFy);
+  }, [profileFy]);
   
   // View mode: catalog (default) vs designer studio
   const [viewMode, setViewMode] = React.useState<'catalog' | 'designer'>('catalog');
@@ -250,24 +252,27 @@ export default function ReportsPage() {
 
   // Universal Dialog Viewer State
   const [viewerReport, setViewerReport] = React.useState<ReportDefinition | null>(null);
-  const [isViewerOpen, setIsViewerOpen] = React.useState<boolean>(false);
+  const [viewerAction, setViewerAction] = React.useState<ReportAction>();
+  const [generatedAt, setGeneratedAt] = React.useState<Record<string, string>>({});
+  const onGenerated = React.useCallback((snapshot: ReportSnapshot) => {
+    const key = `${snapshot.reportId}/${snapshot.filters.branchId ?? ''}`;
+    setGeneratedAt((previous) => ({ ...previous, [key]: snapshot.generatedAt }));
+  }, []);
 
   // Generate catalog once
   const allReportsCatalog = React.useMemo(() => {
     return getUnifiedReportCatalog();
   }, []);
+  const permittedReports = React.useMemo(() => allReportsCatalog.filter((report) =>
+    canOpenProductionReport(report, contextData),
+  ), [allReportsCatalog, contextData]);
+  const permittedTemplateIds = React.useMemo(() => permittedReports.flatMap((report) =>
+    report.registryId ? [report.registryId] : [],
+  ), [permittedReports]);
 
   // Filter reports according to Role, Category, and Search Query
   const filteredReports = React.useMemo(() => {
-    return allReportsCatalog.filter((report) => {
-      const linkage = report.registryId ? getReportLinkage(report.registryId) : undefined;
-      if (linkage?.status === 'disabled' || linkage?.status === 'deprecated') return false;
-      // 1. Role Protection: Multi-Branch Executive reports restricted to central leadership
-      if (report.adminOnly && !isCentralAdmin) {
-        return false;
-      }
-
-      // 2. Category Filter
+    return permittedReports.filter((report) => {
       if (selectedCategory !== 'All Reports' && report.category !== selectedCategory) {
         return false;
       }
@@ -287,26 +292,14 @@ export default function ReportsPage() {
 
       return true;
     });
-  }, [allReportsCatalog, selectedCategory, searchQuery, isCentralAdmin]);
+  }, [permittedReports, selectedCategory, searchQuery]);
 
   // Compute category count map for sidebar badges
   const categoryCountMap = React.useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const cat of UNIFIED_REPORT_CATEGORIES) {
-      if (cat === 'All Reports') {
-        map[cat] = allReportsCatalog.filter(r => {
-          const linkage = r.registryId ? getReportLinkage(r.registryId) : undefined;
-          return linkage?.status !== 'disabled' && linkage?.status !== 'deprecated' && (!r.adminOnly || isCentralAdmin);
-        }).length;
-      } else {
-        map[cat] = allReportsCatalog.filter(r => {
-          const linkage = r.registryId ? getReportLinkage(r.registryId) : undefined;
-          return r.category === cat && linkage?.status !== 'disabled' && linkage?.status !== 'deprecated' && (!r.adminOnly || isCentralAdmin);
-        }).length;
-      }
-    }
+    const map: Record<string, number> = { 'All Reports': permittedReports.length };
+    for (const report of permittedReports) map[report.category] = (map[report.category] ?? 0) + 1;
     return map;
-  }, [allReportsCatalog, isCentralAdmin]);
+  }, [permittedReports]);
 
   const selectedUser = React.useMemo(() => {
     if (isSuperAdmin && selectedUserIdForAdmin) {
@@ -325,91 +318,41 @@ export default function ReportsPage() {
     : currentUser?.displayName || 'SGPC Directorate Report';
 
   const handleOpenViewer = (reportDef: ReportDefinition) => {
+    if (!canOpenProductionReport({ id: reportDef.id }, contextData)) return;
+    setViewerAction(undefined);
     setViewerReport(reportDef);
-    setIsViewerOpen(true);
   };
 
-  const handleDirectExport = async (reportDef: ReportDefinition, mode: 'pdf' | 'excel' | 'print') => {
-    try {
-      const reportData = generateUniversalReportData(reportDef.id, contextData, {
-        branchId: effectiveBranchId || undefined,
-        financialYear: selectedFinancialYear,
-      });
-      if (!reportData.rows.length) {
-        toast({
-          title: 'No Records in Current Filter',
-          description: 'Opening report viewer so you can adjust branch or financial year filters.',
-        });
-        handleOpenViewer(reportDef);
-        return;
-      }
-      const payload = {
-        filename: `${reportDef.id}_${selectedFinancialYear}`,
-        metadata: {
-          title: reportDef.title,
-          subtitle: reportDef.description,
-          branchName: reportHeader,
-          sessionOrPeriod: selectedFinancialYear,
-          reportTemplateId: reportDef.id,
-          category: reportDef.category,
-        },
-        tableData: {
-          columns: reportData.columns.map((c) => ({
-            id: c.id,
-            header: c.header,
-            type: c.type,
-            align: c.align,
-            width: c.width,
-          })),
-          rows: reportData.rows,
-          totalsRow: reportData.totals,
-        },
-      };
-      if (mode === 'excel') {
-        await exportExcel(payload);
-        toast({ title: 'Excel Exported', description: `${reportDef.title} downloaded as .xlsx` });
-      } else if (mode === 'pdf') {
-        await exportPdf(payload);
-        toast({ title: 'PDF Exported', description: `${reportDef.title} downloaded as .pdf` });
-      } else {
-        await exportPdf(payload);
-        if (typeof window !== 'undefined') window.print();
-      }
-    } catch (err: any) {
-      toast({
-        title: 'Export Failed',
-        description: err?.message || 'Unable to export report directly.',
-        variant: 'destructive',
-      });
-    }
+  const handleDirectExport = (reportDef: ReportDefinition, mode: ReportAction) => {
+    if (!canOpenProductionReport({ id: reportDef.id }, contextData, mode === 'print' ? 'print' : 'read')) return;
+    setViewerAction(mode);
+    setViewerReport(reportDef);
   };
 
   const handleOpenDesigner = (reportId: string) => {
+    if (!permittedTemplateIds.includes(reportId)) return;
     setDesignerReportId(reportId);
     setViewMode('designer');
   };
 
+  const deepLinkReport = permittedReports.find((report) => report.id === requestedReportId || report.registryId === requestedReportId);
   React.useEffect(() => {
-    if (!requestedReportId) return;
-    const match = allReportsCatalog.find(
-      (r) =>
-        (r.id === requestedReportId || r.registryId === requestedReportId) &&
-        (!r.adminOnly || isCentralAdmin)
-    );
-    if (!match) return;
+    if (!requestedReportId || !deepLinkReport) return;
+    const match = deepLinkReport;
     if (requestedMode === 'designer' && (isSuperAdmin || isExecutive) && match.registryId) {
       setDesignerReportId(match.registryId);
       setViewMode('designer');
-    } else if (match.registryId) {
+    } else if (match.registryId && !match.href) {
       const def = getReportDefinition(match.registryId);
       if (def) {
+        setViewerAction(undefined);
         setViewerReport(def);
-        setIsViewerOpen(true);
       }
     } else {
       setSearchQuery(match.title);
     }
-  }, [requestedReportId, requestedMode, allReportsCatalog, isCentralAdmin]);
+  }, [requestedReportId, requestedMode, deepLinkReport, isSuperAdmin, isExecutive]);
+  const activeScope = resolveReportInstitutionScope(contextData);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-16">
@@ -418,18 +361,9 @@ export default function ReportsPage() {
       {/* ===================================================================== */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black tracking-widest uppercase text-primary">
-              SGPC Directorate Centralized Reporting System
-            </span>
-          </div>
           <h1 className="text-3xl font-black tracking-tight text-foreground">
-            Report Center
+            Report Centre
           </h1>
-          <p className="text-xs text-muted-foreground font-medium mt-1">
-            Verified institutional reporting workspace for audit, financial, academic, and administrative records.
-          </p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
@@ -485,7 +419,7 @@ export default function ReportsPage() {
           )}
 
           {/* Designer Mode Switcher */}
-          {(isSuperAdmin || isExecutive) && (
+          {(isSuperAdmin || isExecutive) && permittedTemplateIds.length > 0 && (
             <Button
               variant={viewMode === 'designer' ? 'default' : 'outline'}
               size="sm"
@@ -532,6 +466,7 @@ export default function ReportsPage() {
               branchId={effectiveBranchId}
               canEdit={isCentralAdmin}
               initialReportId={designerReportId}
+              allowedReportIds={permittedTemplateIds}
               schoolIdentity={{
                 schoolName: currentUserProfile?.branchName || 'Shiromani Gurdwara Parbandhak Committee',
                 schoolCode: currentUserProfile?.branchCode || 'SGPC-DIR',
@@ -643,7 +578,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="hidden sm:grid grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] gap-3 px-3 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-              <span>Report / description</span><span>Module / source</span><span>Verification / formats</span><span className="text-right">Actions</span>
+              <span>Report</span><span>Source module</span><span>Availability / last generated</span><span className="text-right">Actions</span>
             </div>
 
             {filteredReports.length > 0 ? (
@@ -658,6 +593,8 @@ export default function ReportsPage() {
                     onDirectExport={handleDirectExport}
                     onOpenDesigner={handleOpenDesigner}
                     canDesign={isSuperAdmin || isExecutive}
+                    canPrint={canOpenProductionReport(report, contextData, 'print')}
+                    lastGenerated={generatedAt[`${report.registryId || report.id}/${activeScope.branchId ?? ''}`]}
                   />
                 ))}
               </div>
@@ -692,15 +629,18 @@ export default function ReportsPage() {
       {/* ===================================================================== */}
       {/* UNIVERSAL REPORT VIEWER MODAL (For Registry Reports) */}
       {/* ===================================================================== */}
-      {isViewerOpen && (
+      {viewerReport && (
         <UniversalReportViewerDialog
+          key={`${viewerReport.id}/${viewerAction ?? 'open'}`}
           report={viewerReport}
-          isOpen={isViewerOpen}
+          isOpen
+          financialYear={selectedFinancialYear}
+          requestedAction={viewerAction}
           onClose={() => {
-            setIsViewerOpen(false);
             setViewerReport(null);
           }}
-          onOpenDesigner={handleOpenDesigner}
+          onOpenDesigner={isSuperAdmin || isExecutive ? handleOpenDesigner : undefined}
+          onGenerated={onGenerated}
         />
       )}
     </div>

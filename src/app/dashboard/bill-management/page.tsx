@@ -7,9 +7,7 @@ import { BillManagementClient } from './bill-management-client';
 export default function BillManagementPage() {
   return (
     <div className="w-full space-y-4">
-      <BillManagementClient />
+      <React.Suspense><BillManagementClient /></React.Suspense>
     </div>
   );
 }
-
-    

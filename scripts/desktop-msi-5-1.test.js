@@ -71,7 +71,7 @@ test('Selected school metadata and precise salary data survive the desktop workb
   assert.equal(school.name, 'Khalsa Public School, Amritsar');
   assert.equal(resolveAuthenticatedBranchName(admin, branches, 'unrelated-school').name, 'SGPC Central Directorate');
   const tableData = {
-    columns: [{ id: 'name', header: 'Employee' }, { id: 'account', header: 'Account', type: 'text' }, { id: 'net', header: 'Net Pay', type: 'currency' }],
+    columns: [{ id: 'name', header: 'Employee' }, { id: 'account', header: 'Account', type: 'text' }, { id: 'net', header: 'Net Pay', type: 'currency', aggregation: 'sum' }],
     rows: [['Test Employee', '000123', 1234.56]],
     totalsRow: ['TOTAL'],
   };
@@ -114,22 +114,24 @@ test('Selected school metadata and precise salary data survive the desktop workb
   assert.equal(savedDraft.Sheets['Salary Draft Inputs'].M2.f, 'ROUND(K2-L2,2)');
 });
 
-test('Payroll variance report uses saved net pay and resolves legacy school codes', () => {
+test('Payroll accrual preserves saved net pay and unsupported attendance reconciliation is disabled', () => {
   const { generateUniversalReportData } = loadTsModule('src/lib/reporting/universal-report-data-adapter.ts');
-  const report = generateUniversalReportData('salary_variance_calc', {
-    branches: [{ id: 'school-B', branchCode: 'B-02' }],
-    employees: [{ id: 'employee-1', branchId: 'school-B', name: 'Test Employee', designation: 'Teacher' }],
-    salaries: [
-      { employeeId: 'employee-1', branchId: 'b-02', basicSalary: 1500, netSalary: 0 },
-      { employeeId: 'employee-1', branchId: 'b-02', basicSalary: 1500, netSalary: 1240.56, isDisbursed: true },
-      { employeeId: 'employee-2', branchId: 'school-A', basicSalary: 2000 },
-      { employeeId: 'employee-3', basicSalary: 3000 },
-    ],
-  }, { branchId: 'school-B' });
-  assert.equal(report.rows.length, 2);
-  assert.equal(report.rows[0].employee_name, 'Test Employee');
-  assert.equal(report.rows[0].calculated_salary, 0);
-  assert.equal(report.rows[1].disbursed_salary, 1240.56);
+  const { getReportLinkage } = loadTsModule('src/lib/reporting/report-linkage-registry.ts');
+  const { buildApprovedSalaryAccrual } = loadTsModule('src/lib/verified-payroll-accounting.ts');
+  const salary = {
+    id: 'payroll-a', employeeId: 'employee-1', branchId: 'school-B', month: 5, year: 2026,
+    status: 'approved', grossSalary: 1500, netSalary: 1200, netPayable: 1240.56, otherDeductions: 259.44,
+  };
+  const mapping = { salaryExpenseAccountId: 'salary', salaryPayableAccountId: 'payable', otherDeductionsPayableAccountId: 'deductions' };
+  const accrual = buildApprovedSalaryAccrual(salary, mapping);
+  assert.equal(accrual.accountingDate, '2026-05-31');
+  assert.equal(accrual.amount, 1500);
+  assert.equal(accrual.lines.find((line) => line.accountId === 'payable').credit, 1240.56);
+  assert.equal(buildApprovedSalaryAccrual({ ...salary, netPayable: 0 }, mapping).lines, undefined);
+  const report = generateUniversalReportData('salary_variance_calc', { salaries: [salary] }, { branchId: 'school-B' });
+  assert.equal(getReportLinkage('salary_variance_calc').status, 'disabled');
+  assert.equal(report.state, 'not-implemented');
+  assert.deepEqual(report.rows, []);
 });
 
 test('2. MSI manifest signing, tamper rejection & downgrade/channel enforcement work accurately', () => {

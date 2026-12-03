@@ -10,6 +10,16 @@ import {
   sanitizeReportFilename,
 } from './report-formatters';
 
+function sumWorksheetAmounts(rows: ExcelSheetDefinition['rows'], columnId: string, index: number): number | undefined {
+  let total = 0;
+  for (const row of rows) {
+    const value = Array.isArray(row) ? row[index] : row[columnId];
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    total += Math.round(Math.abs(value) * 100) * Math.sign(value);
+  }
+  return total / 100;
+}
+
 export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook {
   const { metadata, tableData, additionalSheets } = payload;
   const custom = metadata.excelCustomization;
@@ -19,9 +29,11 @@ export function buildExcelReport(payload: UniversalReportPayload): XLSX.WorkBook
     'School Code': metadata.branchCode || '',
     'School Address': metadata.branchAddress || '',
     'Reporting Period': metadata.sessionOrPeriod || metadata.dateRange || 'All Periods',
-    'Status': metadata.status || 'Verified',
+    'Date Range': metadata.sessionOrPeriod ? metadata.dateRange || '' : '',
+    'Status': metadata.status || '',
     'Generated On': metadata.generatedDate || new Date().toLocaleString('en-IN'),
     'Document Ref': metadata.documentRef || '',
+    'Snapshot SHA-256': payload.snapshot?.dataHash || '',
   };
 
   // 1. Build Primary Worksheet
@@ -81,10 +93,10 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   aoaData.push([
     `Generated On: ${metadata?.['Generated On'] || new Date().toLocaleString('en-IN')}  |  Total Records: ${
       rows.length
-    }  |  Official Certified Institutional Statement`,
+    }`,
   ]);
   if (subtitle) aoaData.push([subtitle]);
-  for (const key of ['School Code', 'School Address', 'Document Ref']) {
+  for (const key of ['School Code', 'School Address', 'Date Range', 'Document Ref', 'Snapshot SHA-256']) {
     if (metadata?.[key]) aoaData.push([`${key}: ${metadata[key]}`]);
   }
   const bannerRows = aoaData.length;
@@ -106,7 +118,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   aoaData.push(headerTexts);
 
   // 4. Data Rows with strict typing
-  rows.forEach((row, rIdx) => {
+  rows.forEach((row) => {
     const rowValues: any[] = [];
 
     columns.forEach((col, cIdx) => {
@@ -118,11 +130,17 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       }
 
       // Check column data type for Excel cell representation
-      if (col.type === 'currency' || col.type === 'number') {
+      if (rawVal == null || rawVal === '') {
+        rowValues.push(null);
+      } else if (col.type === 'currency' || col.type === 'number') {
         const num = parseNumericValue(rawVal);
         rowValues.push({ t: 'n', v: num });
+      } else if (col.type === 'percentage' && typeof rawVal === 'number') {
+        rowValues.push({ t: 'n', v: rawVal / 100, z: '0.00%' });
       } else if (col.type === 'date') {
-        rowValues.push({ t: 's', v: formatReportDate(rawVal) });
+        const isoDate = typeof rawVal === 'string' && /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(rawVal);
+        const date = rawVal instanceof Date ? rawVal : isoDate ? new Date(`${rawVal.slice(0, 10)}T00:00:00`) : null;
+        rowValues.push(date && Number.isFinite(date.getTime()) ? date : { t: 's', v: formatReportDate(rawVal) });
       } else {
         // Text / Identifiers - strictly preserve as text (e.g. Account No, IFSC, Voucher No)
         rowValues.push({
@@ -151,20 +169,15 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
       }
 
       if (val === undefined || val === null || val === '') {
-        // Auto-sum numeric column if not explicitly supplied
-        if (col.type === 'currency' || col.type === 'number') {
-          const sum = rows.reduce((acc, r) => {
-            const v = Array.isArray(r) ? r[cIdx] : r[col.id];
-            return acc + parseNumericValue(v);
-          }, 0);
-          totalRowValues.push({ t: 'n', v: Number(sum.toFixed(10)) });
-        } else {
-          totalRowValues.push('');
-        }
+        const sum = col.aggregation === 'sum' && col.type === 'currency'
+          ? sumWorksheetAmounts(rows, col.id, cIdx) : undefined;
+        totalRowValues.push(sum === undefined ? '' : { t: 'n', v: sum });
       } else if (typeof val === 'string' && /total/i.test(val)) {
         totalRowValues.push(val);
       } else if (col.type === 'currency' || col.type === 'number') {
         totalRowValues.push({ t: 'n', v: parseNumericValue(val) });
+      } else if (col.type === 'percentage' && typeof val === 'number') {
+        totalRowValues.push({ t: 'n', v: val / 100, z: '0.00%' });
       } else {
         totalRowValues.push({ t: 's', v: String(val) });
       }
@@ -174,7 +187,7 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
   }
 
   // Generate Worksheet
-  const ws = XLSX.utils.aoa_to_sheet(aoaData);
+  const ws = XLSX.utils.aoa_to_sheet(aoaData, { cellDates: true, dateNF: 'dd-mmm-yyyy' });
   mergeWorksheetHeadings(ws, bannerRows, columns.length);
 
   // 6. Dynamic Auto Column Widths

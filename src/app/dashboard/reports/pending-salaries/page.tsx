@@ -592,8 +592,8 @@ export default function PendingSalariesPage() {
           </div>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm" className="h-8 font-bold text-xs text-primary">
-              <a href="/dashboard/reports/internal-audit-hub">
-                Switch to Internal Audit Hub <ExternalLink className="ml-1 h-3.5 w-3.5" />
+              <a href="/dashboard/reports/salary-audit">
+                Open Salary Audit <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
             </Button>
           </div>

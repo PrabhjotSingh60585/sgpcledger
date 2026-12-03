@@ -25,6 +25,7 @@ import {
   drawPreviewPdfPage, getPreviewKind, preparePdfPrint, readPreviewDocument,
   type PreviewDocument, type PreviewKind,
 } from './file-preview-document';
+import { SpreadsheetFilePreview } from './spreadsheet-file-preview';
 import './file-preview.css';
 
 const PdfDesignerWorkspace = dynamic(() => import('./pdf-designer-workspace').then((module) => module.PdfDesignerWorkspace), { ssr: false });
@@ -165,6 +166,7 @@ export function InAppDownloaderPreviewDialog() {
   const [sheetIndex, setSheetIndex] = React.useState(0);
   const [zoom, setZoom] = React.useState<number | null>(null);
   const [printing, setPrinting] = React.useState(false);
+  const [printProgress, setPrintProgress] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
   const [actionError, setActionError] = React.useState<'print' | 'copy' | 'location' | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -179,13 +181,16 @@ export function InAppDownloaderPreviewDialog() {
   const pendingDownload = React.useRef<CompletedDownload | null>(null);
   const copyTimer = React.useRef<number | undefined>(undefined);
   const wasInDashboard = React.useRef(false);
+  const lastPath = React.useRef(pathname);
   const scrollPosition = React.useRef({ left: 0, top: 0 });
   const restorePdfScrollPending = React.useRef(false);
   const open = mode === 'open';
   const content = file?.status === 'ready' ? file.content : null;
-  const sheet = content?.kind === 'spreadsheet' ? content.sheets[sheetIndex] : undefined;
   const isVisual = content?.kind === 'pdf' || content?.kind === 'image';
-  const printable = isVisual || Boolean(sheet?.rows.length) || (content?.kind === 'text' && content.text.length > 0);
+  const canPrintWorkspace = !activeWorkspace || activeWorkspace.payload.canPrint !== false;
+  const snapshotWorkspace = workspace?.kind === 'excel' ? workspace.payload.reportPayload?.snapshot : workspace?.payload.payload?.snapshot;
+  const printable = isVisual || (content?.kind === 'spreadsheet' && content.sheets.length > 0) ||
+    (content?.kind === 'text' && content.text.length > 0 && !content.truncated);
   const bridge = typeof window === 'undefined' ? undefined : getBridge();
   const t = (english: string, punjabi: string) => language === 'pa' ? punjabi : english;
   const shortcut = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘P' : 'Ctrl+P';
@@ -319,9 +324,9 @@ export function InAppDownloaderPreviewDialog() {
           setFile({ ...metadata, status: 'error', tooLarge: true });
           return;
         }
-        loadWorkspace(kind === 'pdf'
-          ? { kind: 'pdf', payload: { title: name, fileName: name, pdfBytes: new Uint8Array(bytes) } }
-          : { kind: 'excel', payload: { title: name, fileName: name, xlsxBytes: new Uint8Array(bytes) } });
+      }
+      if (kind === 'pdf') {
+        loadWorkspace({ kind: 'pdf', payload: { title: name, fileName: name, pdfBytes: new Uint8Array(bytes) } });
         return;
       }
       const document = await readPreviewDocument(kind, name, mimeType, bytes, job.signal);
@@ -401,9 +406,10 @@ export function InAppDownloaderPreviewDialog() {
   React.useLayoutEffect(() => {
     if (!pathname) return;
     const inDashboard = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
-    if (wasInDashboard.current && !inDashboard) discardPreview();
+    if ((wasInDashboard.current && !inDashboard) || (snapshotWorkspace && lastPath.current && pathname !== lastPath.current)) discardPreview();
     wasInDashboard.current = inDashboard;
-  }, [discardPreview, pathname]);
+    lastPath.current = pathname;
+  }, [discardPreview, pathname, snapshotWorkspace]);
 
   React.useLayoutEffect(() => {
     if (!open) return;
@@ -441,6 +447,7 @@ export function InAppDownloaderPreviewDialog() {
     const job = new AbortController();
     printJob.current = job;
     setPrinting(true);
+    setPrintProgress(0);
     setActionError(null);
     const printRoot = document.createElement('div');
     printRoot.className = 'sgpc-file-preview-print';
@@ -448,7 +455,7 @@ export function InAppDownloaderPreviewDialog() {
     document.body.append(printRoot);
 
     const dispose = () => {
-      if (content.kind === 'pdf') {
+      if (content.kind === 'pdf' || content.kind === 'spreadsheet') {
         printRoot.querySelectorAll('img').forEach((image) => URL.revokeObjectURL(image.src));
       }
       printRoot.remove();
@@ -458,6 +465,9 @@ export function InAppDownloaderPreviewDialog() {
     try {
       if (content.kind === 'pdf') {
         await preparePdfPrint(content.pdf, job.signal, printRoot);
+      } else if (content.kind === 'spreadsheet') {
+        const { prepareSpreadsheetPrint } = await import('./spreadsheet-preview-print');
+        await prepareSpreadsheetPrint(content.sheets, job.signal, printRoot, setPrintProgress);
       } else {
         if (!paperRef.current) throw new Error('Preview unavailable');
         printRoot.append(paperRef.current.cloneNode(true));
@@ -481,8 +491,8 @@ export function InAppDownloaderPreviewDialog() {
     } finally {
       dispose();
       document.documentElement.removeAttribute('data-sgpc-file-preview-printing');
-      printJob.current = null;
-      if (!job.signal.aborted) {
+      if (printJob.current === job) {
+        printJob.current = null;
         setPrinting(false);
         const download = pendingDownload.current;
         pendingDownload.current = null;
@@ -726,6 +736,16 @@ export function InAppDownloaderPreviewDialog() {
               <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} onClick={() => inputRef.current?.click()} disabled={printing}>
                 <FolderOpen aria-hidden="true" className="h-4 w-4" />{openLabel}
               </Button>
+              {content?.kind === 'spreadsheet' && file && <>
+                <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} disabled={printing} onClick={async () => {
+                  const { saveAs } = await import('file-saver');
+                  saveAs(new Blob([content.bytes]), file.name);
+                }}>{t('Save original', 'ਅਸਲ ਫ਼ਾਈਲ ਸੰਭਾਲੋ')}</Button>
+                {/\.(xlsx|xls|csv|tsv)$/i.test(file.name) && <Button type="button" size="sm" variant="outline" className={TOOL_BUTTON} disabled={printing}
+                  onClick={() => loadWorkspace({ kind: 'excel', payload: { title: file.name, fileName: file.name, xlsxBytes: new Uint8Array(content.bytes) } })}>
+                  {t('Edit workbook', 'ਵਰਕਬੁੱਕ ਸੰਪਾਦਿਤ ਕਰੋ')}
+                </Button>}
+              </>}
               {activeWorkspace && (
                 <>
                   {printLayout && <Button variant="outline" className={TOOL_BUTTON} onClick={() => {
@@ -735,17 +755,17 @@ export function InAppDownloaderPreviewDialog() {
                   }}>Back to Excel</Button>}
                   {activeWorkspace.kind === 'excel' && <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('edit')}>Edit cell</Button>}
                   <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand('save')} aria-keyshortcuts="Control+S Meta+S">Save</Button>
-                  <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand(activeWorkspace.kind === 'excel' ? 'print' : 'toggle-designer')}>PDF Layout</Button>
+                  {(activeWorkspace.kind === 'pdf' || canPrintWorkspace) && <Button variant="outline" className={TOOL_BUTTON} onClick={() => dispatchDocumentCommand(activeWorkspace.kind === 'excel' ? 'print' : 'toggle-designer')}>PDF Layout</Button>}
                   <Button variant="outline" className={TOOL_BUTTON} onClick={() => setHelp((value) => !value)} aria-keyshortcuts="F1" aria-expanded={help}>F1 Help</Button>
                 </>
               )}
-              <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300"
+              {canPrintWorkspace && <Button type="button" size="sm" className="h-8 gap-1.5 bg-sky-200 px-2.5 text-slate-950 hover:bg-sky-100 focus-visible:ring-sky-300"
                 onClick={() => activeWorkspace ? dispatchDocumentCommand('print') : void printPreview(false)}
                 disabled={(!activeWorkspace && !printable) || printing} aria-keyshortcuts="Control+P Meta+P" title={`${printLabel} (${shortcut})`}>
                 {printing ? <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <Printer aria-hidden="true" className="h-4 w-4" />}
-                {printing ? t('Preparing print…', 'ਪ੍ਰਿੰਟ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ…') : printLabel}
-              </Button>
-              {bridge?.printDocument && activeWorkspace?.kind !== 'excel' && (
+                {printing ? t('Preparing print…', 'ਪ੍ਰਿੰਟ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ…') : content?.kind === 'spreadsheet' ? t('Print workbook', 'ਵਰਕਬੁੱਕ ਪ੍ਰਿੰਟ ਕਰੋ') : printLabel}
+              </Button>}
+              {canPrintWorkspace && bridge?.printDocument && activeWorkspace?.kind !== 'excel' && (
                 <Button
                   type="button" size="sm" variant="outline" className={TOOL_BUTTON}
                   onClick={() => activeWorkspace ? dispatchDocumentCommand('print', { direct: true }) : void printPreview(true)}
@@ -767,7 +787,7 @@ export function InAppDownloaderPreviewDialog() {
                 </Button>
               )}
 
-              {(isVisual || content?.kind === 'spreadsheet') && (
+              {isVisual && (
                 <div className="ml-auto flex max-w-full flex-wrap items-center gap-2">
                   {content?.kind === 'pdf' && (
                     <div className="flex items-center gap-0.5 rounded-md border border-slate-700">
@@ -789,14 +809,6 @@ export function InAppDownloaderPreviewDialog() {
                       <option value="">{content?.kind === 'pdf' ? t('Fit width', 'ਚੌੜਾਈ ਅਨੁਸਾਰ') : t('Fit image', 'ਤਸਵੀਰ ਫਿੱਟ ਕਰੋ')}</option>
                       {ZOOM_LEVELS.map((percent) => <option key={percent} value={percent}>{percent}%</option>)}
                     </select>
-                  )}
-                  {content?.kind === 'spreadsheet' && content.sheets.length > 1 && (
-                    <label className="flex min-w-0 items-center gap-2 text-xs text-slate-300">
-                      {t('Sheet', 'ਸ਼ੀਟ')}
-                      <select className="h-8 min-w-0 max-w-44 truncate rounded-md border border-slate-700 bg-slate-900 px-2 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-50" value={sheetIndex} disabled={printing} onChange={(event) => { setSheetIndex(Number(event.target.value)); scrollRef.current?.scrollTo({ top: 0, left: 0 }); }}>
-                        {content.sheets.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
-                      </select>
-                    </label>
                   )}
                 </div>
               )}
@@ -849,13 +861,19 @@ export function InAppDownloaderPreviewDialog() {
               {actionError === 'print' ? t('Could not print the file.', 'ਫ਼ਾਈਲ ਪ੍ਰਿੰਟ ਨਹੀਂ ਹੋ ਸਕੀ।') : actionError === 'copy' ? t('Could not copy the text.', 'ਟੈਕਸਟ ਕਾਪੀ ਨਹੀਂ ਹੋ ਸਕਿਆ।') : t('Could not open the saved file location.', 'ਸੰਭਾਲੀ ਫ਼ਾਈਲ ਦੀ ਥਾਂ ਨਹੀਂ ਖੋਲ੍ਹੀ ਜਾ ਸਕੀ।')}
             </p>
           )}
-          {(sheet?.truncated || (content?.kind === 'text' && content.truncated)) && (
+          {content?.kind === 'text' && content.truncated && (
             <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950 sm:px-6">
-              {sheet?.truncated ? t('Showing up to 500 rows and 100 columns from this sheet.', 'ਇਸ ਸ਼ੀਟ ਦੀਆਂ 500 ਤੱਕ ਕਤਾਰਾਂ ਅਤੇ 100 ਤੱਕ ਕਾਲਮ ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।') : t('Showing the first 250,000 characters.', 'ਪਹਿਲੇ 250,000 ਅੱਖਰ ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।')}
+              {t('Showing the first 250,000 characters. Open the original file to print the full text.', 'ਪਹਿਲੇ 250,000 ਅੱਖਰ ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ। ਪੂਰਾ ਟੈਕਸਟ ਪ੍ਰਿੰਟ ਕਰਨ ਲਈ ਅਸਲ ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ।')}
             </p>
           )}
+          {content?.kind === 'spreadsheet' && printing && <div role="status" className="flex items-center gap-3 border-b border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-sky-900">
+            <span>{t('Workbook pages prepared', 'ਵਰਕਬੁੱਕ ਦੇ ਸਫ਼ੇ ਤਿਆਰ')}: {printProgress.toLocaleString()}</span>
+            <button type="button" onClick={() => printJob.current?.abort()} className="font-semibold underline">{t('Cancel', 'ਰੱਦ ਕਰੋ')}</button>
+          </div>}
 
-          {!activeWorkspace && <div ref={setScrollElement} className="sgpc-file-preview-scroll min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={file?.status === 'loading' || printing}>
+          {content?.kind === 'spreadsheet' && <SpreadsheetFilePreview sheets={content.sheets} sheetIndex={sheetIndex}
+            onSheetChange={setSheetIndex} disabled={printing} t={t} />}
+          {!activeWorkspace && content?.kind !== 'spreadsheet' && <div ref={setScrollElement} className="sgpc-file-preview-scroll min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={file?.status === 'loading' || printing}>
             {!file && <PreviewMessage icon={FileIcon} title={t('Choose a file to preview', 'ਝਲਕ ਲਈ ਫ਼ਾਈਲ ਚੁਣੋ')} description={t('Open a PDF, image, spreadsheet, or text file.', 'PDF, ਤਸਵੀਰ, ਸਪ੍ਰੈਡਸ਼ੀਟ ਜਾਂ ਟੈਕਸਟ ਫ਼ਾਈਲ ਖੋਲ੍ਹੋ।')} />}
             {file?.status === 'loading' && <PreviewMessage icon={LoaderCircle} title={loadingLabel} loading />}
             {file?.status === 'error' && <PreviewMessage icon={FileText} title={errorLabel} description={file.tooLarge ? t('The download exceeds the in-app preview size limit. Use Show in folder to locate it.', 'ਡਾਊਨਲੋਡ ਝਲਕ ਦੀ ਆਕਾਰ ਸੀਮਾ ਤੋਂ ਵੱਡਾ ਹੈ। ਫ਼ਾਈਲ ਲੱਭਣ ਲਈ ਫੋਲਡਰ ਵਿੱਚ ਵੇਖੋ।') : undefined} />}
@@ -877,19 +895,6 @@ export function InAppDownloaderPreviewDialog() {
                 <pre className="min-h-64 whitespace-pre-wrap break-words rounded-sm border border-slate-200 bg-white p-4 font-mono text-sm leading-6 text-slate-900 shadow-sm sm:p-8">{content.text}</pre>
               </div>
             ) : <PreviewMessage icon={FileText} title={emptyLabel} />)}
-            {content?.kind === 'spreadsheet' && (sheet?.rows.length ? (
-              <div ref={paperRef} className="sgpc-file-preview-sheet min-w-full w-max px-3 py-4 sm:px-6 sm:py-6">
-                <table aria-label={sheet.name} className="min-w-full border-collapse border border-slate-300 bg-white text-sm text-slate-900 shadow-sm">
-                  <tbody>
-                    {sheet.rows.map((row, rowIndex) => (
-                      <tr key={rowIndex} className={rowIndex === 0 ? 'bg-slate-200 font-semibold' : 'even:bg-slate-50'}>
-                        {row.map((cell, columnIndex) => <td key={columnIndex} className="whitespace-pre border border-slate-200 px-3 py-1.5">{cell}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <PreviewMessage icon={FileText} title={t('This sheet is empty.', 'ਇਹ ਸ਼ੀਟ ਖਾਲੀ ਹੈ।')} />)}
           </div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
