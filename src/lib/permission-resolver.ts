@@ -66,13 +66,11 @@ export class PermissionResolver {
       userPermissionOverrides?: UserPermissionOverrides | null;
     }
   ): PermissionResolutionResult {
-    if (!user) {
-      return { allowed: false, reason: 'Unauthenticated user', source: 'denied' };
+    if (!user || user.status === 'suspended' || user.status === 'deleted') {
+      return { allowed: false, reason: 'Unauthenticated or inactive user', source: 'denied' };
     }
 
     const role = String(user.role || '').toLowerCase().trim();
-    const email = String(user.email || '').toLowerCase().trim();
-    const designation = String(user.designation || '').toUpperCase().trim();
 
     // 1. Developer / Super-Admin — Technical Governance Only
     const isDeveloper =
@@ -93,12 +91,11 @@ export class PermissionResolver {
       return { allowed: true, reason: 'Developer technical system clearance', source: 'super-admin' };
     }
 
-    // 2. Auditor / Internal Auditor
+    // 2. Auditor / Internal Auditor (must come strictly from verified role, never designation text)
     const isAuditor =
       role === 'admin' ||
       role === 'auditor' ||
-      role === 'internal_auditor' ||
-      designation.includes('INTERNAL AUDITOR');
+      role === 'internal_auditor';
 
     if (isAuditor) {
       return { allowed: true, reason: 'Auditor central scrutiny and approval clearance', source: 'role-default' };
@@ -108,8 +105,7 @@ export class PermissionResolver {
     const isSecretary =
       role === 'executive' ||
       role === 'secretary_education' ||
-      role === 'secretary' ||
-      designation.includes('SECRETARY EDUCATION');
+      role === 'secretary';
 
     if (isSecretary) {
       return { allowed: true, reason: 'Secretary Education executive sanction clearance', source: 'role-default' };
@@ -118,8 +114,7 @@ export class PermissionResolver {
     // 2C. Assistant Director (Academic Oversight Only)
     const isAssistantDirector =
       role === 'assistant_director' ||
-      role === 'assistant-director' ||
-      designation.includes('ASSISTANT DIRECTOR');
+      role === 'assistant-director';
 
     if (isAssistantDirector) {
       // Operational financial approvals blocked by default; academic supervision allowed
@@ -133,13 +128,13 @@ export class PermissionResolver {
       return { allowed: true, reason: 'Assistant Director academic supervision clearance', source: 'role-default' };
     }
 
-    // 2D. Principal (Institutional Approval for Own Institution)
-    const isPrincipal =
-      role === 'principal' ||
-      designation.includes('PRINCIPAL') ||
-      designation.includes('HEADMASTER');
+    // 2D. Principal (Institutional Approval for Own Institution — restricted from developer/system slides)
+    const isPrincipal = role === 'principal';
 
     if (isPrincipal) {
+      if (['super-admin', 'developer', 'desktop-releases'].includes(slideId)) {
+        return { allowed: false, reason: 'Principal denied technical/developer slides', source: 'denied' };
+      }
       return { allowed: true, reason: 'Principal institutional approval clearance', source: 'role-default' };
     }
 

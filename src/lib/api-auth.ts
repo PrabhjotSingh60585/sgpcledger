@@ -130,11 +130,12 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
 
     const rawRole = String(profile?.role || decodedToken.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const resolvedPortal = resolvePortalId(rawRole);
-    const canonicalRole: PortalId = resolvedPortal || (
+    const canonicalRole: PortalId | null = resolvedPortal || (
       isSuperAdmin ? 'developer' :
       (profile?.role === 'admin' || decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com') ? 'auditor' :
-      isDesignatedBranch ? 'branch' : 'staff'
+      isDesignatedBranch ? 'branch' : null
     );
+    if (!canonicalRole) return null;
 
     const isDeveloper = canonicalRole === 'developer';
     const isSecretaryEducation = canonicalRole === 'secretary_education';
@@ -250,8 +251,14 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
     const rawRole = String(
       storedProfile?.role ||
       decodedToken.role ||
-      (isSuperAdminEmail ? 'superadmin' : isAdminEmail ? 'admin' : isDesignatedBranch ? 'branch' : 'admin')
+      (isSuperAdminEmail ? 'superadmin' : isAdminEmail ? 'admin' : isDesignatedBranch ? 'branch' : '')
     ).toLowerCase().trim();
+
+    if (!rawRole) return null;
+
+    if (!storedProfile && !isSuperAdminEmail && !isAdminEmail && !isDesignatedBranch && !decodedToken.role) {
+      return null;
+    }
 
     const profile: UserProfile = storedProfile || {
       uid: decodedToken.uid,
@@ -261,6 +268,12 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
 
     if (storedProfile && (storedProfile.status === 'suspended' || storedProfile.status === 'deleted')) {
       return null;
+    }
+
+    if (profile.twoFactorEnabled) {
+      const verifiedAt = Number((decodedToken as any).twoFactorVerifiedAt || 0);
+      const authTime = Number((decodedToken as any).auth_time || 0);
+      if (!verifiedAt || !authTime || verifiedAt < authTime - 5) return null;
     }
 
     const role = rawRole;

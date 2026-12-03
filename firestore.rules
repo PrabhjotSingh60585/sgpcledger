@@ -10,62 +10,63 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isSuperAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        (
-          currentProfile().data.get('role', '') in ['superadmin', 'super-admin', 'developer']
-        ) &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
-    }
-
     function currentProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    function isHeadOffice() {
+    function isActiveProfile() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') == 'head_office' &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
+    // Sensitive records require the verified second-factor claim whenever the
+    // persisted user profile has 2FA enabled. This protects direct Firestore
+    // listeners as well as server API routes.
+    function hasCompletedTwoFactor() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+          !currentProfile().data.get('twoFactorEnabled', false) ||
+          request.auth.token.get('twoFactorVerifiedAt', 0) >=
+            request.auth.token.get('auth_time', 0) - 5
+        );
+    }
+
+    function isActiveUser() {
+      return isActiveProfile() && hasCompletedTwoFactor();
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') in ['superadmin', 'super-admin', 'developer'];
+    }
+
+    function isHeadOffice() {
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') == 'head_office';
     }
 
     function isSecretaryEducation() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') in ['executive', 'secretary_education'] &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') in ['executive', 'secretary_education'];
     }
 
     function isAssistantDirector() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') == 'assistant_director' &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') == 'assistant_director';
     }
 
     function isPrincipal() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('role', '') == 'principal' &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') == 'principal';
     }
 
     function isAdmin() {
       // Operational Auditor / Admin
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        (
-          currentProfile().data.get('role', '') is string &&
-          currentProfile().data.get('role', '').lower() in ['admin', 'auditor', 'internal_auditor']
-        ) &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') is string &&
+        currentProfile().data.get('role', '').lower() in ['admin', 'auditor', 'internal_auditor'];
     }
 
     function isExecutive() {
@@ -74,30 +75,8 @@ service cloud.firestore {
 
     function isBranch() {
       // Branch authority comes from an active Branch profile; Super Admin does not inherit it.
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        (
-          currentProfile().data.get('role', '') in ['branch', 'branch_manager', 'branch_head', 'branch_admin']
-        ) &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
-    }
-
-    function isActiveUser() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
-    }
-
-    // Sensitive financial records require the verified second-factor claim
-    // whenever the persisted user profile has 2FA enabled. This protects direct
-    // Firestore listeners as well as server API routes.
-    function hasCompletedTwoFactor() {
-      return isSignedIn() && (
-        !currentProfile().data.get('twoFactorEnabled', false) ||
-        request.auth.token.get('twoFactorVerifiedAt', 0) >=
-          request.auth.token.get('auth_time', 0) - 5
-      );
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') in ['branch', 'branch_manager', 'branch_head', 'branch_admin'];
     }
 
     function isStudent() {
@@ -117,11 +96,28 @@ service cloud.firestore {
       );
     }
 
+    function hasPopulatedList(field) {
+      return currentProfile().data.get(field, []) is list &&
+        currentProfile().data.get(field, []).size() > 0;
+    }
+
+    function hasCentralBranchScopeRestriction() {
+      return hasPopulatedList('governedBranchIds') || hasPopulatedList('assignedBranchIds');
+    }
+
+    function isBranchInCentralScope(branchId) {
+      return !hasCentralBranchScopeRestriction() || (
+        branchId is string && branchId != '' &&
+        (!hasPopulatedList('governedBranchIds') || branchId in currentProfile().data.governedBranchIds) &&
+        (!hasPopulatedList('assignedBranchIds') || branchId in currentProfile().data.assignedBranchIds)
+      );
+    }
+
     function isAdminForBranch(branchId) {
-      // Only operational Admin has institution-wide branch authority. Super Admin /
-      // Developer is a system-configuration role and must not inherit branch workflow
-      // approval or branch-data authority through this helper.
-      return isAdmin();
+      // Operational Admin has branch authority scoped to governedBranchIds /
+      // assignedBranchIds when populated on their profile. Super Admin / Developer
+      // must not inherit branch workflow approval or branch-data authority here.
+      return isAdmin() && isBranchInCentralScope(branchId);
     }
 
     function canAccessBranch(branchId) {
@@ -139,19 +135,22 @@ service cloud.firestore {
       );
     }
 
-    // Executive has institution-wide read access. Keep this separate from
-    // canAccessBranch so cross-branch visibility does not grant write authority.
+    // Executive and Head Office have read access scoped to governedBranchIds /
+    // assignedBranchIds when populated. Keep this separate from canAccessBranch
+    // so cross-branch visibility does not grant write authority.
     function canReadBranch(branchId) {
-      // Admin, Secretary Education and Head Office can review institution-wide records.
-      // Head Office receives read access only; branch write authority is not implied.
-      return canAccessBranch(branchId) || isExecutive() || isHeadOffice();
+      // Admin, Secretary Education, Assistant Director and Head Office can review
+      // records within their branch scope. Head Office receives read access only.
+      return canAccessBranch(branchId) ||
+        ((isExecutive() || isHeadOffice()) && isBranchInCentralScope(branchId));
     }
 
     function canUseOperationalWorkflow(branchId) {
-      // Head Office may inspect institution-wide workflow records. Mutations remain
-      // controlled by the stage-specific approval checks below.
+      // Head Office may inspect institution-wide workflow records (within scope).
+      // Mutations remain controlled by the stage-specific approval checks below.
       return isActiveUser() && !isSuperAdmin() &&
-        (isAdmin() || isExecutive() || isHeadOffice() || isBranchOwnerForBranch(branchId) ||
+        (((isAdmin() || isExecutive() || isHeadOffice()) && isBranchInCentralScope(branchId)) ||
+          isBranchOwnerForBranch(branchId) ||
           (currentProfile().data.get('role', '') == 'principal' && canAccessBranch(branchId)));
     }
 
@@ -188,12 +187,19 @@ service cloud.firestore {
     // Super Admin may retain system-level data access, but cannot bypass operational
     // workflow records or the Admin-owned permission settings through a wildcard grant.
     match /{collection}/{document=**} {
-      // Broad system-level visibility is read-only. Writes must pass the specific
-      // collection rule below; a generic wildcard must never bypass branch approvals,
-      // accounting controls, or Admin-owned permission settings.
+      // Broad system-level visibility is read-only and requires 2FA verification.
+      // Writes must pass the specific collection rule below; a generic wildcard must
+      // never expose student portal secrets/challenges or 2FA/OTP secrets.
       allow read: if isSuperAdmin() &&
-        collection != 'student_portal_secrets' &&
-        collection != 'student_portal_challenges';
+        hasCompletedTwoFactor() &&
+        !(collection in [
+          'student_portal_secrets',
+          'student_portal_challenges',
+          'otps',
+          'two_factor_otps',
+          'two_factor_secrets',
+          'two_factor_challenges'
+        ]);
       allow write: if false;
     }
 
@@ -243,22 +249,26 @@ service cloud.firestore {
           (isAdmin() || isBranch() || isExecutive()))
       );
       allow create: if settingId.matches('school_customization_.*')
-        ? (isSignedIn() &&
-          (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
+        ? (isActiveUser() &&
+          (isSuperAdmin() || isAdminForBranch(request.resource.data.get('branchId', '')) ||
+            (isHeadOffice() && isBranchInCentralScope(request.resource.data.get('branchId', ''))) ||
+            (isSecretaryEducation() && isBranchInCentralScope(request.resource.data.get('branchId', ''))) ||
             ((isBranch() || currentProfile().data.get('role', '') == 'principal') && request.resource.data.get('branchId', '') in [
               request.auth.uid, currentProfile().data.get('branchId', '')
             ])))
         : isReportLayoutSetting(settingId)
         ? (settingId == 'report_tpl_' + request.resource.data.get('branchId', '') + '_' +
           request.resource.data.get('reportId', '') && canWriteReportTemplate(request.resource.data.get('branchId', '')))
-        : (isSignedIn() &&
+        : (isActiveUser() &&
           settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries' &&
           settingId != 'super_admin_config');
       allow update: if settingId.matches('school_customization_.*')
-        ? (isSignedIn() &&
+        ? (isActiveUser() &&
           resource.data.get('branchId', '') == request.resource.data.get('branchId', '') &&
-          (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation() ||
+          (isSuperAdmin() || isAdminForBranch(resource.data.get('branchId', '')) ||
+            (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+            (isSecretaryEducation() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
             ((isBranch() || currentProfile().data.get('role', '') == 'principal') && request.resource.data.get('branchId', '') in [
               request.auth.uid, currentProfile().data.get('branchId', '')
             ])))
@@ -271,11 +281,13 @@ service cloud.firestore {
           ? (isSuperAdmin() &&
             request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}) &&
             request.resource.data.get('enabledFeatures', {}) == resource.data.get('enabledFeatures', {}))
-          : (isSignedIn() &&
+          : (isActiveUser() &&
             settingId != 'user_permission_overrides' &&
             settingId != 'branch_permission_boundaries'));
       allow delete: if settingId.matches('school_customization_.*')
-        ? (isSuperAdmin() || isAdmin() || isHeadOffice() || isSecretaryEducation())
+        ? (isSuperAdmin() || isAdminForBranch(resource.data.get('branchId', '')) ||
+            (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+            (isSecretaryEducation() && isBranchInCentralScope(resource.data.get('branchId', ''))))
         : isReportLayoutSetting(settingId)
         ? (settingId.matches('report_tpl_.*') && canWriteReportTemplate(resource.data.get('branchId', '')))
         : (isSuperAdmin() &&
@@ -284,8 +296,8 @@ service cloud.firestore {
           settingId != 'super_admin_config');
 
       match /{allSubcollections=**} {
-        allow read: if isSignedIn();
-        allow write: if isSignedIn() && settingId != 'user_permission_overrides' &&
+        allow read: if isActiveUser();
+        allow write: if isActiveUser() && settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries' && settingId != 'super_admin_config' &&
           !settingId.matches('school_customization_.*') && !isReportLayoutSetting(settingId);
       }
@@ -331,29 +343,31 @@ service cloud.firestore {
 
     // --- Institutional Branches Directory ---
     match /branches/{branchId} {
-      allow read, list: if isSignedIn();
-      allow create, update: if isSuperAdmin() || isAdmin() || isBranchOwnerForBranch(branchId);
+      allow read, list: if isActiveUser();
+      allow create, update: if isSuperAdmin() || isAdminForBranch(branchId) || isBranchOwnerForBranch(branchId);
       allow delete: if isSuperAdmin();
     }
 
     // --- User Profiles & Personal Data ---
     match /users/{userId} {
+      // Allow an authenticated user to read ONLY their own profile before completing
+      // 2FA so the login verification flow can inspect twoFactorEnabled.
       allow get: if isSignedIn() && (
         request.auth.uid == userId ||
         isSuperAdmin() ||
-        isAdmin() ||
-        isExecutive() ||
-        isHeadOffice() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         isBranchOwnerForBranch(userId) ||
         isBranchOwnerOfUser(resource.data)
       );
-      // Admin needs the institution-wide user directory to administer Branch and Staff permissions.
-      allow list: if isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() || (
-        isBranch() &&
-        isBranchOwnerOfUser(resource.data)
-      );
+      // Admin needs the institution-wide (or branch-scoped) user directory to administer Branch and Staff permissions.
+      allow list: if isSuperAdmin() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        (isBranch() && isBranchOwnerOfUser(resource.data));
       allow create: if isSuperAdmin() || (
-        isAdmin() && request.resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+        isAdminForBranch(request.resource.data.get('branchId', '')) &&
+        request.resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
       ) || (
         isSignedIn() &&
         request.auth.uid == userId &&
@@ -388,7 +402,8 @@ service cloud.firestore {
         request.resource.data.branchCode.size() <= 32
       );
       allow update: if isSuperAdmin() || (
-        isAdmin() && resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+        isAdminForBranch(resource.data.get('branchId', '')) &&
+        resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
       ) || (
         isActiveUser() && request.auth.uid == userId &&
         request.resource.data.uid == resource.data.uid &&
@@ -396,16 +411,18 @@ service cloud.firestore {
         request.resource.data.adminId == resource.data.adminId &&
         request.resource.data.status == resource.data.status &&
         request.resource.data.branchId == resource.data.branchId &&
-        request.resource.data.governedBranchIds == resource.data.governedBranchIds
+        request.resource.data.get('governedBranchIds', []) == resource.data.get('governedBranchIds', []) &&
+        request.resource.data.get('assignedBranchIds', []) == resource.data.get('assignedBranchIds', [])
       ) || (
-        isAdmin() &&
+        isAdminForBranch(resource.data.get('branchId', '')) &&
         resource.data.adminId == request.auth.uid &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.role == resource.data.role &&
         request.resource.data.adminId == resource.data.adminId &&
         request.resource.data.status == resource.data.status &&
         request.resource.data.branchId == resource.data.branchId &&
-        request.resource.data.governedBranchIds == resource.data.governedBranchIds
+        request.resource.data.get('governedBranchIds', []) == resource.data.get('governedBranchIds', []) &&
+        request.resource.data.get('assignedBranchIds', []) == resource.data.get('assignedBranchIds', [])
       ) || (
         isActiveUser() &&
         isBranchOwnerOfUser(resource.data) &&
@@ -435,6 +452,8 @@ service cloud.firestore {
         request.resource.data.get('branchId', '') == resource.data.get('branchId', '') &&
         request.resource.data.get('branchCode', '') == resource.data.get('branchCode', '') &&
         request.resource.data.get('createdBy', '') == resource.data.get('createdBy', '') &&
+        request.resource.data.get('governedBranchIds', []) == resource.data.get('governedBranchIds', []) &&
+        request.resource.data.get('assignedBranchIds', []) == resource.data.get('assignedBranchIds', []) &&
         (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'employeeId',
@@ -471,19 +490,20 @@ service cloud.firestore {
         )
       );
       allow delete: if isSuperAdmin() || (
-        isAdmin() && resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
+        isAdminForBranch(resource.data.get('branchId', '')) &&
+        resource.data.get('role', '') in ['branch', 'branch_manager', 'principal', 'head_office', 'user', 'staff']
       ) || (
         isActiveUser() && isBranchOwnerOfUser(resource.data)
       );
 
       match /{allSubcollections=**} {
-        allow read: if isSignedIn() && (
+        allow read: if isActiveUser() && (
           request.auth.uid == userId ||
           isSuperAdmin() ||
           isAdmin() ||
           isBranchOwnerForBranch(userId)
         );
-        allow write: if isSuperAdmin() || (isSignedIn() && (
+        allow write: if isSuperAdmin() || (isActiveUser() && (
           request.auth.uid == userId ||
           isAdmin() ||
           isBranchOwnerForBranch(userId)
@@ -514,19 +534,22 @@ service cloud.firestore {
     match /workflow_definitions/{workflowId} {
       allow read, list: if (
         isActiveUser() && !isSuperAdmin() &&
-        (isAdmin() || isExecutive() || isHeadOffice())
+        (isAdmin() || isExecutive() || isHeadOffice()) &&
+        isBranchInCentralScope(resource.data.get('branchId', ''))
       ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
-      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
-      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
+      allow create: if isAdminForBranch(request.resource.data.get('branchId', '')) ||
+        isBranchOwnerForBranch(request.resource.data.get('branchId', ''));
+      allow update: if (isAdminForBranch(resource.data.get('branchId', '')) ||
+        isBranchOwnerForBranch(resource.data.get('branchId', ''))) &&
         request.resource.data.get('branchId', '') == resource.data.get('branchId', '');
-      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.get('branchId', ''));
+      allow delete: if isAdminForBranch(resource.data.get('branchId', '')) ||
+        isBranchOwnerForBranch(resource.data.get('branchId', ''));
     }
 
     match /workflow_submissions/{submissionId} {
       allow read, list: if isActiveUser() && !isSuperAdmin() && (
-        isAdmin() ||
-        isExecutive() ||
-        isHeadOffice() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         canAccessBranch(resource.data.get('branchId', '')) ||
         resource.data.get('staffUid', '') == request.auth.uid
       );
@@ -536,7 +559,8 @@ service cloud.firestore {
     match /approval_requests/{requestId} {
       allow read, list: if (
         isActiveUser() && !isSuperAdmin() &&
-        (isAdmin() || isExecutive() || isHeadOffice())
+        (isAdmin() || isExecutive() || isHeadOffice()) &&
+        isBranchInCentralScope(resource.data.get('branchId', ''))
       ) || canUseOperationalWorkflow(resource.data.get('branchId', ''));
       allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
@@ -620,25 +644,32 @@ service cloud.firestore {
     }
 
     match /branch_unlock_keys/{branchId} {
-      allow read: if isSignedIn() && (
-        isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() ||
+      allow read: if isActiveUser() && (
+        isSuperAdmin() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) && isBranchInCentralScope(branchId)) ||
         isBranchOwnerForBranch(branchId) || canAccessBranch(branchId)
       );
-      allow list: if isSignedIn() && (isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice());
-      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
-        (isAdmin() || isSecretaryEducation());
+      allow list: if isActiveUser() && (
+        isSuperAdmin() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) && isBranchInCentralScope(branchId))
+      );
+      allow create, update: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) && isBranchInCentralScope(branchId);
       allow delete: if false;
     }
 
     match /fee_cash_handovers/{id} {
-      allow read, list: if isSignedIn() && (
-        isSuperAdmin() || isAdmin() || isExecutive() || isHeadOffice() ||
+      allow read, list: if isActiveUser() && (
+        isSuperAdmin() ||
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         canReadBranch(resource.data.get('branchId', ''))
       );
-      allow create, update: if isSignedIn() && (
-        isAdmin() || belongsToBranch(request.resource.data.get('branchId', ''))
+      allow create, update: if isActiveUser() && (
+        isAdminForBranch(request.resource.data.get('branchId', '')) ||
+        belongsToBranch(request.resource.data.get('branchId', ''))
       );
-      allow delete: if isAdmin();
+      allow delete: if isAdminForBranch(resource.data.get('branchId', ''));
     }
 
     // --- Institutional Registries (Read-Optimized for Stability) ---
@@ -823,7 +854,7 @@ service cloud.firestore {
 
     match /salaries/{id} {
       allow read, list: if canReadBranch(resource.data.branchId) ||
-        (isSignedIn() && resource.data.get('createdBy', '') == request.auth.uid);
+        (isActiveUser() && resource.data.get('createdBy', '') == request.auth.uid);
       // Approved payroll requires server-side branch authorization, journal
       // checks and an immutable deletion audit before removal.
       allow delete: if belongsToBranch(resource.data.branchId) &&
@@ -836,25 +867,29 @@ service cloud.firestore {
     }
 
     match /dispatch_letters/{id} {
-      allow read, list: if isHeadOffice() || 
+      allow read, list: if (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         canReadBranch(resource.data.branchId) ||
         canReadBranch(resource.data.get('internalRecipientId', '')) ||
         canReadBranch(resource.data.get('recipientBranchId', '')) ||
         resource.data.get('internalRecipientId', '') == 'ALL_BRANCHES' ||
         resource.data.get('internalRecipientId', '') == 'ALL';
-      allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
-      allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
+      allow write: if (isHeadOffice() && isBranchInCentralScope(request.resource.data.get('branchId', ''))) ||
+        belongsToBranch(request.resource.data.branchId);
+      allow delete: if (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        belongsToBranch(resource.data.branchId);
     }
 
     match /receipt_letters/{id} {
-      allow read, list: if isHeadOffice() || 
+      allow read, list: if (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         canReadBranch(resource.data.branchId) ||
         canReadBranch(resource.data.get('internalRecipientId', '')) ||
         canReadBranch(resource.data.get('recipientBranchId', '')) ||
         resource.data.get('internalRecipientId', '') == 'ALL_BRANCHES' ||
         resource.data.get('internalRecipientId', '') == 'ALL';
-      allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
-      allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
+      allow write: if (isHeadOffice() && isBranchInCentralScope(request.resource.data.get('branchId', ''))) ||
+        belongsToBranch(request.resource.data.branchId);
+      allow delete: if (isHeadOffice() && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        belongsToBranch(resource.data.branchId);
     }
 
     match /office_notes/{noteId} {
@@ -938,7 +973,7 @@ service cloud.firestore {
       allow create: if belongsToBranch(request.resource.data.branchId);
       allow update: if belongsToBranch(resource.data.branchId) &&
         request.resource.data.branchId == resource.data.branchId;
-      allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
+      allow delete: if belongsToBranch(resource.data.branchId) || isAdminForBranch(resource.data.branchId);
     }
 
     // Publication transitions are server-only; clients may edit draft exam metadata.
@@ -974,18 +1009,18 @@ service cloud.firestore {
     // --- Hardware & Utility Hubs ---
 
     match /biometricData/{docId} {
-      allow read: if isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId);
+      allow read: if isSuperAdmin() || isAdminForBranch(resource.data.branchId) || belongsToBranch(resource.data.branchId);
       allow write: if isSuperAdmin();
     }
 
     match /holidays/{docId} {
-      allow read: if isSignedIn();
+      allow read: if isActiveUser();
       allow write: if isSuperAdmin() || isAdmin();
     }
 
     // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
     match /attendance_logs/{logId} {
-      allow read: if isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId);
+      allow read: if isSuperAdmin() || isAdminForBranch(resource.data.branchId) || belongsToBranch(resource.data.branchId);
       allow write: if isSuperAdmin();
     }
 
@@ -1044,8 +1079,8 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isSuperAdmin() || isAdmin();
       // Authenticated institutional users can register generated documents
-      allow create: if isSignedIn();
-      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId));
+      allow create: if isActiveUser();
+      allow update: if isActiveUser() && (isSuperAdmin() || isAdminForBranch(resource.data.branchId) || belongsToBranch(resource.data.branchId));
       allow delete: if isSuperAdmin();
     }
 
@@ -1054,17 +1089,18 @@ service cloud.firestore {
     // Only Secretary Education can set the final approved state.
     match /acrRecords/{recordId} {
       function acrRole() { return currentProfile().data.get('role', ''); }
-      function isAcrSecretary() { return acrRole() in ['executive', 'secretary_education']; }
-      function isAcrReviewer() { return acrRole() in ['principal', 'assistant_director'] || isAcrSecretary(); }
-      allow read, list: if isSignedIn() && (
-        isSuperAdmin() || isAdmin() || isAcrReviewer() ||
+      function isAcrSecretary() { return isActiveUser() && acrRole() in ['executive', 'secretary_education']; }
+      function isAcrReviewer() { return isActiveUser() && (acrRole() in ['principal', 'assistant_director'] || isAcrSecretary()); }
+      allow read, list: if isActiveUser() && (
+        isSuperAdmin() ||
+        ((isAdmin() || isAcrReviewer()) && isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         (resource.data.get('branchId', '') != '' && canAccessBranch(resource.data.branchId))
       );
-      allow create: if isSignedIn() &&
+      allow create: if isActiveUser() &&
         currentProfile().data.get('role', '') in ['branch', 'branch_manager'] &&
         request.resource.data.status in ['branch', 'principal'] &&
         request.resource.data.branchId == currentProfile().data.get('branchId', '');
-      allow update: if isSignedIn() && (
+      allow update: if isActiveUser() && (
         (acrRole() in ['branch', 'branch_manager'] &&
           resource.data.status == 'branch' &&
           request.resource.data.status in ['branch', 'principal'] &&
@@ -1074,38 +1110,40 @@ service cloud.firestore {
           request.resource.data.status in ['principal', 'assistant_director'] &&
           request.resource.data.branchId == resource.data.branchId) ||
         (acrRole() == 'assistant_director' &&
+          isBranchInCentralScope(resource.data.get('branchId', '')) &&
           resource.data.status == 'assistant_director' &&
           request.resource.data.status in ['assistant_director', 'secretary'] &&
           request.resource.data.branchId == resource.data.branchId) ||
         (isAcrSecretary() &&
+          isBranchInCentralScope(resource.data.get('branchId', '')) &&
           resource.data.status == 'secretary' &&
           request.resource.data.status in ['secretary', 'approved'] &&
           request.resource.data.branchId == resource.data.branchId)
       );
-      allow delete: if isSuperAdmin() || isAdmin();
+      allow delete: if isSuperAdmin() || isAdminForBranch(resource.data.get('branchId', ''));
     }
 
     // --- Staff Feedback & Grievance Registry ---
     match /staff_grievances/{ticketId} {
       // Branch portal users have view-only access; non-branch signed-in users may submit.
-      allow create: if isSignedIn() &&
+      allow create: if isActiveUser() &&
         !(currentProfile().data.get('role', '') in ['branch', 'branch_manager', 'branch_admin']);
       // Staff can read their own tickets; Admins, SuperAdmins, and Branch managers can read tickets in their branch
-      allow read, list: if isSignedIn() && (
+      allow read, list: if isActiveUser() && (
         isSuperAdmin() ||
-        isAdmin() ||
+        isAdminForBranch(resource.data.get('branchId', '')) ||
         (resource.data.staffUid is string && resource.data.staffUid == request.auth.uid) ||
         (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
       );
       // Only authorized central administrators can update ticket status or resolution details.
       // Branch portal access is strictly read-only.
-      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin());
+      allow update: if isActiveUser() && (isSuperAdmin() || isAdminForBranch(resource.data.get('branchId', '')));
       allow delete: if isSuperAdmin();
     }
 
     // --- Examination Centre: branch-scoped assessment and result workflow ---
     function isExamAuthority() {
-      return isSignedIn() && currentProfile().data.get('role', '') in
+      return isActiveUser() && currentProfile().data.get('role', '') in
         ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
     }
     function canManageExamBranch(branchId) {
@@ -1166,7 +1204,7 @@ service cloud.firestore {
 
     // --- Examination operations: branch-scoped question, timetable, seating and admit records ---
     function canManageAcademicBranch(branchId) {
-      return isSignedIn() && canAccessBranch(branchId) &&
+      return isActiveUser() && canAccessBranch(branchId) &&
         currentProfile().data.get('role', '') in
         ['admin', 'branch', 'branch_manager', 'principal', 'executive', 'assistant_director'];
     }
@@ -1264,29 +1302,35 @@ service cloud.firestore {
 
     // --- Authoritative Shared Accounting Ledger & Posting Registry ---
     match /accounting_journal_entries/{id} {
-      // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads institution-wide.
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      // Authoritative posted journal vouchers. Branch users read their own branch; central finance reads within governed/assigned scope.
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.get('branchId', ''))
       );
       // Client writes are prohibited. All journals must post through the server-side accounting engine with transaction locks and balanced debits/credits.
       allow write: if false;
     }
 
     match /accounting_source_events/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.get('branchId', ''))
       );
       allow write: if false;
     }
 
     match /accounting_posting_mappings/{branchId} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && canReadBranch(branchId);
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && canReadBranch(branchId);
       allow write: if false;
     }
 
     match /accounting_posting_exceptions/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.get('branchId', ''))
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.get('branchId', ''))
       );
       allow write: if false;
     }
@@ -1305,15 +1349,18 @@ service cloud.firestore {
 
     // --- Internal Audit Engine: Objections, Inspections, Calendar, Compliance & Rules ---
     match /audit_objections/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.branchId)
       );
-      allow create: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+      allow create: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
         (isAdmin() || isSecretaryEducation()) &&
         request.resource.data.branchId is string &&
+        isBranchInCentralScope(request.resource.data.branchId) &&
         request.resource.data.status in ['Open', 'Escalated to Secretary'];
-      allow update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() && (
-        (isAdmin() || isSecretaryEducation()) ||
+      allow update: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() && (
+        ((isAdmin() || isSecretaryEducation()) && isBranchInCentralScope(resource.data.branchId)) ||
         (
           canAccessBranch(resource.data.branchId) &&
           request.resource.data.branchId == resource.data.branchId &&
@@ -1327,30 +1374,46 @@ service cloud.firestore {
     }
 
     match /audit_inspections/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.branchId)
       );
-      allow create, update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
-        (isAdmin() || isSecretaryEducation());
+      allow create: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        isBranchInCentralScope(request.resource.data.get('branchId', ''));
+      allow update: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        isBranchInCentralScope(resource.data.get('branchId', ''));
       allow delete: if false;
     }
 
     match /audit_calendar/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.branchId)
       );
-      allow create, update, delete: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
-        (isAdmin() || isSecretaryEducation());
+      allow create: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        isBranchInCentralScope(request.resource.data.get('branchId', ''));
+      allow update, delete: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        isBranchInCentralScope(resource.data.get('branchId', ''));
     }
 
     match /audit_compliance_notices/{id} {
-      allow read, list: if isSignedIn() && hasCompletedTwoFactor() && (
-        isAdmin() || isExecutive() || isHeadOffice() || canReadBranch(resource.data.branchId)
+      allow read, list: if isActiveUser() && hasCompletedTwoFactor() && (
+        ((isAdmin() || isExecutive() || isHeadOffice()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
+        canReadBranch(resource.data.branchId)
       );
-      allow create: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() &&
-        (isAdmin() || isSecretaryEducation());
-      allow update: if isSignedIn() && hasCompletedTwoFactor() && !isSuperAdmin() && (
-        (isAdmin() || isSecretaryEducation()) ||
+      allow create: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() &&
+        (isAdmin() || isSecretaryEducation()) &&
+        isBranchInCentralScope(request.resource.data.get('branchId', ''));
+      allow update: if isActiveUser() && hasCompletedTwoFactor() && !isSuperAdmin() && (
+        ((isAdmin() || isSecretaryEducation()) &&
+          isBranchInCentralScope(resource.data.get('branchId', ''))) ||
         (
           canAccessBranch(resource.data.branchId) &&
           request.resource.data.branchId == resource.data.branchId &&

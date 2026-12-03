@@ -8,6 +8,17 @@ import { User, Eye, EyeOff } from 'lucide-react';
 export default function GoogleSignInMock() {
     const [step, setStep] = React.useState(1);
     const [showPassword, setShowPassword] = React.useState(false);
+    const isBlocked =
+      process.env.NODE_ENV === 'production' ||
+      (typeof window !== 'undefined' && !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname));
+
+    if (isBlocked) {
+        return (
+            <div className="min-h-screen flex items-center justify-center p-6 text-center text-slate-600">
+                404 — Development mock route unavailable in production.
+            </div>
+        );
+    }
     
     const handleComplete = () => {
         if (window.opener) {

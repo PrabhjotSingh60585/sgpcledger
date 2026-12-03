@@ -18,6 +18,18 @@ utils.book_append_sheet(workbook, utils.aoa_to_sheet([
 const payload = { title: 'Synthetic QA workbook', workbook };
 
 export default function ExcelFixturePage() {
+  const isBlocked =
+    process.env.NODE_ENV === 'production' ||
+    (typeof window !== 'undefined' && !['localhost', '127.0.0.1', '::1'].includes(window.location.hostname));
+
+  if (isBlocked) {
+    return (
+      <main className="flex h-dvh items-center justify-center bg-slate-950 text-slate-300">
+        404 — Development QA fixture unavailable in production.
+      </main>
+    );
+  }
+
   return (
     <main className="flex h-dvh flex-col bg-slate-950 text-white">
       <div className="flex items-center gap-4 px-4 py-3">

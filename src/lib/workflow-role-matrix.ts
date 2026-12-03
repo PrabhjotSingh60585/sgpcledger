@@ -650,17 +650,23 @@ export function hasWorkflowPermission(
   action: WorkflowActionId,
   userRole: AppCanonicalRole | string
 ): boolean {
-  // Super Admin is outside the operational approval workflow. Do not grant
-  // workflow actions merely because an account has root-system access.
-  const rawRole = (userRole || '').trim().toLowerCase();
-  if (rawRole === 'superadmin' || rawRole === 'super-admin') return false;
+  // Super Admin / Developer is outside the operational approval workflow.
+  const rawRole = (userRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (rawRole === 'superadmin' || rawRole === 'super_admin' || rawRole === 'developer') return false;
 
-  // Map application roles to matrix canonical roles
-  let cleanRole: AppCanonicalRole = 'staff';
-  if (rawRole === 'admin' || rawRole === 'executive') cleanRole = 'admin';
-  else if (rawRole === 'branch' || rawRole === 'branch_manager') cleanRole = 'branch';
-  else if (rawRole === 'hr' || rawRole === 'payroll_officer') {
-    // HR & Payroll officers operate as branch/admin depending on module
+  // Map application roles to canonical matrix roles; fail closed on unknown roles.
+  let cleanRole: AppCanonicalRole | null = null;
+  if (rawRole === 'admin' || rawRole === 'auditor' || rawRole === 'internal_auditor') {
+    cleanRole = 'admin';
+  } else if (rawRole === 'executive' || rawRole === 'secretary_education') {
+    // Secretary Education holds executive sanction authority but must remain distinguishable from Auditor
+    cleanRole = 'admin';
+  } else if (rawRole === 'assistant_director') {
+    if (FAIL_CLOSED_ACTIONS.has(action)) return false;
+    cleanRole = 'branch';
+  } else if (rawRole === 'branch' || rawRole === 'branch_manager' || rawRole === 'branch_head' || rawRole === 'branch_admin' || rawRole === 'principal') {
+    cleanRole = 'branch';
+  } else if (rawRole === 'hr' || rawRole === 'payroll_officer') {
     cleanRole = ['salary', 'salary_approval', 'leaves', 'attendance', 'staff_documents'].includes(functionId)
       ? 'branch'
       : 'staff';
@@ -668,11 +674,13 @@ export function hasWorkflowPermission(
     cleanRole = 'staff';
   }
 
+  if (!cleanRole) return false;
+
   const activeMatrix = matrix || getLocalWorkflowRoleMatrix();
-  if (!activeMatrix || !activeMatrix.rules) return !FAIL_CLOSED_ACTIONS.has(action);
+  if (!activeMatrix || !activeMatrix.rules) return false;
 
   const rule = activeMatrix.rules[functionId];
-  if (!rule || !rule.permissions) return !FAIL_CLOSED_ACTIONS.has(action);
+  if (!rule || !rule.permissions) return false;
 
   const allowedRoles = rule.permissions[action] || [];
   return allowedRoles.includes(cleanRole);
@@ -681,31 +689,30 @@ export function hasWorkflowPermission(
 /**
  * Checks whether an approval path configured for a function permits a specific role to approve/finalize
  * Rule:
- * - Admin/Executive operate the approval workflow; Super Admin is excluded.
- * - Executive cannot bypass a mandatory Admin audit stage when `requireAdminApproval` is enabled.
+ * - Admin (Auditor) and Executive (Secretary Education) operate the approval workflow; Super Admin / Assistant Director excluded from financial sanction.
+ * - Fail closed if rule is missing.
  */
 export function isActionAllowedByApprovalPath(
   rule: FunctionWorkflowRule | undefined,
   action: 'approve' | 'finalize' | 'reject' | 'return_for_correction',
   userRole: string
 ): boolean {
-  const role = (userRole || '').trim().toLowerCase();
-  if (role === 'superadmin' || role === 'super-admin') return false;
+  const role = (userRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (role === 'superadmin' || role === 'super_admin' || role === 'developer' || role === 'assistant_director') return false;
 
-  if (!rule) return true;
+  if (!rule) return false;
 
+  const isAuditorOrSecretary = role === 'admin' || role === 'auditor' || role === 'internal_auditor' || role === 'executive' || role === 'secretary_education';
   if (action === 'approve' || action === 'reject' || action === 'return_for_correction') {
-    if (rule.requireAdminApproval && role !== 'admin' && role !== 'executive') {
+    if (rule.requireAdminApproval && !isAuditorOrSecretary) {
       return false;
     }
-    return true;
+    return isAuditorOrSecretary || role === 'principal' || role === 'branch' || role === 'branch_manager';
   }
 
   if (action === 'finalize') {
-    // Final sanction belongs to the operational Admin/Executive hierarchy.
-    // Legacy requireSuperAdminFinalization flags no longer grant Super Admin workflow authority.
-    return role === 'admin' || role === 'executive';
+    return isAuditorOrSecretary;
   }
 
-  return true;
+  return false;
 }

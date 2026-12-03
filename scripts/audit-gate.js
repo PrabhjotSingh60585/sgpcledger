@@ -24,26 +24,31 @@ function runAuditGate() {
   }
 
   if (!auditOutput) {
-    console.log('No npm audit output received. Assuming clean dependencies.');
-    return;
+    console.error('::error::No npm audit output received. Failing closed (P0-014).');
+    process.exit(1);
   }
 
   let report;
   try {
     report = JSON.parse(auditOutput);
   } catch (e) {
-    console.warn('Could not parse npm audit JSON output. Output was:\n', auditOutput.slice(0, 500));
-    return;
+    console.error('::error::Could not parse npm audit JSON output. Failing closed (P0-014).\n', auditOutput.slice(0, 500));
+    process.exit(1);
   }
 
-  const vulnerabilities = report.vulnerabilities || {};
+  if (!report || typeof report !== 'object' || typeof report.vulnerabilities !== 'object') {
+    console.error('::error::Malformed npm audit schema (missing vulnerabilities map). Failing closed.');
+    process.exit(1);
+  }
+
+  const vulnerabilities = report.vulnerabilities;
   let criticalCount = 0;
   let unapprovedHighCount = 0;
   const criticalFindings = [];
 
   for (const [pkg, info] of Object.entries(vulnerabilities)) {
     const severity = info.severity;
-    const via = info.via || [];
+    const via = Array.isArray(info.via) ? info.via : [];
 
     if (severity === 'critical') {
       criticalCount++;
@@ -52,14 +57,15 @@ function runAuditGate() {
       const isExempt = via.some((v) => typeof v === 'object' && KNOWN_UPSTREAM_EXEMPTIONS.has(v.url?.split('/').pop()));
       if (!isExempt) {
         unapprovedHighCount++;
+        criticalFindings.push(`[HIGH] Package: ${pkg}`);
       }
     }
   }
 
   console.log(`Audit Summary: Total packages analyzed. Critical: ${criticalCount}, Actionable High: ${unapprovedHighCount}`);
 
-  // In release mode or production, any critical finding or unexpected high vulnerability must fail
-  if (process.env.STRICT_AUDIT === 'true' && (criticalCount > 0 || unapprovedHighCount > 0)) {
+  // Fail closed whenever any unapproved critical or high vulnerability is detected
+  if (criticalCount > 0 || unapprovedHighCount > 0) {
     console.error('::error::Dependency security gate failed due to unapproved critical/high vulnerabilities:');
     criticalFindings.forEach((f) => console.error(f));
     process.exit(1);

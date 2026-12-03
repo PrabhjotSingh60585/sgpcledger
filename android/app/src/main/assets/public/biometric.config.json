@@ -1,6 +1,6 @@
 {
   "apiEnabled": true,
-  "apiKey": "SGPC_LOCAL_BIO_SECRET_2025",
+  "apiKey": "",
   "allowedIPs": [
     "127.0.0.1",
     "192.168.",

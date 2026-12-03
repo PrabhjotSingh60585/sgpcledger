@@ -2874,7 +2874,7 @@ function createSplashWindow() {
         preload: splashPreload || undefined,
         nodeIntegration: false,
         contextIsolation: true,
-        sandbox: false,
+        sandbox: true,
       }
     });
 
@@ -3017,7 +3017,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
@@ -3901,7 +3901,7 @@ ipcMain.handle('desktop:open-workspace-window', async (event, routePath) => {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
       webSecurity: true,
     },
   });

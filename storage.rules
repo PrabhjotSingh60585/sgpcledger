@@ -10,10 +10,29 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
 
+    function hasCompletedTwoFactor() {
+      return request.auth != null && (
+        !userProfile().get('twoFactorEnabled', false) ||
+        request.auth.token.get('twoFactorVerifiedAt', 0) >=
+          request.auth.token.get('auth_time', 0) - 5
+      );
+    }
+
     function isActiveUser() {
       return userProfileExists() &&
+        hasCompletedTwoFactor() &&
         userProfile().get('status', 'active') != 'deleted' &&
         userProfile().get('status', 'active') != 'suspended';
+    }
+
+    function hasScopedCentralBranchAccess(branchId) {
+      return userProfile().get('governedBranchIds', []).size() == 0 &&
+        userProfile().get('assignedBranchIds', []).size() == 0
+        ? true
+        : (
+            branchId in userProfile().get('governedBranchIds', []) ||
+            branchId in userProfile().get('assignedBranchIds', [])
+          );
     }
 
     function canReadBranch(branchId) {
@@ -21,18 +40,23 @@ service firebase.storage {
         request.auth.uid == branchId ||
         userProfile().get('branchId', '') == branchId ||
         userProfile().get('branchCode', '') == branchId ||
-        userProfile().get('role', '') in ['admin', 'executive', 'assistant_director', 'head_office']
+        (
+          userProfile().get('role', '') in ['admin', 'auditor', 'internal_auditor', 'executive', 'secretary_education', 'assistant_director', 'head_office'] &&
+          hasScopedCentralBranchAccess(branchId)
+        )
       );
     }
 
     function canWriteBranch(branchId) {
       return isActiveUser() &&
-        userProfile().get('role', '') != 'superadmin' &&
-        userProfile().get('role', '') != 'super-admin' && (
+        !(userProfile().get('role', '') in ['superadmin', 'super-admin', 'developer']) && (
           request.auth.uid == branchId ||
           userProfile().get('branchId', '') == branchId ||
           userProfile().get('branchCode', '') == branchId ||
-          userProfile().get('role', '') == 'admin'
+          (
+            userProfile().get('role', '') in ['admin', 'auditor', 'internal_auditor'] &&
+            hasScopedCentralBranchAccess(branchId)
+          )
         );
     }
 
