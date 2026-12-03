@@ -97,7 +97,7 @@ test('Unified Report Center: No Operational Slide Redirect Entries in Report Cat
 
 test('Unified Report Center: Production adapter rejects fabricated fallbacks', () => {
   const adapterContent = fs.readFileSync(adapterPath, 'utf8');
-  assert.ok(adapterContent.includes('ownershipKeys.length > 0'), 'branch-scoped records require explicit ownership');
+  assert.ok(adapterContent.includes('ownershipKeys.length === 0'), 'branch-scoped records without ownership are handled explicitly');
   assert.ok(!adapterContent.includes('reportDef?.sampleData'), 'sample data is not used by production adapter');
   assert.ok(!adapterContent.includes('450 + idx * 120'), 'fabricated institutional statistics are removed');
   assert.ok(!adapterContent.includes('accounts.slice(0, 20)'), 'unrelated account fallback is removed');

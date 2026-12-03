@@ -324,7 +324,7 @@ test('Salary Desk 3.0: remove explicitly flagged demo revisions and claims witho
   const vm = require('node:vm');
   const engineSource = fs.readFileSync(path.join(__dirname, '../src/lib/payroll/payroll-processing-engine.ts'), 'utf8');
   const start = engineSource.indexOf('function isExplicitPayrollDemoRecord(');
-  const end = engineSource.indexOf('/**\n * Storage Helpers', start);
+  const end = engineSource.indexOf('export function getStoredPayrollRuns()', start);
   assert.ok(start >= 0 && end > start, 'Explicit demo filter exists in production source');
 
   const executable = ts.transpileModule(

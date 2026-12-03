@@ -18,8 +18,8 @@ describe('Admin Approvals Visibility & Multi-Branch Oversight Suite', () => {
     assert.match(code, /canAccessApprovals\s*=\s*isCentralOversight\s*\|\|\s*isPrincipal\s*\|\|\s*isBranch/, 'canAccessApprovals must cover central oversight and branch/principal');
 
     // Verify allowedTabs includes approvals for isCentralOversight and branch/principal
-    assert.match(code, /const allowedTabs = isCentralOversight[\s\S]*?'approvals'[\s\S]*?'data-access'/, 'allowedTabs must include approvals and data-access for central oversight');
-    assert.match(code, /\(isBranch \|\| isPrincipal\)[\s\S]*?'approvals'/, 'allowedTabs must include approvals for branch and principal');
+    assert.match(code, /const allowedTabs = isBranch[\s\S]*?'approvals'[\s\S]*?isCentralOversight[\s\S]*?'data-access'/, 'allowedTabs must include approvals and data-access for central oversight');
+    assert.match(code, /: isPrincipal\s*\? \['overview', 'approvals'/, 'allowedTabs must include approvals for principal');
 
     // Verify TabsTrigger renders approvals tab for isCentralOversight and branch
     assert.match(code, /isCentralOversight && \([\s\S]*?<TabsTrigger value="approvals"/, 'Multi-Branch Approvals tab trigger must be rendered for isCentralOversight');
@@ -34,21 +34,17 @@ describe('Admin Approvals Visibility & Multi-Branch Oversight Suite', () => {
     const code = fs.readFileSync(sidebarPath, 'utf8');
 
     // Verify canAccessApprovals definition in sidebar
-    assert.match(code, /canAccessApprovals\s*=\s*isAdmin\s*\|\|\s*isSuperAdmin\s*\|\|\s*isActualSuperAdmin\s*\|\|\s*isExecutive/, 'canAccessApprovals in sidebar must cover admin, superadmin, executive, developer');
+    assert.match(code, /canAccessApprovals\s*=\s*isAdmin\s*\|\|\s*isSuperAdmin\s*\|\|\s*isActualSuperAdmin\s*\|\|\s*isExecutive/, 'canAccessApprovals in sidebar must cover central administrators');
 
     // Verify navGroups BRANCH OVERSIGHT & APPROVALS uses canAccessApprovals
     assert.match(code, /canAccessApprovals \? \[\{\s*label: isPunjabi \? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'BRANCH OVERSIGHT & APPROVALS'/, 'BRANCH OVERSIGHT must use canAccessApprovals');
 
-    // Verify organizedNavGroups contains auditor, approvals, bills-approval, workflows, data-access
-    assert.match(code, /itemsFor\(\['\/dashboard\/auditor', '\/dashboard\?tab=approvals', '\/dashboard\/bills-approval', '\/dashboard\/workflows', '\/dashboard\?tab=data-access'\]\)/, 'organizedNavGroups must contain all 5 oversight & approval routes');
+    // Branch and Principal portals get a focused approvals shortcut without central-only routes.
+    assert.match(code, /\.\.\.\(\(isBranch \|\| isPrincipal\) \? \[\{[\s\S]*?href: '\/dashboard\?tab=approvals'/, 'Branch and Principal sidebars must include their approvals hub');
+    assert.match(code, /\.\.\.\(canAccessApprovals \? \[\{[\s\S]*?itemsFor\(\['\/dashboard\?tab=approvals', '\/dashboard\/bills-approval', '\/dashboard\/workflows', '\/dashboard\?tab=data-access'\]\)/, 'Central oversight must retain approval and data-access routes');
 
-    // Verify APPROVALS & WORKFLOWS group contains workflows, bills-approval, and approvals tab
-    assert.match(code, /itemsFor\(\['\/dashboard\/workflows', '\/dashboard\/bills-approval', '\/dashboard\?tab=approvals'\]\)/, 'APPROVALS & WORKFLOWS group must include workflows, bills-approval, and approvals hub');
-
-    // Verify superAdminNavGroups has links to approvals, bills approval, and workflows
-    assert.match(code, /href: '\/dashboard\?tab=approvals'/, 'superAdminNavGroups must have direct link to approvals slide');
-    assert.match(code, /href: '\/dashboard\/bills-approval'/, 'superAdminNavGroups must have direct link to bills approval');
-    assert.match(code, /href: '\/dashboard\/workflows'/, 'superAdminNavGroups must have direct link to workflows');
+    // Existing central navigation retains its approval, bills, and workflow links.
+    assert.match(code, /itemsFor\(\['\/dashboard\?tab=approvals', '\/dashboard\/bills-approval', '\/dashboard\/workflows', '\/dashboard\?tab=data-access'\]\)/, 'central approval navigation must retain bills and workflows');
   });
 
   test('3. Sidebar: isAuditorAdmin no longer suppresses bills approval or salary audit', () => {

@@ -61,7 +61,7 @@ test('6. Adaptive Header Controls: Secondary buttons hidden on smaller screens w
   assert(content.includes('hidden md:inline-flex h-10 w-10 rounded-2xl border border-primary/20'), 'Settings button hidden on mobile');
   assert(content.includes('hidden lg:inline-flex h-10 w-10 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10'), 'Fullscreen toggles hidden on mobile/tablet');
   assert(content.includes('hidden xl:inline-flex h-10 w-10 rounded-2xl border border-sky-500/20'), 'Help desk button hidden on small screens');
-  assert(content.includes('hidden 2xl:flex items-center gap-1.5'), 'Branch filter selector responsive on smaller desktops');
+  assert(content.includes('w-[130px] sm:w-[170px]'), 'Branch filter selector adapts to mobile and larger screens');
 
   // Verify mobile menu item fallbacks in user avatar dropdown
   assert(content.includes('Settings & Preferences'), 'Settings accessible via avatar dropdown on mobile');
@@ -73,7 +73,7 @@ test('7. Mobile Touch Safety: Floating action buttons hidden on < md to prevent 
   const layoutPath = path.resolve('src/app/dashboard/layout.tsx');
   const content = fs.readFileSync(layoutPath, 'utf8');
 
-  assert(content.includes('hidden md:flex flex-col gap-4 pointer-events-none'), 'Floating buttons hidden on mobile to avoid MobileNavDock collision');
+  assert(content.includes('hidden md:flex flex-col gap-3 pointer-events-none'), 'Floating buttons hidden on mobile to avoid MobileNavDock collision');
 });
 
 test('8. Global CSS Responsive System: Refined mobile grid stacking and 34-inch ultrawide expansion', () => {

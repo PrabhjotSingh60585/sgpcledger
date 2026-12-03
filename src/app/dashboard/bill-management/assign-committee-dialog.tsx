@@ -153,6 +153,18 @@ export function AssignCommitteeDialog({
         })
         .filter(email => email.includes('@') && email.includes('.'));
 
+      if (
+        recipients.length !== committeeMembers.length ||
+        new Set(recipients.map(email => email.trim().toLowerCase())).size !== committeeMembers.length
+      ) {
+        toast({
+          variant: 'destructive',
+          title: 'Committee email required',
+          description: 'Each assigned committee member must have a valid, unique email address before the assignment can be saved.',
+        });
+        return;
+      }
+
       await updatePurchaseOrder(po.id, po.branchId, {
         budgetHeadId: data.budgetHeadId,
         assignedToUserIds: assignedIds,

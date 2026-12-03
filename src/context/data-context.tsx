@@ -2913,7 +2913,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
     await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
   }, [db, salaries, approvalRequests, processApprovalAction, user, currentUserProfile]);
-  const lockSalary = React.useCallback(async (id: string, locked = true) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: locked }); }, [db]);
+  const lockSalary = React.useCallback(async (id: string, locked = true) => {
+    const role = String(currentUserRole || currentUserProfile?.role || '').trim().toLowerCase();
+    if (!['admin', 'auditor', 'internal_auditor'].includes(role)) {
+      throw new Error('Only an authorized Admin or Auditor can lock or unlock salary records.');
+    }
+    if (!db) throw new Error('Salary locking requires a live database connection.');
+    await updateDoc(doc(db, 'salaries', id), { isLocked: locked });
+  }, [db, currentUserRole, currentUserProfile?.role]);
   const approveAllSalaries = React.useCallback(async () => {
     if (!db || !salaries) return;
     const submitted = salaries.filter(s => s.status === 'submitted');

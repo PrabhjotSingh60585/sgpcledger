@@ -75,29 +75,26 @@ const {
   getDisbursementAuditLog,
 } = loadTypeScriptModule('src/lib/tally-budget-control-service.ts');
 
-const { DEFAULT_ACCOUNTS } = loadTypeScriptModule('src/lib/accounts-store.ts');
+const { saveStoredAccounts } = loadTypeScriptModule('src/lib/accounts-store.ts');
 
-// Seed test accounts in DEFAULT_ACCOUNTS for testing
-if (!DEFAULT_ACCOUNTS.some(a => a.id === 'acc-fdr-test')) {
-  DEFAULT_ACCOUNTS.push({
-    id: 'acc-fdr-test',
-    code: '1099',
-    name: 'State Bank of India (FDR Fixed Deposit 9901)',
-    category: 'Asset',
-    subCategory: 'Bank Accounts',
-    openingBalance: 1000000,
-    currentBalance: 1000000,
-    balanceType: 'Dr',
-    isActive: true,
-  });
-}
-
-// Ensure SBI operational treasury account has funds for tests
-const sbiAcc = DEFAULT_ACCOUNTS.find(a => a.id === 'acc-1020');
-if (sbiAcc) {
-  sbiAcc.currentBalance = 500000;
-  sbiAcc.openingBalance = 500000;
-}
+// The production chart is empty by default. Seed explicit test-only ledgers.
+saveStoredAccounts([
+  {
+    id: 'acc-1020', code: '1020', name: 'State Bank of India (Treasury A/c 30129)',
+    category: 'Asset', subCategory: 'Bank Accounts', openingBalance: 500000,
+    currentBalance: 500000, balanceType: 'Dr', isActive: true,
+  },
+  {
+    id: 'acc-1050', code: '1050', name: 'Staff Salary & Tour Advances Receivable',
+    category: 'Asset', subCategory: 'Advances', openingBalance: 0,
+    currentBalance: 0, balanceType: 'Dr', isActive: true,
+  },
+  {
+    id: 'acc-fdr-test', code: '1099', name: 'State Bank of India (FDR Fixed Deposit 9901)',
+    category: 'Asset', subCategory: 'Bank Accounts', openingBalance: 1000000,
+    currentBalance: 1000000, balanceType: 'Dr', isActive: true,
+  },
+]);
 
 test('Tally Budget Control: Two account display modes (COA vs Tally) connect to the same approved head', () => {
   saveBudgetHeadMapping(
@@ -144,7 +141,7 @@ test('Tally Budget Control: Two account display modes (COA vs Tally) connect to 
 
   // Test Mode 2: Tally Account Name
   const tallyMatrix = calculateBudgetMatrixData(mockBudget, mappings, 'tally');
-  assert.equal(tallyMatrix.items[0].displayParticulars, 'Electricity Utility Charges');
+  assert.equal(tallyMatrix.items[0].displayParticulars, 'Electricity, Solar Power, Water & Sewerage Utility Charges');
   // Both connect to the exact same approved budget
   assert.equal(tallyMatrix.items[0].approvedBudget, coaMatrix.items[0].approvedBudget);
   assert.equal(tallyMatrix.items[0].headId, coaMatrix.items[0].headId);

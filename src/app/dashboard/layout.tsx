@@ -374,6 +374,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
   const devSettings = currentUserProfile?.devSettings || {};
   const isSidebarHidden = devSettings.hideSidebarMenu ?? false;
+  const isInfrastructureWorkspace = pathname === '/dashboard/infrastructure';
+  const hideWorkspaceNavigation = isSidebarHidden || isInfrastructureWorkspace;
 
   useEffect(() => {
     window.addEventListener('mousemove', handleMouseMove);
@@ -456,8 +458,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           </>
         ) : (
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
-          {!isSidebarHidden && !isImmersive && !isStudentPortal && <AppSidebar />}
-          <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", (isSidebarHidden || isStudentPortal) && "ml-0")}>
+          {!hideWorkspaceNavigation && !isImmersive && !isStudentPortal && <AppSidebar />}
+          <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", (hideWorkspaceNavigation || isStudentPortal) && "ml-0")}>
             {!isImmersive && <Header />}
             {!isImmersive && !isStudentPortal && !isSuperAdmin && (
               <div className="no-print flex justify-end border-b bg-background/70 px-4 py-2 md:px-6">

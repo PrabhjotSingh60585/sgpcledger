@@ -34,6 +34,7 @@ import { uploadPurchaseDocument } from '@/lib/purchase-document-storage';
 import { scanReceiptImage, namesMatch } from '@/lib/ai/document-scan';
 import { findStoreItemByName } from '@/lib/store-inventory';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const storeItemSchema = z.object({
   poItemId: z.string(),
@@ -93,6 +94,8 @@ export function StoreReceiptDialog({
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
   const [cameraSide, setCameraSide] = React.useState<ReceiptSide>('front');
+  const [receiptOcr, setReceiptOcr] = React.useState<{ confidence?: number } | null>(null);
+  const [receiptOcrConfirmed, setReceiptOcrConfirmed] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(storeReceiptSchema),
@@ -153,7 +156,10 @@ export function StoreReceiptDialog({
     if (side !== 'front' || !sourceFile || !fileType.startsWith('image/')) return;
 
     try {
+      setReceiptOcr(null);
+      setReceiptOcrConfirmed(false);
       const { receipt, providerUsed } = await scanReceiptImage(sourceFile, { branchCode: po.branchId || 'HQ' });
+      setReceiptOcr({ confidence: receipt.confidence });
 
       if (receipt.receiptNumber) form.setValue('grnNumber', receipt.receiptNumber, { shouldDirty: true, shouldValidate: true });
       if (receipt.receiptDate) form.setValue('receivedAt', receipt.receiptDate, { shouldDirty: true, shouldValidate: true });
@@ -239,6 +245,15 @@ export function StoreReceiptDialog({
         variant: 'destructive',
         title: 'Security Key Verification Failed',
         description: keyValidation.error,
+      });
+      return;
+    }
+
+    if (receiptOcr && !receiptOcrConfirmed) {
+      toast({
+        variant: 'destructive',
+        title: 'Review the store receipt scans',
+        description: 'Compare the OCR-filled receipt details and received quantities with both uploaded receipt images before confirming the GRN.',
       });
       return;
     }
@@ -638,13 +653,24 @@ export function StoreReceiptDialog({
               </div>
             )}
 
+            {receiptOcr && (
+              <label className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                <Checkbox
+                  checked={receiptOcrConfirmed}
+                  onCheckedChange={value => setReceiptOcrConfirmed(Boolean(value))}
+                  aria-label="Confirm store receipt OCR review"
+                />
+                <span>I reviewed the OCR-filled values and verified quantities against the front and back receipt scans.</span>
+              </label>
+            )}
+
             <DialogFooter className="gap-2 pt-2 border-t border-slate-100">
               <Button type="button" variant="outline" onClick={() => setOpen(false)} className="rounded-xl font-bold">
                 Cancel
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting || !proofFront?.dataUrl || !proofBack?.dataUrl}
+                disabled={isSubmitting || !proofFront?.dataUrl || !proofBack?.dataUrl || Boolean(receiptOcr && !receiptOcrConfirmed)}
                 className="bg-teal-600 hover:bg-teal-700 text-white font-black rounded-xl shadow-md gap-1.5"
               >
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

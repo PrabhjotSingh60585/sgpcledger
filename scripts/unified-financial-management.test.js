@@ -129,12 +129,36 @@ const {
 const {
   getStoredAccounts,
   saveStoredAccounts,
-  DEFAULT_ACCOUNTS,
 } = loadTypeScriptModule('src/lib/accounts-store.ts');
+
+function freshTestAccounts() {
+  return [
+    ['acc-1010', 'Cash in Hand', 'Asset', 'Cash'],
+    ['acc-1020', 'State Bank of India Treasury', 'Asset', 'Bank'],
+    ['acc-1040', 'HDFC Bank Fee Collection', 'Asset', 'Bank'],
+    ['acc-1050', 'Staff Salary & Tour Advances Receivable', 'Asset', 'Advance'],
+    ['acc-2030', 'Salary Payable', 'Liability', 'Salary Payable'],
+    ['acc-3030', 'Student Tuition Fees', 'Income', 'Student Fees'],
+    ['acc-4030', 'Electricity and Diesel Expense', 'Expense', 'Operating Expense'],
+    ['acc-4040', 'Gurpurab Samagam Expense', 'Expense', 'Operating Expense'],
+    ['acc-4060', 'Stationery Expense', 'Expense', 'Operating Expense'],
+  ].map(([id, name, category, subCategory]) => ({
+    id,
+    code: id,
+    name,
+    category,
+    subCategory,
+    accountGroup: subCategory,
+    status: 'Active',
+    isActive: true,
+    openingBalance: 100000,
+    currentBalance: 100000,
+  }));
+}
 
 test('1. Add a bank account -> Available in all authorized slides', async () => {
   // Reset accounts to defaults
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  saveStoredAccounts(freshTestAccounts());
 
   const newBank = {
     id: 'bank-axis-9921',
@@ -170,7 +194,7 @@ test('1. Add a bank account -> Available in all authorized slides', async () => 
 });
 
 test('2. Disable an account -> New entries strictly blocked', async () => {
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  saveStoredAccounts(freshTestAccounts());
   const targetId = 'acc-1020'; // State Bank of India
 
   // Check initially active
@@ -203,7 +227,7 @@ test('2. Disable an account -> New entries strictly blocked', async () => {
 });
 
 test('3. Issue an advance -> Outstanding advance increases', async () => {
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  saveStoredAccounts(freshTestAccounts());
   const advanceControlLedger = 'acc-1050'; // Staff Salary & Tour Advances Receivable (Asset)
   const issuingBank = 'acc-1020'; // State Bank of India
   const advanceAmount = 12000;
@@ -222,6 +246,8 @@ test('3. Issue an advance -> Outstanding advance increases', async () => {
     narration: 'Tour advance sanctioned to Bhai Gurmeet Singh for Gurpurab duties',
     debitAccountId: advanceControlLedger,
     creditAccountId: issuingBank,
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     user: 'Principal',
   });
 
@@ -285,6 +311,8 @@ test('5. Receive student fees -> Correct bank and fee accounting', async () => {
     narration: 'Quarter 1 Tuition Fee Collection for Grade 10-A (Receipt #REC-2026-0812)',
     debitAccountId: bankAccount,
     creditAccountId: feeIncomeLedger,
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     referenceNumber: 'REC-2026-0812',
     user: 'Fee Cashier',
   });
@@ -316,6 +344,8 @@ test('6. Pay salary -> Salary payable is cleared correctly', async () => {
     narration: 'Monthly staff salary NEFT disbursement batch for May 2026',
     debitAccountId: salaryPayable,
     creditAccountId: salaryBank,
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     user: 'Bursar',
   });
 

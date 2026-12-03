@@ -144,6 +144,8 @@ export function CreatePurchaseOrderDialog({
   const [showCamera, setShowCamera] = React.useState(false);
   const [isReadingDocument, setIsReadingDocument] = React.useState(false);
   const [detectedSignatures, setDetectedSignatures] = React.useState<{ applicantSigned?: boolean; principalSigned?: boolean; notes?: string } | null>(null);
+  const [requisitionOcrResult, setRequisitionOcrResult] = React.useState<RequisitionOcrResult | null>(null);
+  const [requisitionOcrConfirmed, setRequisitionOcrConfirmed] = React.useState(false);
   const [createdKeyInfo, setCreatedKeyInfo] = React.useState<{ key: string; poId: string } | null>(null);
 
   const budgetHeadsAndGrants = React.useMemo(() => {
@@ -250,6 +252,8 @@ export function CreatePurchaseOrderDialog({
 
   const processRequisitionDocument = async (dataUrl: string, fileName: string, fileType: string) => {
     if (!currentUser) throw new Error('Sign in again before uploading the purchase order form.');
+    setRequisitionOcrResult(null);
+    setRequisitionOcrConfirmed(false);
     const type = fileType || 'image/jpeg';
     if (!['image/jpeg', 'image/png', 'application/pdf'].includes(type)) throw new Error('Upload the purchase order form as a PDF, JPEG, or PNG.');
     
@@ -270,6 +274,8 @@ export function CreatePurchaseOrderDialog({
         const json = await res.json();
         const extracted = json?.data;
         if (extracted) {
+          setRequisitionOcrResult(extracted as RequisitionOcrResult);
+          setRequisitionOcrConfirmed(false);
           // 1. Auto-fill Requisition Purpose
           if (extracted.purpose || extracted.purposePunjabi) {
             const currentPurpose = form.getValues('purpose');
@@ -331,6 +337,14 @@ export function CreatePurchaseOrderDialog({
 
   const handleSave = async (status: 'Draft' | 'Submitted') => {
     const data = form.getValues();
+    if (requisitionOcrResult && !requisitionOcrConfirmed) {
+      toast({
+        variant: 'destructive',
+        title: 'Review the extracted requisition details',
+        description: 'Compare the OCR-filled fields with the uploaded request and confirm them before saving.',
+      });
+      return;
+    }
     const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
     const amountValidation = validatePurchaseAmount(totalEst, verifiedStudentsCount);
 
@@ -974,6 +988,17 @@ export function CreatePurchaseOrderDialog({
                       </Badge>
                     </div>
                   </div>
+                )}
+
+                {requisitionOcrResult && (
+                  <label className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                    <Checkbox
+                      checked={requisitionOcrConfirmed}
+                      onCheckedChange={value => setRequisitionOcrConfirmed(Boolean(value))}
+                      aria-label="Confirm requisition OCR review"
+                    />
+                    <span>I compared the extracted purpose, budget head, item quantities, and amounts with the uploaded requisition.</span>
+                  </label>
                 )}
 
                 <div className="flex gap-2 mb-4">

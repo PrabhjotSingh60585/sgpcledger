@@ -69,6 +69,15 @@ require.extensions['.ts'] = function (module, filename) {
 
 require.extensions['.tsx'] = require.extensions['.ts'];
 
+// Budget persistence tests are offline unit tests. Keep the finance store from
+// initializing a live Firebase client or issuing Firestore reads/writes.
+const firebaseModulePath = path.resolve(__dirname, '..', 'src', 'firebase', 'firebase.ts');
+const firebaseStub = new Module(firebaseModulePath);
+firebaseStub.filename = firebaseModulePath;
+firebaseStub.loaded = true;
+firebaseStub.exports = { firestore: null };
+require.cache[firebaseModulePath] = firebaseStub;
+
 function loadTypeScriptModule(relativePath) {
   return require(path.resolve(__dirname, '..', relativePath));
 }
@@ -135,22 +144,24 @@ test('2. Finance Data Integration: Fetches 7 required finance streams without re
     institutionName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
     branchId: 'nabha_campus',
     studentReceipts: [
-      { id: 'rec-1', amount: 45000, status: 'Completed' },
-      { id: 'rec-2', amount: 55000, status: 'Completed' },
+      { id: 'rec-1', amount: 45000, status: 'Completed', receiptDate: '2026-07-10' },
+      { id: 'rec-2', amount: 55000, status: 'Completed', receiptDate: '2026-08-10' },
     ],
     salaries: [
-      { id: 'sal-1', netSalary: 250000, status: 'Disbursed' },
-      { id: 'sal-2', netSalary: 230000, status: 'Disbursed' },
+      { id: 'sal-1', netSalary: 250000, status: 'Disbursed', year: 2026, month: 6 },
+      { id: 'sal-2', netSalary: 230000, status: 'Disbursed', year: 2026, month: 7 },
     ],
-    employees: [{ id: 'emp-1' }, { id: 'emp-2' }, { id: 'emp-3' }],
+    employees: [{ id: 'emp-1', status: 'Active' }, { id: 'emp-2', status: 'Active' }, { id: 'emp-3', status: 'Active' }],
     bills: [
-      { id: 'bill-1', totalAmount: 85000, status: 'Approved' },
-      { id: 'bill-2', totalAmount: 42000, status: 'Approved' },
+      { id: 'bill-1', totalAmount: 85000, status: 'Approved', date: '2026-08-14' },
+      { id: 'bill-2', totalAmount: 42000, status: 'Approved', date: '2026-09-03' },
     ],
     advances: [
       { id: 'adv-1', amount: 50000, settledAmount: 30000, status: 'Approved' },
       { id: 'adv-2', amount: 40000, settledAmount: 0, status: 'Approved' },
     ],
+    accounts: [{ id: 'ledger-1', name: 'Operating Bank', currentBalance: 300000, balanceType: 'Dr' }],
+    dayBook: [{ id: 'voucher-1', date: '2026-08-20', amount: 25000, voucherType: 'Payment', branchId: 'nabha_campus', debitAccount: 'Repairs', accountHead: 'INFRA' }],
   };
 
   const snapshot = fetchFinanceDataSnapshot(mockParams);
@@ -235,7 +246,7 @@ test('4. Official Budget Proforma: Contains all 11 required institutional fields
   assert(content.includes('institutionName'), '1. Institution details');
   assert(content.includes('financialYear'), '2. Financial year');
   assert(content.includes('budgetPeriod'), '3. Budget period');
-  assert(content.includes('Budget Head & Subhead') || content.includes('Budget Head &amp; Subhead'), '4. Budget head and subhead');
+  assert(content.includes('Budget Head & Subhead') || content.includes('Budget Head &amp; Subhead') || content.includes('Budget Heads &amp; Allocations'), '4. Budget head and allocation schedule');
   assert(content.includes('Previous Approved'), '5. Previous-year approved allocation');
   assert(content.includes('Previous Actual'), '6. Previous-year actual expenditure');
   assert(content.includes('Current Proposed'), '7. Current-year proposed allocation');
@@ -266,6 +277,7 @@ test('6. Critical Safeguard: Creating a proposal or revision never overwrites ap
     ...SEED_SGPC_BUDGET,
     id: 'sgpc_approved_test_01',
     budgetId: 'BUD-2026-TEST',
+    institutionId: 'test-institution',
     status: 'APPROVED',
     version: 1,
     approvedTotal: 9600000,

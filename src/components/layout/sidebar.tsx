@@ -792,6 +792,7 @@ export function AppSidebar() {
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਪ੍ਰਬੰਧਨ' : 'Advance Management', icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
         { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/infrastructure', label: isPunjabi ? 'ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਪ੍ਰਬੰਧਨ' : 'Infrastructure Management', icon: Building2, color: 'bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-800' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਟ੍ਰਾਂਸਪੋਰਟ ਪ੍ਰਬੰਧਨ' : 'Transport Management', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' }
 
       ]
@@ -990,6 +991,16 @@ export function AppSidebar() {
   const itemsFor = (paths: string[]) =>
     allOperationalItems.filter(item => paths.includes(item.href));
   const organizedNavGroups = [
+    ...((isBranch || isPrincipal) ? [{
+      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ' : 'APPROVALS',
+      items: [{
+        href: '/dashboard?tab=approvals',
+        label: isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals',
+        icon: ShieldCheck,
+        color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
+        notificationCount: pendingApprovalsCount,
+      }],
+    }] : []),
     ...(canAccessApprovals ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ ਅਤੇ ਮਨਜ਼ੂਰੀਆਂ' : 'CENTRAL OVERSIGHT & AUDIT',
       items: [

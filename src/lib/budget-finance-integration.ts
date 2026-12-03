@@ -12,7 +12,7 @@
  * - Records data-fetch timestamp and source financial year for full auditability.
  */
 
-import { getStoredAccounts, getStoredDayBook, getStoredJournalVouchers } from '@/lib/accounts-store';
+import { getStoredAccounts, getStoredDayBook } from '@/lib/accounts-store';
 import { isEligibleFeeBankAccount } from '@/lib/fee-bank-eligibility';
 import type { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
 
@@ -93,6 +93,9 @@ export function fetchFinanceDataSnapshot(params: {
   expenses?: any[];
   advances?: any[];
   purchaseOrders?: any[];
+  /** Optional source snapshots make calculations deterministic in tests and previews. */
+  accounts?: any[];
+  dayBook?: any[];
 }): FinanceDataSnapshot {
   const currentFY = params.financialYear || '2026-2027';
   // Previous reference FY
@@ -101,9 +104,8 @@ export function fetchFinanceDataSnapshot(params: {
     ? `${Number(parts[0]) - 1}-${Number(parts[1]) - 1}`
     : '2025-2026';
 
-  const allAccounts = getStoredAccounts();
-  const dayBook = getStoredDayBook();
-  const journalVouchers = getStoredJournalVouchers();
+  const allAccounts = Array.isArray(params.accounts) ? params.accounts : getStoredAccounts();
+  const dayBook = Array.isArray(params.dayBook) ? params.dayBook : getStoredDayBook();
 
   // 1. Bank Balances: Active operational bank accounts only (excluding FDRs and nominal interest heads)
   const eligibleBanks = allAccounts.filter(isEligibleFeeBankAccount);

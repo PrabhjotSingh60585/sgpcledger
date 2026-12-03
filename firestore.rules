@@ -663,6 +663,48 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Institutional infrastructure is a non-financial register. A record is
+    // always scoped to one branch; central oversight is read-only.
+    function canManageInfrastructure(branchId) {
+      return isActiveUser() && hasCompletedTwoFactor() && canAccessBranch(branchId) &&
+        currentProfile().data.get('role', '') in ['admin', 'branch', 'branch_manager', 'branch_head', 'branch_admin', 'principal'];
+    }
+
+    function canReportInfrastructureIssue(data) {
+      return isActiveUser() && hasCompletedTwoFactor() && canAccessBranch(data.get('branchId', '')) &&
+        currentProfile().data.get('role', '') in ['staff', 'user'] &&
+        data.get('category', '') == 'Maintenance' && data.get('status', 'Open') == 'Open';
+    }
+
+    function validInfrastructureRecord(data) {
+      return data.keys().hasOnly([
+        'branchId', 'category', 'title', 'location', 'condition', 'status', 'capacity',
+        'dueDate', 'notes', 'createdAt', 'updatedAt', 'createdBy'
+      ]) &&
+      data.get('branchId', '') is string && data.get('branchId', '').size() > 0 &&
+      data.get('category', '') in [
+        'Land & Property', 'Buildings', 'Classrooms', 'Laboratories', 'Library', 'Sports Facilities',
+        'Sanitation', 'Electricity & Water', 'IT Infrastructure', 'Safety & Security',
+        'Maintenance', 'Construction', 'Compliance', 'Development Plan', 'Inspections', 'Documents'
+      ] &&
+      data.get('title', '') is string && data.get('title', '').size() > 0 && data.get('title', '').size() <= 160 &&
+      data.get('location', '') is string && data.get('location', '').size() <= 240 &&
+      data.get('notes', '') is string && data.get('notes', '').size() <= 4000 &&
+      data.get('condition', 'Not applicable') in ['Good', 'Satisfactory', 'Needs maintenance', 'Unsafe', 'Not applicable'] &&
+      data.get('status', 'Active') in ['Active', 'Open', 'Under inspection', 'In progress', 'Completed', 'Closed'] &&
+      (!('capacity' in data) || data.capacity == null || (data.capacity is number && data.capacity >= 0)) &&
+      (!('dueDate' in data) || data.dueDate == '' || data.dueDate is string);
+    }
+
+    match /infrastructure_records/{recordId} {
+      allow read, list: if canReadBranch(resource.data.branchId);
+      allow create: if validInfrastructureRecord(request.resource.data) &&
+        (canManageInfrastructure(request.resource.data.branchId) || canReportInfrastructureIssue(request.resource.data));
+      allow update: if canManageInfrastructure(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId && validInfrastructureRecord(request.resource.data);
+      allow delete: if canManageInfrastructure(resource.data.branchId);
+    }
+
     match /leave_requests/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
@@ -832,7 +874,10 @@ service cloud.firestore {
         request.resource.data.status != 'approved';
       allow update: if belongsToBranch(request.resource.data.branchId) &&
         request.resource.data.branchId == resource.data.branchId &&
-        (request.resource.data.status != 'approved' || resource.data.status == 'approved');
+        (request.resource.data.status != 'approved' || resource.data.status == 'approved') &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isLocked']) ||
+          (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked']) &&
+            request.resource.data.isLocked is bool));
     }
 
     match /dispatch_letters/{id} {

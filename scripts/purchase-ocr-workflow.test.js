@@ -40,24 +40,26 @@ function loadTypeScriptModule(relativePath) {
 test('purchase requisition requires an uploaded form, OCR result, and explicit human confirmation', () => {
   const component = source('src/app/dashboard/bill-management/create-po-dialog.tsx');
   assert.match(component, /documents: z\.array\(poDocumentSchema\)\.min\(1/);
-  assert.match(component, /generateFirebaseAIJson<RequisitionOcrResult>/);
-  assert.match(component, /if \(!requisitionOcr \|\| !requisitionOcrConfirmed\)/);
-  assert.match(component, /setRequisitionOcr\(null\);\s*setRequisitionOcrConfirmed\(false\);/);
+  assert.match(component, /fetch\('\/api\/requisition-ocr'/);
+  assert.match(component, /setRequisitionOcrResult\(extracted as RequisitionOcrResult\)/);
+  assert.match(component, /requisitionOcrResult && !requisitionOcrConfirmed/);
+  assert.match(component, /Confirm requisition OCR review/);
 });
 
 test('committee assignment requires member email and notifies the assigned recipients', () => {
   const component = source('src/app/dashboard/bill-management/assign-committee-dialog.tsx');
-  assert.match(component, /recipients\.some\(email => !email\.includes\('@'\)/);
+  assert.match(component, /recipients\.length !== committeeMembers\.length/);
+  assert.match(component, /valid, unique email address/);
   assert.match(component, /sendPurchaseOrderStatusNotificationAction/);
   assert.match(component, /recipientEmails:\s*recipients/);
 });
 
 test('committee invoice OCR requires review before saving extracted tax values', () => {
   const component = source('src/app/dashboard/bill-management/committee-bill-upload-dialog.tsx');
-  assert.match(component, /generateFirebaseAIJson<VendorBillOcr>/);
-  assert.match(component, /if \(!billOcr \|\| !billOcrConfirmed\)/);
-  assert.match(component, /taxableValue/);
-  assert.match(component, /totalBillAmount/);
+  assert.match(component, /scanBillImage/);
+  assert.match(component, /ocr\.status === 'done' && !ocrConfirmed/);
+  assert.match(component, /extracted\.taxAmount/);
+  assert.match(component, /extracted\.totalAmount/);
 });
 
 test('store receipt requires two OCR-reviewed scans and a mapped transactional ledger post', () => {
@@ -65,7 +67,9 @@ test('store receipt requires two OCR-reviewed scans and a mapped transactional l
   const context = source('src/context/data-context.tsx');
   assert.match(component, /proofFront: z\.object/);
   assert.match(component, /proofBack: z\.object/);
-  assert.match(component, /if \(!receiptOcr\.front \|\| !receiptOcr\.back \|\| !receiptOcrConfirmed\)/);
+  assert.match(component, /scanReceiptImage/);
+  assert.match(component, /receiptOcr && !receiptOcrConfirmed/);
+  assert.match(component, /Confirm store receipt OCR review/);
   assert.match(component, /await addPurchaseStoreLedgerEntries\(po\.id, ledgerEntries\)/);
   assert.match(context, /await runTransaction\(db, async transaction =>/);
   assert.match(context, /purchase_\$\{purchaseOrderId\}_\$\{entry\.itemId\}/);
