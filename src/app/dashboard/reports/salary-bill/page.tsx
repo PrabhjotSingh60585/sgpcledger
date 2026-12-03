@@ -33,6 +33,7 @@ import { generateSecurePdf } from '@/lib/secure-export';
 import { ensureGurmukhiPdfFonts, getGurmukhiFontName } from '@/lib/pdf-gurmukhi-fonts';
 import { openExcelWorkspaceDialog } from '@/lib/desktop-document-workspace';
 import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 export const dynamic = 'force-dynamic';
 
@@ -881,6 +882,10 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const { employees, salaries, branches, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, currentBranchId, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
     const db = useFirestore();
     const { toast } = useToast();
+    const schoolDetails = React.useMemo(
+        () => resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId),
+        [currentUserProfile, branches, currentBranchId]
+    );
 
     const defaultPdfSettings: PdfSettings = {
         fontSize: 6.5,
@@ -1185,7 +1190,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         doc.setFontSize(14);
         doc.setFont(fontMain, 'bold');
-        doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
+        doc.text(schoolDetails.name.toUpperCase(), pageWidth / 2, 28, { align: 'center' });
 
         doc.setFontSize(11);
         if (docState === 'Draft') {
@@ -1371,8 +1376,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
-                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                branchName: schoolDetails.name,
+                institutionName: schoolDetails.name.toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved'
@@ -1592,8 +1597,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Transport Incharge',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
-                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                branchName: schoolDetails.name,
+                institutionName: schoolDetails.name.toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
                 signatoryAuthority: docState === 'Approved' ? 'Principal / SGPC Directorate' : 'Transport Incharge (Draft Schedule)',
@@ -1698,7 +1703,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const remittanceRow2 = ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi + reportTotals.tds)];
         const remittanceRow3 = ['Total Compliance Fund', Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds)];
 
+        const schoolTitleRow = [schoolDetails.name.toUpperCase()];
+        const periodTitleRow = [`SALARY BILL (${docState.toUpperCase()})  |  PERIOD: ${currentReportPeriod}`];
+
         const allSheetRows = [
+            schoolTitleRow,
+            periodTitleRow,
             groupedHeader,
             headers,
             ...dataRows,
@@ -1715,11 +1725,11 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             remittanceRow3
         ];
 
-        const totalRowIdx = dataRows.length + 3;
+        const totalRowIdx = dataRows.length + 5;
         const ws = XLSX.utils.aoa_to_sheet(allSheetRows);
         // Attach live Excel formulas for Revised Basic and Grand Total SUMs
-        const dataStartRow = 3;
-        const dataEndRow = dataRows.length + 2;
+        const dataStartRow = 5;
+        const dataEndRow = dataRows.length + 4;
         for (let r = dataStartRow; r <= dataEndRow; r++) {
             if (ws[`G${r}`]) ws[`G${r}`].f = `E${r}+F${r}`;
         }
@@ -1734,10 +1744,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
         }
         ws['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
-            { s: { r: 0, c: 4 }, e: { r: 0, c: 8 } },
-            { s: { r: 0, c: 9 }, e: { r: 0, c: 10 } },
-            { s: { r: 0, c: 12 }, e: { r: 0, c: 13 } },
+            { s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: headers.length - 1 } },
+            { s: { r: 2, c: 0 }, e: { r: 2, c: 3 } },
+            { s: { r: 2, c: 4 }, e: { r: 2, c: 8 } },
+            { s: { r: 2, c: 9 }, e: { r: 2, c: 10 } },
+            { s: { r: 2, c: 12 }, e: { r: 2, c: 13 } },
         ];
         ws['!freeze'] = { xSplit: 4, ySplit: 2, topLeftCell: 'E3', activePane: 'bottomRight', state: 'frozen' };
         ws['!autofilter'] = { ref: `A2:${showRemarks ? 'R' : 'Q'}${totalRowIdx - 1}` };

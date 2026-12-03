@@ -6,6 +6,7 @@ type PrintBridge = {
     direct: boolean;
     silent: boolean;
     landscape: boolean;
+    preferCSSPageSize?: boolean;
     pageSize: { width: number; height: number };
     margins: { marginType: 'none' };
   }) => Promise<{
@@ -39,7 +40,7 @@ export async function printPdfWorkspacePages(
       const size = `${width.toFixed(3)}pt ${height.toFixed(3)}pt`;
       const name = sizeRules.get(size) || `sgpc_workspace_paper_${sizeRules.size}`;
       sizeRules.set(size, name);
-      await drawPreviewPdfPage(page, canvas, 150 / 72, signal, 'print');
+      await drawPreviewPdfPage(page, canvas, 300 / 72, signal, 'print');
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((value) => value ? resolve(value) : reject(new Error('A PDF page could not be prepared.')));
       });
@@ -75,9 +76,11 @@ export async function printPdfWorkspacePages(
     const bridge = (window as Window & { electronAPI?: PrintBridge }).electronAPI;
     if (bridge?.printDocument && firstSize) {
       const pointsToMicrons = (value: number) => Math.round(value * 25400 / 72);
+      const hasMixedPageSizes = sizeRules.size > 1;
       const result = await bridge.printDocument({
         direct, silent: direct,
-        landscape: firstSize.width > firstSize.height,
+        landscape: hasMixedPageSizes ? false : firstSize.width > firstSize.height,
+        preferCSSPageSize: hasMixedPageSizes,
         pageSize: {
           width: pointsToMicrons(Math.min(firstSize.width, firstSize.height)),
           height: pointsToMicrons(Math.max(firstSize.width, firstSize.height)),

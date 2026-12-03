@@ -611,7 +611,7 @@ export function generateUniversalReportData(
         });
       });
     } else if (reportId === 'salary_biometric_missing') {
-      employees.slice(0, 15).forEach((emp, idx) => {
+      employees.forEach((emp, idx) => {
         rows.push({
           employee_name: emp.name || 'Staff Member',
           department: emp.department || 'Teaching / Admin',

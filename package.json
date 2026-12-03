@@ -42,6 +42,7 @@
     "postinstall": "node scripts/patch-firestore-assert.js",
     "electron": "electron .",
     "electron:build": "node scripts/build-desktop-app.js",
+    "electron:build:msi": "node scripts/build-desktop-app.js --msi",
     "ota:build": "node scripts/build-ota-patch.js",
     "ota:server": "node scripts/ota-server.js",
     "test:cash-custody": "node --test scripts/cash-in-hand-policy.test.js"

@@ -193,7 +193,7 @@ export default function InternalAuditMakerPage() {
     if (selectedBranchId !== 'all') {
       branchExpensesList = branchExpensesList.filter(e => e.branchId === selectedBranchId);
     }
-    const mappedExpenses = branchExpensesList.slice(0, 10).map(e => ({
+    const mappedExpenses = branchExpensesList.map(e => ({
       name: (e as any).category || e.description || 'Institutional Expense',
       managerAmount: Number(e.amount) || 0,
       representativeAmount: 0,

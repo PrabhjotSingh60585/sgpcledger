@@ -21,7 +21,16 @@ following institutional data permissions and governance policies:
    - All financial ledgers and sensitive salary matrices stored locally are
      isolated to the application's secure data directory.
 
-2. BIOMETRIC ATTENDANCE & PERSONNEL RECORD GOVERNANCE
+2. HARDWARE, PERIPHERAL & NETWORK DEVICE PERMISSIONS
+   -------------------------------------------------
+   - Biometric Terminals: Permission to communicate over local TCP/IP (LAN)
+     and USB bridges with institutional biometric attendance machines.
+   - Scanners & Imaging: Permission to access Windows Image Acquisition (WIA)
+     scanners for voucher, bill, and student document digitization.
+   - Printers & POS Cash Drawers: Permission to enumerate and print directly to
+     Windows A4/Legal/Thermal printers and trigger connected cash drawers.
+
+3. BIOMETRIC ATTENDANCE & PERSONNEL RECORD GOVERNANCE
    --------------------------------------------------
    - Biometric logs imported from LAN time servers or uploaded from machine
      terminals are processed strictly for institutional salary computation,
@@ -29,18 +38,20 @@ following institutional data permissions and governance policies:
    - Temporary login passwords issued to personnel must be reset by the user
      to a secure permanent password upon first access.
 
-3. CLOUD SYNCHRONIZATION & SECURITY
+4. CLOUD SYNCHRONIZATION & SECURITY
    ---------------------------------
    - Authorized ledger vouchers and approval states are synchronized with the
      secure SGPC cloud database using encrypted TLS/HTTPS protocols.
    - You agree not to distribute, decompile, or expose institutional credentials,
      access tokens, or cryptographic keys.
 
-4. USER CONSENT & CONFIRMATION
-   ----------------------------
-   - By clicking "I Agree" below, you explicitly grant SGPC Ledger the required
-     operating system permissions to install its local engine, manage accounting
-     repositories, and process institutional data as outlined above.
+5. USER CONSENT, PUBLISHER DETAILS & CONFIRMATION
+   ----------------------------------------------
+   - Publisher: Prabhjot Singh
+   - Product: SGPC Institutional Ledger ERP (Desktop Suite)
+   - By clicking "I Agree" / "Accept" below, you explicitly grant SGPC Ledger the
+     required operating system, storage, and hardware permissions to install its
+     local engine, communicate with approved peripherals, and process data.
 
 ================================================================================
 Click "I Agree" to accept these terms, grant data permissions, and continue.

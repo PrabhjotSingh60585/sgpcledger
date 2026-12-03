@@ -9,6 +9,7 @@ const outputDir = path.join(rootDir, 'dist', 'installer');
 const assetsDir = path.join(rootDir, 'assets');
 const installerOnly = process.argv.includes('--installer-only');
 const skipSigning = process.argv.includes('--skip-signing');
+const msiTarget = process.argv.includes('--msi');
 
 console.log('=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===');
 
@@ -187,7 +188,7 @@ const stagingPkg = {
   version: rootPkg.version,
   description: 'SGPC Institutional Ledger ERP - Official Desktop Suite',
   author: 'Prabhjot Singh',
-  publisher: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
+  publisher: 'Prabhjot Singh',
   main: 'main.js',
   devDependencies: {
     electron: installedElectronVer,
@@ -234,13 +235,25 @@ const builderConfig = {
   ],
   win: {
     target: [
-      { target: 'nsis', arch: ['x64'] }
+      { target: msiTarget ? 'msi' : 'nsis', arch: ['x64'] }
     ],
-    icon: path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
+    icon: msiTarget
+      ? path.join(rootDir, 'build', 'sgpc-ledger.ico')
+      : path.join(rootDir, 'build', 'sgpc-desktop-crest-2025.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
     signExecutable: Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK),
     forceCodeSigning: process.env.REQUIRE_CODE_SIGN === '1',
   },
+  msi: {
+    oneClick: false,
+    perMachine: true,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    menuCategory: 'SGPC Ledger',
+    shortcutName: 'SGPC Ledger',
+    runAfterFinish: true,
+  },
+  ...(msiTarget ? { msiProjectCreated: path.join(rootDir, 'scripts', 'msi-project-hook.js') } : {}),
   nsis: {
     oneClick: false,
     perMachine: true,
@@ -262,6 +275,14 @@ const builderConfig = {
 };
 
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
+
+if (msiTarget) {
+  const msiAssetsScript = path.join(__dirname, 'generate-msi-assets.ps1');
+  if (fs.existsSync(msiAssetsScript)) {
+    console.log('Generating MSI branding banners, icon assets, and license RTF...');
+    execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${msiAssetsScript}"`, { stdio: 'inherit' });
+  }
+}
 
 // 5. Run electron-builder directly from stagingDir
 const hasSigningCert = Boolean(process.env.WIN_CSC_LINK || process.env.CSC_LINK);
@@ -301,7 +322,9 @@ if (fs.existsSync(outputDir)) {
   const crypto = require('crypto');
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
-    if (file.endsWith('.exe') && (!installerOnly || file === 'SGPC Ledger Setup.exe')) {
+    const isExe = file.endsWith('.exe') && (!installerOnly || file === 'SGPC Ledger Setup.exe');
+    const isMsi = file.endsWith('.msi');
+    if (isExe || isMsi) {
       const srcPath = path.join(outputDir, file);
       const destPath = path.join(assetsDir, file);
       fs.copyFileSync(srcPath, destPath);

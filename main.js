@@ -3202,6 +3202,8 @@ ipcMain.handle('printer:print', async (event, options = {}) => {
           copies: options.copies || 1,
           pageSize: options.pageSize || 'A4',
           landscape: options.landscape || false,
+          ...(options.preferCSSPageSize ? { preferCSSPageSize: true } : {}),
+          ...(Array.isArray(options.pageRanges) && options.pageRanges.length > 0 ? { pageRanges: options.pageRanges } : {}),
           margins: options.margins?.marginType === 'none' ? { marginType: 'none' } : undefined,
         },
         (success, failureReason) => {

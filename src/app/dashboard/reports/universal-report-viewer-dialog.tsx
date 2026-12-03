@@ -35,10 +35,17 @@ import {
   Calendar,
   Layers,
   Sparkles,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { ReportDefinition } from '@/lib/report-designer/template-types';
 import { generateUniversalReportData, ReportFilterCriteria } from '@/lib/reporting/universal-report-data-adapter';
+import { validateReportCompleteness } from '@/lib/reporting/report-completeness-validator';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { useReportContext } from '@/lib/reporting/report-context';
 import { useData } from '@/context/data-context';
 import { getCurrentFinancialYear, useFinancialYear } from '@/context/financial-year-context';
@@ -73,6 +80,10 @@ export function UniversalReportViewerDialog({
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [tableSearch, setTableSearch] = React.useState<string>('');
   const [isExporting, setIsExporting] = React.useState<boolean>(false);
+  const [isFullScreen, setIsFullScreen] = React.useState<boolean>(false);
+  const [refreshTick, setRefreshTick] = React.useState<number>(0);
+  const [pageIndex, setPageIndex] = React.useState<number>(0);
+  const [pageSize, setPageSize] = React.useState<number>(250);
 
   const fyOptions = React.useMemo(() => {
     const currentStart = Number(getCurrentFinancialYear().slice(0, 4));
@@ -109,10 +120,26 @@ export function UniversalReportViewerDialog({
     status: statusFilter === 'all' ? undefined : statusFilter,
   }), [selectedBranch, selectedFy, statusFilter]);
 
+  const resolvedSchoolDetails = React.useMemo(
+    () =>
+      resolveAuthenticatedBranchName(
+        contextData.currentUserProfile,
+        contextData.branches,
+        selectedBranch === 'all-users' ? contextData.currentBranchId : selectedBranch
+      ),
+    [contextData.currentUserProfile, contextData.branches, contextData.currentBranchId, selectedBranch]
+  );
+
+  const resolvedPeriod = React.useMemo(
+    () => (selectedFy === 'ALL' ? 'All Financial Years' : `FY ${selectedFy}`),
+    [selectedFy]
+  );
+
   const reportData = React.useMemo(() => {
     if (!report) return null;
+    void refreshTick;
     return generateUniversalReportData(report.id, contextData, filterCriteria);
-  }, [report, contextData, filterCriteria]);
+  }, [report, contextData, filterCriteria, refreshTick]);
 
   const filteredRows = React.useMemo(() => {
     if (!reportData?.rows) return [];
@@ -125,6 +152,40 @@ export function UniversalReportViewerDialog({
     );
   }, [reportData?.rows, tableSearch]);
 
+  React.useEffect(() => {
+    setPageIndex(0);
+  }, [report?.id, selectedBranch, selectedFy, statusFilter, tableSearch, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const safePageIndex = Math.min(pageIndex, totalPages - 1);
+  const visibleRows = React.useMemo(() => {
+    const start = safePageIndex * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, safePageIndex, pageSize]);
+
+  const completeness = React.useMemo(() => {
+    if (!report || !reportData) return null;
+    const expectedTotals: Record<string, number> = {};
+    const previewTotals: Record<string, number> = {};
+    if (reportData.totals) {
+      for (const [key, val] of Object.entries(reportData.totals)) {
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          expectedTotals[key] = val;
+          previewTotals[key] = val;
+        }
+      }
+    }
+    return validateReportCompleteness({
+      reportId: report.id,
+      sourceRecordCount: reportData.rows.length,
+      previewRows: reportData.rows,
+      expectedColumns: reportData.columns,
+      renderedColumnIds: reportData.columns.map((c) => c.id),
+      expectedTotals,
+      previewTotals,
+    });
+  }, [report, reportData]);
+
   const handleExportPdf = async () => {
     if (!report || !reportData) return;
     setIsExporting(true);
@@ -134,7 +195,8 @@ export function UniversalReportViewerDialog({
         metadata: {
           title: report.title,
           reportTemplateId: report.id,
-          sessionOrPeriod: selectedFy,
+          branchName: resolvedSchoolDetails.name,
+          sessionOrPeriod: resolvedPeriod,
         },
         tableData: {
           columns: reportData.columns.map((c) => ({
@@ -172,7 +234,8 @@ export function UniversalReportViewerDialog({
         metadata: {
           title: report.title,
           reportTemplateId: report.id,
-          sessionOrPeriod: selectedFy,
+          branchName: resolvedSchoolDetails.name,
+          sessionOrPeriod: resolvedPeriod,
         },
         tableData: {
           columns: reportData.columns.map((c) => ({
@@ -206,7 +269,7 @@ export function UniversalReportViewerDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-6xl max-h-[92vh] flex flex-col p-0 gap-0 rounded-3xl overflow-hidden border-primary/20 bg-background/95 backdrop-blur-xl">
+      <DialogContent className={`${isFullScreen ? 'w-[98vw] max-w-[98vw] h-[96vh] max-h-[96vh]' : 'max-w-6xl max-h-[92vh]'} flex flex-col p-0 gap-0 rounded-3xl overflow-hidden border-primary/20 bg-background/95 backdrop-blur-xl transition-all`}>
         {/* Header */}
         <div className="p-6 border-b bg-muted/20 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -230,6 +293,25 @@ export function UniversalReportViewerDialog({
             </div>
 
             <div className="flex items-center gap-2 self-end sm:self-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl font-bold text-xs gap-1.5"
+                onClick={() => setRefreshTick((t) => t + 1)}
+                title="Refresh report data"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl font-bold text-xs gap-1.5"
+                onClick={() => setIsFullScreen((fs) => !fs)}
+                title={isFullScreen ? 'Exit full screen' : 'Full screen preview'}
+              >
+                {isFullScreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              </Button>
               {onOpenDesigner && (
                 <Button
                   variant="outline"
@@ -252,7 +334,7 @@ export function UniversalReportViewerDialog({
                   if (!report || !reportData) return;
                   void exportExcel({
                     filename: `${report.id}_${selectedFy}`,
-                    metadata: { title: report.title, reportTemplateId: report.id, sessionOrPeriod: selectedFy },
+                    metadata: { title: report.title, reportTemplateId: report.id, branchName: resolvedSchoolDetails.name, sessionOrPeriod: resolvedPeriod },
                     tableData: {
                       columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
                       rows: filteredRows,
@@ -273,7 +355,7 @@ export function UniversalReportViewerDialog({
                   if (!report || !reportData) return;
                   void exportPdf({
                     filename: `${report.id}_${selectedFy}`,
-                    metadata: { title: report.title, reportTemplateId: report.id, sessionOrPeriod: selectedFy },
+                    metadata: { title: report.title, reportTemplateId: report.id, branchName: resolvedSchoolDetails.name, sessionOrPeriod: resolvedPeriod },
                     tableData: {
                       columns: reportData.columns.map((c) => ({ id: c.id, header: c.header, type: c.type, align: c.align })),
                       rows: filteredRows,
@@ -334,13 +416,26 @@ export function UniversalReportViewerDialog({
             </div>
 
             <Badge variant="secondary" className="h-8 px-2.5 rounded-lg text-[11px] font-bold">
-              {filteredRows.length} Records
+              {filteredRows.length.toLocaleString('en-IN')} Records
             </Badge>
+            {completeness && (
+              <Badge
+                variant={completeness.status === 'incomplete' ? 'destructive' : 'outline'}
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-bold ${
+                  completeness.status === 'complete'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    : ''
+                }`}
+                title={completeness.summaryText}
+              >
+                {completeness.completenessPercent}% Complete
+              </Badge>
+            )}
           </div>
         </div>
 
         {/* Interactive Data Table */}
-        <div className="flex-1 overflow-auto p-4 max-h-[55vh]">
+        <div className={`flex-1 overflow-auto p-4 ${isFullScreen ? 'max-h-[72vh]' : 'max-h-[55vh]'}`}>
           {filteredRows.length === 0 ? (
             <div className="text-center py-16 space-y-3 bg-muted/10 rounded-2xl border border-dashed">
               <FileText className="h-10 w-10 text-muted-foreground/30 mx-auto" />
@@ -368,14 +463,14 @@ export function UniversalReportViewerDialog({
               </div>
             </div>
           ) : (
-            <div className="border rounded-2xl overflow-hidden shadow-sm bg-card">
+            <div className="border rounded-2xl overflow-x-auto shadow-sm bg-card">
               <Table>
                 <TableHeader className="bg-muted/50 sticky top-0 z-10">
                   <TableRow>
                     {reportData.columns.map((col) => (
                       <TableHead
                         key={col.id}
-                        className={`text-[11px] font-black uppercase tracking-wider text-muted-foreground h-9 px-3 ${
+                        className={`text-[11px] font-black uppercase tracking-wider text-muted-foreground h-9 px-3 whitespace-nowrap ${
                           col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                         }`}
                       >
@@ -385,8 +480,8 @@ export function UniversalReportViewerDialog({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRows.map((row, idx) => (
-                    <TableRow key={idx} className="hover:bg-muted/30 transition-colors text-xs font-medium">
+                  {visibleRows.map((row, idx) => (
+                    <TableRow key={safePageIndex * pageSize + idx} className="hover:bg-muted/30 transition-colors text-xs font-medium">
                       {reportData.columns.map((col) => {
                         const val = row[col.id];
                         const isCurrency = col.type === 'currency' || ((col.id.includes('amount') || col.id.includes('salary') || col.id.includes('demand') || col.id.includes('collected')) && col.type !== 'number');
@@ -456,17 +551,77 @@ export function UniversalReportViewerDialog({
           )}
         </div>
 
-        {/* Footer Notes */}
+        {/* Footer Notes & Pagination */}
         <div className="p-4 border-t bg-muted/10 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             {hasRows ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
-            <span>{hasRows ? 'Verified live records — SGPC Institutional Framework' : 'No live records available for the selected filters'}</span>
+            <span>{completeness?.summaryText || (hasRows ? 'Verified live records — SGPC Institutional Framework' : 'No live records available for the selected filters')}</span>
             {linkage?.sourceRoute && (
               <Link href={`${linkage.sourceRoute}?tab=${encodeURIComponent(linkage.sourceTab)}`} className="font-semibold text-primary hover:underline">
                 Open source slide
               </Link>
             )}
           </div>
+          {filteredRows.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                <SelectTrigger className="h-7 w-[110px] text-[11px] font-semibold rounded-lg">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="100">100 / page</SelectItem>
+                  <SelectItem value="250">250 / page</SelectItem>
+                  <SelectItem value="1000">1,000 / page</SelectItem>
+                  <SelectItem value="10000">10,000 / page</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 rounded-lg text-[11px]"
+                onClick={() => setPageIndex(0)}
+                disabled={safePageIndex === 0}
+              >
+                First
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 w-7 p-0 rounded-lg"
+                onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
+                disabled={safePageIndex === 0}
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <span className="font-semibold text-foreground px-1">
+                Page {safePageIndex + 1} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 w-7 p-0 rounded-lg"
+                onClick={() => setPageIndex((p) => Math.min(totalPages - 1, p + 1))}
+                disabled={safePageIndex >= totalPages - 1}
+                aria-label="Next page"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 rounded-lg text-[11px]"
+                onClick={() => setPageIndex(totalPages - 1)}
+                disabled={safePageIndex >= totalPages - 1}
+              >
+                Last
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

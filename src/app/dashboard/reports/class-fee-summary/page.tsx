@@ -38,6 +38,7 @@ import {
   SgpcFeeSessionRow
 } from '@/lib/sgpc-fee-proformas-data';
 import { useLanguage } from '@/context/language-context';
+import { resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,8 +55,12 @@ const numberFormatter = new Intl.NumberFormat('en-IN', {
 
 function ClassFeeSummaryContent() {
   const { isPunjabi } = useLanguage();
-  const { classFees, currentUser, studentReceipts, students, feeStructures, feeDiscounts } = useData();
+  const { classFees, currentUser, currentUserProfile, branches, currentBranchId, studentReceipts, students, feeStructures, feeDiscounts } = useData();
   const { toast } = useToast();
+  const schoolDetails = React.useMemo(
+    () => resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId),
+    [currentUserProfile, branches, currentBranchId]
+  );
 
   // Active view tab:
   // '2025-26': Official 20-col Budget-Comparative Report (FEE DETAIL {2024-25 To 2025-26}.xlsx Sheet 2)
@@ -130,7 +135,7 @@ function ClassFeeSummaryContent() {
 
     return {
       session: 'Live Active Academic Year',
-      schoolName: 'BABA AJAPAL SINGH KHALSA PUBLIC SCHOOL, NABHA',
+      schoolName: schoolDetails.name.toUpperCase(),
       titleGurmukhi: 'ਲਾਈਵ ਵਿਦਿਅਕ ਸੈਸ਼ਨ - ਰੀਅਲ-ਟਾਈਮ ਫੀਸ ਕੁਲੈਕਸ਼ਨ ਰਜਿਸਟਰ',
       titleEnglish: 'Live Academic Session - Real-time Firestore Ledger Sync',
       columnsType: '16-col-standard',
@@ -155,7 +160,7 @@ function ClassFeeSummaryContent() {
         carryoverArrearsToNextSession: totalOutstanding
       }
     };
-  }, [classFees, studentReceipts, students, feeStructures, feeDiscounts]);
+  }, [classFees, studentReceipts, students, feeStructures, feeDiscounts, schoolDetails.name]);
 
   const activeDataset: SgpcFeeSessionDataset = React.useMemo(() => {
     const base: SgpcFeeSessionDataset = (() => {
@@ -210,7 +215,7 @@ function ClassFeeSummaryContent() {
       // Row 1: Title
       wsData.push([activeDataset.schoolName]);
       wsData.push([]);
-      wsData.push([isComparative ? 'FEE REPORT {SESSION- 2025-26}' : 'FEE REPORT {SESSION- 2024-25}']);
+      wsData.push([`FEE REPORT {SESSION- ${activeDataset.session}}`]);
       wsData.push([]);
 
       // Row 5: Headers
@@ -374,7 +379,7 @@ function ClassFeeSummaryContent() {
       doc.setFontSize(13);
       doc.text(activeDataset.schoolName, doc.internal.pageSize.getWidth() / 2, 12, { align: 'center' });
       doc.setFontSize(10);
-      doc.text(`${activeDataset.titleEnglish} | Generated on ${format(new Date(), 'dd-MMM-yyyy')}`, doc.internal.pageSize.getWidth() / 2, 18, { align: 'center' });
+      doc.text(`${activeDataset.titleEnglish} | Period: ${activeDataset.session} | Generated on ${format(new Date(), 'dd-MMM-yyyy')}`, doc.internal.pageSize.getWidth() / 2, 18, { align: 'center' });
 
       const isComparative = activeDataset.columnsType === '20-col-comparative';
 

@@ -14,9 +14,9 @@ const IMAGE_TYPES: Record<string, string> = {
   webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon',
   avif: 'image/avif', apng: 'image/apng',
 };
-const MAX_SHEET_ROWS = 500;
-const MAX_SHEET_COLUMNS = 100;
-const MAX_TEXT_LENGTH = 250_000;
+const MAX_SHEET_ROWS = 100_000;
+const MAX_SHEET_COLUMNS = 1_000;
+const MAX_TEXT_LENGTH = 2_500_000;
 
 export function getPreviewKind(filename: string, mimeType: string): PreviewKind {
   const name = filename.toLowerCase();
@@ -24,6 +24,7 @@ export function getPreviewKind(filename: string, mimeType: string): PreviewKind 
   if (name.endsWith('.pdf') || mime === 'application/pdf' || mime === 'application/x-pdf') return 'pdf';
   if (Object.hasOwn(IMAGE_TYPES, name.split('.').pop() ?? '') || mime.startsWith('image/')) return 'image';
   if (/\.(xlsx|xlsm|xlsb|xls|csv|tsv|ods)$/.test(name) || /spreadsheet|excel|\bcsv\b|tab-separated-values/.test(mime)) return 'spreadsheet';
+  if (name.endsWith('.docx') || mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'text';
   if (/\.(txt|log|json|md|xml|html?|sql|dat|js|ts|css)$/.test(name) || /^text\/|\b(json|xml)\b/.test(mime)) return 'text';
   return 'unsupported';
 }
@@ -122,8 +123,33 @@ export async function readPreviewDocument(
   }
 
   if (kind === 'text') {
+    const lowerName = filename.toLowerCase();
+    if (lowerName.endsWith('.docx')) {
+      try {
+        const JSZip = (await import('jszip')).default;
+        signal.throwIfAborted();
+        const zip = await JSZip.loadAsync(bytes);
+        const docXml = await zip.file('word/document.xml')?.async('string');
+        if (docXml) {
+          const parsed = new DOMParser().parseFromString(docXml, 'application/xml');
+          const paragraphs = Array.from(parsed.getElementsByTagNameNS('*', 'p')).map((p) =>
+            Array.from(p.getElementsByTagNameNS('*', 't'))
+              .map((t) => t.textContent || '')
+              .join(''),
+          );
+          const extracted = paragraphs.filter((line) => line.length > 0).join('\n');
+          return {
+            kind,
+            text: extracted.slice(0, MAX_TEXT_LENGTH),
+            truncated: extracted.length > MAX_TEXT_LENGTH,
+          };
+        }
+      } catch {
+        // Fall back to raw text decoding if DOCX zip parsing fails.
+      }
+    }
     let text = new TextDecoder().decode(bytes);
-    if (filename.toLowerCase().endsWith('.json') && text.length <= MAX_TEXT_LENGTH) {
+    if (lowerName.endsWith('.json') && text.length <= MAX_TEXT_LENGTH) {
       try {
         text = JSON.stringify(JSON.parse(text), null, 2);
       } catch {
@@ -145,7 +171,9 @@ export async function drawPreviewPdfPage(
 ) {
   signal.throwIfAborted();
   const base = page.getViewport({ scale: 1 });
-  const scale = Math.min(requestedScale, 4096 / Math.max(base.width, base.height), Math.sqrt(8_000_000 / (base.width * base.height)));
+  const maxDimension = intent === 'print' ? 6144 : 4096;
+  const maxPixels = intent === 'print' ? 24_000_000 : 8_000_000;
+  const scale = Math.min(requestedScale, maxDimension / Math.max(base.width, base.height), Math.sqrt(maxPixels / (base.width * base.height)));
   const viewport = page.getViewport({ scale });
   canvas.width = Math.max(1, Math.ceil(viewport.width));
   canvas.height = Math.max(1, Math.ceil(viewport.height));
