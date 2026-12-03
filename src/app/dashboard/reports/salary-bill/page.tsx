@@ -222,7 +222,7 @@ const RearrangeColumnsDialog = ({
                         Rearrange Salary Components
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
-                        Reorder earnings and deductions. The table view, PDF export, and Excel export will immediately update to reflect your custom sequence. Columns with 0 across all records are automatically hidden.
+                        Reorder earnings and deductions. The table view, PDF export, and Excel export will immediately update to reflect your custom sequence. Every component is always shown so the bill displays the complete salary detail.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-2 py-4">
@@ -1069,21 +1069,14 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         return 'Draft';
     }, [statusFilter, filteredSalaries]);
 
+    // Every salary component is always shown so the bill carries the complete
+    // earnings, deductions and totals for each staff member. Zero-total columns
+    // are no longer dropped, because that hid details the bill must display.
     const visibleComponents = React.useMemo(() => {
-        const ordered = componentOrder
+        return componentOrder
             .map(id => ALL_SALARY_COMPONENTS.find(c => c.id === id))
             .filter(Boolean) as SalaryComponentColumn[];
-
-        if (filteredSalaries.length === 0) return ordered;
-
-        return ordered.filter(col => {
-            const sum = filteredSalaries.reduce((acc, s) => {
-                const emp = getEmployeeInfo(s.employeeId);
-                return acc + col.getValue(s, emp);
-            }, 0);
-            return sum > 0;
-        });
-    }, [componentOrder, filteredSalaries, getEmployeeInfo]);
+    }, [componentOrder]);
 
     const reportTotals = React.useMemo(() => {
         return filteredSalaries.reduce((acc, s) => {

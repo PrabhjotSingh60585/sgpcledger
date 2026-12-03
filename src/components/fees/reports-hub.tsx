@@ -1660,7 +1660,7 @@ export function ReportsHub({
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-2xs">
               <TableRow className="border-none">
                 {baseReportData.headers.map((head, idx) => {
-                  const isNumericHeader = isFeeMoneyColumn(head) || /%|rate|count|strength|enrolled/i.test(head);
+                  const isNumericHeader = isFeeMoneyColumn(head) || isFeeCountColumn(head) || /%|rate|count|strength|enrolled|ਗਿਣਤੀ/i.test(head);
                   const isSorted = sortColumnIndex === idx;
                   return (
                     <TableHead
@@ -1703,7 +1703,7 @@ export function ReportsHub({
                       const cellStr = String(cell ?? '').trim();
                       const header = String(baseReportData.headers[cIdx] || '');
                       const isMoneyColumn = isFeeMoneyColumn(header);
-                      const isNumericColumn = isMoneyColumn || /count|strength|enrolled|roll\s*no|^s\.?no\.?$|^sr\.?no\.?$|^#$/i.test(header);
+                      const isNumericColumn = isMoneyColumn || isFeeCountColumn(header) || /count|strength|enrolled|roll\s*no|^s\.?no\.?$|^sr\.?no\.?$|^#$/i.test(header);
                       const isRecoveryCell = cIdx === recoveryIndex;
                       const admission = admissionIndex >= 0 ? String(row[admissionIndex] ?? '').trim() : '';
                       const name = nameIndex >= 0 ? String(row[nameIndex] ?? '').trim() : '';
