@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const businessDate = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-}).format(new Date());
+}).formatToParts(new Date()).filter(part => ['year', 'month', 'day'].includes(part.type)).sort((a, b) => ['year', 'month', 'day'].indexOf(a.type) - ['year', 'month', 'day'].indexOf(b.type)).map(part => part.value).join('-');
 const dateValid = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(Date.parse(date + 'T00:00:00Z')) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
 const money = (amount: number) => Math.round(amount * 100) / 100;
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const date = searchParams.get('date') || businessDate();
   const reqBranchId = searchParams.get('branchId') || (principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : undefined));
 
-  if (!reqBranchId) {
+  if (!reqBranchId || reqBranchId.includes('/')) {
     return jsonError('Branch ID is required.', 400);
   }
 
@@ -36,9 +36,9 @@ export async function GET(request: Request) {
   const isCentral = role === 'auditor' || role === 'secretary_education' || role === 'head_office';
   if (!isCentral && role !== 'branch' && role !== 'principal') return jsonError('Daily closing access denied.', 403);
   if (!dateValid(date)) return jsonError('Invalid business date.', 400);
-  const ownBranch = String((principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : undefined)) || principal.profile.branchId || principal.profile.branchCode || '').trim().toLowerCase();
+  const ownBranch = String(principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : '')).trim();
 
-  if (!isCentral && ownBranch !== String(reqBranchId).trim().toLowerCase()) {
+  if (!isCentral && ownBranch !== String(reqBranchId).trim()) {
     return jsonError('Access to another branch daily closing record is forbidden.', 403);
   }
 
@@ -86,13 +86,14 @@ export async function POST(request: Request) {
     return jsonError('Request body must be valid JSON.', 400);
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Expected a JSON object.', 400);
   const closingDate = String(body.closingDate || '').trim();
   const branchId = String(body.branchId || (principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : undefined)) || '').trim();
 
   if (!dateValid(closingDate) || closingDate > businessDate()) {
     return jsonError('A valid closing date formatted YYYY-MM-DD is required.', 400);
   }
-  if (!branchId) {
+  if (!branchId || branchId.includes('/')) {
     return jsonError('Branch identifier is required.', 400);
   }
 
@@ -100,10 +101,11 @@ export async function POST(request: Request) {
   const isCentral = role === 'auditor';
   const isPrincipal = role === 'principal';
   if (role !== 'branch' && !isCentral && !isPrincipal) return jsonError('Daily closing mutation denied.', 403);
-  if (body.status !== 'draft' && body.status !== 'locked') return jsonError('Unsupported closing status.', 400);
-  const ownBranch = String((principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : undefined)) || principal.profile.branchId || principal.profile.branchCode || '').trim().toLowerCase();
+  const requestedStatus = body.status;
+  if (requestedStatus !== 'draft' && requestedStatus !== 'locked') return jsonError('Unsupported closing status.', 400);
+  const ownBranch = String(principal.profile.branchId || principal.profile.branchCode || (principal.isBranch ? principal.uid : '')).trim();
 
-  if (!isCentral && ownBranch !== branchId.toLowerCase()) {
+  if (!isCentral && ownBranch !== branchId) {
     return jsonError('You cannot manage daily closings for another branch.', 403);
   }
 
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
         if (!isCentral && !isPrincipal) {
           return { status: 403, error: 'Only the Principal, Auditor, or Admin may reopen a locked daily closing.' };
         }
-        if (!body.reopenReason || body.reopenReason.trim().length < 8) {
+        if (typeof body.reopenReason !== 'string' || body.reopenReason.trim().length < 8) {
           return { status: 400, error: 'Reopening a closed day requires an audit reason of at least 8 characters.' };
         }
 
@@ -162,6 +164,7 @@ export async function POST(request: Request) {
           counts.some(value => typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)) {
         return { status: 400, error: 'Invalid closing amounts or counts.' };
       }
+      if (body.denominations && (typeof body.denominations !== 'object' || Array.isArray(body.denominations))) return { status: 400, error: 'Invalid denominations.' };
       const denominations = body.denominations || {};
       const noteValues = { d500: 500, d200: 200, d100: 100, d50: 50, d20: 20, d10: 10 } as const;
       let counted = 0;
@@ -195,7 +198,7 @@ export async function POST(request: Request) {
         unverifiedOnlinePaymentsCount: Number(body.unverifiedOnlinePaymentsCount || 0),
         vouchersGeneratedCount: Number(body.vouchersGeneratedCount || 0),
         missingSupportingDocsCount: Number(body.missingSupportingDocsCount || 0),
-        status: body.status,
+        status: requestedStatus,
         closedByUid: principal.uid,
         closedByName: principal.profile.displayName || principal.profile.name || principal.uid,
         closedAt: now,
