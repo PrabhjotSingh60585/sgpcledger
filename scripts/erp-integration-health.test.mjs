@@ -23,9 +23,15 @@ check('Tally import has ERP reconciliation and mapping contracts', [
   'src/lib/tally-erp-bridge.ts', 'src/components/accounts/tally-erp-reconciliation-bridge.tsx',
   'src/app/api/tally/route.ts',
 ], [['mapping', /mapping/i], ['reconciliation', /reconcil/i], ['Tally API', /tally/i]]);
-check('Banking includes reconciliation route and ledger bridge', [
-  'src/app/dashboard/banking/reconciliation/page.tsx', 'src/lib/financial-slides-bridge.ts',
-], [['bank reconciliation', /reconcil/i], ['bank identity', /bank/i]]);
+check('Legacy banking reconciliation route opens the canonical BRS ledger workspace', [
+  'src/app/dashboard/banking/reconciliation/page.tsx',
+  'src/app/dashboard/brs/page.tsx',
+  'src/app/dashboard/brs/brs-client.tsx',
+], [
+  ['legacy URL redirects to BRS', /redirect\(['"]\/dashboard\/brs['"]\)/],
+  ['BRS workspace renders', /BRSClient/],
+  ['BRS reads posted accounting journals', /accounting_journal_entries/],
+]);
 check('Biometric ingestion and attendance mapping exist', [
   'src/app/api/biometric/sync/route.ts', 'src/lib/attendance-academic-bridge.ts',
 ], [['attendance records', /attendan|punch/i], ['employee mapping', /employee|staff|biometric/i]]);

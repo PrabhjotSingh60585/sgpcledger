@@ -35,7 +35,8 @@ const POLICIES: Record<string, ApprovalPolicy> = {
 };
 
 function key(module: string): string {
-  return String(module || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  const normalized = String(module || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  return normalized === 'bill' || normalized === 'bills' ? 'purchase bill' : normalized;
 }
 
 /** Unknown workflows fail closed: they require an auditor and secretary policy review. */

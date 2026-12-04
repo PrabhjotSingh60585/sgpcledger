@@ -220,18 +220,19 @@ test('Item 5/8: Approval Integrity — ₹5,000 threshold bypass attempts are bl
     id: 'req_high',
     branchId: 'branch_nabha',
     entityType: 'bill',
+    module: 'bill',
     entityId: 'b_high_1',
     amount: 5001,
-    currentStage: 'Pending_Admin',
+    currentStage: 'Pending_Auditor',
     version: 2,
     auditTrail: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
 
-  // Admin approves high bill -> must advance to Pending_Secretary_Education, NOT Approved!
+  // Auditor approves high bill -> must advance to Pending_Secretary_Education, NOT Approved!
   highBill = ApprovalWorkflowEngine.transitionStage(highBill, 'approve', {
-    uid: 'u_admin', email: 'admin@sgpc.edu', role: 'Admin',
+    uid: 'u_auditor', email: 'auditor@sgpc.edu', role: 'Auditor',
   });
   assert.notEqual(highBill.currentStage, 'Approved', 'High bill cannot be finalized without Secretary Education');
   assert.equal(highBill.currentStage, 'Pending_Secretary_Education');

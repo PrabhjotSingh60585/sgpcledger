@@ -232,7 +232,7 @@ export class ApprovalWorkflowEngine {
       throw new Error(`Role '${actor.role}' is not authorized to approve at stage '${request.currentStage}'.`);
     }
 
-    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount, request.module);
+    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount, request.module || request.entityType);
     const newAudit: AuditActionLog = {
       id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       stage: nextStage,

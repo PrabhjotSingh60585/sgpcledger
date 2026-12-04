@@ -293,7 +293,7 @@ test('3.1 Salary/Advances: Salary details are encrypted at rest and role-gated',
 /* 4. Approval Workflow Engine & ₹5,000 Threshold                           */
 /* ========================================================================= */
 
-test('4.1 Approval Workflow: Bill under ₹5,000 completes at Admin without Secretary Education', () => {
+test('4.1 Approval Workflow: Bill under ₹5,000 completes after Principal and Auditor review', () => {
   let req = {
     id: 'req_under_5k',
     branchId: 'branch_nabha',
@@ -313,25 +313,26 @@ test('4.1 Approval Workflow: Bill under ₹5,000 completes at Admin without Secr
   });
   assert.equal(req.currentStage, 'Pending_Principal');
 
-  // 2. Principal Approves -> Pending_Admin
+  // 2. Principal Approves -> Pending_Auditor
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
     uid: 'u_principal', email: 'principal@sgpc.edu', role: 'Principal',
   });
-  assert.equal(req.currentStage, 'Pending_Admin');
+  assert.equal(req.currentStage, 'Pending_Auditor');
 
-  // 3. Admin Approves -> Completes at Approved!
+  // 3. Auditor approves; below-threshold bills do not require Secretary Education.
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
-    uid: 'u_admin', email: 'iadesgpc@gmail.com', role: 'Admin',
+    uid: 'u_auditor', email: 'auditor@sgpc.edu', role: 'Auditor',
   });
-  assert.equal(req.currentStage, 'Approved', 'Bill <= ₹5,000 should complete at Admin without Secretary Education');
+  assert.equal(req.currentStage, 'Approved', 'Bill below ₹5,000 should complete after Principal and Auditor review');
   assert.equal(req.auditTrail.length, 3);
 });
 
-test('4.2 Approval Workflow: Bill over ₹5,000 mandates Secretary Education approval', () => {
+test('4.2 Approval Workflow: Bill at or over ₹5,000 mandates Secretary Education approval', () => {
   let req = {
     id: 'req_over_5k',
     branchId: 'branch_nabha',
     entityType: 'bill',
+    module: 'bill',
     entityId: 'bill_202',
     amount: 12500, // > ₹5,000
     currentStage: 'Draft',
@@ -347,15 +348,15 @@ test('4.2 Approval Workflow: Bill over ₹5,000 mandates Secretary Education app
   });
   assert.equal(req.currentStage, 'Pending_Principal');
 
-  // 2. Principal Approves -> Pending_Admin
+  // 2. Principal Approves -> Pending_Auditor
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
     uid: 'u_principal', email: 'principal@sgpc.edu', role: 'Principal',
   });
-  assert.equal(req.currentStage, 'Pending_Admin');
+  assert.equal(req.currentStage, 'Pending_Auditor');
 
-  // 3. Admin Approves -> Must transition to Pending_Secretary_Education!
+  // 3. Auditor approves -> Must transition to Pending_Secretary_Education!
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
-    uid: 'u_admin', email: 'iadesgpc@gmail.com', role: 'Admin',
+    uid: 'u_auditor', email: 'auditor@sgpc.edu', role: 'Auditor',
   });
   assert.equal(req.currentStage, 'Pending_Secretary_Education', 'Bill > ₹5,000 must escalate to Secretary Education');
 
@@ -372,6 +373,7 @@ test('4.3 Approval Workflow: Super Admin attempting operational approval is stri
     id: 'req_superadmin_block',
     branchId: 'branch_nabha',
     entityType: 'bill',
+    module: 'bill',
     entityId: 'bill_303',
     amount: 2000,
     currentStage: 'Pending_Principal',
@@ -398,7 +400,7 @@ test('4.4 Approval Workflow: Rejection and Return require descriptive reasons', 
     entityType: 'bill',
     entityId: 'bill_404',
     amount: 3000,
-    currentStage: 'Pending_Admin',
+    currentStage: 'Pending_Auditor',
     version: 1,
     auditTrail: [],
     createdAt: new Date().toISOString(),
@@ -409,7 +411,7 @@ test('4.4 Approval Workflow: Rejection and Return require descriptive reasons', 
   assert.throws(
     () => {
       ApprovalWorkflowEngine.transitionStage(req, 'reject', {
-        uid: 'u_admin', email: 'admin@sgpc.edu', role: 'Admin',
+        uid: 'u_auditor', email: 'auditor@sgpc.edu', role: 'Auditor',
       }, 'no');
     },
     /rejection reason of at least 5 characters is required/
@@ -417,7 +419,7 @@ test('4.4 Approval Workflow: Rejection and Return require descriptive reasons', 
 
   // Valid reason creates immutable audit log
   const rejected = ApprovalWorkflowEngine.transitionStage(req, 'reject', {
-    uid: 'u_admin', email: 'admin@sgpc.edu', role: 'Admin',
+    uid: 'u_auditor', email: 'auditor@sgpc.edu', role: 'Auditor',
   }, 'Quotation vendor GSTIN is inactive on portal');
 
   assert.equal(rejected.currentStage, 'Rejected');
