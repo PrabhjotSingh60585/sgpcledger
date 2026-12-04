@@ -472,6 +472,20 @@ html[data-sgpc-desktop="1"] :focus-visible {
     --desktop-v6-muted: #B7C8DE;
     --desktop-v6-focus: #67D5E9;
   }
+
+  /* The shell and status bar are painted from render-time Tailwind classes, not from
+   * the tokens above, so they kept a light frame around the dark v6 surfaces. Give
+   * them the same values the `dark` preset uses so `system` in OS dark mode renders
+   * as `dark`. The document canvas and report output stay light, exactly as `dark`. */
+  html[data-sgpc-desktop="1"][data-sgpc-theme="system"] .sgpc-v6-shell {
+    background: #020617;
+    color: #F1F5F9;
+  }
+  html[data-sgpc-desktop="1"][data-sgpc-theme="system"] .sgpc-v6-status {
+    background: #0F172A;
+    border-color: #1E293B;
+    color: #CBD5E1;
+  }
 }
 
 @media screen {
