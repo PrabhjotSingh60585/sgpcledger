@@ -765,6 +765,7 @@ const EditableSalaryRow = ({
 
 const LivePreviewTable = React.memo(({
     filteredSalaries,
+    isLoading,
     allSalaries,
     getEmployeeInfo,
     employeeGroups,
@@ -777,6 +778,7 @@ const LivePreviewTable = React.memo(({
     reportTotals
 }: {
     filteredSalaries: Salary[],
+    isLoading: boolean,
     allSalaries: Salary[],
     getEmployeeInfo: (id: string) => Employee,
     employeeGroups: EmployeeGroup[],
@@ -788,6 +790,13 @@ const LivePreviewTable = React.memo(({
     visibleComponents?: SalaryComponentColumn[],
     reportTotals?: any
 }) => {
+    if (isLoading) return (
+        <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground" role="status" aria-live="polite">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="font-black uppercase text-xs tracking-widest">Loading salary sheet preview…</p>
+        </div>
+    );
+
     if (filteredSalaries.length === 0) return (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground opacity-30">
             <Calculator className="h-12 w-12 mb-4" />
@@ -879,7 +888,7 @@ const LivePreviewTable = React.memo(({
 LivePreviewTable.displayName = 'LivePreviewTable';
 
 function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boolean }) {
-    const { employees, salaries, branches, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, currentBranchId, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
+    const { employees, salaries, isSalariesLoading, branches, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, currentBranchId, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
     const db = useFirestore();
     const { toast } = useToast();
     const schoolDetails = React.useMemo(
@@ -1148,6 +1157,20 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             : `${format(new Date(year, startMonth - 1), 'MMM').toUpperCase()} - ${format(new Date(year, endMonth - 1), 'MMM yyyy').toUpperCase()}`;
     }, [startMonth, endMonth, year]);
 
+    const reportBranchName = React.useMemo(() => {
+        if (isAdmin && !selectedUserIdForAdmin) return 'All Branches';
+        if (isAdmin) {
+            const selectedBranch = safeNonAdminUsers.find(user => user.uid === selectedUserIdForAdmin);
+            if (selectedBranch?.displayName) return selectedBranch.displayName;
+        }
+        return schoolDetails.name;
+    }, [isAdmin, selectedUserIdForAdmin, safeNonAdminUsers, schoolDetails.name]);
+    const reportGroupName = React.useMemo(() => {
+        if (groupFilter === 'all') return 'All Groups';
+        if (groupFilter === 'unassigned') return 'Unassigned';
+        return employeeGroups.find(group => group.id === groupFilter)?.name || 'Selected Group';
+    }, [groupFilter, employeeGroups]);
+
     const handleRowChange = async (id: string, updated: Salary) => {
         if (!db) return;
         try {
@@ -1196,19 +1219,19 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             doc.text('PRELIMINARY SALARY BILL (DRAFT ESTIMATE - NOT SANCTIONED)', pageWidth / 2, 43, { align: 'center' });
             doc.setFontSize(8.5);
             doc.setTextColor(100, 116, 139);
-            doc.text(`BRANCH WORKING ESTIMATE  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [DRAFT PREVIEW]`, pageWidth / 2, 55, { align: 'center' });
+            doc.text(`BRANCH: ${reportBranchName}  |  GROUP: ${reportGroupName}  |  PERIOD: ${reportPeriod}  |  STATUS: DRAFT PREVIEW`, pageWidth / 2, 55, { align: 'center', maxWidth: pageWidth - 60 });
         } else if (docState === 'Submitted') {
             doc.setTextColor(29, 78, 216);
             doc.text('SALARY BILL SUBMITTED FOR SANCTION (AWAITING ADMINISTRATIVE APPROVAL)', pageWidth / 2, 43, { align: 'center' });
             doc.setFontSize(8.5);
             doc.setTextColor(100, 116, 139);
-            doc.text(`OFFICIALLY SUBMITTED TO CENTRAL AUDIT  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [SUBMITTED]`, pageWidth / 2, 55, { align: 'center' });
+            doc.text(`BRANCH: ${reportBranchName}  |  GROUP: ${reportGroupName}  |  PERIOD: ${reportPeriod}  |  STATUS: SUBMITTED`, pageWidth / 2, 55, { align: 'center', maxWidth: pageWidth - 60 });
         } else {
             doc.setTextColor(15, 23, 42);
             doc.text(`CONSOLIDATED SALARY DISBURSEMENT BILL (SANCTIONED & APPROVED)`, pageWidth / 2, 43, { align: 'center' });
             doc.setFontSize(8.5);
             doc.setTextColor(100, 116, 139);
-            doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [APPROVED]`, pageWidth / 2, 55, { align: 'center' });
+            doc.text(`BRANCH: ${reportBranchName}  |  GROUP: ${reportGroupName}  |  PERIOD: ${reportPeriod}  |  STATUS: APPROVED`, pageWidth / 2, 55, { align: 'center', maxWidth: pageWidth - 60 });
         }
         doc.setTextColor(0, 0, 0);
 
@@ -1702,7 +1725,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const remittanceRow3 = ['Total Compliance Fund', Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds)];
 
         const schoolTitleRow = [schoolDetails.name.toUpperCase()];
-        const periodTitleRow = [`SALARY BILL (${docState.toUpperCase()})  |  PERIOD: ${currentReportPeriod}`];
+        const periodTitleRow = [`BRANCH: ${reportBranchName}  |  GROUP: ${reportGroupName}  |  PERIOD: ${currentReportPeriod}  |  STATUS: ${docState.toUpperCase()}`];
 
         const allSheetRows = [
             schoolTitleRow,
@@ -1950,6 +1973,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                         <Button
                             variant="outline"
                             className="rounded-2xl font-bold h-12 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
+                            onClick={() => window.location.reload()}
+                            title="Reload the latest salary sheet data"
+                        >
+                            <RefreshCw className="mr-2 h-4 w-4" /> Refresh Sheet
+                        </Button>
+
+                        <Button
+                            variant="outline"
+                            className="rounded-2xl font-bold h-12 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 shadow-sm"
                             onClick={() => setIsRearrangeOpen(true)}
                         >
                             <SlidersHorizontal className="mr-2 h-4 w-4 text-primary" /> Rearrange Columns
@@ -2075,6 +2107,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 <Suspense fallback={<div className="p-20 text-center animate-pulse text-slate-900">Scanning registry...</div>}>
                     <LivePreviewTable
                         filteredSalaries={filteredSalaries}
+                        isLoading={isSalariesLoading}
                         allSalaries={salaries}
                         getEmployeeInfo={getEmployeeInfo}
                         employeeGroups={employeeGroups}
