@@ -44,6 +44,7 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
 import {
   selectDailyClosingAdvances,
   selectDailyClosingCashBookReceipts,
@@ -79,6 +80,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     cashBookEntries,
     branches,
     allUsers,
+    branchRecordStatuses,
   } = useData();
 
   const { toast } = useToast();
@@ -112,6 +114,11 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   const canApproveClosing = portalId === 'principal' || portalId === 'auditor';
   const canReopenClosing = canApproveClosing || portalId === 'secretary_education';
   const isReadOnly = isLocked || isSubmitted;
+  const closingSourceState = getFinancialSourcesState([
+    branchRecordStatuses.studentReceipts,
+    branchRecordStatuses.expenses,
+    branchRecordStatuses.advances,
+  ]);
 
   React.useEffect(() => {
     if (isReadOnly) setStep(4);
@@ -272,6 +279,10 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   };
 
   const handleSaveClosing = async (status: 'draft' | 'submitted' | 'locked') => {
+    if (closingSourceState !== 'ready') {
+      toast({ variant: 'destructive', title: 'Closing source data unavailable', description: 'Fee receipts, expenses, and advances must finish loading successfully before a closing can be saved or approved.' });
+      return;
+    }
     if (!currentBranchId) {
       toast({ title: 'Error', description: 'Branch context not found.', variant: 'destructive' });
       return;
@@ -368,6 +379,28 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
       setIsSaving(false);
     }
   };
+
+  if (open && closingSourceState !== 'ready') {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-xl rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Daily closing source data {closingSourceState === 'loading' ? 'is loading' : 'is unavailable'}</DialogTitle>
+            <DialogDescription>
+              Fee receipts, expenses, and advances must be available before a closing can be edited, submitted, or approved.
+            </DialogDescription>
+          </DialogHeader>
+          {existingClosing && (
+            <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+              <p className="font-semibold">Saved record: {existingClosing.status} · {existingClosing.closingDate}</p>
+              <p className="mt-1 text-muted-foreground">Stored expected cash {INR(existingClosing.expectedClosingCash)}; counted cash {INR(existingClosing.actualPhysicalCash)}. These are saved values, not live recalculations.</p>
+            </div>
+          )}
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

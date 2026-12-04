@@ -43,6 +43,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { formatLocalDateKey, summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys } from '@/lib/branch-alias-resolver';
+import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
 import { Switch } from '@/components/ui/switch';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts, saveStoredAccounts } from '@/lib/accounts-store';
 import { registerFinancialEvidence } from '@/lib/evidence/central-evidence-service';
@@ -57,7 +58,8 @@ const inr = (val: number) =>
   }).format(val);
 
 export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHand?: () => void } = {}) {
-  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, currentUserRole, currentUser, employees, bankDetails, accounts, branches, allUsers } = useData();
+  const { studentReceipts, updateStudentReceipt, currentUserProfile, currentBranchId, currentUserRole, currentUser, employees, bankDetails, accounts, branches, allUsers, branchRecordStatuses } = useData();
+  const receiptSourceState = getFinancialSourcesState([branchRecordStatuses.studentReceipts]);
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
 
@@ -512,6 +514,10 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
   };
 
   const handleCloseCounterAndPost = () => {
+    if (receiptSourceState !== 'ready') {
+      toast({ variant: 'destructive', title: 'Receipt data unavailable', description: 'Wait for fee receipt records to load successfully before closing or posting the counter.' });
+      return;
+    }
     if (systemTotal <= 0) {
       toast({
         variant: 'destructive',
@@ -766,6 +772,10 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
   };
 
   const handleDepositCashInBank = async () => {
+    if (receiptSourceState !== 'ready') {
+      toast({ variant: 'destructive', title: 'Receipt data unavailable', description: 'Wait for fee receipt records to load successfully before depositing counter cash.' });
+      return;
+    }
     const amt = Number(depositAmount);
     if (!amt || amt <= 0) {
       toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Enter a positive cash deposit amount.' });
@@ -898,6 +908,19 @@ export function DailyCounterSettlementTab({ onOpenCashInHand }: { onOpenCashInHa
       setIsSubmittingDeposit(false);
     }
   };
+
+  if (receiptSourceState !== 'ready') {
+    return (
+      <Card role={receiptSourceState === 'error' ? 'alert' : 'status'} className="border-amber-300 bg-amber-50">
+        <CardHeader>
+          <CardTitle>{receiptSourceState === 'loading' ? 'Loading fee receipt records' : 'Fee receipt records unavailable'}</CardTitle>
+          <CardDescription>
+            Counter totals, deposits, and closure posting are paused until the authenticated receipt source is ready.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">

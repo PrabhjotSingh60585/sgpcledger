@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import { useAccountingRequest } from '@/hooks/use-accounting-request';
 import { useToast } from '@/hooks/use-toast';
 import { formatLocalDateKey, summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
+import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
 import { isCentralOversightUser, resolveBranchKeys } from '@/lib/branch-alias-resolver';
 import { RaiseAuditObjectionButton } from '@/components/audit/audit-objection-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -62,10 +63,11 @@ export function CashInHandDesk({
   onOpenFeeCounter?: () => void;
   onOpenSettlement?: () => void;
 } = {}) {
-  const { employees, currentBranchId, currentUserProfile, currentUserRole, currentUser, studentReceipts, branches, allUsers } = useData();
+  const { employees, currentBranchId, currentUserProfile, currentUserRole, currentUser, studentReceipts, branches, allUsers, branchRecordStatuses } = useData();
   const { toast } = useToast();
   const authorizedFetch = useAccountingRequest();
   const branchId = currentBranchId || currentUserProfile?.branchId || '';
+  const feeReceiptSourceState = getFinancialSourcesState([branchRecordStatuses.studentReceipts]);
   const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
   const resolvedBranchKeys = React.useMemo(() => {
     if (isCentralView) return 'all' as const;
@@ -250,7 +252,7 @@ export function CashInHandDesk({
     [studentReceipts, resolvedBranchKeys, cashDate]);
   const cashReceipts = feeCounterSummary.cashReceipts;
   const cashForDate = feeCounterSummary.cashAmount;
-  const counterCashVariance = counterClosure
+  const counterCashVariance = counterClosure && feeReceiptSourceState === 'ready'
     ? cashForDate - Number(counterClosure.systemCash || 0)
     : null;
   const alreadyAssigned = records.filter(r => r.cashDate === cashDate)
@@ -261,7 +263,7 @@ export function CashInHandDesk({
 
   // Auto-adjust cash custody records if same-day receipts were deleted after opening counter
   React.useEffect(() => {
-    if (!branchId || typeof window === 'undefined') return;
+    if (!branchId || typeof window === 'undefined' || feeReceiptSourceState !== 'ready') return;
     const sameDayRecords = records.filter(r => r.cashDate === cashDate);
     const sameDayPending = sameDayRecords.reduce((sum, r) => sum + r.pending, 0);
     const maxPermitted = Math.max(0, cashForDate - directDeposits);
@@ -284,10 +286,10 @@ export function CashInHandDesk({
       setRecords(updated);
       saveLocalHandovers(updated);
     }
-  }, [records, cashDate, cashForDate, directDeposits, branchId, saveLocalHandovers]);
+  }, [records, cashDate, cashForDate, directDeposits, branchId, feeReceiptSourceState, saveLocalHandovers]);
 
   const cashInHand = records.reduce((sum, r) => {
-    if (r.cashDate === cashDate) {
+    if (r.cashDate === cashDate && feeReceiptSourceState === 'ready') {
       // Dynamic capping ensures cash in hand never exceeds actual receipt cash when deleted on same day
       const maxPossible = Math.max(0, cashForDate - directDeposits);
       return sum + Math.min(r.pending, maxPossible);
@@ -299,8 +301,13 @@ export function CashInHandDesk({
   const unverifiedPolicies = records.filter(record => !record.policyVerified).length;
   const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
   const canSubmit = !saving && Boolean(branchId);
+  const canCreateCashHandover = canSubmit && feeReceiptSourceState === 'ready';
 
   const create = async () => {
+    if (feeReceiptSourceState !== 'ready') {
+      toast({ variant: 'destructive', title: 'Fee receipt records unavailable', description: 'Wait for fee receipts to load successfully before recording a cash handover.' });
+      return;
+    }
     if (!cashierId || !staffId || cashierId === staffId || !amount || Number(amount) <= 0) {
       toast({ variant: 'destructive', title: 'Select different cashier and handover staff, with a valid amount' }); return;
     }
@@ -529,7 +536,7 @@ export function CashInHandDesk({
           <div>
             <p className="text-sm font-black text-indigo-950">Connected Fee Counter • {cashDate}</p>
             <p className="text-xs text-indigo-800">
-              {cashReceipts.length} cash receipts · {money(cashForDate)} ·
+              {feeReceiptSourceState === 'ready' ? `${cashReceipts.length} cash receipts · ${money(cashForDate)}` : 'Fee receipt totals unavailable'} ·
               {counterClosure ? ' Counter close recorded in this browser' : ' No local counter-close record for this date'}
             </p>
             <p className="text-[10px] text-indigo-700 mt-1">
@@ -558,6 +565,11 @@ export function CashInHandDesk({
           </div>
         )}
       </div>
+      {feeReceiptSourceState !== 'ready' && (
+        <div role={feeReceiptSourceState === 'error' ? 'alert' : 'status'} className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          Fee receipt records are {feeReceiptSourceState === 'loading' ? 'loading' : 'unavailable'}. Receipt totals and handover creation are paused; existing custody records are shown without being capped against a temporary zero.
+        </div>
+      )}
       {depositError && hasLoaded && (
         <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
           <p className="text-sm font-black">Cash custody connected · Bank deposit register temporarily unavailable</p>
@@ -590,8 +602,8 @@ export function CashInHandDesk({
       )}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {[
-          { title: 'Cash Collected', value: cashForDate, note: 'Selected date', icon: Wallet, style: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-700' },
-          { title: 'Available to Handover', value: availableCash, note: depositError ? 'Estimate · checked by server on save' : 'Unassigned receipts', icon: HandCoins, style: 'border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50 text-blue-700' },
+          { title: 'Cash Collected', value: cashForDate, requiresReceiptSource: true, note: 'Selected date', icon: Wallet, style: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-700' },
+          { title: 'Available to Handover', value: availableCash, requiresReceiptSource: true, note: depositError ? 'Estimate · checked by server on save' : 'Unassigned receipts', icon: HandCoins, style: 'border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50 text-blue-700' },
           { title: 'Staff Custody', value: cashInHand, note: String(activeStaff) + ' custodians', icon: Users, style: 'border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 text-violet-700' },
           { title: 'Bank Deposited', value: directDeposits, note: 'Posted on selected date', icon: Landmark, style: 'border-cyan-200 bg-gradient-to-br from-cyan-50 to-blue-50 text-cyan-700' },
           { title: 'Overdue Cash', value: overdueCash, note: 'After 2 banking days', icon: AlertTriangle, style: 'border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 text-amber-700' },
@@ -600,7 +612,7 @@ export function CashInHandDesk({
           <Card key={card.title} className={'rounded-3xl border shadow-sm transition-shadow hover:shadow-md ' + card.style}>
             <CardContent className="p-4">
               <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-extrabold uppercase text-slate-700">{card.title}</p><card.icon className="h-5 w-5 shrink-0" /></div>
-              <p className="mt-3 text-xl font-black font-mono text-slate-900 tabular-nums break-all">{hasLoaded ? money(card.value) : '—'}</p>
+              <p className="mt-3 text-xl font-black font-mono text-slate-900 tabular-nums break-all">{hasLoaded && (!card.requiresReceiptSource || feeReceiptSourceState === 'ready') ? money(card.value) : '—'}</p>
               <p className="mt-1 text-[10px] text-slate-500">{card.note}</p>
             </CardContent>
           </Card>
@@ -624,7 +636,7 @@ export function CashInHandDesk({
         <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div className="md:col-span-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-xs text-indigo-950 flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-indigo-700 shrink-0" />
-            <span><strong>Fee Counter Integration Rule:</strong> Cash in Hand updates strictly from Fee Counter collections ({money(availableCash)} unassigned). Manual creation of cash without counter receipts is blocked.</span>
+            <span><strong>Fee Counter Integration Rule:</strong> Cash in Hand updates strictly from Fee Counter collections ({feeReceiptSourceState === 'ready' ? `${money(availableCash)} unassigned` : 'receipt source unavailable'}). Manual creation of cash without counter receipts is blocked.</span>
           </div>
           <div className="space-y-1"><Label>Collection date</Label><Input type="date" value={cashDate} max={indiaDate()} onChange={e => setCashDate(e.target.value)} /></div>
           <div className="space-y-1"><Label>First cashier</Label>
@@ -638,9 +650,9 @@ export function CashInHandDesk({
             </Select>
           </div>
           <div className="space-y-1"><Label>Cash amount (₹)</Label><Input type="number" min="1" step=".01" value={amount} onChange={e => setAmount(e.target.value)} /></div>
-          <Button onClick={() => void create()} disabled={!canSubmit || !branchId || !cashierId || !staffId || cashierId === staffId || Number(amount) <= 0 || Number(amount) > availableCash || availableCash <= 0} className="w-full"><PlusCircle className="h-4 w-4 mr-2" /> Record First Handover</Button>
+          <Button onClick={() => void create()} disabled={!canCreateCashHandover || !branchId || !cashierId || !staffId || cashierId === staffId || Number(amount) <= 0 || Number(amount) > availableCash || availableCash <= 0} className="w-full"><PlusCircle className="h-4 w-4 mr-2" /> Record First Handover</Button>
           <div className="md:col-span-4 space-y-1"><Label>Handover remarks</Label><Input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Why cash could not be deposited today" /></div>
-          <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{money(cashForDate)}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Bank deposited: <b>{money(directDeposits)}</b> · Available for handover: <b>{money(availableCash)}</b></p>
+          <p className="md:col-span-4 text-xs text-slate-600">Selected-day cash receipts: <b>{feeReceiptSourceState === 'ready' ? money(cashForDate) : '—'}</b> · Already handed over: <b>{money(alreadyAssigned)}</b> · Bank deposited: <b>{money(directDeposits)}</b> · Available for handover: <b>{feeReceiptSourceState === 'ready' ? money(availableCash) : '—'}</b></p>
         </CardContent>
       </Card>
 

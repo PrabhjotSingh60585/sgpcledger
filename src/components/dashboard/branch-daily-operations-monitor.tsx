@@ -33,6 +33,7 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { getFinancialSourcesState } from '@/lib/financial-source-readiness';
 import {
   selectDailyClosingCashBookReceipts,
   selectDailyClosingExpenses,
@@ -60,6 +61,7 @@ export function BranchDailyOperationsMonitor() {
     cashBookEntries,
     branches,
     allUsers,
+    branchRecordStatuses,
   } = useData();
 
   const todayStr = React.useMemo(() => formatLocalDateKey(), []);
@@ -165,6 +167,21 @@ export function BranchDailyOperationsMonitor() {
 
   const totalAttentionCount =
     unverifiedPayments.length + missingAttachments.length + overdueAdvances.length;
+
+  const financialSourceState = getFinancialSourcesState([
+    branchRecordStatuses.studentReceipts,
+    branchRecordStatuses.expenses,
+    branchRecordStatuses.advances,
+  ]);
+
+  if (financialSourceState !== 'ready') {
+    return (
+      <div role={financialSourceState === 'error' ? 'alert' : 'status'} className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        <p className="font-semibold">Daily operations totals are {financialSourceState === 'loading' ? 'loading' : 'unavailable'}.</p>
+        <p className="mt-1">Fee receipts, approved expenses, and advances must load before these financial totals can be shown.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-4 animate-in fade-in duration-300">
