@@ -1875,6 +1875,8 @@ export type CashBookEntry = {
   description: string;
   amount: number;
   entryType: 'Receipt' | 'Payment';
+  paymentMode?: 'Cash' | 'Bank' | 'Cheque' | string;
+  status?: string;
   internalReference: string;
   createdByUserId: string;
   branchId: string;

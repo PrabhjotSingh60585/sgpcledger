@@ -233,7 +233,7 @@ export function OfflineBiometricImporter({
                     disabled={!usbFile || isParsingUsb}
                     onClick={() => {
                       if (!usbFile) return;
-                      if (onAttendancePeriodChange) onAttendancePeriodChange(period.month, period.year);
+                      onAttendancePeriodChange?.(period.month, period.year);
                       void importUsbFile(usbFile, period.month, period.year);
                     }}
                     className="border-amber-300 bg-white font-bold text-amber-900 hover:bg-amber-100 text-xs"

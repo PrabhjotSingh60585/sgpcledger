@@ -1544,37 +1544,37 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                 style={{ lineHeight: '1.2', marginBottom: `${headerSpacing}mm` }}
             >
               <p className="flex gap-1">
-                <span 
-                    contentEditable 
-                    suppressContentEditableWarning 
-                    onBlur={(e) => setDispatchLabel(e.currentTarget.innerText)}
+                <input
+                    value={dispatchLabel}
+                    onChange={(e) => setDispatchLabel(e.currentTarget.value)}
                     onKeyDown={handlePunjabiInput}
-                    className="px-1 outline-none hover:bg-muted/20 rounded transition-colors"
-                >{dispatchLabel}</span>
+                    aria-label="Dispatch number label"
+                    className="w-auto min-w-0 bg-transparent px-1 outline-none hover:bg-muted/20 rounded transition-colors"
+                />
                 <span 
                     className="font-mono px-1 border-b border-dashed border-muted-foreground/30 min-w-[100px] text-primary"
                 >{dispatchNo}</span>
               </p>
               <p className="flex gap-1">
-                <span 
-                    contentEditable 
-                    suppressContentEditableWarning 
-                    onBlur={(e) => setDateLabel(e.currentTarget.innerText)}
+                <input
+                    value={dateLabel}
+                    onChange={(e) => setDateLabel(e.currentTarget.value)}
                     onKeyDown={handlePunjabiInput}
-                    className="px-1 outline-none hover:bg-muted/20 rounded transition-colors"
-                >{dateLabel}</span>
+                    aria-label="Date label"
+                    className="w-auto min-w-0 bg-transparent px-1 outline-none hover:bg-muted/20 rounded transition-colors"
+                />
                 <span className="px-1 border-b border-dashed border-muted-foreground/30 min-w-[100px] text-slate-600">{displayDateOnSheet}</span>
               </p>
             </div>
 
             <div className="text-left" style={{ marginBottom: `${recipientSpacing}mm` }}>
-              <div 
-                contentEditable 
-                suppressContentEditableWarning 
-                onBlur={(e) => setToLabel(e.currentTarget.innerText)}
+              <input
+                value={toLabel}
+                onChange={(e) => setToLabel(e.currentTarget.value)}
                 onKeyDown={handlePunjabiInput}
-                className="font-bold outline-none hover:bg-muted/20 inline-block px-1 rounded transition-colors"
-              >{toLabel}</div>
+                aria-label="Recipient label"
+                className="w-auto min-w-0 bg-transparent font-bold outline-none hover:bg-muted/20 inline-block px-1 rounded transition-colors"
+              />
               <div 
                 className="whitespace-pre-wrap ml-4 min-h-[1.5em] mt-1 text-slate-800"
               >
@@ -1583,13 +1583,13 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
             </div>
 
             <div className="font-bold text-left" style={{ marginBottom: `${subjectSpacing}mm` }}>
-              <span 
-                contentEditable 
-                suppressContentEditableWarning 
-                onBlur={(e) => setSubjectLabel(e.currentTarget.innerText)}
+              <input
+                value={subjectLabel}
+                onChange={(e) => setSubjectLabel(e.currentTarget.value)}
                 onKeyDown={handlePunjabiInput}
-                className="outline-none hover:bg-muted/20 px-1 rounded transition-colors"
-              >{subjectLabel}</span>
+                aria-label="Subject label"
+                className="w-auto min-w-0 bg-transparent outline-none hover:bg-muted/20 px-1 rounded transition-colors"
+              />
               <span 
                 className="underline ml-2 uppercase decoration-slate-300"
               >

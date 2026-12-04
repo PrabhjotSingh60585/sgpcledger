@@ -1193,6 +1193,7 @@ export function BRSClient() {
                     description: `[Bank Import] ${transaction.description}`,
                     amount: transaction.amount,
                     entryType: isDeposit ? 'Receipt' : 'Payment',
+                    paymentMode: 'Bank',
                     internalReference: automationReference,
                     reconciliationItemIds: [], proofs: [],
                 });
@@ -1203,7 +1204,7 @@ export function BRSClient() {
             for (const t of stagedTransactions) {
                 await addCashBookEntry({
                     entryDate: new Date(t.date).toISOString(), description: t.description, amount: t.type === 'Payment' ? -Math.abs(t.amount) : Math.abs(t.amount),
-                    entryType: t.type as any, internalReference: t.ref || '', reconciliationItemIds: [],
+                    entryType: t.type as any, paymentMode: 'Cash', internalReference: t.ref || '', reconciliationItemIds: [],
                     proofs: []
                 });
             }
@@ -1230,6 +1231,7 @@ export function BRSClient() {
             description,
             amount: type === 'Payment' ? -Math.abs(amount) : Math.abs(amount),
             entryType: type,
+            paymentMode: 'Cash',
             internalReference: ref,
             proofs: capturedProofs,
             reconciliationItemIds: [],

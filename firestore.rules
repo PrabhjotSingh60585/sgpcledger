@@ -652,15 +652,15 @@ service cloud.firestore {
 
     match /daily_closings/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
-      allow create: if belongsToBranch(request.resource.data.branchId);
-      allow update: if belongsToBranch(request.resource.data.branchId) && (
-        resource.data.get('status', 'draft') != 'locked' ||
-        (
-          request.resource.data.get('status', '') == 'draft' &&
-          (isAdmin() || isExecutive() || currentProfile().data.get('role', '') == 'principal')
-        )
-      );
-      allow delete: if isAdmin();
+      // Daily closing mutations are validated and audited by the authenticated server API.
+      allow create, update, delete: if false;
+
+      match /revisions/{revisionId} {
+        allow read, list: if canReadBranch(
+          get(/databases/$(database)/documents/daily_closings/$(id)).data.branchId
+        );
+        allow create, update, delete: if false;
+      }
     }
 
     // Institutional infrastructure is a non-financial register. A record is

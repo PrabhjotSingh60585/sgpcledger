@@ -33,6 +33,7 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
+import { selectDailyClosingCashBookReceipts } from '@/lib/daily-closing-source-scope';
 
 const INR = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -94,8 +95,9 @@ export function BranchDailyOperationsMonitor() {
     const golak = (golakCounts || [])
       .filter((g: any) => (branchKeys === 'all' || matchesBranchKeys(g, branchKeys)) && normalizeReceiptDateKey(g.date || g.countDate || g.createdAt) === todayStr)
       .reduce((sum: number, g: any) => sum + (Number(g.totalAmount ?? g.amount) || 0), 0);
-    const cb = (cashBookEntries || [])
-      .filter((c: any) => c.status !== 'Cancelled' && c.status !== 'rejected' && (branchKeys === 'all' || matchesBranchKeys(c, branchKeys)) && ['receipt', 'credit'].includes(String(c.type || '').toLowerCase()) && normalizeReceiptDateKey(c.date || c.createdAt) === todayStr)
+    const cb = selectDailyClosingCashBookReceipts(
+      cashBookEntries || [], branchKeys, todayStr, normalizeReceiptDateKey, matchesBranchKeys, isCashPaymentMode,
+    )
       .reduce((sum: number, c: any) => sum + (Number(c.amount) || 0), 0);
     return don + golak + cb;
   }, [donations, golakCounts, cashBookEntries, branchKeys, todayStr]);
@@ -198,13 +200,15 @@ export function BranchDailyOperationsMonitor() {
                 </div>
               )}
 
-              <Button
-                onClick={() => setClosingWizardOpen(true)}
-                className="rounded-2xl font-black text-xs gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition-all"
-              >
-                <FileCheck2 className="h-4 w-4" />
-                {isDayClosed ? 'Inspect Daily Closing' : 'Daily Closing Ceremony'}
-              </Button>
+              {!isCentralView && (
+                <Button
+                  onClick={() => setClosingWizardOpen(true)}
+                  className="rounded-2xl font-black text-xs gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition-all"
+                >
+                  <FileCheck2 className="h-4 w-4" />
+                  {isDayClosed ? 'Inspect Daily Closing' : 'Daily Closing Ceremony'}
+                </Button>
+              )}
             </div>
           </div>
 
