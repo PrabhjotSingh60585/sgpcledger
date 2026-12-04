@@ -19,6 +19,7 @@ export interface SalaryExportOptions {
   filename: string;
   periodText: string;
   branchName?: string;
+  groupName?: string;
   branchAddress?: string;
   branchCode?: string;
   branchPhone?: string;
@@ -874,7 +875,7 @@ export async function exportSalariesToPdf(
   ].filter(Boolean).join(' · ');
 
   // â”€â”€â”€ Header Band â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const headerH = schoolMetaLine ? 74 : 68;
+  const headerH = schoolMetaLine ? 78 : 74;
   doc.setFillColor(...TEAL);
   doc.rect(0, 0, pageWidth, headerH, 'F');
 
@@ -912,6 +913,7 @@ export async function exportSalariesToPdf(
   doc.setFontSize(7.5);
   doc.setFont(fontMain, 'normal');
   doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${options.periodText}  |  DOCUMENT STATUS: [${options.statusType.toUpperCase()}]`, centerX, 49, { align: 'center' });
+  doc.text(`GROUP: ${options.groupName || 'All Groups'}`, centerX, 61, { align: 'center', maxWidth: pageWidth - 140 });
 
   // Right: QR Code
   if (qrDataUrl) {
@@ -1306,6 +1308,7 @@ export async function exportApprovedSalaryWithQr(
   options: {
     periodText: string;
     branchName?: string;
+    groupName?: string;
     filename?: string;
     userId?: string;
     branchId?: string;
@@ -1317,6 +1320,7 @@ export async function exportApprovedSalaryWithQr(
     filename: safeFilename,
     periodText: options.periodText,
     branchName: options.branchName || 'SGPC Institutional Payroll Desk',
+    groupName: options.groupName || 'All Groups',
     statusType: 'Approved',
     includeQrCode: true,
     userId: options.userId,

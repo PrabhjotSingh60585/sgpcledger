@@ -1216,7 +1216,14 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             const periodText = allMonths
                 ? `Full Year ${year}`
                 : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-            const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || (selectedUser?.displayName) || 'Payroll Desk';
+            const branchName = isCentralAdmin && !selectedUser
+                ? 'All Branches'
+                : resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId || selectedUser?.branchId || selectedUser?.uid).name;
+            const groupName = groupFilter === 'all'
+                ? 'All Groups'
+                : groupFilter === 'unassigned'
+                    ? 'Unassigned Staff'
+                    : employeeGroups.find(group => group.id === groupFilter)?.name || 'Selected Group';
             const filename = `Consolidated_Salary_Bill_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}.pdf`;
 
             const doc = await exportSalariesToPdf(records, employees, employeeGroups, {
@@ -1224,6 +1231,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 filename,
                 periodText,
                 branchName,
+                groupName,
                 statusType: approvedSalaries.length > 0 ? 'Approved' : 'Submitted',
                 includeQrCode: withQr,
                 orientation,
@@ -1272,7 +1280,14 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 ? `Full Year ${year}`
                 : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
 
-            const branchName = (currentUserProfile?.displayName || currentUserProfile?.branchName || selectedUser?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase();
+            const branchName = (isCentralAdmin && !selectedUser
+                ? 'All Branches'
+                : resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId || selectedUser?.branchId || selectedUser?.uid).name).toUpperCase();
+            const groupName = groupFilter === 'all'
+                ? 'All Groups'
+                : groupFilter === 'unassigned'
+                    ? 'Unassigned Staff'
+                    : employeeGroups.find(group => group.id === groupFilter)?.name || 'Selected Group';
 
             doc.setFontSize(14);
             doc.setFont('helvetica', 'bold');
@@ -1283,7 +1298,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             doc.text('MONTHLY ATTENDANCE BILL & MUSTER AUDIT REGISTER', pageWidth / 2, 43, { align: 'center' });
             doc.setFontSize(8.5);
             doc.setTextColor(100, 116, 139);
-            doc.text(`OFFICIAL ATTENDANCE MATRIX  |  PERIOD: ${reportPeriod}  |  STATUS: [VERIFIED ATTENDANCE RECORD]`, pageWidth / 2, 55, { align: 'center' });
+            doc.text(`OFFICIAL ATTENDANCE MATRIX  |  PERIOD: ${reportPeriod}  |  STATUS: [VERIFIED ATTENDANCE RECORD]`, pageWidth / 2, 52, { align: 'center' });
+            doc.text(`GROUP: ${groupName}`, pageWidth / 2, 63, { align: 'center', maxWidth: pageWidth - 60 });
             doc.setTextColor(0, 0, 0);
 
             const head = [
@@ -1338,7 +1354,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             (doc as any).autoTable({
                 head,
                 body,
-                startY: 65,
+                startY: 75,
                 theme: 'grid',
                 styles: {
                     fontSize: effectiveFontSize,
@@ -1405,8 +1421,13 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         const periodText = allMonths
             ? `Full Year ${year}`
             : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
-        const schoolDetails = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId || selectedUser?.branchId);
-        const branchName = schoolDetails.name;
+        const schoolDetails = resolveAuthenticatedBranchName(currentUserProfile, branches, currentBranchId || selectedUser?.branchId || selectedUser?.uid);
+        const branchName = isCentralAdmin && !selectedUser ? 'All Branches' : schoolDetails.name;
+        const groupName = groupFilter === 'all'
+            ? 'All Groups'
+            : groupFilter === 'unassigned'
+                ? 'Unassigned Staff'
+                : employeeGroups.find(group => group.id === groupFilter)?.name || 'Selected Group';
 
         if (formatType === 'excel') {
             exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
@@ -1427,6 +1448,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 await exportApprovedSalaryWithQr(approvedSalaries, employees, employeeGroups, {
                     periodText,
                     branchName,
+                    groupName,
                     filename: `Approved_Salary_with_QR_Code_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
                     userId: currentUser?.uid,
                     branchId: currentUserProfile?.branchId || selectedUser?.uid,
@@ -1443,6 +1465,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 filename: `Approved_Salaries_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
                 periodText,
                 branchName,
+                groupName,
                 statusType: 'Approved',
                 includeQrCode: false,
                 pdfSettings: currentUserProfile?.salaryPdfSettings,
