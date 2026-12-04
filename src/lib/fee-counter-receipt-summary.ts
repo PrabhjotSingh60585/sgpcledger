@@ -142,19 +142,26 @@ export function summarizeFeeCounterReceipts<T extends CounterReceipt>(
   const deduped = new Map<string, T>();
 
   for (const [index, row] of (receipts || []).entries()) {
+    const rowBranch = String(row.branchId || '').trim();
+    // A receipt without an institution identifier cannot be attributed safely
+    // to a branch or included in institutional totals.
+    if (!rowBranch) continue;
     if (branchScope) {
-      const rowBranch = String(row.branchId || '').trim();
-      if (rowBranch && !branchScope.has(rowBranch) && !branchScope.has(rowBranch.toLowerCase())) {
+      if (!branchScope.has(rowBranch) && !branchScope.has(rowBranch.toLowerCase())) {
         continue;
       }
     }
+    const status = String(row.status || '').trim().toLowerCase();
     if (
       (row as any).isDeleted ||
       (row as any).deleted ||
-      ['cancelled', 'deleted', 'void', 'reversed'].includes(String(row.status || '').toLowerCase())
+      ['pending', 'cancelled', 'deleted', 'void', 'reversed', 'rejected', 'failed', 'expired'].includes(status)
     ) {
       continue;
     }
+    const onlineStatus = String((row as any).onlinePaymentStatus || '').trim().toLowerCase();
+    if (['pending_verification', 'rejected', 'cancelled'].includes(onlineStatus)) continue;
+    if (String((row as any).source || '').toLowerCase() === 'online_upi' && onlineStatus !== 'verified') continue;
     if (!receiptMatchesDate(row, collectionDate)) continue;
 
     // Same receipt id may arrive from more than one client-side subscription.

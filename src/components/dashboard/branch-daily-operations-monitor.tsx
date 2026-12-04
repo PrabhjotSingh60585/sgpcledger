@@ -114,11 +114,11 @@ export function BranchDailyOperationsMonitor() {
     return feeSummary.onlineAmount;
   }, [feeSummary.onlineAmount]);
 
-  const todayBankInflow = React.useMemo(() => {
+  const todayChequeReceipts = React.useMemo(() => {
     return feeSummary.chequeAmount;
   }, [feeSummary.chequeAmount]);
 
-  const totalInflowToday = todayCashInflow + todayDigitalInflow + todayBankInflow;
+  const totalInflowToday = todayCashInflow + todayDigitalInflow + todayChequeReceipts;
 
   // Today's Expenses
   const todayExpenses = React.useMemo(() => {
@@ -219,13 +219,15 @@ export function BranchDailyOperationsMonitor() {
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <ArrowDownRight className="h-3.5 w-3.5 text-emerald-400" />
-                Total Collections
+                Recorded Inflows
               </span>
               <p className="text-xl md:text-2xl font-black text-white">{INR(totalInflowToday)}</p>
-              <div className="flex items-center gap-1.5 text-[9px] text-slate-400 font-bold">
-                <span className="text-emerald-400">Cash: {INR(todayCashInflow)}</span> •{' '}
+              <div className="flex flex-wrap items-center gap-x-1.5 text-[9px] text-slate-400 font-bold">
+                <span className="text-emerald-400">Cash: {INR(todayCashInflow)}</span>
                 <span className="text-indigo-400">UPI: {INR(todayDigitalInflow)}</span>
+                <span className="text-amber-300">Cheque: {INR(todayChequeReceipts)}</span>
               </div>
+              <div className="text-[9px] text-slate-400">Cheque receipts are recorded; bank settlement is not implied.</div>
             </div>
 
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
