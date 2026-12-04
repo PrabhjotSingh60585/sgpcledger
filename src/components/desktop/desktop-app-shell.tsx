@@ -1201,7 +1201,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   {tabContext?.path === tab.path && (
                     <div
                       onKeyDown={(event) => { if (event.key === 'Escape') setTabContext(null); }}
-                      className="fixed z-40 w-44 rounded-lg border border-slate-200 bg-white py-1 text-[11px] text-slate-800 shadow-xl"
+                      className="sgpc-v6-tab-menu fixed z-40 w-44 rounded-lg border border-slate-200 bg-white py-1 text-[11px] text-slate-800 shadow-xl"
                       style={{ top: tabContext.top, left: tabContext.left }}
                     >
                       <button

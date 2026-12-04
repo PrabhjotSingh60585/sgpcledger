@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './responsive-layout.css';
 import '../styles/desktop-tokens.css';
+import '../styles/desktop-navigation.css';
 import { cn } from '@/lib/utils';
 import { Providers } from './providers';
 import { SpeedInsights } from '@vercel/speed-insights/next';

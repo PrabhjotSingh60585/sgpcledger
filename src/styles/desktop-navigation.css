@@ -1,0 +1,255 @@
+/* SGPC 6.0 navigation & tab refinement.
+ *
+ * Screen-only and trusted-desktop-only. Flattens the category ribbon into a
+ * desktop underline navigation bar, turns workspace tabs into connected
+ * document tabs and unifies the segmented tab control.
+ *
+ * Presentation only: no route, command id, handler, permission, field or DOM
+ * contract is touched. Report, print and public surfaces stay outside this
+ * scope and keep the 5.1 presentation.
+ */
+
+@media screen {
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon {
+    min-height: calc(var(--desktop-control-height) + 10px);
+    gap: 2px;
+    padding-inline: 8px;
+    background: var(--desktop-v6-ribbon);
+    border-bottom: 1px solid color-mix(in srgb, var(--desktop-v6-gold) 65%, transparent);
+  }
+
+  /* Category items read as flat navigation, not as stacked buttons. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button:not([aria-keyshortcuts]):not([data-desktop-more]) {
+    min-height: calc(var(--desktop-control-height) - 2px);
+    padding-inline: 9px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: color-mix(in srgb, var(--desktop-v6-on-chrome) 78%, transparent);
+    font-weight: 600;
+    box-shadow: none;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button:not([aria-keyshortcuts]):not([data-desktop-more]):hover {
+    background: color-mix(in srgb, var(--desktop-v6-on-chrome) 12%, transparent);
+    color: var(--desktop-v6-on-chrome);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-current="page"] {
+    background: color-mix(in srgb, var(--desktop-v6-on-chrome) 7%, transparent);
+    border-color: transparent;
+    color: var(--desktop-v6-on-chrome);
+    box-shadow: inset 0 -2px 0 var(--desktop-v6-gold);
+  }
+
+  /* KeyGuide letter becomes a quiet monospace hint, not a black chip. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button:not([aria-keyshortcuts]):not([data-desktop-more]) > span:first-child {
+    padding: 0 3px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: 2px;
+    background: transparent;
+    color: inherit;
+    font-size: 9px;
+    line-height: 1.7;
+    opacity: 0.7;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-current="page"] > span:first-child {
+    border-color: color-mix(in srgb, var(--desktop-v6-gold) 70%, transparent);
+    color: var(--desktop-v6-gold);
+    opacity: 1;
+  }
+
+  /* Search field and the secondary command chip keep a single quiet accent. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-keyshortcuts] {
+    min-width: 208px;
+    min-height: calc(var(--desktop-control-height) - 2px);
+    padding-inline: 10px;
+    border: 1px solid color-mix(in srgb, var(--desktop-v6-on-chrome) 20%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, #FFFFFF 94%, transparent);
+    color: var(--desktop-v6-navy);
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-keyshortcuts]:hover {
+    border-color: color-mix(in srgb, var(--desktop-v6-on-chrome) 38%, transparent);
+    background: #FFFFFF;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[aria-keyshortcuts] > span {
+    color: color-mix(in srgb, var(--desktop-v6-navy) 78%, transparent);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[data-desktop-more] {
+    min-height: calc(var(--desktop-control-height) - 2px);
+    padding-inline: 8px;
+    border: 1px solid color-mix(in srgb, var(--desktop-v6-gold) 60%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--desktop-v6-gold) 12%, transparent);
+    color: color-mix(in srgb, var(--desktop-v6-on-chrome) 88%, transparent);
+    box-shadow: none;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[data-desktop-more]:hover {
+    border-color: var(--desktop-v6-gold);
+    background: color-mix(in srgb, var(--desktop-v6-gold) 22%, transparent);
+    color: var(--desktop-v6-on-chrome);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-ribbon > button[data-desktop-more] > span:first-child {
+    padding: 0 4px;
+    border-radius: 2px;
+    background: var(--desktop-v6-gold);
+    color: #102D50;
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  /* Workspace tabs: connected document tabs on a hairline strip. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspaces {
+    padding: 6px 8px 0;
+    background: var(--desktop-v6-soft);
+    border-bottom: 1px solid var(--desktop-v6-border);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspaces > div {
+    align-items: flex-end;
+    gap: 3px;
+    padding: 0;
+    scrollbar-width: thin;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab {
+    border: 1px solid var(--desktop-v6-border);
+    border-bottom-color: transparent;
+    border-radius: 4px 4px 0 0;
+    background: color-mix(in srgb, var(--desktop-v6-panel) 55%, var(--desktop-v6-soft));
+    color: var(--desktop-v6-muted);
+    box-shadow: none;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab:hover {
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab:has([aria-current="page"]) {
+    margin-bottom: -1px;
+    border-color: var(--desktop-v6-border);
+    border-bottom-color: var(--desktop-v6-panel);
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
+    box-shadow: inset 0 2px 0 var(--desktop-v6-gold);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button:first-child {
+    gap: 6px;
+    min-height: calc(var(--desktop-control-height) - 2px);
+    padding: 4px 6px 4px 9px;
+    border-radius: 3px 3px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button:first-child > span[title] {
+    max-width: 168px;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab svg {
+    color: color-mix(in srgb, var(--desktop-v6-gold) 70%, var(--desktop-v6-text));
+  }
+
+  /* Close affordance stays out of the way until the tab is hovered or current. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button[aria-label^="Close "] {
+    width: 18px;
+    height: 18px;
+    margin: 0 3px 0 0;
+    border-radius: 3px;
+    color: inherit;
+    opacity: 0;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab:hover > button[aria-label^="Close "],
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab:has([aria-current="page"]) > button[aria-label^="Close "],
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button[aria-label^="Close "]:focus-visible {
+    opacity: 0.65;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-workspace-tab > button[aria-label^="Close "]:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--desktop-v6-text) 12%, transparent);
+  }
+
+  /* Tab context menu. */
+  html[data-sgpc-desktop="1"] .sgpc-v6-tab-menu {
+    width: 184px;
+    padding: 4px;
+    border: 1px solid var(--desktop-v6-border);
+    border-radius: 6px;
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
+    font-size: 12px;
+    box-shadow: 0 12px 28px rgb(5 20 39 / 22%), 0 2px 6px rgb(5 20 39 / 12%);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-tab-menu > button {
+    padding: 6px 9px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-tab-menu > button:hover {
+    background: var(--desktop-v6-soft);
+  }
+
+  /* Segmented control: one hairline track, one flat raised selection. */
+  html[data-sgpc-desktop="1"] [data-sgpc-presentation="6"] .sgpc-desktop-tabs-list.sgpc-desktop-tabs-list {
+    display: flex;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 3px;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--desktop-v6-border);
+    border-radius: 6px;
+    background: var(--desktop-v6-soft);
+    box-shadow: inset 0 1px 2px rgb(16 45 80 / 8%);
+    scrollbar-width: thin;
+  }
+
+  html[data-sgpc-desktop="1"] [data-sgpc-presentation="6"] .sgpc-desktop-tabs-trigger.sgpc-desktop-tabs-trigger {
+    flex-shrink: 0;
+    min-height: calc(var(--desktop-control-height) - 2px);
+    padding: 3px 12px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--desktop-v6-muted);
+    font-size: var(--desktop-font-size);
+    font-weight: 600;
+    line-height: 1.55;
+    box-shadow: none;
+  }
+
+  html[data-sgpc-desktop="1"] [data-sgpc-presentation="6"] .sgpc-desktop-tabs-trigger.sgpc-desktop-tabs-trigger:hover {
+    background: color-mix(in srgb, var(--desktop-v6-panel) 55%, transparent);
+    color: var(--desktop-v6-text);
+  }
+
+  html[data-sgpc-desktop="1"] [data-sgpc-presentation="6"] .sgpc-desktop-tabs-trigger[data-state="active"].sgpc-desktop-tabs-trigger {
+    border-color: color-mix(in srgb, #000000 12%, var(--desktop-v6-navy));
+    background: var(--desktop-v6-navy);
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(16 45 80 / 22%);
+  }
+
+  /* Light theme sits on a pale ribbon; keep the underline legible there. */
+  html[data-sgpc-desktop="1"][data-sgpc-theme="light"] .sgpc-v6-ribbon > button[aria-current="page"] {
+    background: color-mix(in srgb, var(--desktop-v6-on-chrome) 6%, transparent);
+  }
+}
