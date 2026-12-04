@@ -85,12 +85,12 @@ test('4. Desktop 5.1 P0 Release & Distribution Integrity: all manifests and API 
   const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const appVersionRoute = fs.readFileSync(path.join(ROOT, 'src/app/api/app-version/route.ts'), 'utf8');
 
-  assert.equal(pkg.version, '5.1.0');
-  assert.equal(versionJson.version, '5.1.0');
-  assert.equal(versionJson.buildNumber, '2026.12.02-D510');
-  assert.equal(manifest.CURRENT_APP_VERSION, '5.1.0');
-  assert.equal(manifest.CURRENT_BUILD_NUMBER, '2026.12.02-D510');
-  assert.ok(mainSrc.includes("const CURRENT_BUILD_NUMBER = '2026.12.02-D510'"));
+  assert.equal(pkg.version, '6.0.0');
+  assert.equal(versionJson.version, '6.0.0');
+  assert.equal(versionJson.buildNumber, '2026.12.04-D600');
+  assert.equal(manifest.CURRENT_APP_VERSION, '6.0.0');
+  assert.equal(manifest.CURRENT_BUILD_NUMBER, '2026.12.04-D600');
+  assert.ok(mainSrc.includes("const CURRENT_BUILD_NUMBER = '2026.12.04-D600'"));
   assert.ok(appVersionRoute.includes('CURRENT_APP_VERSION'));
 });
 

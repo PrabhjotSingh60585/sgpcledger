@@ -1,12 +1,13 @@
 {
-  "version": "5.1.0",
-  "buildNumber": "2026.12.02-D510",
-  "releaseName": "SGPC Ledger Desktop 5.1.0 — Native Windows MSI",
+  "version": "6.0.0",
+  "buildNumber": "2026.12.04-D600",
+  "releaseName": "SGPC Ledger Desktop 6.0.0 — Native Windows MSI",
   "releaseDate": "2026-12-03T17:26:09.025Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "SGPC 6.0 Complete UI Design Atlas presentation layer: navy and gold desktop ribbon, context bar, workspace tabs, utility bar, launcher, dialogs and forms refined without changing any control, label, route, report or command",
     "Tally Import & Sync dedicated slide with its own sidebar entry and TIS Gateway command",
     "Accounting Integration restored as its own slide, separate from the Tally workbench",
     "Module shortcuts strip with Help (F1), New (Ctrl+N) and Edit (Alt+E) header actions",

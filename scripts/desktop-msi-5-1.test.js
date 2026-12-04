@@ -288,8 +288,8 @@ test('5. Customized WiX MSI includes Agreement RTF, Feature Tree Details, Crest 
   assert.ok(!nextConfig.includes("'dist/**'"), 'outputFileTracingExcludes must not contain bare dist/** which strips node_modules/next/dist/**');
   const rootVer = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
   const pubVer = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/version.json'), 'utf8'));
-  assert.equal(rootVer.version, '5.1.0');
-  assert.equal(pubVer.version, '5.1.0');
+  assert.equal(rootVer.version, '6.0.0');
+  assert.equal(pubVer.version, '6.0.0');
   const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   assert.ok(mainSrc.includes('requestSingleInstanceLock'));
   assert.ok(mainSrc.includes('didFailLoadRetries'));

@@ -156,14 +156,14 @@ export function DesktopManagedWindow({
       <DialogContent
         className={cn(
           maxWidthClass,
-          'max-h-[90vh] flex flex-col p-0 overflow-hidden gap-0'
+          'sgpc-v6-dialog sgpc-v6-managed-window max-h-[90vh] flex flex-col p-0 overflow-hidden gap-0'
         )}
       >
         <DialogHeader className="sgpc-desktop-dialog-header shrink-0 flex flex-row items-center justify-between space-y-0">
           <DialogTitle className="text-sm font-bold truncate pr-6">{title}</DialogTitle>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3 text-[13px]">{children}</div>
+        <div className="sgpc-v6-window-body flex-1 min-h-0 overflow-y-auto px-4 py-3 text-[13px]">{children}</div>
 
         {confirmDiscardOpen && (
           <div className="mx-4 mb-2 rounded border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 flex items-center justify-between gap-2">
@@ -198,7 +198,7 @@ export function DesktopManagedWindow({
         )}
 
         {footer && (
-          <div className="shrink-0 border-t border-slate-200 bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-2">
+          <div className="sgpc-v6-dialog-footer shrink-0 border-t border-slate-200 bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-2">
             {footer}
           </div>
         )}

@@ -363,7 +363,7 @@ if (fs.existsSync(finalMsiPath)) {
 
   const manifestPayload = {
     version: rootPkg.version,
-    buildNumber: '2026.12.02-D510',
+    buildNumber: '2026.12.04-D600',
     platform: 'win32',
     architecture: 'x64',
     installerType: 'msi',

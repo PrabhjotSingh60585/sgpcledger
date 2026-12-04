@@ -941,12 +941,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={cn('flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
+      className={cn('sgpc-v6-shell flex flex-col h-svh w-full overflow-hidden select-none', themeTokens.shellBg)}
       style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >
       <nav
         aria-label="Desktop categories"
-        className={cn('no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-hidden border-b px-2 py-1', themeTokens.ribbonBg)}
+        className={cn('sgpc-v6-ribbon no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
       >
         {authorizedCategories.map((category) => {
           const categoryPathMap: Record<string, string> = {
@@ -1049,7 +1049,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {/* Row 2: Active Slide Heading + Contextual Slide / Document Functions */}
       <div
         aria-label="Active workspace header and contextual functions"
-        className="no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
+        className="sgpc-v6-context no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0 shrink-0">
           <h1 className="text-sm font-black tracking-tight text-[#102D50] truncate">
@@ -1131,7 +1131,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       {/* Workspace navigation with pinning, drag-and-drop and tab actions */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
-        <nav aria-label="Open workspaces" className="shrink-0 border-b border-slate-200 bg-[#E6ECF4] px-2">
+        <nav aria-label="Open workspaces" className="sgpc-v6-workspaces shrink-0 border-b border-slate-200 bg-[#E6ECF4] px-2">
           <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
             {openTabs.map((tab) => {
               const active = tab.path === fullRoute;
@@ -1165,7 +1165,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                     });
                   }}
                   className={cn(
-                    'flex shrink-0 items-center rounded-[var(--desktop-radius-tab)] border text-xs transition-colors',
+                    'sgpc-v6-workspace-tab flex shrink-0 items-center rounded-[var(--desktop-radius-tab)] border text-xs transition-colors',
                     active
                       ? 'border-transparent bg-[var(--desktop-selected-tab)] font-semibold text-white shadow-sm'
                       : 'border-slate-300 bg-white/55 text-slate-700 hover:bg-white'
@@ -1257,11 +1257,14 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
-        <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
+        <main
+          data-sgpc-presentation={!pathname.startsWith('/dashboard/reports') && pathname !== '/dashboard/salary/salary-bill' && !activeDocument.open ? '6' : undefined}
+          className="flex-1 min-w-0 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]"
+        >
           {children}
         </main>
         {prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
-          <aside className="hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
+          <aside className="sgpc-v6-split hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
             <div className="flex items-center justify-between gap-2 border-b bg-[#E6ECF4] px-2.5 py-1.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <Columns2 className="h-3.5 w-3.5 text-[#102D50] shrink-0" />
@@ -1312,7 +1315,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {prefs.layoutMode !== 'focus' && (
         <div
           aria-label="Desktop utility bar"
-          className="no-print flex items-center justify-between gap-2 px-2.5 h-8 bg-[#E6ECF4] border-t border-[#D5DFE9] text-[11px] text-[#172B45] overflow-x-auto shrink-0"
+          className="sgpc-v6-utility no-print flex items-center justify-between gap-2 px-2.5 h-8 bg-[#E6ECF4] border-t border-[#D5DFE9] text-[11px] text-[#172B45] overflow-x-auto shrink-0"
         >
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -1434,7 +1437,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {prefs.showStatusBar && (
         <footer
           className={cn(
-            'flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
+            'sgpc-v6-status flex items-center justify-between px-3 h-[26px] text-[11px] border-t shrink-0',
             themeTokens.statusBg
           )}
         >
@@ -1483,10 +1486,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleRefreshWorkspace}
-              title="SGPC Ledger Desktop 5.1 (upgraded from Desktop 5.0)"
+              title="SGPC Ledger Desktop 6.0 — SGPC 6.0 visual atlas presentation"
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> Desktop 5.1
+              <RefreshCw className="h-3 w-3" /> Desktop 6.0
             </button>
           </div>
         </footer>

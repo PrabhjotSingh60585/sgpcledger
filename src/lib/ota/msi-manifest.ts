@@ -1,5 +1,5 @@
 /**
- * SGPC Ledger Desktop 5.1 — Exclusive Native MSI Manifest & Upgrade Policy Helpers
+ * SGPC Ledger Desktop 6.0 — Exclusive Native MSI Manifest & Upgrade Policy Helpers
  */
 
 import crypto from 'crypto';

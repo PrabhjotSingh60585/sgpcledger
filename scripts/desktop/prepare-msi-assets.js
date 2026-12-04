@@ -21,7 +21,7 @@ function generateLicenseRtf() {
   const rtfPath = path.join(buildDir, 'license.rtf');
   const raw = fs.existsSync(txtPath)
     ? fs.readFileSync(txtPath, 'utf8')
-    : 'SGPC Ledger Desktop 5.1 End User License Agreement.';
+    : 'SGPC Ledger Desktop 6.0 End User License Agreement.';
 
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
   const rtfLines = [

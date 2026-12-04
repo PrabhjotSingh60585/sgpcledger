@@ -99,7 +99,7 @@ export function getDefaultDesktopRelease(): DesktopReleaseRecord {
     alternateUrl: `https://github.com/PrabhjotSingh60585/sgpcledger/releases/tag/v${CURRENT_APP_VERSION}`,
     releaseNotes:
       latest?.summary ||
-      'SGPC Ledger Desktop 5.1.0 — Exclusive Native Windows MSI Installation, SafeStorage Encrypted Vault, and Desktop Transformation.',
+      'SGPC Ledger Desktop 6.0.0 — Exclusive Native Windows MSI Installation, SGPC 6.0 visual atlas deskchrome, SafeStorage Encrypted Vault, and Desktop Transformation.',
     minimumSupportedVersion: '5.0.0',
     publisherName: 'Prabhjot Singh',
     codeSigned: true,

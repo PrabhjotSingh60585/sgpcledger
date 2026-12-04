@@ -116,17 +116,17 @@ export function DesktopPropertiesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl p-0 overflow-hidden gap-0">
+      <DialogContent className="sgpc-v6-dialog sgpc-v6-properties sm:max-w-3xl p-0 overflow-hidden gap-0">
         <DialogHeader className="sgpc-desktop-dialog-header border-b border-slate-200 px-4 py-2.5">
           <DialogTitle className="text-sm font-bold flex items-center justify-between pr-6">
             <span>Desktop Properties — Personal Preferences &amp; Device Scope</span>
             <Badge variant="outline" className="text-[10px] border-[#D4A843]/60 text-[#F8D26A] bg-[#102D50]">
-              Desktop 5.1
+              Desktop 6.0
             </Badge>
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 min-h-[380px] max-h-[72vh]">
+        <div className="sgpc-v6-properties-body grid grid-cols-1 md:grid-cols-12 min-h-[380px] max-h-[72vh]">
           {/* Left Category Navigation Rail (Visual 07) */}
           <nav
             aria-label="Properties categories"
@@ -140,8 +140,9 @@ export function DesktopPropertiesDialog({
                   key={cat.id}
                   type="button"
                   onClick={() => setCategory(cat.id)}
+                  data-active={active ? "true" : undefined}
                   className={cn(
-                    'w-full flex items-center justify-between px-2.5 py-2 rounded-[2px] text-xs font-medium text-left transition-colors',
+                    'sgpc-v6-property-category w-full flex items-center justify-between px-2.5 py-2 rounded-[2px] text-xs font-medium text-left transition-colors',
                     active
                       ? 'bg-[#0A1D37] text-white font-semibold'
                       : 'text-slate-700 hover:bg-slate-200/70'
@@ -157,7 +158,7 @@ export function DesktopPropertiesDialog({
           </nav>
 
           {/* Right Scoped Property Panel */}
-          <div className="md:col-span-8 p-4 overflow-y-auto space-y-4 text-xs bg-white">
+          <div className="sgpc-v6-properties-panel md:col-span-8 p-4 overflow-y-auto space-y-4 text-xs bg-white">
             {category === 'appearance' && (
               <div className="space-y-3">
                 <div className="border-b border-slate-200 pb-1.5">
@@ -400,7 +401,7 @@ export function DesktopPropertiesDialog({
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                     <span className="text-slate-500 block">Current version</span>
-                    <strong className="text-slate-900">{installState?.version || '5.1.0'}</strong>
+                    <strong className="text-slate-900">{installState?.version || '6.0.0'}</strong>
                   </div>
                   <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5">
                     <span className="text-slate-500 block">Installation engine</span>
@@ -554,7 +555,7 @@ export function DesktopPropertiesDialog({
         </div>
 
         {/* Sticky Apply / Cancel Footer matching Visual 07 */}
-        <div className="border-t border-slate-200 bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="sgpc-v6-dialog-footer border-t border-slate-200 bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-2">
           <span className="text-[11px] text-slate-500">
             Changes apply immediately after clicking Apply.
           </span>

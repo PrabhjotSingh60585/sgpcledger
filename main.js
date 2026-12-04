@@ -55,7 +55,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
+const CURRENT_BUILD_NUMBER = '2026.12.04-D600';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -1040,9 +1040,9 @@ const OTA_CLOUD = {
     'https://www.sgpcledger.org/api/ota/version',
   ],
   fallbackMsiUrls: [
-    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/SGPC-Ledger-5.1.0-x64.msi',
-    'https://www.sgpcledger.org/api/ota/download?file=SGPC-Ledger-5.1.0-x64.msi',
-    'https://sgpcledger.org/api/ota/download?file=SGPC-Ledger-5.1.0-x64.msi',
+    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/SGPC-Ledger-6.0.0-x64.msi',
+    'https://www.sgpcledger.org/api/ota/download?file=SGPC-Ledger-6.0.0-x64.msi',
+    'https://sgpcledger.org/api/ota/download?file=SGPC-Ledger-6.0.0-x64.msi',
   ],
 };
 
@@ -1099,7 +1099,7 @@ function getLocalAppVersion() {
       }
     } catch (_) { }
   }
-  return String(pkgVer || DEVELOPER_INFO.version || '5.1.0');
+  return String(pkgVer || DEVELOPER_INFO.version || '6.0.0');
 }
 
 /**

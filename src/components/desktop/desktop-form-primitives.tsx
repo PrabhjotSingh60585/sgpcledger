@@ -15,7 +15,7 @@ export function DesktopForm({
   className?: string;
 }) {
   return (
-    <form onSubmit={onSubmit} className={cn('space-y-3 text-xs', className)}>
+    <form onSubmit={onSubmit} className={cn('sgpc-v6-form space-y-3 text-xs', className)}>
       {children}
     </form>
   );
@@ -35,7 +35,7 @@ export function FieldGroup({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-12 items-start gap-2 py-1 border-b border-slate-100 last:border-b-0">
+    <div className="sgpc-v6-field grid grid-cols-1 sm:grid-cols-12 items-start gap-2 py-1 border-b border-slate-100 last:border-b-0">
       <div className="sm:col-span-4 pt-1">
         <label className="font-semibold text-slate-800 flex items-center gap-1">
           <span>{label}</span>
@@ -101,7 +101,7 @@ export function TransactionFooter({
   isPosted?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+    <div className="sgpc-v6-transaction-footer flex flex-wrap items-center justify-between gap-2 w-full">
       <div>
         {onHelp && (
           <Button type="button" size="sm" variant="ghost" onClick={onHelp} className="h-7 text-[11px]">

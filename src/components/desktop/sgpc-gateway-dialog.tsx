@@ -404,7 +404,7 @@ export function SgpcGatewayDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
+      <DialogContent className="sgpc-v6-dialog sgpc-v6-gateway sm:max-w-2xl p-0 overflow-hidden border-[#D4A843]/40 shadow-2xl">
         <DialogHeader className="sgpc-desktop-dialog-header px-4 py-3 bg-[#0A1D37] text-white border-b border-[#D4A843]/30">
           <DialogTitle className="text-sm font-bold flex items-center justify-between">
             <span className="flex items-center gap-2">
@@ -417,7 +417,7 @@ export function SgpcGatewayDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="p-3 border-b bg-[#F1F4F8] space-y-2">
+        <div className="sgpc-v6-gateway-search p-3 border-b bg-[#F1F4F8] space-y-2">
           <div className="relative">
             <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
             <Input
@@ -466,7 +466,7 @@ export function SgpcGatewayDialog({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 max-h-96 bg-white">
+        <div className="sgpc-v6-gateway-body grid grid-cols-1 sm:grid-cols-12 max-h-96 bg-white">
           <aside
             aria-label="Gateway result filters"
             className="sm:col-span-3 border-b sm:border-b-0 sm:border-r border-slate-200 bg-slate-50 p-2 space-y-0.5 overflow-y-auto"
@@ -481,7 +481,8 @@ export function SgpcGatewayDialog({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilterScope(tab.id)}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-[2px] text-xs font-medium transition-colors ${
+                  data-active={active ? "true" : undefined}
+                  className={`sgpc-v6-filter w-full text-left px-2.5 py-1.5 rounded-[2px] text-xs font-medium transition-colors ${
                     active ? 'bg-[#0A1D37] text-white font-bold' : 'text-slate-700 hover:bg-slate-200/70'
                   }`}
                 >
@@ -491,7 +492,7 @@ export function SgpcGatewayDialog({
             })}
           </aside>
 
-          <div className="sm:col-span-9 max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
+          <div className="sgpc-v6-gateway-results sm:col-span-9 max-h-96 overflow-y-auto divide-y divide-slate-100 bg-white">
           {results.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
               No matching authorized command, register, report, or record found.
@@ -508,7 +509,8 @@ export function SgpcGatewayDialog({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') execute(entry);
                   }}
-                  className={`w-full px-4 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                  data-selected={idx === selectedIndex ? "true" : undefined}
+                  className={`sgpc-v6-gateway-result w-full px-4 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors ${
                     idx === selectedIndex
                       ? 'bg-[#102D50] text-white'
                       : 'hover:bg-slate-50 text-[#172B45]'

@@ -278,7 +278,7 @@ export function DesktopPortalLauncher() {
   return (
     <div
       className={cn(
-        'min-h-screen flex flex-col justify-between relative overflow-x-hidden transition-colors',
+        'sgpc-v6-launcher min-h-screen flex flex-col justify-between relative overflow-x-hidden transition-colors',
         LAUNCHER_BG_BY_THEME[prefs.theme] || LAUNCHER_BG_BY_THEME.navy
       )}
       style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
@@ -486,7 +486,7 @@ export function DesktopPortalLauncher() {
         </div>
 
         {/* Institutional Portal Cards */}
-        <section aria-label="Institutional Desktop Portals" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <section aria-label="Institutional Desktop Portals" className="sgpc-v6-portals grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {DESKTOP_PORTALS.map((portal) => {
             const Icon = portal.icon;
             const isRemembered = lastPortal === portal.key;
@@ -496,7 +496,7 @@ export function DesktopPortalLauncher() {
                 type="button"
                 onClick={() => handleSelectPortal(portal)}
                 className={cn(
-                  'group text-left rounded-2xl border p-4 transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
+                  'sgpc-v6-portal group text-left rounded-2xl border p-4 transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-[#D4A843]',
                   isLightTheme
                     ? 'bg-white border-slate-200 hover:border-[#102D50] shadow-sm hover:shadow-md text-slate-900'
                     : 'bg-[#0C213E]/90 border-white/12 hover:border-[#D4A843]/70 hover:bg-[#102D50] shadow-lg text-white',
@@ -514,17 +514,17 @@ export function DesktopPortalLauncher() {
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-sm font-black tracking-tight truncate group-hover:text-[#F8D26A] transition-colors">
+                      <h2 className="text-sm font-black tracking-tight transition-colors">
                         {lang === 'pa' ? portal.punjabiName : portal.name}
                       </h2>
-                      <p className={cn('text-[11px] font-medium truncate', isLightTheme ? 'text-slate-500' : 'text-slate-400')}>
+                      <p className={cn('text-[11px] font-medium', isLightTheme ? 'text-slate-500' : 'text-slate-400')}>
                         {lang === 'pa' ? portal.name : portal.punjabiName}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isRemembered && (
-                      <Badge className="bg-[#D4A843]/20 text-[#F8D26A] border border-[#D4A843]/40 text-[9px]">
+                      <Badge className={cn("border text-[9px]", isLightTheme ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-[#D4A843]/20 text-[#F8D26A] border-[#D4A843]/40")}>
                         Last
                       </Badge>
                     )}
@@ -541,7 +541,7 @@ export function DesktopPortalLauncher() {
                   </div>
                 </div>
 
-                <p className={cn('text-xs leading-relaxed line-clamp-2', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
+                <p className={cn('text-xs leading-relaxed', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
                   {portal.description}
                 </p>
 

@@ -24,7 +24,7 @@ function buildCustomUiAndMetadataXml({ licenseRtf, bannerPath, dialogPath }) {
     <Property Id="ARPCONTACT" Value="${VERIFIED_PUBLISHER}"/>
     <Property Id="ARPURLINFOABOUT" Value="https://sgpcledger.org"/>
     <Property Id="ARPURLUPDATEINFO" Value="https://sgpcledger.org/download"/>
-    <Property Id="ARPCOMMENTS" Value="SGPC Ledger Desktop 5.1 Institutional ERP — Verified Publisher: ${VERIFIED_PUBLISHER}"/>
+    <Property Id="ARPCOMMENTS" Value="SGPC Ledger Desktop 6.0 Institutional ERP — Verified Publisher: ${VERIFIED_PUBLISHER}"/>
 
     <!-- Custom Branded Logo Graphics & End-User License Agreement -->
     <WixVariable Id="WixUILicenseRtf" Value="${escRtf}"/>
@@ -65,10 +65,10 @@ function buildCustomUiAndMetadataXml({ licenseRtf, bannerPath, dialogPath }) {
 
       <!-- Live Progress Step Labels during Animated Windows Progress Bar -->
       <ProgressText Action="InstallValidate">Verifying Verified Publisher (${VERIFIED_PUBLISHER}) &amp; system readiness...</ProgressText>
-      <ProgressText Action="InstallFiles">Installing SGPC Ledger Desktop 5.1 ERP Core &amp; Encrypted Vault...</ProgressText>
+      <ProgressText Action="InstallFiles">Installing SGPC Ledger Desktop 6.0 ERP Core &amp; Encrypted Vault...</ProgressText>
       <ProgressText Action="WriteRegistryValues">Configuring TallyPrime Live Sync &amp; Biometric Bridge capabilities...</ProgressText>
       <ProgressText Action="CreateShortcuts">Creating SGPC Ledger Desktop &amp; Start Menu shortcuts...</ProgressText>
-      <ProgressText Action="RegisterProduct">Registering SGPC Ledger Desktop 5.1 (${VERIFIED_PUBLISHER}) in Windows...</ProgressText>
+      <ProgressText Action="RegisterProduct">Registering SGPC Ledger Desktop 6.0 (${VERIFIED_PUBLISHER}) in Windows...</ProgressText>
       <ProgressText Action="RemoveFiles">Removing SGPC Ledger Desktop application files cleanly...</ProgressText>
     </UI>
 `;
@@ -79,7 +79,7 @@ function buildFeatureTreeXml() {
     <!-- Detailed Selectable Institutional Features & Descriptions -->
     <Feature
       Id="ProductFeature"
-      Title="SGPC Ledger Desktop 5.1 ERP Core"
+      Title="SGPC Ledger Desktop 6.0 ERP Core"
       Description="Core Electron institutional ERP, General Ledger, Salary Matrix, Budget Control, Fee Desk, and Advanced PDF/Excel Print Workspace. Verified Publisher: ${VERIFIED_PUBLISHER}."
       Level="1"
       Display="expand"
@@ -147,7 +147,7 @@ function enhanceWixProjectXml(rawXml) {
   // 2. Customize ExitDialog checkbox text to highlight animated launch
   xml = xml.replace(
     /(<Property\s+Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT"\s+Value=")[^"]*(")/,
-    '$1Launch SGPC Ledger Desktop 5.1 (Animated Startup Splash)$2'
+    '$1Launch SGPC Ledger Desktop 6.0 (Animated Startup Splash)$2'
   );
 
   // 3. Replace default WixUI_InstallDir block with custom Agreement + Scope + Dir + FeatureTree + Logo + ProgressText

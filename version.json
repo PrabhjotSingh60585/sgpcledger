@@ -1,15 +1,16 @@
 {
-  "version": "5.1.0",
-  "buildNumber": "2026.12.02-D510",
-  "releaseName": "SGPC Ledger Desktop 5.1.0 — Native Windows MSI",
+  "version": "6.0.0",
+  "buildNumber": "2026.12.04-D600",
+  "releaseName": "SGPC Ledger Desktop 6.0.0 — Native Windows MSI",
   "releaseDate": "2026-12-03T17:26:09.025Z",
   "architect": "Prabhjot Singh",
   "credit": "Developed by Prabhjot Singh",
   "publisher": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "SGPC 6.0 Complete UI Design Atlas presentation across all 2,048 baseline surfaces — chrome, dialog, form, table and micro-state refinement with no control, label, route, report or command changed",
     "Native Windows Installer (.msi) Exclusive Architecture with License Agreement, Feature Tree & Crest Logo",
-    "Desktop 5.1 OS safeStorage Encrypted Vault, Server-Side Google Drive Proxy & 100% AST Surface Parity",
+    "Desktop 6.0 OS safeStorage Encrypted Vault, Server-Side Google Drive Proxy & 100% AST Surface Parity",
     "Tally Import & Sync 4.0/5.0 dedicated slide with TIS Gateway command & Accounting Integration workbench",
     "6-Scene Cinematic Startup Animation driven by real initialization progress & Single-Instance Guard",
     "Desktop Portal Launcher, SGPC Gateway 5.1, Keyboard KeyGuide & Properties Studio (F12)"

@@ -47,7 +47,7 @@ export function SgpcKeyGuideOverlay({
       role="dialog"
       aria-label="SGPC KeyGuide Keyboard Navigation"
       className={cn(
-        'fixed inset-x-0 top-10 z-50 flex justify-center px-4 pointer-events-none',
+        'sgpc-v6-keyguide fixed inset-x-0 top-10 z-50 flex justify-center px-4 pointer-events-none',
         !reducedMotion && 'animate-in fade-in zoom-in-95 duration-150'
       )}
     >

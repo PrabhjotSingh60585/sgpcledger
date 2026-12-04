@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '5.1.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
+export const CURRENT_APP_VERSION = '6.0.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.04-D600';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,51 +71,51 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
-    releaseName: 'SGPC Ledger Desktop 5.1.0 — Complete Native Desktop Transformation',
-    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 5.1.0 — ਸੰਪੂਰਨ ਨੇਟਿਵ ਡੈਸਕਟਾਪ ਪਰਿਵਰਤਨ',
-    releaseDate: '2026-12-02',
-    commitRef: 'desktop-5.1.0',
+    releaseName: 'SGPC Ledger Desktop 6.0.0 — Complete UI Design Atlas Presentation',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ ਡੈਸਕਟਾਪ 6.0.0 — ਸੰਪੂਰਨ UI ਡਿਜ਼ਾਈਨ ਐਟਲਸ ਪੇਸ਼ਕਾਰੀ',
+    releaseDate: '2026-12-04',
+    commitRef: 'desktop-6.0.0',
     channel: 'desktop-stable',
     summary:
-      'Desktop 5.1.0 introduces scoped native presentation primitives, OS safeStorage / non-extractable WebCrypto encryption across offline snapshots and drafts, server-side Google Drive & Sheets proxy operations, AST-verified 2,044-surface parity registry, Desktop Window Manager, Desktop Properties dialog, and Gateway 5.1 result filtering with account masking.',
+      'Desktop 6.0.0 applies the SGPC 6.0 Complete UI Design Atlas as a presentation-only layer: navy and gold desktop ribbon, context bar, workspace tabs, utility and status bars, refined launcher portals, unified managed-window, Gateway, Properties and KeyGuide chrome, plus shared button, card, table, form and input density tokens. Every existing route, command ID, handler, permission, field name, field order, report layout, document output, 2FA, Firebase integration, MSI and workflow is unchanged across the 2,048 baseline surface records.',
     highlights: [
       {
-        id: 'd51-security',
-        category: 'Security',
-        title: 'OS safeStorage Vault & Server-Side Google Drive Proxy',
-        description: 'Eliminates predictable local key derivation, unencrypted fallbacks, and client OAuth token exposure; enforces full logout vault purge.',
-        scopes: ['Desktop', 'Web'],
-        actionHref: '/dashboard/desktop-os?tab=backup',
+        id: 'd60-atlas',
+        category: 'Desktop Improvement',
+        title: 'SGPC 6.0 Visual Atlas Presentation Layer',
+        description: 'Trusted-desktop scoped chrome only: ribbon, context bar, workspace tabs, utility bar, dialogs, launcher, forms, tables and focus states; browser, public, report and print output keep their existing styles.',
+        scopes: ['Desktop'],
+        actionHref: '/dashboard',
       },
       {
-        id: 'd51-primitives',
+        id: 'd60-parity',
         category: 'Desktop Improvement',
-        title: 'Desktop 5.1 UI Framework, Gateway Filters & Properties Window',
-        description: 'Scoped compact visual tokens (2–4px radii, tabular currency), TanStack DesktopDataGrid, Managed Windows, and 7-category Properties studio.',
+        title: '2,048 Baseline Surfaces, 134 Commands & 590 Source Files Preserved',
+        description: 'The atlas control families (141 routes, 124 tab sets, 294 dialogs, 281 selects, 352 cards, 166 tables, 134 commands, 31 registers) are all accounted for; shared primitives carry the 6.0 treatment while report generation and report output stay frozen.',
         scopes: ['Desktop'],
         shortcutHint: 'F12 / Ctrl+K',
         actionHref: '/dashboard',
       },
       {
-        id: 'd51-parity',
-        category: 'Feature',
-        title: '100% AST Surface Inventory & Version Alignment',
-        description: 'Zero unclassified desktop surfaces across 1,165 files and unified 5.1.0 version reporting across launcher, API, and installer.',
+        id: 'd60-a11y',
+        category: 'Desktop Improvement',
+        title: 'Keyboard, Focus, Contrast & Density Micro-States',
+        description: 'Visible focus rings, 28/34/40px density scales, high-contrast and reduced-motion variants, wrapped long labels and exact 6.0.0 version reporting across launcher, API and installer.',
         scopes: ['Desktop', 'Developer'],
       },
     ],
     walkthroughs: [
       {
-        title: 'Working in SGPC Ledger Desktop 5.1',
+        title: 'Working in SGPC Ledger Desktop 6.0',
         steps: [
           'Press F12 or click Settings in Row 1 to configure Density, Theme, High Contrast, and Hardware Connectors inside Desktop Properties.',
-          'Press Ctrl+K to search using Gateway 5.1 filter tabs (Commands, Vouchers, Staff, Reports, Recent, Pinned) with masked sensitive numbers.',
+          'Press Ctrl+K to search using Gateway 6.0 filter tabs (Commands, Vouchers, Staff, Reports, Recent, Pinned) with masked sensitive numbers.',
           'All offline vault snapshots and drafts use OS-protected / non-extractable encryption and automatically purge on logout.',
         ],
       },
     ],
     shortcutTips: [
-      { keys: 'Ctrl+K', description: 'Open SGPC Gateway 5.1 with Scoped Filters' },
+      { keys: 'Ctrl+K', description: 'Open SGPC Gateway 6.0 with Scoped Filters' },
       { keys: 'F12', description: 'Open Desktop Properties Studio' },
       { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
       { keys: 'Ctrl+Shift+L', description: 'Lock Active Desktop Session' },
