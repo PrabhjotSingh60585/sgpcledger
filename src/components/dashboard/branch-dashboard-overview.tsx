@@ -187,10 +187,10 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
   return (
     <>
       <header className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 text-slate-50 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5 p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5 p-3 sm:p-4">
           <div className="min-w-0 space-y-2">
             {scope && <p className="flex items-center gap-2 text-sm font-medium text-slate-300"><Building2 aria-hidden="true" className="h-4 w-4 shrink-0 text-teal-300" />{scope}</p>}
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t('Branch overview', 'ਸ਼ਾਖਾ ਸੰਖੇਪ')}</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t('Institutional command centre', 'ਸੰਸਥਾ ਕੰਟਰੋਲ ਕੇਂਦਰ')}</h1>
             {period && <p className="flex items-center gap-2 text-sm text-slate-300"><CalendarRange aria-hidden="true" className="h-4 w-4 shrink-0" /><span>{periodText}</span></p>}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -238,14 +238,14 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
         <section aria-labelledby="branch-records" className="space-y-3">
           <h2 id="branch-records" className="text-lg font-semibold tracking-tight">{t('Branch records', 'ਸ਼ਾਖਾ ਦੇ ਰਿਕਾਰਡ')}</h2>
           {summary.cards.length ? (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <ul className="grid gap-2 grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
               {summary.cards.map(({ id, path }) => {
                 const metric = metrics[id];
                 const Icon = metric.icon;
                 const status = data.branchRecordStatuses[id];
                 return (
                   <li key={id} className="min-w-0">
-                    <Link href={path} className="group flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link href={path} className="group flex h-full flex-col gap-2 rounded-lg border bg-card p-3 shadow-sm transition-colors hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <span className="flex items-start gap-2 text-sm font-semibold text-card-foreground">
                         <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="min-w-0 flex-1">{metric.title[language]}</span>
@@ -253,7 +253,7 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
                       </span>
                       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                         {status !== 'ready' ? <RecordStatusMessage status={status} /> : <>
-                          <span className="text-3xl font-semibold leading-none tabular-nums tracking-tight text-card-foreground">{numbers.format(summary.count[id])}</span>
+                          <span className="text-xl font-semibold leading-none tabular-nums tracking-tight text-card-foreground">{numbers.format(summary.count[id])}</span>
                           <span className="text-xs leading-relaxed text-muted-foreground">{metric.unit[language]}</span>
                         </>}
                       </span>
@@ -266,6 +266,40 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
         </section>
       )}
 
+      {period && scope && summary && visible.includes('studentReceipts') && (
+        <section aria-label={t('Fee intelligence', 'ਫ਼ੀਸ ਵਿਸ਼ਲੇਸ਼ਣ')} className="grid gap-3 lg:grid-cols-3">
+          <ChartPanel title={t('Recorded fee receipts', 'ਦਰਜ ਫ਼ੀਸ ਰਸੀਦਾਂ')} description={t('Paid or active records, excluding pending, rejected and reversed payments. Not bank settlement.', 'ਦਰਜ ਰਸੀਦਾਂ; ਬੈਂਕ ਨਿਪਟਾਰਾ ਨਹੀਂ।')}>
+            {data.branchRecordStatuses.studentReceipts !== 'ready' ? <RecordStatusMessage status={data.branchRecordStatuses.studentReceipts} /> : <>
+              <p className="text-2xl font-semibold tabular-nums">{money.format(summary.recordedFeeTotal)}</p>
+              <Link className="text-xs text-primary underline" href={summary.cards.find(card => card.id === 'studentReceipts')!.path}>{t('Open fee register', 'ਫ਼ੀਸ ਰਜਿਸਟਰ ਖੋਲ੍ਹੋ')}</Link>
+            </>}
+          </ChartPanel>
+          <ChartPanel title={t('Fee payment mix', 'ਫ਼ੀਸ ਭੁਗਤਾਨ ਕਿਸਮਾਂ')} description={t('Recorded eligible receipts by payment mode.', 'ਭੁਗਤਾਨ ਕਿਸਮ ਅਨੁਸਾਰ ਰਸੀਦਾਂ।')}>
+            {data.branchRecordStatuses.studentReceipts !== 'ready' ? <RecordStatusMessage status={data.branchRecordStatuses.studentReceipts} /> : summary.feePaymentModes.length ? <>
+              <ChartContainer config={{}} className="aspect-auto h-36 w-full">
+                <PieChart><Pie data={summary.feePaymentModes} dataKey="amount" nameKey="name" innerRadius="60%" outerRadius="90%" isAnimationActive={false}>
+                  {summary.feePaymentModes.map(({ name }, index) => <Cell key={name} fill={['#167b70', '#487ab3', '#ab5c31', '#7861a7'][index % 4]} />)}
+                </Pie><Tooltip contentStyle={tooltipStyle} formatter={(value) => money.format(Number(value))} /></PieChart>
+              </ChartContainer>
+              <ul className="space-y-1 text-xs">{summary.feePaymentModes.map(({name, amount}) => <li key={name} className="flex justify-between gap-2"><span>{name}</span><span className="tabular-nums">{money.format(amount)}</span></li>)}</ul>
+            </> : <ChartEmpty>{summaryEmpty}</ChartEmpty>}
+          </ChartPanel>
+          <ChartPanel title={t('Monthly fee receipt amounts', 'ਮਹੀਨਾਵਾਰ ਫ਼ੀਸ ਰਸੀਦਾਂ')} description={t('Months with eligible receipt records.', 'ਦਰਜ ਰਸੀਦਾਂ ਵਾਲੇ ਮਹੀਨੇ।')}>
+            {data.branchRecordStatuses.studentReceipts !== 'ready' ? <RecordStatusMessage status={data.branchRecordStatuses.studentReceipts} /> : summary.feeMonthlyTrend.length ? (
+              <ChartContainer config={{}} className="aspect-auto h-40 w-full">
+                <BarChart data={summary.feeMonthlyTrend} accessibilityLayer>
+                  <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+                  <XAxis dataKey="period" tickFormatter={printBucket} minTickGap={16} />
+                  <YAxis width={55} tickFormatter={(value) => compactMoney.format(value)} />
+                  <Tooltip contentStyle={tooltipStyle} labelFormatter={printBucket} formatter={(value) => money.format(Number(value))} />
+                  <Bar dataKey="amount" fill="#167b70" maxBarSize={24} isAnimationActive={false} />
+                </BarChart>
+              </ChartContainer>
+            ) : <ChartEmpty>{summaryEmpty}</ChartEmpty>}
+          </ChartPanel>
+        </section>
+      )}
+
       {children}
 
       {period && scope && summary && trendSeries.length > 0 && (
@@ -275,7 +309,7 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
             <ChartPanel title={t('Activity trend', 'ਸਰਗਰਮੀ ਦਾ ਰੁਝਾਨ')} description={t('Number of dated records by slide.', 'ਹਰ ਸਲਾਈਡ ਦੇ ਮਿਤੀ ਵਾਲੇ ਰਿਕਾਰਡਾਂ ਦੀ ਗਿਣਤੀ।')}>
               {trendStatus !== 'ready' ? <ChartEmpty><RecordStatusMessage status={trendStatus} /></ChartEmpty> : summary.trend.length > 0 ? (
                 <>
-                  <ChartContainer config={{}} className="aspect-auto h-60 w-full min-w-0">
+                  <ChartContainer config={{}} className="aspect-auto h-48 w-full min-w-0">
                     <LineChart accessibilityLayer data={summary.trend} margin={{ left: 0, right: 18, top: 8, bottom: 4 }}>
                       <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
                       <XAxis dataKey="period" tickFormatter={printBucket} minTickGap={22} tickMargin={8} tickLine={false} axisLine={false} />
@@ -326,6 +360,18 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
               ) : <ChartEmpty>{t('No purchase orders were raised in this period.', 'ਇਸ ਮਿਆਦ ਵਿੱਚ ਕੋਈ ਖ਼ਰੀਦ ਆਰਡਰ ਨਹੀਂ ਬਣਾਇਆ ਗਿਆ।')}</ChartEmpty>}
             </ChartPanel>}
           </div>
+          {hasSpending && expenseStatus === 'ready' && summary.expenseCategories.some(row => row.amount > 0) && (
+            <ChartPanel title={t('Approved direct expense distribution', 'ਮਨਜ਼ੂਰ ਖ਼ਰਚਿਆਂ ਦੀ ਵੰਡ')} description={t('Positive budget-head totals only; reversals remain in the signed expense chart below.', 'ਸਿਰਫ਼ ਧਨਾਤਮਕ ਕੁੱਲ।')}>
+              <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                <ChartContainer config={{}} className="aspect-auto h-40 w-full">
+                  <PieChart><Pie data={summary.expenseCategories.filter(row => row.amount > 0).slice(0, 5).map(row => ({ ...row, name: row.category || t('Uncategorized', 'ਬਿਨਾਂ ਸ਼੍ਰੇਣੀ') }))} dataKey="amount" nameKey="name" innerRadius="55%" outerRadius="90%" isAnimationActive={false}>
+                    {summary.expenseCategories.filter(row => row.amount > 0).slice(0, 5).map((row, index) => <Cell key={row.key} fill={['#167b70','#487ab3','#ab5c31','#7861a7','#687847'][index % 5]} />)}
+                  </Pie><Tooltip contentStyle={tooltipStyle} formatter={value => money.format(Number(value))} /></PieChart>
+                </ChartContainer>
+                <ul className="space-y-2 text-xs">{summary.expenseCategories.filter(row => row.amount > 0).slice(0, 5).map(row => <li key={row.key} className="flex justify-between gap-2"><span>{row.category || t('Uncategorized', 'ਬਿਨਾਂ ਸ਼੍ਰੇਣੀ')}</span><span className="tabular-nums">{money.format(row.amount)}</span></li>)}<li className="text-muted-foreground">{t('Up to five largest positive heads shown.', 'ਪੰਜ ਵੱਡੀਆਂ ਧਨਾਤਮਕ ਮੱਦਾਂ।')}</li></ul>
+              </div>
+            </ChartPanel>
+          )}
           {hasSpending && <ChartPanel title={t('Approved direct expenses by budget head', 'ਬਜਟ ਮੱਦ ਅਨੁਸਾਰ ਮਨਜ਼ੂਰ ਸਿੱਧੇ ਖ਼ਰਚੇ')} description={t('The five largest totals in INR, ranked by absolute amount. Expenses without a budget head use their recorded category.', 'ਰਕਮ ਦੇ ਪਰਮ ਮੁੱਲ ਅਨੁਸਾਰ ਪੰਜ ਸਭ ਤੋਂ ਵੱਡੇ ਜੋੜ (ਭਾਰਤੀ ਰੁਪਏ)। ਬਜਟ ਮੱਦ ਤੋਂ ਬਿਨਾਂ ਖ਼ਰਚੇ ਦਰਜ ਸ਼੍ਰੇਣੀ ਦੇ ਅਧੀਨ ਹਨ।')}>
             {expenseStatus !== 'ready' ? <ChartEmpty><RecordStatusMessage status={expenseStatus} /></ChartEmpty> : topExpenses.length ? (
               <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center">

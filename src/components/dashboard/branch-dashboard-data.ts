@@ -212,6 +212,26 @@ export function getBranchDashboardData(data: BranchData, period: BranchDashboard
     return bounds && overlaps(period, bounds.start, bounds.end);
   }) : [];
 
+  // Separate recorded fee receipts from pending/rejected/cancelled records. These
+  // are receipt-register amounts, not bank-settled balances or ledger income.
+  const feeModes = new Map<string, number>();
+  const feeDaily = new Map<string, number>();
+  for (const { row, date } of studentReceipts) {
+    if (!['paid', 'active'].includes(String(row.status || '').toLowerCase()) && row.onlinePaymentStatus !== 'verified') continue;
+    if (['cancelled', 'reversed', 'pending'].includes(String(row.status || '').toLowerCase()) ||
+        ['pending_verification', 'rejected'].includes(String(row.onlinePaymentStatus || '').toLowerCase()) ||
+        (row.source === 'online_upi' && row.onlinePaymentStatus !== 'verified')) continue;
+    const amount = monetaryValue(row.amountPaid ?? row.amount);
+    if (amount === null || amount <= 0) continue;
+    const mode = String(row.mode || row.paymentMode || 'Unknown').trim().toLowerCase();
+    const label = mode === 'cash' ? 'Cash' : ['cheque', 'dd', 'bank'].includes(mode) ? 'Cheque / bank' :
+      ['upi', 'online', 'card', 'neft', 'rtgs', 'razorpay'].includes(mode) ? 'Digital' : 'Other';
+    const paise = Math.round(amount * 100);
+    feeModes.set(label, (feeModes.get(label) ?? 0) + paise);
+    const bucket = date.slice(0, 7);
+    feeDaily.set(bucket, (feeDaily.get(bucket) ?? 0) + paise);
+  }
+
   const purchaseStages = new Map<PurchaseStage, number>();
   for (const { row } of purchaseOrders) {
     const stage = purchaseStage(row.status);
@@ -243,6 +263,9 @@ export function getBranchDashboardData(data: BranchData, period: BranchDashboard
     cards,
     count,
     purchaseStages,
+    recordedFeeTotal: Array.from(feeModes.values()).reduce((sum, amount) => sum + amount, 0) / 100,
+    feePaymentModes: Array.from(feeModes, ([name, amount]) => ({ name, amount: amount / 100 })),
+    feeMonthlyTrend: Array.from(feeDaily, ([period, amount]) => ({ period, amount: amount / 100 })).sort((a, b) => a.period.localeCompare(b.period)),
     expenseCategories: Array.from(expenseCategories, ([key, value]) => ({ key, ...value })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
     trend: buildTrend(period, { advances, expenses, purchaseOrders, studentReceipts, stockLedgerEntries }),
   };
