@@ -68,4 +68,9 @@ test('cash book daily receipts use current fields and exclude bank, cancelled, a
 test('daily operations monitor uses the same approved, branch-scoped expense selector as daily closing', () => {
   const monitor = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/branch-daily-operations-monitor.tsx'), 'utf8');
   assert.match(monitor, /selectDailyClosingExpenses\(\s*expenses \|\| \[\], branchKeys, todayStr, normalizeReceiptDateKey, matchesBranchKeys,/);
+  assert.match(monitor, /Approved Expenditure/);
+  assert.match(monitor, /Approved cash-mode expenses/);
+  assert.match(monitor, /Cash Flow Preview/);
+  assert.match(monitor, /disbursement is not confirmed/);
+  assert.doesNotMatch(monitor, /Total Outflow|Cash Paid:|Today's Cash Surplus/);
 });

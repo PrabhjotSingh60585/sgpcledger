@@ -231,18 +231,18 @@ export function BranchDailyOperationsMonitor() {
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <ArrowUpRight className="h-3.5 w-3.5 text-red-400" />
-                Total Outflow
+                Approved Expenditure
               </span>
               <p className="text-xl md:text-2xl font-black text-white">{INR(totalExpenseToday)}</p>
               <div className="text-[9px] text-slate-400 font-bold">
-                Cash Paid: {INR(todayCashExpense)}
+                Approved cash-mode expenses: {INR(todayCashExpense)}
               </div>
             </div>
 
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />
-                Today's Cash Surplus
+                Cash Flow Preview
               </span>
               <p
                 className={`text-xl md:text-2xl font-black ${
@@ -252,7 +252,7 @@ export function BranchDailyOperationsMonitor() {
                 {INR(todayCashInflow - todayCashExpense)}
               </p>
               <div className="text-[9px] text-slate-400 font-bold">
-                Inflow - Outflow (Cash Desk)
+                Cash collections minus approved cash-mode expenses; disbursement is not confirmed.
               </div>
             </div>
 
