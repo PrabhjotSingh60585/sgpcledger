@@ -3,6 +3,10 @@ import { getRequestPrincipal } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { canPostAccountingEvent, validateAccountingSourceEvent } from '@/lib/accounting-integration';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
+import {
+  dailyClosingDocumentIdForAccountingPosting,
+  evaluateDailyClosingPosting,
+} from '@/lib/daily-closing-posting-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,6 +83,31 @@ export async function POST(request: Request) {
           status: 200,
           payload: { success: true, alreadyPosted: true, journalEntryId: journalRef.id, sourceEventId: eventId, totalDebit: existing.totalDebit, totalCredit: existing.totalCredit },
         };
+      }
+
+      const accountingDate = String(source.accountingDate || '').trim();
+      const dailyClosingId = dailyClosingDocumentIdForAccountingPosting(branchId, accountingDate);
+      if (!dailyClosingId) {
+        return { status: 422, payload: { success: false, error: 'Accounting source event has an invalid branch or calendar date.' } };
+      }
+
+      let dailyClosingSnapshot;
+      try {
+        dailyClosingSnapshot = await transaction.get(db.collection('daily_closings').doc(dailyClosingId));
+      } catch (err) {
+        console.error('[Accounting post] Daily closing lookup failed; posting blocked.', err);
+        return { status: 503, payload: { success: false, error: 'Daily closing status could not be verified. Posting is blocked until the daily closing service is available.' } };
+      }
+      const dailyClosingDecision = evaluateDailyClosingPosting(
+        dailyClosingSnapshot.exists ? dailyClosingSnapshot.data() || {} : null,
+        branchId,
+        accountingDate,
+      );
+      if (dailyClosingDecision === 'locked') {
+        return { status: 423, payload: { success: false, error: 'This accounting date is locked by the branch daily closing. Reopen it with an audited reason before posting.' } };
+      }
+      if (dailyClosingDecision === 'record_mismatch') {
+        return { status: 409, payload: { success: false, error: 'Daily closing record does not match its document identity. Audit reconciliation is required.' } };
       }
 
       let lockedPeriods: any[] = [];
