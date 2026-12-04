@@ -867,6 +867,9 @@ export async function exportSalariesToPdf(
   const timestamp = new Date().toISOString();
   const dateStr = format(new Date(), 'dd/MM/yyyy, h:mm:ss a');
   const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
+  const institutionFont = /[\u0A00-\u0A7F]/.test(institution) ? fontMain : 'helvetica';
+  const groupLabel = `GROUP: ${options.groupName || 'All Groups'}`;
+  const groupFont = /[\u0A00-\u0A7F]/.test(groupLabel) ? fontMain : 'helvetica';
   const schoolMetaLine = [
     options.branchAddress,
     options.branchCode ? `Code: ${options.branchCode}` : '',
@@ -881,28 +884,30 @@ export async function exportSalariesToPdf(
 
   // Left: SGPC doc info
   doc.setFontSize(6.5);
-  doc.setFont(fontMain, 'normal');
+  doc.setFont('helvetica', 'normal');
   doc.setTextColor(...WHITE);
   const qrLeft = 12;
   const textLeft = qrLeft + (qrDataUrl ? 58 : 0);
   doc.text(`SGPC SECURE DOC ID: ${docId.substring(0,8).toUpperCase()}-${docId.substring(9,13).toUpperCase()}-...`, qrLeft, 13);
+  doc.setFont(institutionFont, 'normal');
   doc.text(`BRANCH: ${institution}`, qrLeft, 22);
+  doc.setFont('helvetica', 'normal');
   doc.text(`STATUS: [${options.statusType.toUpperCase()}]   |   DATE: ${dateStr}`, qrLeft, 31);
 
   // Center: Institution Name + Bill Type
   const centerX = pageWidth / 2;
   doc.setFontSize(14);
-  doc.setFont(fontMain, 'bold');
+  doc.setFont(institutionFont, 'bold');
   doc.setTextColor(...WHITE);
   doc.text(institution, centerX, 22, { align: 'center' });
   if (schoolMetaLine) {
     doc.setFontSize(7.5);
-    doc.setFont(fontMain, 'normal');
+    doc.setFont(/[\u0A00-\u0A7F]/.test(schoolMetaLine) ? fontMain : 'helvetica', 'normal');
     doc.text(schoolMetaLine.slice(0, 110), centerX, 31, { align: 'center' });
   }
 
   doc.setFontSize(9);
-  doc.setFont(fontMain, 'bold');
+  doc.setFont('helvetica', 'bold');
   const billLabel = options.statusType === 'Draft'
     ? 'PRELIMINARY SALARY BILL (DRAFT WORKING ESTIMATE - NOT SANCTIONED)'
     : options.statusType === 'Submitted'
@@ -911,9 +916,10 @@ export async function exportSalariesToPdf(
   doc.text(billLabel, centerX, 36, { align: 'center' });
 
   doc.setFontSize(7.5);
-  doc.setFont(fontMain, 'normal');
+  doc.setFont('helvetica', 'normal');
   doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${options.periodText}  |  DOCUMENT STATUS: [${options.statusType.toUpperCase()}]`, centerX, 49, { align: 'center' });
-  doc.text(`GROUP: ${options.groupName || 'All Groups'}`, centerX, 61, { align: 'center', maxWidth: pageWidth - 140 });
+  doc.setFont(groupFont, 'normal');
+  doc.text(groupLabel, centerX, 61, { align: 'center', maxWidth: pageWidth - 140 });
 
   // Right: QR Code
   if (qrDataUrl) {
