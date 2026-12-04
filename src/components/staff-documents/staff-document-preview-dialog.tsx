@@ -112,7 +112,7 @@ export function StaffDocumentPreviewDialog({
       a.download = document.fileName || `${document.documentTitle}.pdf`;
       window.document.body.appendChild(a);
       a.click();
-      window.document.body.removeChild(a);
+      a.remove();
       toast({ title: 'Download Started', description: `Downloading ${document.fileName}` });
     } catch (e) {
       openDocument(document.fileUrl, document.fileType);

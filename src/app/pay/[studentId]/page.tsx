@@ -1318,7 +1318,7 @@ function PaymentPageContent({ studentId }: { studentId: string }) {
                                 a.download = `SGPC-Fee-QR-${String(student.name || 'Student').replace(/[^a-z0-9-_]/gi, '-')}-${amount || 'Fee'}.png`;
                                 document.body.appendChild(a);
                                 a.click();
-                                document.body.removeChild(a);
+                                a.remove();
                               } catch (error) {
                                 console.error('Could not save QR image:', error);
                                 alert('Could not save the QR image. Please try again.');

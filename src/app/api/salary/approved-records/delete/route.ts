@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getRequestPrincipal } from '@/lib/api-auth';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { evaluateApprovedSalaryDeletion } from '@/lib/approved-salary-deletion-policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,16 +64,14 @@ export async function POST(request: Request) {
       if (!owningBranch || !branchIdentifiers.has(owningBranch.toLowerCase())) {
         return { status: 403, error: 'You may only delete records from your own branch ID.' };
       }
-      if (String(salary.status || '').toLowerCase() !== 'approved') {
+      const event = eventSnapshot.exists ? eventSnapshot.data() || {} : {};
+      const deletionDecision = evaluateApprovedSalaryDeletion(salary, journalSnapshot.exists, event);
+      if (deletionDecision === 'not_approved') {
         return { status: 409, error: 'This action only deletes approved salary records.' };
       }
-      // Allow branch deletion of approved salary even if locked.
-      const event = eventSnapshot.exists ? eventSnapshot.data() || {} : {};
-      const isPosted = journalSnapshot.exists ||
-        String(event.postingStatus || '').toLowerCase() === 'posted' ||
-        String(event.status || '').toLowerCase() === 'posted' ||
-        Boolean(event.journalEntryId || event.postedAt);
-      if (isPosted) {
+      // Locked approved rows remain recoverable by their owning branch until
+      // posting; the transaction archive and audit entry preserve their history.
+      if (deletionDecision === 'already_posted') {
         return { status: 409, error: 'A payroll accounting journal has already been posted. Reverse the accounting entry through the authorized workflow before removing this salary.' };
       }
 

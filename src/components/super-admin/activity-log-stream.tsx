@@ -271,7 +271,7 @@ export function ActivityLogStream() {
     link.setAttribute('download', `SGPC_SuperAdmin_Audit_Trail_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
   };
 
   const handleCopyJson = () => {

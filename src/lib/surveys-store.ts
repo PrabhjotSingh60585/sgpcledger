@@ -625,7 +625,7 @@ export function exportSurveyResponsesCSV(
   link.setAttribute('download', `${survey.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Responses.csv`);
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
 }
 
 // Clear all demo survey and response data (resets both local cache and Firestore collections)

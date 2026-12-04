@@ -262,7 +262,7 @@ export function AccountingEventLogView({ onBack, branchFilterOverride }: Account
     link.setAttribute('download', `SGPC_Accounting_Event_Log_${effectiveBranchId || 'all'}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     toast({
       title: 'Audit Trail Exported 🟢',
       description: `Exported ${filteredEvents.length} authentic accounting audit records.`,

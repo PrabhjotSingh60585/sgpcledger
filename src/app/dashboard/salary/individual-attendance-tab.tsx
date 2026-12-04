@@ -595,7 +595,7 @@ export default function IndividualAttendanceTab() {
     link.setAttribute('download', `Biometric_Report_${selectedEmployee.name.replace(/\s+/g, '_')}_${reportStartDate}_to_${reportEndDate}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     toast({ title: 'CSV Exported', description: 'Individual biometric statement downloaded.' });
   };
 

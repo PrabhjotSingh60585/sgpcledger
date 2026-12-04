@@ -104,7 +104,7 @@ export function UniversalLetterPopupDialog() {
       link.download = data.filename || 'SGPC_Official_Letter.pdf';
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
+      link.remove();
       toast({ title: 'Download Triggered 🟢', description: 'Saved to local device.' });
     } else {
       window.print();

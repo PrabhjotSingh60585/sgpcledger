@@ -419,7 +419,7 @@ export default function ChartOfAccountsPage() {
     link.setAttribute('download', `SGPC_Chart_Of_Accounts_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     toast({ title: 'CSV Exported', description: 'Chart of Accounts downloaded successfully.' });
   };
 

@@ -140,7 +140,7 @@ export function CommunicationReportsHub({
     link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
   };
 
   return (

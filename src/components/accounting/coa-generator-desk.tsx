@@ -225,7 +225,7 @@ export function CoaGeneratorDesk() {
       link.download = `SGPC_Tally_COA_${mode.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.xml`;
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
+      link.remove();
       URL.revokeObjectURL(url);
 
       toast({

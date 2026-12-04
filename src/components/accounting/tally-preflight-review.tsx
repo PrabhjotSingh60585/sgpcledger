@@ -155,7 +155,7 @@ export function TallyPreflightReview({
     link.download = `SGPC_Tally_Transaction_Reconciliation_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     URL.revokeObjectURL(url);
   };
 

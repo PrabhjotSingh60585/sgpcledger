@@ -173,7 +173,7 @@ export function PurchaseBillReportsHub() {
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      a.remove();
 
       toast({
         title: 'Zip Archive Exported',

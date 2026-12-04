@@ -1379,7 +1379,7 @@ export function SurveysClient() {
                         link.setAttribute('download', `${currentSelectedSurvey.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Staff_Responses.csv`);
                         document.body.appendChild(link);
                         link.click();
-                        document.body.removeChild(link);
+                        link.remove();
                       } else {
                         exportSurveyResponsesCSV(currentSelectedSurvey, availableBranches, responses);
                       }

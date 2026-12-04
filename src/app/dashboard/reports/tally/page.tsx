@@ -134,7 +134,7 @@ function TallyExportContent() {
         a.download = `tally-vouchers-${format(new Date(), 'yyyy-MM-dd')}.xml`;
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        a.remove();
         URL.revokeObjectURL(url);
     };
 

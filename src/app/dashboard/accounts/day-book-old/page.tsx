@@ -171,7 +171,7 @@ export default function DayBookOldPage() {
     link.setAttribute('download', `SGPC_Old_DayBook_${selectedFY}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
   };
 
   return (

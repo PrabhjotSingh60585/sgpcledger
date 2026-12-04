@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const Module = require('node:module');
 
 const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
 const api = read('src/app/api/salary/approved-records/delete/route.ts');
@@ -9,6 +10,22 @@ const ui = read('src/app/dashboard/salary/approvals-tab.tsx');
 const report = read('src/app/dashboard/reports/approved-salary/page.tsx');
 const table = read('src/app/dashboard/salary/full-review-tab.tsx');
 const rules = read('firestore.rules');
+const deletionPolicy = read('src/lib/approved-salary-deletion-policy.ts');
+
+function loadTypeScriptModule(relativePath) {
+  const ts = require('typescript');
+  const absolutePath = path.resolve(__dirname, '..', relativePath);
+  const compiled = ts.transpileModule(read(relativePath), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const loaded = new Module(absolutePath, module);
+  loaded.filename = absolutePath;
+  loaded.paths = Module._nodeModulePaths(path.dirname(absolutePath));
+  loaded._compile(compiled, absolutePath);
+  return loaded.exports;
+}
+
+const { evaluateApprovedSalaryDeletion } = loadTypeScriptModule('src/lib/approved-salary-deletion-policy.ts');
 
 test('approved salary deletion requires branch session and second factor', () => {
   assert.match(api, /getRequestPrincipal\(request\)/);
@@ -17,10 +34,14 @@ test('approved salary deletion requires branch session and second factor', () =>
   assert.match(api, /branchIdentifiers\.has\(owningBranch\.toLowerCase\(\)\)/);
 });
 
-test('only an unposted, unlocked approved salary can be deleted', () => {
-  assert.match(api, /salary\.isLocked/);
+test('approved salary deletion follows the current unposted-only policy, including locked recovery rows', () => {
+  assert.equal(evaluateApprovedSalaryDeletion({ status: 'approved', isLocked: true }, false, null), 'allowed');
+  assert.equal(evaluateApprovedSalaryDeletion({ status: 'draft', isLocked: false }, false, null), 'not_approved');
+  assert.equal(evaluateApprovedSalaryDeletion({ status: 'approved' }, true, null), 'already_posted');
+  assert.equal(evaluateApprovedSalaryDeletion({ status: 'approved' }, false, { journalEntryId: 'journal-1' }), 'already_posted');
   assert.match(api, /journalSnapshot\.exists/);
-  assert.match(api, /event\.journalEntryId/);
+  assert.match(deletionPolicy, /event\.journalEntryId/);
+  assert.match(api, /deletionDecision/);
   assert.match(api, /tx\.delete\(salaryRef\)/);
   assert.match(api, /salary_deleted_records/);
   assert.match(api, /APPROVED_SALARY_DELETED_BY_BRANCH/);

@@ -425,7 +425,7 @@ export function HardwarePrinterScannerService({
     link.download = `SGPC_Scanned_Document_${Date.now()}.jpg`;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
 
     toast({
       title: 'Scanned Document Saved 🟢',

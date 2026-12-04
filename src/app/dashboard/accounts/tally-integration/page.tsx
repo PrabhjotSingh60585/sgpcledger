@@ -755,7 +755,7 @@ function LegacyTallyIntegrationPage() {
     link.setAttribute('download', `SGPC_Tally_Reconciliation_Report_${selectedFinancialYear}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
   };
 
   // Existing ERP documents handed to the preflight. A Tally voucher that
@@ -1365,7 +1365,7 @@ ${bodyData}
     link.rel = 'noopener';
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     toast({
