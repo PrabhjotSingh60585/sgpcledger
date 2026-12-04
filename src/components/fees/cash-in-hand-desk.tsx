@@ -25,6 +25,7 @@ type CashCustodyStage = {
 type CashHandover = {
   id: string; branchId: string; cashDate: string; handoverDate: string;
   employeeId: string; employeeName: string; amount: number;
+  serverVerified?: boolean;
   cashierEmployeeId?: string; cashierName?: string; custodyStages?: CashCustodyStage[];
   penaltyCustodianId?: string; penaltyCustodianName?: string;
   deposited: number; pending: number; dueDate: string; penalty: number | null;
@@ -82,6 +83,7 @@ export function CashInHandDesk({
   const [counterClosure, setCounterClosure] = React.useState<FeeCounterClosureSnapshot | null>(null);
   const [amount, setAmount] = React.useState('');
   const [remarks, setRemarks] = React.useState('');
+  const pendingCreateRequest = React.useRef<{ signature: string; requestId: string } | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [hasLoaded, setHasLoaded] = React.useState(false);
@@ -193,7 +195,7 @@ export function CashInHandDesk({
     // 1. Immediately hydrate from local storage so Cash Desk works without sync
     const local = getLocalHandovers();
     if (local.length > 0) {
-      setRecords(local);
+      setRecords(local.map(record => ({ ...record, serverVerified: false })));
     }
     setHasLoaded(true);
     setLoadError(null);
@@ -208,8 +210,9 @@ export function CashInHandDesk({
         const handovers = await handoversRes.json().catch(() => ({}));
         if (handovers.success && Array.isArray(handovers.records)) {
           const serverIds = new Set(handovers.records.map((r: any) => r.id));
-          const localOnly = local.filter(r => !serverIds.has(r.id));
-          const merged = [...localOnly, ...handovers.records];
+          const localOnly = local.filter(r => !serverIds.has(r.id))
+            .map(record => ({ ...record, serverVerified: false }));
+          const merged = [...localOnly, ...handovers.records.map((record: CashHandover) => ({ ...record, serverVerified: true }))];
           setRecords(merged);
           saveLocalHandovers(merged);
         }
@@ -256,6 +259,7 @@ export function CashInHandDesk({
     ? cashForDate - Number(counterClosure.systemCash || 0)
     : null;
   const alreadyAssigned = records.filter(r => r.cashDate === cashDate)
+    .filter(r => r.serverVerified !== false)
     .reduce((total, r) => total + Number(r.amount || 0), 0);
   const directDeposits = deposits.filter(d => d.accountingDate === cashDate && d.status === 'TRANSFER_POSTED')
     .reduce((total, d) => total + Number(d.amount || 0), 0);
@@ -264,7 +268,7 @@ export function CashInHandDesk({
   // Auto-adjust cash custody records if same-day receipts were deleted after opening counter
   React.useEffect(() => {
     if (!branchId || typeof window === 'undefined' || feeReceiptSourceState !== 'ready') return;
-    const sameDayRecords = records.filter(r => r.cashDate === cashDate);
+    const sameDayRecords = records.filter(r => r.cashDate === cashDate && r.serverVerified !== false);
     const sameDayPending = sameDayRecords.reduce((sum, r) => sum + r.pending, 0);
     const maxPermitted = Math.max(0, cashForDate - directDeposits);
     if (sameDayPending > maxPermitted + 0.001) {
@@ -289,6 +293,7 @@ export function CashInHandDesk({
   }, [records, cashDate, cashForDate, directDeposits, branchId, feeReceiptSourceState, saveLocalHandovers]);
 
   const cashInHand = records.reduce((sum, r) => {
+    if (r.serverVerified === false) return sum;
     if (r.cashDate === cashDate && feeReceiptSourceState === 'ready') {
       // Dynamic capping ensures cash in hand never exceeds actual receipt cash when deleted on same day
       const maxPossible = Math.max(0, cashForDate - directDeposits);
@@ -296,10 +301,10 @@ export function CashInHandDesk({
     }
     return sum + r.pending;
   }, 0);
-  const overdueCash = records.filter(r => r.overdue).reduce((sum, r) => sum + r.pending, 0);
-  const totalFine = records.reduce((sum, r) => sum + Number(r.penalty || 0), 0);
+  const overdueCash = records.filter(r => r.serverVerified !== false && r.overdue).reduce((sum, r) => sum + r.pending, 0);
+  const totalFine = records.filter(r => r.serverVerified !== false).reduce((sum, r) => sum + Number(r.penalty || 0), 0);
   const unverifiedPolicies = records.filter(record => !record.policyVerified).length;
-  const activeStaff = new Set(records.filter(r => r.pending > 0).map(r => r.employeeId)).size;
+  const activeStaff = new Set(records.filter(r => r.serverVerified !== false && r.pending > 0).map(r => r.employeeId)).size;
   const canSubmit = !saving && Boolean(branchId);
   const canCreateCashHandover = canSubmit && feeReceiptSourceState === 'ready';
 
@@ -319,57 +324,40 @@ export function CashInHandDesk({
     }
     setSaving(true);
     const amt = Number(amount);
-    const cashierObj = staff.find(s => s.id === cashierId);
-    const staffObj = staff.find(s => s.id === staffId);
 
-    const dDate = new Date(cashDate);
-    dDate.setDate(dDate.getDate() + 2);
-    const dueDateStr = dDate.toISOString().slice(0, 10);
-
-    const localHandover: CashHandover = {
-      id: `hnd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      branchId,
-      cashDate,
-      handoverDate: indiaDate(),
-      employeeId: staffId,
-      employeeName: staffObj?.name || 'Staff Member',
-      cashierEmployeeId: cashierId,
-      cashierName: cashierObj?.name || 'Cashier',
-      amount: amt,
-      deposited: 0,
-      pending: amt,
-      dueDate: dueDateStr,
-      penalty: 0,
-      state: 'IN_CUSTODY',
-      overdue: false,
-      policyVerified: true,
-      custodyStages: [
-        {
-          round: 1,
-          cashierEmployeeId: cashierId,
-          cashierName: cashierObj?.name || 'Cashier',
-          receivingEmployeeId: staffId,
-          receivingName: staffObj?.name || 'Staff Member',
-          occurredAt: new Date().toISOString(),
-          outstandingTransferred: amt,
-          remarks: remarks || 'Initial counter cash handover',
-        },
-      ],
-    };
-
-    // Save locally immediately so Cash Desk is 100% operational without sync
-    const updatedRecords = [localHandover, ...records];
-    setRecords(updatedRecords);
-    saveLocalHandovers(updatedRecords);
-
-    setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
-    toast({ title: 'Cash handover recorded', description: 'Staff custody and deposit deadline are now tracked in Cash Desk.' });
-
+    const signature = JSON.stringify([branchId, cashDate, cashierId, staffId, amt, remarks]);
+    const pendingStorageKey = `sgpc_cash_handover_create_pending_${branchId}`;
+    let requestId = pendingCreateRequest.current?.signature === signature
+      ? pendingCreateRequest.current.requestId : '';
+    if (!requestId && typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(pendingStorageKey) || 'null');
+        if (saved?.signature === signature && /^[A-Za-z0-9_-]{20,80}$/.test(saved.requestId || '')) {
+          requestId = saved.requestId;
+        }
+      } catch { /* malformed pending state is replaced with a fresh request key */ }
+    }
+    if (!requestId) {
+      requestId = globalThis.crypto?.randomUUID?.() || `hnd_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+    }
+    pendingCreateRequest.current = { signature, requestId };
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem(pendingStorageKey, JSON.stringify({ signature, requestId })); } catch { }
+    }
     try {
-      await post({ action: 'create_handover', cashierEmployeeId: cashierId, employeeId: staffId, amount: amt, cashDate, remarks });
+      await post({ action: 'create_handover', requestId, cashierEmployeeId: cashierId, employeeId: staffId, amount: amt, cashDate, remarks });
+      pendingCreateRequest.current = null;
+      if (typeof window !== 'undefined') {
+        try {
+          const saved = JSON.parse(localStorage.getItem(pendingStorageKey) || 'null');
+          if (saved?.requestId === requestId) localStorage.removeItem(pendingStorageKey);
+        } catch { }
+      }
+      setAmount(''); setRemarks(''); setStaffId(''); setCashierId('');
       await load(true);
+      toast({ title: 'Cash handover recorded', description: 'Server-verified staff custody and deposit deadline are now tracked in Cash Desk.' });
     } catch (e: any) {
-      console.info('[CashDesk] Saved locally (offline sync queued):', e.message);
+      toast({ variant: 'destructive', title: 'Cash handover was not confirmed', description: `${e.message || 'Check the connection and retry. The same request key will be reused safely.'}` });
     } finally {
       setSaving(false);
     }
@@ -575,7 +563,7 @@ export function CashInHandDesk({
           <p className="text-sm font-black">Cash custody connected · Bank deposit register temporarily unavailable</p>
           <p className="mt-1 text-xs">{depositError}</p>
           <p className="mt-1 text-xs">
-            First and second staff handovers can still be recorded. Link a bank deposit only after
+            Cash handovers can still be recorded. Link a bank deposit only after
             it exists and the register reconnects. The server checks already-posted deposits
             independently before allowing new custody.
           </p>
@@ -675,7 +663,10 @@ export function CashInHandDesk({
                 </TableCell>
                 <TableCell className="text-xs">{record.cashDate} / {record.handoverDate}</TableCell>
                 <TableCell className="text-xs">{record.dueDate}</TableCell>
-                <TableCell className="font-mono text-xs">{money(record.amount)}</TableCell>
+                <TableCell className="font-mono text-xs">
+                  {money(record.amount)}
+                  {record.serverVerified === false && <span className="mt-1 block font-sans text-[10px] text-amber-700">Local record · server confirmation needed</span>}
+                </TableCell>
                 <TableCell className="font-mono text-xs">{money(record.pending)}</TableCell>
                 <TableCell className="font-mono text-xs">{record.waiver?.approvedAt ? <span className="text-emerald-700">Waived</span> : record.penalty === null ? <span className="text-amber-700">Pending review</span> : money(record.penalty)}</TableCell>
                 <TableCell>
@@ -688,7 +679,7 @@ export function CashInHandDesk({
                     <Badge variant={record.overdue ? 'destructive' : 'secondary'}>{record.state.replace('_', ' ')}</Badge>
                   )}
                 </TableCell>
-                <TableCell><Button variant="outline" size="sm" onClick={() => chooseRecord(record.id)}>Manage</Button></TableCell>
+                <TableCell><Button variant="outline" size="sm" disabled={record.serverVerified === false} onClick={() => chooseRecord(record.id)}>Manage</Button></TableCell>
               </TableRow>)}
             </TableBody>
           </Table>

@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { readBranchCashCustody } from '@/lib/cash-custody-register';
 import { hasCompletedAccountingTwoFactor } from '@/lib/accounting-auth';
 import { calculateHandoverPosition, resolveFineCustodian, validDateKey } from '@/lib/cash-in-hand';
+import { summarizeFeeCounterReceipts } from '@/lib/fee-counter-receipt-summary';
 
 export const dynamic = 'force-dynamic';
 const clean = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
@@ -127,14 +128,29 @@ export async function POST(request: Request) {
   const time = new Date().toISOString();
 
   if (action === 'create_handover') {
+    const requestId = clean(body.requestId, 80);
     const employeeId = clean(body.employeeId);
     const cashierEmployeeId = clean(body.cashierEmployeeId);
     const cashDate = clean(body.cashDate, 10);
     const amount = Math.round(Number(body.amount) * 100) / 100;
-    if (!cashierEmployeeId || !employeeId || cashierEmployeeId === employeeId ||
+    if (!/^[A-Za-z0-9_-]{20,80}$/.test(requestId) ||
+        !cashierEmployeeId || !employeeId || cashierEmployeeId === employeeId ||
         !validDateKey(cashDate) || cashDate > nowIndia() ||
         !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
-      return fail('Select two different active staff as cashier and receiver, collection date and valid cash amount.');
+      return fail('A valid request key, two different active staff, collection date and positive cash amount are required.');
+    }
+    const recordRef = db.collection(coll).doc(requestId);
+    const matchesRequest = (record: any) => record.branchId === branchId &&
+      record.cashDate === cashDate && record.cashierEmployeeId === cashierEmployeeId &&
+      record.employeeId === employeeId && Number(record.amount) === amount &&
+      record.handoverBy === principal.uid;
+    // Return a previously committed result before rechecking mutable source data.
+    // This lets a client safely retry when the server committed but its response was lost.
+    const priorRecord = await recordRef.get();
+    if (priorRecord.exists) {
+      const prior = priorRecord.data();
+      if (!matchesRequest(prior)) return fail('Request key was already used for a different handover.', 409);
+      return NextResponse.json({ success: true, record: { id: priorRecord.id, ...prior }, replayed: true });
     }
     const [cashierSnap, employeeSnap] = await Promise.all([
       db.collection('employees').doc(cashierEmployeeId).get(),
@@ -148,7 +164,6 @@ export async function POST(request: Request) {
     )) {
       return fail('Both cashier and receiving official must be active employees of this branch.', 403);
     }
-    const recordRef = db.collection(coll).doc();
     const record = {
       id: recordRef.id, branchId, cashDate, handoverDate: nowIndia(), amount,
       employeeId, employeeName: clean(employee.name || employee.fullName),
@@ -176,20 +191,27 @@ export async function POST(request: Request) {
     for (const snapshot of receipts) {
       for (const doc of snapshot.docs) deduped.set(doc.id, doc.data());
     }
-    const systemCash = [...deduped.values()]
-      .filter(receipt => receipt.branchId === branchId && String(receipt.status || '').toLowerCase() !== 'cancelled')
-      .filter(receipt => String(receipt.mode || receipt.paymentMode || '').toLowerCase() === 'cash')
-      .filter(receipt => String(receipt.receiptDate || receipt.transactionDate || receipt.receivedOn || '').slice(0, 10) === cashDate)
-      .reduce((sum, receipt) => sum + Number(receipt.amountPaid || receipt.amount || 0), 0);
+    const systemCash = summarizeFeeCounterReceipts(
+      [...deduped.entries()].map(([id, receipt]) => ({ ...receipt, id })), branchId, cashDate
+    ).cashAmount;
     if (systemCash <= 0) return fail('No server-verified cash receipts found for the selected collection date.', 409);
     const directDepositsSnapshot = await db.collection('cash_bank_deposits').where('branchId', '==', branchId).get();
     const directDeposits = directDepositsSnapshot.docs
       .filter(doc => doc.data().accountingDate === cashDate && doc.data().status === 'TRANSFER_POSTED')
       .reduce((sum, doc) => sum + Number(doc.data().amount || 0), 0);
     const dayControlRef = db.collection('cash_in_hand_day_controls').doc(branchId + '_' + cashDate);
+    const auditRef = db.collection('cash_in_hand_audit').doc();
+    let transactionResult: { record: any; created: boolean };
     try {
-      await db.runTransaction(async tx => {
-        const daySnapshot = await tx.get(dayControlRef);
+      transactionResult = await db.runTransaction(async tx => {
+        const [daySnapshot, existingRecord] = await Promise.all([
+          tx.get(dayControlRef), tx.get(recordRef),
+        ]);
+        if (existingRecord.exists) {
+          const existing = existingRecord.data();
+          if (!matchesRequest(existing)) throw new Error('Request key was already used for a different handover.');
+          return { record: { id: existingRecord.id, ...existing }, created: false };
+        }
         const alreadyAssigned = Number(daySnapshot.data()?.assignedAmount || 0);
         if (alreadyAssigned + amount + directDeposits > systemCash + 0.001) {
           throw new Error('Handover exceeds unassigned system cash after existing bank deposits.');
@@ -199,13 +221,14 @@ export async function POST(request: Request) {
           assignedAmount: Math.round((alreadyAssigned + amount) * 100) / 100,
           sourceCashAtLastHandover: systemCash, directDepositsAtLastHandover: directDeposits,
           updatedAt: time }, { merge: true });
+        tx.create(auditRef, {
+          branchId, recordId: recordRef.id, action, actorUid: principal.uid, at: time,
+          details: { amount, cashierEmployeeId, receivingEmployeeId: employeeId, cashDate, round: 1 },
+        });
+        return { record, created: true };
       });
     } catch (error: any) { return fail(error.message || 'Unable to reserve cash for handover.', 409); }
-    await db.collection('cash_in_hand_audit').add({
-      branchId, recordId: recordRef.id, action, actorUid: principal.uid, at: time,
-      details: { amount, cashierEmployeeId, receivingEmployeeId: employeeId, cashDate, round: 1 },
-    });
-    return NextResponse.json({ success: true, record });
+    return NextResponse.json({ success: true, record: transactionResult.record, replayed: !transactionResult.created });
   }
 
 

@@ -101,3 +101,18 @@ test('late second handover cannot move the fine away from staff holding cash on 
   assert.deepEqual(resolveFineCustodian(stages, '2026-11-23'),
     { employeeId: 'staffA', employeeName: 'Staff A' });
 });
+
+test('cash handover creation is server-confirmed and safe to retry after a lost response', () => {
+  const route = fs.readFileSync(path.resolve(__dirname, '../src/app/api/fees/cash-in-hand/route.ts'), 'utf8');
+  const desk = fs.readFileSync(path.resolve(__dirname, '../src/components/fees/cash-in-hand-desk.tsx'), 'utf8');
+
+  assert.match(route, /doc\(requestId\)/, 'the client request key must define a stable handover document');
+  assert.match(route, /matchesRequest\(existing\)/, 'a duplicate request must match the original payload');
+  assert.match(route, /tx\.get\(recordRef\)/, 'the reservation transaction must resolve concurrent retries');
+  assert.match(route, /tx\.create\(auditRef/, 'handover and audit record must commit atomically');
+  assert.match(route, /summarizeFeeCounterReceipts\([\s\S]*?\)\.cashAmount/, 'server validation must use the same verified receipt rules as the preview');
+  assert.match(desk, /sgpc_cash_handover_create_pending_/, 'retry key must survive a page reload');
+  assert.match(desk, /requestId, cashierEmployeeId/, 'the request key must be sent to the server');
+  assert.match(desk, /Cash handover was not confirmed/, 'a failed create must be reported as unconfirmed');
+  assert.doesNotMatch(desk, /Saved locally \(offline sync queued\)/, 'an uncommitted local row must not be reported as recorded');
+});
