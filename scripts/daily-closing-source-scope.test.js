@@ -64,3 +64,8 @@ test('cash book daily receipts use current fields and exclude bank, cancelled, a
     ['current-cash', 'legacy-cash'],
   );
 });
+
+test('daily operations monitor uses the same approved, branch-scoped expense selector as daily closing', () => {
+  const monitor = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/branch-daily-operations-monitor.tsx'), 'utf8');
+  assert.match(monitor, /selectDailyClosingExpenses\(\s*expenses \|\| \[\], branchKeys, todayStr, normalizeReceiptDateKey, matchesBranchKeys,/);
+});

@@ -33,7 +33,10 @@ import {
   summarizeFeeCounterReceipts,
 } from '@/lib/fee-counter-receipt-summary';
 import { isCentralOversightUser, resolveBranchKeys, matchesBranchKeys } from '@/lib/branch-alias-resolver';
-import { selectDailyClosingCashBookReceipts } from '@/lib/daily-closing-source-scope';
+import {
+  selectDailyClosingCashBookReceipts,
+  selectDailyClosingExpenses,
+} from '@/lib/daily-closing-source-scope';
 
 const INR = (amount: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -119,11 +122,10 @@ export function BranchDailyOperationsMonitor() {
 
   // Today's Expenses
   const todayExpenses = React.useMemo(() => {
-    return (expenses || []).filter((e) => {
-      const d = String(e.date || '').slice(0, 10);
-      return d === todayStr;
-    });
-  }, [expenses, todayStr]);
+    return selectDailyClosingExpenses(
+      expenses || [], branchKeys, todayStr, normalizeReceiptDateKey, matchesBranchKeys,
+    );
+  }, [expenses, branchKeys, todayStr]);
 
   const todayCashExpense = React.useMemo(() => {
     return todayExpenses
