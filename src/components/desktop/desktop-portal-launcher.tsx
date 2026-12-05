@@ -112,6 +112,33 @@ const PORTALS: Omit<LauncherPortalDef, 'index'>[] = [
     icon: ClipboardCheck,
     accent: 'from-cyan-500/20 to-teal-700/10 border-cyan-400/35 text-cyan-300',
   },
+  {
+    key: 'head-office',
+    name: 'Head Office Portal',
+    punjabiName: 'ਮੁੱਖ ਦਫ਼ਤਰ ਪੋਰਟਲ',
+    description: 'Permitted department queues, institutional correspondence, and authorized head-office review.',
+    loginPath: '/login/head-office',
+    icon: Building2,
+    accent: 'from-violet-500/20 to-indigo-700/10 border-violet-400/35 text-violet-300',
+  },
+  {
+    key: 'student',
+    name: 'Student Portal',
+    punjabiName: 'ਵਿਦਿਆਰਥੀ ਪੋਰਟਲ',
+    description: 'A student’s own or linked fee, academic, and e-learning records.',
+    loginPath: '/login/student',
+    icon: GraduationCap,
+    accent: 'from-rose-500/20 to-pink-700/10 border-rose-400/35 text-rose-300',
+  },
+  {
+    key: 'developer',
+    name: 'Developer Portal',
+    punjabiName: 'ਡਿਵੈਲਪਰ ਪੋਰਟਲ',
+    description: 'Technical administration and system diagnostics; no operational approval or posting authority.',
+    loginPath: '/login/super-admin',
+    icon: Server,
+    accent: 'from-slate-500/20 to-slate-700/10 border-slate-400/35 text-slate-300',
+  },
 ];
 
 const DESKTOP_PORTALS = PORTALS.map((portal, index) => ({ ...portal, index: index + 1 }));

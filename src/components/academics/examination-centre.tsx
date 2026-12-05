@@ -1128,7 +1128,7 @@ export function ExaminationCentre() {
 
       {/* 9-Workspace Desktop Tabs */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as ExamWorkspaceId)} className="space-y-4">
-        <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-2xl border bg-slate-100/80 p-1.5 dark:bg-slate-900/80">
+        <TabsList aria-label="Examination workspaces" className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-2xl border bg-slate-100/80 p-1.5 dark:bg-slate-900/80">
           {EXAM_WORKSPACES_4.map((ws, idx) => (
             <TabsTrigger
               key={ws.id}

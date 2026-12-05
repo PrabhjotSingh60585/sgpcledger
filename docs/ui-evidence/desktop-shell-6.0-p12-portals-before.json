@@ -1,0 +1,28 @@
+{
+  "capturedAt": "2026-12-05T09:38:45.260Z",
+  "route": "http://127.0.0.1:3001/desktop-launcher",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1424,
+    "height": 935
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p12-portals-before.png",
+  "sampleText": "SGPC LEDGER\nv6.0.0\n\nProfessional Desktop ERP\n\nOffline Standalone\n|\nTally Standby\nਪੰਜਾਬੀ\nNavy\nDiagnostics\nWhat's New\nAbout\nYour institution. One workspace.\n\nSelect a portal to continue securely. Press 1–6 to open a portal.\n\n1. Engine Healthy\n2. Version v6.0.0\n3. Auth & 2FA Enforced\nResume Authorized Session\nInstitutional Portal\n\nਸੰਸਥਾਗਤ ਪੋਰਟਲ\n\n1\n\nDaily institutional accounting, fees, salaries, budgets, grants, inventory, transport & local printing.\n\nSecure Login (2FA Enforced)\nAuditor Portal\n\nਆਡਿਟ ਪੋਰਟਲ\n\n2\n\nCross-branch financial verification, voucher audit, BRS, period locks & discrepancy review.\n\nSecure Login (2FA Enforced)\nPrincipal Portal\n\nਪ੍ਰਿੰਸੀਪਲ ਪੋਰਟਲ\n\n3\n\nInstitutional governance, Sta",
+  "workspaceSemantics": {
+    "tabCount": 0,
+    "selectedLabel": null,
+    "panelRole": null,
+    "panelLabelMatches": false
+  },
+  "workspaceSemanticsVerified": false,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": false,
+  "captureTextActivations": [],
+  "developmentIndicatorSuppressed": true
+}

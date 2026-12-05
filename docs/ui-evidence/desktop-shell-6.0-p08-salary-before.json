@@ -1,0 +1,30 @@
+﻿{
+    "capturedAt":  "2026-12-05T09:07:13.251Z",
+    "route":  "http://127.0.0.1:3001/dashboard/salary",
+    "title":  "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+    "viewport":  {
+                     "width":  1008,
+                     "height":  635
+                 },
+    "account":  "synthetic offline UI review account; no live identity or record data",
+    "image":  "desktop-shell-6.0-p08-salary-before.png",
+    "sampleText":  "H\nF\nP\nI\nE\nY\nN\nC\nT\nU\nA\nX\nR\nS\nâ€¦\nMore\nGo To / Search anything...\nCtrl+K\nStaff \u0026 Salary Matrix\nF1\nHelp\nF2\nEdit\nF3\nMonth\nF4\nSetup\nF5\nRefresh\nF6\nCalculator\nF7\nSplit Salary\nF8\nAttendance\nF9\nSalary Audit\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nExecutive Dashboard\nExpenses \u0026 Outflows\nTally Import \u0026 Sync\nStaff \u0026 Salary Matrix\nSGPC SALARY DESK Â· INSTITUTIONAL PAYROLL PLATFORM\nSalary Desk (à¨¤à¨¨à¨–à¨¾à¨¹ à¨¡à©ˆà¨¸à¨•)\n\nManage institutional staff salaries, attendance deductions, allowances, and authorized disbursements.\n\nPayroll Run Wizard\nImport Previous Records\nUPLOAD EXCEL SALARY\nEPF Split Salary Sheet\nINSTITUTIONAL NOTICE\nBiometric attendance punches and approved leaves automatically synchronize in",
+    "workspaceSemantics":  {
+                               "tabCount":  0,
+                               "selectedLabel":  null,
+                               "panelRole":  null,
+                               "panelLabelMatches":  false
+                           },
+    "workspaceSemanticsVerified":  false,
+    "contextSmoke":  null,
+    "contextSmokeInitial":  null,
+    "contextSmokeClose":  null,
+    "contextSmokeRestore":  null,
+    "contextSmokeStartup":  null,
+    "captureScrollState":  null,
+    "captureActivated":  false,
+    "captureTextActivations":  [
+
+                               ],
+    "developmentIndicatorSuppressed":  true
+}

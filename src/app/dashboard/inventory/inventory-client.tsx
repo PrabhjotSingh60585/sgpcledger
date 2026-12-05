@@ -164,7 +164,7 @@ export function InventoryClient() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-8">
         <div className="flex justify-center border-b pb-2">
-            <TabsList className="bg-muted/40 p-1.5 rounded-2xl h-auto min-h-12 gap-2 border flex-wrap">
+            <TabsList aria-label="Inventory workspaces" className="bg-muted/40 p-1.5 rounded-2xl h-auto min-h-12 gap-2 border flex-wrap">
                 <TabsTrigger value="overview" className="rounded-xl px-5 h-9 font-black uppercase text-xs tracking-wider data-[state=active]:bg-slate-900 data-[state=active]:text-white flex items-center gap-2">
                     <TrendingUp className="h-4 w-4" /> Overview
                 </TabsTrigger>
@@ -289,7 +289,7 @@ export function InventoryClient() {
         <TabsContent value="central-stock" className="m-0 focus-visible:ring-0">
             <Tabs defaultValue="items" className="space-y-6">
                 <div className="flex justify-between items-center bg-muted/30 p-2 rounded-2xl">
-                    <TabsList className="bg-transparent border-none gap-2">
+                    <TabsList aria-label="Central stock workspaces" className="bg-transparent border-none gap-2">
                         {[
                             { value: 'items', label: 'Master List', icon: ClipboardList },
                             { value: 'update', label: 'Stock Wizard', icon: PackageSearch },
@@ -312,7 +312,7 @@ export function InventoryClient() {
         <TabsContent value="branch-store" className="m-0 focus-visible:ring-0">
             <Tabs defaultValue="items" className="space-y-6">
                  <div className="flex justify-between items-center bg-muted/30 p-2 rounded-2xl">
-                    <TabsList className="bg-transparent border-none gap-2">
+                    <TabsList aria-label="Branch store workspaces" className="bg-transparent border-none gap-2">
                         {[
                             { value: 'items', label: 'Store Ledger', icon: ClipboardList },
                             { value: 'update', label: 'Local Update', icon: PackageSearch },

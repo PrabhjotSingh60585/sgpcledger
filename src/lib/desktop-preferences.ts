@@ -11,6 +11,71 @@ export interface SavedWorkspaceTab {
   path: string;
   label: string;
   pinned?: boolean;
+  portalId?: string;
+  branchId?: string;
+  financialYear?: string;
+  lastAccessedAt?: number;
+}
+
+function sanitizeWorkspaceFinancialYear(value: unknown): string | undefined {
+  if (value === 'ALL') return value;
+  if (typeof value !== 'string') return undefined;
+  const match = /^(\d{4})-(\d{4})$/.exec(value);
+  if (!match || Number(match[2]) !== Number(match[1]) + 1) return undefined;
+  return value;
+}
+
+export function restoreWorkspaceTabs(
+  savedTabs: unknown,
+  currentRoute: string,
+  labelForPath: (path: string) => string = (route) => route
+): SavedWorkspaceTab[] {
+  const candidates = Array.isArray(savedTabs) ? savedTabs : [];
+  const restored: SavedWorkspaceTab[] = [];
+  const seen = new Set<string>();
+
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue;
+    const path = sanitizeDesktopInternalPath((candidate as SavedWorkspaceTab).path);
+    if (!path || seen.has(path)) continue;
+    seen.add(path);
+    const label = (candidate as SavedWorkspaceTab).label;
+    const financialYear = sanitizeWorkspaceFinancialYear((candidate as SavedWorkspaceTab).financialYear);
+    restored.push({
+      path,
+      label: typeof label === 'string' && label.trim() ? label.slice(0, 160) : labelForPath(path),
+      pinned: (candidate as SavedWorkspaceTab).pinned === true,
+      ...(typeof (candidate as SavedWorkspaceTab).portalId === 'string' ? { portalId: (candidate as SavedWorkspaceTab).portalId!.slice(0, 80) } : {}),
+      ...(typeof (candidate as SavedWorkspaceTab).branchId === 'string' ? { branchId: (candidate as SavedWorkspaceTab).branchId!.slice(0, 120) } : {}),
+      ...(financialYear ? { financialYear } : {}),
+      ...(typeof (candidate as SavedWorkspaceTab).lastAccessedAt === 'number' && Number.isFinite((candidate as SavedWorkspaceTab).lastAccessedAt)
+        ? { lastAccessedAt: (candidate as SavedWorkspaceTab).lastAccessedAt }
+        : {}),
+    });
+  }
+
+  const safeCurrentRoute = sanitizeDesktopInternalPath(currentRoute);
+  if (safeCurrentRoute && !seen.has(safeCurrentRoute)) {
+    restored.push({ path: safeCurrentRoute, label: labelForPath(safeCurrentRoute) });
+  }
+
+  const pinned = restored.filter((tab) => tab.pinned);
+  const unpinned = restored.filter((tab) => !tab.pinned).slice(-12);
+  return [...pinned, ...unpinned];
+}
+
+/** Accept only same-app paths before restoring a saved workspace into navigation or split view. */
+export function sanitizeDesktopInternalPath(path: unknown): string | null {
+  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) {
+    return null;
+  }
+  try {
+    const url = new URL(path, 'https://sgpc-ledger.local');
+    if (url.origin !== 'https://sgpc-ledger.local') return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 export interface DesktopPreferences {
@@ -65,10 +130,25 @@ export function loadDesktopPreferences(userId?: string): DesktopPreferences {
         : DEFAULT_DESKTOP_PREFERENCES.pinnedCommandCodes,
       recentCommandCodes: Array.isArray(parsed?.recentCommandCodes) ? parsed.recentCommandCodes : [],
       savedTabs: Array.isArray(parsed?.savedTabs) ? parsed.savedTabs : [],
+      splitScreenPath: sanitizeDesktopInternalPath(parsed?.splitScreenPath),
     };
   } catch {
     return DEFAULT_DESKTOP_PREFERENCES;
   }
+}
+
+/** Return the saved FY only when the current route belongs to the active workspace context. */
+export function getSavedWorkspaceFinancialYear(
+  userId: string | undefined,
+  route: string,
+  context: { portalId?: string | null; branchId?: string | null }
+): string | null {
+  const tab = loadDesktopPreferences(userId).savedTabs.find((candidate) => candidate?.path === route);
+  const financialYear = sanitizeWorkspaceFinancialYear(tab?.financialYear);
+  if (!tab || !financialYear) return null;
+  if (context.portalId && tab.portalId && tab.portalId !== context.portalId) return null;
+  if (context.branchId && tab.branchId && tab.branchId !== 'default' && tab.branchId !== context.branchId) return null;
+  return financialYear;
 }
 
 export function saveDesktopPreferences(prefs: DesktopPreferences, userId?: string): void {

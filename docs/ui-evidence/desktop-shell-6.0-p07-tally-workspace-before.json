@@ -1,0 +1,37 @@
+{
+  "capturedAt": "2026-12-05T08:49:02.527Z",
+  "route": "http://127.0.0.1:3002/dashboard/accounting-integration?workspace=tally",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1008,
+    "height": 703
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p07-tally-workspace-before.png",
+  "sampleText": "H\nF\nP\nI\nE\nY\nN\nC\nT\nU\nA\nX\nR\nS\n…\nMore\nGo To / Search anything...\nCtrl+K\nTally Import & Sync\nF1\nHelp\nF2\nEdit\nF3\nPeriod\nF4\nNew\nF5\nRefresh\nF6\nAccounts\nF7\nBudgets\nF8\nGrants\nF9\nAudit Queue\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nTally Import & Sync\nTally Import & Sync\n\nEstablished accounting import and posting workflow\n\nOpen V3 Workbench\nੴ\nTALLY IMPORT CENTRE\nACCOUNTING ENGINE V3.0\nZero Balance Variance Loss\n\nਟੈਲੀ ਇੰਪੋਰਟ ਸੈਂਟਰ • END-TO-END EXTRACTION, LEDGER MAPPING, RECONCILIATION & AUDIT-SAFE ROLLBACK\n\nDAYBOOK TEMPLATE\nTALLY IMPORT\nIMPORT HISTORY & ROLLBACK (0)\nEXPORT SGPC TO TALLY XML\nSTEP-BY-STEP MIGRATION GUIDE\nTEMPLATES & TALLY EXPORT GUIDE\n1\nCHOOSE EXPORT\n\nMasters or transa",
+  "workspaceSemantics": {
+    "tabCount": 0,
+    "selectedLabel": null,
+    "panelRole": null,
+    "panelLabelMatches": false
+  },
+  "workspaceSemanticsVerified": false,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": true,
+  "captureTextActivations": [
+    {
+      "label": "Open Accounting Import",
+      "activated": true,
+      "role": null,
+      "tag": "BUTTON",
+      "selectedLabel": "Master Import",
+      "selectedValue": null
+    }
+  ],
+  "developmentIndicatorSuppressed": true
+}

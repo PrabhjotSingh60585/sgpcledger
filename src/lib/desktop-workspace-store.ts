@@ -47,7 +47,7 @@ export function buildCanonicalWorkspaceKey(parts: {
 }): string {
   const cleanPortal = String(parts.portalId || 'unknown').trim().toLowerCase();
   const cleanBranch = String(parts.branchId || 'default').trim().toLowerCase();
-  const cleanFy = String(parts.financialYear || '2026-27').trim();
+  const cleanFy = String(parts.financialYear || '2026-2027').trim();
   const cleanPath = String(parts.path || '/dashboard').trim();
   const cleanRec = parts.recordId ? `::rec=${String(parts.recordId).trim()}` : '';
   return `${cleanPortal}|${cleanBranch}|${cleanFy}|${cleanPath}${cleanRec}`;
@@ -60,7 +60,9 @@ export function upsertWorkspaceLru(
 ): { tabs: WorkspaceDescriptor[]; evicted: WorkspaceDescriptor[] } {
   const key = buildCanonicalWorkspaceKey(incoming);
   const now = Date.now();
-  const existing = tabs.find((t) => t.key === key || t.path === incoming.path);
+  // A route can host multiple records and context variants. Match only the
+  // complete canonical identity so opening another record never repurposes a tab.
+  const existing = tabs.find((t) => t.key === key);
 
   let updated: WorkspaceDescriptor[];
   if (existing) {
@@ -118,7 +120,11 @@ export function closeWorkspaceTab(
   closedStack: ClosedWorkspaceEntry[];
   blockedDirty: WorkspaceDescriptor | null;
 } {
-  const target = tabs.find((t) => t.key === targetKeyOrPath || t.path === targetKeyOrPath);
+  const exactKeyMatch = tabs.find((t) => t.key === targetKeyOrPath);
+  const pathMatches = exactKeyMatch ? [] : tabs.filter((t) => t.path === targetKeyOrPath);
+  // Keep legacy path callers working only when the path identifies one tab.
+  // Ambiguous paths are a no-op; closing an arbitrary record would lose context.
+  const target = exactKeyMatch || (pathMatches.length === 1 ? pathMatches[0] : undefined);
   if (!target) return { tabs, closedStack, blockedDirty: null };
   if (target.dirty) {
     return { tabs, closedStack, blockedDirty: target };
@@ -157,6 +163,17 @@ export function revalidateWorkspacesForContext(
   let removedCount = 0;
   const authorizedTabs: WorkspaceDescriptor[] = [];
   const allowedCategories = new Set(getAuthorizedCategories(context.portalId).map((c) => c.id));
+  const rebuildContextKey = (tab: WorkspaceDescriptor): WorkspaceDescriptor => {
+    const updated = {
+      ...tab,
+      portalId: context.portalId,
+      branchId: context.branchId,
+      // Financial year is workspace state. Authorization is rechecked against
+      // the active portal and branch, while each tab keeps its own year.
+      financialYear: tab.financialYear || context.financialYear,
+    };
+    return { ...updated, key: buildCanonicalWorkspaceKey(updated) };
+  };
 
   for (const tab of tabs) {
     if (tab.branchId !== context.branchId && tab.branchId !== 'default') {
@@ -169,12 +186,7 @@ export function revalidateWorkspacesForContext(
         removedCount++;
         continue;
       }
-      authorizedTabs.push({
-        ...tab,
-        portalId: context.portalId,
-        branchId: context.branchId,
-        financialYear: context.financialYear,
-      });
+      authorizedTabs.push(rebuildContextKey(tab));
       continue;
     }
     const matchingCmd = SGPC_GATEWAY_COMMANDS.find(
@@ -187,12 +199,7 @@ export function revalidateWorkspacesForContext(
         context.portalId !== 'unknown';
 
     if (isAllowed) {
-      authorizedTabs.push({
-        ...tab,
-        portalId: context.portalId,
-        branchId: context.branchId,
-        financialYear: context.financialYear,
-      });
+      authorizedTabs.push(rebuildContextKey(tab));
     } else {
       removedCount++;
     }

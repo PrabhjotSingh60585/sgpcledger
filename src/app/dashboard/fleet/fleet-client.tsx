@@ -1349,29 +1349,29 @@ export function FleetClient() {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-1.5 rounded-2xl shadow-sm overflow-x-auto">
-          <TabsList className="bg-transparent h-auto w-full flex justify-start gap-1 p-0">
-            <TabsTrigger value="vehicles" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+          <TabsList aria-label="Transport workspaces" className="bg-transparent h-auto w-max min-w-full flex flex-nowrap justify-start gap-1 p-0">
+            <TabsTrigger value="vehicles" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Truck className="w-4 h-4" /> Vehicle Fleet Roster ({totalVehicles})
             </TabsTrigger>
-            <TabsTrigger value="routes" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="routes" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Route className="w-4 h-4" /> Transport Routes & Fares ({totalRoutes})
             </TabsTrigger>
-            <TabsTrigger value="private_vans" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="private_vans" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Bus className="w-4 h-4" /> Private Van Drivers ({privateVans})
             </TabsTrigger>
-            <TabsTrigger value="allocator" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="allocator" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Users className="w-4 h-4" /> Student Transport Allocator ({enrolledStudents.length})
             </TabsTrigger>
-            <TabsTrigger value="fuel" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="fuel" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Fuel className="w-4 h-4" /> Fuel & Mileage Logs
             </TabsTrigger>
-            <TabsTrigger value="maintenance" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="maintenance" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Wrench className="w-4 h-4" /> Service & Maintenance
             </TabsTrigger>
-            <TabsTrigger value="logbook_registers" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="logbook_registers" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Gauge className="w-4 h-4" /> Logbook &amp; 13 Registers
             </TabsTrigger>
-            <TabsTrigger value="finance_viability" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+            <TabsTrigger value="finance_viability" className="flex-none whitespace-nowrap flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
               <Car className="w-4 h-4" /> Transport Finance
             </TabsTrigger>
           </TabsList>

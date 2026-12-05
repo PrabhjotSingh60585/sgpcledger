@@ -653,7 +653,7 @@ export function PaperStudioWorkspace({
       </div>
 
       <Tabs value={studioTab} onValueChange={(v) => setStudioTab(v as any)} className="space-y-4">
-        <TabsList className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/50 p-1">
+        <TabsList aria-label="Examination paper studio workspaces" className="h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-xl border bg-muted/50 p-1">
           <TabsTrigger value="studio" className="text-xs font-semibold">
             3-Panel Paper Studio (Live A4)
           </TabsTrigger>

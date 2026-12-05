@@ -40,6 +40,10 @@ function copyFolderSync(from, to) {
 
 const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const manifestOnly = process.argv.includes('--manifest-only');
+const artifactOnly = process.argv.includes('--artifact-only');
+if (manifestOnly && artifactOnly) {
+  throw new Error('--manifest-only and --artifact-only cannot be combined');
+}
 
 // 1. Run Next.js production build to compile latest code changes
 const skipBuild = process.argv.includes('--skip-next-build');
@@ -300,37 +304,42 @@ try {
   process.exit(1);
 }
 
-// 6. Purge legacy EXE installers from assets/ and copy native MSI + artifacts
-if (!fs.existsSync(assetsDir)) {
-  fs.mkdirSync(assetsDir, { recursive: true });
-}
-
-for (const existingName of fs.readdirSync(assetsDir)) {
-  if (
-    /^SGPC Ledger Setup.*\.exe$/i.test(existingName) ||
-    existingName.toLowerCase() === 'sgpc ledger update.exe' ||
-    existingName.toLowerCase() === 'autoinstall.exe' ||
-    existingName.toLowerCase().endsWith('.blockmap')
-  ) {
-    try {
-      fs.unlinkSync(path.join(assetsDir, existingName));
-      console.log(`Removed legacy EXE artifact from assets/: ${existingName}`);
-    } catch (_) { }
+// 6. Release packaging keeps the legacy cleanup/copy behavior. Artifact-only builds
+// leave release assets and feeds untouched and retain the MSI in dist/installer.
+if (!artifactOnly) {
+  if (!fs.existsSync(assetsDir)) {
+    fs.mkdirSync(assetsDir, { recursive: true });
   }
-}
 
-if (fs.existsSync(outputDir)) {
-  const files = fs.readdirSync(outputDir);
-  for (const file of files) {
-    if (file.toLowerCase().endsWith('.msi')) {
-      const srcPath = path.join(outputDir, file);
-      const destPath = path.join(assetsDir, file);
-      fs.copyFileSync(srcPath, destPath);
-      console.log(`Copied native MSI ${file} to assets/ directory.`);
-    } else if (/^(AutoInstall\.exe|SGPC Ledger Setup.*\.exe.*|latest\.yml)$/i.test(file)) {
-      try { fs.unlinkSync(path.join(outputDir, file)); } catch (_) {}
+  for (const existingName of fs.readdirSync(assetsDir)) {
+    if (
+      /^SGPC Ledger Setup.*\.exe$/i.test(existingName) ||
+      existingName.toLowerCase() === 'sgpc ledger update.exe' ||
+      existingName.toLowerCase() === 'autoinstall.exe' ||
+      existingName.toLowerCase().endsWith('.blockmap')
+    ) {
+      try {
+        fs.unlinkSync(path.join(assetsDir, existingName));
+        console.log(`Removed legacy EXE artifact from assets/: ${existingName}`);
+      } catch (_) { }
     }
   }
+
+  if (fs.existsSync(outputDir)) {
+    const files = fs.readdirSync(outputDir);
+    for (const file of files) {
+      if (file.toLowerCase().endsWith('.msi')) {
+        const srcPath = path.join(outputDir, file);
+        const destPath = path.join(assetsDir, file);
+        fs.copyFileSync(srcPath, destPath);
+        console.log(`Copied native MSI ${file} to assets/ directory.`);
+      } else if (/^(AutoInstall\.exe|SGPC Ledger Setup.*\.exe.*|latest\.yml)$/i.test(file)) {
+        try { fs.unlinkSync(path.join(outputDir, file)); } catch (_) {}
+      }
+    }
+  }
+} else {
+  console.log('Artifact-only build: retaining the MSI in dist/installer and leaving release assets untouched.');
 }
 } else {
   console.log('Manifest-only mode specified: skipping Next.js & Electron packaging...');
@@ -338,20 +347,21 @@ if (fs.existsSync(outputDir)) {
 
 const msiFileName = `SGPC-Ledger-${rootPkg.version}-x64.msi`;
 
-// 7. Authenticode-sign executables, DLLs & native MSI package
-console.log('Signing generated MSI and application binaries...');
-try {
-  const signScript = path.join(__dirname, 'sign-executables.ps1');
-  if (fs.existsSync(signScript)) {
-    execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${signScript}"`, { stdio: 'inherit' });
+if (!artifactOnly) {
+  // 7. Authenticode-sign executables, DLLs & native MSI package
+  console.log('Signing generated MSI and application binaries...');
+  try {
+    const signScript = path.join(__dirname, 'sign-executables.ps1');
+    if (fs.existsSync(signScript)) {
+      execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${signScript}"`, { stdio: 'inherit' });
+    }
+  } catch (err) {
+    console.warn('Notice: Code signing completed with notice:', err.message);
   }
-} catch (err) {
-  console.warn('Notice: Code signing completed with notice:', err.message);
-}
 
-// 8. Compute post-signing SHA-256/SHA-512 checksums and generate signed update-manifest.json
-const finalMsiPath = path.join(assetsDir, msiFileName);
-if (fs.existsSync(finalMsiPath)) {
+  // 8. Compute post-signing checksums and generate the signed update manifest.
+  const finalMsiPath = path.join(assetsDir, msiFileName);
+  if (fs.existsSync(finalMsiPath)) {
   const crypto = require('crypto');
   const msiBuf = fs.readFileSync(finalMsiPath);
   const sha256 = crypto.createHash('sha256').update(msiBuf).digest('hex');
@@ -485,14 +495,19 @@ if (fs.existsSync(finalMsiPath)) {
       } catch (_) { }
     }
   }
+  }
+} else {
+  console.log('Artifact-only build: Authenticode certificate-store changes and release/update manifests are skipped.');
 }
 
 // 9. Clean up intermediate staging caches to conserve disk space
 console.log('Cleaning intermediate staging directories...');
 try {
   if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
-  const otaStaging = path.join(rootDir, 'dist', 'ota-staging');
-  if (fs.existsSync(otaStaging)) fs.rmSync(otaStaging, { recursive: true, force: true });
+  if (!artifactOnly) {
+    const otaStaging = path.join(rootDir, 'dist', 'ota-staging');
+    if (fs.existsSync(otaStaging)) fs.rmSync(otaStaging, { recursive: true, force: true });
+  }
 } catch (_) { }
 
-console.log('=== NATIVE MSI BUILD & SIGNED MANIFEST GENERATION COMPLETE ===');
+console.log('=== NATIVE MSI BUILD PROCESS COMPLETE ===');

@@ -526,7 +526,7 @@ export function FeesHub() {
             {/* Top Navigation Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-50">
-                    <TabsList className="bg-transparent h-auto min-w-full w-max flex justify-start gap-1 p-0">
+                    <TabsList aria-label="Fee management workspaces" className="bg-transparent h-auto min-w-full w-max flex flex-nowrap justify-start gap-1 p-0">
                         {feeTopTabs.map(tab => (
                             <TabsTrigger 
                                 key={tab.id} 

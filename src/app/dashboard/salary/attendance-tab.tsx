@@ -1790,7 +1790,7 @@ function BiometricUploadCard({
         {/* Unified biometric devices and configuration replaces the legacy upload/live-pull cards. */}
         <div className="pt-2 w-full">
           <Tabs defaultValue={view === "all" ? "devices" : view} className="w-full space-y-4">
-            <TabsList className={cn("inline-flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2", view !== "all" && "hidden")}>
+            <TabsList aria-label="Attendance machine data views" className={cn("inline-flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2", view !== "all" && "hidden")}>
               <TabsTrigger
                 value="devices"
                 className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm"
@@ -2082,7 +2082,7 @@ function BiometricUploadCard({
 
           <Tabs defaultValue="mysql" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
             <div className="px-6 md:px-8 border-b border-slate-100 bg-slate-50/50 pt-2 shrink-0">
-              <TabsList className="bg-transparent p-0 gap-4 md:gap-6 h-auto flex-wrap">
+              <TabsList aria-label="Biometric integration methods" className="bg-transparent p-0 gap-4 md:gap-6 h-auto flex-wrap">
                 <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
                   Cloud Webhook
                 </TabsTrigger>
@@ -3072,7 +3072,7 @@ function UnmappedBiometricTab() {
 
       {/* Sub Tabs: Unmapped vs Mapped vs Live Logs */}
       <Tabs value={activeSubTab} onValueChange={(v: any) => setActiveSubTab(v)} className="w-full">
-        <TabsList className="bg-slate-100 p-1 rounded-xl">
+        <TabsList aria-label="Biometric punch review views" className="bg-slate-100 p-1 rounded-xl">
           <TabsTrigger value="unmapped" className="text-xs font-bold rounded-lg gap-1.5 data-[state=active]:bg-white data-[state=active]:text-amber-700">
             <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
             Unmapped IDs Needing Mapping ({filteredUnmapped.length})
@@ -3932,7 +3932,7 @@ export default function AttendanceManagementTab() {
               </p>
             </div>
             <Tabs defaultValue="manage-shifts" className="w-full space-y-4">
-              <TabsList className="flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
+              <TabsList aria-label="Staff shift management views" className="flex h-auto flex-wrap justify-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2">
                 <TabsTrigger value="manage-shifts" className="gap-2 rounded-xl px-4 py-2 text-xs font-black text-slate-700 data-[state=active]:bg-white data-[state=active]:text-emerald-800 data-[state=active]:shadow-sm">
                   <Clock className="h-4 w-4" /> Manage Shifts
                 </TabsTrigger>

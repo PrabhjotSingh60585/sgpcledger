@@ -193,6 +193,8 @@ export function AddExpenseDialog() {
   });
 
   const paymentMode = form.watch('paymentMode');
+  const bankAccountId = form.watch('bankAccountId');
+  const billStatus = form.watch('billStatus');
 
   // Strict accounts list filtered by payment mode:
   // - Bank Transfer / Cheque: ONLY liquid bank accounts (NO fixed assets, NO air conditioners, NO cash)
@@ -314,6 +316,8 @@ export function AddExpenseDialog() {
 
     return list;
   }, [bankDetails, chartAccounts, paymentMode, advances, allUsers]);
+
+  const selectedSourceAccount = availableSourceAccounts.find((account) => account.id === bankAccountId);
   
   const relevantParties = React.useMemo(() => {
     return parties.filter(p => p.type !== 'Budget Head' && p.type !== 'Grant' && (currentUserRole === 'admin' || p.userId === currentUser?.uid));
@@ -831,6 +835,31 @@ export function AddExpenseDialog() {
               )} />
             </div>
             
+            <section aria-label="Current posting context" className="sticky top-0 z-20 mx-6 grid grid-cols-2 gap-3 rounded-xl border bg-background/95 p-3 text-xs shadow-sm backdrop-blur sm:grid-cols-5">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Payment route</div>
+                <div className="mt-1 truncate font-semibold">{paymentMode || 'Select payment mode'}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Settlement source</div>
+                <div className="mt-1 truncate font-semibold" title={selectedSourceAccount?.name}>
+                  {selectedSourceAccount?.name || (paymentMode === 'To be Paid' ? 'Credit / payable' : 'Select source')}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Audit status</div>
+                <div className="mt-1 truncate font-semibold">{billStatus || 'Select status'}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Base · tax</div>
+                <div className="mt-1 font-mono font-semibold">₹{grandBaseTotal.toLocaleString('en-IN')} · ₹{grandTaxTotal.toLocaleString('en-IN')}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Current total</div>
+                <div className="mt-1 font-mono font-bold text-primary">₹{grandPayableTotal.toLocaleString('en-IN')}</div>
+              </div>
+            </section>
+
             {/* Line Items List */}
             <div className="px-6 space-y-6">
               {fields.map((field, index) => (

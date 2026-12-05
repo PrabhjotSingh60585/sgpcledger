@@ -136,7 +136,7 @@ export default function TallyIntegrationPage() {
           <h1 className="font-semibold">Tally Import &amp; Sync</h1>
           <p className="text-xs text-muted-foreground">{legacy ? 'Established accounting import and posting workflow' : 'V3 master and transaction workspaces (preview)'}</p>
         </div>
-        <Button variant="outline" onClick={() => setLegacy(value => !value)}>
+        <Button aria-label={legacy ? 'Open V3 Workbench' : 'Open Accounting Import & Posting'} variant="outline" onClick={() => setLegacy(value => !value)}>
           {legacy ? 'Open V3 Workbench' : 'Open Accounting Import & Posting'}
         </Button>
       </div>
@@ -1433,7 +1433,7 @@ ${bodyData}
 
       {/* TOP-LEVEL NAVIGATION TABS */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 flex flex-wrap gap-1">
+        <TabsList aria-label="Tally integration workspaces" className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200/80 flex flex-nowrap gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:thin]">
           {/* 1. Tally Import Centre */}
           <TabsTrigger
             value="import"

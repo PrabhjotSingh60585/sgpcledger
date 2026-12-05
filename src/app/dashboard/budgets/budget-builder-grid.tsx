@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -715,11 +715,12 @@ export function BudgetBuilderGrid({
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-auto max-h-[68vh] shadow-sm">
-          <Table className="text-xs min-w-max border-separate border-spacing-0">
+          <Table aria-label={`Budget head matrix for ${budget.budgetHead}, FY ${budget.financialYear}`} className="text-xs min-w-max border-separate border-spacing-0">
+            <TableCaption className="sr-only">Budget head matrix for {budget.budgetHead}, financial year {budget.financialYear}. Columns include historical values, quarterly allocations, calculated totals, proposed and approved amounts, and demand.</TableCaption>
             <TableHeader className="bg-slate-100 dark:bg-slate-900 sticky top-0 z-30 shadow-xs">
               <TableRow className="divide-x divide-slate-200 dark:divide-slate-800">
-                <TableHead className="w-12 min-w-[48px] text-center font-bold sticky left-0 z-40 bg-slate-100 dark:bg-slate-900">S.No</TableHead>
-                <TableHead style={{ minWidth: `${headColWidth}px`, width: `${headColWidth}px` }} className="font-bold sticky left-12 z-40 bg-slate-100 dark:bg-slate-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">
+                <TableHead scope="col" className="w-12 min-w-[48px] text-center font-bold sticky left-0 z-40 bg-slate-100 dark:bg-slate-900">S.No</TableHead>
+                <TableHead scope="col" style={{ minWidth: `${headColWidth}px`, width: `${headColWidth}px` }} className="font-bold sticky left-12 z-40 bg-slate-100 dark:bg-slate-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate">Head (ਖਾਤਾ)</span>
                     <DropdownMenu>
@@ -786,7 +787,7 @@ export function BudgetBuilderGrid({
                   ['Q2 (Jul–Sep)', 'q2'],
                   ['Q3 (Oct–Dec)', 'q3'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="min-w-[120px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} scope="col" className="min-w-[120px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -803,10 +804,10 @@ export function BudgetBuilderGrid({
                     )}
                   </TableHead>
                 ))}
-                <TableHead className="min-w-[130px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
+                <TableHead scope="col" className="min-w-[130px] whitespace-nowrap text-right font-black text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/30">
                   Q1+Q2+Q3 (Auto)
                 </TableHead>
-                <TableHead className="min-w-[120px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
+                <TableHead scope="col" className="min-w-[120px] whitespace-nowrap text-right font-bold text-indigo-700 dark:text-indigo-400">
                   Q4 (Jan–Mar)
                   {canManageLocks && !isReadOnly && (
                     <Button
@@ -822,7 +823,7 @@ export function BudgetBuilderGrid({
                     </Button>
                   )}
                 </TableHead>
-                <TableHead className="min-w-[130px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
+                <TableHead scope="col" className="min-w-[130px] whitespace-nowrap text-right font-black text-emerald-800 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/40">
                   FY Total (Auto)
                 </TableHead>
                 {([
@@ -830,7 +831,7 @@ export function BudgetBuilderGrid({
                   ['Approved Budget', 'approvedAmount'],
                   ['Demand', 'demandNextYear'],
                 ] as const).map(([label, column]) => (
-                  <TableHead key={column} className="min-w-[125px] whitespace-nowrap text-right font-medium text-muted-foreground">
+                  <TableHead key={column} scope="col" className="min-w-[125px] whitespace-nowrap text-right font-medium text-muted-foreground">
                     <span>{label}</span>
                     {canManageLocks && !isReadOnly && (
                       <Button
@@ -847,7 +848,7 @@ export function BudgetBuilderGrid({
                     )}
                   </TableHead>
                 ))}
-                {!isReadOnly && <TableHead className="w-16 text-center">Actions</TableHead>}
+                {!isReadOnly && <TableHead scope="col" className="w-16 text-center">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100 dark:divide-slate-800">

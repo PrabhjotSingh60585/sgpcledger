@@ -1,0 +1,28 @@
+{
+  "capturedAt": "2026-12-05T08:03:42.217Z",
+  "route": "http://127.0.0.1:3001/dashboard/principal",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1904,
+    "height": 967
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p04-adaptive-dashboard-wide.png",
+  "sampleText": "H\nHome\nF\nFinance\nP\nPlanning\nI\nTally & Sync\nE\nFees\nY\nSalary & HR\nN\nInventory\nC\nPurchase\nT\nTransport\nU\nStudents\nA\nAcademics\nX\nExamination\nG\nGovernance\nR\nReports\nS\nSystem\nSettings\n…\nMore\nGo To / Search anything...\nCtrl+K\nPrincipal Portal\nF1\nHelp\nF2\nEdit\nF3\nPeriod\nF4\nNew\nF5\nRefresh\nF6\nAccounts\nF7\nBudgets\nF8\nGrants\nF9\nAudit Queue\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nExecutive Dashboard\nReports\nPrincipal Portal\nPrincipal Portal\n\nReview branch submissions before Auditor/Admin verification.\n\nRefresh\nAwaiting Principal\n0\nNeeds your review now\nOther Approval Stages\n0\nAwaiting Auditor or Secretary stage\nReviewed By You\n0\nDecisions recorded by Principal\nBill Approval Rule\n₹5,000\n₹5",
+  "workspaceSemantics": {
+    "tabCount": 3,
+    "selectedLabel": "Principal Portal",
+    "panelRole": "tabpanel",
+    "panelLabelMatches": true
+  },
+  "workspaceSemanticsVerified": true,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": {
+    "found": false
+  },
+  "developmentIndicatorSuppressed": true
+}

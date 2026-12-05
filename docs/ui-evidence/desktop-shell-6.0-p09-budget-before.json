@@ -1,0 +1,84 @@
+{
+  "capturedAt": "2026-12-05T10:02:37.127Z",
+  "route": "http://127.0.0.1:3003/dashboard/budgets",
+  "title": "Budget Management 3.0 | SGPC Ledger",
+  "tabLists": [
+    {
+      "label": null,
+      "tabs": [
+        {
+          "label": "Overview",
+          "selected": false,
+          "value": null
+        },
+        {
+          "label": "Preparation",
+          "selected": true,
+          "value": null
+        },
+        {
+          "label": "Preview",
+          "selected": false,
+          "value": null
+        },
+        {
+          "label": "Approved",
+          "selected": false,
+          "value": null
+        },
+        {
+          "label": "Utili ation",
+          "selected": false,
+          "value": null
+        },
+        {
+          "label": "Revi ion",
+          "selected": false,
+          "value": null
+        },
+        {
+          "label": "Audit & Control",
+          "selected": false,
+          "value": null
+        }
+      ]
+    }
+  ],
+  "viewport": {
+    "width": 1424,
+    "height": 935
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p09-budget-before.png",
+  "sampleText": "H\nHome\nF\nFinance\nP\nPlanning\nI\nTally & Sync\nE\nFees\nY\nSalary & HR\nN\nInventory\nC\nPurchase\nT\nTransport\nU\nStudents\nA\nAcademics\nX\nExamination\nR\nReports\nS\nSystem\nSettings\n…\nMore\nGo To / Search anything...\nCtrl+K\nBudget Management 3.0\nF1\nHelp\nF2\nEdit\nF3\nFY\nF4\nPrepare\nF5\nRefresh\nF6\nPreparation\nF7\nUtilisation\nF8\nBudget PDF\nF9\nAudit Review\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nBudget Management 3.0\nBudget Management 3.0\nੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥\n•\nINSTITUTIONAL FINANCIAL CONTROL CENTRE\nFY 2026-2027\nDRAFT · v1\nBudget Management\n\nComplete institutional budget lifecycle: preparation, authoritative PDF preview, immutable sanction register, commitment control, supplementary revisions, and ",
+  "workspaceSemantics": {
+    "tabCount": 0,
+    "selectedLabel": null,
+    "panelRole": null,
+    "panelLabelMatches": false
+  },
+  "workspaceSemanticsVerified": false,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": {
+    "found": true,
+    "scrollY": 0,
+    "targetTop": 160.6875
+  },
+  "captureActivated": true,
+  "captureTextActivations": [],
+  "captureTabActivations": [
+    {
+      "label": "Preparation",
+      "activated": true,
+      "role": "tab",
+      "tag": "BUTTON",
+      "selectedLabel": "Preparation",
+      "selectedValue": null
+    }
+  ],
+  "developmentIndicatorSuppressed": true
+}

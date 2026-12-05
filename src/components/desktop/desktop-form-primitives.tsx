@@ -23,30 +23,55 @@ export function DesktopForm({
 
 export function FieldGroup({
   label,
+  id,
   required,
   hint,
   error,
   children,
 }: {
   label: string;
+  id?: string;
   required?: boolean;
   hint?: string;
   error?: string;
   children: React.ReactNode;
 }) {
+  const generatedId = React.useId();
+  const singleChild = React.Children.count(children) === 1 && React.isValidElement(children) ? children : null;
+  const singleControl = singleChild && singleChild.type !== React.Fragment ? singleChild : null;
+  const existingControlId = singleControl
+    ? (singleControl.props as { id?: string }).id
+    : undefined;
+  const controlId = id || existingControlId || `desktop-field-${generatedId}`;
+  const labelId = `${controlId}-label`;
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const errorId = error ? `${controlId}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  const control = singleControl
+    ? React.cloneElement(singleControl as React.ReactElement<Record<string, unknown>>, {
+        id: controlId,
+        'aria-labelledby': (singleControl.props as { 'aria-labelledby'?: string })['aria-labelledby'] || labelId,
+        'aria-describedby': [(singleControl.props as { 'aria-describedby'?: string })['aria-describedby'], describedBy]
+          .filter(Boolean)
+          .join(' ') || undefined,
+        'aria-invalid': error ? true : (singleControl.props as { 'aria-invalid'?: boolean })['aria-invalid'],
+        'aria-required': required ? true : (singleControl.props as { 'aria-required'?: boolean })['aria-required'],
+      })
+    : children;
+
   return (
     <div className="sgpc-v6-field grid grid-cols-1 sm:grid-cols-12 items-start gap-2 py-1 border-b border-slate-100 last:border-b-0">
       <div className="sm:col-span-4 pt-1">
-        <label className="font-semibold text-slate-800 flex items-center gap-1">
+        <label id={labelId} htmlFor={controlId} className="font-semibold text-slate-800 flex items-center gap-1">
           <span>{label}</span>
           {required && <span className="text-rose-600" aria-hidden="true">*</span>}
         </label>
-        {hint && <p className="text-[11px] text-slate-500 leading-tight mt-0.5">{hint}</p>}
+        {hint && <p id={hintId} className="text-[11px] text-slate-500 leading-tight mt-0.5">{hint}</p>}
       </div>
       <div className="sm:col-span-8 space-y-1">
-        {children}
+        {control}
         {error && (
-          <p className="text-[11px] text-rose-700 flex items-center gap-1 font-medium" role="alert">
+          <p id={errorId} className="text-[11px] text-rose-700 flex items-center gap-1 font-medium" role="alert">
             <AlertCircle className="h-3 w-3 shrink-0" /> {error}
           </p>
         )}

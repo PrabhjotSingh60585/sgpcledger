@@ -200,7 +200,7 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-white/95 dark:bg-slate-900/90 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList aria-label="Academic management workspaces" className="h-auto w-full min-w-full bg-white/95 dark:bg-slate-900/90 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1.5 backdrop-blur-md shadow-sm">
             {[
               { value: 'overview', label: 'Overview', icon: BarChart3, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-violet-600 data-[state=active]:text-white' },
               { value: 'students', label: 'Students', icon: Users, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white' },

@@ -263,6 +263,11 @@ export interface ThreeWayReconRow {
   reference: string;
   particulars: string;
   date: string;
+  sourceIds: {
+    tally: Array<{ id: string; kind?: string }>;
+    erp: Array<{ id: string; kind?: string }>;
+    bank: Array<{ id: string; kind?: string }>;
+  };
   tallyAmount: number | null;
   erpAmount: number | null;
   bankAmount: number | null;
@@ -270,18 +275,18 @@ export interface ThreeWayReconRow {
 }
 
 export function computeThreeWayReconciliation(params: {
-  tallyRows: Array<{ id: string; ref?: string; particulars: string; date: string; amount: number }>;
-  erpRows: Array<{ id: string; ref?: string; particulars: string; date: string; amount: number }>;
-  bankRows: Array<{ id: string; ref?: string; particulars: string; date: string; amount: number }>;
+  tallyRows: Array<{ id: string; kind?: string; ref?: string; particulars: string; date: string; amount: number }>;
+  erpRows: Array<{ id: string; kind?: string; ref?: string; particulars: string; date: string; amount: number }>;
+  bankRows: Array<{ id: string; kind?: string; ref?: string; particulars: string; date: string; amount: number }>;
 }): ThreeWayReconRow[] {
   const buckets = new Map<
     string,
     {
       particulars: string;
       date: string;
-      tally: number[];
-      erp: number[];
-      bank: number[];
+      tally: Array<{ id: string; kind?: string; amount: number }>;
+      erp: Array<{ id: string; kind?: string; amount: number }>;
+      bank: Array<{ id: string; kind?: string; amount: number }>;
     }
   >();
 
@@ -293,19 +298,19 @@ export function computeThreeWayReconciliation(params: {
   for (const r of params.tallyRows) {
     const k = keyFor(r);
     const b = buckets.get(k) || { particulars: r.particulars, date: r.date, tally: [], erp: [], bank: [] };
-    b.tally.push(Number(r.amount || 0));
+    b.tally.push({ id: String(r.id), kind: r.kind, amount: Number(r.amount || 0) });
     buckets.set(k, b);
   }
   for (const r of params.erpRows) {
     const k = keyFor(r);
     const b = buckets.get(k) || { particulars: r.particulars, date: r.date, tally: [], erp: [], bank: [] };
-    b.erp.push(Number(r.amount || 0));
+    b.erp.push({ id: String(r.id), kind: r.kind, amount: Number(r.amount || 0) });
     buckets.set(k, b);
   }
   for (const r of params.bankRows) {
     const k = keyFor(r);
     const b = buckets.get(k) || { particulars: r.particulars, date: r.date, tally: [], erp: [], bank: [] };
-    b.bank.push(Number(r.amount || 0));
+    b.bank.push({ id: String(r.id), kind: r.kind, amount: Number(r.amount || 0) });
     buckets.set(k, b);
   }
 
@@ -313,9 +318,9 @@ export function computeThreeWayReconciliation(params: {
   let idx = 0;
   for (const [key, b] of buckets.entries()) {
     idx++;
-    const tSum = b.tally.length ? b.tally.reduce((s, n) => s + n, 0) : null;
-    const eSum = b.erp.length ? b.erp.reduce((s, n) => s + n, 0) : null;
-    const bSum = b.bank.length ? b.bank.reduce((s, n) => s + n, 0) : null;
+    const tSum = b.tally.length ? b.tally.reduce((s, row) => s + row.amount, 0) : null;
+    const eSum = b.erp.length ? b.erp.reduce((s, row) => s + row.amount, 0) : null;
+    const bSum = b.bank.length ? b.bank.reduce((s, row) => s + row.amount, 0) : null;
 
     let status: ThreeWayReconRow['status'] = 'Matched';
     if (b.tally.length > 1 || b.erp.length > 1 || b.bank.length > 1) {
@@ -335,6 +340,11 @@ export function computeThreeWayReconciliation(params: {
       reference: key.replace(/^(ref|amt):/, ''),
       particulars: b.particulars,
       date: b.date,
+      sourceIds: {
+        tally: b.tally.map(({ id, kind }) => ({ id, ...(kind ? { kind } : {}) })),
+        erp: b.erp.map(({ id, kind }) => ({ id, ...(kind ? { kind } : {}) })),
+        bank: b.bank.map(({ id, kind }) => ({ id, ...(kind ? { kind } : {}) })),
+      },
       tallyAmount: tSum,
       erpAmount: eSum,
       bankAmount: bSum,

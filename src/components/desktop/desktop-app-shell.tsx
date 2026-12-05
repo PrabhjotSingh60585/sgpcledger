@@ -19,6 +19,8 @@ import {
   type DesktopRowDensity,
   type DesktopShortcutBarPosition,
   type DesktopThemePreset,
+  restoreWorkspaceTabs,
+  sanitizeDesktopInternalPath,
 } from '@/lib/desktop-preferences';
 import {
   dispatchDesktopAction,
@@ -34,7 +36,13 @@ import {
 import { purgeOfflineVault } from '@/lib/offline/desktop-local-db-5';
 import { DesktopPropertiesDialog } from './desktop-properties-dialog';
 import { DESKTOP_PREFS_UPDATED_EVENT, useDesktopRuntime } from './desktop-runtime-provider';
-import { revalidateWorkspacesForContext } from '@/lib/desktop-workspace-store';
+import {
+  buildCanonicalWorkspaceKey,
+  closeWorkspaceTab,
+  revalidateWorkspacesForContext,
+  upsertWorkspaceLru,
+  type WorkspaceDescriptor,
+} from '@/lib/desktop-workspace-store';
 import { SgpcGatewayDialog } from './sgpc-gateway-dialog';
 import { SgpcExplorerDialog } from './sgpc-explorer-dialog';
 import { SgpcKeyGuideOverlay } from './sgpc-keyguide';
@@ -84,7 +92,7 @@ import { useData } from '@/context/data-context';
 import { useAuth } from '@/firebase';
 import { FinancialYearSelector, useFinancialYear } from '@/context/financial-year-context';
 import { useLanguage } from '@/context/language-context';
-import { resolvePortalIdSafe } from '@/lib/portal-registry';
+import { resolvePortalIdSafe, type PortalId } from '@/lib/portal-registry';
 import { INVENTORY_18_REGISTERS } from '@/lib/inventory/inventory-register-service';
 import { TRANSPORT_13_REGISTERS } from '@/lib/transport/transport-register-service';
 import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
@@ -96,9 +104,42 @@ interface WorkspaceTab {
   path: string;
   label: string;
   pinned?: boolean;
+  portalId?: string;
+  branchId?: string;
+  financialYear?: string;
+  lastAccessedAt?: number;
 }
 
-const MAX_UNPINNED_TABS = 12;
+function toWorkspaceDescriptor(
+  tab: WorkspaceTab,
+  context: { portalId: PortalId | 'unknown'; branchId: string; financialYear: string },
+  lastAccessedAt: number,
+  dirty = false
+): WorkspaceDescriptor {
+  const descriptor = {
+    portalId: (tab.portalId || context.portalId) as PortalId | 'unknown',
+    branchId: tab.branchId || context.branchId,
+    financialYear: tab.financialYear || context.financialYear,
+    path: tab.path,
+    label: tab.label,
+    pinned: Boolean(tab.pinned),
+    dirty,
+    lastAccessedAt: tab.lastAccessedAt ?? lastAccessedAt,
+  };
+  return { ...descriptor, key: buildCanonicalWorkspaceKey(descriptor) };
+}
+
+function fromWorkspaceDescriptor(descriptor: WorkspaceDescriptor): WorkspaceTab {
+  return {
+    path: descriptor.path,
+    label: descriptor.label,
+    pinned: descriptor.pinned,
+    portalId: descriptor.portalId,
+    branchId: descriptor.branchId,
+    financialYear: descriptor.financialYear,
+    lastAccessedAt: descriptor.lastAccessedAt,
+  };
+}
 
 const THEME_STYLES: Record<
   DesktopThemePreset,
@@ -159,10 +200,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const fullRoute = searchStr ? `${pathname}?${searchStr}` : pathname;
 
   const { currentUser, currentUserProfile, currentUserRole, currentBranchId } = useData();
-  const { selectedFinancialYear } = useFinancialYear();
+  const { selectedFinancialYear, setSelectedFinancialYear } = useFinancialYear();
 
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
+  const tabOwnerRef = React.useRef(userId);
+  const userIdChanged = tabOwnerRef.current !== userId;
   const desktopRuntime = useDesktopRuntime();
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
   const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
@@ -181,6 +224,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const [draggedTabPath, setDraggedTabPath] = useState<string | null>(null);
   const [tabContext, setTabContext] = useState<{ path: string; left: number; top: number } | null>(null);
   const [, setDirtyTick] = useState(0);
+  const pendingWorkspaceTabRef = React.useRef<{ path: string; financialYear: string } | null>(null);
 
   // SGPC KeyGuide State (Alt tap -> Level 1 Categories -> Level 2 Modules)
   const [keyGuideOpen, setKeyGuideOpen] = useState(false);
@@ -196,19 +240,35 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>(() => {
     const loaded = loadDesktopPreferences(userId);
-    if (loaded.savedTabs && loaded.savedTabs.length > 0) {
-      const hasCurr = loaded.savedTabs.some((t) => t.path === fullRoute);
-      return hasCurr
-        ? loaded.savedTabs
-        : [...loaded.savedTabs, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
-    }
-    return [{ path: fullRoute, label: resolveTabLabel(fullRoute) }];
+    return restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel).map((tab) => ({
+      ...tab,
+      portalId: tab.portalId || portalId,
+      branchId: tab.branchId || String(currentBranchId || 'default'),
+      financialYear: tab.financialYear || String(selectedFinancialYear || '2026-2027'),
+    }));
   });
   const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
 
   useEffect(() => {
+    tabOwnerRef.current = userId;
     const loaded = loadDesktopPreferences(userId);
     setPrefs(loaded);
+    const restoredTabs = restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel).map((tab) => ({
+      ...tab,
+      portalId: tab.portalId || portalId,
+      branchId: tab.branchId || String(currentBranchId || 'default'),
+      financialYear: tab.financialYear || String(selectedFinancialYear || '2026-2027'),
+    }));
+    setOpenTabs(restoredTabs);
+    const activeRouteTab = restoredTabs.find((tab) => tab.path === fullRoute);
+    const branchMatches = !currentBranchId || !activeRouteTab?.branchId || activeRouteTab.branchId === currentBranchId || activeRouteTab.branchId === 'default';
+    const portalMatches = !activeRouteTab?.portalId || activeRouteTab.portalId === portalId;
+    if (activeRouteTab?.financialYear && branchMatches && portalMatches && activeRouteTab.financialYear !== selectedFinancialYear) {
+      pendingWorkspaceTabRef.current = { path: activeRouteTab.path, financialYear: activeRouteTab.financialYear };
+      setSelectedFinancialYear(activeRouteTab.financialYear);
+    }
+    setClosedTabs([]);
+    setTabContext(null);
   }, [userId]);
 
   // Apply row density & reduced motion attributes to <html>
@@ -219,28 +279,40 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   // Revalidate open workspaces & split view whenever portal, branch, or financial year changes
   useEffect(() => {
+    // During the auth/profile handoff, a missing branch is temporary. Do not
+    // purge restored branch-scoped tabs until the authenticated profile loads.
+    if (userIdChanged || (!currentUserProfile && !currentBranchId)) return;
     const branchScope = String(currentBranchId || 'default');
-    const fyScope = String(selectedFinancialYear || '2026-27');
+    const fyScope = String(selectedFinancialYear || '2026-2027');
+    const pendingTab = pendingWorkspaceTabRef.current;
+    const pendingDestinationActive = pendingTab?.path === fullRoute;
+    const contextPath = fullRoute;
+    const contextFinancialYear = pendingDestinationActive ? pendingTab.financialYear : fyScope;
     setOpenTabs((prev) => {
-      const descriptors = prev.map((t, i) => ({
-        key: `${portalId}|${branchScope}|${fyScope}|${t.path}`,
-        portalId,
-        branchId: branchScope,
-        financialYear: fyScope,
-        path: t.path,
-        label: t.label,
-        pinned: Boolean(t.pinned),
-        lastAccessedAt: Date.now() - i,
-      }));
+      const descriptors = prev.map((tab, index) => toWorkspaceDescriptor(
+        tab.path === contextPath ? { ...tab, financialYear: contextFinancialYear } : tab,
+        { portalId, branchId: branchScope, financialYear: fyScope },
+        Date.now() - index,
+        isWorkspaceDirty(tab.path)
+      ));
       const { authorizedTabs, removedCount } = revalidateWorkspacesForContext(descriptors, {
         portalId,
         branchId: branchScope,
         financialYear: fyScope,
       });
-      if (removedCount === 0) return prev;
-      return authorizedTabs.map((t) => ({ path: t.path, label: t.label, pinned: t.pinned }));
+      const next = authorizedTabs.map((t) => ({
+        path: t.path, label: t.label, pinned: t.pinned,
+        portalId: t.portalId, branchId: t.branchId, financialYear: t.financialYear,
+      }));
+      if (removedCount === 0 && prev.length === next.length && prev.every((tab, index) =>
+        tab.portalId === next[index]?.portalId && tab.branchId === next[index]?.branchId && tab.financialYear === next[index]?.financialYear
+      )) return prev;
+      return next;
     });
-  }, [portalId, currentBranchId, selectedFinancialYear]);
+    if (pendingDestinationActive && contextFinancialYear !== selectedFinancialYear) {
+      setSelectedFinancialYear(contextFinancialYear);
+    }
+  }, [portalId, currentBranchId, selectedFinancialYear, fullRoute, userId, userIdChanged]);
 
   useEffect(() => {
     const onDirty = () => setDirtyTick((t) => t + 1);
@@ -306,23 +378,57 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   // Track open tabs while NEVER discarding pinned tabs
   useEffect(() => {
+    if (userIdChanged) return;
     setOpenTabs((prev) => {
-      if (prev.some((t) => t.path === fullRoute)) return prev;
-      const next = [...prev, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
-      const pinned = next.filter((t) => t.pinned);
-      const unpinned = next.filter((t) => !t.pinned).slice(-MAX_UNPINNED_TABS);
-      const combined = [...pinned, ...unpinned];
+      const currentContextTab = prev.find((t) => t.path === fullRoute);
+      if (currentContextTab) {
+        const pendingTab = pendingWorkspaceTabRef.current;
+        const contextFinancialYear = pendingTab?.path === fullRoute
+          ? pendingTab.financialYear
+          : String(selectedFinancialYear || '2026-2027');
+        const updated = prev.map((tab) => tab.path === fullRoute ? {
+          ...tab, portalId, branchId: String(currentBranchId || 'default'), financialYear: contextFinancialYear,
+          lastAccessedAt: Date.now(),
+        } : tab);
+        saveDesktopPreferences({ ...prefs, savedTabs: updated }, userId);
+        if (pendingTab?.path === fullRoute) pendingWorkspaceTabRef.current = null;
+        return updated;
+      }
+      const incoming: WorkspaceTab = {
+        path: fullRoute, label: resolveTabLabel(fullRoute), portalId,
+        branchId: String(currentBranchId || 'default'), financialYear: String(selectedFinancialYear || '2026-2027'),
+        lastAccessedAt: Date.now(),
+      };
+      const currentContext = {
+        portalId,
+        branchId: String(currentBranchId || 'default'),
+        financialYear: String(selectedFinancialYear || '2026-2027'),
+      };
+      const descriptors = prev.map((tab, index) => toWorkspaceDescriptor(
+        tab, currentContext, Date.now() - index, isWorkspaceDirty(tab.path)
+      ));
+      const { tabs: inserted } = upsertWorkspaceLru(
+        descriptors,
+        toWorkspaceDescriptor(incoming, currentContext, Date.now())
+      );
+      const combined = inserted.map(fromWorkspaceDescriptor);
       saveDesktopPreferences({ ...prefs, savedTabs: combined }, userId);
       return combined;
     });
-  }, [fullRoute]);
+  }, [fullRoute, prefs, userId, userIdChanged, portalId, currentBranchId, selectedFinancialYear]);
 
   const updatePrefs = (patch: Partial<DesktopPreferences>) => {
     setPrefs((prev) => {
       if (patch.layoutMode === 'focus' && prev.layoutMode !== 'focus') {
         setPreviousLayoutMode(prev.layoutMode);
       }
-      const next = { ...prev, ...patch };
+      const next = {
+        ...prev,
+        ...patch,
+        ...(Object.prototype.hasOwnProperty.call(patch, 'splitScreenPath')
+          ? { splitScreenPath: patch.splitScreenPath ? sanitizeDesktopInternalPath(patch.splitScreenPath) : null }
+          : {}),
+      };
       saveDesktopPreferences(next, userId);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(DESKTOP_PREFS_UPDATED_EVENT));
@@ -469,13 +575,73 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       const ok = window.confirm(`"${targetTab?.label || tabPath}" has unsaved changes. Close anyway?`);
       if (!ok) return;
     }
-    const remaining = openTabs.filter((t) => t.path !== tabPath);
-    if (targetTab) setClosedTabs((prev) => [targetTab, ...prev].slice(0, 12));
+    const context = {
+      portalId,
+      branchId: String(currentBranchId || 'default'),
+      financialYear: String(selectedFinancialYear || '2026-2027'),
+    };
+    const descriptors = openTabs.map((tab, index) => toWorkspaceDescriptor(
+      tab, context, Date.now() - index, isWorkspaceDirty(tab.path)
+    ));
+    const target = descriptors.find((descriptor) => descriptor.path === tabPath);
+    if (!target) return;
+    const closeResult = closeWorkspaceTab(
+      descriptors.map((descriptor) => descriptor.key === target.key ? { ...descriptor, dirty: false } : descriptor),
+      target.key
+    );
+    if (closeResult.tabs.length === descriptors.length) return;
+    const remaining = closeResult.tabs.map(fromWorkspaceDescriptor);
+    const closed = closeResult.closedStack[0]?.descriptor;
+    if (closed) setClosedTabs((prev) => [fromWorkspaceDescriptor(closed), ...prev].slice(0, 12));
     setOpenTabs(remaining);
     updatePrefs({ savedTabs: remaining });
     if (tabPath === fullRoute && remaining[0]) {
       navigateTo(remaining[0].path);
     }
+  };
+
+  const closeOtherTabsSafely = (keepPath: string) => {
+    const closing = openTabs.filter((tab) => tab.path !== keepPath && !tab.pinned);
+    const dirty = closing.filter((tab) => isWorkspaceDirty(tab.path));
+    if (dirty.length > 0) {
+      const names = dirty.slice(0, 3).map((tab) => `"${tab.label}"`).join(', ');
+      const additional = dirty.length > 3 ? ` and ${dirty.length - 3} more` : '';
+      const confirmed = window.confirm(`${names}${additional} ${dirty.length === 1 ? 'has' : 'have'} unsaved changes. Close these tabs anyway?`);
+      if (!confirmed) return;
+    }
+
+    const context = {
+      portalId,
+      branchId: String(currentBranchId || 'default'),
+      financialYear: String(selectedFinancialYear || '2026-2027'),
+    };
+    let remainingDescriptors = openTabs.map((tab, index) => toWorkspaceDescriptor(
+      tab, context, Date.now() - index, isWorkspaceDirty(tab.path)
+    ));
+    const confirmedPaths = new Set(closing.map((tab) => tab.path));
+    remainingDescriptors = remainingDescriptors.map((descriptor) => confirmedPaths.has(descriptor.path)
+      ? { ...descriptor, dirty: false }
+      : descriptor
+    );
+    const newlyClosed: WorkspaceTab[] = [];
+    for (const tab of closing) {
+      const descriptor = remainingDescriptors.find((item) => item.path === tab.path);
+      if (!descriptor) continue;
+      const result = closeWorkspaceTab(remainingDescriptors, descriptor.key);
+      if (result.tabs.length === remainingDescriptors.length) continue;
+      const closed = result.closedStack[0]?.descriptor;
+      if (closed) newlyClosed.push(fromWorkspaceDescriptor(closed));
+      remainingDescriptors = result.tabs;
+    }
+    const remaining = remainingDescriptors.map(fromWorkspaceDescriptor);
+    setClosedTabs((previous) => [
+      ...newlyClosed,
+      ...previous.filter((closed) => !newlyClosed.some((tab) => tab.path === closed.path)),
+    ].slice(0, 12));
+    setOpenTabs(remaining);
+    updatePrefs({ savedTabs: remaining });
+    setTabContext(null);
+    if (fullRoute !== keepPath) navigateTo(keepPath);
   };
 
   const togglePinTab = (tabPath: string) => {
@@ -707,7 +873,27 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         const [reopened, ...rest] = closedTabs;
         setClosedTabs(rest);
-        setOpenTabs((prev) => [...prev, reopened]);
+        if (reopened.financialYear && reopened.path !== fullRoute) {
+          pendingWorkspaceTabRef.current = { path: reopened.path, financialYear: reopened.financialYear };
+        }
+        setOpenTabs((prev) => {
+          if (prev.some((tab) => tab.path === reopened.path)) return prev;
+          const context = {
+            portalId,
+            branchId: String(currentBranchId || 'default'),
+            financialYear: String(selectedFinancialYear || '2026-2027'),
+          };
+          const descriptors = prev.map((tab, index) => toWorkspaceDescriptor(
+            tab, context, Date.now() - index, isWorkspaceDirty(tab.path)
+          ));
+          const { tabs } = upsertWorkspaceLru(
+            descriptors,
+            toWorkspaceDescriptor(reopened, context, Date.now())
+          );
+          const restored = tabs.map(fromWorkspaceDescriptor);
+          saveDesktopPreferences({ ...prefs, savedTabs: restored }, userId);
+          return restored;
+        });
         navigateTo(reopened.path);
         return;
       }
@@ -755,6 +941,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     keyGuideCategory,
     authorizedCategories,
     portalId,
+    currentBranchId,
+    selectedFinancialYear,
+    userId,
+    prefs,
     fullRoute,
     openTabs,
     closedTabs,
@@ -1130,11 +1320,11 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Workspace navigation with pinning, drag-and-drop and tab actions */}
-      {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
+      {!userIdChanged && prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
         <nav aria-label="Open workspaces" className="sgpc-v6-workspaces shrink-0 border-b border-slate-200 bg-[#E6ECF4] px-2">
-          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
+          <div role="tablist" aria-label="Open workspace tabs" aria-orientation="horizontal" className="flex min-w-0 items-center gap-1.5 overflow-x-auto p-1">
             {openTabs.map((tab) => {
-              const active = tab.path === fullRoute;
+              const active = tab.path === fullRoute && (tab.financialYear || selectedFinancialYear) === selectedFinancialYear;
               const dirty = isWorkspaceDirty(tab.path);
               return (
                 <div
@@ -1173,10 +1363,31 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 >
                   <button
                     type="button"
+                    id={workspaceTabDomId(tab.path)}
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls="desktop-workspace-panel"
+                    tabIndex={active ? 0 : -1}
                     aria-current={active ? 'page' : undefined}
                     className="flex h-7 items-center gap-1.5 rounded-[var(--desktop-radius-tab)] px-2.5 text-left"
+                    onKeyDown={(event) => {
+                      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                      event.preventDefault();
+                      const currentIndex = openTabs.findIndex((item) => item.path === tab.path);
+                      const nextIndex = event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? openTabs.length - 1
+                          : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + openTabs.length) % openTabs.length;
+                      const nextTab = openTabs[nextIndex];
+                      if (nextTab) document.getElementById(workspaceTabDomId(nextTab.path))?.focus();
+                    }}
                     onClick={() => {
                       setTabContext(null);
+                      if (tab.financialYear && tab.financialYear !== selectedFinancialYear) {
+                        if (tab.path === fullRoute) setSelectedFinancialYear(tab.financialYear);
+                        else pendingWorkspaceTabRef.current = { path: tab.path, financialYear: tab.financialYear };
+                      }
                       navigateTo(tab.path);
                     }}
                   >
@@ -1218,10 +1429,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
                         onClick={() => {
-                          const next = openTabs.filter((t) => t.path === tab.path || t.pinned);
-                          setOpenTabs(next);
-                          updatePrefs({ savedTabs: next });
-                          setTabContext(null);
+                          closeOtherTabsSafely(tab.path);
                         }}
                       >
                         Close Other Tabs
@@ -1258,12 +1466,16 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
         <main
+          id="desktop-workspace-panel"
+          role={!userIdChanged && prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 'tabpanel' : undefined}
+          aria-labelledby={!userIdChanged && prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? workspaceTabDomId(fullRoute) : undefined}
+          tabIndex={!userIdChanged && prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 0 : undefined}
           data-sgpc-presentation={!pathname.startsWith('/dashboard/reports') && pathname !== '/dashboard/salary/salary-bill' && !activeDocument.open ? '6' : undefined}
-          className="flex-1 min-w-0 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]"
+          className="flex-1 min-w-0 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45] focus-visible:outline-none"
         >
           {children}
         </main>
-        {prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
+        {!userIdChanged && prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
           <aside className="sgpc-v6-split hidden lg:flex w-[44%] flex-col border-l-2 border-[#D5DFE9] bg-slate-50">
             <div className="flex items-center justify-between gap-2 border-b bg-[#E6ECF4] px-2.5 py-1.5 text-xs">
               <div className="flex items-center gap-2 min-w-0">
@@ -1638,6 +1850,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       />
     </div>
   );
+}
+
+function workspaceTabDomId(path: string): string {
+  return `desktop-workspace-tab-${encodeURIComponent(path)}`;
 }
 
 function resolveTabLabel(fullRoute: string): string {

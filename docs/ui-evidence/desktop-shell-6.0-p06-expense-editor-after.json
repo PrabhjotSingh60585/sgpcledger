@@ -1,0 +1,45 @@
+{
+  "capturedAt": "2026-12-05T08:40:54.245Z",
+  "route": "http://127.0.0.1:3001/dashboard/expenses",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1408,
+    "height": 770
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p06-expense-editor-after.png",
+  "sampleText": "H\nHome\nF\nFinance\nP\nPlanning\nI\nTally & Sync\nE\nFees\nY\nSalary & HR\nN\nInventory\nC\nPurchase\nT\nTransport\nU\nStudents\nA\nAcademics\nX\nExamination\nR\nReports\nS\nSystem\nSettings\n…\nMore\nGo To / Search anything...\nCtrl+K\nExpenses & Outflows\nF1\nHelp\nF2\nEdit\nF3\nPeriod\nF4\nNew\nF5\nRefresh\nF6\nAccounts\nF7\nBudgets\nF8\nGrants\nF9\nAudit Queue\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nExecutive Dashboard\nExpenses & Outflows\nBills & Expenses\n\nRecord expenses, manage bills and track payments.\n\nDirect Expense Ledger\nBook Expense (OCR & Bill)\nExpenses by Party\nBill Status\nPending Payments\nBook Expense / Bill\nFile\nView\nTools\nSettings\nBackup\nSync\nDevices\nKeyGuide\nSplit View\nUpdates\nCopilot\nLocal Engine Active",
+  "workspaceSemantics": {
+    "tabCount": 2,
+    "selectedLabel": "Expenses & Outflows",
+    "panelRole": "tabpanel",
+    "panelLabelMatches": true
+  },
+  "workspaceSemanticsVerified": true,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": true,
+  "captureTextActivations": [
+    {
+      "label": "Book Expen e (OCR & Bill)",
+      "activated": true,
+      "role": "tab",
+      "tag": "BUTTON",
+      "selectedLabel": "Expenses & Outflows",
+      "selectedValue": null
+    },
+    {
+      "label": "Book Expen e / Bill",
+      "activated": true,
+      "role": null,
+      "tag": "BUTTON",
+      "selectedLabel": "Expenses & Outflows",
+      "selectedValue": null
+    }
+  ],
+  "developmentIndicatorSuppressed": true
+}

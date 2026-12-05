@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Building2, CalendarRange, ChartNoAxesColumn, CircleAlert, ClipboardCheck, HandCoins, Headphones, Loader2, Package, PieChart as PieIcon, ReceiptText, Sparkles, Wallet } from 'lucide-react';
+import { ArrowUpRight, Building2, CalendarRange, ChartNoAxesColumn, CircleAlert, ClipboardCheck, Eye, EyeOff, HandCoins, Headphones, Loader2, Package, PieChart as PieIcon, ReceiptText, Sparkles, Wallet } from 'lucide-react';
 import { parseISO } from 'date-fns';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { getBranchDisplayName } from '@/lib/branch-display';
 import { getBranchDashboardData, getBranchDashboardJournal, getBranchDashboardSlidePath, type BranchDashboardAccess, type BranchDashboardPeriod, type BranchDashboardSlide, type PurchaseStage } from './branch-dashboard-data';
+import { parseDashboardWidgetVisibility } from '@/lib/dashboard-widget-preferences';
 
 const metrics = {
   advances: { icon: HandCoins, color: '#167b70', title: ['Advances', 'ਪੇਸ਼ਗੀਆਂ'], unit: ['advance records', 'ਪੇਸ਼ਗੀ ਰਿਕਾਰਡ'] },
@@ -145,6 +146,7 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
   const access = accessOverride ?? data.permissionSettingsStatus;
   const { isPunjabi } = useLanguage();
   const [focusedTrend, setFocusedTrend] = React.useState<BranchDashboardSlide | null>(null);
+  const [visibleCards, setVisibleCards] = React.useState<Record<string, boolean>>({});
   const language = isPunjabi ? 1 : 0;
   const t = (english: string, punjabi: string) => isPunjabi ? punjabi : english;
   const locale = isPunjabi ? 'pa-IN' : 'en-IN';
@@ -162,7 +164,18 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
     if (!period || access !== 'ready') return null;
     return getBranchDashboardData(data, period);
   }, [data, period, access]);
-  const visible = summary?.cards.map(({ id }) => id) ?? [];
+  const dashboardOwner = String(data.currentUser?.uid || data.currentUserProfile?.id || 'default');
+  const widgetStorageKey = `sgpc.desktop.branch-dashboard-widgets.v1.${encodeURIComponent(dashboardOwner)}`;
+  const allowedCardIds = summary?.cards.map(({ id }) => id) ?? [];
+  const allowedCardKey = JSON.stringify(allowedCardIds);
+  React.useEffect(() => {
+    try {
+      setVisibleCards(parseDashboardWidgetVisibility(localStorage.getItem(widgetStorageKey), allowedCardIds));
+    } catch {
+      setVisibleCards(parseDashboardWidgetVisibility(null, allowedCardIds));
+    }
+  }, [widgetStorageKey, allowedCardKey]);
+  const visible = allowedCardIds.filter((id) => visibleCards[id] !== false);
   const trendSeries = visible.filter((id) => id !== 'fiscalBudgets' && id !== 'salaries');
   const activeTrend = focusedTrend && trendSeries.some((id) => id === focusedTrend) ? focusedTrend : null;
   const plottedTrendSeries = activeTrend ? trendSeries.filter((id) => id === activeTrend) : trendSeries;
@@ -183,6 +196,14 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
   const periodText = period?.start && period.end
     ? `${day.format(parseISO(period.start))} – ${day.format(parseISO(period.end))}`
     : t('All dates', 'ਸਾਰੀਆਂ ਮਿਤੀਆਂ');
+  const toggleCard = (id: BranchDashboardSlide) => {
+    setVisibleCards((current) => {
+      const next = parseDashboardWidgetVisibility(current, allowedCardIds);
+      next[id] = !next[id];
+      try { localStorage.setItem(widgetStorageKey, JSON.stringify(next)); } catch { /* Keep the preference for this session if storage is unavailable. */ }
+      return next;
+    });
+  };
 
   return (
     <>
@@ -236,10 +257,20 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
 
       {period && scope && summary && (
         <section aria-labelledby="branch-records" className="space-y-3">
-          <h2 id="branch-records" className="text-lg font-semibold tracking-tight">{t('Branch records', 'ਸ਼ਾਖਾ ਦੇ ਰਿਕਾਰਡ')}</h2>
-          {summary.cards.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="branch-records" className="text-lg font-semibold tracking-tight">{t('Branch records', 'ਸ਼ਾਖਾ ਦੇ ਰਿਕਾਰਡ')}</h2>
+            {summary.cards.length > 0 && <details className="relative">
+              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"><Eye aria-hidden="true" className="h-3.5 w-3.5" />{t('Widgets', 'ਵਿਜੇਟ')}</summary>
+              <div className="absolute right-0 z-20 grid min-w-52 gap-1 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl">
+                {summary.cards.map(({ id }) => <button key={id} type="button" aria-pressed={visibleCards[id] !== false} onClick={() => toggleCard(id)} className="flex min-h-9 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {visibleCards[id] !== false ? <Eye aria-hidden="true" className="h-3.5 w-3.5" /> : <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />}{metrics[id].title[language]}
+                </button>)}
+              </div>
+            </details>}
+          </div>
+          {visible.length ? (
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {summary.cards.map(({ id, path }) => {
+              {summary.cards.filter(({ id }) => visible.includes(id)).map(({ id, path }) => {
                 const metric = metrics[id];
                 const Icon = metric.icon;
                 const status = data.branchRecordStatuses[id];
@@ -262,7 +293,8 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
                 );
               })}
             </ul>
-          ) : <ChartEmpty>{t('There are no branch slides available with your current access.', 'ਤੁਹਾਡੀ ਮੌਜੂਦਾ ਪਹੁੰਚ ਨਾਲ ਕੋਈ ਸ਼ਾਖਾ ਸਲਾਈਡ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।')}</ChartEmpty>}
+          ) : summary.cards.length ? <ChartEmpty>{t('All dashboard widgets are hidden. Use Widgets to show a section.', 'ਸਾਰੇ ਡੈਸ਼ਬੋਰਡ ਵਿਜੇਟ ਲੁਕਾਏ ਹਨ। ਕੋਈ ਭਾਗ ਦਿਖਾਉਣ ਲਈ ਵਿਜੇਟ ਖੋਲ੍ਹੋ।')}</ChartEmpty>
+            : <ChartEmpty>{t('There are no branch slides available with your current access.', 'ਤੁਹਾਡੀ ਮੌਜੂਦਾ ਪਹੁੰਚ ਨਾਲ ਕੋਈ ਸ਼ਾਖਾ ਸਲਾਈਡ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।')}</ChartEmpty>}
         </section>
       )}
 

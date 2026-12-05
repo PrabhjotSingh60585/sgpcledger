@@ -1,0 +1,37 @@
+{
+  "capturedAt": "2026-12-05T09:25:30.245Z",
+  "route": "http://127.0.0.1:3000/dashboard/fleet",
+  "title": "Transport Management | SGPC Ledger",
+  "viewport": {
+    "width": 1008,
+    "height": 635
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p10-transport-after.png",
+  "sampleText": "H\nF\nP\nI\nE\nY\nN\nC\nT\nU\nA\nX\nR\nS\n…\nMore\nGo To / Search anything...\nCtrl+K\nFleet & Vehicle Transport\nF1\nHelp\nF2\nEdit\nF3\nMonth\nF4\nJourney\nF5\nRefresh\nF6\nVehicle Logbook\nF7\n13 Registers\nF8\nRoute Allocation\nF9\nClosing Review\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nExecutive Dashboard\nReports\nStaff & Salary Matrix\nFee Management\nFleet & Vehicle Transport\nFleet & Transport Logistics\n\nManage institutional buses, private van drivers, dual-fare routes (One-Side vs. Both Sides), and student fee ledger sync.\n\nAudit Slip\nPassenger Manifest\nAdd Route\nAdd Vehicle / Van\nTOTAL FLEET\n0 Units\n\n0 Institutional • 0 Private Vans\n\nROUTES & FARES\n0 Active\n\nDual pricing (1-Side vs. 2-Side)\n\nTRANSPORT E",
+  "workspaceSemantics": {
+    "tabCount": 5,
+    "selectedLabel": "Fleet & Vehicle Transport",
+    "panelRole": "tabpanel",
+    "panelLabelMatches": true
+  },
+  "workspaceSemanticsVerified": true,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": true,
+  "captureTextActivations": [
+    {
+      "label": "VEHICLE FLEET ROSTER",
+      "activated": true,
+      "role": "tab",
+      "tag": "BUTTON",
+      "selectedLabel": "Fleet & Vehicle Transport",
+      "selectedValue": null
+    }
+  ],
+  "developmentIndicatorSuppressed": true
+}

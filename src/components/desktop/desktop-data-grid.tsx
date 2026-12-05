@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { getNextDesktopGridRowIndex, shouldHandleDesktopGridKeyboardTarget } from '@/lib/desktop-grid-keyboard';
 
 export type GridRecordState = 'draft' | 'pending' | 'posted' | 'approved' | 'readonly';
 
@@ -43,6 +44,11 @@ export interface DesktopDataGridProps<TData extends { id?: string; status?: stri
 }
 
 const VIRTUAL_WINDOW_STEP = 150;
+
+function desktopGridRowDomId(moduleId: string, rowId: string): string {
+  const encode = (value: string) => Array.from(value).map((character) => character.codePointAt(0)!.toString(16)).join('-');
+  return `desktop-grid-${encode(moduleId)}-${encode(rowId)}`;
+}
 
 /**
  * Reusable Desktop 5.1 Data Grid built on `@tanstack/react-table` v8 (Foundation 10):
@@ -124,22 +130,26 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!visibleRows.length) return;
-    if (e.key === 'ArrowDown') {
+    const target = e.target as HTMLElement | null;
+    if (!shouldHandleDesktopGridKeyboardTarget(target)) return;
+    if (!allRows.length) return;
+    const viewport = e.currentTarget.querySelector<HTMLElement>('[data-desktop-grid-scroll]');
+    const firstRowHeight = viewport?.querySelector('tbody tr')?.getBoundingClientRect().height || 32;
+    const pageStep = Math.max(1, Math.floor((viewport?.clientHeight || firstRowHeight) / firstRowHeight));
+    const next = getNextDesktopGridRowIndex(e.key, focusedRowIndex, allRows.length, pageStep);
+    if (next !== null) {
       e.preventDefault();
-      const next = Math.min(visibleRows.length - 1, Math.max(0, focusedRowIndex + 1));
       setFocusedRowIndex(next);
-      onRowSelect?.(visibleRows[next].original);
-    } else if (e.key === 'ArrowUp') {
+      if (enableVirtualSlice && next >= renderLimit) {
+        setRenderLimit(Math.min(allRows.length, Math.ceil((next + 1) / VIRTUAL_WINDOW_STEP) * VIRTUAL_WINDOW_STEP));
+      }
+      onRowSelect?.(allRows[next].original);
+      requestAnimationFrame(() => document.getElementById(desktopGridRowDomId(moduleId, allRows[next].id))?.scrollIntoView({ block: 'nearest' }));
+    } else if (e.key === 'Enter' && focusedRowIndex >= 0 && allRows[focusedRowIndex]) {
       e.preventDefault();
-      const next = Math.max(0, focusedRowIndex <= 0 ? 0 : focusedRowIndex - 1);
-      setFocusedRowIndex(next);
-      onRowSelect?.(visibleRows[next].original);
-    } else if (e.key === 'Enter' && focusedRowIndex >= 0 && visibleRows[focusedRowIndex]) {
-      e.preventDefault();
-      onRowActivate?.(visibleRows[focusedRowIndex].original);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && focusedRowIndex >= 0 && visibleRows[focusedRowIndex]) {
-      const selectedRow = visibleRows[focusedRowIndex];
+      onRowActivate?.(allRows[focusedRowIndex].original);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && focusedRowIndex >= 0 && allRows[focusedRowIndex]) {
+      const selectedRow = allRows[focusedRowIndex];
       const text = selectedRow
         .getVisibleCells()
         .map((c) => String(c.getValue() ?? ''))
@@ -149,6 +159,11 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
       setTimeout(() => setCopiedNote(''), 1500);
     }
   };
+
+  React.useEffect(() => {
+    setFocusedRowIndex(-1);
+    setRenderLimit(VIRTUAL_WINDOW_STEP);
+  }, [data, globalFilter, sorting]);
 
   if (restrictedMessage) {
     return (
@@ -160,9 +175,12 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
 
   return (
     <div
+      id={`desktop-grid-region-${desktopGridRowDomId(moduleId, 'root')}`}
       className="sgpc-desktop-panel border border-slate-200 bg-white flex flex-col overflow-hidden"
       tabIndex={0}
       onKeyDown={handleKeyDown}
+      role="region"
+      aria-keyshortcuts="ArrowUp ArrowDown PageUp PageDown Home End Enter Control+C Meta+C"
       aria-label={`${moduleId} data register`}
     >
       {/* Compact Grid Toolbar */}
@@ -219,7 +237,7 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
       </div>
 
       {/* Scrollable Table Container with Sticky Header */}
-      <div className={cn('overflow-auto flex-1', maxHeightClass)} onScroll={handleScroll}>
+      <div data-desktop-grid-scroll="true" className={cn('overflow-auto flex-1', maxHeightClass)} onScroll={handleScroll}>
         {errorMessage ? (
           <div className="p-4 text-xs text-rose-700 bg-rose-50">{errorMessage}</div>
         ) : isLoading ? (
@@ -231,37 +249,58 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
             <thead className="sticky top-0 z-10 bg-slate-100 border-b border-slate-300 text-[11px] font-bold text-slate-700">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
-                  {hg.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      onClick={header.column.getCanSort() ? header.column.getToggleSortingHandler() : undefined}
-                      className={cn(
-                        'px-2.5 py-1.5 whitespace-nowrap select-none border-r border-slate-200 last:border-r-0',
-                        header.column.getCanSort() && 'cursor-pointer hover:bg-slate-200/70'
-                      )}
-                    >
+                  {hg.headers.map((header) => {
+                    const canSort = header.column.getCanSort();
+                    const sorted = header.column.getIsSorted();
+                    const sortingLabel = sorted === 'asc' ? 'descending' : sorted === 'desc' ? 'remove sorting' : 'ascending';
+                    const content = (
                       <span className="inline-flex items-center gap-1">
                         {flexRender(header.column.columnDef.header, header.getContext())}
-                        {header.column.getCanSort() && <ArrowUpDown className="h-3 w-3 opacity-45" />}
+                        {canSort && <ArrowUpDown className="h-3 w-3 opacity-45" aria-hidden="true" />}
                       </span>
+                    );
+                    return (
+                    <th
+                      key={header.id}
+                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                      className={cn(
+                        'px-2.5 py-1.5 whitespace-nowrap select-none border-r border-slate-200 last:border-r-0',
+                        canSort && 'hover:bg-slate-200/70'
+                      )}
+                    >
+                      {canSort ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          aria-label={`Sort by ${header.column.id}; ${sortingLabel} order`}
+                          className="inline-flex items-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0E7490]"
+                        >{content}</button>
+                      ) : content}
                     </th>
-                  ))}
+                    );
+                  })}
                 </tr>
               ))}
             </thead>
             <tbody className="divide-y divide-slate-200">
               {visibleRows.map((row, idx) => {
                 const editState = getRowEditState ? getRowEditState(row.original) : undefined;
-                const isSelected =
-                  (selectedRowId && row.id === selectedRowId) || idx === focusedRowIndex;
+                const isSelected = focusedRowIndex >= 0
+                  ? idx === focusedRowIndex
+                  : Boolean(selectedRowId && row.id === selectedRowId);
                 return (
                   <tr
                     key={row.id}
-                    onClick={() => {
+                    id={desktopGridRowDomId(moduleId, row.id)}
+                    onClick={(event) => {
+                      if (!shouldHandleDesktopGridKeyboardTarget(event.target as HTMLElement)) return;
+                      document.getElementById(`desktop-grid-region-${desktopGridRowDomId(moduleId, 'root')}`)?.focus();
                       setFocusedRowIndex(idx);
                       onRowSelect?.(row.original);
                     }}
-                    onDoubleClick={() => onRowActivate?.(row.original)}
+                    onDoubleClick={(event) => {
+                      if (shouldHandleDesktopGridKeyboardTarget(event.target as HTMLElement)) onRowActivate?.(row.original);
+                    }}
                     aria-selected={Boolean(isSelected)}
                     data-record-state={editState || 'readonly'}
                     className={cn(

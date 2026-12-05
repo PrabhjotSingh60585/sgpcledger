@@ -1,0 +1,95 @@
+{
+  "capturedAt": "2026-12-05T07:13:16.258Z",
+  "route": "http://127.0.0.1:3000/dashboard",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1424,
+    "height": 835
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p02-context-smoke.png",
+  "sampleText": "H\nHome\nF\nFinance\nP\nPlanning\nI\nTally & Sync\nE\nFees\nY\nSalary & HR\nN\nInventory\nC\nPurchase\nT\nTransport\nU\nStudents\nA\nAcademics\nX\nExamination\nR\nReports\nS\nSystem\nSettings\n…\nMore\nGo To / Search anything...\nCtrl+K\nExecutive Dashboard\nF1\nHelp\nF2\nEdit\nCtrl+F\nFind\nF5\nRefresh\nCtrl+P\nPrint\nCtrl+E\nExport\nExecutive Dashboard\nReports\nOverview\nBranch Approvals\nBudget Allocation\nFee Management\n\nDesktop UI Review\n\nBranch overview\n\n1 Apr 2026 – 31 Mar 2027\n\nWhat’s new\nHelp desk\nReporting period\nFY 2026-2027\nFrom\nThrough\nBranch records\nAdvances\nRecords are unavailable.\nDirect expenses\nRecords are unavailable.\nPurchase orders\nRecords are unavailable.\nPayroll\nRecords are unavailable.\nFee management\nRecords are unav",
+  "workspaceSemantics": {
+    "tabCount": 2,
+    "selectedLabel": "Executive Dashboard",
+    "panelRole": "tabpanel",
+    "panelLabelMatches": true
+  },
+  "workspaceSemanticsVerified": true,
+  "contextSmoke": [
+    {
+      "expected": {
+        "label": "Reports",
+        "year": "2025-26"
+      },
+      "found": true,
+      "selected": "Reports",
+      "financialYear": "FY:\nFY 2025-26(2025-04-01 to 2026-03-31)",
+      "persistedFinancialYear": "2025-2026",
+      "savedTabs": [
+        {
+          "path": "/dashboard",
+          "label": "Executive Dashboard",
+          "pinned": false,
+          "portalId": "branch",
+          "branchId": "desktop-ui-review-branch",
+          "financialYear": "2026-2027"
+        },
+        {
+          "path": "/dashboard/reports",
+          "label": "Reports",
+          "pinned": false,
+          "portalId": "branch",
+          "branchId": "desktop-ui-review-branch",
+          "financialYear": "2025-2026"
+        }
+      ]
+    },
+    {
+      "expected": {
+        "label": "Executive Dashboard",
+        "year": "2026-27"
+      },
+      "found": true,
+      "selected": "Executive Dashboard",
+      "financialYear": "FY:\nFY 2026-27(2026-04-01 to 2027-03-31)",
+      "persistedFinancialYear": "2026-2027",
+      "savedTabs": [
+        {
+          "path": "/dashboard",
+          "label": "Executive Dashboard",
+          "pinned": false,
+          "portalId": "branch",
+          "branchId": "desktop-ui-review-branch",
+          "financialYear": "2026-2027"
+        },
+        {
+          "path": "/dashboard/reports",
+          "label": "Reports",
+          "pinned": false,
+          "portalId": "branch",
+          "branchId": "desktop-ui-review-branch",
+          "financialYear": "2025-2026"
+        }
+      ]
+    }
+  ],
+  "contextSmokeInitial": {
+    "preferenceKeys": [
+      "sgpc_desktop_prefs_v3_default",
+      "sgpc_desktop_prefs_v3_desktop-ui-review-user"
+    ],
+    "savedTabContexts": [
+      {
+        "path": "/dashboard",
+        "financialYear": "2026-2027"
+      },
+      {
+        "path": "/dashboard/reports",
+        "financialYear": "2025-2026"
+      }
+    ],
+    "tabLabels": "Executive Dashboard\nReports"
+  },
+  "developmentIndicatorSuppressed": true
+}

@@ -18,6 +18,8 @@ import { generateUniversalReportData } from '@/lib/reporting/universal-report-da
 import { UNIVERSAL_REPORT_PROVIDERS } from '@/lib/reporting/universal-report-providers';
 import { getReportLinkage, getReportSourceHref } from '@/lib/reporting/report-linkage-registry';
 import { useReportContext } from '@/lib/reporting/report-context';
+import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { getNextDesktopGridRowIndex, shouldHandleDesktopGridKeyboardTarget } from '@/lib/desktop-grid-keyboard';
 import { canOpenProductionReport, getReportInstitutionIds, resolveReportInstitutionScope } from '@/lib/reporting/report-permission-engine';
 import { formatReportDate, formatReportPercentage, resolveAuthenticatedBranchName } from '@/lib/reporting/report-formatters';
 import { createReportSnapshot, snapshotToReportPayload, type ReportSnapshot, type ReportSnapshotFilters } from '@/lib/reporting/report-snapshot';
@@ -60,6 +62,8 @@ export function UniversalReportViewerDialog({
   const [sort, setSort] = React.useState<ReportSnapshotFilters['sort']>();
   const [revision, setRevision] = React.useState(0);
   const [page, setPage] = React.useState(0);
+  const [focusedRowIndex, setFocusedRowIndex] = React.useState(-1);
+  const reportRowsRef = React.useRef<HTMLDivElement>(null);
   const [opening, setOpening] = React.useState(false);
   const [autoOpenStarted, setAutoOpenStarted] = React.useState(false);
 
@@ -153,6 +157,22 @@ export function UniversalReportViewerDialog({
   const pageCount = Math.max(1, Math.ceil((snapshot?.recordCount ?? 0) / PAGE_SIZE));
   const activePage = Math.min(page, pageCount - 1);
   const visibleRows = snapshot?.rows.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE) ?? [];
+  React.useEffect(() => { setFocusedRowIndex(-1); }, [snapshot?.snapshotId]);
+  React.useEffect(() => {
+    if (!isElectronDesktopRuntime() || focusedRowIndex < 0) return;
+    reportRowsRef.current?.querySelector<HTMLElement>(`[data-report-row-index="${focusedRowIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [focusedRowIndex, activePage]);
+  const handleReportRowsKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isElectronDesktopRuntime() || !shouldHandleDesktopGridKeyboardTarget(event.target as HTMLElement)) return;
+    const rowCount = snapshot?.rows.length ?? 0;
+    const rowHeight = reportRowsRef.current?.querySelector('tbody tr')?.getBoundingClientRect().height ?? 32;
+    const pageStep = Math.max(1, Math.floor((reportRowsRef.current?.clientHeight ?? 320) / Math.max(1, rowHeight)));
+    const next = getNextDesktopGridRowIndex(event.key, focusedRowIndex, rowCount, pageStep);
+    if (next === null) return;
+    event.preventDefault();
+    setFocusedRowIndex(next);
+    setPage(Math.floor(next / PAGE_SIZE));
+  };
   const error = (!canRead ? 'You do not have permission to open this report.' : undefined) ||
     (templateState?.key === templateKey ? templateState.error : undefined) || activeSnapshotState?.error ||
     (reportData?.state === 'source-unavailable' ? reportData.warnings?.join(' ') || 'The source records are unavailable. Refresh to retry.' : undefined) ||
@@ -199,7 +219,7 @@ export function UniversalReportViewerDialog({
         </div>
 
         {snapshot?.warnings.length ? <div role="status" className="flex gap-2 border-b bg-amber-500/10 px-5 py-3 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{snapshot.warnings.join(' ')}</span></div> : null}
-        <div className="min-h-36 flex-1 overflow-auto">
+        <div ref={reportRowsRef} className="min-h-36 flex-1 overflow-auto" onKeyDown={handleReportRowsKeyDown} role={isElectronDesktopRuntime() ? 'region' : undefined} aria-label={isElectronDesktopRuntime() ? `${report.title} report rows` : undefined} aria-keyshortcuts={isElectronDesktopRuntime() ? 'ArrowUp ArrowDown PageUp PageDown Home End' : undefined} tabIndex={isElectronDesktopRuntime() ? 0 : undefined}>
           {snapshot && visibleRows.length ? (
             <Table className="text-xs">
               <TableHeader className="sticky top-0 bg-muted">
@@ -207,7 +227,7 @@ export function UniversalReportViewerDialog({
                   const direction = sort?.columnId === column.id ? sort.direction : undefined;
                   const SortIcon = direction === 'ascending' ? ArrowUp : direction === 'descending' ? ArrowDown : ArrowUpDown;
                   return <TableHead key={column.id} aria-sort={direction} className="whitespace-nowrap" style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>
-                    <button className="inline-flex items-center gap-1 py-2" onClick={() => {
+                    <button type="button" aria-label={`Sort by ${column.header}${direction === 'ascending' ? ', currently ascending' : direction === 'descending' ? ', currently descending' : ''}`} className="inline-flex items-center gap-1 py-2" onClick={() => {
                       setSort(direction === 'descending' ? undefined : { columnId: column.id, direction: direction === 'ascending' ? 'descending' : 'ascending' });
                       setPage(0);
                     }}>{column.header}<SortIcon className="h-3 w-3" aria-hidden /></button>
@@ -215,7 +235,10 @@ export function UniversalReportViewerDialog({
                 })}</TableRow>
               </TableHeader>
               <TableBody>
-                {visibleRows.map((row, index) => <TableRow key={activePage * PAGE_SIZE + index}>{snapshot.columns.map((column) => <TableCell key={column.id} className="min-w-24" style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>{formatCell(row[column.id], column)}</TableCell>)}</TableRow>)}
+                {visibleRows.map((row, index) => {
+                  const rowIndex = activePage * PAGE_SIZE + index;
+                  return <TableRow key={rowIndex} data-report-row-index={rowIndex} aria-selected={isElectronDesktopRuntime() ? focusedRowIndex === rowIndex : undefined} tabIndex={isElectronDesktopRuntime() ? -1 : undefined} className={isElectronDesktopRuntime() && focusedRowIndex === rowIndex ? 'bg-accent' : undefined} onClick={isElectronDesktopRuntime() ? () => { setFocusedRowIndex(rowIndex); reportRowsRef.current?.focus(); } : undefined}>{snapshot.columns.map((column) => <TableCell key={column.id} className="min-w-24" style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>{formatCell(row[column.id], column)}</TableCell>)}</TableRow>;
+                })}
                 {snapshot.totals && <TableRow className="sticky bottom-0 bg-muted font-semibold">{snapshot.columns.map((column) => <TableCell key={column.id} style={{ textAlign: column.align === 'justified' ? 'left' : column.align }}>{formatCell(snapshot.totals?.[column.id], column)}</TableCell>)}</TableRow>}
               </TableBody>
             </Table>
@@ -232,7 +255,13 @@ export function UniversalReportViewerDialog({
             {sourceHref && canRead && <Link href={sourceHref} className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" />Open source</Link>}
             {onOpenDesigner && canRead && <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => { onClose(); onOpenDesigner(report.id); }}><Sliders className="h-3 w-3" />Template</button>}
           </div>
-          {pageCount > 1 && <div className="flex items-center gap-1"><Button size="sm" variant="ghost" disabled={!activePage} onClick={() => setPage(0)}>First</Button><Button size="sm" variant="ghost" disabled={!activePage} onClick={() => setPage(activePage - 1)}>Previous</Button><span>{activePage + 1} of {pageCount}</span><Button size="sm" variant="ghost" disabled={activePage === pageCount - 1} onClick={() => setPage(activePage + 1)}>Next</Button><Button size="sm" variant="ghost" disabled={activePage === pageCount - 1} onClick={() => setPage(pageCount - 1)}>Last</Button></div>}
+          {pageCount > 1 && <nav aria-label={`${report.title} report pages`} className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" aria-label="First report page" disabled={!activePage} onClick={() => setPage(0)}>First</Button>
+            <Button size="sm" variant="ghost" aria-label="Previous report page" disabled={!activePage} onClick={() => setPage(activePage - 1)}>Previous</Button>
+            <span aria-live="polite" aria-atomic="true" className="min-w-16 text-center">{activePage + 1} of {pageCount}</span>
+            <Button size="sm" variant="ghost" aria-label="Next report page" disabled={activePage === pageCount - 1} onClick={() => setPage(activePage + 1)}>Next</Button>
+            <Button size="sm" variant="ghost" aria-label="Last report page" disabled={activePage === pageCount - 1} onClick={() => setPage(pageCount - 1)}>Last</Button>
+          </nav>}
         </div>
       </DialogContent>
     </Dialog>

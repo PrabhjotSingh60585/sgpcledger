@@ -1,0 +1,28 @@
+{
+  "capturedAt": "2026-12-05T09:08:52.706Z",
+  "route": "http://127.0.0.1:3001/dashboard/fee-management",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1008,
+    "height": 635
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p08-fees-before.png",
+  "sampleText": "H\nF\nP\nI\nE\nY\nN\nC\nT\nU\nA\nX\nR\nS\n…\nMore\nGo To / Search anything...\nCtrl+K\nFee Management\nF1\nHelp\nF2\nEdit\nF3\nPeriod\nF4\nCollect Fee\nF5\nRefresh\nF6\nSettlement\nF7\nDefaulters\nF8\nSetup\nF9\nVerify Payments\nF10\nReports\nF11\nFull Screen\nF12\nPrefs\nCtrl+S\nSave\nEsc\nBack\nExecutive Dashboard\nExpenses & Outflows\nTally Import & Sync\nFee Management\nFEE DASHBOARD\nSETUP\nCOLLECT FEE\nPAYMENT VERIFICATION\nCOUNTER SETTLEMENT\nDEFAULTERS & DEMAND NOTICES\nREPORTS\nSGPC INSTITUTIONAL FINANCIAL REGISTRY\nFees & Collections Bureau\n\nCentralized fee recovery tracking, Razorpay & UPI digital gateway reconciliation, and automated student ledgers.\n\nFee Management Guided Workflow & Readiness Checklist\n1 of 5 Stages Ready\nStep-by-step s",
+  "workspaceSemantics": {
+    "tabCount": 0,
+    "selectedLabel": null,
+    "panelRole": null,
+    "panelLabelMatches": false
+  },
+  "workspaceSemanticsVerified": false,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": false,
+  "captureTextActivations": [],
+  "developmentIndicatorSuppressed": true
+}

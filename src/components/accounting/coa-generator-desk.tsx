@@ -281,7 +281,7 @@ export function CoaGeneratorDesk() {
 
       {/* TOP TABS: SMART MAPPING vs COA GENERATOR */}
       <Tabs value={activeSubTab} onValueChange={(v: any) => setActiveSubTab(v)} className="space-y-4">
-        <TabsList className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+        <TabsList aria-label="Tally mapping and chart of accounts workspaces" className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex w-full flex-nowrap gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:thin]">
           <TabsTrigger
             value="smart_mapping"
             className="rounded-xl font-black text-xs uppercase px-5 py-2 data-[state=active]:bg-white data-[state=active]:text-orange-600"
@@ -418,15 +418,16 @@ export function CoaGeneratorDesk() {
           {/* TABLE */}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table aria-label="Approved Punjabi budget head to Tally ledger mappings" className="w-full min-w-[980px] text-left text-xs">
+                <caption className="sr-only">Mapping status and Tally ledger assignments for approved Punjabi ERP budget heads.</caption>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] uppercase font-black text-slate-600">
-                    <th className="py-3 px-4">Code</th>
-                    <th className="py-3 px-4 font-black text-slate-900">Approved Budget Head (ਪੰਜਾਬੀ ਬਜਟ ਮੱਦ)</th>
-                    <th className="py-3 px-4">Accounting Category</th>
-                    <th className="py-3 px-4">Tally Ledger</th>
-                    <th className="py-3 px-4">Mapping Status</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th scope="col" className="py-3 px-4">Code</th>
+                    <th scope="col" className="py-3 px-4 font-black text-slate-900">Approved Budget Head (ਪੰਜਾਬੀ ਬਜਟ ਮੱਦ)</th>
+                    <th scope="col" className="py-3 px-4">Accounting Category</th>
+                    <th scope="col" className="py-3 px-4">Tally Ledger</th>
+                    <th scope="col" className="py-3 px-4">Mapping Status</th>
+                    <th scope="col" className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -474,7 +475,7 @@ export function CoaGeneratorDesk() {
                                 handleUpdateHeadMapping(head.headCode, val, cand?.group);
                               }}
                             >
-                              <SelectTrigger className="h-8 w-full max-w-xs text-xs font-semibold rounded-xl border-slate-300 bg-white">
+                              <SelectTrigger aria-label={`Choose a Tally ledger for ${head.headCode} ${head.punjabiName}`} className="h-8 w-full max-w-xs text-xs font-semibold rounded-xl border-slate-300 bg-white">
                                 <SelectValue placeholder="Select from probable Tally ledgers..." />
                               </SelectTrigger>
                               <SelectContent className="max-h-64">
@@ -530,6 +531,7 @@ export function CoaGeneratorDesk() {
                             <Button
                               size="sm"
                               variant="outline"
+                              aria-label={`Confirm Tally mapping for ${head.headCode} ${head.punjabiName}`}
                               onClick={() => {
                                 if (head.tallyLedgerName) {
                                   handleUpdateHeadMapping(head.headCode, head.tallyLedgerName, head.tallyGroup);
@@ -544,6 +546,7 @@ export function CoaGeneratorDesk() {
                             <Button
                               size="sm"
                               variant="outline"
+                              aria-label={`Generate a Tally ledger for missing budget head ${head.headCode} ${head.punjabiName}`}
                               onClick={() => {
                                 setActiveSubTab('coa_generator');
                               }}

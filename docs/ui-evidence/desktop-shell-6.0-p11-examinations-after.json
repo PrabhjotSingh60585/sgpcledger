@@ -1,0 +1,28 @@
+{
+  "capturedAt": "2026-12-05T09:32:01.685Z",
+  "route": "http://127.0.0.1:3000/dashboard/examinations",
+  "title": "SGPC Ledger | Institutional ERP Platform by Prabhjot Singh",
+  "viewport": {
+    "width": 1008,
+    "height": 935
+  },
+  "account": "synthetic offline UI review account; no live identity or record data",
+  "image": "desktop-shell-6.0-p11-examinations-after.png",
+  "sampleText": "H\nF\nP\nI\nE\nY\nN\nC\nT\nU\nA\nX\nR\nS\n…\nMore\nGo To / Search anything...\nCtrl+K\nExaminations & Paper Studio\nF1\nHelp\nF3\nNew Paper\nF2\nEdit\nF7\nVerify\nF9\nPaper Preview\nCtrl+P\nPrint\nExecutive Dashboard\nReports\nStaff & Salary Matrix\nFee Management\nFleet & Vehicle Transport\nExaminations & Paper Studio\nSGPC EXAMINATION CENTRE 5.0\nOnline · Cloud Synced\nInstitutional Examination & Paper Studio\n\nTextbook OCR & AI Question Extraction · Live 3-Panel A4 Paper Studio · Blueprint Validation · Synchronized Answer Keys · Moderation & Confidential PDF · Conduct, Evaluation & Analytics.\n\nOpen Paper Studio\nPlan Exam\nPrint\nMissing or insufficient permissions.\n\nExaminations\n\n0\n\nAcross this branch\n\nTextbooks\n\n0\n\nIndexed PDFs ",
+  "workspaceSemantics": {
+    "tabCount": 6,
+    "selectedLabel": "Examinations & Paper Studio",
+    "panelRole": "tabpanel",
+    "panelLabelMatches": true
+  },
+  "workspaceSemanticsVerified": true,
+  "contextSmoke": null,
+  "contextSmokeInitial": null,
+  "contextSmokeClose": null,
+  "contextSmokeRestore": null,
+  "contextSmokeStartup": null,
+  "captureScrollState": null,
+  "captureActivated": false,
+  "captureTextActivations": [],
+  "developmentIndicatorSuppressed": true
+}

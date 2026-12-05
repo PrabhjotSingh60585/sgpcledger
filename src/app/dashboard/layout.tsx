@@ -33,7 +33,8 @@ import { slideForDashboardRoute, isDashboardSlideHidden } from '@/lib/dashboard-
 import { normalizePortalRole } from '@/lib/portal-access';
 import { initServerAccountingSync } from '@/lib/server-accounting-sync';
 import { DesktopAppShell } from '@/components/desktop/desktop-app-shell';
-import { isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { getSavedWorkspaceFinancialYear, isElectronDesktopRuntime } from '@/lib/desktop-preferences';
+import { resolvePortalIdSafe } from '@/lib/portal-registry';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -549,11 +550,21 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 }
 
 function AppFinancialYearBridge({ children }: { children: React.ReactNode }) {
-  const { currentUserProfile } = useData();
+  const { currentUser, currentUserProfile, currentUserRole, currentBranchId } = useData();
+  const pathname = usePathname() || '/dashboard';
+  const searchParams = useSearchParams();
+  const search = searchParams?.toString();
+  const route = search ? `${pathname}?${search}` : pathname;
+  const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
+  const workspaceYear = getSavedWorkspaceFinancialYear(
+    currentUser?.uid || currentUserProfile?.id,
+    route,
+    { portalId, branchId: currentBranchId || currentUserProfile?.branchId }
+  );
   const profileYear = currentUserProfile?.defaultFinancialYear || null;
 
   return (
-    <FinancialYearProvider initialFinancialYear={profileYear}>
+    <FinancialYearProvider initialFinancialYear={workspaceYear || profileYear}>
       {children}
     </FinancialYearProvider>
   );

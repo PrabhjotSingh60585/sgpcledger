@@ -361,7 +361,7 @@ export default function SalaryManagementPage() {
 
       <Tabs value={activeTab} onValueChange={(val: string) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList aria-label="Salary Desk workspaces" className="h-13 w-max min-w-full justify-start flex-nowrap bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-1.5 backdrop-blur-md shadow-sm">
             {tabs.map((tab: any) => {
               const TabIcon = tab.icon;
               return (
@@ -369,7 +369,7 @@ export default function SalaryManagementPage() {
                   key={tab.value}
                   value={tab.value}
                   className={cn(
-                    "flex-1 min-w-[125px] flex items-center justify-center gap-2.5 h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black transition-all shrink-0 sm:shrink",
+                    "min-w-[125px] flex-none flex items-center justify-center gap-2.5 h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black transition-all",
                     "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md"
                   )}
                 >
