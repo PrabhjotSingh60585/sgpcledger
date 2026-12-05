@@ -85,7 +85,7 @@ import type {
 } from '@/lib/types';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../lib/pdf/autotable-compat';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',

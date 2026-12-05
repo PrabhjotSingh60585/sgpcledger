@@ -1,7 +1,7 @@
 'use client';
 
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import './pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';

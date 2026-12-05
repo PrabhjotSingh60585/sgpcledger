@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import './pdf/autotable-compat';
 import {
   BudgetDocument,
   BudgetHeadRow,

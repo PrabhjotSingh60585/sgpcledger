@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import {
   CURRENT_APP_VERSION,
+  CURRENT_BUILD_NUMBER,
   DEVELOPER_CREDIT,
   RELEASE_MANIFEST,
   filterReleasesForScope,
@@ -137,7 +138,7 @@ export function WhatsNewModal({
           version: res?.cloudVersion || res?.localVersion || CURRENT_APP_VERSION,
         });
       } else {
-        const res = await fetch(`/api/ota/check?version=${CURRENT_APP_VERSION}`, { cache: 'no-store' });
+        const res = await fetch(`/api/ota/check?version=${CURRENT_APP_VERSION}&buildNumber=${encodeURIComponent(CURRENT_BUILD_NUMBER)}`, { cache: 'no-store' });
         const data = await res.json();
         setOtaStatus({
           checked: true,

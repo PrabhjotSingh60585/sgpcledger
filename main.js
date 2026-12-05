@@ -55,7 +55,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.04-D600';
+const CURRENT_BUILD_NUMBER = '2026.12.05-D601';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 
 // Credentials that must be supplied by the institution via .env.local. They are
@@ -1102,6 +1102,21 @@ function getLocalAppVersion() {
   return String(pkgVer || DEVELOPER_INFO.version || '6.0.0');
 }
 
+function getLocalBuildNumber() {
+  const candidates = [
+    path.join(__dirname, 'version.json'),
+    path.join(getAppTargetDirectory(), 'version.json'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (!fs.existsSync(candidate)) continue;
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      if (parsed && parsed.buildNumber) return String(parsed.buildNumber);
+    } catch (_) { }
+  }
+  return CURRENT_BUILD_NUMBER;
+}
+
 /**
  * Semantic version comparison: returns true when `remote` is strictly newer
  * than `local` (e.g. 1.0.7 > 1.0.6). Accepts optional leading "v".
@@ -1122,6 +1137,27 @@ function isNewerVersion(remote, local) {
     if (a < b) return false;
   }
   return false;
+}
+
+function compareBuildNumbers(remote, local) {
+  const parse = (value) => {
+    const match = /^(\d{4})\.(\d{1,2})\.(\d{1,2})-D(\d+)$/i.exec(String(value || ''));
+    return match ? match.slice(1).map(Number) : null;
+  };
+  const r = parse(remote);
+  const l = parse(local);
+  if (!r || !l) return 0;
+  for (let i = 0; i < r.length; i++) {
+    if (r[i] > l[i]) return 1;
+    if (r[i] < l[i]) return -1;
+  }
+  return 0;
+}
+
+function isNewerRelease(remoteVersion, remoteBuildNumber, localVersion, localBuildNumber) {
+  if (isNewerVersion(remoteVersion, localVersion)) return true;
+  if (isNewerVersion(localVersion, remoteVersion)) return false;
+  return compareBuildNumbers(remoteBuildNumber, localBuildNumber) > 0;
 }
 
 /**
@@ -1607,6 +1643,7 @@ async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
  */
 async function runCloudOtaCheck(interactive = true) {
   const localVersion = getLocalAppVersion();
+  const localBuildNumber = getLocalBuildNumber();
   const cloud = await fetchCloudManifest();
 
   if (!cloud) {
@@ -1629,7 +1666,8 @@ async function runCloudOtaCheck(interactive = true) {
   }
 
   const cloudVersion = String(cloud.manifest.version);
-  const updateAvailable = isNewerVersion(cloudVersion, localVersion);
+  const cloudBuildNumber = String(cloud.manifest.buildNumber || '');
+  const updateAvailable = isNewerRelease(cloudVersion, cloudBuildNumber, localVersion, localBuildNumber);
   const resolvedPatchUrl = resolveCloudPatchUrl(cloud.manifest);
   const sig = verifyMsiManifestSignatureWithPublicKey(cloud.manifest);
   const info = {
@@ -1639,7 +1677,9 @@ async function runCloudOtaCheck(interactive = true) {
     installerType: 'msi',
     upgradeCode: SGPC_MSI_UPGRADE_CODE,
     localVersion,
+    localBuildNumber,
     cloudVersion,
+    cloudBuildNumber,
     releaseName: cloud.manifest.releaseName || `SGPC Ledger Desktop ${cloudVersion}`,
     releaseDate: cloud.manifest.releaseDate || '',
     releaseNotes: cloud.manifest.releaseNotes || '',
@@ -1661,8 +1701,8 @@ async function runCloudOtaCheck(interactive = true) {
       title: 'SGPC Ledger is Up to Date',
       message: `You are already running the latest cloud release (v${cloudVersion}).`,
       detail:
-        `Installed version: v${localVersion}\n` +
-        `Cloud release: v${cloudVersion}\n` +
+        `Installed version: v${localVersion} (${localBuildNumber})\n` +
+        `Cloud release: v${cloudVersion} (${cloudBuildNumber || 'build not specified'})\n` +
         (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
         (info.releaseDate ? `Published: ${info.releaseDate}` : ''),
       buttons: ['OK'],
@@ -1757,8 +1797,11 @@ function launchMsiInstallerAndQuit(msiPath) {
 async function downloadAndVerifyMsiUpdate(info, options = {}) {
   const deferInstall = options.deferInstall !== false;
   const targetVer = String((info && (info.cloudVersion || info.version)) || getLocalAppVersion());
-  if (!isNewerVersion(targetVer, getLocalAppVersion())) {
-    throw new Error(`Refused downgrade or identical version (${targetVer} <= ${getLocalAppVersion()}).`);
+  const targetBuildNumber = String((info && (info.cloudBuildNumber || info.buildNumber)) || '');
+  const localVersion = getLocalAppVersion();
+  const localBuildNumber = getLocalBuildNumber();
+  if (!isNewerRelease(targetVer, targetBuildNumber, localVersion, localBuildNumber)) {
+    throw new Error(`Refused downgrade or identical release (${targetVer} ${targetBuildNumber} <= ${localVersion} ${localBuildNumber}).`);
   }
   const msiFileName = `SGPC-Ledger-${targetVer}-x64.msi`;
   const expectedSha256 = (info && info.sha256) ? String(info.sha256).trim().toLowerCase() : null;
@@ -3609,8 +3652,10 @@ ipcMain.handle('cash-drawer:kick', async (event, printerName) => {
 ipcMain.handle('ota:check', async () => {
   try {
     const localVersion = getLocalAppVersion();
+    const localBuildNumber = getLocalBuildNumber();
     const cloud = await fetchCloudManifest();
-    if (cloud && isNewerVersion(String(cloud.manifest.version), localVersion)) {
+    const cloudBuildNumber = String(cloud && cloud.manifest.buildNumber || '');
+    if (cloud && isNewerRelease(String(cloud.manifest.version), cloudBuildNumber, localVersion, localBuildNumber)) {
       const sig = verifyMsiManifestSignatureWithPublicKey(cloud.manifest);
       return {
         available: true,
@@ -3618,7 +3663,9 @@ ipcMain.handle('ota:check', async () => {
         installerType: 'msi',
         upgradeCode: SGPC_MSI_UPGRADE_CODE,
         localVersion,
+        localBuildNumber,
         cloudVersion: String(cloud.manifest.version),
+        cloudBuildNumber,
         releaseName: cloud.manifest.releaseName || `SGPC Ledger Desktop ${cloud.manifest.version}`,
         releaseNotes: cloud.manifest.releaseNotes || '',
         features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
@@ -3638,6 +3685,7 @@ ipcMain.handle('ota:check', async () => {
     installerType: 'msi',
     upgradeCode: SGPC_MSI_UPGRADE_CODE,
     localVersion: getLocalAppVersion(),
+    localBuildNumber: getLocalBuildNumber(),
   };
 });
 ipcMain.handle('ota:check-cloud', () => runCloudOtaCheck(true));

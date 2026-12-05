@@ -26,7 +26,7 @@ import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr 
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import { generateSecurePdf } from '@/lib/secure-export';
 import {
     DEFAULT_SALARY_PDF_LAYOUT,

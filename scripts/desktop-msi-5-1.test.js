@@ -172,6 +172,21 @@ test('2. MSI manifest signing, tamper rejection & downgrade/channel enforcement 
     true
   );
 
+  assert.equal(msiManifest.compareMsiReleases(
+    { version: '6.0.0', buildNumber: '2026.12.05-D601' },
+    { version: '6.0.0', buildNumber: '2026.12.04-D600' }
+  ), 1, 'A newer desktop build revision must compare newer at the same product version');
+  assert.equal(msiManifest.evaluateMsiUpgradeEligibility({
+    installedVersion: '6.0.0',
+    installedBuildNumber: '2026.12.04-D600',
+    manifest: { ...signed, version: '6.0.0', buildNumber: '2026.12.05-D601' },
+  }).eligible, true, 'Same-version D601 MSI can upgrade a D600 installation');
+  assert.equal(msiManifest.evaluateMsiUpgradeEligibility({
+    installedVersion: '6.0.0',
+    installedBuildNumber: '2026.12.05-D601',
+    manifest: { ...signed, version: '6.0.0', buildNumber: '2026.12.05-D601' },
+  }).eligible, false, 'An identical build revision must not be offered again');
+
   // Downgrade blocked
   assert.equal(
     msiManifest.evaluateMsiUpgradeEligibility({ installedVersion: '5.3.0', manifest: signed }).eligible,
@@ -207,6 +222,8 @@ test('3. Electron main.js & preload.js implement MSI OTA updater, resume, legacy
   assert.ok(mainSrc.includes('detectLegacyNsisInstallation'));
   assert.ok(mainSrc.includes('backupLocalStateBeforeMsiUpgrade'));
   assert.ok(mainSrc.includes('launchMsiInstallerAndQuit'));
+  assert.ok(mainSrc.includes('isNewerRelease'));
+  assert.ok(mainSrc.includes('getLocalBuildNumber'));
   assert.ok(mainSrc.includes("ipcMain.handle('ota:get-install-state'"));
   assert.ok(mainSrc.includes("ipcMain.handle('ota:repair'"));
 
@@ -230,6 +247,8 @@ test('4. Download page, OTA API routes & Desktop Properties Settings use Native 
   assert.ok(!dlSrc.includes('SGPC Ledger Setup.exe'));
 
   assert.ok(otaCheckSrc.includes("installerType: 'msi'"));
+  assert.ok(otaCheckSrc.includes('compareMsiReleases'));
+  assert.ok(otaCheckSrc.includes('clientBuildNumber'));
   assert.ok(otaDlSrc.includes('application/x-msi'));
   assert.ok(!otaDlSrc.includes('SGPC Ledger Update.exe'));
 

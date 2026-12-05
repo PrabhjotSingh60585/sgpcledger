@@ -87,10 +87,10 @@ test('4. Desktop 5.1 P0 Release & Distribution Integrity: all manifests and API 
 
   assert.equal(pkg.version, '6.0.0');
   assert.equal(versionJson.version, '6.0.0');
-  assert.equal(versionJson.buildNumber, '2026.12.04-D600');
+  assert.equal(versionJson.buildNumber, '2026.12.05-D601');
   assert.equal(manifest.CURRENT_APP_VERSION, '6.0.0');
-  assert.equal(manifest.CURRENT_BUILD_NUMBER, '2026.12.04-D600');
-  assert.ok(mainSrc.includes("const CURRENT_BUILD_NUMBER = '2026.12.04-D600'"));
+  assert.equal(manifest.CURRENT_BUILD_NUMBER, '2026.12.05-D601');
+  assert.ok(mainSrc.includes("const CURRENT_BUILD_NUMBER = '2026.12.05-D601'"));
   assert.ok(appVersionRoute.includes('CURRENT_APP_VERSION'));
 });
 

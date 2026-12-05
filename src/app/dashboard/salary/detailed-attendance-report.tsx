@@ -21,7 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 
 const defaultAttendancePdfSettings: PdfSettings = {

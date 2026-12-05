@@ -43,7 +43,7 @@ import {
     AlertTriangle
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams } from 'next/navigation';

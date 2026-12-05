@@ -40,7 +40,7 @@ import {
 import { RecordAdvanceDisbursementDialog } from './record-advance-disbursement-dialog';
 import { format, startOfMonth } from 'date-fns';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../lib/pdf/autotable-compat';
 
 interface TallyPeriodMovementViewProps {
   branchId?: string;

@@ -80,13 +80,38 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+export function compareBuildNumbers(a: string, b: string): number {
+  const parse = (value: string) => {
+    const match = /^(\d{4})\.(\d{1,2})\.(\d{1,2})-D(\d+)$/i.exec(String(value || ''));
+    return match ? match.slice(1).map(Number) : null;
+  };
+  const left = parse(a);
+  const right = parse(b);
+  if (!left || !right) return 0;
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] > right[i]) return 1;
+    if (left[i] < right[i]) return -1;
+  }
+  return 0;
+}
+
+export function compareMsiReleases(
+  a: { version?: string; buildNumber?: string },
+  b: { version?: string; buildNumber?: string }
+): number {
+  const versionOrder = compareVersions(String(a.version || '0.0.0'), String(b.version || '0.0.0'));
+  if (versionOrder !== 0) return versionOrder;
+  return compareBuildNumbers(String(a.buildNumber || ''), String(b.buildNumber || ''));
+}
+
 export function evaluateMsiUpgradeEligibility(params: {
   installedVersion: string;
+  installedBuildNumber?: string;
   manifest: Partial<MsiUpdateManifest>;
   allowedChannel?: MsiReleaseChannel;
   policy?: MsiUpdatePolicy;
 }): { eligible: boolean; reason: string } {
-  const { installedVersion, manifest, allowedChannel = 'stable', policy = 'auto' } = params;
+  const { installedVersion, installedBuildNumber = '', manifest, allowedChannel = 'stable', policy = 'auto' } = params;
   if (manifest.installerType !== 'msi') {
     return { eligible: false, reason: 'Non-MSI installer package rejected by Exclusive MSI policy.' };
   }
@@ -103,7 +128,11 @@ export function evaluateMsiUpgradeEligibility(params: {
     return { eligible: false, reason: 'Testing channel release skipped on Stable channel.' };
   }
   const remoteVer = String(manifest.version || '0.0.0');
-  if (compareVersions(remoteVer, installedVersion) <= 0) {
+  const releaseOrder = compareMsiReleases(
+    { version: remoteVer, buildNumber: String(manifest.buildNumber || '') },
+    { version: installedVersion, buildNumber: installedBuildNumber }
+  );
+  if (releaseOrder <= 0) {
     return { eligible: false, reason: 'Downgrade or same-version installation blocked.' };
   }
   if (manifest.minimumSupportedVersion && compareVersions(installedVersion, manifest.minimumSupportedVersion) < 0) {

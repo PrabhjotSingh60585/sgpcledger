@@ -21,7 +21,7 @@ import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { FileText, Download, Printer, Search, CheckSquare, Square, Filter, Loader2, Sparkles, UserCheck, RefreshCw } from 'lucide-react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../lib/pdf/autotable-compat';
 import { format } from 'date-fns';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { auth, firestore } from '@/firebase/firebase';

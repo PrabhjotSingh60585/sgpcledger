@@ -10,7 +10,7 @@ import { Download, FileSpreadsheet, FileText, Target, Users, BookOpen, Clock, Al
 import type { TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, Employee, DayOfWeek } from '@/lib/types';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../lib/pdf/autotable-compat';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PERIOD_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8];

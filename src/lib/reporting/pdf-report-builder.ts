@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../pdf/autotable-compat';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 import { generateQrDataUrl } from '@/lib/qr-code';

@@ -27,7 +27,7 @@ import { format, isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth 
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { AddManualCreditDialog } from '@/components/bank/add-manual-credit-dialog';

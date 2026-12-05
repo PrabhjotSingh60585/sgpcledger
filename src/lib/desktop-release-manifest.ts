@@ -59,7 +59,7 @@ export interface ReleaseVersionRecord {
 }
 
 export const CURRENT_APP_VERSION = '6.0.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.04-D600';
+export const CURRENT_BUILD_NUMBER = '2026.12.05-D601';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';

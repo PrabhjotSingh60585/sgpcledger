@@ -29,7 +29,7 @@ import {
 import { SGPC_OFFICIAL_BUDGET_2026_27_ANNEXURES } from '@/lib/sgpc-budget-2026-data';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 

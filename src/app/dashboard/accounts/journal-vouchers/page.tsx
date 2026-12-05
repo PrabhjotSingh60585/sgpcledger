@@ -46,7 +46,7 @@ import {
   ArrowDownUp
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../../lib/pdf/autotable-compat';
 import { 
   JournalVoucher, 
   JournalVoucherEntry, 

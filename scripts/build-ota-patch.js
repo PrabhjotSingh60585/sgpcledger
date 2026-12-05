@@ -120,8 +120,8 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
   version: pkg.version,
-  buildNumber: '2026.11.29-D44',
-  releaseName: 'SGPC Ledger Desktop 4.0.4',
+  buildNumber: '2026.12.05-D601',
+  releaseName: 'SGPC Ledger Desktop 6.0.0',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   credit: 'Developed by Prabhjot Singh',

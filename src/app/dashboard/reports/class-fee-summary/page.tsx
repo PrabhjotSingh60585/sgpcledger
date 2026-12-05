@@ -23,7 +23,7 @@ import {
   BarChart3
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import { Suspense } from 'react';

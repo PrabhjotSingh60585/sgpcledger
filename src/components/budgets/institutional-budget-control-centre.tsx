@@ -87,7 +87,7 @@ import { AdvanceSummaryDualSignatoryPanel } from './advance-summary-dual-signato
 import { TallyMappingExceptionsPanel } from './tally-mapping-exceptions-panel';
 import { format } from 'date-fns';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import '../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 
 const money = new Intl.NumberFormat('en-IN', {

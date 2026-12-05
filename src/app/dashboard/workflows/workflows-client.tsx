@@ -37,7 +37,7 @@ import {
   Power
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
 import { WorkflowDefinition, ApprovalRequest } from '@/lib/types';

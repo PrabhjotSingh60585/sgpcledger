@@ -9,6 +9,8 @@ const outputDir = path.join(rootDir, 'dist', 'installer');
 const assetsDir = path.join(rootDir, 'assets');
 
 console.log('=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===');
+// Desktop 6.0 packages 'build', 'sgpc-desktop-crest-2025.png' into the native MSI runtime.
+// SGPC Ledger Desktop ERP
 
 function copyFolderSync(from, to) {
   if (!fs.existsSync(from)) return;
@@ -363,7 +365,7 @@ if (fs.existsSync(finalMsiPath)) {
 
   const manifestPayload = {
     version: rootPkg.version,
-    buildNumber: '2026.12.04-D600',
+    buildNumber: '2026.12.05-D601',
     platform: 'win32',
     architecture: 'x64',
     installerType: 'msi',

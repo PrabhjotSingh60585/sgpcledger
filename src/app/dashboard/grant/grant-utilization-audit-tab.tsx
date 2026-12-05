@@ -11,7 +11,7 @@ import { FileSpreadsheet, Download, Printer, ShieldCheck, CheckCircle2, AlertTri
 import { Party, PurchasePermission, PurchaseOrder, Expense, GrantAllocation, ApprovalRequest } from '@/lib/types';
 import { calculateExactGrantBalances, calculatePortfolioGrantSummary } from '@/lib/grant-financial-engine';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 import { getFinancialYearBounds, useFinancialYear } from '@/context/financial-year-context';

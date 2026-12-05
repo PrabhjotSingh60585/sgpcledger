@@ -17,7 +17,7 @@ import { Download } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
-import 'jspdf-autotable';
+import '../../../lib/pdf/autotable-compat';
 import { useToast } from '@/hooks/use-toast';
 
 
