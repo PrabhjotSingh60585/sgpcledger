@@ -683,15 +683,8 @@ service cloud.firestore {
 
     match /daily_closings/{id} {
       allow read, list: if canReadBranch(resource.data.branchId);
-      allow create: if belongsToBranch(request.resource.data.branchId);
-      allow update: if belongsToBranch(request.resource.data.branchId) && (
-        resource.data.get('status', 'draft') != 'locked' ||
-        (
-          request.resource.data.get('status', '') == 'draft' &&
-          (isAdmin() || isExecutive() || currentProfile().data.get('role', '') == 'principal')
-        )
-      );
-      allow delete: if isAdmin();
+      // All closing mutations must pass the authenticated server transaction.
+      allow create, update, delete: if false;
     }
 
     match /leave_requests/{id} {

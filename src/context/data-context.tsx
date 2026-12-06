@@ -4000,16 +4000,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, currentUserRole, branchRootId, reverseCashCustodyForReceipt]);
   const saveDailyClosing = React.useCallback(async (closing: Partial<DailyClosingRecord>) => {
-    if (!db || !branchRootId || !closing.closingDate) return;
-    const id = closing.id || `CLOSING_${branchRootId}_${closing.closingDate}`;
-    const sanitized = sanitizeUpdate(closing);
-    await setDoc(doc(db, 'daily_closings', id), {
-      ...sanitized,
-      id,
-      branchId: sanitized.branchId || branchRootId,
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
-  }, [db, branchRootId, sanitizeUpdate]);
+    if (!user || !branchRootId || !closing.closingDate) throw new Error('Authenticated branch and closing date required.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/branch/daily-closing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...closing, branchId: closing.branchId || branchRootId }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || 'Daily closing could not be saved.');
+  }, [user, branchRootId]);
 
   const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...sanitizeUpdate(d), id, branchId: branchRootId }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), sanitizeUpdate(updates)); }, [db, sanitizeUpdate]);

@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DailyClosingWizard } from '@/components/dashboard/daily-closing-wizard';
 import Link from 'next/link';
+import { getBranchDashboardSlidePath } from './branch-dashboard-data';
 import {
   formatLocalDateKey,
   normalizeReceiptDateKey,
@@ -42,6 +43,7 @@ const INR = (amount: number) =>
   }).format(amount || 0);
 
 export function BranchDailyOperationsMonitor() {
+  const data = useData();
   const {
     currentBranchId,
     currentUser,
@@ -56,7 +58,7 @@ export function BranchDailyOperationsMonitor() {
     cashBookEntries,
     branches,
     allUsers,
-  } = useData();
+  } = data;
 
   const todayStr = React.useMemo(() => formatLocalDateKey(), []);
   const isCentralView = isCentralOversightUser(currentUserRole, currentUserProfile, currentUser) && !currentBranchId;
@@ -70,11 +72,12 @@ export function BranchDailyOperationsMonitor() {
     });
   }, [isCentralView, currentBranchId, currentUserProfile, allUsers, branches, currentUser]);
   const [closingWizardOpen, setClosingWizardOpen] = React.useState(false);
+  const [closingDate, setClosingDate] = React.useState(todayStr);
 
   // Check today's closing status
   const todayClosing = React.useMemo(() => {
     return (dailyClosings || []).find(
-      (c) => c.closingDate === todayStr && (!currentBranchId || c.branchId === currentBranchId)
+      (c) => c.closingDate === todayStr && Boolean(currentBranchId && c.branchId === currentBranchId)
     );
   }, [dailyClosings, todayStr, currentBranchId]);
 
@@ -119,9 +122,9 @@ export function BranchDailyOperationsMonitor() {
   const todayExpenses = React.useMemo(() => {
     return (expenses || []).filter((e) => {
       const d = String(e.date || '').slice(0, 10);
-      return d === todayStr;
+      return branchKeys !== 'all' && matchesBranchKeys(e, branchKeys) && d === todayStr && e.status === 'Approved';
     });
-  }, [expenses, todayStr]);
+  }, [expenses, todayStr, branchKeys]);
 
   const todayCashExpense = React.useMemo(() => {
     return todayExpenses
@@ -134,11 +137,11 @@ export function BranchDailyOperationsMonitor() {
   // Exception Radar: Unverified Online Fee Payments
   const unverifiedPayments = React.useMemo(() => {
     return (studentReceipts || []).filter(
-      (r) =>
-        r.onlinePaymentStatus === 'pending_verification' ||
-        (r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified')
+      (r) => branchKeys !== 'all' && matchesBranchKeys(r, branchKeys) &&
+        (r.onlinePaymentStatus === 'pending_verification' ||
+        (r.source === 'online_upi' && r.onlinePaymentStatus !== 'verified'))
     );
-  }, [studentReceipts]);
+  }, [studentReceipts, branchKeys]);
 
   // Exception Radar: Missing Invoice Attachments
   const missingAttachments = React.useMemo(() => {
@@ -155,12 +158,19 @@ export function BranchDailyOperationsMonitor() {
       const aDate = String(a.date || '').slice(0, 10);
       const isApprovedOrCleared = ['Approved', 'Cleared'].includes(String(a.status || ''));
       const isNotSettled = !a.settled && Number(a.balanceRemaining ?? a.amount) > 0;
-      return isApprovedOrCleared && isNotSettled && aDate < cutoffStr;
+      return branchKeys !== 'all' && matchesBranchKeys(a, branchKeys) && isApprovedOrCleared && isNotSettled && aDate < cutoffStr;
     });
-  }, [advances]);
+  }, [advances, branchKeys]);
 
   const totalAttentionCount =
     unverifiedPayments.length + missingAttachments.length + overdueAdvances.length;
+
+  // Do not surface finance totals before the existing dashboard permission
+  // boundary and collection readiness checks have passed.
+  if (!currentBranchId || data.permissionSettingsStatus !== 'ready' ||
+      !(['studentReceipts', 'expenses', 'advances'] as const).every(id => getBranchDashboardSlidePath(data, id) && data.branchRecordStatuses[id] === 'ready')) {
+    return <p className="rounded-lg border bg-card p-3 text-sm text-muted-foreground">Daily operations require branch finance access and loaded records.</p>;
+  }
 
   return (
     <div className="w-full space-y-4 animate-in fade-in duration-300">
@@ -170,14 +180,14 @@ export function BranchDailyOperationsMonitor() {
           <Landmark className="h-44 w-44" />
         </div>
 
-        <CardContent className="p-6 md:p-8 space-y-6 relative z-10">
+        <CardContent className="p-3 md:p-4 space-y-3 relative z-10">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-indigo-400 font-black uppercase tracking-[0.2em] text-[10px]">
                 <Sparkles className="h-3.5 w-3.5" />
                 Branch Daily Operations Monitor
               </div>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-3">
+              <h2 className="text-lg md:text-xl font-semibold tracking-tight text-white flex flex-wrap items-center gap-3">
                 Today at Branch
                 <span className="text-xs font-bold text-slate-400 bg-white/10 px-3 py-1 rounded-xl">
                   {format(new Date(), 'EEEE, dd MMMM yyyy')}
@@ -189,7 +199,7 @@ export function BranchDailyOperationsMonitor() {
               {isDayClosed ? (
                 <div className="flex items-center gap-2 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 px-4 py-2 rounded-2xl text-xs font-black">
                   <Lock className="h-3.5 w-3.5" />
-                  Books Closed &amp; Verified
+                  Closing Record Locked
                 </div>
               ) : (
                 <div className="flex items-center gap-2 bg-amber-500/20 border border-amber-500/40 text-amber-300 px-4 py-2 rounded-2xl text-xs font-black">
@@ -199,11 +209,11 @@ export function BranchDailyOperationsMonitor() {
               )}
 
               <Button
-                onClick={() => setClosingWizardOpen(true)}
+                onClick={() => { setClosingDate(todayStr); setClosingWizardOpen(true); }}
                 className="rounded-2xl font-black text-xs gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition-all"
               >
                 <FileCheck2 className="h-4 w-4" />
-                {isDayClosed ? 'Inspect Daily Closing' : 'Daily Closing Ceremony'}
+                {isDayClosed ? 'Inspect Daily Closing' : 'Open Daily Closing'}
               </Button>
             </div>
           </div>
@@ -213,7 +223,7 @@ export function BranchDailyOperationsMonitor() {
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <ArrowDownRight className="h-3.5 w-3.5 text-emerald-400" />
-                Total Collections
+                Recorded inflow preview
               </span>
               <p className="text-xl md:text-2xl font-black text-white">{INR(totalInflowToday)}</p>
               <div className="flex items-center gap-1.5 text-[9px] text-slate-400 font-bold">
@@ -225,7 +235,7 @@ export function BranchDailyOperationsMonitor() {
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <ArrowUpRight className="h-3.5 w-3.5 text-red-400" />
-                Total Outflow
+                Approved expense records
               </span>
               <p className="text-xl md:text-2xl font-black text-white">{INR(totalExpenseToday)}</p>
               <div className="text-[9px] text-slate-400 font-bold">
@@ -236,7 +246,7 @@ export function BranchDailyOperationsMonitor() {
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 space-y-1 border border-white/5">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />
-                Today's Cash Surplus
+                Cash movement preview
               </span>
               <p
                 className={`text-xl md:text-2xl font-black ${
@@ -246,7 +256,7 @@ export function BranchDailyOperationsMonitor() {
                 {INR(todayCashInflow - todayCashExpense)}
               </p>
               <div className="text-[9px] text-slate-400 font-bold">
-                Inflow - Outflow (Cash Desk)
+                Recorded inflow less cash expense records; not a balance
               </div>
             </div>
 
@@ -262,6 +272,28 @@ export function BranchDailyOperationsMonitor() {
             </div>
           </div>
         </CardContent>
+      </Card>
+
+      <Card className="rounded-lg p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Closing history &amp; date inspection</h3>
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor="closing-history-date">Business date</label>
+            <input id="closing-history-date" type="date" max={todayStr} value={closingDate} onChange={event => setClosingDate(event.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
+            <Button size="sm" variant="outline" disabled={!closingDate || closingDate > todayStr} onClick={() => setClosingWizardOpen(true)}>Inspect date</Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          {Array.from({ length: 7 }, (_, i) => {
+            const date = new Date(todayStr + 'T12:00:00');
+            date.setDate(date.getDate() - i);
+            const key = formatLocalDateKey(date);
+            const closing = (dailyClosings || []).find(row => row.branchId === currentBranchId && row.closingDate === key);
+            return <button key={key} type="button" className="rounded-md border p-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setClosingDate(key); setClosingWizardOpen(true); }}>
+              <span className="block font-medium">{key}</span><span className="text-muted-foreground">{closing?.status ?? 'No record'}</span>
+            </button>;
+          })}
+        </div>
       </Card>
 
       {/* Exception & Urgent Attention Queue */}
@@ -344,7 +376,7 @@ export function BranchDailyOperationsMonitor() {
       <DailyClosingWizard
         open={closingWizardOpen}
         onOpenChange={setClosingWizardOpen}
-        selectedDate={todayStr}
+        selectedDate={closingDate}
       />
     </div>
   );
