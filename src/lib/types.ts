@@ -1047,6 +1047,9 @@ export type Salary = {
   forceZeroSalary?: boolean;
   adminCharge?: number;
   arrearsAmount?: number;
+  arrearsEnabled?: boolean;
+  arrearsCalcMode?: 'monthly' | 'lumpsum' | null;
+  arrearsMonthlyRate?: number;
   arrearsType?: string | null;
   arrearsMonths?: number | null;
   arrearsRemarks?: string | null;

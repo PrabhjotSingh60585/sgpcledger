@@ -60,7 +60,9 @@ export function upsertWorkspaceLru(
 ): { tabs: WorkspaceDescriptor[]; evicted: WorkspaceDescriptor[] } {
   const key = buildCanonicalWorkspaceKey(incoming);
   const now = Date.now();
-  const existing = tabs.find((t) => t.key === key || t.path === incoming.path);
+  // A route is not a workspace identity: the same route may hold distinct
+  // records, fiscal years, branches, or portal contexts at the same time.
+  const existing = tabs.find((t) => t.key === key);
 
   let updated: WorkspaceDescriptor[];
   if (existing) {
@@ -163,6 +165,10 @@ export function revalidateWorkspacesForContext(
       removedCount++;
       continue;
     }
+    if (tab.financialYear !== context.financialYear) {
+      removedCount++;
+      continue;
+    }
     const cleanRoute = tab.path.split('?')[0];
     if (cleanRoute === '/dashboard') {
       if (context.portalId === 'student' || context.portalId === 'unknown') {
@@ -171,6 +177,7 @@ export function revalidateWorkspacesForContext(
       }
       authorizedTabs.push({
         ...tab,
+        key: buildCanonicalWorkspaceKey({ ...tab, portalId: context.portalId }),
         portalId: context.portalId,
         branchId: context.branchId,
         financialYear: context.financialYear,
@@ -189,6 +196,7 @@ export function revalidateWorkspacesForContext(
     if (isAllowed) {
       authorizedTabs.push({
         ...tab,
+        key: buildCanonicalWorkspaceKey({ ...tab, portalId: context.portalId }),
         portalId: context.portalId,
         branchId: context.branchId,
         financialYear: context.financialYear,

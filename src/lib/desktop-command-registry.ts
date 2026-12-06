@@ -293,7 +293,7 @@ export function isCommandAuthorizedForPortal(
   cmd: { allowedPortals?: PortalId[] },
   portalId?: PortalId | 'unknown' | null
 ): boolean {
-  if (!portalId || portalId === 'unknown') return true;
+  if (!portalId || portalId === 'unknown') return false;
   if (portalId === 'developer') {
     // Developer portal is isolated to governance/system/home; never operational financial/branch tabs
     return !cmd.allowedPortals || cmd.allowedPortals.includes('developer');

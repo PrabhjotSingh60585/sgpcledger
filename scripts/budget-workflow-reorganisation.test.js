@@ -10,29 +10,35 @@ const XLSX = require('xlsx');
 if (typeof global.window === 'undefined') {
   const store = new Map();
   const sessionStore = new Map();
-  global.window = {
-    dispatchEvent: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    navigator: {
-      onLine: true,
-      userAgent: 'node',
-    },
-    sessionStorage: {
-      getItem: (k) => sessionStore.get(k) || null,
-      setItem: (k, v) => sessionStore.set(k, String(v)),
-      removeItem: (k) => sessionStore.delete(k),
-      clear: () => sessionStore.clear(),
-    },
-  };
-  global.navigator = global.window.navigator;
-  global.sessionStorage = global.window.sessionStorage;
-  global.localStorage = {
+  const mockLocalStorage = {
     getItem: (k) => store.get(k) || null,
     setItem: (k, v) => store.set(k, String(v)),
     removeItem: (k) => store.delete(k),
     clear: () => store.clear(),
   };
+  const mockSessionStorage = {
+    getItem: (k) => sessionStore.get(k) || null,
+    setItem: (k, v) => sessionStore.set(k, String(v)),
+    removeItem: (k) => sessionStore.delete(k),
+    clear: () => sessionStore.clear(),
+  };
+  global.window = {
+    dispatchEvent: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    atob: (...a) => globalThis.atob(...a),
+    btoa: (...a) => globalThis.btoa(...a),
+    console: globalThis.console,
+    navigator: {
+      onLine: true,
+      userAgent: 'node',
+    },
+    sessionStorage: mockSessionStorage,
+    localStorage: mockLocalStorage,
+  };
+  global.navigator = global.window.navigator;
+  global.sessionStorage = mockSessionStorage;
+  global.localStorage = mockLocalStorage;
 }
 
 // Module resolver hook for TypeScript files
@@ -80,6 +86,7 @@ const {
 
 const { SEED_SGPC_BUDGET } = loadTypeScriptModule('src/app/dashboard/budgets/seed-sgpc-budget.ts');
 const { createBudgetRevision, registerApprovedBudget, exportBudgetToExcelFile } = loadTypeScriptModule('src/lib/budget-storage.ts');
+const { saveStoredAccounts } = loadTypeScriptModule('src/lib/accounts-store.ts');
 
 test('1. Budget Management 3.0 consolidates into 7 unified tabs including Overview, Preparation, Preview, Approved, Utilisation, Revisions, and Audit', () => {
   const budgetsClientPath = path.resolve('src/app/dashboard/budgets/budgets-client.tsx');
@@ -130,26 +137,32 @@ test('Excel exports contain only the selected language or both languages', () =>
 });
 
 test('2. Finance Data Integration: Fetches 7 required finance streams without re-entry', () => {
+  saveStoredAccounts([
+    { id: 'acc-1020', code: '1020', name: 'SBI Treasury', category: 'Asset', subCategory: 'Bank Accounts', openingBalance: 250000, currentBalance: 250000, balanceType: 'Dr', isActive: true },
+  ]);
   const mockParams = {
     financialYear: '2027-2028',
     institutionName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
     branchId: 'nabha_campus',
     studentReceipts: [
-      { id: 'rec-1', amount: 45000, status: 'Completed' },
-      { id: 'rec-2', amount: 55000, status: 'Completed' },
+      { id: 'rec-1', amount: 45000, status: 'Completed', receiptDate: '2026-08-15' },
+      { id: 'rec-2', amount: 55000, status: 'Completed', receiptDate: '2026-09-10' },
     ],
     salaries: [
-      { id: 'sal-1', netSalary: 250000, status: 'Disbursed' },
-      { id: 'sal-2', netSalary: 230000, status: 'Disbursed' },
+      { id: 'sal-1', netSalary: 250000, status: 'Disbursed', month: 8, year: 2026 },
+      { id: 'sal-2', netSalary: 230000, status: 'Disbursed', month: 9, year: 2026 },
     ],
-    employees: [{ id: 'emp-1' }, { id: 'emp-2' }, { id: 'emp-3' }],
+    employees: [{ id: 'emp-1', status: 'Active' }, { id: 'emp-2', status: 'Active' }, { id: 'emp-3', status: 'Active' }],
     bills: [
-      { id: 'bill-1', totalAmount: 85000, status: 'Approved' },
-      { id: 'bill-2', totalAmount: 42000, status: 'Approved' },
+      { id: 'bill-1', totalAmount: 85000, status: 'Approved', date: '2026-08-20' },
+      { id: 'bill-2', totalAmount: 42000, status: 'Approved', date: '2026-09-20' },
     ],
     advances: [
       { id: 'adv-1', amount: 50000, settledAmount: 30000, status: 'Approved' },
       { id: 'adv-2', amount: 40000, settledAmount: 0, status: 'Approved' },
+    ],
+    expenses: [
+      { id: 'exp-1', amount: 42000, date: '2026-08-15', status: 'Approved', branchId: 'nabha_campus', budgetHead: 'SGPC-BUD-01' },
     ],
   };
 
@@ -235,7 +248,7 @@ test('4. Official Budget Proforma: Contains all 11 required institutional fields
   assert(content.includes('institutionName'), '1. Institution details');
   assert(content.includes('financialYear'), '2. Financial year');
   assert(content.includes('budgetPeriod'), '3. Budget period');
-  assert(content.includes('Budget Head & Subhead') || content.includes('Budget Head &amp; Subhead'), '4. Budget head and subhead');
+  assert(content.includes('Budget Head') && (content.includes('Schedule A: Budget Heads') || content.includes('Budget Head &amp; Subhead')), '4. Budget head and subhead');
   assert(content.includes('Previous Approved'), '5. Previous-year approved allocation');
   assert(content.includes('Previous Actual'), '6. Previous-year actual expenditure');
   assert(content.includes('Current Proposed'), '7. Current-year proposed allocation');
@@ -266,6 +279,8 @@ test('6. Critical Safeguard: Creating a proposal or revision never overwrites ap
     ...SEED_SGPC_BUDGET,
     id: 'sgpc_approved_test_01',
     budgetId: 'BUD-2026-TEST',
+    institutionId: 'branch_test_01',
+    branchId: 'branch_test_01',
     status: 'APPROVED',
     version: 1,
     approvedTotal: 9600000,

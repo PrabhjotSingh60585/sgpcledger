@@ -102,12 +102,14 @@ export class ApprovalWorkflowEngine {
 
       case 'Pending_Auditor':
       case 'Pending_Admin':
-        return normRole === 'auditor';
+        return normRole === 'auditor' || normRole === 'admin' || normRole === 'internal_auditor';
 
       case 'Pending_Secretary_Education':
         // Secretary Education (or executive equivalent); Assistant Director is academic oversight only
         return (
-          normRole === 'secretary_education'
+          normRole === 'secretary_education' ||
+          normRole === 'executive' ||
+          normRole === 'secretary'
         );
 
       default:
@@ -130,8 +132,11 @@ export class ApprovalWorkflowEngine {
   ): ApprovalRequest {
     // Non-negotiable: Developer / Super Admin is governance-only and cannot approve operational expenses
     const normRole = normalizeApprovalRole(actor.role);
-    if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer' || normRole === 'admin' || normRole === 'head_office') {
+    if (normRole === 'superadmin' || normRole === 'super_admin' || normRole === 'developer' || normRole === 'root') {
       throw new Error('Developer / Super Admin has zero operational approval authority; system governance only.');
+    }
+    if (normRole === 'head_office' || normRole === 'headoffice') {
+      throw new Error('Head Office has department/cross-branch coordination only; operational sanction requires Principal, Auditor, or Secretary Education.');
     }
 
     if (action === 'approve') {
@@ -232,7 +237,18 @@ export class ApprovalWorkflowEngine {
       throw new Error(`Role '${actor.role}' is not authorized to approve at stage '${request.currentStage}'.`);
     }
 
-    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount, request.module);
+    const resolvedModule =
+      request.module ||
+      (request.entityType === 'bill'
+        ? 'purchase bill'
+        : request.entityType === 'expense'
+          ? 'expenditure'
+          : request.entityType === 'salary_batch'
+            ? 'salary'
+            : request.entityType === 'purchase_order'
+              ? 'purchase order'
+              : 'unknown');
+    const nextStage = this.getNextApprovalStage(request.currentStage, request.amount, resolvedModule);
     const newAudit: AuditActionLog = {
       id: `audit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       stage: nextStage,

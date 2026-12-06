@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
+import { resolvePortalId } from '@/lib/portal-registry';
 import { getStudentAcademicFeeClearance } from '@/lib/academic-accounts-bridge';
 import {
   calculateStudentResult,
@@ -147,10 +148,10 @@ export function ExaminationCentre() {
 
   const students = (data.students || []) as any[];
   const staffList = ((data.staff || data.employees || []) as any[]);
-  const branchId = data.currentBranchId || data.currentUserProfile?.branchId || 'main_branch';
+  const branchId = data.currentBranchId || data.currentUserProfile?.branchId || '';
   const uid = data.currentUser?.uid || '';
-  const role = String(data.currentUserRole || data.currentUserProfile?.role || '').toLowerCase();
-  const canApproveResults = ['principal', 'admin', 'branch', 'branch_manager', 'executive', 'assistant_director'].includes(role);
+  const portalId = resolvePortalId(data.currentUserRole, data.currentUserProfile?.role);
+  const canApproveResults = portalId !== null && ['principal', 'branch', 'auditor', 'secretary_education', 'assistant_director'].includes(portalId);
 
   const [exams, setExams] = React.useState<Exam[]>([]);
   const [marks, setMarks] = React.useState<Mark[]>([]);
@@ -232,15 +233,19 @@ export function ExaminationCentre() {
 
   // Load offline snapshot on mount & listen for online/offline transitions
   React.useEffect(() => {
-    const snap = loadExamOfflineSnapshot(branchId);
-    if (snap) {
-      if (snap.textbooks?.length) setTextbooks((prev) => (prev.length ? prev : snap.textbooks));
-      if (snap.questions?.length) setQuestions((prev) => (prev.length ? prev : snap.questions));
-      if (snap.paperDrafts?.length) setPaperDrafts((prev) => (prev.length ? prev : snap.paperDrafts));
-      if (snap.blueprints?.length) setBlueprints((prev) => (prev.length ? prev : snap.blueprints));
-      if (snap.marks?.length) setMarks((prev) => (prev.length ? prev : snap.marks));
+    if (branchId) {
+      const snap = loadExamOfflineSnapshot(branchId);
+      if (snap) {
+        if (snap.textbooks?.length) setTextbooks((prev) => (prev.length ? prev : snap.textbooks));
+        if (snap.questions?.length) setQuestions((prev) => (prev.length ? prev : snap.questions));
+        if (snap.paperDrafts?.length) setPaperDrafts((prev) => (prev.length ? prev : snap.paperDrafts));
+        if (snap.blueprints?.length) setBlueprints((prev) => (prev.length ? prev : snap.blueprints));
+        if (snap.marks?.length) setMarks((prev) => (prev.length ? prev : snap.marks));
+      }
+      setOutboxCount(getExamOutbox(branchId).length);
+    } else {
+      setOutboxCount(0);
     }
-    setOutboxCount(getExamOutbox(branchId).length);
 
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -344,7 +349,7 @@ export function ExaminationCentre() {
         );
         if (!cancelled) setQrImages((old) => ({ ...Object.fromEntries(pairs), ...old }));
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -1045,9 +1050,8 @@ export function ExaminationCentre() {
                 <GraduationCap className="h-3.5 w-3.5" /> SGPC Examination Centre 5.0
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                  isOnline ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/25 text-amber-200'
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isOnline ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/25 text-amber-200'
+                  }`}
               >
                 {isOnline ? <Wifi className="h-3 w-3" /> : <CloudOff className="h-3 w-3" />}
                 {isOnline ? 'Online · Cloud Synced' : 'Offline Mode'}
@@ -1392,9 +1396,8 @@ export function ExaminationCentre() {
                     <button
                       key={e.id}
                       onClick={() => setSelectedExam(e.id)}
-                      className={`w-full rounded-xl border p-3 text-left transition hover:bg-muted ${
-                        activeExam?.id === e.id ? 'border-primary bg-primary/5' : ''
-                      }`}
+                      className={`w-full rounded-xl border p-3 text-left transition hover:bg-muted ${activeExam?.id === e.id ? 'border-primary bg-primary/5' : ''
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-sm">{e.name}</span>
@@ -1510,7 +1513,7 @@ export function ExaminationCentre() {
             getAuthToken={getAuthToken}
             branchId={branchId}
             uid={uid}
-            role={role}
+            role={portalId || ''}
             onNotice={setNotice}
             onError={setError}
           />
@@ -1780,9 +1783,8 @@ export function ExaminationCentre() {
                     <button
                       key={s.id}
                       onClick={() => setReportStudentId(s.id)}
-                      className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm hover:bg-muted ${
-                        reportStudentId === s.id ? 'border-primary bg-primary/5' : ''
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm hover:bg-muted ${reportStudentId === s.id ? 'border-primary bg-primary/5' : ''
+                        }`}
                     >
                       <span>
                         <span className="block font-semibold">{s.name}</span>

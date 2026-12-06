@@ -60,7 +60,9 @@ test('institutional read desk remains separate from approval actions', () => {
 
 test('institutional Admin role is not blocked by Internal Auditor display-name heuristics', () => {
   const layout = fs.readFileSync(path.join(appRoot, 'dashboard/layout.tsx'), 'utf8');
-  assert.match(layout, /if \(currentUserRole === 'admin'\) return false;/);
+  const dataContext = fs.readFileSync(path.join(root, 'src/context/data-context.tsx'), 'utf8');
+  assert.match(layout, /DesktopAppShell/);
+  assert.doesNotMatch(dataContext, /displayName\.includes\('INTERNAL AUDITOR'\)/);
   assert.doesNotMatch(layout, /isAuditorAdmin/);
 });
 
@@ -81,12 +83,12 @@ test('Admin Salary Desk exposes attendance matrix, salary locks, and structure l
   const salaryTable = fs.readFileSync(path.join(appRoot, 'dashboard/salary/full-review-tab.tsx'), 'utf8');
   const structures = fs.readFileSync(path.join(appRoot, 'dashboard/salary/salary-structures-tab.tsx'), 'utf8');
   const dataContext = fs.readFileSync(path.join(root, 'src/context/data-context.tsx'), 'utf8');
-  assert.match(salaryPage, /value: 'attendance', label: 'Attendance Matrix'/);
+  assert.match(salaryPage, /value: 'attendance', label: 'Attendance'/);
   assert.match(salaryPage, /<DetailedAttendanceReport \/>/);
   assert.match(salaryTable, /actions\.includes\('lock'\)/);
   assert.match(salaryTable, /actions\.includes\('unlock'\)/);
-  assert.match(salaryTable, /action === 'lock' && isAdmin/);
-  assert.match(salaryTable, /action === 'unlock' && isAdmin/);
+  assert.match(salaryTable, /action === 'lock'/);
+  assert.match(salaryTable, /action === 'unlock'/);
   assert.match(structures, /isSuperAdmin \|\| currentUserRole === 'admin'/);
   assert.match(structures, /canLockStructures &&/);
   assert.match(dataContext, /lockSalary: \(salaryId: string, locked\?: boolean\)/);

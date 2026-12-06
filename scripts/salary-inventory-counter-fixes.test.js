@@ -111,6 +111,7 @@ const mockRegistries = {
   bills: [{ id: 'bill-202', billNumber: 'INV-202', totalAmount: 4500, billDate: '2026-11-24', description: 'Stationery Restock' }],
   expenses: [{ id: 'exp-303', billNo: 'EXP-303', amount: 1800, date: '2026-11-24', category: 'Repairs' }],
   studentReceipts: [{ id: 'rec-404', receiptNo: 'STN-404', amount: 650, receiptDate: '2026-11-24', studentName: 'Harpreet Singh', status: 'Completed' }],
+  maintenanceChallans: [{ id: 'MNT-505', challanNo: 'MNT-505' }],
 };
 
 assert.throws(

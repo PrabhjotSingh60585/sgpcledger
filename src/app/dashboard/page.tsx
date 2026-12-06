@@ -47,9 +47,11 @@ export default function DashboardPage() {
   const branchAccounts = React.useMemo(() => {
     const merged = new Map<string, any>();
     (branches || []).forEach((branch: any) => {
-      const id = branch.id || branch.branchId || branch.contactEmail;
-      if (id) merged.set(String(id), {
-        uid: String(id),
+      const id = String(branch.branchId || branch.id || branch.branchCode || '').trim();
+      if (!id) return;
+      merged.set(id, {
+        uid: id,
+        id,
         branchId: branch.branchId || id,
         branchCode: branch.branchCode || branch.code,
         branchName: branch.branchName || branch.name || branch.contactEmail || id,
@@ -59,28 +61,23 @@ export default function DashboardPage() {
     const sourceUsers = allUsers?.length ? allUsers : safeNonAdminUsers;
     (sourceUsers || [])
       .filter((account: any) => {
-        const normEmail = String(account.email || '').toLowerCase().trim();
+        const status = String(account.status || 'active').trim().toLowerCase();
+        if (['suspended', 'deleted', 'inactive', 'frozen'].includes(status)) return false;
         const role = String(account.role || account.systemRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role) ||
-          normEmail === 'babaajapalsingh@gmail.com' || normEmail === 'babaajapalsingh@gamil.com';
+        return ['branch', 'branch_manager', 'branch_head', 'branch_admin'].includes(role);
       })
       .forEach((account: any) => {
-        const id = String(account.uid || account.id || account.branchId || account.email || '');
-        if (id) merged.set(id, { ...(merged.get(id) || {}), ...account, uid: id });
+        const canonicalId = String(account.branchId || account.uid || account.id || account.branchCode || '').trim();
+        if (!canonicalId) return;
+        const existing = merged.get(canonicalId) || {};
+        merged.set(canonicalId, {
+          ...existing,
+          ...account,
+          uid: String(account.uid || existing.uid || canonicalId),
+          branchId: canonicalId,
+        });
       });
 
-    // Ensure Baba Ajapal Singh Khalsa Public School is explicitly indexed in Admin
-    if (!Array.from(merged.values()).some((b: any) => String(b.email || '').toLowerCase().includes('babaajapalsingh'))) {
-      merged.set('YoRUUJ06Y8gtoi4HhnyLHUWjY7o2', {
-        uid: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        id: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchId: 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
-        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-        email: 'babaajapalsingh@gmail.com',
-        role: 'branch',
-      });
-    }
     return Array.from(merged.values()).sort((a, b) =>
       String(a.branchName || a.displayName || a.email || a.uid).localeCompare(String(b.branchName || b.displayName || b.email || b.uid))
     );

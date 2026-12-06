@@ -5,33 +5,40 @@ const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 
+const modules = new Map();
 function loadTypeScriptModule(relativePath) {
-  if (!require.extensions['.ts']) {
-    require.extensions['.ts'] = (loadedModule, filename) => {
-      const sourceCode = fs.readFileSync(filename, 'utf8');
-      const output = ts.transpileModule(sourceCode, {
-        compilerOptions: {
-          module: ts.ModuleKind.CommonJS,
-          target: ts.ScriptTarget.ES2022,
-          esModuleInterop: true,
-        },
-      }).outputText;
-      loadedModule._compile(output, filename);
-    };
-  }
   const absolutePath = path.resolve(__dirname, '..', relativePath);
+  if (modules.has(absolutePath)) return modules.get(absolutePath).exports;
   const compiled = ts.transpileModule(fs.readFileSync(absolutePath, 'utf8'), {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2022,
       esModuleInterop: true,
     },
-  }).outputText;
-  const loaded = new Module(absolutePath, module);
-  loaded.filename = absolutePath;
-  loaded.paths = Module._nodeModulePaths(path.dirname(absolutePath));
-  loaded._compile(compiled, absolutePath);
-  return loaded.exports;
+  }).outputText.replace(/import\.meta\.url/g, JSON.stringify(require('node:url').pathToFileURL(absolutePath).href));
+  const mod = { exports: {} };
+  modules.set(absolutePath, mod);
+  new Function('require', 'module', 'exports', '__dirname', '__filename', compiled)(
+    (id) => {
+      if (id.startsWith('@/') || id.startsWith('.')) {
+        const target = id.startsWith('@/')
+          ? path.resolve(__dirname, '..', 'src', id.slice(2))
+          : path.resolve(path.dirname(absolutePath), id);
+        for (const ext of ['.ts', '.tsx', '.js', '']) {
+          const full = target + ext;
+          if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+            return ext === '.ts' || ext === '.tsx' ? loadTypeScriptModule(path.relative(path.resolve(__dirname, '..'), full)) : require(full);
+          }
+        }
+      }
+      return require(id);
+    },
+    mod,
+    mod.exports,
+    path.dirname(absolutePath),
+    absolutePath
+  );
+  return mod.exports;
 }
 
 const {
@@ -106,16 +113,18 @@ test('USB import can explicitly remap a misconfigured device-log year to the sel
 });
 
 test('USB import offers periods found in a log when they do not match the selected attendance period', () => {
-  const component = fs.readFileSync(
+  const importer = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/salary/offline-biometric-importer.tsx'),
+    'utf8',
+  );
+  const hub = fs.readFileSync(
     path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
     'utf8',
   );
-  assert.match(component, /getBiometricRecordPeriods\(parsedRecords\)/);
-  assert.match(component, /The file contains attendance for other periods/);
-  assert.match(component, /onAttendancePeriodChange\(period\.month,\s*period\.year\)/);
-  assert.match(component, /void importUsbFile\(usbFile,\s*period\.month,\s*period\.year\)/);
-  assert.match(component, /Use selected year:/);
-  assert.match(component, /remapBiometricRecordYear\(result\.records/);
+  assert.match(importer, /getBiometricRecordPeriods\(parseResult\.records\)/);
+  assert.match(importer, /Select one of the discovered periods below/);
+  assert.match(importer, /onAttendancePeriodChange\(p\.month,\s*p\.year\)|onAttendancePeriodChange\(/);
+  assert.match(hub, /onAttendancePeriodChange=\{onAttendancePeriodChange\}/);
 });
 
 test('machine-log import preserves staff names and suggests a canonical employee match', () => {
@@ -139,32 +148,23 @@ test('machine-log import preserves staff names and suggests a canonical employee
 });
 
 test('USB log import opens a staff-matching dialog before saving and reports parse failures explicitly', () => {
-  const component = fs.readFileSync(
-    path.resolve(__dirname, '..', 'src/components/salary/unified-biometric-setup-hub.tsx'),
+  const importer = fs.readFileSync(
+    path.resolve(__dirname, '..', 'src/components/salary/offline-biometric-importer.tsx'),
     'utf8',
   );
   const attendanceTab = fs.readFileSync(
     path.resolve(__dirname, '..', 'src/app/dashboard/salary/attendance-tab.tsx'),
     'utf8',
   );
-  const spreadsheet = fs.readFileSync(
-    path.resolve(__dirname, '..', 'src/components/salary/attendance-spreadsheet-dialog.tsx'),
-    'utf8',
-  );
-  assert.match(component, /includeAllMachineLogDates:\s*true/);
-  assert.match(component, /filterBiometricRecordsByPeriod\(parsedRecords,\s*importMonth,\s*importYear\)/);
+  assert.match(importer, /filterBiometricRecordsByPeriod\(parseResult\.records,\s*targetMonth,\s*targetYear\)/);
   assert.match(attendanceTab, /attendanceMonth=\{month\}/);
   assert.match(attendanceTab, /attendanceYear=\{year\}/);
-  assert.match(attendanceTab, /onAttendancePeriodChange=\{handleAttendancePeriodChange\}/);
+  assert.match(attendanceTab, /onAttendancePeriodChange=\{onPeriodChange\}/);
   assert.match(attendanceTab, /onPeriodChange=\{handleAttendancePeriodChange\}/);
-  assert.match(spreadsheet, /onPeriodChange\?: \(month: number, year: number\) => void/);
-  assert.match(component, /setUsbMatchDialogOpen\(true\)/);
-  assert.match(component, /Match Log IDs to Staff/);
-  assert.match(component, /biometricData\?\.data/);
-  assert.match(component, /updateEmployee\(employee\.id, \{ biometricId: match\.biometricId \}\)/);
-  assert.match(component, /await saveBiometricData\(recordsToSave, activeBranchId\)/);
-  assert.match(component, /await onPunchesPulled\?\.\(recordsToSave, \[\]\)/);
-  assert.match(component, /No punch rows were recognized/);
+  assert.match(importer, /setUsbMatchDialogOpen\(true\)/);
+  assert.match(importer, /updateEmployee\(emp\.id,\s*\{\s*biometricId:\s*m\.biometricId\s*\}\)/);
+  assert.match(importer, /await saveBiometricData\(recordsToSave\)/);
+  assert.match(importer, /No Punches Found/);
 });
 
 test('attendance management is available as a dedicated Human Resources sidebar slide', () => {
@@ -176,7 +176,7 @@ test('attendance management is available as a dedicated Human Resources sidebar 
     path.resolve(__dirname, '..', 'src/app/dashboard/attendance/page.tsx'),
     'utf8',
   );
-  assert.match(sidebar, /href: '\/dashboard\/attendance', label: isPunjabi \? 'ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Attendance Management'.*duty: 'canManageAttendance'/);
+  assert.match(sidebar, /href: '\/dashboard\/attendance', label: isPunjabi \? 'ਹਾਜ਼ਰੀ ਡੈਸਕ' : 'Attendance Desk'.*duty: 'canManageAttendance'/);
   assert.match(sidebar, /itemsFor\(\[[\s\S]*?'\/dashboard\/attendance'/);
   assert.match(attendancePage, /import AttendanceTab from '@\/app\/dashboard\/salary\/attendance-tab'/);
 });

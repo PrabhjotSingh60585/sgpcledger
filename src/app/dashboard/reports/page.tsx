@@ -66,6 +66,7 @@ import {
 } from '@/lib/reporting/unified-report-catalog';
 import { getReportLinkage, getReportSourceHref } from '@/lib/reporting/report-linkage-registry';
 import { canOpenProductionReport, resolveReportInstitutionScope } from '@/lib/reporting/report-permission-engine';
+import { isUniversalReportId } from '@/lib/reporting/universal-report-providers';
 import type { ReportSnapshot } from '@/lib/reporting/report-snapshot';
 
 const UniversalReportViewerDialog = dynamic(() => import('./universal-report-viewer-dialog').then((module) => module.UniversalReportViewerDialog));
@@ -130,15 +131,17 @@ const ReportCard = ({
     return <Button variant="ghost" size="sm" className={className} onClick={onClick} disabled={disabled}><Icon className="h-3.5 w-3.5" />{label}</Button>;
   };
 
-  const openViewer = !report.href && report.registryId && onOpenViewer
+  const openViewer = report.registryId && onOpenViewer && isUniversalReportId(report.registryId)
     ? () => {
         const definition = getReportDefinition(report.registryId!);
         if (definition) onOpenViewer(definition);
       }
     : undefined;
 
+  const isDedicatedReportRoute = Boolean(report.href && report.href.startsWith('/dashboard/reports/'));
+
   const directAction = (mode: 'pdf' | 'excel' | 'print') =>
-    report.registryId && onDirectExport
+    openViewer && report.registryId && onDirectExport
       ? () => {
           const definition = getReportDefinition(report.registryId!);
           if (definition) onDirectExport(definition, mode);
@@ -146,11 +149,22 @@ const ReportCard = ({
       : openViewer;
 
   return (
-    <Card onDoubleClick={(event) => {
-      if ((event.target as HTMLElement).closest('a, button')) return;
-      if (openViewer) openViewer();
-      else if (report.href) event.currentTarget.querySelector<HTMLAnchorElement>('a[data-report-open]')?.click();
-    }} className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 dark:border-slate-800">
+    <Card
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return;
+        if ((event.target as HTMLElement).closest('a, button, input, select, textarea')) return;
+        event.preventDefault();
+        if (openViewer) openViewer();
+        else if (isDedicatedReportRoute) event.currentTarget.querySelector<HTMLAnchorElement>('a[data-report-open]')?.click();
+      }}
+      onDoubleClick={(event) => {
+        if ((event.target as HTMLElement).closest('a, button')) return;
+        if (openViewer) openViewer();
+        else if (isDedicatedReportRoute) event.currentTarget.querySelector<HTMLAnchorElement>('a[data-report-open]')?.click();
+      }}
+      className="group rounded-lg border-slate-200/80 bg-card shadow-none transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-slate-800"
+    >
       <CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(150px,.8fr)_minmax(170px,.8fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-start gap-3">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/5 text-primary">
@@ -172,19 +186,23 @@ const ReportCard = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="h-6 px-2 text-[10px] font-medium">
-            {report.href ? 'Module report' : 'Available'}
+            {openViewer ? 'Available' : isDedicatedReportRoute ? 'Dedicated report' : 'Module report'}
           </Badge>
           <span className="text-[10px] text-muted-foreground">{lastGenerated ? <time dateTime={lastGenerated}>{new Date(lastGenerated).toLocaleString()}</time> : 'No generation recorded'}</span>
         </div>
 
         <div className="flex items-center justify-start gap-0.5 sm:justify-end">
-          {report.href ? <Button variant="ghost" size="sm" asChild><Link href={reportHref} data-report-open><Eye className="mr-1.5 h-3.5 w-3.5" />Open</Link></Button> : (
+          {openViewer ? (
             <>
-              <ActionButton label="Open" icon={Eye} onClick={openViewer} disabled={!openViewer} />
+              <ActionButton label="Open" icon={Eye} onClick={openViewer} />
               <ActionButton label="PDF" icon={FileDown} onClick={directAction('pdf')} />
               <ActionButton label="Excel" icon={FileSpreadsheet} onClick={directAction('excel')} />
               {canPrint && <ActionButton label="Print" icon={Printer} onClick={directAction('print')} />}
             </>
+          ) : report.href ? (
+            <Button variant="ghost" size="sm" asChild><Link href={reportHref} data-report-open><Eye className="mr-1.5 h-3.5 w-3.5" />Open</Link></Button>
+          ) : (
+            <ActionButton label="Open" icon={Eye} disabled />
           )}
           {canDesign && report.registryId && onOpenDesigner && (
             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" title="Customize template" onClick={() => onOpenDesigner(report.registryId!)}>
@@ -342,7 +360,7 @@ export default function ReportsPage() {
     if (requestedMode === 'designer' && (isSuperAdmin || isExecutive) && match.registryId) {
       setDesignerReportId(match.registryId);
       setViewMode('designer');
-    } else if (match.registryId && !match.href) {
+    } else if (match.registryId && (isUniversalReportId(match.registryId) || !match.href)) {
       const def = getReportDefinition(match.registryId);
       if (def) {
         setViewerAction(undefined);

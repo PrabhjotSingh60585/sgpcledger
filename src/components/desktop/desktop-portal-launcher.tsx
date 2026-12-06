@@ -592,7 +592,7 @@ export function DesktopPortalLauncher() {
                   )}
                 </div>
                 <p className={cn('text-xs mt-0.5', isLightTheme ? 'text-slate-600' : 'text-slate-300')}>
-                  See what’s new in 4.0, including slide shortcuts, File Preview and the branch dashboard.
+                  See what’s new in v{latestRelease.version}, including KeyGuide shortcuts, direct Report Centre preview, and the institutional workspace.
                 </p>
               </div>
             </div>

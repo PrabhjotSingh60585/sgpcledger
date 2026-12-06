@@ -58,10 +58,10 @@ for (const fullPath of allTargetFiles) {
     let content = fs.readFileSync(fullPath, 'utf8');
     let modified = false;
 
-    // Pattern 1: Minified browser/bundle (this.Fe -= 1, __PRIVATE_hardAssert...)
-    const p1 = /this\.Fe\s*-=\s*1\s*,\s*__PRIVATE_hardAssert\s*\(\s*this\.Fe\s*>=\s*0\s*,\s*3241\s*,\s*\{[\s\S]*?\}\s*\)/g;
+    // Pattern 1: Minified browser/bundle (this.<prop> -= 1, __PRIVATE_hardAssert...)
+    const p1 = /this\.([A-Za-z_$][\w$]*)\s*-=\s*1\s*,\s*__PRIVATE_hardAssert\s*\(\s*this\.\1\s*>=\s*0\s*,\s*(?:3241|0x0ca9|0xca9)\s*,\s*\{[\s\S]*?\}\s*\)/g;
     if (p1.test(content)) {
-      content = content.replace(p1, 'this.Fe = Math.max(0, this.Fe - 1)');
+      content = content.replace(p1, 'this.$1 = Math.max(0, this.$1 - 1)');
       modified = true;
     }
 

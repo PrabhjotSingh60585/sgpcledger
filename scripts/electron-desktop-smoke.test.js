@@ -144,6 +144,7 @@ test('2. splash-preload.js exposes scene progress & diagnostics IPC controls', (
 
 test('3. Desktop packaging and OTA scripts include the desktop runtime and release branding', () => {
   const buildDesktop = fs.readFileSync(path.join(ROOT, 'scripts/build-desktop-app.js'), 'utf8');
+  assert.ok(buildDesktop.includes('Desktop 6.0'), 'Desktop 6.0 packaging branding is missing');
   for (const needle of ["'build', 'sgpc-desktop-crest-2025.png'", 'splash-preload.js', "'build'", 'SGPC Ledger Desktop ERP']) {
     assert.ok(buildDesktop.includes(needle), `scripts/build-desktop-app.js missing ${needle}`);
   }

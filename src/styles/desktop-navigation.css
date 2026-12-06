@@ -10,6 +10,31 @@
  */
 
 @media screen {
+  html[data-sgpc-desktop="1"] .sgpc-v6-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 154px;
+    height: calc(var(--desktop-control-height) - 2px);
+    padding-right: 10px;
+    margin-right: 2px;
+    border-right: 1px solid color-mix(in srgb, var(--desktop-v6-on-chrome) 18%, transparent);
+    color: var(--desktop-v6-on-chrome);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-brand-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, var(--desktop-v6-gold) 65%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--desktop-v6-gold) 10%, transparent);
+    color: var(--desktop-v6-gold);
+  }
+
   html[data-sgpc-desktop="1"] .sgpc-v6-ribbon {
     min-height: calc(var(--desktop-control-height) + 10px);
     gap: 2px;
@@ -106,6 +131,18 @@
     color: #102D50;
     font-size: 10px;
     line-height: 1.6;
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-context {
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
+    border-color: var(--desktop-v6-border);
+  }
+
+  html[data-sgpc-desktop="1"] .sgpc-v6-context > div:first-child > div:first-child button {
+    border-color: var(--desktop-v6-border);
+    background: var(--desktop-v6-panel);
+    color: var(--desktop-v6-text);
   }
 
   /* Workspace tabs: connected document tabs on a hairline strip. */

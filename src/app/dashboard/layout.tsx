@@ -141,13 +141,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     if (portalRedirect && portalRedirect !== pathname) router.replace(portalRedirect);
   }, [pathname, portalRedirect, router]);
 
-  // Super Admin strict governance isolation: cannot access any operational routes (never applies to Central Admin iadesgpc@gmail.com)
+  // Super Admin strict governance isolation: cannot access any operational routes
   useEffect(() => {
-    const userEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    if (!isProfileLoading && isSuperAdmin && userEmail !== 'iadesgpc@gmail.com' && pathname && pathname !== '/dashboard/super-admin' && pathname !== '/dashboard/help' && pathname !== '/dashboard/surveys') {
+    if (!isProfileLoading && isSuperAdmin && pathname && pathname !== '/dashboard/super-admin' && pathname !== '/dashboard/help' && pathname !== '/dashboard/surveys') {
       router.replace('/dashboard/super-admin');
     }
-  }, [isSuperAdmin, isProfileLoading, pathname, router, currentUserProfile]);
+  }, [isSuperAdmin, isProfileLoading, pathname, router]);
 
   const staffSlideForRoute = slideForDashboardRoute(pathname, searchParams);
   const isStaffSlideHidden = isDashboardSlideHidden(staffSlideForRoute, {

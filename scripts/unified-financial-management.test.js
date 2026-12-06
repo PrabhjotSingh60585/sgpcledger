@@ -129,12 +129,23 @@ const {
 const {
   getStoredAccounts,
   saveStoredAccounts,
-  DEFAULT_ACCOUNTS,
 } = loadTypeScriptModule('src/lib/accounts-store.ts');
 
+const TEST_SEED_ACCOUNTS = [
+  { id: 'acc-1010', code: '1010', name: 'Cash in Hand (Main Desk)', category: 'Asset', subCategory: 'Cash', openingBalance: 50000, currentBalance: 50000, balanceType: 'Dr', isActive: true },
+  { id: 'acc-1020', code: '1020', name: 'State Bank of India (Treasury)', category: 'Asset', subCategory: 'Bank Accounts', openingBalance: 500000, currentBalance: 500000, balanceType: 'Dr', isActive: true },
+  { id: 'acc-1040', code: '1040', name: 'HDFC Bank Fee Collection', category: 'Asset', subCategory: 'Bank Accounts', openingBalance: 100000, currentBalance: 100000, balanceType: 'Dr', isActive: true },
+  { id: 'acc-1050', code: '1050', name: 'Staff Salary & Tour Advances Receivable', category: 'Asset', subCategory: 'Advances', openingBalance: 0, currentBalance: 0, balanceType: 'Dr', isActive: true },
+  { id: 'acc-2030', code: '2030', name: 'Statutory / Salary Payable', category: 'Liability', subCategory: 'Current Liabilities', openingBalance: 100000, currentBalance: 100000, balanceType: 'Cr', isActive: true },
+  { id: 'acc-3030', code: '3030', name: 'Student Tuition & Academic Fees', category: 'Income', subCategory: 'Fee Income', openingBalance: 0, currentBalance: 0, balanceType: 'Cr', isActive: true },
+  { id: 'acc-4030', code: '4030', name: 'Electricity & Diesel Expense', category: 'Expense', subCategory: 'Utilities', openingBalance: 0, currentBalance: 0, balanceType: 'Dr', isActive: true },
+  { id: 'acc-4040', code: '4040', name: 'Gurpurab Samagam Expense', category: 'Expense', subCategory: 'Institutional Events', openingBalance: 0, currentBalance: 0, balanceType: 'Dr', isActive: true },
+  { id: 'acc-4060', code: '4060', name: 'Stationery & Printing Expense', category: 'Expense', subCategory: 'Office Supplies', openingBalance: 0, currentBalance: 0, balanceType: 'Dr', isActive: true },
+];
+
 test('1. Add a bank account -> Available in all authorized slides', async () => {
-  // Reset accounts to defaults
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  // Reset accounts to isolated test fixtures
+  saveStoredAccounts([...TEST_SEED_ACCOUNTS]);
 
   const newBank = {
     id: 'bank-axis-9921',
@@ -170,7 +181,7 @@ test('1. Add a bank account -> Available in all authorized slides', async () => 
 });
 
 test('2. Disable an account -> New entries strictly blocked', async () => {
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  saveStoredAccounts([...TEST_SEED_ACCOUNTS]);
   const targetId = 'acc-1020'; // State Bank of India
 
   // Check initially active
@@ -203,7 +214,7 @@ test('2. Disable an account -> New entries strictly blocked', async () => {
 });
 
 test('3. Issue an advance -> Outstanding advance increases', async () => {
-  saveStoredAccounts([...DEFAULT_ACCOUNTS]);
+  saveStoredAccounts([...TEST_SEED_ACCOUNTS]);
   const advanceControlLedger = 'acc-1050'; // Staff Salary & Tour Advances Receivable (Asset)
   const issuingBank = 'acc-1020'; // State Bank of India
   const advanceAmount = 12000;
@@ -219,6 +230,8 @@ test('3. Issue an advance -> Outstanding advance increases', async () => {
     transactionDate: '2026-05-15',
     amount: advanceAmount,
     sourceModule: 'advance_disbursement',
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     narration: 'Tour advance sanctioned to Bhai Gurmeet Singh for Gurpurab duties',
     debitAccountId: advanceControlLedger,
     creditAccountId: issuingBank,
@@ -250,6 +263,8 @@ test('4. Settle an advance -> Outstanding advance decreases', async () => {
     transactionDate: '2026-05-20',
     amount: settlementAmount,
     sourceModule: 'advance_settlement',
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     narration: 'Settlement of tour advance against verified food and travel receipts',
     debitAccountId: expenseLedger,
     creditAccountId: advanceControlLedger,
@@ -282,6 +297,8 @@ test('5. Receive student fees -> Correct bank and fee accounting', async () => {
     transactionDate: '2026-05-22',
     amount: feeAmount,
     sourceModule: 'fee_collection',
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     narration: 'Quarter 1 Tuition Fee Collection for Grade 10-A (Receipt #REC-2026-0812)',
     debitAccountId: bankAccount,
     creditAccountId: feeIncomeLedger,
@@ -313,6 +330,8 @@ test('6. Pay salary -> Salary payable is cleared correctly', async () => {
     transactionDate: '2026-05-31',
     amount: salaryDisbursement,
     sourceModule: 'payroll_disbursement',
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     narration: 'Monthly staff salary NEFT disbursement batch for May 2026',
     debitAccountId: salaryPayable,
     creditAccountId: salaryBank,
@@ -336,6 +355,8 @@ test('7. Reverse transaction -> Original history remains intact with offset entr
     transactionDate: '2026-06-01',
     amount: 7500,
     sourceModule: 'bill_payment',
+    approvalStatus: 'Approved',
+    paymentStatus: 'Paid',
     narration: 'Stationery purchase erroneous double voucher',
     debitAccountId: 'acc-4060',
     creditAccountId: 'acc-1010',

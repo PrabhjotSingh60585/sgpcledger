@@ -47,6 +47,12 @@ function loadTsModule(relPath) {
         return loadTsModule(path.relative(ROOT, indexCandidate));
       }
     }
+    if (request.startsWith('.')) {
+      const resolved = path.resolve(path.dirname(fullPath), request);
+      for (const candidate of [`${resolved}.ts`, `${resolved}.tsx`, path.join(resolved, 'index.ts')]) {
+        if (fs.existsSync(candidate)) return loadTsModule(path.relative(ROOT, candidate));
+      }
+    }
     return require(request);
   };
   Module._resolveFilename = origResolve;

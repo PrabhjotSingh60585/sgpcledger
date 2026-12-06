@@ -603,87 +603,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [twoFactorPolicies, currentUserProfile, user]);
 
   const isSuperAdmin = React.useMemo(() => {
-    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
-    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    const cleanUid = user?.uid || currentUserProfile?.uid || '';
-
-    // CRITICAL: iadesgpc@gmail.com is strictly Central Admin (Operational ERP Auditor), NEVER Super Admin!
-    if (
-      cleanUserEmail === 'iadesgpc@gmail.com' ||
-      cleanProfileEmail === 'iadesgpc@gmail.com'
-    ) {
-      return false;
-    }
-
-    // This explicitly designated Branch identity must never inherit Super Admin from stale profile/UID metadata.
-    if (cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com') {
-      return false;
-    }
-
-    // Direct canonical mapping for Super Admin: prabhjotsinghmsuic@gmail.com (and aliases)
-    if (
-      cleanUserEmail === 'prabhjotsinghmsuic@gmail.com' ||
-      cleanProfileEmail === 'prabhjotsinghmsuic@gmail.com' ||
-      cleanUserEmail === 'prabhjotsinghmusic@gmail.com' ||
-      cleanProfileEmail === 'prabhjotsinghmusic@gmail.com' ||
-      cleanUserEmail === 'prabhjotsinghmusis@gmail.com' ||
-      cleanProfileEmail === 'prabhjotsinghmusis@gmail.com' ||
-      cleanUserEmail === 'prabhjotsinghmusic2@gmail.com' ||
-      cleanProfileEmail === 'prabhjotsinghmusic2@gmail.com' ||
-      cleanUid === 'prabhjotsinghmusic-superadmin'
-    ) {
-      return true;
-    }
-
-    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user' || currentUserProfile?.role === 'admin') {
-      return false;
-    }
-
-    return (
-      [
-        '8zH7VYp5CzOTFTowKJiwcPf9f023',
-        'qfNmMOdLBFcvGv5whZusePkRSpF2',
-        'c5krDomKW1eoQac5ErLAoz0WJzn1',
-        // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account (role: 'branch'), NOT a super admin.
-        // Removed from this list so Admin can see and manage it correctly.
-      ].includes(cleanUid) ||
-      currentUserProfile?.role === 'superadmin' ||
-      currentUserProfile?.role === 'super-admin'
-    );
-  }, [user, currentUserProfile]);
+    const rawRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    return rawRole === 'superadmin' || rawRole === 'super_admin' || rawRole === 'developer' || rawRole === 'root';
+  }, [currentUserProfile]);
 
   const isAdmin = React.useMemo(() => {
-    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
-    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    const displayName = (currentUserProfile?.displayName || '').toUpperCase();
-    const designation = (currentUserProfile?.designation || '').toUpperCase();
-
-    // Canonical institutional Admin accounts. These identities must never be
-    // inferred as Branch accounts from their email address.
-    if (
-      cleanUserEmail === 'iadesgpc@gmail.com' ||
-      cleanProfileEmail === 'iadesgpc@gmail.com'
-    ) {
-      return true;
-    }
-
     if (isSuperAdmin) return false;
-
-    // Explicit Branch role always wins over display-name/designation heuristics.
-    if (
-      currentUserProfile?.role === 'branch' ||
-      currentUserProfile?.role === 'branch_manager' ||
-      cleanUserEmail === 'babaajapalsingh@gmail.com' ||
-      cleanProfileEmail === 'babaajapalsingh@gmail.com'
-    ) {
-      return false;
-    }
-
-    return currentUserProfile?.role === 'admin' ||
-      (currentUserProfile?.role as any) === 'auditor' ||
-      displayName.includes('INTERNAL AUDITOR') ||
-      designation.includes('INTERNAL AUDITOR');
-  }, [currentUserProfile, isSuperAdmin, user]);
+    const rawRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    return rawRole === 'admin' || rawRole === 'auditor' || rawRole === 'administrator' || rawRole === 'internal_auditor';
+  }, [currentUserProfile, isSuperAdmin]);
 
   const isPrincipal = React.useMemo(() => currentUserProfile?.role === 'principal', [currentUserProfile]);
 
@@ -691,19 +619,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const isExecutive = React.useMemo(() => {
     if (isSuperAdmin || isAdmin) return false;
-    return currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
+    const rawRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    return rawRole === 'executive' || rawRole === 'secretary_education' || rawRole === 'secretary' || rawRole === 'secretariat' || rawRole === 'assistant_director';
   }, [currentUserProfile, isSuperAdmin, isAdmin]);
 
   const isBranch = React.useMemo(() => {
     if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return false;
-    // Baba Ajapal Singh's account is an explicitly designated Branch account.
-    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
-    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    return currentUserProfile?.role === 'branch' ||
-      currentUserProfile?.role === 'branch_manager' ||
-      cleanUserEmail === 'babaajapalsingh@gmail.com' ||
-      cleanProfileEmail === 'babaajapalsingh@gmail.com';
-  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, user]);
+    const rawRole = String(currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    return rawRole === 'branch' || rawRole === 'branch_manager' || rawRole === 'branch_head' || rawRole === 'branch_admin';
+  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, isHeadOffice]);
 
   const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'principal' | 'executive' | 'branch' | 'user' =>
     isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isPrincipal ? 'principal' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user',

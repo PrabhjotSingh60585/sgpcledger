@@ -91,7 +91,7 @@ export default function SalaryManagementPage() {
   const isSuperAdmin = currentUserRole === 'superadmin';
   const isAuditor = currentUserRole === 'admin' || (currentUserProfile?.role as any) === 'auditor';
   const isExecutive = currentUserRole === 'executive' || currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
-  const isCentralOversight = isSuperAdmin || isAuditor || isExecutive || currentUserProfile?.role === 'head_office' || (currentUser?.email?.toLowerCase() || '').includes('iadesgpc') || (currentUser?.email?.toLowerCase() || '').includes('prabhjotsingh');
+  const isCentralOversight = isSuperAdmin || isAuditor || isExecutive || currentUserProfile?.role === 'head_office';
   const isAdmin = isCentralOversight;
   const canScopeBranch = isCentralOversight;
   const isBranch = currentUserRole === 'branch';
@@ -174,10 +174,6 @@ export default function SalaryManagementPage() {
     return null;
   }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
 
-  const isBabaAjapalUser =
-    currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com' ||
-    currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com';
-
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
@@ -204,7 +200,7 @@ export default function SalaryManagementPage() {
         { value: 'disbursement', label: 'Salary Disbursement', icon: Landmark },
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ];
-    } else if (isBranch || isBabaAjapalUser) {
+    } else if (isBranch) {
       return [
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'employees', label: 'Staff Data', icon: Users },
@@ -231,7 +227,7 @@ export default function SalaryManagementPage() {
         { value: 'revisions_claims', label: 'Revisions & Claims', icon: TrendingUp },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
-  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
+  }, [isAdmin, isBranch, currentUserRole, currentUserProfile]);
 
   if (isLoading) {
     return (

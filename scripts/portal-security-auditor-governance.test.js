@@ -185,18 +185,18 @@ test('9. ₹5,000 Threshold Boundary Tests: 4999 (No), 4999.99 (No), 5000 (Yes),
   assert.strictEqual(requiresLargeAmountApproval(5000.01), true);
   assert.strictEqual(requiresLargeAmountApproval(25000), true);
 
-  // Workflow engine required stages
-  const stagesUnder = ApprovalWorkflowEngine.getRequiredStages(4999.99);
+  // Workflow engine required stages (threshold-governed procurement/expenditure path)
+  const stagesUnder = ApprovalWorkflowEngine.getRequiredStages(4999.99, 'procurement');
   assert.ok(!stagesUnder.includes('Pending_Secretary_Education'));
-  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 4999.99), 'Approved');
+  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 4999.99, 'procurement'), 'Approved');
 
-  const stagesAtThreshold = ApprovalWorkflowEngine.getRequiredStages(5000);
+  const stagesAtThreshold = ApprovalWorkflowEngine.getRequiredStages(5000, 'procurement');
   assert.ok(stagesAtThreshold.includes('Pending_Secretary_Education'));
-  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 5000), 'Pending_Secretary_Education');
+  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 5000, 'procurement'), 'Pending_Secretary_Education');
 
-  const stagesOver = ApprovalWorkflowEngine.getRequiredStages(5000.01);
+  const stagesOver = ApprovalWorkflowEngine.getRequiredStages(5000.01, 'procurement');
   assert.ok(stagesOver.includes('Pending_Secretary_Education'));
-  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 5000.01), 'Pending_Secretary_Education');
+  assert.strictEqual(ApprovalWorkflowEngine.getNextApprovalStage('Pending_Admin', 5000.01, 'procurement'), 'Pending_Secretary_Education');
 });
 
 // 10. Auditor canonical route is /dashboard/auditor

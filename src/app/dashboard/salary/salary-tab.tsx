@@ -8,6 +8,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   Card,
   CardContent,
@@ -584,34 +586,49 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
   const downloadSalarySlip = React.useCallback(() => {
     if (!selectedEmployee) return;
-    const splitRows = (splitConfig?.enabled && splitConfig.splits.length > 0)
-      ? [
-          ['--- DISBURSEMENT ALLOCATION ---', '---'],
-          ...splitConfig.splits.map((s, idx) => [
-            `Split #${idx + 1} (${s.recipientName || 'Beneficiary'}${s.bankName ? ` · ${s.bankName}` : ''}${s.accountNumber ? ` A/C ${s.accountNumber}` : ''})`,
-            currencyFormatter.format(s.amount)
-          ])
-        ]
-      : [];
-
-    const rows = [
-      ['Employee', selectedEmployee.name],
-      ['Designation', selectedEmployee.designation || ''],
-      ['Period', `${selectedMonth}/${selectedYear}`],
-      ['Payable days', String(calculatedTotals.payableDays)],
+    const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+    const period = `${String(selectedMonth).padStart(2, '0')}/${selectedYear}`;
+    doc.setFontSize(16);
+    doc.text('Salary Statement', 14, 18);
+    doc.setFontSize(10);
+    doc.text(`Employee: ${selectedEmployee.name}`, 14, 27);
+    doc.text(`Designation: ${selectedEmployee.designation || '—'}`, 14, 33);
+    doc.text(`Salary period: ${period}`, 14, 39);
+    doc.text(`Payable days: ${calculatedTotals.payableDays}`, 14, 45);
+    const rows: [string, string][] = [
+      ...calculatedTotals.calculatedEarnings.map(item => [item.name, currencyFormatter.format(item.value)] as [string, string]),
+      ...calculatedTotals.calculatedDeductions.map(item => [`${item.name} (deduction)`, `-${currencyFormatter.format(item.value)}`] as [string, string]),
       ['Gross salary', currencyFormatter.format(calculatedTotals.totalEarnings)],
-      ...calculatedTotals.calculatedEarnings.map(item => [item.name, currencyFormatter.format(item.value)]),
-      ...calculatedTotals.calculatedDeductions.map(item => [`Deduction - ${item.name}`, `-${currencyFormatter.format(item.value)}`]),
-      ['Net salary', currencyFormatter.format(calculatedTotals.netSalary)],
-      ...splitRows,
+      ['Total deductions', currencyFormatter.format(calculatedTotals.totalDeductions)],
+      ['Net payable', currencyFormatter.format(calculatedTotals.netSalary)],
     ];
-    const html = `<html><head><title>Salary Slip - ${selectedEmployee.name}</title><style>body{font-family:Arial;padding:32px;color:#172033}h1{color:#b91c1c}table{border-collapse:collapse;width:100%;max-width:680px}td{border-bottom:1px solid #ddd;padding:10px}td:last-child{text-align:right;font-weight:700}</style></head><body><h1>Salary Slip</h1><p>${selectedEmployee.name} · ${selectedMonth}/${selectedYear}</p><table>${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('')}</table></body></html>`;
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `salary-slip-${selectedEmployee.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.html`;
-    link.click();
-    URL.revokeObjectURL(url);
+    autoTable(doc, {
+      startY: 52,
+      head: [['Salary component', 'Amount (INR)']],
+      body: rows,
+      theme: 'grid',
+      styles: { fontSize: 9, cellPadding: 3 },
+      headStyles: { fillColor: [30, 58, 95] },
+      columnStyles: { 1: { halign: 'right' } },
+      didParseCell: data => {
+        if (data.section === 'body' && data.row.index >= rows.length - 3) data.cell.styles.fontStyle = 'bold';
+      },
+    });
+    if (splitConfig?.enabled && splitConfig.splits.length > 0) {
+      const splitRows = splitConfig.splits.map((split, idx) => [
+        `Split ${idx + 1}: ${split.recipientName || 'Beneficiary'}${split.bankName ? ` · ${split.bankName}` : ''}`,
+        currencyFormatter.format(split.amount),
+      ]);
+      autoTable(doc, {
+        startY: (doc as any).lastAutoTable.finalY + 8,
+        head: [['Disbursement allocation', 'Amount (INR)']],
+        body: splitRows,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 3 },
+        columnStyles: { 1: { halign: 'right' } },
+      });
+    }
+    doc.save(`salary-slip-${selectedEmployee.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.pdf`);
   }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals, splitConfig]);
 
   React.useEffect(() => {
@@ -639,6 +656,16 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
           showDescriptionOnSalaryBill: salary.showDescriptionOnSalaryBill || false,
           showDescriptionOnAttendanceSheet: salary.showDescriptionOnAttendanceSheet || false,
           salaryAdjustment: salary.salaryAdjustment || { type: 'increase', percentage: 0, amount: 0 },
+          arrears: {
+            enabled: salary.arrearsEnabled ?? Number(salary.arrearsAmount || 0) > 0,
+            type: salary.arrearsType || 'DA Arrears',
+            calcMode: salary.arrearsCalcMode || 'lumpsum',
+            monthlyRate: Number(salary.arrearsMonthlyRate) || 0,
+            monthsCount: Math.max(1, Number(salary.arrearsMonths) || 1),
+            amount: Number(salary.arrearsAmount) || 0,
+            pfApplicable: Boolean(salary.arrearsPfApplicable),
+            remarks: salary.arrearsRemarks || '',
+          },
         });
       }
       setSalaryToEditId(null);
@@ -708,6 +735,20 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
   async function saveSalary(status: 'draft' | 'approved') {
     if (!user || !selectedEmployee || !firestore || !currentUserProfile) return;
+    const valid = await form.trigger();
+    if (!valid) {
+      toast({ variant: 'destructive', title: 'Check salary inputs', description: 'Correct the highlighted fields before saving this calculation.' });
+      return;
+    }
+    const values = form.getValues();
+    if (Number(values.lwp) + Number(values.breakDays) > Number(values.totalDays)) {
+      toast({ variant: 'destructive', title: 'Attendance exceeds period', description: 'Unpaid leave and break days cannot exceed the total days in the salary period.' });
+      return;
+    }
+    if (!Number.isFinite(calculatedTotals.netSalary) || !Number.isFinite(calculatedTotals.totalEarnings) || !Number.isFinite(calculatedTotals.totalDeductions)) {
+      toast({ variant: 'destructive', title: 'Invalid calculation', description: 'Salary totals must be valid finite amounts before saving.' });
+      return;
+    }
     setIsProcessing(true);
     try {
       const data = form.getValues(); const totals = calculatedTotals; const branchId = currentUserProfile.branchId || user.uid;
@@ -734,6 +775,11 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         // Firestore updateDoc rejects undefined values. Store explicit defaults
         // so saving a salary without arrears (or clearing old arrears) succeeds.
         arrearsAmount: Number(totals.computedArrears) || 0,
+        arrearsEnabled,
+        arrearsCalcMode: arrearsEnabled ? (data.arrears?.calcMode || 'lumpsum') : null,
+        arrearsMonthlyRate: arrearsEnabled && data.arrears?.calcMode === 'monthly'
+          ? Number(data.arrears.monthlyRate) || 0
+          : 0,
         arrearsType: arrearsEnabled ? (data.arrears?.type || 'DA Arrears') : null,
         arrearsMonths: arrearsEnabled && data.arrears?.calcMode === 'monthly'
           ? Number(data.arrears.monthsCount) || 1

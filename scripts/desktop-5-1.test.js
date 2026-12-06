@@ -123,6 +123,16 @@ test('6. Desktop 5.1 Canonical Workspace Key, LRU, Dirty Guard, Masking & Densit
   });
   assert.equal(key, 'principal|br-01|2026-27|/dashboard/accounts::rec=JV-42');
 
+  const distinctRecords = wsStore.upsertWorkspaceLru([], {
+    portalId: 'principal', branchId: 'br-01', financialYear: '2026-27',
+    path: '/dashboard/accounts/journal-vouchers', recordId: 'JV-42', label: 'Voucher 42', pinned: false,
+  });
+  const secondRecord = wsStore.upsertWorkspaceLru(distinctRecords.tabs, {
+    portalId: 'principal', branchId: 'br-01', financialYear: '2026-27',
+    path: '/dashboard/accounts/journal-vouchers', recordId: 'JV-43', label: 'Voucher 43', pinned: false,
+  });
+  assert.equal(secondRecord.tabs.length, 2, 'Different records on the same route must remain separate workspaces');
+
   // Test LRU > 12 unpinned keeps pinned and evicts oldest non-dirty
   let tabs = [
     {
@@ -185,4 +195,26 @@ test('6. Desktop 5.1 Canonical Workspace Key, LRU, Dirty Guard, Masking & Densit
   );
   assert.equal(revalidated.authorizedTabs.length, 0);
   assert.equal(revalidated.removedCount, 2);
+
+  const oldYear = wsStore.revalidateWorkspacesForContext([
+    {
+      key: 'principal|b1|2025-26|/dashboard/accounts', portalId: 'principal', branchId: 'b1',
+      financialYear: '2025-26', path: '/dashboard/accounts', label: 'Old FY accounts', pinned: true, lastAccessedAt: 1,
+    },
+  ], { portalId: 'principal', branchId: 'b1', financialYear: '2026-27' });
+  assert.equal(oldYear.authorizedTabs.length, 0, 'A workspace from another financial year must not silently inherit the active year');
+  assert.equal(oldYear.removedCount, 1);
+});
+
+test('7. Desktop 6.0 shell navigation keeps app identity and workspace context', () => {
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-app-shell.tsx'), 'utf8');
+  const navCss = fs.readFileSync(path.join(ROOT, 'src/styles/desktop-navigation.css'), 'utf8');
+
+  assert.ok(shellSrc.includes('SGPC Ledger'));
+  assert.ok(shellSrc.includes('Desktop 6.0'));
+  assert.ok(shellSrc.includes('activeCategoryLabel'));
+  assert.ok(shellSrc.includes('Previous workspace'));
+  assert.ok(shellSrc.includes('Next workspace'));
+  assert.ok(navCss.includes('.sgpc-v6-brand'));
+  assert.ok(!shellSrc.includes('SGPC Ledger Signature'));
 });

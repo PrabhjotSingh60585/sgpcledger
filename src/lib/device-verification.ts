@@ -135,7 +135,7 @@ export function isCurrentDeviceTrusted(deviceId?: string): boolean {
 /**
  * Authorize and trust the current hardware device
  */
-export function authorizeCurrentDevice(trustDays = 30, email = 'prabhjotsinghmusic@gmail.com'): DeviceInfo {
+export function authorizeCurrentDevice(trustDays = 30, email = ''): DeviceInfo {
   const info = getClientDeviceInfo();
   if (typeof window === 'undefined') return info;
 

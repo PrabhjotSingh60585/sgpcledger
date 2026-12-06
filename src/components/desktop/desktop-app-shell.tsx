@@ -79,6 +79,8 @@ import {
   LayoutTemplate,
   Wrench,
   DownloadCloud,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useAuth } from '@/firebase';
@@ -486,6 +488,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const authorizedCategories = useMemo(() => getAuthorizedCategories(portalId), [portalId]);
   const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
+  const activeCategoryLabel = useMemo(() => {
+    const activeCategory = authorizedCategories.find((category) => {
+      const categoryPathMap: Record<string, string> = {
+        integration: 'accounting-integration',
+        people: 'salary',
+        resources: 'inventory',
+        purchase: 'bill-management',
+        transport: 'fleet',
+        students: 'student-management',
+        examination: 'examinations',
+        planning: 'budgets',
+        fees: 'fee-management',
+        governance: 'workflows',
+        system: 'settings',
+      };
+      const categoryPath = categoryPathMap[category.id] ?? category.id;
+      const modules = getModulesForCategory(category.id, portalId);
+      return category.id === 'home'
+        ? pathname === '/dashboard' || modules.some((module) => pathname === module.path.split('?')[0])
+        : modules.some((module) => pathname === module.path.split('?')[0])
+          || pathname.startsWith(`/dashboard/${categoryPath}`);
+    });
+    return activeCategory ? (isPunjabi ? activeCategory.punjabiLabel : activeCategory.label) : (isPunjabi ? 'ਡੈਸਕਟਾਪ' : 'Desktop');
+  }, [authorizedCategories, isPunjabi, pathname, portalId]);
   const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
 
   // Unified Global Keyboard + KeyGuide Engine
@@ -880,7 +906,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       items: [
         { id: 'manual', label: 'Operations Manual', pa: 'ਕੰਮਕਾਜ ਦੀ ਹਦਾਇਤ ਪੁਸਤਕ', shortcut: 'F1', run: () => navigateTo('/dashboard/user-manual') },
         { id: 'help-desk', label: 'Institutional Help Desk', pa: 'ਸੰਸਥਾ ਦਾ ਮਦਦ ਕੇਂਦਰ', run: () => navigateTo('/dashboard/help') },
-        { id: 'whats-new', label: "What's New in Desktop 4.0", pa: 'ਡੈਸਕਟਾਪ 4.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
+        { id: 'whats-new', label: "What's New in Desktop 6.0", pa: 'ਡੈਸਕਟਾਪ 6.0 ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ', run: () => setWhatsNewOpen(true) },
         { id: 'website', label: 'Public Website (sgpcledger.org)', pa: 'ਜਨਤਕ ਵੈੱਬਸਾਈਟ (sgpcledger.org)', shortcut: 'Ctrl+Shift+W', run: () => (window as any).electronAPI?.openPublicWebsite?.() },
         { id: 'about', label: 'About SGPC Ledger Desktop', pa: 'SGPC ਲੈਜਰ ਡੈਸਕਟਾਪ ਬਾਰੇ', run: () => setAboutOpen(true) },
       ],
@@ -948,6 +974,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         aria-label="Desktop categories"
         className={cn('sgpc-v6-ribbon no-print flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
       >
+        <div className="sgpc-v6-brand shrink-0" aria-label="SGPC Ledger Desktop 6.0">
+          <div className="sgpc-v6-brand-mark" aria-hidden="true">
+            <ShieldCheck className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-[12px] font-black leading-none tracking-tight">SGPC Ledger</div>
+            <div className="mt-1 truncate text-[8px] font-bold uppercase leading-none tracking-[0.18em] opacity-70">Desktop 6.0</div>
+          </div>
+        </div>
         {authorizedCategories.map((category) => {
           const categoryPathMap: Record<string, string> = {
             integration: 'accounting-integration',
@@ -1052,6 +1087,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
         className="sgpc-v6-context no-print flex items-center justify-between gap-3 px-3 h-9 bg-[#F4F7FA] border-b border-[#D5DFE9] text-[#172B45] overflow-x-auto shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Previous workspace"
+              title="Back"
+              onClick={() => router.back()}
+              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#C7D4E4] bg-white p-0 text-[#173B66]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next workspace"
+              title="Forward"
+              onClick={() => router.forward()}
+              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#C7D4E4] bg-white p-0 text-[#173B66]"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#52657C]">
+            {activeCategoryLabel}
+          </span>
+          <span aria-hidden="true" className="text-[#A8B5C5]">/</span>
           <h1 className="text-sm font-black tracking-tight text-[#102D50] truncate">
             {activeDocument.open ? activeDocument.title : resolveTabLabel(fullRoute)}
           </h1>
@@ -1363,7 +1422,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 handleRefreshWorkspace();
                 (window as any).electronAPI?.showNotification?.({
-                  title: 'SGPC Ledger Desktop 5.0',
+                  title: 'SGPC Ledger Desktop 6.0',
                   body: 'Workspace cache refreshed and cloud sync triggered.',
                 });
               }}

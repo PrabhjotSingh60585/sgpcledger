@@ -85,7 +85,7 @@ test('4. Revised Desktop 5.0 UI Plan: Branch Governance exclusion, no standalone
   assert.ok(shellSrc.includes('Go To / Search anything...'));
   assert.ok(shellSrc.includes('aria-label="Active workspace header and contextual functions"'));
   assert.ok(shellSrc.includes('aria-label="Desktop utility bar"'));
-  assert.ok(shellSrc.includes('Desktop 5.0'));
+  assert.ok(shellSrc.includes('Desktop 6.0'));
   assert.ok(!shellSrc.includes("label: 'File Preview'"));
 
   const cmdBarSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-workspace-commands.tsx'), 'utf8');

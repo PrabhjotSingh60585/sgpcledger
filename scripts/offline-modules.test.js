@@ -313,11 +313,11 @@ test('4.1 Approval Workflow: Bill under ₹5,000 completes at Admin without Secr
   });
   assert.equal(req.currentStage, 'Pending_Principal');
 
-  // 2. Principal Approves -> Pending_Admin
+  // 2. Principal Approves -> Pending_Auditor
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
     uid: 'u_principal', email: 'principal@sgpc.edu', role: 'Principal',
   });
-  assert.equal(req.currentStage, 'Pending_Admin');
+  assert.equal(req.currentStage, 'Pending_Auditor');
 
   // 3. Admin Approves -> Completes at Approved!
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
@@ -347,11 +347,11 @@ test('4.2 Approval Workflow: Bill over ₹5,000 mandates Secretary Education app
   });
   assert.equal(req.currentStage, 'Pending_Principal');
 
-  // 2. Principal Approves -> Pending_Admin
+  // 2. Principal Approves -> Pending_Auditor
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {
     uid: 'u_principal', email: 'principal@sgpc.edu', role: 'Principal',
   });
-  assert.equal(req.currentStage, 'Pending_Admin');
+  assert.equal(req.currentStage, 'Pending_Auditor');
 
   // 3. Admin Approves -> Must transition to Pending_Secretary_Education!
   req = ApprovalWorkflowEngine.transitionStage(req, 'approve', {

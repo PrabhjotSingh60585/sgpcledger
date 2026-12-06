@@ -277,18 +277,18 @@ export function DesktopOs5Hub() {
 
   return (
     <div className="mx-auto max-w-[1620px] space-y-5 p-3 sm:p-5">
-      {/* Desktop 5.0 Executive Hero */}
+      {/* Desktop 6.0 Executive Workspace */}
       <div className="rounded-3xl border border-[#D4A843]/30 bg-gradient-to-br from-[#071426] via-[#102D50] to-[#1A3F6E] p-5 text-white shadow-xl">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <Badge className="bg-[#D4A843] text-[#0A1D37] font-black text-[10px] uppercase tracking-widest">
-              SGPC Ledger Desktop 5.0 — Institutional Operating System
+              SGPC Ledger Desktop 6.0 — Professional Desktop Edition
             </Badge>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
               Institutional OS &amp; Command Environment
             </h1>
             <p className="text-xs text-slate-200 max-w-3xl">
-              Intelligent Workspaces · SGPC Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
+              Professional Workspaces · SGPC Copilot · Encrypted Local-First Vault · Continuous Audit Intelligence · Workflow Studio · Office Suite · Device &amp; Disaster Recovery Centre.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -683,7 +683,7 @@ export function DesktopOs5Hub() {
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="rounded-xl border p-3">
-                  <b>Application Integrity:</b> SGPC Ledger Desktop 5.0 · Context Isolation Enabled
+                  <b>Application Integrity:</b> SGPC Ledger Desktop 6.0 · Context Isolation Enabled
                 </div>
                 {diagnostics && (
                   <pre className="max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] text-slate-100">

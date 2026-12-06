@@ -207,6 +207,6 @@ test('patch-firestore-assert ensures target-change assertion 3241 (ca9) is clamp
   if (fs.existsSync(esmPath)) {
     const content = fs.readFileSync(esmPath, 'utf8');
     assert.equal(content.includes('3241'), false);
-    assert.equal(content.includes('this.Fe = Math.max(0, this.Fe - 1)'), true);
+    assert.equal(/this\.(?:Fe|ve) = Math\.max\(0, this\.(?:Fe|ve) - 1\)/.test(content), true);
   }
 });
