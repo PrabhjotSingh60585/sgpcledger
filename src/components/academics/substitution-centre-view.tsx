@@ -43,7 +43,7 @@ interface SubstitutionCentreViewProps {
     reason: string;
     date: string;
   }) => Promise<void>;
-  onRestoreOriginalTeacher: (periodId: string, substitutionLogId?: string) => Promise<void>;
+  onRestoreOriginalTeacher: (periodId: string, date?: string) => Promise<void>;
   isReadOnly?: boolean;
 }
 
@@ -161,20 +161,42 @@ export function SubstitutionCentreView({
     setIsModalOpen(true);
   };
 
-  // Compute eligible substitutes using deterministic rules
+  // Compute dated overlays for the chosen subDate (never relying on recurring timetable mutation)
+  const overlayByPeriodId = React.useMemo(() => {
+    const map = new Map<string, TimetableSubstitutionLog>();
+    (substitutions || []).forEach((s) => {
+      const sDate = String(s.date || '').slice(0, 10);
+      const sStatus = String(s.status || '').toUpperCase();
+      if (sDate !== subDate) return;
+      if (sStatus === 'CANCELLED' || sStatus === 'SUPERSEDED') return;
+      map.set(s.periodId, s);
+    });
+    return map;
+  }, [substitutions, subDate]);
+
+  // Compute eligible substitutes using strict fail-closed eligibility rules
   const eligibleSubstitutes = React.useMemo(() => {
     if (!activeSlot) return [];
+    const activeTeacherId = activeSlot.originalTeacherId || activeSlot.teacherId;
+    const activeTeacherName = String(activeSlot.originalTeacherName || activeSlot.teacherName || '').trim().toLowerCase();
     return getAutomaticTeacherSuggestions({
       day: activeSlot.day,
       periodNumber: activeSlot.periodNumber,
+      startTime: activeSlot.startTime,
+      endTime: activeSlot.endTime,
       className: activeSlot.className,
       subject: activeSlot.subject,
+      branchId: activeSlot.branchId || selectedBranchId || 'main_branch',
       employees,
       mappings,
       availabilities,
       existingPeriods: periods,
-    }).filter(s => s.teacherName !== activeSlot.teacherName); // filter out the absent teacher
-  }, [activeSlot, employees, mappings, availabilities, periods]);
+    }).filter((s) => {
+      if (activeTeacherId && s.teacherId && s.teacherId === activeTeacherId) return false;
+      if (activeTeacherName && s.teacherName.trim().toLowerCase() === activeTeacherName) return false;
+      return true;
+    });
+  }, [activeSlot, employees, mappings, availabilities, periods, selectedBranchId]);
 
   const handleConfirmSubstitution = async () => {
     if (!activeSlot || !selectedSubTeacher) {
@@ -204,10 +226,10 @@ export function SubstitutionCentreView({
 
   const handleRestore = async (p: TimetablePeriod) => {
     try {
-      await onRestoreOriginalTeacher(p.id);
+      await onRestoreOriginalTeacher(p.id, subDate);
       toast({
         title: 'Original Teacher Restored',
-        description: `${p.originalTeacherName || p.teacherName} restored to this slot.`,
+        description: `${p.originalTeacherName || p.teacherName} restored for ${subDate}.`,
       });
     } catch (e: any) {
       toast({ title: 'Restore Failed', description: e.message, variant: 'destructive' });
@@ -414,26 +436,41 @@ export function SubstitutionCentreView({
                     })()}
                   </TableCell>
                   <TableCell>
-                    {p.isSubstitution ? (
-                      <div className="space-y-1">
-                        <Badge className="bg-amber-500 text-white font-bold text-[10px] gap-1">
-                          <Sparkles className="h-3 w-3" /> Covered by: {p.substitutionTeacherName}
-                        </Badge>
-                        {p.substitutionReason && (
-                          <div className="text-[10px] text-muted-foreground font-medium italic">
-                            Reason: {p.substitutionReason}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <Badge variant="secondary" className="bg-slate-100 text-slate-600 font-bold text-[10px]">
-                        Regular Faculty
-                      </Badge>
-                    )}
+                    {(() => {
+                      const overlay = overlayByPeriodId.get(p.id);
+                      if (!overlay) {
+                        return (
+                          <Badge variant="secondary" className="bg-slate-100 text-slate-600 font-bold text-[10px]">
+                            Regular Faculty
+                          </Badge>
+                        );
+                      }
+                      const statusUpper = String(overlay.status || 'PUBLISHED').toUpperCase();
+                      const isUnresolved = statusUpper === 'UNRESOLVED';
+                      return (
+                        <div className="space-y-1">
+                          <Badge
+                            className={`${
+                              isUnresolved ? 'bg-rose-600' : 'bg-amber-500'
+                            } text-white font-bold text-[10px] gap-1`}
+                          >
+                            <Sparkles className="h-3 w-3" />{' '}
+                            {isUnresolved
+                              ? `Unresolved (${subDate})`
+                              : `${statusUpper}: ${overlay.substituteTeacherName || 'Assigned'}`}
+                          </Badge>
+                          {overlay.reason && (
+                            <div className="text-[10px] text-muted-foreground font-medium italic">
+                              Reason: {overlay.reason}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </TableCell>
                   {!isReadOnly && (
                     <TableCell className="text-right">
-                      {p.isSubstitution ? (
+                      {overlayByPeriodId.has(p.id) ? (
                         <Button
                           size="sm"
                           variant="outline"

@@ -1078,8 +1078,17 @@ const ACCOUNTING_REPORTS: UnifiedReportItem[] = [
   { id: 'official_period_closing', title: 'Accounting Period Closing', href: '/dashboard/accounts?tab=period_closing', description: 'Accounting period lock and closing records.', format: 'LIVE REGISTER', icon: Lock, category: 'Accounting & Tally', isExisting: true },
 ];
 
+const TIMETABLE_STUDIO_REPORTS: UnifiedReportItem[] = [
+  { id: 'timetable_daily_coverage', title: 'Daily Substitution Coverage Sheet', punjabiTitle: 'ਰੋਜ਼ਾਨਾ ਸਬਸਟੀਟਿਊਸ਼ਨ ਕਵਰੇਜ ਸ਼ੀਟ', href: '/dashboard/timetable?tab=substitution', description: 'Dated substitution overlays, absent staff periods, and assigned relief teachers.', format: 'LIVE / CSV / PDF', icon: CalendarDays, category: 'Academics & Teaching', isExisting: true },
+  { id: 'timetable_unresolved_exceptions', title: 'Unresolved Period & Exception Register', punjabiTitle: 'ਅਣਸੁਲਝੇ ਪੀਰੀਅਡ ਰਜਿਸਟਰ', href: '/dashboard/timetable?tab=substitution', description: 'Uncovered periods with solver exclusion diagnostics and coordinator escalation.', format: 'LIVE / CSV', icon: AlertTriangle, category: 'Academics & Teaching', isExisting: true },
+  { id: 'timetable_relief_fairness', title: 'Teacher Relief Load & Fairness Matrix', punjabiTitle: 'ਅਧਿਆਪਕ ਰਾਹਤ ਭਾਰ ਮੈਟ੍ਰਿਕਸ', href: '/dashboard/timetable?tab=workload', description: 'Daily/weekly teaching plus relief load distribution across faculty.', format: 'LIVE / EXCEL / PDF', icon: Users, category: 'Academics & Teaching', isExisting: true },
+  { id: 'timetable_class_master', title: 'Class Weekly Master Timetable', punjabiTitle: 'ਕਲਾਸ ਹਫ਼ਤਾਵਾਰੀ ਮਾਸਟਰ ਟਾਈਮਟੇਬਲ', href: '/dashboard/timetable?tab=master', description: 'Versioned recurring weekly master timetable per class and branch.', format: 'PDF / EXCEL', icon: BookOpen, category: 'Academics & Teaching', isExisting: true },
+  { id: 'timetable_onboarding_audit', title: 'Primary Teacher Onboarding & Mapping Audit', punjabiTitle: 'ਅਧਿਆਪਕ ਮੈਪਿੰਗ ਆਡਿਟ', href: '/dashboard/timetable?tab=substitution', description: 'CSV/Google Form teacher subject-class mapping reconciliation and approvals.', format: 'LIVE / CSV', icon: CheckCircle, category: 'Academics & Teaching', isExisting: true },
+  { id: 'timetable_leave_attendance_health', title: 'Leave Impact & Attendance Health Summary', punjabiTitle: 'ਛੁੱਟੀ ਪ੍ਰਭਾਵ ਅਤੇ ਹਾਜ਼ਰੀ ਸਿਹਤ', href: '/dashboard/timetable?tab=substitution', description: 'Biometric cutoff health, outbox leave sync status, and tentative relief plans.', format: 'LIVE', icon: Hourglass, category: 'Academics & Teaching', isExisting: true },
+];
+
 export function getUnifiedReportCatalog(): UnifiedReportItem[] {
-  const catalog = [...PRESERVED_ORIGINAL_REPORTS, ...ACCOUNTING_REPORTS]
+  const catalog = [...PRESERVED_ORIGINAL_REPORTS, ...ACCOUNTING_REPORTS, ...TIMETABLE_STUDIO_REPORTS]
     .filter((report) => !Object.hasOwn(MERGED_CATALOG_REPORTS, report.id) && !REMOVED_CATALOG_REPORT_IDS.has(report.id))
     .map<UnifiedReportItem>((original) => {
       const report = { ...original, ...DEDICATED_REPORT_REPAIRS[original.id] };

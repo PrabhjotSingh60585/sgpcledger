@@ -372,3 +372,331 @@ export function describeAttendanceStatus(state: StaffAttendanceState): string {
       return state.status || 'Unknown';
   }
 }
+
+export interface FeedHealthEvalInput {
+  records: BiometricRecord[] | null | undefined;
+  employees: Employee[] | null | undefined;
+  date: string | Date;
+  cutoffTime?: string; // HH:mm e.g. '08:45'
+  nowIso?: string;
+  lastSyncIso?: string;
+  timeZone?: string;
+  staleThresholdMinutes?: number;
+  minCoverageRatio?: number;
+}
+
+export interface EvaluatedAttendanceHealth {
+  state: 'HEALTHY' | 'PENDING_CUTOFF' | 'STALE' | 'INCOMPLETE';
+  date: string;
+  cutoffTime: string;
+  isPastCutoff: boolean;
+  expectedStaffCount: number;
+  observedStaffCount: number;
+  coverageRatio: number;
+  reason: string;
+}
+
+function getLocalClockMinutes(isoString: string | undefined, timeZone = 'Asia/Kolkata'): { dateKey: string; minutes: number } {
+  const dt = isoString ? new Date(isoString) : new Date();
+  const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+  const dateKey = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(safeDt);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(safeDt);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value || 0);
+  const m = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+  return { dateKey, minutes: h * 60 + m };
+}
+
+function parseHHMM(hhmm = '08:45'): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim());
+  if (!m) return 8 * 60 + 45;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/**
+ * Evaluates whether biometric attendance data for a date is trustworthy enough
+ * to declare same-day absences: checks reporting cutoff, sync freshness, and coverage ratio.
+ */
+export function evaluateAttendanceFeedHealth({
+  records,
+  employees,
+  date,
+  cutoffTime = '08:45',
+  nowIso,
+  lastSyncIso,
+  timeZone = 'Asia/Kolkata',
+  staleThresholdMinutes = 120,
+  minCoverageRatio = 0.25,
+}: FeedHealthEvalInput): EvaluatedAttendanceHealth {
+  const dateKey = toDateKey(date);
+  const expectedStaffCount = (employees || []).filter(
+    (e) => e.status !== 'Terminated' && e.status !== 'Resigned'
+  ).length;
+  const observedIds = new Set(
+    (records || [])
+      .filter((r) => toDateKey(r?.date) === dateKey && r?.employeeId)
+      .map((r) => String(r.employeeId).trim())
+  );
+  const observedStaffCount = observedIds.size;
+  const coverageRatio = expectedStaffCount > 0 ? observedStaffCount / expectedStaffCount : 1;
+
+  const localNow = getLocalClockMinutes(nowIso, timeZone);
+  const cutoffMin = parseHHMM(cutoffTime);
+  const isPastCutoff =
+    localNow.dateKey > dateKey || (localNow.dateKey === dateKey && localNow.minutes >= cutoffMin);
+
+  if (!isPastCutoff) {
+    return {
+      state: 'PENDING_CUTOFF',
+      date: dateKey,
+      cutoffTime,
+      isPastCutoff: false,
+      expectedStaffCount,
+      observedStaffCount,
+      coverageRatio,
+      reason: `Before branch reporting cutoff (${cutoffTime} ${timeZone}). Missing punches remain PENDING.`,
+    };
+  }
+
+  if (lastSyncIso) {
+    const syncMs = new Date(lastSyncIso).getTime();
+    const nowMs = nowIso ? new Date(nowIso).getTime() : Date.now();
+    if (Number.isFinite(syncMs) && Number.isFinite(nowMs)) {
+      const ageMinutes = (nowMs - syncMs) / 60000;
+      if (ageMinutes > staleThresholdMinutes) {
+        return {
+          state: 'STALE',
+          date: dateKey,
+          cutoffTime,
+          isPastCutoff: true,
+          expectedStaffCount,
+          observedStaffCount,
+          coverageRatio,
+          reason: `Biometric feed stale (${Math.round(ageMinutes)} min old > ${staleThresholdMinutes} min). Status is UNKNOWN.`,
+        };
+      }
+    }
+  }
+
+  if (expectedStaffCount >= 4 && coverageRatio < minCoverageRatio) {
+    return {
+      state: 'INCOMPLETE',
+      date: dateKey,
+      cutoffTime,
+      isPastCutoff: true,
+      expectedStaffCount,
+      observedStaffCount,
+      coverageRatio,
+      reason: `Attendance sync incomplete (${observedStaffCount}/${expectedStaffCount} rows). Holding automatic absence trigger.`,
+    };
+  }
+
+  return {
+    state: 'HEALTHY',
+    date: dateKey,
+    cutoffTime,
+    isPastCutoff: true,
+    expectedStaffCount,
+    observedStaffCount,
+    coverageRatio,
+    reason: `Healthy feed (${observedStaffCount}/${expectedStaffCount} observed past cutoff ${cutoffTime}).`,
+  };
+}
+
+export interface TimedStaffAttendanceResult {
+  employeeId: string;
+  date: string;
+  effectiveStatus: 'P' | 'A' | 'CL' | 'EL' | 'SL' | 'OD' | 'HD' | 'H' | 'WO' | 'PENDING' | 'UNKNOWN';
+  isDefinitelyAbsentFullDay: boolean;
+  isPresent: boolean;
+  isPendingCutoff: boolean;
+  isUnknownHealth: boolean;
+  unavailableIntervals: Array<{ startMin: number; endMin: number; reason: string }>;
+  reason: string;
+}
+
+/**
+ * Timed attendance resolver respecting cutoff, feed health, and partial-day unavailability (HD).
+ */
+export function getStaffTimedAttendanceState({
+  records,
+  employees,
+  employeeId,
+  date,
+  holidays,
+  substitutions,
+  leaveRequests = [],
+  cutoffTime = '08:45',
+  nowIso,
+  lastSyncIso,
+  timeZone = 'Asia/Kolkata',
+}: {
+  records: BiometricRecord[] | null | undefined;
+  employees: Employee[] | null | undefined;
+  employeeId: string;
+  date: string | Date;
+  holidays?: HolidayData | null;
+  substitutions?: TimetableSubstitutionLog[] | null;
+  leaveRequests?: LeaveRequest[] | null;
+  cutoffTime?: string;
+  nowIso?: string;
+  lastSyncIso?: string;
+  timeZone?: string;
+}): TimedStaffAttendanceResult {
+  const dateKey = toDateKey(date);
+  const holiday = getHolidayForDate(holidays, dateKey);
+  if (holiday) {
+    return {
+      employeeId,
+      date: dateKey,
+      effectiveStatus: 'H',
+      isDefinitelyAbsentFullDay: false,
+      isPresent: false,
+      isPendingCutoff: false,
+      isUnknownHealth: false,
+      unavailableIntervals: [],
+      reason: `Holiday: ${holiday.name}`,
+    };
+  }
+
+  if (isSundayDate(dateKey)) {
+    return {
+      employeeId,
+      date: dateKey,
+      effectiveStatus: 'WO',
+      isDefinitelyAbsentFullDay: false,
+      isPresent: false,
+      isPendingCutoff: false,
+      isUnknownHealth: false,
+      unavailableIntervals: [],
+      reason: 'Weekly Off (Sunday)',
+    };
+  }
+
+  // Approved leave overrides missing punch regardless of biometric cutoff
+  const approvedLeave = (leaveRequests || []).find((l) => {
+    if (String(l.employeeId || '').trim() !== String(employeeId).trim()) return false;
+    const st = String(l.status || '').toLowerCase();
+    if (!['approved', 'approved_by_hr', 'sanctioned', 'hr_verified'].includes(st)) return false;
+    const s = toDateKey(l.startDate);
+    const e = toDateKey(l.endDate || l.startDate);
+    return dateKey >= s && dateKey <= e;
+  });
+  if (approvedLeave) {
+    return {
+      employeeId,
+      date: dateKey,
+      effectiveStatus: 'CL',
+      isDefinitelyAbsentFullDay: true,
+      isPresent: false,
+      isPendingCutoff: false,
+      isUnknownHealth: false,
+      unavailableIntervals: [{ startMin: 0, endMin: 24 * 60, reason: `Approved leave (${approvedLeave.type})` }],
+      reason: `Approved ${approvedLeave.type} leave`,
+    };
+  }
+
+  const health = evaluateAttendanceFeedHealth({
+    records,
+    employees,
+    date: dateKey,
+    cutoffTime,
+    nowIso,
+    lastSyncIso,
+    timeZone,
+  });
+
+  const wanted = String(employeeId || '').trim();
+  const record = (records || []).find(
+    (r) => String(r?.employeeId || '').trim() === wanted && toDateKey(r?.date) === dateKey
+  );
+
+  if (!record) {
+    if (health.state === 'PENDING_CUTOFF') {
+      return {
+        employeeId,
+        date: dateKey,
+        effectiveStatus: 'PENDING',
+        isDefinitelyAbsentFullDay: false,
+        isPresent: false,
+        isPendingCutoff: true,
+        isUnknownHealth: false,
+        unavailableIntervals: [],
+        reason: health.reason,
+      };
+    }
+    if (health.state === 'STALE' || health.state === 'INCOMPLETE') {
+      return {
+        employeeId,
+        date: dateKey,
+        effectiveStatus: 'UNKNOWN',
+        isDefinitelyAbsentFullDay: false,
+        isPresent: false,
+        isPendingCutoff: false,
+        isUnknownHealth: true,
+        unavailableIntervals: [],
+        reason: health.reason,
+      };
+    }
+    return {
+      employeeId,
+      date: dateKey,
+      effectiveStatus: 'A',
+      isDefinitelyAbsentFullDay: true,
+      isPresent: false,
+      isPendingCutoff: false,
+      isUnknownHealth: false,
+      unavailableIntervals: [{ startMin: 0, endMin: 24 * 60, reason: 'No punch past healthy cutoff' }],
+      reason: 'Absent past reporting cutoff',
+    };
+  }
+
+  const raw = getStaffAttendanceState({
+    records,
+    employeeId,
+    date: dateKey,
+    holidays,
+    substitutions,
+    assumeAbsentWhenMissing: true,
+  });
+
+  if (raw.status === 'HD') {
+    // Half day: mark afternoon unavailable after 12:00 unless explicit late-arrival remark indicates morning off
+    const isMorningOff = String(record.remarks || '').toLowerCase().includes('morning');
+    const unavailableIntervals = isMorningOff
+      ? [{ startMin: 0, endMin: 12 * 60, reason: 'Half-day morning unavailable' }]
+      : [{ startMin: 12 * 60, endMin: 24 * 60, reason: 'Half-day afternoon unavailable' }];
+    return {
+      employeeId,
+      date: dateKey,
+      effectiveStatus: 'HD',
+      isDefinitelyAbsentFullDay: false,
+      isPresent: true,
+      isPendingCutoff: false,
+      isUnknownHealth: false,
+      unavailableIntervals,
+      reason: 'Half Day (partial interval availability)',
+    };
+  }
+
+  return {
+    employeeId,
+    date: dateKey,
+    effectiveStatus: (raw.status as any) || (raw.isAbsent ? 'A' : 'P'),
+    isDefinitelyAbsentFullDay: raw.isAbsent,
+    isPresent: raw.isPresent,
+    isPendingCutoff: false,
+    isUnknownHealth: false,
+    unavailableIntervals: raw.isAbsent ? [{ startMin: 0, endMin: 24 * 60, reason: describeAttendanceStatus(raw) }] : [],
+    reason: describeAttendanceStatus(raw),
+  };
+}

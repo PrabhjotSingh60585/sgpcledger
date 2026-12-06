@@ -46,6 +46,7 @@ import { TeacherSubjectMappingView } from './teacher-subject-mapping-view';
 import { TeacherAvailabilityView } from './teacher-availability-view';
 import { AutomaticSlotSuggestionsView } from './automatic-slot-suggestions-view';
 import { SubstitutionCentreView } from './substitution-centre-view';
+import { TimetableStudioProPanel } from './timetable-studio-pro-panel';
 import { VisualTimetableBuilder } from './visual-timetable-builder';
 import { WholeSchoolMasterTimetableView } from './whole-school-master-timetable-view';
 import { getOrderedClassList } from '@/lib/class-order-helper';
@@ -314,7 +315,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     }
   };
 
-  // Advanced Substitution Handlers
+  // Dated Substitution Overlay Handlers (never mutate recurring academic_timetables)
   const handleApplyAdvancedSubstitution = async ({
     period,
     substituteTeacherId,
@@ -328,99 +329,79 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     reason: string;
     date: string;
   }) => {
-    const originalTeacherId = period.originalTeacherId || period.teacherId;
+    const originalTeacherId = period.originalTeacherId || period.teacherId || '';
     const originalTeacherName = period.originalTeacherName || period.teacherName || 'Assigned Faculty';
-
-    const updatedPeriod: TimetablePeriod = {
-      ...period,
-      isSubstitution: true,
-      substitutionTeacherId: substituteTeacherId,
-      substitutionTeacherName: substituteTeacherName,
-      substitutionReason: reason,
-      originalTeacherId,
-      originalTeacherName,
-      substitutionDate: date,
-    };
-
-    const newLog: TimetableSubstitutionLog = {
-      id: `sublog_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      periodId: period.id,
-      branchId: period.branchId || selectedBranchId || 'main_branch',
-      date,
-      day: period.day,
-      periodNumber: period.periodNumber,
-      className: period.className,
-      section: period.section,
-      subject: period.subject,
-      originalTeacherId: originalTeacherId || '',
-      originalTeacherName,
-      substituteTeacherId,
-      substituteTeacherName,
-      reason,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-    };
-
-    // Update state
-    setPeriods(prev => prev.map(p => (p.id === period.id ? updatedPeriod : p)));
-    setSubstitutionLogs(prev => [newLog, ...prev]);
-
-    // Persist both
-    const token = await getAuthToken();
-    await Promise.all([
-      fetch('/api/academics/records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          module: 'timetable',
-          action: 'save',
-          recordId: updatedPeriod.id,
-          recordData: updatedPeriod,
-        }),
-      }),
-      fetch('/api/academics/records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          module: 'substitutions',
-          action: 'save',
-          recordId: newLog.id,
-          recordData: newLog,
-        }),
-      }),
-    ]);
-  };
-
-  const handleRestoreOriginalTeacher = async (periodId: string) => {
-    const targetPeriod = periods.find(p => p.id === periodId);
-    if (!targetPeriod) return;
-
-    const restoredPeriod: TimetablePeriod = {
-      ...targetPeriod,
-      isSubstitution: false,
-      substitutionTeacherId: undefined,
-      substitutionTeacherName: undefined,
-      substitutionReason: undefined,
-      teacherId: targetPeriod.originalTeacherId || targetPeriod.teacherId,
-      teacherName: targetPeriod.originalTeacherName || targetPeriod.teacherName,
-    };
-
-    setPeriods(prev => prev.map(p => (p.id === periodId ? restoredPeriod : p)));
-    setSubstitutionLogs(prev =>
-      prev.map(l => (l.periodId === periodId && l.status === 'active' ? { ...l, status: 'cancelled' } : l))
-    );
+    const branchId = period.branchId || selectedBranchId || 'main_branch';
 
     const token = await getAuthToken();
-    await fetch('/api/academics/records', {
+    const res = await fetch('/api/academics/timetable-substitution', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        module: 'timetable',
-        action: 'save',
-        recordId: restoredPeriod.id,
-        recordData: restoredPeriod,
+        command: 'publish',
+        branchId,
+        date,
+        day: period.day,
+        periodId: period.id,
+        periodNumber: period.periodNumber,
+        startTime: period.startTime,
+        endTime: period.endTime,
+        className: period.className,
+        section: period.section,
+        subject: period.subject,
+        roomNumber: period.roomNumber,
+        originalTeacherId,
+        originalTeacherName,
+        substituteTeacherId,
+        substituteTeacherName,
+        reason,
+        triggerSource: 'MANUAL_COORDINATOR',
       }),
     });
+    const json = await res.json();
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || 'Failed to publish dated substitution overlay');
+    }
+
+    const savedOverlay = json.overlay as TimetableSubstitutionLog;
+    setSubstitutionLogs((prev) => {
+      const idx = prev.findIndex((l) => l.id === savedOverlay.id);
+      if (idx >= 0) return prev.map((l) => (l.id === savedOverlay.id ? savedOverlay : l));
+      return [savedOverlay, ...prev];
+    });
+  };
+
+  const handleRestoreOriginalTeacher = async (periodId: string, date?: string) => {
+    const targetPeriod = periods.find((p) => p.id === periodId);
+    if (!targetPeriod) return;
+    const branchId = targetPeriod.branchId || selectedBranchId || 'main_branch';
+    const targetDate = date || new Date().toISOString().slice(0, 10);
+
+    const token = await getAuthToken();
+    const res = await fetch('/api/academics/timetable-substitution', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        command: 'cancel',
+        branchId,
+        date: targetDate,
+        periodId: targetPeriod.id,
+        reason: 'Restored original teacher by coordinator',
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || 'Failed to cancel substitution overlay');
+    }
+
+    const cancelledOverlay = json.overlay as TimetableSubstitutionLog;
+    setSubstitutionLogs((prev) =>
+      prev.map((l) =>
+        l.id === cancelledOverlay.id || (l.periodId === periodId && l.date === targetDate)
+          ? { ...l, status: 'cancelled' as any }
+          : l
+      )
+    );
   };
 
   // Direct slot update from Visual Timetable Builder or Automatic Slot suggestions
@@ -1453,8 +1434,20 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           />
         </TabsContent>
 
-        {/* 6. SUBSTITUTION CENTRE TAB */}
+        {/* 6. SUBSTITUTION CENTRE & STUDIO PRO CONTROL ROOM TAB */}
         <TabsContent value="substitution" className="space-y-6">
+          <TimetableStudioProPanel
+            branchId={selectedBranchId === 'ALL' ? 'main_branch' : selectedBranchId}
+            periods={branchScopedPeriods}
+            substitutions={substitutionLogs}
+            mappings={teacherMappings}
+            availabilities={teacherAvailabilities}
+            employees={employees}
+            biometricRecords={biometricData?.data || []}
+            holidays={holidays}
+            leaveRequests={leaveRequests}
+            isReadOnly={!isExecutiveOrAdmin}
+          />
           <SubstitutionCentreView
             periods={branchScopedPeriods}
             substitutions={substitutionLogs}

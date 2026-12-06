@@ -75,10 +75,10 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   const records = aggregatePunchesIntoRecords(punches, employees, options);
   const { summaries } = evaluateAttendanceRules(records, options);
 
-  // 4B. Academic timetable substitution linkage.
-  //     A teacher who covered a class as a substitute is credited as On Duty for
-  //     that date, and the relieved teacher's matrix row records how many periods
-  //     were covered for them. Holiday dates are skipped entirely.
+  // 4B. Academic timetable substitution evidence linkage.
+  //     Substitution assignments are NEVER allowed to auto-credit On-Duty (OD)
+  //     or alter payroll status. Only verified COMPLETED substitution deliveries
+  //     are attached as audit evidence remarks for independent HR review.
   const substitutionCoverage = new Map<string, { covered: string[]; relieved: string[] }>();
   try {
     const substitutionsSnap = await db
@@ -89,6 +89,7 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     substitutionsSnap.forEach((docSnap) => {
       const log = docSnap.data() as {
         status?: string;
+        deliveryVerified?: boolean;
         date?: string;
         className?: string;
         section?: string;
@@ -96,7 +97,8 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
         substituteTeacherId?: string;
         originalTeacherId?: string;
       };
-      if (String(log.status || '').toLowerCase() !== 'active') return;
+      const statusUpper = String(log.status || '').trim().toUpperCase();
+      if (statusUpper !== 'COMPLETED' || log.deliveryVerified === false) return;
       const dateKey = String(log.date || '').slice(0, 10);
       if (!dateKey || holidaysList.includes(dateKey)) return;
 
@@ -124,7 +126,7 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     console.warn('[Attendance Auto Process] Substitution linkage skipped:', substitutionError);
   }
 
-  // 4C. Fold substitution coverage into the parsed records before publishing.
+  // 4C. Fold verified substitution evidence into remarks without altering attendance/OD status.
   const recordsWithSubstitutions: BiometricRecord[] = records.map((record) => {
     const key = `${String(record.employeeId || '').trim()}_${record.date}`;
     const coverage = substitutionCoverage.get(key);
@@ -133,26 +135,19 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
     const coveredPeriods = coverage.covered.length;
     const relievedPeriods = coverage.relieved.length;
     const coveredNote = coveredPeriods
-      ? `Covered as substitute: ${coverage.covered.join('; ')}`
+      ? `Verified substitution evidence (HR review): ${coverage.covered.join('; ')}`
       : '';
     const relievedNote = relievedPeriods
-      ? `Relieved periods: ${coverage.relieved.join('; ')}`
+      ? `Relieved periods covered: ${coverage.relieved.join('; ')}`
       : '';
     const remarks = [record.remarks, coveredNote, relievedNote].filter(Boolean).join(' | ');
 
-    // A staff member who taught a substitution class was on duty, even without a punch.
-    const status =
-      coveredPeriods > 0 && (!record.status || String(record.status).toUpperCase() === 'A')
-        ? 'OD'
-        : record.status;
-
     return {
       ...record,
-      status,
-      isOnDuty: status === 'OD' ? true : record.isOnDuty,
       remarks: remarks || record.remarks,
       substitutionCoveredPeriods: coveredPeriods || undefined,
       substitutionRelievedPeriods: relievedPeriods || undefined,
+      substitutionEvidenceOnly: true,
     } as BiometricRecord;
   });
 

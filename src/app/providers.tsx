@@ -17,6 +17,32 @@ import { OtaUpdateDialog } from '@/components/system/ota-update-dialog';
 import { DesktopRuntimeProvider } from '@/components/desktop/desktop-runtime-provider';
 import { DesktopWindowManagerProvider } from '@/components/desktop/desktop-window-manager';
 
+function DomReconciliationGuard() {
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof Node === 'undefined') return;
+    const proto = Node.prototype as any;
+    if (proto.__sgpcDomGuardInstalled) return;
+    proto.__sgpcDomGuardInstalled = true;
+
+    const origRemoveChild = Node.prototype.removeChild;
+    Node.prototype.removeChild = function <T extends Node>(child: T): T {
+      if (child && child.parentNode !== this) {
+        return child;
+      }
+      return origRemoveChild.apply(this, arguments as any) as T;
+    };
+
+    const origInsertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function <T extends Node>(newNode: T, referenceNode: Node | null): T {
+      if (referenceNode && referenceNode.parentNode !== this) {
+        return origInsertBefore.call(this, newNode, null) as T;
+      }
+      return origInsertBefore.apply(this, arguments as any) as T;
+    };
+  }, []);
+  return null;
+}
+
 function DesktopEntryRedirect() {
   const pathname = usePathname();
   const router = useRouter();
@@ -40,6 +66,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <NetworkStatusProvider>
           <DesktopRuntimeProvider>
             <DesktopWindowManagerProvider>
+              <DomReconciliationGuard />
               <DesktopEntryRedirect />
               <NetworkWarningBanner />
               <ServiceWorkerRegister />

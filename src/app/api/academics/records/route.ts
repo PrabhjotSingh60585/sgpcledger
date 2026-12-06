@@ -11,6 +11,11 @@ const ACADEMIC_COLLECTION_MAP: Record<string, string> = {
   teacher_subjects: 'academic_teacher_subjects',
   teacher_availability: 'academic_teacher_availability',
   substitutions: 'academic_substitutions',
+  bell_plans: 'academic_bell_plans',
+  calendar_configs: 'academic_calendar_configs',
+  timetable_versions: 'academic_timetable_versions',
+  academic_outbox: 'academic_outbox_events',
+  import_staging: 'academic_import_staging',
   diary: 'digital_diary_entries',
   id_cards: 'generated_id_cards',
   bus_pass: 'academic_bus_passes',
@@ -80,7 +85,18 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const moduleName = searchParams.get('module'); // 'timetable' | 'diary' | 'id_cards' | 'bus_pass' | 'certificates'
-    const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
+    const principalModules = new Set([
+      'timetable',
+      'teacher_subjects',
+      'teacher_availability',
+      'substitutions',
+      'subjects',
+      'bell_plans',
+      'calendar_configs',
+      'timetable_versions',
+      'academic_outbox',
+      'import_staging',
+    ]);
     const isPrincipalOrStaff = authContext.profile.role === 'principal' || authContext.profile.assignedDuties?.canManageTimetable === true;
     if (isPrincipalOrStaff && !principalModules.has(moduleName || '')) {
       return NextResponse.json({ success: false, error: 'Staff can manage timetable records for their own branch only.' }, { status: 403 });
@@ -140,7 +156,18 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { module: moduleName, action = 'save', recordId, recordData } = body;
-    const principalModules = new Set(['timetable', 'teacher_subjects', 'teacher_availability', 'substitutions', 'subjects']);
+    const principalModules = new Set([
+      'timetable',
+      'teacher_subjects',
+      'teacher_availability',
+      'substitutions',
+      'subjects',
+      'bell_plans',
+      'calendar_configs',
+      'timetable_versions',
+      'academic_outbox',
+      'import_staging',
+    ]);
     const isPrincipalOrStaff = authContext.profile.role === 'principal' || authContext.profile.assignedDuties?.canManageTimetable === true;
     if (isPrincipalOrStaff && !principalModules.has(moduleName)) {
       return NextResponse.json({ success: false, error: 'Staff can manage timetable records for their own branch only.' }, { status: 403 });
@@ -163,15 +190,32 @@ export async function POST(request: Request) {
 
     // Reject cross-branch edits and deletions before any Admin SDK mutation.
     // Admin SDK bypasses Firestore client rules, so this check is mandatory.
+    const deterministicUpsertModules = new Set([
+      'bell_plans',
+      'calendar_configs',
+      'timetable_versions',
+      'teacher_subjects',
+      'teacher_availability',
+      'import_staging',
+    ]);
+    if (moduleName === 'timetable' && (recordData?.isSubstitution === true || recordData?.substitutionTeacherId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Recurring timetable slots cannot store dated substitutions. Use /api/academics/timetable-substitution instead.',
+        },
+        { status: 400 }
+      );
+    }
     if (recordId) {
       if (typeof recordId !== 'string' || !recordId.trim() || recordId.includes('/')) {
         return NextResponse.json({ success: false, error: 'Invalid record ID.' }, { status: 400 });
       }
       const existing = await db.collection(targetCollection).doc(recordId).get();
-      if (!existing.exists) {
+      if (!existing.exists && !deterministicUpsertModules.has(moduleName)) {
         return NextResponse.json({ success: false, error: 'Record not found.' }, { status: 404 });
       }
-      if (authContext.isBranch && String(existing.data()?.branchId || '') !== String(authContext.profile.branchId || '')) {
+      if (existing.exists && authContext.isBranch && String(existing.data()?.branchId || '') !== String(authContext.profile.branchId || '')) {
         return NextResponse.json({ success: false, error: 'Cross-branch modification denied.' }, { status: 403 });
       }
     }

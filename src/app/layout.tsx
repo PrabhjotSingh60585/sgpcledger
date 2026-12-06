@@ -63,7 +63,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full">
+    <html lang="en" translate="no" suppressHydrationWarning className="h-full notranslate">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -71,7 +71,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
-      <body className={cn('font-body antialiased h-full min-h-full overflow-x-hidden', inter.variable)} suppressHydrationWarning>
+      <body className={cn('font-body antialiased h-full min-h-full overflow-x-hidden notranslate', inter.variable)} suppressHydrationWarning>
         <Providers>
           {children}
         </Providers>

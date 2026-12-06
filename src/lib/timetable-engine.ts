@@ -1,4 +1,12 @@
 import type { DayOfWeek, TimetablePeriod, TeacherSubjectMapping, TeacherAvailability, Employee } from '@/lib/types';
+import {
+  intervalsOverlap,
+  isTeacherEligibleForSlot,
+  matchesEmployeeIdentity,
+  resolveSlotInterval,
+  validateTimetableSlotStrict,
+} from '@/lib/academics/timetable-pro-engine';
+import type { ExtendedTeacherAvailability } from '@/lib/academics/timetable-pro-types';
 
 export interface ConflictCheckResult {
   hasConflict: boolean;
@@ -8,13 +16,8 @@ export interface ConflictCheckResult {
 }
 
 /**
- * Validates a candidate timetable slot against:
- * 1. Teacher double-booking (same teacher, same day, same period number).
- * 2. Class double-booking (same class, same day, same period number).
- * 3. Room double-booking (same room, same day, same period number).
- * 4. Teacher availability (day or period marked unavailable).
- * 5. Workload limits (daily max / weekly max).
- * 6. Teacher-subject mapping qualification.
+ * Validates a candidate timetable slot against strict interval overlap, branch isolation,
+ * teacher availability, workload limits, and fail-closed subject/class qualification.
  */
 export function validateTimetableSlot({
   candidate,
@@ -27,6 +30,8 @@ export function validateTimetableSlot({
   candidate: {
     day: DayOfWeek;
     periodNumber: number;
+    startTime?: string;
+    endTime?: string;
     className: string;
     section?: string;
     subject: string;
@@ -41,125 +46,100 @@ export function validateTimetableSlot({
   excludePeriodId?: string;
   allowSubjectOverride?: boolean;
 }): ConflictCheckResult {
-  const activePeriods = existingPeriods.filter(p => p.id !== excludePeriodId);
+  const activePeriods = existingPeriods.filter((p) => p.id !== excludePeriodId);
 
-  // 1. Class double booking
-  const classConflict = activePeriods.find(
-    p => p.day === candidate.day &&
-         p.periodNumber === candidate.periodNumber &&
-         p.className.trim().toLowerCase() === candidate.className.trim().toLowerCase() &&
-         (!candidate.section || !p.section || p.section.trim().toLowerCase() === candidate.section.trim().toLowerCase())
-  );
-  if (classConflict) {
+  const strict = validateTimetableSlotStrict({
+    candidate: {
+      id: excludePeriodId,
+      branchId: candidate.branchId || 'main_branch',
+      periodNumber: candidate.periodNumber,
+      startTime: candidate.startTime || '',
+      endTime: candidate.endTime || '',
+      day: candidate.day,
+      classId: candidate.className,
+      className: candidate.className,
+      section: candidate.section,
+      subject: candidate.subject,
+      teacherId: candidate.teacherId,
+      teacherName: candidate.teacherName,
+      roomNumber: candidate.roomNumber,
+    },
+    existingPeriods: activePeriods,
+    mappings,
+    allowOverride: allowSubjectOverride,
+  });
+
+  if (strict.hasConflict) {
+    const mappedType: ConflictCheckResult['type'] =
+      strict.type === 'teacher_overlap' || strict.type === 'missing_teacher'
+        ? 'teacher_double_booked'
+        : strict.type === 'class_overlap'
+          ? 'class_double_booked'
+          : strict.type === 'room_overlap'
+            ? 'room_double_booked'
+            : 'subject_unmapped';
     return {
       hasConflict: true,
-      type: 'class_double_booked',
-      message: `Class ${candidate.className} is already assigned to "${classConflict.subject}" (${classConflict.teacherName || 'Faculty'}) in Period ${candidate.periodNumber} on ${candidate.day}.`,
-      conflictingPeriod: classConflict,
+      type: mappedType,
+      message: strict.message,
+      conflictingPeriod: strict.conflictingPeriod,
     };
   }
 
-  // If a teacher is assigned, check teacher conflicts
-  const teacherName = candidate.teacherName?.trim();
-  const teacherId = candidate.teacherId;
-  if (teacherName && teacherName !== 'Assigned Faculty' && teacherName !== 'Unassigned') {
-    // 2. Teacher double booking
-    const teacherConflict = activePeriods.find(
-      p => p.day === candidate.day &&
-           p.periodNumber === candidate.periodNumber &&
-           ((teacherId && (p.teacherId === teacherId || p.substitutionTeacherId === teacherId)) ||
-            (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase()) ||
-            (p.substitutionTeacherName && p.substitutionTeacherName.trim().toLowerCase() === teacherName.toLowerCase()))
+  // Availability & workload limits check
+  const candBranch = String(candidate.branchId || 'main_branch').trim();
+  const avail = availabilities.find((a) => {
+    if (String(a.branchId || candBranch).trim() !== candBranch) return false;
+    if (candidate.teacherId && a.teacherId === candidate.teacherId) return true;
+    return Boolean(
+      candidate.teacherName &&
+        a.teacherName.trim().toLowerCase() === candidate.teacherName.trim().toLowerCase()
     );
-    if (teacherConflict) {
+  }) as ExtendedTeacherAvailability | undefined;
+
+  if (avail) {
+    if (avail.availableDays && !avail.availableDays.includes(candidate.day)) {
       return {
         hasConflict: true,
-        type: 'teacher_double_booked',
-        message: `${teacherName} is already teaching ${teacherConflict.className} (${teacherConflict.subject}) in Period ${candidate.periodNumber} on ${candidate.day}.`,
-        conflictingPeriod: teacherConflict,
+        type: 'teacher_unavailable',
+        message: `${candidate.teacherName || 'Teacher'} is marked unavailable on ${candidate.day}.`,
+      };
+    }
+    const unavailPeriods = avail.unavailablePeriods?.[candidate.day] || [];
+    const periodState = avail.periodStates?.[candidate.day]?.[candidate.periodNumber];
+    if (unavailPeriods.includes(candidate.periodNumber) || periodState === 'BLOCKED' || periodState === 'PROTECTED') {
+      return {
+        hasConflict: true,
+        type: 'teacher_unavailable',
+        message: `Period ${candidate.periodNumber} on ${candidate.day} is marked ${periodState || 'unavailable'} for ${candidate.teacherName || 'Teacher'}.`,
       };
     }
 
-    // 3. Teacher availability check
-    const avail = availabilities.find(
-      a => (teacherId && a.teacherId === teacherId) || (a.teacherName && a.teacherName.trim().toLowerCase() === teacherName.toLowerCase())
+    const teacherDayPeriods = activePeriods.filter(
+      (p) =>
+        String(p.branchId || candBranch).trim() === candBranch &&
+        p.day === candidate.day &&
+        ((candidate.teacherId && p.teacherId === candidate.teacherId) ||
+          (candidate.teacherName && p.teacherName?.trim().toLowerCase() === candidate.teacherName.trim().toLowerCase()))
     );
-    if (avail) {
-      if (avail.availableDays && !avail.availableDays.includes(candidate.day)) {
-        return {
-          hasConflict: true,
-          type: 'teacher_unavailable',
-          message: `${teacherName} is marked unavailable on ${candidate.day}.`,
-        };
-      }
-      const unavailPeriodsForDay = avail.unavailablePeriods?.[candidate.day] || [];
-      if (unavailPeriodsForDay.includes(candidate.periodNumber)) {
-        return {
-          hasConflict: true,
-          type: 'teacher_unavailable',
-          message: `${teacherName} is marked unavailable / free in Period ${candidate.periodNumber} on ${candidate.day}.`,
-        };
-      }
-
-      // Workload limits
-      const teacherDayCount = activePeriods.filter(
-        p => p.day === candidate.day &&
-             ((teacherId && p.teacherId === teacherId) || (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase()))
-      ).length;
-      if (avail.maxDailyPeriods && teacherDayCount >= avail.maxDailyPeriods) {
-        return {
-          hasConflict: true,
-          type: 'workload_exceeded',
-          message: `${teacherName} has reached their maximum daily limit of ${avail.maxDailyPeriods} periods on ${candidate.day}.`,
-        };
-      }
-
-      const teacherWeekCount = activePeriods.filter(
-        p => (teacherId && p.teacherId === teacherId) || (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase())
-      ).length;
-      if (avail.maxWeeklyPeriods && teacherWeekCount >= avail.maxWeeklyPeriods) {
-        return {
-          hasConflict: true,
-          type: 'workload_exceeded',
-          message: `${teacherName} has reached their weekly limit of ${avail.maxWeeklyPeriods} periods.`,
-        };
-      }
-    }
-
-    // 4. Teacher-subject mapping qualification
-    if (!allowSubjectOverride && candidate.subject) {
-      const mapping = mappings.find(
-        m => (teacherId && m.teacherId === teacherId) || (m.teacherName && m.teacherName.trim().toLowerCase() === teacherName.toLowerCase())
-      );
-      if (mapping) {
-        const subLower = candidate.subject.trim().toLowerCase();
-        const isPrimary = (mapping.primarySubjects || []).some(s => s.trim().toLowerCase() === subLower);
-        const isSecondary = (mapping.secondarySubjects || []).some(s => s.trim().toLowerCase() === subLower);
-        if (!isPrimary && !isSecondary) {
-          return {
-            hasConflict: true,
-            type: 'subject_unmapped',
-            message: `${teacherName} is not mapped to teach "${candidate.subject}". Registered subjects: ${[...(mapping.primarySubjects || []), ...(mapping.secondarySubjects || [])].join(', ') || 'None'}. (Admin override required).`,
-          };
-        }
-      }
-    }
-  }
-
-  // 5. Room double booking
-  const room = candidate.roomNumber?.trim();
-  if (room && room !== 'N/A' && room !== 'TBA') {
-    const roomConflict = activePeriods.find(
-      p => p.day === candidate.day &&
-           p.periodNumber === candidate.periodNumber &&
-           p.roomNumber && p.roomNumber.trim().toLowerCase() === room.toLowerCase()
+    const teacherWeekPeriods = activePeriods.filter(
+      (p) =>
+        String(p.branchId || candBranch).trim() === candBranch &&
+        ((candidate.teacherId && p.teacherId === candidate.teacherId) ||
+          (candidate.teacherName && p.teacherName?.trim().toLowerCase() === candidate.teacherName.trim().toLowerCase()))
     );
-    if (roomConflict) {
+    if (avail.maxDailyPeriods && teacherDayPeriods.length >= avail.maxDailyPeriods) {
       return {
         hasConflict: true,
-        type: 'room_double_booked',
-        message: `Room "${room}" is already allocated to ${roomConflict.className} (${roomConflict.subject}) in Period ${candidate.periodNumber} on ${candidate.day}.`,
-        conflictingPeriod: roomConflict,
+        type: 'workload_exceeded',
+        message: `${candidate.teacherName || 'Teacher'} reached max daily workload (${avail.maxDailyPeriods} periods).`,
+      };
+    }
+    if (avail.maxWeeklyPeriods && teacherWeekPeriods.length >= avail.maxWeeklyPeriods) {
+      return {
+        hasConflict: true,
+        type: 'workload_exceeded',
+        message: `${candidate.teacherName || 'Teacher'} reached max weekly workload (${avail.maxWeeklyPeriods} periods).`,
       };
     }
   }
@@ -183,13 +163,17 @@ export interface TeacherSlotSuggestion {
 }
 
 /**
- * Deterministically ranks and suggests eligible teachers for a given class, subject, day, and period slot.
+ * Deterministically ranks and suggests strictly eligible teachers for a given class, subject, day, and period slot.
+ * Fail-closed: teachers without an approved subject/class mapping are never suggested.
  */
 export function getAutomaticTeacherSuggestions({
   day,
   periodNumber,
+  startTime,
+  endTime,
   className,
   subject,
+  branchId = 'main_branch',
   employees,
   mappings,
   availabilities,
@@ -197,111 +181,109 @@ export function getAutomaticTeacherSuggestions({
 }: {
   day: DayOfWeek;
   periodNumber: number;
+  startTime?: string;
+  endTime?: string;
   className: string;
   subject: string;
+  branchId?: string;
   employees: Employee[];
   mappings: TeacherSubjectMapping[];
   availabilities: TeacherAvailability[];
   existingPeriods: TimetablePeriod[];
 }): TeacherSlotSuggestion[] {
   const suggestions: TeacherSlotSuggestion[] = [];
-  const subLower = subject.trim().toLowerCase();
-  const classLower = className.trim().toLowerCase();
+  const targetInterval = resolveSlotInterval({ periodNumber, startTime: startTime || '', endTime: endTime || '' });
 
-  // Active teaching staff
-  const teachingStaff = (employees || []).filter(
-    e => e.facultyType === 'Teaching' || !e.facultyType
-  );
+  const teachingStaff = (employees || []).filter((e) => {
+    if (e.branchId && String(e.branchId).trim() !== branchId) return false;
+    return e.facultyType === 'Teaching' || !e.facultyType;
+  });
 
-  teachingStaff.forEach(emp => {
+  teachingStaff.forEach((emp) => {
     const teacherId = emp.id;
     const teacherName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Staff';
 
-    // Check if teacher is already busy at this day & period
-    const isBusy = existingPeriods.some(
-      p => p.day === day &&
-           p.periodNumber === periodNumber &&
-           (p.teacherId === teacherId || (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase()))
-    );
-    if (isBusy) return; // Completely busy at this exact slot
-
     const mapping = mappings.find(
-      m => m.teacherId === teacherId || m.teacherName.trim().toLowerCase() === teacherName.toLowerCase()
+      (m) =>
+        String(m.branchId || branchId).trim() === branchId &&
+        matchesEmployeeIdentity({ teacherId: m.teacherId, teacherName: m.teacherName }, emp)
     );
+    const elig = isTeacherEligibleForSlot({
+      mapping,
+      subject,
+      className,
+      mode: 'substitution',
+    });
+    if (!elig.eligible) return;
+
+    // Interval overlap busy check
+    const isBusy = existingPeriods.some((p) => {
+      if (String(p.branchId || branchId).trim() !== branchId) return false;
+      if (p.day !== day) return false;
+      if (!matchesEmployeeIdentity({ teacherId: p.teacherId, teacherName: p.teacherName }, emp)) return false;
+      const pInterval = resolveSlotInterval(p);
+      return intervalsOverlap(targetInterval.startMin, targetInterval.endMin, pInterval.startMin, pInterval.endMin);
+    });
+    if (isBusy) return;
+
     const avail = availabilities.find(
-      a => a.teacherId === teacherId || a.teacherName.trim().toLowerCase() === teacherName.toLowerCase()
-    );
-
-    const isPrimary = Boolean(mapping?.primarySubjects?.some(s => s.trim().toLowerCase() === subLower));
-    const isSecondary = Boolean(mapping?.secondarySubjects?.some(s => s.trim().toLowerCase() === subLower));
-    const isClassMapped = Boolean(mapping?.classes?.some(c => c.trim().toLowerCase() === classLower));
-
-    // Availability rules
-    let isAvailable = true;
-    const reasons: string[] = [];
+      (a) =>
+        String(a.branchId || branchId).trim() === branchId &&
+        matchesEmployeeIdentity({ teacherId: a.teacherId, teacherName: a.teacherName }, emp)
+    ) as ExtendedTeacherAvailability | undefined;
 
     if (avail) {
-      if (avail.availableDays && !avail.availableDays.includes(day)) {
-        isAvailable = false;
-        reasons.push(`Unavailable on ${day}`);
-      }
+      if (avail.availableDays && !avail.availableDays.includes(day)) return;
       const unavail = avail.unavailablePeriods?.[day] || [];
-      if (unavail.includes(periodNumber)) {
-        isAvailable = false;
-        reasons.push(`Period ${periodNumber} marked unavailable / free`);
+      const periodState = avail.periodStates?.[day]?.[periodNumber];
+      if (
+        unavail.includes(periodNumber) ||
+        periodState === 'BLOCKED' ||
+        periodState === 'PROTECTED' ||
+        periodState === 'RELIEF_RESERVED'
+      ) {
+        return;
       }
     }
 
-    // Workload computation
     const currentDayPeriods = existingPeriods.filter(
-      p => p.day === day &&
-           (p.teacherId === teacherId || (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase()))
+      (p) =>
+        String(p.branchId || branchId).trim() === branchId &&
+        p.day === day &&
+        matchesEmployeeIdentity({ teacherId: p.teacherId, teacherName: p.teacherName }, emp)
     ).length;
 
     const currentWeeklyPeriods = existingPeriods.filter(
-      p => p.teacherId === teacherId || (p.teacherName && p.teacherName.trim().toLowerCase() === teacherName.toLowerCase())
+      (p) =>
+        String(p.branchId || branchId).trim() === branchId &&
+        matchesEmployeeIdentity({ teacherId: p.teacherId, teacherName: p.teacherName }, emp)
     ).length;
 
     const maxDaily = avail?.maxDailyPeriods || mapping?.maxPeriodsPerDay || 6;
     const maxWeekly = avail?.maxWeeklyPeriods || mapping?.maxPeriodsPerWeek || 30;
+    if (currentDayPeriods >= maxDaily || currentWeeklyPeriods >= maxWeekly) return;
 
-    if (currentDayPeriods >= maxDaily) {
-      isAvailable = false;
-      reasons.push(`Day workload maxed (${currentDayPeriods}/${maxDaily})`);
-    }
-    if (currentWeeklyPeriods >= maxWeekly) {
-      isAvailable = false;
-      reasons.push(`Week workload maxed (${currentWeeklyPeriods}/${maxWeekly})`);
-    }
-
-    if (!isAvailable) return;
-
-    // Calculate score
     let score = 0;
-    if (isPrimary) {
-      score += 100;
-      reasons.push('Primary subject expert');
-    } else if (isSecondary) {
-      score += 60;
-      reasons.push('Secondary subject qualified');
-    }
+    const reasons: string[] = [elig.reason];
+    if (elig.tier === 'PRIMARY') score += 100;
+    else if (elig.tier === 'SECONDARY') score += 60;
+    else if (elig.tier === 'APPROVED_SUB_PAIR') score += 45;
 
-    if (isClassMapped) {
-      score += 30;
-      reasons.push(`Mapped to ${className}`);
-    }
+    const isClassMapped = Boolean(
+      mapping?.classes?.some((c) => c.trim().toLowerCase() === className.trim().toLowerCase())
+    );
+    if (isClassMapped) score += 30;
+    if (avail?.periodStates?.[day]?.[periodNumber] === 'RELIEF_AVAILABLE') score += 20;
 
-    // Workload balancing bonus: lower workload gets higher priority
-    const remainingDailySlots = Math.max(0, maxDaily - currentDayPeriods);
-    score += remainingDailySlots * 5;
+    score += Math.max(0, maxDaily - currentDayPeriods) * 5;
 
     suggestions.push({
       teacherId,
       teacherName,
-      isPrimarySubject: isPrimary,
-      isSecondarySubject: isSecondary,
+      isPrimarySubject: elig.tier === 'PRIMARY',
+      isSecondarySubject: elig.tier === 'SECONDARY',
       isClassMapped,
-      isAvailable,
+      isAvailable: true,
       currentDayPeriods,
       currentWeeklyPeriods,
       maxDailyPeriods: maxDaily,
@@ -313,4 +295,3 @@ export function getAutomaticTeacherSuggestions({
 
   return suggestions.sort((a, b) => b.eligibilityScore - a.eligibilityScore);
 }
-

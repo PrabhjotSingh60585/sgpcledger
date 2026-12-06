@@ -365,6 +365,22 @@ export function LeaveHubClient() {
 
             await verifyLeaveRequestByHR(id, hrRemarks, hrName);
 
+            if (leave && currentUser) {
+                currentUser.getIdToken().then((token) =>
+                    fetch('/api/academics/outbox', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({
+                            action: 'emit_and_process',
+                            branchId: (leave as any).branchId || currentUserProfile?.branchId || 'main_branch',
+                            eventType: 'LEAVE_SUBMITTED',
+                            entityId: id,
+                            leaveRequest: { ...leave, type: newType || leave.type },
+                        }),
+                    })
+                ).catch((err) => console.warn('Academic outbox LEAVE_SUBMITTED sync skipped:', err));
+            }
+
             // Forward alert email to Branch
             const branchRecipients = (allUsers || [])
                 .filter(u => u.role === 'branch' && u.email)
@@ -412,6 +428,22 @@ export function LeaveHubClient() {
             const branchAdminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
 
             await approveLeaveRequestFinal(id, branchRemarks, branchAdminName);
+
+            if (leave && currentUser) {
+                currentUser.getIdToken().then((token) =>
+                    fetch('/api/academics/outbox', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({
+                            action: 'emit_and_process',
+                            branchId: (leave as any).branchId || currentUserProfile?.branchId || 'main_branch',
+                            eventType: 'LEAVE_APPROVED',
+                            entityId: id,
+                            leaveRequest: leave,
+                        }),
+                    })
+                ).catch((err) => console.warn('Academic outbox LEAVE_APPROVED sync skipped:', err));
+            }
 
             if (targetEmail && leave && emp) {
                 try {
@@ -531,6 +563,22 @@ export function LeaveHubClient() {
             const rejectedBy = currentUserProfile?.displayName || currentUser?.displayName || 'Institutional Administration';
 
             await rejectLeaveRequest(id, rejectionReason, rejectedBy);
+
+            if (leave && currentUser) {
+                currentUser.getIdToken().then((token) =>
+                    fetch('/api/academics/outbox', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({
+                            action: 'emit_and_process',
+                            branchId: (leave as any).branchId || currentUserProfile?.branchId || 'main_branch',
+                            eventType: 'LEAVE_REJECTED',
+                            entityId: id,
+                            leaveRequest: leave,
+                        }),
+                    })
+                ).catch((err) => console.warn('Academic outbox LEAVE_REJECTED sync skipped:', err));
+            }
 
             if (targetEmail && leave && emp) {
                 try {
