@@ -200,22 +200,22 @@ export function AcademicCommandCentre() {
       {/* Main Academic Tabs Navigation */}
       <Tabs value={activeTopTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="w-full">
-          <TabsList className="h-auto w-full min-w-full bg-white/95 dark:bg-slate-900/90 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList className="h-auto w-full min-w-full bg-[#F1F4F8] dark:bg-slate-900 p-1 rounded-[3px] border border-[#CBD5E1] dark:border-slate-700 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1">
             {[
-              { value: 'overview', label: 'Overview', icon: BarChart3, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-violet-600 data-[state=active]:text-white' },
-              { value: 'students', label: 'Students', icon: Users, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600 data-[state=active]:text-white' },
-              { value: 'classes', label: 'Classes', icon: Layers, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white' },
-              { value: 'promotions_credentials', label: 'Promotions', icon: GraduationCap, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-purple-600 data-[state=active]:text-white' },
-              { value: 'studio', label: 'Timetable', icon: CalendarDays, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-600 data-[state=active]:to-orange-600 data-[state=active]:text-white' },
-              { value: 'performance', label: 'Performance', icon: BarChart3, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-600 data-[state=active]:to-blue-600 data-[state=active]:text-white' },
-              { value: 'enrichment', label: 'Enrichment', icon: Trophy, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-rose-600 data-[state=active]:to-pink-600 data-[state=active]:text-white' },
-              { value: 'services', label: 'Services', icon: Building, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-600 data-[state=active]:to-amber-600 data-[state=active]:text-white' },
-              { value: 'alumni', label: 'Alumni Desk', icon: Heart, activeClass: 'data-[state=active]:bg-gradient-to-r data-[state=active]:from-cyan-600 data-[state=active]:to-sky-600 data-[state=active]:text-white' },
+              { value: 'overview', label: 'Overview', icon: BarChart3 },
+              { value: 'students', label: 'Students', icon: Users },
+              { value: 'classes', label: 'Classes', icon: Layers },
+              { value: 'promotions_credentials', label: 'Promotions', icon: GraduationCap },
+              { value: 'studio', label: 'Timetable', icon: CalendarDays },
+              { value: 'performance', label: 'Performance', icon: BarChart3 },
+              { value: 'enrichment', label: 'Enrichment', icon: Trophy },
+              { value: 'services', label: 'Services', icon: Building },
+              { value: 'alumni', label: 'Alumni Desk', icon: Heart },
             ].map(tab => (
               <TabsTrigger
                 key={tab.value}
                 value={tab.value}
-                className={`flex items-center justify-center gap-1.5 h-10 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 transition-all data-[state=active]:shadow-md truncate ${tab.activeClass}`}
+                className="flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-[3px] text-xs font-bold text-[#172B45] dark:text-slate-200 border border-transparent hover:bg-white/80 dark:hover:bg-slate-800 data-[state=active]:bg-[#173B66] data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-b-[#D4A843] transition-colors truncate"
               >
                 <tab.icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{tab.label}</span>

@@ -23,6 +23,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
+import { evaluateSafeArithmetic } from '@/lib/calculator/safe-arithmetic';
 import { Badge } from '../ui/badge';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -129,7 +130,7 @@ function BasicCalculator({ isOpen }: { isOpen: boolean }) {
       } else {
         const baseExpression = expression.substring(0, lastOpIndex + 1);
         const lastNumber = parseFloat(expression.substring(lastOpIndex + 1));
-        const baseValue = eval(expression.substring(0, lastOpIndex).replace(/×/g, '*').replace(/÷/g, '/'));
+        const baseValue = evaluateSafeArithmetic(expression.substring(0, lastOpIndex));
         const percentageOf = baseValue || 0;
         const percentageValue = percentageOf * (lastNumber / 100);
         setExpression(baseExpression + String(percentageValue));
@@ -145,7 +146,7 @@ function BasicCalculator({ isOpen }: { isOpen: boolean }) {
     exitCheckMode();
     if (!expression || expression === 'Error') return;
     try {
-      const result = eval(expression.replace(/×/g, '*').replace(/÷/g, '/'));
+      const result = evaluateSafeArithmetic(expression);
       const fullExpression = `${expression} = ${result}`;
       setHistory(prev => [...prev, fullExpression].slice(-10));
       setExpression(String(result));

@@ -144,18 +144,24 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
   const dayReceipts = feeSummary.receipts;
 
   const dayExpenses = React.useMemo(() => {
-    return (expenses || []).filter((e) => {
+    return (expenses || []).filter((e: any) => {
+      const st = String(e.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'rejected' || st === 'reversed') return false;
+      if (branchKeys !== 'all' && !matchesBranchKeys(e, branchKeys)) return false;
       const eDate = String(e.date || '').slice(0, 10);
       return eDate === closingDate;
     });
-  }, [expenses, closingDate]);
+  }, [expenses, branchKeys, closingDate]);
 
   const dayAdvances = React.useMemo(() => {
-    return (advances || []).filter((a) => {
+    return (advances || []).filter((a: any) => {
+      const st = String(a.status || '').toLowerCase();
+      if (st === 'cancelled' || st === 'rejected' || st === 'reversed') return false;
+      if (branchKeys !== 'all' && !matchesBranchKeys(a, branchKeys)) return false;
       const aDate = String(a.date || '').slice(0, 10);
       return aDate === closingDate;
     });
-  }, [advances, closingDate]);
+  }, [advances, branchKeys, closingDate]);
 
   // Cash Inflows & Outflows
   const cashDonationsToday = React.useMemo(() => {
@@ -204,7 +210,7 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
     return expCash + advCash;
   }, [dayExpenses, dayAdvances]);
 
-  const expectedClosingCash = Math.max(0, openingCash + cashReceivedToday - cashPaidToday);
+  const expectedClosingCash = Number((openingCash + cashReceivedToday - cashPaidToday).toFixed(2));
 
   // Physical Cash Counted
   const actualPhysicalCash = React.useMemo(() => {
@@ -286,16 +292,22 @@ export function DailyClosingWizard({ open, onOpenChange, selectedDate }: DailyCl
         denominations,
       };
 
-      await saveDailyClosing(payload);
+      const idempotencyKey = `close_${currentBranchId}_${closingDate}_${status}_${Date.now()}`;
+      const token = currentUser ? await currentUser.getIdToken() : '';
+      const response = await fetch('/api/branch/daily-closing', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ ...payload, idempotencyKey }),
+      });
+      const responseJson = await response.json().catch(() => ({}));
+      if (!response.ok || responseJson?.error) {
+        throw new Error(responseJson?.error || `Server rejected closing (HTTP ${response.status})`);
+      }
 
-      // Optional: push to server endpoint for audited record
-      try {
-        await fetch('/api/branch/daily-closing', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch (_) {}
+      await saveDailyClosing(payload);
 
       toast({
         title: status === 'locked' ? 'Day Successfully Closed & Locked' : 'Daily Closing Draft Saved',

@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { collectAllowlistedBackupStores, validateBackupRestorePayload } from '@/lib/offline/backup-manifest';
 import { useAuth, useFirestore } from '@/firebase';
 import {
   RefreshCw,
@@ -169,38 +170,30 @@ export function CloudSyncDiagnosticsDialog({
     setBackingUp(true);
     try {
       const api = (window as any).electronAPI;
-      const localDump: Record<string, string> = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('sgpc_')) {
-          localDump[k] = localStorage.getItem(k) || '';
-        }
-      }
+      const manifest = collectAllowlistedBackupStores(localStorage, branchId);
       if (api?.createEncryptedBackup) {
-        const res = await api.createEncryptedBackup({
-          exportedAt: new Date().toISOString(),
-          branchId,
-          keysCount: Object.keys(localDump).length,
-          localStorageData: localDump,
-        });
+        const res = await api.createEncryptedBackup(manifest);
         if (res?.success) {
           toast({
             title: 'Encrypted Local Backup Created',
-            description: `${res.fileName} (${Math.round((res.bytes || 0) / 1024)} KB, AES-256-GCM)`,
+            description: `${res.fileName} (${Math.round((res.bytes || 0) / 1024)} KB, AES-256-GCM · ${manifest.keysCount} stores, ${manifest.excludedKeysCount} sensitive keys excluded)`,
           });
           await runVerifiedProbe();
         } else {
           toast({ variant: 'destructive', title: 'Backup Failed', description: res?.error || 'Could not write backup.' });
         }
       } else {
-        const blob = new Blob([JSON.stringify(localDump, null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `sgpc-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `sgpc-workspace-prefs-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        toast({ title: 'Local Backup Downloaded' });
+        toast({
+          title: 'Workspace Preferences Exported (Unencrypted JSON)',
+          description: `Exported ${manifest.keysCount} non-credential preference store(s); ${manifest.excludedKeysCount} sensitive keys excluded.`,
+        });
       }
     } finally {
       setBackingUp(false);
@@ -211,15 +204,18 @@ export function CloudSyncDiagnosticsDialog({
     const api = (window as any).electronAPI;
     if (!api?.restoreLocalBackup) return;
     const res = await api.restoreLocalBackup(fileName);
-    if (res?.success && res?.data?.localStorageData) {
-      for (const [k, v] of Object.entries(res.data.localStorageData)) {
-        if (k.startsWith('sgpc_') && typeof v === 'string') {
-          localStorage.setItem(k, v);
-        }
+    if (res?.success && res?.data) {
+      const check = validateBackupRestorePayload(res.data, branchId);
+      if (!check.valid) {
+        toast({ variant: 'destructive', title: 'Restore Blocked', description: check.reason });
+        return;
+      }
+      for (const [k, v] of check.safeEntries) {
+        localStorage.setItem(k, v);
       }
       toast({
         title: 'Backup Restored Successfully',
-        description: `Restored ${Object.keys(res.data.localStorageData).length} local workspace stores from ${fileName}.`,
+        description: `Restored ${check.safeEntries.length} allowlisted store(s) from ${fileName} (${check.rejectedKeys.length} non-allowlisted key(s) skipped).`,
       });
     } else {
       toast({ variant: 'destructive', title: 'Restore Failed', description: res?.error || 'Invalid backup file.' });

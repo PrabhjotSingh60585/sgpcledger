@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   const db = getAdminDb();
   if (!db) return jsonError('Database unavailable.', 503);
 
-  let body: Partial<DailyClosingRecord> & { reopenReason?: string };
+  let body: Partial<DailyClosingRecord> & { reopenReason?: string; idempotencyKey?: string };
   try {
     body = await request.json();
   } catch {
@@ -136,22 +136,43 @@ export async function POST(request: Request) {
         return { status: 200, message: 'Daily closing reopened for corrections.' };
       }
 
-      // If already locked and not reopening, disallow mutation
-      if (existing && existing.status === 'locked' && body.status !== 'locked') {
+      // If already locked and not reopening, enforce idempotent replay or reject locked->locked mutation
+      if (existing && existing.status === 'locked' && body.status !== 'draft') {
+        const incomingKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+        if (incomingKey && (existing as any).idempotencyKey === incomingKey) {
+          return { status: 200, message: 'Daily closing already locked (idempotent replay).', replayed: true };
+        }
         return { status: 423, error: 'This date is already closed and locked. Request authorized reopening first.' };
       }
 
-      const expectedCash = Number(body.expectedClosingCash || 0);
+      const validStatuses = new Set(['draft', 'submitted', 'locked']);
+      const targetStatus = validStatuses.has(String(body.status)) ? String(body.status) : 'submitted';
+
+      const numericFields = [
+        body.openingCashBalance,
+        body.cashReceivedToday,
+        body.cashPaidToday,
+        body.expectedClosingCash,
+        body.actualPhysicalCash,
+      ];
+      if (numericFields.some((v) => v !== undefined && !Number.isFinite(Number(v)))) {
+        return { status: 400, error: 'All monetary closing fields must be finite numbers.' };
+      }
+
+      const openingBal = Number(body.openingCashBalance || 0);
+      const cashIn = Number(body.cashReceivedToday || 0);
+      const cashOut = Number(body.cashPaidToday || 0);
+      const expectedCash = Number((openingBal + cashIn - cashOut).toFixed(2));
       const actualCash = Number(body.actualPhysicalCash || 0);
       const variance = Number((actualCash - expectedCash).toFixed(2));
 
-      const payload: DailyClosingRecord = {
+      const payload: DailyClosingRecord & { idempotencyKey?: string } = {
         id: docId,
         branchId,
         closingDate,
-        openingCashBalance: Number(body.openingCashBalance || 0),
-        cashReceivedToday: Number(body.cashReceivedToday || 0),
-        cashPaidToday: Number(body.cashPaidToday || 0),
+        openingCashBalance: openingBal,
+        cashReceivedToday: cashIn,
+        cashPaidToday: cashOut,
         expectedClosingCash: expectedCash,
         actualPhysicalCash: actualCash,
         cashVariance: variance,
@@ -161,12 +182,15 @@ export async function POST(request: Request) {
         unverifiedOnlinePaymentsCount: Number(body.unverifiedOnlinePaymentsCount || 0),
         vouchersGeneratedCount: Number(body.vouchersGeneratedCount || 0),
         missingSupportingDocsCount: Number(body.missingSupportingDocsCount || 0),
-        status: body.status || 'submitted',
+        status: targetStatus as DailyClosingRecord['status'],
         closedByUid: principal.uid,
         closedByName: principal.profile.displayName || principal.profile.name || principal.uid,
         closedAt: now,
         notes: String(body.notes || '').slice(0, 500),
         denominations: body.denominations || {},
+        ...(typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
+          ? { idempotencyKey: body.idempotencyKey.trim() }
+          : {}),
       };
 
       t.set(docRef, { ...payload, updatedAt: now }, { merge: true });

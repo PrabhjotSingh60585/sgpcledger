@@ -1,8 +1,8 @@
 # SGPC Ledger Desktop 6.0.0 (Native Windows MSI)
 
-- Package: `SGPC-Ledger-6.0.0-x64.msi` (183.64 MB)
+- Package: `SGPC-Ledger-6.0.0-x64.msi` (183.75 MB)
 - UpgradeCode: `{E5B3A7D2-9C41-4F8B-A10E-510C9A2B3D77}`
-- SHA-256: `bcac07bf2b5bffe7609387858c35c9e4b8ab77e6c508fb5d527450e7082fe70e`
+- SHA-256: `704e5bacaa962c91199d42aa4d781c2407e51d43a0495f66a04f11bd5c5f7fdf`
 
 ## Installation & Silent Deployment
 ```powershell

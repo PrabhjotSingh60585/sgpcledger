@@ -117,7 +117,8 @@ const PROVIDERS: ScanProvider[] = [
   {
     name: 'PollinationsKeyless',
     url: 'https://text.pollinations.ai/openai',
-    getKey: () => process.env.SCAN_BILL_KEYLESS_FALLBACK === 'false' ? undefined : 'free-unlimited-fallback',
+    // Disabled by default so financial/bill OCR data is never routed to unapproved keyless endpoints
+    getKey: () => (process.env.SCAN_BILL_KEYLESS_FALLBACK === 'true' ? 'free-unlimited-fallback' : undefined),
     model: 'openai',
     supportsJsonMode: false,
   },

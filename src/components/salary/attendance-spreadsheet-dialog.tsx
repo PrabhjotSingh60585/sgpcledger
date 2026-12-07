@@ -293,17 +293,34 @@ export function AttendanceSpreadsheetDialog({
   const [year, setYear] = React.useState<number>(initialYear || today.getFullYear());
   const [isFullscreen, setIsFullscreen] = React.useState(false);
 
+  // Single-source period synchronization: only sync when parent props actually change,
+  // never echo received props back to onPeriodChange in an effect.
+  const prevInitialPeriodRef = React.useRef<{ month?: number; year?: number }>({
+    month: initialMonth,
+    year: initialYear,
+  });
   React.useEffect(() => {
-    if (initialMonth && initialMonth !== month) setMonth(initialMonth);
-  }, [initialMonth, month]);
+    const prev = prevInitialPeriodRef.current;
+    const nextM = initialMonth && initialMonth >= 1 && initialMonth <= 12 ? initialMonth : undefined;
+    const nextY = initialYear && initialYear >= 2000 ? initialYear : undefined;
+    if (nextM && nextM !== prev.month) {
+      setMonth(nextM);
+    }
+    if (nextY && nextY !== prev.year) {
+      setYear(nextY);
+    }
+    prevInitialPeriodRef.current = { month: nextM ?? prev.month, year: nextY ?? prev.year };
+  }, [initialMonth, initialYear]);
 
-  React.useEffect(() => {
-    if (initialYear && initialYear !== year) setYear(initialYear);
-  }, [initialYear, year]);
-
-  React.useEffect(() => {
-    onPeriodChange?.(month, year);
-  }, [month, year, onPeriodChange]);
+  const commitPeriod = React.useCallback(
+    (nextMonth: number, nextYear: number) => {
+      if (nextMonth === month && nextYear === year) return;
+      setMonth(nextMonth);
+      setYear(nextYear);
+      onPeriodChange?.(nextMonth, nextYear);
+    },
+    [month, year, onPeriodChange]
+  );
 
   // Individual Attendance Record Inspection & Update Modal State
   const [isIndividualModalOpen, setIsIndividualModalOpen] = React.useState(false);
@@ -2050,7 +2067,7 @@ export function AttendanceSpreadsheetDialog({
           {/* Left: Period & File Operations */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <Select value={month.toString()} onValueChange={(v) => setMonth(Number(v))}>
+              <Select value={month.toString()} onValueChange={(v) => commitPeriod(Number(v), year)}>
                 <SelectTrigger className="h-9 w-32 rounded-xl font-black text-xs">
                   <SelectValue placeholder="Month" />
                 </SelectTrigger>
@@ -2063,7 +2080,7 @@ export function AttendanceSpreadsheetDialog({
                 </SelectContent>
               </Select>
 
-              <Select value={year.toString()} onValueChange={(v) => setYear(Number(v))}>
+              <Select value={year.toString()} onValueChange={(v) => commitPeriod(month, Number(v))}>
                 <SelectTrigger className="h-9 w-24 rounded-xl font-black text-xs">
                   <SelectValue placeholder="Year" />
                 </SelectTrigger>

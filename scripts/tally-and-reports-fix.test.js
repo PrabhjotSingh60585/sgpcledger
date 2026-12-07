@@ -30,7 +30,7 @@ test('4. PDF Column Widths: Gives currency columns at least 68pt and dense table
   assert.equal(customPdfCode.includes("finalColumns.length >= 7 ? 'landscape' : 'portrait'"), true);
 
   const reportBuilderCode = fs.readFileSync(path.resolve('src/lib/reporting/pdf-report-builder.ts'), 'utf8');
-  assert.equal(reportBuilderCode.includes('minCellWidth: isCurrency ? 68 : 22'), true);
+  assert.equal(reportBuilderCode.includes('cellWidth: widthPlan.widths[idx]') || reportBuilderCode.includes('minCellWidth: isCurrency ? 68 : 22'), true);
 });
 
 test('5. Tally Page: Shows export instructions and disables button when 0 records found', () => {

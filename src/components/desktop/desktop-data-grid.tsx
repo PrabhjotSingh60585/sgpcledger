@@ -87,6 +87,7 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
   });
   const [focusedRowIndex, setFocusedRowIndex] = React.useState<number>(-1);
   const [renderLimit, setRenderLimit] = React.useState<number>(VIRTUAL_WINDOW_STEP);
+  const [scrollTop, setScrollTop] = React.useState<number>(0);
   const [copiedNote, setCopiedNote] = React.useState<string>('');
 
   React.useEffect(() => {
@@ -113,12 +114,23 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
   });
 
   const allRows = table.getRowModel().rows;
-  const visibleRows = enableVirtualSlice ? allRows.slice(0, renderLimit) : allRows;
+  const ROW_ESTIMATE_PX = 34;
+  const VIRTUAL_OVERSCAN = 12;
+  const useWindowedVirtual = Boolean(enableVirtualSlice && allRows.length > 100);
+  const startIdx = useWindowedVirtual ? Math.max(0, Math.floor(scrollTop / ROW_ESTIMATE_PX) - VIRTUAL_OVERSCAN) : 0;
+  const endIdx = useWindowedVirtual
+    ? Math.min(allRows.length, startIdx + 40 + VIRTUAL_OVERSCAN * 2)
+    : (enableVirtualSlice ? Math.min(allRows.length, renderLimit) : allRows.length);
+  const visibleRows = allRows.slice(startIdx, endIdx);
+  const topSpacerPx = useWindowedVirtual ? startIdx * ROW_ESTIMATE_PX : 0;
+  const bottomSpacerPx = useWindowedVirtual ? Math.max(0, (allRows.length - endIdx) * ROW_ESTIMATE_PX) : 0;
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (!enableVirtualSlice) return;
     const el = e.currentTarget;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80 && renderLimit < allRows.length) {
+    if (useWindowedVirtual) {
+      setScrollTop(el.scrollTop);
+    } else if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80 && renderLimit < allRows.length) {
       setRenderLimit((prev) => Math.min(allRows.length, prev + VIRTUAL_WINDOW_STEP));
     }
   };
@@ -250,6 +262,11 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
               ))}
             </thead>
             <tbody className="divide-y divide-slate-200">
+              {topSpacerPx > 0 && (
+                <tr aria-hidden="true">
+                  <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} style={{ height: `${topSpacerPx}px`, padding: 0, border: 0 }} />
+                </tr>
+              )}
               {visibleRows.map((row, idx) => {
                 const editState = getRowEditState ? getRowEditState(row.original) : undefined;
                 const isSelected =
@@ -281,6 +298,11 @@ export function DesktopDataGrid<TData extends { id?: string; status?: string }>(
                   </tr>
                 );
               })}
+              {bottomSpacerPx > 0 && (
+                <tr aria-hidden="true">
+                  <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} style={{ height: `${bottomSpacerPx}px`, padding: 0, border: 0 }} />
+                </tr>
+              )}
             </tbody>
           </table>
         )}

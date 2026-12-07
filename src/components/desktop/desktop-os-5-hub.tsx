@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { evaluateWorkflowRuleDryRun, type WorkflowRuleId } from '@/lib/workflows/policy-evaluator';
 import {
   Activity,
   AlertTriangle,
@@ -149,7 +150,14 @@ export function DesktopOs5Hub() {
   const [copilotInput, setCopilotInput] = React.useState('');
   const [copilotBusy, setCopilotBusy] = React.useState(false);
   const [copilotHistory, setCopilotHistory] = React.useState<
-    Array<{ role: 'user' | 'assistant'; text: string; links?: Array<{ label: string; route: string }> }>
+    Array<{
+      role: 'user' | 'assistant';
+      text: string;
+      links?: Array<{ label: string; route: string }>;
+      provider?: string;
+      model?: string;
+      fallbackReason?: string;
+    }>
   >([
     {
       role: 'assistant',
@@ -181,7 +189,7 @@ export function DesktopOs5Hub() {
             bankPct: auditSummary.bankReconciliationPct,
             mappingPct: auditSummary.mappingCompletenessPct,
             totalTasks: tasks.length,
-            pendingSalaries: (data.salaries || []).length,
+            pendingSalaries: (data.salaries || []).filter((s: any) => s.status !== 'Paid' && s.status !== 'paid' && s.status !== 'approved').length,
           },
         }),
       });
@@ -192,6 +200,9 @@ export function DesktopOs5Hub() {
           role: 'assistant',
           text: json.answer || json.error || 'No response available.',
           links: json.links || [],
+          provider: json.provider,
+          model: json.model,
+          fallbackReason: json.fallbackReason,
         },
       ]);
     } catch (err: any) {
@@ -538,9 +549,9 @@ export function DesktopOs5Hub() {
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               {[
-                { name: 'Bank Payment Confirmation → Accounting Event', trigger: 'UTR Verified + Approval Sanctioned', action: 'Queue Authoritative Journal Event & Notify Accountant' },
-                { name: 'Fee Cash Collection ≥ ₹50,000 → Deposit Reminder', trigger: 'Counter Cash Threshold Reached', action: 'Notify Cashier & Create Bank Deposit Task' },
-                { name: 'Exam Paper Submitted → Moderator Routing', trigger: 'Teacher Submits Paper Draft', action: 'Assign Examiner Moderator & Lock Draft Editing' },
+                { id: 'bank_utr_to_journal' as WorkflowRuleId, name: 'Bank Payment Confirmation → Accounting Event', trigger: 'UTR Verified + Approval Sanctioned', action: 'Queue Authoritative Journal Event & Notify Accountant' },
+                { id: 'fee_cash_deposit_threshold' as WorkflowRuleId, name: 'Fee Cash Collection ≥ ₹50,000 → Deposit Reminder', trigger: 'Counter Cash Threshold Reached', action: 'Notify Cashier & Create Bank Deposit Task' },
+                { id: 'exam_paper_moderator_routing' as WorkflowRuleId, name: 'Exam Paper Submitted → Moderator Routing', trigger: 'Teacher Submits Paper Draft', action: 'Assign Examiner Moderator & Lock Draft Editing' },
               ].map((wf) => (
                 <div key={wf.name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
                   <div>
@@ -550,11 +561,21 @@ export function DesktopOs5Hub() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() =>
-                      setWorkflowSimLog(
-                        `[${new Date().toLocaleTimeString()}] Simulated "${wf.name}" — Policy Gate PASSED (maker-checker & evidence checks respected).`
-                      )
-                    }
+                    onClick={() => {
+                      const today = new Date().toISOString().slice(0, 10);
+                      const cashToday = (data.studentReceipts || [])
+                        .filter((r: any) => String(r.date || r.createdAt || '').slice(0, 10) === today && String(r.paymentMode || r.mode || '').toLowerCase() === 'cash')
+                        .reduce((s: number, r: any) => s + (Number(r.amountPaid ?? r.amount) || 0), 0);
+                      const res = evaluateWorkflowRuleDryRun({
+                        ruleId: wf.id,
+                        userRole: data.currentUserRole || undefined,
+                        cashReceiptsToday: cashToday,
+                        unmatchedBankTxns: (data.bankStatementTransactions || []).filter((t: any) => !t.matched).length,
+                        pendingApprovals: auditSummary.criticalCount,
+                        draftExamPapers: 0,
+                      });
+                      setWorkflowSimLog(`[${new Date().toLocaleTimeString()}] ${res.summary}`);
+                    }}
                   >
                     Simulate Rule
                   </Button>

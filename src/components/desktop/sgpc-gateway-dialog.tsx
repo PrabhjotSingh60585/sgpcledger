@@ -240,6 +240,7 @@ export function SgpcGatewayDialog({
             if (recHits >= 10) break;
           }
         }
+        let expHits = 0;
         for (const exp of expenses) {
           const desc = String((exp as any).description || (exp as any).accountHead || '');
           const vNo = String((exp as any).voucherNo || (exp as any).referenceNumber || exp.id || '');
@@ -249,15 +250,16 @@ export function SgpcGatewayDialog({
               code: 'EXP',
               label: `Voucher ${vNo ? `#${vNo}` : ''} — ${desc || 'Expense'}`,
               subtitle: `Voucher / Expense · Rs ${Number((exp as any).amount || 0).toLocaleString('en-IN')}`,
-              path: `/dashboard/accounts?tab=day_book&search=${encodeURIComponent(desc || vNo)}`,
+              path: `/dashboard/accounts?tab=day_book&recordId=${encodeURIComponent(exp.id)}&search=${encodeURIComponent(desc || vNo)}`,
               kind: 'record',
               recordCategory: 'voucher',
             });
-            recHits++;
-            if (recHits >= 16) break;
+            expHits++;
+            if (expHits >= 8) break;
           }
         }
         if (q.length >= 2) {
+          let stuHits = 0;
           for (const stu of students) {
             const stuName = String(stu.name || '');
             const admNo = String(stu.admissionNo || stu.id || '');
@@ -268,14 +270,15 @@ export function SgpcGatewayDialog({
                 code: 'STU',
                 label: `${stuName}${admNo ? ` (${admNo})` : ''}`,
                 subtitle: `Student Record${classLabel ? ` · ${classLabel}` : ''}`,
-                path: `/dashboard/student-management?search=${encodeURIComponent(admNo || stuName)}`,
+                path: `/dashboard/student-management?recordId=${encodeURIComponent(stu.id)}&search=${encodeURIComponent(admNo || stuName)}`,
                 kind: 'record',
                 recordCategory: 'student',
               });
-              recHits++;
-              if (recHits >= 20) break;
+              stuHits++;
+              if (stuHits >= 6) break;
             }
           }
+          let rcptHits = 0;
           for (const r of studentReceipts) {
             const recNo = String(r.receiptNumber || r.id || '');
             const name = String(r.studentName || '');
@@ -285,14 +288,15 @@ export function SgpcGatewayDialog({
                 code: 'REC',
                 label: `Receipt #${recNo} — ${name || 'Student'}`,
                 subtitle: `Fee Record · Rs ${Number(r.amount || 0).toLocaleString('en-IN')}`,
-                path: `/dashboard/fee-management?tab=collect&search=${encodeURIComponent(recNo || name)}`,
+                path: `/dashboard/fee-management?tab=collect&recordId=${encodeURIComponent(r.id)}&search=${encodeURIComponent(recNo || name)}`,
                 kind: 'record',
                 recordCategory: 'voucher',
               });
-              recHits++;
-              if (recHits >= 24) break;
+              rcptHits++;
+              if (rcptHits >= 6) break;
             }
           }
+          let billHits = 0;
           for (const b of bills) {
             const billNo = String((b as any).billNumber || (b as any).billNo || b.id || '');
             const vendor = String((b as any).vendorName || (b as any).partyName || '');
@@ -302,12 +306,12 @@ export function SgpcGatewayDialog({
                 code: 'BIL',
                 label: `Bill #${billNo}${vendor ? ` — ${vendor}` : ''}`,
                 subtitle: `Bill Management · Rs ${Number(b.amount || 0).toLocaleString('en-IN')}`,
-                path: `/dashboard/bill-management?search=${encodeURIComponent(billNo)}`,
+                path: `/dashboard/bill-management?recordId=${encodeURIComponent(b.id)}&search=${encodeURIComponent(billNo)}`,
                 kind: 'record',
                 recordCategory: 'voucher',
               });
-              recHits++;
-              if (recHits >= 28) break;
+              billHits++;
+              if (billHits >= 6) break;
             }
           }
         }

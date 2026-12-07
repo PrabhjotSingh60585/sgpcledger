@@ -1,1 +1,1 @@
-bcac07bf2b5bffe7609387858c35c9e4b8ab77e6c508fb5d527450e7082fe70e  SGPC-Ledger-6.0.0-x64.msi
+704e5bacaa962c91199d42aa4d781c2407e51d43a0495f66a04f11bd5c5f7fdf  SGPC-Ledger-6.0.0-x64.msi

@@ -50,12 +50,51 @@ html[data-sgpc-desktop="1"][data-sgpc-contrast="high"] {
   --desktop-muted-text: #1E293B;
 }
 
+html[data-sgpc-desktop="1"] {
+  --desktop-motion-fast: 100ms;
+  --desktop-motion-normal: 140ms;
+  --desktop-motion-overlay: 180ms;
+  --desktop-motion-panel: 200ms;
+  --desktop-motion-exit: 110ms;
+  --desktop-motion-nudge-sm: 3px;
+  --desktop-motion-nudge-md: 6px;
+  --desktop-ease-enter: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --desktop-ease-exit: cubic-bezier(0.4, 0, 0.8, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sgpc-desktop="1"] *,
+  html[data-sgpc-desktop="1"] *::before,
+  html[data-sgpc-desktop="1"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *,
 html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::before,
 html[data-sgpc-desktop="1"][data-sgpc-reduced-motion="1"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+}
+
+/* Desktop-scoped restrained overlay & popover motion budgets */
+html[data-sgpc-desktop="1"] .sgpc-desktop-dialog {
+  animation-duration: var(--desktop-motion-overlay);
+  transition-duration: var(--desktop-motion-overlay);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-sheet {
+  animation-duration: var(--desktop-motion-panel);
+  transition-duration: var(--desktop-motion-panel);
+}
+
+html[data-sgpc-desktop="1"] .sgpc-desktop-popover {
+  border-radius: 6px;
+  animation-duration: var(--desktop-motion-normal);
+  transition-duration: var(--desktop-motion-normal);
 }
 
 /* Compact desktop primitive styling applied ONLY inside trusted Electron desktop mode */

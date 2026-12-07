@@ -344,6 +344,9 @@ console.log('Running Timetable Studio Pro & Autonomous Substitution P1-P7 tests.
       { id: 't_leave', name: 'Leave Teacher', branchId: 'b1', facultyType: 'Teaching' },
       { id: 't_sub', name: 'Sub Teacher', branchId: 'b1', facultyType: 'Teaching' },
     ],
+    biometricRecords: [
+      { employeeId: 't_sub', date: '2026-12-07', status: 'P' },
+    ],
     mappings: [
       { id: 'ms', branchId: 'b1', teacherId: 't_sub', teacherName: 'Sub Teacher', primarySubjects: ['Punjabi'], classes: ['2A'] },
     ],

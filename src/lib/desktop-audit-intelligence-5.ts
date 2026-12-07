@@ -8,6 +8,10 @@
 
 export interface ContinuousAuditFinding {
   id: string;
+  ruleCode?: string;
+  fingerprint?: string;
+  firstObservedAt?: string;
+  lastObservedAt?: string;
   category: 'Duplicate Bill' | 'Approval Control' | 'Unmapped Account' | 'Unreconciled Bank' | 'Cash Custody' | 'Evidence Gap';
   severity: 'Critical' | 'Review' | 'Verified';
   title: string;
@@ -145,15 +149,31 @@ export function runContinuousAuditIntelligence(data: {
   const bankPct = bankTx.length ? Math.round(((bankTx.length - unmatchedBank.length) / bankTx.length) * 100) : 100;
   const mappingPct = accounts.length ? Math.round(((accounts.length - unmapped.length) / accounts.length) * 100) : 100;
 
+  const nowIso = new Date().toISOString();
+  const dedupedMap = new Map<string, ContinuousAuditFinding>();
+  for (const f of findings) {
+    const fp = f.fingerprint || `${f.category}:${f.recordRef}:${f.sourceRoute}`;
+    if (!dedupedMap.has(fp)) {
+      dedupedMap.set(fp, {
+        ...f,
+        ruleCode: f.ruleCode || f.category.toUpperCase().replace(/\s+/g, '_'),
+        fingerprint: fp,
+        firstObservedAt: f.firstObservedAt || nowIso,
+        lastObservedAt: nowIso,
+      });
+    }
+  }
+  const dedupedFindings = Array.from(dedupedMap.values());
+
   return {
-    verifiedCount: Math.max(0, totalChecked - findings.length),
-    reviewCount: findings.filter((f) => f.severity === 'Review').length,
-    criticalCount: findings.filter((f) => f.severity === 'Critical').length,
+    verifiedCount: Math.max(0, totalChecked - dedupedFindings.length),
+    reviewCount: dedupedFindings.filter((f) => f.severity === 'Review').length,
+    criticalCount: dedupedFindings.filter((f) => f.severity === 'Critical').length,
     evidenceCompletenessPct: Math.max(0, Math.min(100, evidencePct)),
     approvalCompliancePct: Math.max(0, Math.min(100, approvalPct)),
     bankReconciliationPct: Math.max(0, Math.min(100, bankPct)),
     mappingCompletenessPct: Math.max(0, Math.min(100, mappingPct)),
-    findings: findings.slice(0, 40),
+    findings: dedupedFindings.slice(0, 40),
   };
 }
 

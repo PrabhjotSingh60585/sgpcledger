@@ -14,6 +14,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { getBranchDisplayName } from '@/lib/branch-display';
 import { getBranchDashboardData, getBranchDashboardJournal, getBranchDashboardSlidePath, type BranchDashboardAccess, type BranchDashboardPeriod, type BranchDashboardSlide, type PurchaseStage } from './branch-dashboard-data';
+import { BranchInformationCentre } from './branch-information-centre';
 
 const metrics = {
   advances: { icon: HandCoins, color: '#167b70', title: ['Advances', 'ਪੇਸ਼ਗੀਆਂ'], unit: ['advance records', 'ਪੇਸ਼ਗੀ ਰਿਕਾਰਡ'] },
@@ -347,6 +348,7 @@ export function BranchDashboardOverview({ access: accessOverride, period, quickR
           </ChartPanel>}
         </section>
       )}
+      <BranchInformationCentre />
     </>
   );
 }
