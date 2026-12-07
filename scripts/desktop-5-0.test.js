@@ -71,7 +71,7 @@ test('3. Desktop 5.0 manifest, Copilot API & Encrypted Local Vault exist cleanly
   assert.ok(vaultSrc.includes('SGPC_Ledger_OS_5'));
 });
 
-test('4. Revised Desktop 5.0 UI Plan: Branch Governance exclusion, no standalone File Preview, Row 2 contextual bar & Bottom Utility Bar', () => {
+test('4. Desktop 6.0 shell preserves role-filtered navigation, contextual bar & utility bar', () => {
   const cmdReg = fs.readFileSync(path.join(ROOT, 'src/lib/desktop-command-registry.ts'), 'utf8');
   assert.ok(cmdReg.includes("id: 'purchase'"));
   assert.ok(cmdReg.includes("id: 'students'"));
@@ -85,7 +85,8 @@ test('4. Revised Desktop 5.0 UI Plan: Branch Governance exclusion, no standalone
   assert.ok(shellSrc.includes('Go To / Search anything...'));
   assert.ok(shellSrc.includes('aria-label="Active workspace header and contextual functions"'));
   assert.ok(shellSrc.includes('aria-label="Desktop utility bar"'));
-  assert.ok(shellSrc.includes('Desktop 5.0'));
+  assert.ok(shellSrc.includes('Desktop 6.0'));
+  assert.ok(shellSrc.includes('role="tablist" aria-label="Open workspaces"'));
   assert.ok(!shellSrc.includes("label: 'File Preview'"));
 
   const cmdBarSrc = fs.readFileSync(path.join(ROOT, 'src/components/desktop/desktop-workspace-commands.tsx'), 'utf8');

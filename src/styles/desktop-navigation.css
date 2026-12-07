@@ -1,0 +1,51 @@
+/* SGPC Ledger Desktop 6.0 — Sovereign Navy 2050 Navigation & Shell Geometry
+ * Strictly scoped to @media screen and html[data-sgpc-desktop='1'].
+ */
+@media screen {
+  html[data-sgpc-desktop='1'] .sgpc-desktop-ribbon-item-active {
+    border-bottom: 2px solid var(--sgpc-gold, #D4A843);
+    font-weight: 700;
+  }
+
+  html[data-sgpc-desktop='1'] .sgpc-desktop-workspace-tab[aria-selected='true'] {
+    background-color: var(--sgpc-panel, #FFFFFF);
+    color: var(--sgpc-text-primary, #172B45);
+    border-bottom: 2px solid var(--sgpc-gold, #D4A843);
+    font-weight: 700;
+  }
+
+  html[data-sgpc-desktop='1'] .sgpc-desktop-panel {
+    background-color: var(--sgpc-panel, #FFFFFF);
+    border-color: var(--sgpc-border, #D8E1EB);
+    border-radius: var(--sgpc-radius-panel, 6px);
+  }
+
+  html[data-sgpc-desktop='1'] .sgpc-desktop-statusbar {
+    min-height: 26px;
+    border-top: 1px solid var(--sgpc-border, #D8E1EB);
+  }
+
+  html[data-sgpc-desktop='1'] :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--sgpc-focus, #2563EB);
+    outline-offset: 1px;
+  }
+
+  /* Wave C: Shared Desktop Primitives under Sovereign Navy 2050 */
+  html[data-sgpc-desktop='1'] [role='tablist'] {
+    border-bottom: 1px solid var(--sgpc-border, #D8E1EB);
+  }
+
+  html[data-sgpc-desktop='1'] [role='tab'][data-state='active'] {
+    border-bottom: 2px solid var(--sgpc-gold, #D4A843);
+    font-weight: 600;
+  }
+
+  html[data-sgpc-desktop='1'] table thead th {
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+
+  html[data-sgpc-desktop='1'] table tbody tr:hover {
+    background-color: var(--sgpc-selection, #E6EFF8);
+  }
+}

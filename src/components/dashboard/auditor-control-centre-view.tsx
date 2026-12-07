@@ -664,7 +664,7 @@ export function AuditorControlCentrePage() {
       {/* Group A Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-white p-1.5 shadow-2xs md:min-w-0">
+          <TabsList className="inline-flex h-auto min-w-full justify-start gap-1 rounded-2xl border bg-card p-1.5 shadow-2xs md:min-w-0">
             <TabsTrigger value="overview" className="rounded-xl px-4 py-2 text-xs font-bold gap-1.5">
               <Gauge className="h-3.5 w-3.5 text-indigo-600" /> Audit Dashboard
             </TabsTrigger>
@@ -793,7 +793,7 @@ export function AuditorControlCentrePage() {
           {/* Institutional Health Scoreboard + Priority Action Centre (Sections 3 & 6) */}
           <section className="grid gap-6 lg:grid-cols-12">
             {/* Institutional Financial Health Scores */}
-            <Card className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <Card className="lg:col-span-7 rounded-3xl border bg-card shadow-sm overflow-hidden">
               <CardHeader className="p-5 border-b bg-slate-50/70">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -858,7 +858,7 @@ export function AuditorControlCentrePage() {
 
             {/* Priority Action Centre + Bank Balance Truth Table */}
             <div className="lg:col-span-5 space-y-4">
-              <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <Card className="rounded-3xl border bg-card shadow-sm">
                 <CardHeader className="p-5 pb-3 border-b bg-amber-50/40">
                   <CardTitle className="text-base font-black">Priority Action Centre</CardTitle>
                   <CardDescription className="text-xs">Click any queue to open its underlying records.</CardDescription>
@@ -887,7 +887,7 @@ export function AuditorControlCentrePage() {
               </Card>
 
               {/* 5-Way Bank Balance Distinction (Section 4G) */}
-              <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <Card className="rounded-3xl border bg-card shadow-sm">
                 <CardHeader className="p-4 pb-2 border-b bg-slate-50/70">
                   <CardTitle className="text-sm font-black">Banking &amp; Book Balance Distinction</CardTitle>
                   <CardDescription className="text-[11px]">
@@ -958,7 +958,7 @@ export function AuditorControlCentrePage() {
                     value={inaccuracySearch}
                     onChange={(e) => setInaccuracySearch(e.target.value)}
                     placeholder="Search exception, branch, ref..."
-                    className="h-8 pl-8 text-xs bg-white rounded-xl border-slate-200"
+                    className="h-8 pl-8 text-xs bg-background rounded-xl border"
                   />
                 </div>
               </div>

@@ -88,11 +88,11 @@ export function DesktopLiveAnalytics({ startDate, endDate }: { startDate: string
   return (
     <section className="space-y-3 pt-5" aria-label="Live institutional analytics">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-lg font-black text-slate-900">Live financial and institutional trends</h2><p className="text-xs text-slate-500">Using records already loaded for the selected institution and date range.</p></div>
+        <div><h2 className="text-lg font-black text-foreground">Live financial and institutional trends</h2><p className="text-xs text-muted-foreground">Using records already loaded for the selected institution and date range.</p></div>
         <div className="flex items-center gap-2">
           <details className="relative"><summary className="list-none cursor-pointer"><Button type="button" variant="outline" size="sm" className="gap-1.5"><Eye className="h-3.5 w-3.5" />Widgets</Button></summary>
-            <div className="absolute right-0 z-20 mt-1 grid min-w-44 gap-1 rounded-xl border bg-white p-2 shadow-xl">
-              {(['trends', 'expenses', 'students'] as const).map((key) => <button key={key} type="button" onClick={() => toggle(key)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-100">{visible[key] ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{key === 'trends' ? 'Income and expenses' : key === 'expenses' ? 'Expense heads' : 'Class strength'}</button>)}
+            <div className="absolute right-0 z-20 mt-1 grid min-w-44 gap-1 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl">
+              {(['trends', 'expenses', 'students'] as const).map((key) => <button key={key} type="button" onClick={() => toggle(key)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted">{visible[key] ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{key === 'trends' ? 'Income and expenses' : key === 'expenses' ? 'Expense heads' : 'Class strength'}</button>)}
             </div>
           </details>
           <Button type="button" variant="outline" size="sm" onClick={exportExcel} className="gap-1.5"><Download className="h-3.5 w-3.5" />Export Excel</Button>

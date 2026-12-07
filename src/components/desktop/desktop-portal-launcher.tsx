@@ -40,6 +40,7 @@ import {
   loadDesktopPreferences,
   saveDesktopPreferences,
   type DesktopThemePreset,
+  resolveDesktopTheme,
 } from '@/lib/desktop-preferences';
 import { useUser } from '@/firebase';
 import { useLanguage } from '@/context/language-context';
@@ -134,6 +135,7 @@ export function DesktopPortalLauncher() {
   const { user } = useUser();
   const { language: lang, toggleLanguage } = useLanguage();
   const [prefs, setPrefs] = useState(() => loadDesktopPreferences());
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [lastPortal, setLastPortal] = useState<string>('');
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -156,8 +158,17 @@ export function DesktopPortalLauncher() {
   });
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  const isLightTheme = prefs.theme === 'light';
+  const effectiveTheme = resolveDesktopTheme(prefs.theme, systemPrefersDark);
+  const isLightTheme = effectiveTheme === 'light';
   const latestRelease = getLatestRelease();
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const syncSystemTheme = () => setSystemPrefersDark(media.matches);
+    syncSystemTheme();
+    media.addEventListener('change', syncSystemTheme);
+    return () => media.removeEventListener('change', syncSystemTheme);
+  }, []);
 
   useEffect(() => {
     try {
@@ -305,7 +316,7 @@ export function DesktopPortalLauncher() {
     <div
       className={cn(
         'min-h-screen flex flex-col justify-between relative overflow-x-hidden transition-colors',
-        LAUNCHER_BG_BY_THEME[prefs.theme] || LAUNCHER_BG_BY_THEME.navy
+        LAUNCHER_BG_BY_THEME[effectiveTheme] || LAUNCHER_BG_BY_THEME.navy
       )}
       style={{ fontFamily: "'Noto Sans Gurmukhi', 'Raavi', 'Segoe UI', sans-serif" }}
     >

@@ -1,0 +1,76 @@
+/* SGPC Ledger Desktop 6.0 — Sovereign Navy 2050 Semantic Tokens
+ * Strictly scoped to @media screen and html[data-sgpc-desktop='1'] so @media print
+ * and public web routes remain completely unaffected.
+ */
+@media screen {
+  html[data-sgpc-desktop='1'] {
+    --sgpc-chrome: #102D50;
+    --sgpc-ribbon: #173B66;
+    --sgpc-gold: #D4A843;
+    --sgpc-workspace: #F1F4F8;
+    --sgpc-panel: #FFFFFF;
+    --sgpc-text-primary: #172B45;
+    --sgpc-text-muted: #52657A;
+    --sgpc-border: #D8E1EB;
+    --sgpc-selection: #E6EFF8;
+    --sgpc-focus: #2563EB;
+    --sgpc-success: #047857;
+    --sgpc-warning: #B45309;
+    --sgpc-danger: #B91C1C;
+    --sgpc-radius-panel: 6px;
+    --sgpc-radius-control: 4px;
+    --sgpc-radius-modal: 12px;
+  }
+
+  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] {
+    --sgpc-chrome: #0B1F38;
+    --sgpc-ribbon: #0F294A;
+    --sgpc-gold: #D4A843;
+    --sgpc-workspace: #09111E;
+    --sgpc-panel: #0F172A;
+    --sgpc-text-primary: #F1F5F9;
+    --sgpc-text-muted: #94A3B8;
+    --sgpc-border: #1E293B;
+    --sgpc-selection: #1E3A5F;
+  }
+
+  html[data-sgpc-desktop='1'][data-sgpc-theme='slate'] {
+    --sgpc-chrome: #1E293B;
+    --sgpc-ribbon: #334155;
+    --sgpc-gold: #D4A843;
+    --sgpc-workspace: #E2E8F0;
+    --sgpc-panel: #FFFFFF;
+    --sgpc-text-primary: #0F172A;
+    --sgpc-text-muted: #475569;
+    --sgpc-border: #CBD5E1;
+  }
+
+  html[data-sgpc-desktop='1'][data-sgpc-theme='heritage'] {
+    --sgpc-chrome: #102D50;
+    --sgpc-ribbon: #2C200E;
+    --sgpc-gold: #D4A843;
+    --sgpc-workspace: #FAF6EE;
+    --sgpc-panel: #FFFDF8;
+    --sgpc-text-primary: #2A1F0D;
+    --sgpc-text-muted: #6B5737;
+    --sgpc-border: #E6D8B8;
+  }
+
+  html[data-sgpc-desktop='1'] .tabular-nums,
+  html[data-sgpc-desktop='1'] table td,
+  html[data-sgpc-desktop='1'] table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ensure dark theme never leaves bare bg-white cards or dark-on-dark text unreadable */
+  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .bg-white {
+    background-color: var(--sgpc-panel, #0F172A);
+    color: var(--sgpc-text-primary, #F1F5F9);
+  }
+  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .text-slate-900 {
+    color: var(--sgpc-text-primary, #F1F5F9);
+  }
+  html[data-sgpc-desktop='1'][data-sgpc-theme='dark'] .desktop-portal-content .border-slate-200 {
+    border-color: var(--sgpc-border, #1E293B);
+  }
+}

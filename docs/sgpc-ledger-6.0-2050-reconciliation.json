@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-07T05:46:36.808Z",
+  "discovery": {
+    "uniqueFiles": 1003,
+    "totalCandidates": 86065
+  },
+  "routes": {
+    "total": 141,
+    "existingInCheckout": 141,
+    "missing": 0,
+    "missingList": []
+  },
+  "surfaces2048": {
+    "total": 2048,
+    "existingInCheckout": 2042,
+    "missing": 6,
+    "dispositionCounts": {
+      "protected-or-exempt": 1687,
+      "pending-context-and-runtime-review": 221,
+      "protected-report": 140
+    }
+  },
+  "microControls": {
+    "total": 3439
+  },
+  "inspectedTabTriggers": {
+    "total": 77,
+    "existingInCheckout": 73
+  }
+}

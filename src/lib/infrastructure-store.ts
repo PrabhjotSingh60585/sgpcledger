@@ -13,8 +13,10 @@ import { firestore } from '@/firebase';
 
 export const INFRASTRUCTURE_CATEGORIES = [
   'Land & Property', 'Buildings', 'Classrooms', 'Laboratories', 'Library', 'Sports Facilities',
-  'Sanitation', 'Electricity & Water', 'IT Infrastructure', 'Safety & Security',
-  'Compliance', 'Maintenance', 'Construction', 'Development Plan', 'Inspections', 'Documents',
+  'Hostels & Dining', 'Sanitation', 'Electricity & Water', 'Utilities & Energy', 'IT Infrastructure',
+  'Safety & Security', 'Compliance', 'Compliance Rules', 'Maintenance', 'Work Orders & AMC',
+  'Construction', 'BOQ & Tenders', 'Measurement Book', 'Development Plan', 'Capital Planning',
+  'Benchmarking & Survey', 'Inspections', 'Documents',
 ] as const;
 
 export type InfrastructureCategory = typeof INFRASTRUCTURE_CATEGORIES[number];
@@ -22,6 +24,7 @@ export type InfrastructureRecord = {
   id: string;
   branchId: string;
   category: InfrastructureCategory;
+  workstreamId?: string;
   title: string;
   location?: string;
   condition?: 'Good' | 'Satisfactory' | 'Needs maintenance' | 'Unsafe' | 'Not applicable';
@@ -29,6 +32,7 @@ export type InfrastructureRecord = {
   capacity?: number | null;
   dueDate?: string;
   notes?: string;
+  metadata?: Record<string, string | number | boolean>;
   createdAt?: unknown;
   updatedAt?: unknown;
   createdBy?: string;

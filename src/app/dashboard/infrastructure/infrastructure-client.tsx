@@ -15,7 +15,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { firestore } from '@/firebase';
 import { logAuditEvent } from '@/lib/audit-log';
-import { AlertTriangle, Building2, ClipboardCheck, Download, HardHat, Plus, RefreshCw, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { AlertTriangle, Box, Building2, ClipboardCheck, Download, HardHat, Layers, Plus, RefreshCw, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { Campus3dMapView } from '@/components/infrastructure/campus-3d-map-view';
+import { Workstreams49Panel } from '@/components/infrastructure/workstreams-49-panel';
+import { INFRASTRUCTURE_49_WORKSTREAMS, type InfrastructureWorkstreamDef } from '@/lib/infrastructure-workstreams';
 import {
   createInfrastructureRecord,
   deleteInfrastructureRecord,
@@ -45,6 +48,7 @@ export function InfrastructureClient() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<InfrastructureRecord | null>(null);
   const [selected, setSelected] = React.useState<InfrastructureCategory>(INFRASTRUCTURE_CATEGORIES[0]);
+  const [workstreamId, setWorkstreamId] = React.useState<string>('');
   const [title, setTitle] = React.useState('');
   const [location, setLocation] = React.useState('');
   const [condition, setCondition] = React.useState<(typeof CONDITIONS)[number]>('Good');
@@ -71,19 +75,20 @@ export function InfrastructureClient() {
   React.useEffect(() => { void reload(); }, [reload]);
 
   const resetForm = () => {
-    setEditing(null); setTitle(''); setLocation(''); setCondition('Good'); setStatus('Active'); setCapacity(''); setDueDate(''); setNotes('');
+    setEditing(null); setWorkstreamId(''); setTitle(''); setLocation(''); setCondition('Good'); setStatus('Active'); setCapacity(''); setDueDate(''); setNotes('');
   };
 
-  const openNew = (category?: InfrastructureCategory) => {
+  const openNew = (category?: InfrastructureCategory, wsId?: string) => {
     resetForm();
     const reportCategory = category || (canReportMaintenance && !canEdit ? 'Maintenance' : undefined);
     if (reportCategory) setSelected(reportCategory);
+    if (wsId) setWorkstreamId(wsId);
     if (canReportMaintenance && !canEdit) setStatus('Open');
     setDialogOpen(true);
   };
 
   const openEdit = (record: InfrastructureRecord) => {
-    setEditing(record); setSelected(record.category); setTitle(record.title); setLocation(record.location || '');
+    setEditing(record); setSelected(record.category); setWorkstreamId(record.workstreamId || ''); setTitle(record.title); setLocation(record.location || '');
     setCondition((record.condition as (typeof CONDITIONS)[number]) || 'Good'); setStatus((record.status as (typeof STATUSES)[number]) || 'Active');
     setCapacity(record.capacity == null ? '' : String(record.capacity)); setDueDate(record.dueDate || ''); setNotes(record.notes || ''); setDialogOpen(true);
   };
@@ -96,7 +101,9 @@ export function InfrastructureClient() {
     setSaving(true);
     try {
       const patch = {
-        category: selected, title, location, condition, status,
+        category: selected,
+        ...(workstreamId ? { workstreamId } : {}),
+        title, location, condition, status,
         capacity: capacity.trim() ? Number(capacity) : null,
         dueDate, notes,
       };
@@ -163,6 +170,8 @@ export function InfrastructureClient() {
         <Button size="sm" variant="ghost" disabled={!canEdit || !selectedRecord} title={!canEdit ? 'Editing is limited to institution managers and principals.' : !selectedRecord ? 'Select a record to edit.' : undefined} onClick={() => selectedRecord && openEdit(selectedRecord)}>Edit</Button>
         <div className="relative ml-1 min-w-[220px] flex-1 sm:max-w-sm"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search this register…" aria-label="Search infrastructure register" className="h-9 bg-white pl-9"/></div>
         <Button size="sm" variant="ghost" onClick={() => void reload()} disabled={loading}><RefreshCw className="mr-1.5 h-4 w-4"/>Refresh</Button>
+        <Button size="sm" variant={activeCategory === '3D Map' ? 'default' : 'outline'} onClick={() => setActiveCategory(activeCategory === '3D Map' ? 'Overview' : '3D Map')}><Box className="mr-1.5 h-4 w-4"/>3D Map View</Button>
+        <Button size="sm" variant={activeCategory === 'Workstreams' ? 'default' : 'outline'} onClick={() => setActiveCategory(activeCategory === 'Workstreams' ? 'Overview' : 'Workstreams')}><Layers className="mr-1.5 h-4 w-4"/>49 Workstreams</Button>
         <Button size="sm" variant="ghost" onClick={exportRegister} disabled={!visible.length} title={!visible.length ? 'No matching records to export.' : 'Export the currently filtered register.'}><Download className="mr-1.5 h-4 w-4"/>Export CSV</Button>
       </section>
 
@@ -181,9 +190,28 @@ export function InfrastructureClient() {
       <Tabs value={activeCategory} onValueChange={setActiveCategory}>
         <div className="overflow-x-auto pb-1"><TabsList className="h-auto min-w-max justify-start gap-1">
           <TabsTrigger value="Overview">Overview</TabsTrigger>
+          <TabsTrigger value="3D Map" className="gap-1.5"><Box className="h-3.5 w-3.5" />3D Map View</TabsTrigger>
+          <TabsTrigger value="Workstreams" className="gap-1.5"><Layers className="h-3.5 w-3.5" />49 Workstreams</TabsTrigger>
           {INFRASTRUCTURE_CATEGORIES.map((category) => <TabsTrigger key={category} value={category}>{category}</TabsTrigger>)}
         </TabsList></div>
         <TabsContent value={activeCategory} className="mt-4 space-y-4">
+          {activeCategory === '3D Map' ? (
+            <Campus3dMapView
+              records={records}
+              selectedRecordId={selectedRecordId}
+              onSelectRecord={setSelectedRecordId}
+              onEditRecord={openEdit}
+              canEdit={canEdit}
+            />
+          ) : activeCategory === 'Workstreams' ? (
+            <Workstreams49Panel
+              records={records}
+              canEdit={canEdit}
+              onOpenCreateForWorkstream={(ws: InfrastructureWorkstreamDef) => openNew(ws.category as InfrastructureCategory, ws.id)}
+              onJumpToCategory={(cat) => setActiveCategory(cat)}
+            />
+          ) : (
+          <>
           {activeCategory === 'Overview' && <Card><CardHeader><CardTitle className="text-base">Institution infrastructure condition</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between text-sm"><span>Good or satisfactory records</span><strong>{loading || loadFailed || conditionScore === null ? '—' : `${conditionScore}%`}</strong></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${conditionScore || 0}%` }} /></div><p className="mt-2 text-xs text-muted-foreground">{loadFailed ? 'Condition data could not be loaded.' : records.length ? `Based on ${records.length} recorded items. This is an internal planning indicator, not a statutory rating.` : 'No condition rating until infrastructure records are available. This is an internal planning indicator, not a statutory rating.'}</p></CardContent></Card>}
           <Card>
             <CardHeader><div><CardTitle className="text-base">{activeCategory === 'Overview' ? 'Infrastructure register' : activeCategory}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{centralRead ? 'Central review across accessible institutions' : 'Records for the selected institution'}</p></div></CardHeader>
@@ -195,6 +223,8 @@ export function InfrastructureClient() {
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px] text-muted-foreground"><span>{loading || loadFailed ? '— records' : `${visible.length} record${visible.length === 1 ? '' : 's'}`} · {activeCategory === 'Overview' ? 'All registers' : activeCategory}</span><span>Scope: {centralRead ? 'accessible institutions' : branchId || 'institution not assigned'} · Totals reflect loaded records</span></div>
             </CardContent>
           </Card>
+          </>
+          )}
         </TabsContent>
       </Tabs>
 
@@ -202,6 +232,7 @@ export function InfrastructureClient() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{editing ? 'Edit infrastructure record' : 'Add infrastructure record'}</DialogTitle><DialogDescription>Keep each record linked to its institution and physical location. Do not record unverified statutory requirements as mandatory.</DialogDescription></DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             {canEdit && <div className="space-y-2 sm:col-span-2"><Label>Register</Label><Select value={selected} onValueChange={(v) => setSelected(v as InfrastructureCategory)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{INFRASTRUCTURE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>}
+            {canEdit && <div className="space-y-2 sm:col-span-2"><Label>Workstream (WS-01..WS-49)</Label><Select value={workstreamId || 'none'} onValueChange={(v) => setWorkstreamId(v === 'none' ? '' : v)}><SelectTrigger><SelectValue placeholder="Optional workstream"/></SelectTrigger><SelectContent><SelectItem value="none">General / Unassigned</SelectItem>{INFRASTRUCTURE_49_WORKSTREAMS.map((w) => <SelectItem key={w.id} value={w.id}>{w.id} · {w.title}</SelectItem>)}</SelectContent></Select></div>}
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="infra-title">Record name</Label><Input id="infra-title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Main Block, Girls' Washroom, Fire Certificate" /></div>
             <div className="space-y-2"><Label htmlFor="infra-location">Campus / building / floor</Label><Input id="infra-location" maxLength={240} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Main campus · Block A · Ground floor" /></div>
             <div className="space-y-2"><Label>Condition</Label><Select value={condition} onValueChange={(v) => setCondition(v as (typeof CONDITIONS)[number])}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{CONDITIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>

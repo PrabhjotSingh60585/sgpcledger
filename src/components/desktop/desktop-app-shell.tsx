@@ -19,6 +19,9 @@ import {
   type DesktopRowDensity,
   type DesktopShortcutBarPosition,
   type DesktopThemePreset,
+  resolveDesktopTheme,
+  restoreWorkspaceTabs,
+  sanitizeDesktopInternalPath,
 } from '@/lib/desktop-preferences';
 import {
   dispatchDesktopAction,
@@ -97,7 +100,7 @@ interface WorkspaceTab {
 const MAX_UNPINNED_TABS = 12;
 
 const THEME_STYLES: Record<
-  DesktopThemePreset,
+  Exclude<DesktopThemePreset, 'system'>,
   { shellBg: string; ribbonBg: string; subRibbonBg: string; statusBg: string; text: string }
 > = {
   navy: {
@@ -135,13 +138,6 @@ const THEME_STYLES: Record<
     statusBg: 'bg-[#102D50] border-[#D4A843]/40 text-[#F5E6C4]',
     text: 'text-[#2A1F0D]',
   },
-  system: {
-    shellBg: 'bg-[#F1F4F8] text-[#172B45]',
-    ribbonBg: 'bg-[#102D50] border-[#0A1E36] text-white',
-    subRibbonBg: 'bg-[#173B66] border-[#0F2A4A] text-slate-100',
-    statusBg: 'bg-[#0A1E36] border-[#061325] text-slate-200',
-    text: 'text-[#172B45]',
-  },
 };
 
 export function DesktopAppShell({ children }: { children: React.ReactNode }) {
@@ -159,7 +155,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const portalId = resolvePortalIdSafe(currentUserRole, currentUserProfile?.role);
   const userId = currentUser?.uid || currentUserProfile?.id;
+  const tabOwnerRef = React.useRef(userId);
+  const userIdChanged = tabOwnerRef.current !== userId;
   const [prefs, setPrefs] = useState<DesktopPreferences>(() => loadDesktopPreferences(userId));
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [previousLayoutMode, setPreviousLayoutMode] = useState<'upper' | 'lower'>('upper');
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [workspaceCommandsOpen, setWorkspaceCommandsOpen] = useState(false);
@@ -191,26 +190,40 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const [openTabs, setOpenTabs] = useState<WorkspaceTab[]>(() => {
     const loaded = loadDesktopPreferences(userId);
-    if (loaded.savedTabs && loaded.savedTabs.length > 0) {
-      const hasCurr = loaded.savedTabs.some((t) => t.path === fullRoute);
-      return hasCurr
-        ? loaded.savedTabs
-        : [...loaded.savedTabs, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
-    }
-    return [{ path: fullRoute, label: resolveTabLabel(fullRoute) }];
+    return restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel);
   });
   const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
+  const skipClosedRouteRef = React.useRef<string | null>(null);
 
   useEffect(() => {
+    tabOwnerRef.current = userId;
     const loaded = loadDesktopPreferences(userId);
     setPrefs(loaded);
+    setOpenTabs(restoreWorkspaceTabs(loaded.savedTabs, fullRoute, resolveTabLabel));
+    setClosedTabs([]);
+    setTabContextPath(null);
   }, [userId]);
 
-  // Apply row density & reduced motion attributes to <html>
   useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const syncSystemTheme = () => setSystemPrefersDark(media.matches);
+    syncSystemTheme();
+    media.addEventListener('change', syncSystemTheme);
+    return () => media.removeEventListener('change', syncSystemTheme);
+  }, []);
+
+  // Apply desktop scope, theme, row density & reduced motion attributes to <html>
+  const resolvedShellTheme = resolveDesktopTheme(prefs.theme, systemPrefersDark);
+  useEffect(() => {
+    document.documentElement.dataset.sgpcDesktop = '1';
+    document.documentElement.dataset.sgpcTheme = resolvedShellTheme;
     document.documentElement.dataset.desktopDensity = prefs.rowDensity || 'comfortable';
     document.documentElement.dataset.desktopReducedMotion = prefs.reducedMotion ? '1' : '0';
-  }, [prefs.rowDensity, prefs.reducedMotion]);
+    return () => {
+      delete document.documentElement.dataset.sgpcDesktop;
+      delete document.documentElement.dataset.sgpcTheme;
+    };
+  }, [resolvedShellTheme, prefs.rowDensity, prefs.reducedMotion]);
 
   useEffect(() => {
     const onDirty = () => setDirtyTick((t) => t + 1);
@@ -276,6 +289,12 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   // Track open tabs while NEVER discarding pinned tabs
   useEffect(() => {
+    if (userIdChanged) return;
+    if (skipClosedRouteRef.current) {
+      const skippedPath = skipClosedRouteRef.current;
+      skipClosedRouteRef.current = null;
+      if (skippedPath === fullRoute) return;
+    }
     setOpenTabs((prev) => {
       if (prev.some((t) => t.path === fullRoute)) return prev;
       const next = [...prev, { path: fullRoute, label: resolveTabLabel(fullRoute) }];
@@ -285,14 +304,20 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       saveDesktopPreferences({ ...prefs, savedTabs: combined }, userId);
       return combined;
     });
-  }, [fullRoute]);
+  }, [fullRoute, prefs, userId, userIdChanged]);
 
   const updatePrefs = (patch: Partial<DesktopPreferences>) => {
     setPrefs((prev) => {
       if (patch.layoutMode === 'focus' && prev.layoutMode !== 'focus') {
         setPreviousLayoutMode(prev.layoutMode);
       }
-      const next = { ...prev, ...patch };
+      const next = {
+        ...prev,
+        ...patch,
+        ...(Object.prototype.hasOwnProperty.call(patch, 'splitScreenPath')
+          ? { splitScreenPath: patch.splitScreenPath ? sanitizeDesktopInternalPath(patch.splitScreenPath) : null }
+          : {}),
+      };
       saveDesktopPreferences(next, userId);
       return next;
     });
@@ -441,7 +466,30 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     setOpenTabs(remaining);
     updatePrefs({ savedTabs: remaining });
     if (tabPath === fullRoute && remaining[0]) {
+      skipClosedRouteRef.current = tabPath;
       navigateTo(remaining[0].path);
+    }
+  };
+
+  const closeOtherTabsSafely = (keepPath: string) => {
+    const closing = openTabs.filter((tab) => tab.path !== keepPath && !tab.pinned);
+    const dirty = closing.filter((tab) => isWorkspaceDirty(tab.path));
+    if (dirty.length > 0) {
+      const names = dirty.slice(0, 3).map((tab) => `"${tab.label}"`).join(', ');
+      const additional = dirty.length > 3 ? ` and ${dirty.length - 3} more` : '';
+      const confirmed = window.confirm(`${names}${additional} ${dirty.length === 1 ? 'has' : 'have'} unsaved changes. Close these tabs anyway?`);
+      if (!confirmed) return;
+    }
+
+    const removed = openTabs.filter((tab) => tab.path !== keepPath && !tab.pinned);
+    const next = openTabs.filter((tab) => tab.path === keepPath || tab.pinned);
+    setClosedTabs((previous) => [...removed, ...previous].slice(0, 12));
+    setOpenTabs(next);
+    updatePrefs({ savedTabs: next });
+    setTabContextPath(null);
+    if (fullRoute !== keepPath && !next.some((tab) => tab.path === fullRoute)) {
+      skipClosedRouteRef.current = fullRoute;
+      navigateTo(keepPath);
     }
   };
 
@@ -453,7 +501,8 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
   const authorizedCategories = useMemo(() => getAuthorizedCategories(portalId), [portalId]);
   const functionKeys = useMemo(() => getContextualFunctionKeys(pathname), [pathname]);
-  const themeTokens = THEME_STYLES[prefs.theme] ?? THEME_STYLES.navy;
+  const effectiveTheme = resolveDesktopTheme(prefs.theme, systemPrefersDark);
+  const themeTokens = THEME_STYLES[effectiveTheme] ?? THEME_STYLES.navy;
 
   // Unified Global Keyboard + KeyGuide Engine
   useEffect(() => {
@@ -912,8 +961,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
     >
       <nav
         aria-label="Desktop categories"
-        className={cn('no-print flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2 py-1', themeTokens.ribbonBg)}
+        className={cn('no-print flex min-h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b px-2 py-1.5', themeTokens.ribbonBg)}
       >
+        <div className="mr-1 flex shrink-0 items-center gap-2 rounded-md bg-[#102D50] px-2.5 py-1.5 shadow-sm" aria-label="SGPC Ledger Desktop 6.0">
+          <span className="grid h-7 w-7 place-items-center rounded-md border border-[#F8D26A]/50 bg-[#D4A843] text-[9px] font-black tracking-tight text-[#102D50] shadow-sm" aria-hidden="true">SG</span>
+          <span className="flex flex-col leading-none">
+            <span className="text-[11px] font-black tracking-wide text-white">SGPC LEDGER</span>
+            <span className="mt-1 text-[9px] font-semibold tracking-[0.16em] text-[#F8D26A]">DESKTOP 6.0</span>
+          </span>
+        </div>
         {authorizedCategories.map((category) => {
           const categoryPathMap: Record<string, string> = {
             integration: 'accounting-integration',
@@ -950,7 +1006,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F8D26A]',
                 active
                   ? 'border-[#E5BA55] bg-[#D4A843] text-[#102D50] shadow-sm'
-                  : prefs.theme === 'light'
+                  : effectiveTheme === 'light'
                     ? 'border-slate-300 bg-slate-100 text-[#173B66] hover:border-slate-400 hover:bg-white'
                     : 'border-white/15 bg-white/5 text-white hover:border-white/35 hover:bg-white/15'
               )}
@@ -1087,13 +1143,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       {/* Workspace Tabs (32px target) with Pinning, Drag-and-Drop & Context Menu */}
       {prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 && (
         <div className="flex items-center justify-between gap-1 px-2 h-8 bg-[#E6ECF4] border-b border-[#D5DFE9] shrink-0">
-          <div className="flex items-center gap-1 overflow-x-auto flex-1">
+          <div role="tablist" aria-label="Open workspaces" className="flex items-center gap-1 overflow-x-auto flex-1">
             {openTabs.map((tab) => {
               const active = tab.path === fullRoute;
               const dirty = isWorkspaceDirty(tab.path);
               return (
                 <div
                   key={tab.path}
+                  role="presentation"
+                  className="relative flex shrink-0 items-center"
                   draggable
                   onDragStart={() => setDraggedTabPath(tab.path)}
                   onDragOver={(e) => e.preventDefault()}
@@ -1114,17 +1172,45 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                     e.preventDefault();
                     setTabContextPath(tabContextPath === tab.path ? null : tab.path);
                   }}
-                  onClick={() => navigateTo(tab.path)}
-                  className={cn(
-                    'group relative flex items-center gap-1.5 px-2.5 h-7 rounded-t-[4px] text-xs border border-b-0 cursor-pointer shrink-0',
-                    active
-                      ? 'bg-white border-[#D5DFE9] font-semibold text-[#102D50]'
-                      : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
-                  )}
                 >
-                  {tab.pinned && <Pin className="h-3 w-3 text-[#D4A843]" />}
-                  <span className="truncate max-w-[150px]">{tab.label}</span>
-                  {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" />}
+                  <button
+                    type="button"
+                    role="tab"
+                    id={workspaceTabDomId(tab.path)}
+                    aria-controls="desktop-workspace-panel"
+                    aria-selected={active}
+                    aria-label={`${tab.label}${dirty ? ', unsaved changes' : ''}${active ? ', current workspace' : ''}`}
+                    aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space"
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => navigateTo(tab.path)}
+                    onKeyDown={(event) => {
+                      const tabList = event.currentTarget.closest('[role="tablist"]');
+                      const tabs = Array.from(tabList?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+                      const currentIndex = tabs.indexOf(event.currentTarget);
+                      let targetIndex = -1;
+                      if (event.key === 'ArrowRight') targetIndex = (currentIndex + 1) % tabs.length;
+                      else if (event.key === 'ArrowLeft') targetIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+                      else if (event.key === 'Home') targetIndex = 0;
+                      else if (event.key === 'End') targetIndex = tabs.length - 1;
+                      if (targetIndex >= 0 && tabs[targetIndex]) {
+                        event.preventDefault();
+                        tabs[targetIndex].focus();
+                      } else if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigateTo(tab.path);
+                      }
+                    }}
+                    className={cn(
+                      'inline-flex h-7 items-center gap-1.5 rounded-t-[4px] border border-b-0 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#102D50]',
+                      active
+                        ? 'bg-white border-[#D4A843] border-t-2 border-t-[#D4A843] font-semibold text-[#102D50] shadow-[0_-1px_0_rgba(212,168,67,0.12)]'
+                        : 'bg-[#DDE5F0] border-transparent text-slate-600 hover:bg-white/70'
+                    )}
+                  >
+                    {tab.pinned && <Pin className="h-3 w-3 text-[#D4A843]" aria-hidden="true" />}
+                    <span className="truncate max-w-[150px]">{tab.label}</span>
+                    {dirty && <span className="h-2 w-2 rounded-full bg-amber-500" title="Unsaved changes" aria-hidden="true" />}
+                  </button>
                   {!tab.pinned && openTabs.length > 1 && (
                     <button
                       type="button"
@@ -1132,7 +1218,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                         ev.stopPropagation();
                         closeTabSafely(tab.path);
                       }}
-                      className="opacity-60 hover:opacity-100"
+                      aria-label={`Close ${tab.label}`}
+                      title={`Close ${tab.label}`}
+                      className="rounded p-0.5 opacity-60 hover:bg-slate-200 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102D50]"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1140,7 +1228,6 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
                   {tabContextPath === tab.path && (
                     <div
-                      onClick={(e) => e.stopPropagation()}
                       className="absolute left-0 top-7 z-40 w-44 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-[11px] text-slate-800"
                     >
                       <button
@@ -1156,12 +1243,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
-                        onClick={() => {
-                          const next = openTabs.filter((t) => t.path === tab.path || t.pinned);
-                          setOpenTabs(next);
-                          updatePrefs({ savedTabs: next });
-                          setTabContextPath(null);
-                        }}
+                        onClick={() => closeOtherTabsSafely(tab.path)}
                       >
                         Close Other Tabs
                       </button>
@@ -1197,7 +1279,13 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Workspace (supports Single & Side-by-Side Split-Screen Mode) */}
       <div className="flex-1 flex min-h-0 overflow-hidden bg-white select-text">
-        <main className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45]">
+        <main
+          id="desktop-workspace-panel"
+          role={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 'tabpanel' : undefined}
+          aria-labelledby={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? workspaceTabDomId(fullRoute) : undefined}
+          tabIndex={prefs.layoutMode !== 'focus' && prefs.showWorkspaceTabs && openTabs.length > 0 ? 0 : undefined}
+          className="flex-1 w-full max-w-none overflow-y-auto p-3 md:p-4 text-[#172B45] focus-visible:outline-none"
+        >
           {children}
         </main>
         {prefs.layoutMode !== 'focus' && prefs.splitScreenPath && (
@@ -1300,7 +1388,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 handleRefreshWorkspace();
                 (window as any).electronAPI?.showNotification?.({
-                  title: 'SGPC Ledger Desktop 5.0',
+                  title: 'SGPC Ledger Desktop 6.0',
                   body: 'Workspace cache refreshed and cloud sync triggered.',
                 });
               }}
@@ -1440,7 +1528,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
               onClick={handleRefreshWorkspace}
               className="hover:underline flex items-center gap-1 font-mono"
             >
-              <RefreshCw className="h-3 w-3" /> Desktop 5.0
+              <RefreshCw className="h-3 w-3" /> Desktop 6.0
             </button>
           </div>
         </footer>
@@ -1552,7 +1640,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-base font-black">Desktop 5.0 Layout, Density &amp; Theme Studio</DialogTitle>
+            <DialogTitle className="text-base font-black">Desktop 6.0 Layout, Density &amp; Theme Studio</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 text-xs">
             <div className="space-y-1.5">
@@ -1623,6 +1711,9 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
                   )
                 )}
               </div>
+              <p className="text-[10px] leading-relaxed text-muted-foreground">
+                System follows the Windows light or dark appearance and updates when the setting changes.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1 border-t">
@@ -1668,6 +1759,10 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
       />
     </div>
   );
+}
+
+function workspaceTabDomId(path: string): string {
+  return `desktop-workspace-tab-${encodeURIComponent(path)}`;
 }
 
 function resolveTabLabel(fullRoute: string): string {

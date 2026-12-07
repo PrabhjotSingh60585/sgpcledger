@@ -662,12 +662,11 @@ img {
   content-visibility: auto;
 }
 
-/* Desktop 3.2 Row Density & Reduced Motion Support */
+/* Desktop 6.0 Row Density & Reduced Motion Support */
 html[data-desktop-density="compact"] table td,
 html[data-desktop-density="compact"] table th {
   padding-top: 0.35rem !important;
   padding-bottom: 0.35rem !important;
-  font-size: 0.75rem !important;
 }
 html[data-desktop-density="dense"] table td,
 html[data-desktop-density="dense"] table th {
@@ -675,7 +674,6 @@ html[data-desktop-density="dense"] table th {
   padding-bottom: 0.2rem !important;
   padding-left: 0.5rem !important;
   padding-right: 0.5rem !important;
-  font-size: 0.72rem !important;
 }
 html[data-desktop-reduced-motion="1"] *,
 html[data-desktop-reduced-motion="1"] *::before,
@@ -690,3 +688,6 @@ html[data-desktop-reduced-motion="1"] *::after {
   z-index: 10;
   background-color: inherit;
 }
+
+@import '../styles/desktop-tokens.css';
+@import '../styles/desktop-navigation.css';
