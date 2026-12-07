@@ -1,0 +1,713 @@
+{
+  "generatedAt": "2026-12-07T08:54:07.118Z",
+  "seedReportsCount": 256,
+  "seedFieldsCount": 1245,
+  "summary": {
+    "reconciledInCheckout": 256,
+    "validDisabledOrReplaced": 0,
+    "unresolved": 0
+  },
+  "fiveLinkedUniversalProviders": [
+    "salary_biometric_missing",
+    "purchase_three_way_match",
+    "bank_unmatched_transactions",
+    "stock_reorder_exceptions",
+    "staff_document_expiry"
+  ],
+  "exporterFilesCount": 110,
+  "exporterFiles": [
+    {
+      "file": "src/app/api/attendance/biometric/upload/route.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/accounts/day-book/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/accounts/day-book-old/page.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/accounts/journal-vouchers/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/accounts/reports/page.tsx",
+      "markers": [
+        "XLSX",
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/advances/advances-client.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/advances/summary-report.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/bank-statement/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/brs/brs-client.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/budgets/budget-report-view.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/budgets/sgpc-official-budget-schedule-2026.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/dispatch/dispatch-client.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/dispatch/letter-editor.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/expenses/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/fleet/fleet-client.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/grant/grant-material-verification-tab.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/grant/grant-utilization-audit-tab.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/inventory/fixed-assets-tab.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/leaves/leave-hub-client.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/leaves/set-leave-balance-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/advance-summary/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/approved-salary/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/attendance-sheet/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/class-fee-summary/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/employee-accounts/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/employee-list/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/increments/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/ledger/page.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/opening-balances/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/outstanding-advances/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/page.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/pending-payments/page.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/salary-audit/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/salary-bill/page.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/tax-compliance/page.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/reports/universal-report-viewer-dialog.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/approvals-tab.tsx",
+      "markers": [
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/attendance-tab.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/detailed-attendance-report.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/drafts-tab.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX",
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/final-submit-tab.tsx",
+      "markers": [
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/full-review-tab.tsx",
+      "markers": [
+        "jsPDF",
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/salary-audit-tab.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/salary/salary-tab.tsx",
+      "markers": [
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/sarai/sarai-client.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/stock/stock-ledger-tab.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/store/store-ledger-tab.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/user-management/bulk-upload-users-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/app/dashboard/workflows/workflows-client.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/academics/academic-export-dialog.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/academics/campus-alumni-hub.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/academics/exam-results-manager.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/academics/student-attendance-exam-reports.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/academics/timetable-hub.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/academics/workload-and-reports-view.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/accounting/tally-account-identity-centre.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/accounts/in-app-excel-ledger.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/accounts/income-expenditure-statement.tsx",
+      "markers": [
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/components/advances/import-advances-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/advances/tally-disbursement-audit-view.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/advances/tally-period-movement-view.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/budgets/institutional-budget-control-centre.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/classes/class-management-hub.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/dashboard/desktop-live-analytics.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/dashboard/institutional-analytics.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/employees/import-employees-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/fees/daily-counter-settlement-tab.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/fees/defaulters-demand-notices-tab.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/fees/fees-hub.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/fees/import-fee-collection-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/fees/import-students-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/library/library-hub.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/parties/import-party-advances-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/reception/reception-hub.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/salary/attendance-spreadsheet-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/salary/export-staff-excel-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/salary/import-salary-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/staff/staff-management-hub.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/staff-documents/bulk-create-staff-users-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/staff-documents/bulk-update-staff-dossier-dialog.tsx",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/staff-documents/download-signup-codes-dialog.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/students/student-academic-actions.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/components/students/student-management-hub.tsx",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/components/system/excel-document-workspace.tsx",
+      "markers": [
+        "excel-report-builder"
+      ]
+    },
+    {
+      "file": "src/components/system/pdf-designer-workspace.tsx",
+      "markers": [
+        "pdf-report-builder"
+      ]
+    },
+    {
+      "file": "src/components/system/spreadsheet-editor.tsx",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/academics/exam-pdf-engine.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/attendance-parser.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/bank-statement-parser.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/budget-storage.ts",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/directorate-notice-service.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/fee-receipt-reconciliation-engine.ts",
+      "markers": [
+        "XLSX",
+        "pdf-report-builder"
+      ]
+    },
+    {
+      "file": "src/lib/fee-reports-dataset.ts",
+      "markers": [
+        "XLSX",
+        "pdf-report-builder"
+      ]
+    },
+    {
+      "file": "src/lib/gate-pass-pdf.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/google-sheets-salary.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/grant-management-service.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/internal-audit-parser.ts",
+      "markers": [
+        "jsPDF",
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/pdf/bill-dossier-pdf.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/purchase-dossier-pdf.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/report-designer/custom-excel-generator.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/report-designer/custom-pdf-generator.ts",
+      "markers": [
+        "jsPDF"
+      ]
+    },
+    {
+      "file": "src/lib/reporting/excel-report-builder.ts",
+      "markers": [
+        "XLSX",
+        "excel-report-builder"
+      ]
+    },
+    {
+      "file": "src/lib/reporting/pdf-report-builder.ts",
+      "markers": [
+        "jsPDF",
+        "pdf-report-builder"
+      ]
+    },
+    {
+      "file": "src/lib/reporting/report-context.ts",
+      "markers": [
+        "pdf-report-builder",
+        "useReportContext"
+      ]
+    },
+    {
+      "file": "src/lib/salary-draft-workbook.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/salary-draft-workspace-client.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/salary-export-helpers.ts",
+      "markers": [
+        "jsPDF",
+        "XLSX",
+        "salary-export-helpers"
+      ]
+    },
+    {
+      "file": "src/lib/spreadsheet/excel-formula-engine.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/spreadsheet/excel-workspace-grid.ts",
+      "markers": [
+        "XLSX"
+      ]
+    },
+    {
+      "file": "src/lib/tally-importer.ts",
+      "markers": [
+        "XLSX"
+      ]
+    }
+  ]
+}

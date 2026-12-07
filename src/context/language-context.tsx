@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { PunjabiDomTranslator } from '@/lib/i18n/punjabi-dom-translator';
+import { translateTextToPunjabi } from '@/lib/i18n/punjabi-dictionary';
 
 export type AppLanguage = 'en' | 'pa';
 
@@ -140,6 +142,7 @@ const LanguageContext = createContext<LanguageContextType>({
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>('en');
+  const translatorRef = useRef<PunjabiDomTranslator | null>(null);
 
   // Load preferred language on mount from localStorage
   useEffect(() => {
@@ -148,15 +151,34 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       if (saved === 'en' || saved === 'pa') {
         setLanguageState(saved);
         document.documentElement.lang = saved;
+        document.documentElement.classList.toggle('lang-pa', saved === 'pa');
       }
     } catch (_) {}
   }, []);
+
+  // Activate or restore global DOM Punjabi translation whenever language changes
+  useEffect(() => {
+    if (!translatorRef.current) {
+      translatorRef.current = new PunjabiDomTranslator();
+    }
+    document.documentElement.lang = language;
+    document.documentElement.classList.toggle('lang-pa', language === 'pa');
+    if (language === 'pa') {
+      translatorRef.current.enable();
+    } else {
+      translatorRef.current.disable();
+    }
+    return () => {
+      translatorRef.current?.disable();
+    };
+  }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {
     setLanguageState(lang);
     try {
       localStorage.setItem('sgpc_language', lang);
       document.documentElement.lang = lang;
+      document.documentElement.classList.toggle('lang-pa', lang === 'pa');
     } catch (_) {}
   }, []);
 
@@ -166,6 +188,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem('sgpc_language', next);
         document.documentElement.lang = next;
+        document.documentElement.classList.toggle('lang-pa', next === 'pa');
       } catch (_) {}
       return next;
     });
@@ -174,8 +197,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback(
     (key: string, fallback?: string): string => {
       const item = DICTIONARY[key];
-      if (!item) return fallback || key;
-      return item[language] || fallback || item.en || key;
+      if (item) return item[language] || fallback || item.en || key;
+      const base = fallback || key;
+      return language === 'pa' ? translateTextToPunjabi(base) : base;
     },
     [language]
   );

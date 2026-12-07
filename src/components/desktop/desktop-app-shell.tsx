@@ -144,7 +144,7 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const auth = useAuth();
   const { toast } = useToast();
-  const { isPunjabi } = useLanguage();
+  const { isPunjabi, toggleLanguage } = useLanguage();
   const pathname = usePathname() || '/dashboard';
   const searchParams = useSearchParams();
   const searchStr = searchParams?.toString();
@@ -1434,6 +1434,15 @@ export function DesktopAppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-desktop-language-toggle
+              onClick={toggleLanguage}
+              title={isPunjabi ? 'Switch to English' : 'ਪੰਜਾਬੀ ਵਿੱਚ ਬਦਲੋ'}
+              className="inline-flex h-7 items-center gap-1 rounded border border-[#C7D4E4] bg-white px-2 text-xs font-bold text-[#102D50] hover:bg-slate-50"
+            >
+              <span data-no-translate="true">{isPunjabi ? 'ਪੰਜਾਬੀ | EN' : 'EN | ਪੰਜਾਬੀ'}</span>
+            </button>
             <div
               data-fy-selector
               title="Switch Active Financial Year (F3)"

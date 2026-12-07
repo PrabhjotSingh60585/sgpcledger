@@ -53,7 +53,7 @@ let activeEngineMode = 'local'; // Always default to 100% offline standalone eng
 let isLocalServerRunning = false;
 let lastDiagnosticsSnapshot = null;
 
-const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
+const CURRENT_BUILD_NUMBER = '2026.12.07-D600';
 const APPROVED_PUBLIC_URLS = new Set(['https://sgpcledger.org', 'https://www.sgpcledger.org']);
 const APPROVED_EXTERNAL_HOSTS = new Set([
   'sgpcledger.org', 'www.sgpcledger.org',

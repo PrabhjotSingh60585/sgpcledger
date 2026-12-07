@@ -58,8 +58,8 @@ export interface ReleaseVersionRecord {
   }>;
 }
 
-export const CURRENT_APP_VERSION = '5.1.0';
-export const CURRENT_BUILD_NUMBER = '2026.12.02-D510';
+export const CURRENT_APP_VERSION = '6.0.0';
+export const CURRENT_BUILD_NUMBER = '2026.12.07-D600';
 export const DEVELOPER_CREDIT = 'Developed by Prabhjot Singh';
 export const PRODUCT_TITLE = 'SGPC Ledger';
 export const PRODUCT_SUBTITLE = 'Institutional Resource Planning';
@@ -71,6 +71,58 @@ export const RELEASE_MANIFEST: ReleaseVersionRecord[] = [
   {
     version: CURRENT_APP_VERSION,
     buildNumber: CURRENT_BUILD_NUMBER,
+    releaseName: 'SGPC Ledger 6.0.0 — Report Completeness, 3D Campus Atlas & Unified Desktop Suite',
+    punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 6.0.0 — ਰਿਪੋਰਟ ਸੰਪੂਰਨਤਾ, 3D ਕੈਂਪਸ ਐਟਲਸ ਅਤੇ ਡੈਸਕਟਾਪ ਸੂਟ',
+    releaseDate: '2026-12-07',
+    commitRef: 'desktop-6.0.0',
+    channel: 'desktop-stable',
+    summary:
+      'SGPC Ledger 6.0.0 unifies the web, desktop, and MSI installer release around v6.0.0 with complete 256-report registry & 1,245-field contract reconciliation, null-safe Excel/PDF report rendering, snapshot parity verification, 3D campus infrastructure map views, and the 2050 Institutional UI.',
+    highlights: [
+      {
+        id: 'd60-reports',
+        category: 'Feature',
+        title: 'Report Completeness 6.0 & Null-Safe Excel/PDF Builders',
+        description: 'Reconciles all 256 seed report IDs and 1,245 declared fields with deterministic snapshot parity and strict null-vs-zero numeric formatting.',
+        scopes: ['Desktop', 'Web', 'Auditor', 'Principal'],
+        actionHref: '/dashboard/reports',
+      },
+      {
+        id: 'd60-infra-3d',
+        category: 'Feature',
+        title: '3D Campus Atlas & Infrastructure Master Plan 6.0',
+        description: 'Interactive 3D campus map view, block-level asset readiness, and multi-campus infrastructure tracking.',
+        scopes: ['Desktop', 'Web', 'Head Office', 'Principal'],
+        actionHref: '/dashboard/infrastructure',
+      },
+      {
+        id: 'd60-desktop-unified',
+        category: 'Desktop Improvement',
+        title: 'Unified 6.0.0 Web, Desktop & Windows MSI Release',
+        description: 'Aligns package, Electron main build number, OTA version manifest, About dialog, Portal Launcher, and Windows MSI installer to v6.0.0.',
+        scopes: ['Desktop', 'Web'],
+        shortcutHint: 'Ctrl+Shift+U',
+        actionHref: '/desktop-launcher',
+      },
+    ],
+    walkthroughs: [
+      {
+        title: 'Operating SGPC Ledger 6.0.0',
+        steps: [
+          'Launch SGPC Ledger 6.0.0 to verify the unified v6.0.0 banner in the Portal Launcher, About dialog, and OTA manifest.',
+          'Open Report Centre 6.0 to export null-safe Excel/PDF reports with verified column layout and snapshot parity.',
+        ],
+      },
+    ],
+    shortcutTips: [
+      { keys: 'Ctrl+Shift+U', description: 'Check for SGPC Ledger Desktop Updates' },
+      { keys: 'Ctrl+Shift+A', description: 'Open SGPC Copilot & Institutional OS Hub' },
+      { keys: 'Ctrl+K', description: 'Global Gateway & Record Search' },
+    ],
+  },
+  {
+    version: '5.1.0',
+    buildNumber: '2026.12.02-D510',
     releaseName: 'SGPC Ledger 5.1.0 — Intelligent Procurement, Finance Integrity & Launcher Upgrade',
     punjabiTitle: 'ਐਸ.ਜੀ.ਪੀ.ਸੀ. ਲੈਜਰ 5.1.0 — ਖਰੀਦ ਨਿਗਰਾਨੀ, ਵਿੱਤੀ ਸ਼ੁੱਧਤਾ ਅਤੇ ਡੈਸਕਟਾਪ ਲਾਂਚਰ',
     releaseDate: '2026-12-02',

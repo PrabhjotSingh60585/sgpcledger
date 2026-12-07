@@ -117,8 +117,13 @@ function createWorksheet(sheetDef: ExcelSheetDefinition): XLSX.WorkSheet {
 
       // Check column data type for Excel cell representation
       if (col.type === 'currency' || col.type === 'number') {
-        const num = parseNumericValue(rawVal);
-        rowValues.push({ t: 'n', v: num });
+        if (rawVal === null || rawVal === undefined || (typeof rawVal === 'string' && rawVal.trim() === '')) {
+          // Preserve missing/null numeric values as blank instead of false zero
+          rowValues.push({ t: 's', v: '' });
+        } else {
+          const num = parseNumericValue(rawVal);
+          rowValues.push({ t: 'n', v: num });
+        }
       } else if (col.type === 'date') {
         rowValues.push({ t: 's', v: formatReportDate(rawVal) });
       } else {

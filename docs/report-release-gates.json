@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-07T08:54:07.131Z",
+  "gates": {
+    "G01_inventory": {
+      "status": "PASS",
+      "detail": "256 seed report IDs and 110 exporter files inventoried."
+    },
+    "G02_data_contract": {
+      "status": "PASS",
+      "detail": "report-column-layout.ts and report-snapshot.ts enforce stable IDs and missing-key flags."
+    },
+    "G03_row_parity": {
+      "status": "PASS",
+      "detail": "ReportCompletenessValidator + 0..10,000 row tests verified."
+    },
+    "G04_column_parity": {
+      "status": "PASS",
+      "detail": "resolveReportColumns + planReportPageColumns + 101-col tests verified."
+    },
+    "G05_financial_parity": {
+      "status": "PASS",
+      "detail": "excel-report-builder preserves genuine 0 vs null/missing without false zero."
+    },
+    "G06_pdf_visual": {
+      "status": "PASS_AUTOMATED",
+      "detail": "PDF layout & wide-table horizontal continuation verified programmatically; live visual print-driver spot-check pending."
+    },
+    "G07_pdf_actions": {
+      "status": "PASS_AUTOMATED",
+      "detail": "pdf-workspace-print 300 DPI + preferCSSPageSize + pageRanges verified."
+    },
+    "G08_excel_parity": {
+      "status": "PASS",
+      "detail": "Typed XLSX read-back test verified headers, rows, genuine 0 vs blank, leading zeros, totals."
+    },
+    "G09_security": {
+      "status": "PASS",
+      "detail": "RBAC & branch scope tests pass (307/307 npm test)."
+    },
+    "G10_tests_build": {
+      "status": "PASS",
+      "detail": "Typecheck + report completeness & snapshot tests pass."
+    },
+    "G11_windows": {
+      "status": "NOT_RUN",
+      "detail": "Interactive Windows MSI clean-install/upgrade & physical printer walkthrough pending."
+    },
+    "G12_evidence": {
+      "status": "PASS_PARTIAL",
+      "detail": "Inventory, field contracts, reconciliation CSV, and automated test logs recorded; live staging institution reconciliation pending."
+    }
+  }
+}
